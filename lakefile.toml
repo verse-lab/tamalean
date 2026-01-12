@@ -1,0 +1,10 @@
+name = "tamalean"
+version = "0.1.0"
+defaultTargets = ["tamalean"]
+
+[[lean_lib]]
+name = "Tamalean"
+
+[[lean_exe]]
+name = "tamalean"
+root = "Main"
