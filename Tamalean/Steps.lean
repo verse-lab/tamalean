@@ -14,6 +14,9 @@ structure Rule where
   label : ActionLabel
   conclusion : Conclusion
 
+notation "rule " n ":" p "`--`" l "`->`" q => Rule.mk n p l q
+notation "rule " n ":" p "`-->`" q => Rule.mk n p ∅ q
+
 @[simp] def initialState : TamarinState := ∅
 
 inductive Step : Rule × TamarinState × InstFn → TamarinState → Prop where
@@ -54,14 +57,6 @@ lemma step_preserves_groundness (r : Rule) (s : TamarinState) (σ : InstFn) (s' 
         apply hq
         exact h_in
 
-inductive Steps {R : Set Rule} : TamarinState → TamarinState → Prop where
-  | base (s s' : TamarinState) (r : Rule) (σ : InstFn) (hr : r ∈ R) : Step (r, s, σ) s' → Steps s s'
-  | trans (s s' s'' : TamarinState) : Steps s s' → Steps s' s'' → Steps s s''
-
-notation "rule " n ":" p "`--`" l "`->`" q => Rule.mk n p l q
-notation "rule " n ":" p "`-->`" q => Rule.mk n p ∅ q
-notation n "(" t ")" => TamarinFact.mk n t
-
 @[simp] lemma step_satisfies_premise : Step (r, s, σ) s' → instantiateMultiFact r.premise σ ⊆ s :=
   by
     intro h
@@ -101,3 +96,11 @@ notation n "(" t ")" => TamarinFact.mk n t
         {
           exact hcond
         }
+
+abbrev Trace := List ActionLabel
+inductive Steps {R : Set Rule} : TamarinState → TamarinState → Trace → Prop where
+  | base (s s' : TamarinState) (r : Rule) (σ : InstFn) (hr : r ∈ R) : Step (r, s, σ) s' → Steps s s' [instantiateMultiFact r.label σ]
+  | trans (s s' s'' : TamarinState) : Steps s s' tr → Steps s' s'' tr' → Steps s s'' (tr ++ tr')
+
+def traces {R : Set Rule} : Set Trace :=
+  { tr | ∃ s', @Steps R initialState s' tr }

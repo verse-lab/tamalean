@@ -13,6 +13,8 @@ structure TamarinFact where
   term: Term
 deriving DecidableEq
 
+notation n "(" t ")" => TamarinFact.mk n t
+
 /--
 inductive IsGroundFact : TamarinFact → Prop where
   | inFact (t : Term) (h : IsGroundTerm t) : IsGroundFact (TamarinFact.In t)

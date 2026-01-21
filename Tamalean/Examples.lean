@@ -48,9 +48,9 @@ lemma rule_example : ∃ σ s' σ' s'', Step (Fresh_Rule, initialState, σ) s' �
     }
   }
 
-lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init_A_Rule } initialState s' :=
+lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init_A_Rule } initialState s' tr :=
   by
-    have ih : ∀ s t1, "S1"(t1) ∉ s → (∀ t2, "Fr"(t2) ∉ s) → @Steps { Init_A_Rule } s s' → "S1"(t1) ∉ s' ∧ (∀ t3, "Fr"(t3) ∉ s'):=
+    have ih : ∀ s t1, "S1"(t1) ∉ s → (∀ t2, "Fr"(t2) ∉ s) → @Steps { Init_A_Rule } s s' tr → "S1"(t1) ∉ s' ∧ (∀ t3, "Fr"(t3) ∉ s'):=
       by
         intro s t1 hns hns' hsteps
         induction hsteps with
@@ -74,7 +74,7 @@ lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init
       by
         intro f
         simp
-    have hinit : @Steps { Init_A_Rule } initialState s' → "S1"(t) ∉ s' :=
+    have hinit : @Steps { Init_A_Rule } initialState s' tr → "S1"(t) ∉ s' :=
       by
         intro hsteps
         apply And.left
@@ -92,9 +92,9 @@ lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init
     contrapose
     exact hinit
 
-lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule, Init_A_Rule } initialState s' :=
+lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule, Init_A_Rule } initialState s' tr :=
   by
-    have hi : ∀ s s', "S2"(t) ∉ s → @Steps { Fresh_Rule, Init_A_Rule } s s' → "S2"(t) ∉ s' :=
+    have hi : ∀ s s', "S2"(t) ∉ s → @Steps { Fresh_Rule, Init_A_Rule } s s' tr → "S2"(t) ∉ s' :=
       by
         intro s s' hs hsteps
         induction hsteps with
