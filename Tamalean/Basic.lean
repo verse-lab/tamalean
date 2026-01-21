@@ -33,7 +33,7 @@ def instantiateTerm (t : Term) (σ : InstFn) : Term :=
   -- | Term.Enc t1 t2 => Term.Enc (instantiateTerm t1 σ) (instantiateTerm t2 σ)
   | Term.Hash t1 => Term.Hash (instantiateTerm t1 σ)
 
-lemma instantiateTerm_ground (t : Term) (σ : InstFn) : IsGroundTerm (instantiateTerm t σ) :=
+@[simp] lemma instantiateTerm_ground (t : Term) (σ : InstFn) : IsGroundTerm (instantiateTerm t σ) :=
   by
     induction t with
     | Const => exact IsGroundTerm.const
@@ -71,7 +71,7 @@ def instantiateFact (f : TamarinFact) (σ : InstFn) : TamarinFact :=
   | TamarinFact.Fr t => TamarinFact.Fr (instantiateTerm t σ)
   | TamarinFact.UserFact t => TamarinFact.UserFact (instantiateTerm t σ)
 --/
-def instantiateFact (f : TamarinFact) (σ : InstFn) : TamarinFact :=
+@[simp] def instantiateFact (f : TamarinFact) (σ : InstFn) : TamarinFact :=
   TamarinFact.mk f.name (instantiateTerm f.term σ)
 
 /--
@@ -91,7 +91,7 @@ lemma instantiateFact_ground (f : TamarinFact) (σ : InstFn) :
     apply IsGroundFact.tamarinFact
     apply instantiateTerm_ground
 
-def instantiateMultiFact (m : Multiset TamarinFact) (σ : InstFn) : Multiset TamarinFact :=
+@[simp] def instantiateMultiFact (m : Multiset TamarinFact) (σ : InstFn) : Multiset TamarinFact :=
   m.map (fun f => instantiateFact f σ)
 
 def IsGroundMultiFact (m : Multiset TamarinFact) : Prop :=
@@ -117,7 +117,7 @@ structure Rule where
   label : ActionLabel
   conclusion : Conclusion
 
-def initialState : TamarinState := ∅
+@[simp] def initialState : TamarinState := ∅
 
 inductive Step : Rule × TamarinState × InstFn → TamarinState → Prop where
   | mk (r : Rule) (σ : InstFn) (s : TamarinState)
@@ -178,15 +178,11 @@ lemma fresh_rule_example : ∃ σ s', Step (Fresh_Rule, initialState, σ) s' := 
   apply Exists.intro { "Fr"(Term.Const) }
   apply Step.mk
   {
-    unfold instantiateMultiFact
-    unfold Fresh_Rule
     simp
   }
   {
     unfold IsGroundMultiFact
-    intro f hf
-    apply Multiset.notMem_zero at hf
-    contradiction
+    simp
   }
 
 lemma rule_example : ∃ σ s' σ' s'', Step (Fresh_Rule, initialState, σ) s' ∧ Step (Init_A_Rule, s', σ') s'' := by
@@ -198,46 +194,37 @@ lemma rule_example : ∃ σ s' σ' s'', Step (Fresh_Rule, initialState, σ) s' �
   {
     apply Step.mk
     {
-      unfold instantiateMultiFact
-      unfold Fresh_Rule
       simp
     }
     {
       unfold IsGroundMultiFact
-      intro f hf
-      apply Multiset.notMem_zero at hf
-      contradiction
+      simp
     }
   }
   {
     apply Step.mk
     {
-      unfold instantiateMultiFact
       unfold Init_A_Rule
-      simp
-      unfold instantiateFact
       simp
       unfold instantiateTerm
       simp
     }
     {
       unfold IsGroundMultiFact
-      intro f hf
-      apply Multiset.mem_singleton.1 at hf
-      rw [hf]
+      simp
       apply IsGroundFact.tamarinFact
       apply IsGroundTerm.const
     }
   }
 
-lemma step_satisfies_premise : Step (r, s, σ) s' → instantiateMultiFact r.premise σ ⊆ s :=
+@[simp] lemma step_satisfies_premise : Step (r, s, σ) s' → instantiateMultiFact r.premise σ ⊆ s :=
   by
     intro h
     cases h with
     | mk r σ s hcond hs =>
       exact hcond
 
-lemma fact_added_or_before (t : TamarinFact) (s' : TamarinState) (ht : t ∈ s') : Step (r, s, σ) s' → t ∈ s ∨ t ∈ instantiateMultiFact r.conclusion σ ∧ instantiateMultiFact r.premise σ ⊆ s :=
+@[simp] lemma fact_added_or_before (t : TamarinFact) (s' : TamarinState) (ht : t ∈ s') : Step (r, s, σ) s' → t ∈ s ∨ t ∈ instantiateMultiFact r.conclusion σ ∧ instantiateMultiFact r.premise σ ⊆ s :=
   by
     intro h
     cases h with
@@ -279,8 +266,6 @@ lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init
         | base s s' r σ hr hstep =>
           rw [hr] at hstep
           apply step_satisfies_premise at hstep
-          unfold Init_A_Rule at hstep
-          unfold instantiateMultiFact at hstep
           simp at hstep
           apply hns' at hstep
           contradiction
@@ -297,7 +282,6 @@ lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init
     have hempty : ∀ f, f ∉ initialState :=
       by
         intro f
-        unfold initialState
         simp
     have hinit : @Steps { Init_A_Rule } initialState s' → "S1"(t) ∉ s' :=
       by
@@ -332,8 +316,6 @@ lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule
               apply hs at hbefore
               contradiction
             | inr hadd =>
-              unfold instantiateMultiFact at hadd
-              unfold instantiateFact at hadd
               cases hr with
               | inl hfresh =>
                 rw [hfresh] at hadd
@@ -352,7 +334,6 @@ lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule
     intro hs' hsteps
     apply hi initialState s'
     {
-      unfold initialState
       simp
     }
     {
