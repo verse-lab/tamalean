@@ -157,13 +157,17 @@ lemma step_preserves_groundness (r : Rule) (s : TamarinState) (σ : InstFn) (s' 
         apply hq
         exact h_in
 
+inductive Steps {R : Set Rule} : TamarinState → TamarinState → Prop where
+  | base (s s' : TamarinState) (r : Rule) (σ : InstFn) (hr : r ∈ R) : Step (r, s, σ) s' → Steps s s'
+  | trans (s s' s'' : TamarinState) : Steps s s' → Steps s' s'' → Steps s s''
+/--
 inductive Steps : Set Rules × TamarinState → TamarinState → Prop where
   | base (s s' : TamarinState) : (∃ r σ, r ∈ R ∧ Step (r, s, σ) s') → Steps (R, s) s'
-  | trans (s s' s'' : TamarinState) : (∃ r r' σ σ', r ∈ R ∧ r' ∈ R ∧ Step (r, s, σ) s' ∧ Step (r', s', σ') s'') → Steps (R, s) s''
-
-notation "rule " n ":" p "`--`" l "`->`" q => Rule.mk (toString n) p l q
-notation "rule " n ":" p "`-->`" q => Rule.mk (toString n) p ∅ q
-notation n "(" t ")" => TamarinFact.mk (toString n) t
+  | trans (s s' s'' : TamarinState) : (∃ r' σ', r' ∈ R ∧ Steps (R, s) s' ∧ Step (r', s', σ') s'') → Steps (R, s) s''
+--/
+notation "rule " n ":" p "`--`" l "`->`" q => Rule.mk n p l q
+notation "rule " n ":" p "`-->`" q => Rule.mk n p ∅ q
+notation n "(" t ")" => TamarinFact.mk n t
 
 abbrev Fresh_Rule : Rule := rule "Fresh": ∅ `--` [ "FrAction"(Term.Var "f") ] `->` [ "Fr"(Term.Var "f") ]
 -- rule Init_A: [ Fr(f) ] --> [ S1(hash(f)) ]
@@ -226,25 +230,134 @@ lemma rule_example : ∃ σ s' σ' s'', Step (Fresh_Rule, initialState, σ) s' �
     }
   }
 
-lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ Steps ({ Init_A_Rule }, initialState) s' :=
+lemma step_satisfies_premise : Step (r, s, σ) s' → instantiateMultiFact r.premise σ ⊆ s :=
   by
-    intro hs' h
-    unfold initialState at h
+    intro h
     cases h with
-    | base s s' hstep =>
-      simp at hstep
-      apply Exists.elim hstep
-      intro σ hstep
-      cases hstep with
-      | mk r σ s hcond hs =>
-        unfold instantiateMultiFact at hcond
-        simp at hcond
-    | trans s s' s'' hsteps =>
-      simp at hsteps
-      apply And.left at hsteps
-      apply Exists.elim hsteps
-      intro σ hstep
-      cases hstep with
-      | mk r σ s hcond hs =>
-        unfold instantiateMultiFact at hcond
-        simp at hcond
+    | mk r σ s hcond hs =>
+      exact hcond
+
+lemma fact_added_or_before (t : TamarinFact) (s' : TamarinState) (ht : t ∈ s') : Step (r, s, σ) s' → t ∈ s ∨ t ∈ instantiateMultiFact r.conclusion σ ∧ instantiateMultiFact r.premise σ ⊆ s :=
+  by
+    intro h
+    cases h with
+    | mk r σ s hcond hs =>
+      have ht2 : t ∈ s - (instantiateMultiFact r.premise σ) + (instantiateMultiFact r.conclusion σ) :=
+        ht
+      have ht3 : t ∈ s - (instantiateMultiFact r.premise σ) ∨ t ∈ instantiateMultiFact r.conclusion σ :=
+        Multiset.mem_add.1 ht2
+      cases ht3 with
+      | inl h_in =>
+        have hps : s - (instantiateMultiFact r.premise σ) ⊆ s :=
+          by
+            apply Multiset.Le.subset
+            apply Multiset.sub_le_self s (instantiateMultiFact r.premise σ)
+        have hf3 : t ∈ s - (instantiateMultiFact r.premise σ) → t ∈ s :=
+          by
+            intro h
+            apply Multiset.mem_of_subset
+            exact hps
+            exact h
+        left
+        exact hf3 h_in
+      | inr h_in =>
+        right
+        apply And.intro
+        {
+          exact h_in
+        }
+        {
+          exact hcond
+        }
+
+lemma s1_unreachable_with_only_Init_A_Rule : "S1"(t) ∈ s' → ¬ @Steps { Init_A_Rule } initialState s' :=
+  by
+    have ih : ∀ s t1, "S1"(t1) ∉ s → (∀ t2, "Fr"(t2) ∉ s) → @Steps { Init_A_Rule } s s' → "S1"(t1) ∉ s' ∧ (∀ t3, "Fr"(t3) ∉ s'):=
+      by
+        intro s t1 hns hns' hsteps
+        induction hsteps with
+        | base s s' r σ hr hstep =>
+          rw [hr] at hstep
+          apply step_satisfies_premise at hstep
+          unfold Init_A_Rule at hstep
+          unfold instantiateMultiFact at hstep
+          simp at hstep
+          apply hns' at hstep
+          contradiction
+        | trans s s' s'' hsteps1 hsteps2 ih1 ih2 =>
+          apply ih2
+          apply And.left
+          apply ih1
+          exact hns
+          exact hns'
+          apply And.right
+          apply ih1
+          exact hns
+          exact hns'
+    have hempty : ∀ f, f ∉ initialState :=
+      by
+        intro f
+        unfold initialState
+        simp
+    have hinit : @Steps { Init_A_Rule } initialState s' → "S1"(t) ∉ s' :=
+      by
+        intro hsteps
+        apply And.left
+        apply ih initialState
+        {
+          apply hempty
+        }
+        {
+          intro t2
+          apply hempty
+        }
+        {
+          exact hsteps
+        }
+    contrapose
+    exact hinit
+
+lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule, Init_A_Rule } initialState s' :=
+  by
+    have hi : ∀ s s', "S2"(t) ∉ s → @Steps { Fresh_Rule, Init_A_Rule } s s' → "S2"(t) ∉ s' :=
+      by
+        intro s s' hs hsteps
+        induction hsteps with
+        | base s s' r σ hr hstep =>
+          intro hs'
+          apply fact_added_or_before at hstep
+          {
+            cases hstep with
+            | inl hbefore =>
+              apply hs at hbefore
+              contradiction
+            | inr hadd =>
+              unfold instantiateMultiFact at hadd
+              unfold instantiateFact at hadd
+              cases hr with
+              | inl hfresh =>
+                rw [hfresh] at hadd
+                simp at hadd
+              | inr hinit =>
+                rw [hinit] at hadd
+                simp at hadd
+          }
+          {
+            exact hs'
+          }
+        | trans s s' s'' hsteps1 hsteps2 ih1 ih2 =>
+          apply ih2
+          apply ih1
+          exact hs
+    intro hs' hsteps
+    apply hi initialState s'
+    {
+      unfold initialState
+      simp
+    }
+    {
+      exact hsteps
+    }
+    {
+      exact hs'
+    }
