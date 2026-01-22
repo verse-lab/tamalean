@@ -133,3 +133,26 @@ lemma s2_unreachable_with_both_rules : "S2"(t) ∈ s' → ¬ @Steps { Fresh_Rule
     {
       exact hs'
     }
+
+-- rule Init_B: [ Fr(f) ] --> [ S1(hash(f)) ]
+abbrev Init_B_Rule : Rule := rule "Init_B": [ "Fr"(Term.Var "f") ] `--` ["InitB"(Term.Var "f")] `->` [ "S1"(Term.Hash (Term.Var "f")) ]
+
+/-
+lemma secret_unknown_to_attacker : ∀ tr, tr ∈ @traces (All_BuiltIn_Rules ∪ { Init_B_Rule }) → (∃ i, atIdx tr ("InitB"(Term.Var "f")) i) → (¬∃ j, atIdx tr ("K"(Term.Var f)) j) :=
+  by
+    let R := All_BuiltIn_Rules ∪ { Init_B_Rule }
+    intro tr htr hInitBIdx hKIdx
+    apply Exists.elim hInitBIdx
+    intro i hInitBIdx
+    apply Exists.elim hKIdx
+    intro j hKIdx
+    unfold traces at htr
+    apply Exists.elim htr
+    intro s' hsteps
+    unfold atIdx at hInitBIdx
+    have hsi : ∃ si, @stateAtIdx R tr si i :=
+      by
+        apply Steps_implies_StepsCounted at hsteps
+        apply Exists.elim hsteps
+        intro n hcounted
+-/

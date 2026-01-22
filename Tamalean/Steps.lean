@@ -19,6 +19,8 @@ notation "rule " n ":" p "`-->`" q => Rule.mk n p ∅ q
 
 @[simp] def initialState : TamarinState := ∅
 
+-- semantic model
+-- think about framing facts around a transition
 inductive Step : Rule × TamarinState × InstFn → TamarinState → Prop where
   | mk (r : Rule) (σ : InstFn) (s : TamarinState)
       (hcond : (instantiateMultiFact r.premise σ) ⊆ s)
@@ -102,5 +104,131 @@ inductive Steps {R : Set Rule} : TamarinState → TamarinState → Trace → Pro
   | base (s s' : TamarinState) (r : Rule) (σ : InstFn) (hr : r ∈ R) : Step (r, s, σ) s' → Steps s s' [instantiateMultiFact r.label σ]
   | trans (s s' s'' : TamarinState) : Steps s s' tr → Steps s' s'' tr' → Steps s s'' (tr ++ tr')
 
+inductive StepsCounted {R : Set Rule} : TamarinState → TamarinState → Nat → Trace → Prop where
+  | rfl (s s' : TamarinState) : StepsCounted s s' 0 []
+  | base (s s' : TamarinState) (r : Rule) (σ : InstFn) (hr : r ∈ R) : Step (r, s, σ) s' → StepsCounted s s' 1 [instantiateMultiFact r.label σ]
+  | trans (s s' s'': TamarinState) : StepsCounted s s' n tr → StepsCounted s' s'' n' tr' → StepsCounted s s'' (n + n') (tr ++ tr')
+
+lemma Steps_implies_StepsCounted {R : Set Rule} {s s' : TamarinState} {tr : Trace} :
+  @Steps R s s' tr → ∃ n, @StepsCounted R s s' n tr :=
+  by
+    intro hsteps
+    induction hsteps with
+    | base s s' r σ hr hstep =>
+      apply Exists.intro 1
+      apply StepsCounted.base
+      {
+        exact hr
+      }
+      {
+        exact hstep
+      }
+    | @trans tr tr' s s' s'' hsteps1 hsteps2 ih1 ih2 =>
+      apply Exists.elim ih1
+      intro n ih1
+      apply Exists.elim ih2
+      intro n' ih2
+      apply Exists.intro (n + n')
+      apply StepsCounted.trans
+      {
+        exact ih1
+      }
+      {
+        exact ih2
+      }
+
+/-
+lemma Steps_implies_StepsCounted_shorter {R : Set Rule} {s s' : TamarinState} {tr : Trace} (n : Nat) :
+  @Steps R s s' tr → n ≤ tr.length → ∃ sn tr', @StepsCounted R s sn n tr' ∧ tr' = tr.take n :=
+  by
+    intro hsteps hlen
+    induction hsteps generalizing n with
+    | base s s' r σ hr hstep =>
+      apply Exists.intro s'
+      apply Exists.intro [instantiateMultiFact r.label σ]
+      simp at hlen
+      cases n with
+      | zero =>
+        apply StepsCounted.base s s'
+      | succ n' =>
+        apply StepsCounted.base s s
+
+      {
+        exact hr
+      }
+      {
+        exact hstep
+      }
+
+      cases n with
+      | zero =>
+        apply Exists.intro s
+        apply Exists.intro []
+        apply And.intro
+        {
+          apply StepsCounted.rfl
+        }
+        {
+          simp
+        }
+      | succ n' =>
+        apply Exists.intro s'
+        apply Exists.intro [instantiateMultiFact r.label σ]
+        apply And.intro
+        {
+          apply StepsCounted.base
+          {
+            exact hr
+          }
+          {
+            exact hstep
+          }
+        }
+        {
+          simp
+        }
+    | @trans tr tr' s s' s'' hsteps1 hsteps2 ih1 ih2 =>
+      cases n with
+      | zero =>
+        apply Exists.intro s
+        apply Exists.intro []
+        apply And.intro
+        {
+          apply StepsCounted.rfl
+        }
+        {
+          simp
+        }
+      | succ n' =>
+        have hlen1 : n' + 1 ≤ tr.length + tr'.length :=
+          by
+            apply Nat.le_of_succ_le_succ
+            exact hlen
+        have hcases : n' < tr.length ∨ n' ≥ tr.length :=
+          Nat.lt_or_ge n' tr.length
+        cases hcases with
+        | inl hlt =>
+          have hsteps1_counted := ih1 (n' + 1) (Nat.le_of_lt_succ hlt)
+          apply Exists.elim hsteps1_counted
+          intro sn1 ih1'
+          apply Exists.elim ih1'
+          intro tr1 ih1''
+          have hsteps2_counted := ih2 0 (Nat.zero_le _)
+          apply Exists.elim hsteps2_counted
+          intro sn2 ih2'
+          apply Exists.elim ih2'
+          intro tr2 ih2''
+          apply Exists.intro sn2
+          apply Exists.intro (tr1 ++ tr2)
+          apply And.intro
+          {
+-/
+
 def traces {R : Set Rule} : Set Trace :=
   { tr | ∃ s', @Steps R initialState s' tr }
+
+def atIdx (tr : Trace) (f : TamarinFact) (idx : Nat) : Prop :=
+  idx < tr.length ∧ f ∈ tr.getI idx
+
+def stateAtIdx {R : Set Rule} (tr : Trace) (s : TamarinState) (idx : Nat) : Prop :=
+  idx < tr.length ∧ @StepsCounted R initialState s idx tr

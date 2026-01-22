@@ -21,3 +21,9 @@ abbrev IRecv_Rule : Rule := rule "irecv": [ "Out"(Term.Var "x") ] `-->` [ "KD"(T
 
 -- rule iequality: [ KU( x ) , KD( x ) ] --> []
 abbrev IEquality_Rule : Rule := rule "iequality": [ "KU"(Term.Var "x"), "KD"(Term.Var "x") ] `-->` ∅
+
+abbrev Intruder_Rules : Set Rule :=
+  { Coerce_Rule, Pub_Rule, Gen_Fresh_Rule, ISend_Rule, IRecv_Rule, IEquality_Rule }
+
+abbrev All_BuiltIn_Rules : Set Rule :=
+  Intruder_Rules ∪ { Fresh_Rule }
