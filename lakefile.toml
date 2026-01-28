@@ -9,3 +9,6 @@ rev = "v4.26.0"
 
 [[lean_lib]]
 name = "Tamalean"
+
+[[lean_lib]]
+name = "TamaleanMinimal"
