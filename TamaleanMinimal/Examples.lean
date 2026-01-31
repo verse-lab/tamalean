@@ -557,7 +557,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     forallDetailedTraces (fun dt =>
       detailedAtIdx dt (ActionFact.Register (Term.Const "A") (Term.Const "B") psk) i →
       detailedAtIdx dt (ActionFact.K psk) j →
-      ∃ k, (detailedAtIdx dt (ActionFact.Reveal (Term.Const "A")) k ∨
+      ∃ k, (detailedAtIdx dt (ActionFact.Reveal (Term.Const "A")) k ∧
             detailedAtIdx dt (ActionFact.Reveal (Term.Const "B")) k) ∧ k < j) := by
   unfold forallDetailedTraces
   intro dt hdttraces hReg hK
@@ -591,22 +591,31 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     -- Show Reveal(A') is at idx_reveal
     apply Exists.intro idx_reveal
     constructor
-    · left
-      -- Need to show detailedAtIdx dt (ActionFact.Reveal (Term.Const "A")) idx_reveal
+    · -- Need to show both detailedAtIdx for Reveal A and Reveal B
       unfold ruleAppliedAt at hraa_reveal
       obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa_reveal
       -- First establish the trace structure
       have hdt_eq : dt = dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk A' B' psk)] ++ tail := hdt.symm
       have hlen : dt'.length = idx_reveal := (DetailedSteps_counter_exact hsteps).symm
       -- Substitute both equalities to simplify
-      subst hdt_eq hlen hA_eq
-      unfold detailedAtIdx
+      subst hdt_eq hlen hA_eq hB_eq
       constructor
-      · exact hdttraces
-      · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk (Term.Const "A") B' psk)] ++ tail).length := by
+      · -- Reveal A
+        unfold detailedAtIdx
+        constructor
+        · exact hdttraces
+        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk (Term.Const "A") (Term.Const "B") psk)] ++ tail).length := by
+            simp
+          apply Exists.intro hidx_lt
           simp
-        apply Exists.intro hidx_lt
-        simp
+      · -- Reveal B
+        unfold detailedAtIdx
+        constructor
+        · exact hdttraces
+        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk (Term.Const "A") (Term.Const "B") psk)] ++ tail).length := by
+            simp
+          apply Exists.intro hidx_lt
+          simp
     · omega
   | inr hFr_gen =>
     -- KU came from Fr(psk) via gen_fresh
@@ -674,16 +683,12 @@ lemma psk_secrecy (hfr : IsFresh psk) :
   simp only [forallDetailedTraces] at hdetailed
   have hresult := hdetailed dt hdttraces hReg' hK'
   -- Convert the result back to atIdx
-  obtain ⟨k, hreveal, hlt⟩ := hresult
+  obtain ⟨k, ⟨hrevealA, hrevealB⟩, hlt⟩ := hresult
   apply Exists.intro k
   constructor
-  · cases hreveal with
-    | inl hrevealA =>
-      left
-      rw [← heq]
+  · constructor
+    · rw [← heq]
       exact detailedAtIdx_to_atIdx hrevealA
-    | inr hrevealB =>
-      right
-      rw [← heq]
+    · rw [← heq]
       exact detailedAtIdx_to_atIdx hrevealB
   · exact hlt
