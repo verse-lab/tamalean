@@ -1002,3 +1002,88 @@ lemma Fr_linear_detailed (hdt : DetailedTraces dt) {r1 : MinimalRule P1 L1 Q1} {
   intro hr1 hr2 hFr1 hFr2
   by_contra hne
   exact Fr_linear_consumed hdt hr1 hFr1 P2 L2 Q2 j r2 hne hr2 hFr2
+
+-- DetailedTrace is deterministic: at each index, there's exactly one rule application
+-- So if two rule applications are at the same index, their action labels are equal
+lemma detailedRuleAppliedAt'_L_unique {r : MinimalRule P L Q} {r' : MinimalRule P' L' Q'} :
+    detailedRuleAppliedAt' dt r i →
+    detailedRuleAppliedAt' dt r' i →
+    L = L' := by
+  intro hr hr'
+  unfold detailedRuleAppliedAt' at hr hr'
+  obtain ⟨dt1, tail1, s1, s1', hdt1, hsteps1, hstep1⟩ := hr
+  obtain ⟨dt2, tail2, s2, s2', hdt2, hsteps2, hstep2⟩ := hr'
+  have hlen1 : dt1.length = i := (DetailedSteps_counter_exact hsteps1).symm
+  have hlen2 : dt2.length = i := (DetailedSteps_counter_exact hsteps2).symm
+  -- dt = dt1 ++ [ra1] ++ tail1 = dt2 ++ [ra2] ++ tail2
+  -- dt1.length = dt2.length = i, so dt1 = dt2 and ra1 = ra2
+  have heq : dt1 ++ [RuleApplication.mk P L Q r] ++ tail1 = dt2 ++ [RuleApplication.mk P' L' Q' r'] ++ tail2 :=
+    hdt1.trans hdt2.symm
+  have hlen_eq : dt1.length = dt2.length := by omega
+  simp only [List.append_assoc] at heq
+  have hprefix := List.append_inj heq hlen_eq
+  simp at hprefix
+  exact hprefix.2.1.2.1
+
+-- Psk uniqueness follows from Fr linearity
+-- If Psk A1 B1 psk and Psk A2 B2 psk both occur, then A1 = A2 and B1 = B2
+-- This is because:
+-- 1. Psk is only produced by registerPsk
+-- 2. registerPsk consumes Fr
+-- 3. Fr can only be consumed once (Fr linearity)
+-- 4. So there's only one registerPsk that produces Psk for a given psk
+lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces dt) :
+    detailedFactOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
+    detailedFactOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
+    A1 = A2 ∧ B1 = B2 := by
+  intro hPsk1 hPsk2
+  -- Psk is only produced by registerPsk
+  apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk1
+  apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk2
+  obtain ⟨P1, L1, Q1, r1, idx1, hraa1, hPsk_in_Q1, hidx1⟩ := hPsk1
+  obtain ⟨P2, L2, Q2, r2, idx2, hraa2, hPsk_in_Q2, hidx2⟩ := hPsk2
+  -- Case analysis on r1 - only registerPsk produces Psk
+  cases r1 with
+  | builtIn bir1 =>
+    cases bir1 with
+    | fr _ => simp at hPsk_in_Q1
+    | coerce => simp at hPsk_in_Q1
+    | pub _ => simp at hPsk_in_Q1
+    | gen_fresh => simp at hPsk_in_Q1
+    | isend => simp at hPsk_in_Q1
+    | irecv => simp at hPsk_in_Q1
+    | iequality => simp at hPsk_in_Q1
+  | @registerPsk psk1 A1' B1' hfr1 hA1 hB1 =>
+    simp at hPsk_in_Q1
+    obtain ⟨hA1_eq, hB1_eq, hpsk1_eq⟩ := hPsk_in_Q1
+    -- Case analysis on r2
+    cases r2 with
+    | builtIn bir2 =>
+      cases bir2 with
+      | fr _ => simp at hPsk_in_Q2
+      | coerce => simp at hPsk_in_Q2
+      | pub _ => simp at hPsk_in_Q2
+      | gen_fresh => simp at hPsk_in_Q2
+      | isend => simp at hPsk_in_Q2
+      | irecv => simp at hPsk_in_Q2
+      | iequality => simp at hPsk_in_Q2
+    | @registerPsk psk2 A2' B2' hfr2 hA2 hB2 =>
+      simp at hPsk_in_Q2
+      obtain ⟨hA2_eq, hB2_eq, hpsk2_eq⟩ := hPsk_in_Q2
+      -- Both rules consume Fr(psk)
+      have hFr1 : TamarinFact.Fr psk ∈ ({ TamarinFact.Fr psk1 } : Premise) := by simp [hpsk1_eq]
+      have hFr2 : TamarinFact.Fr psk ∈ ({ TamarinFact.Fr psk2 } : Premise) := by simp [hpsk2_eq]
+      -- By Fr_linear_detailed, idx1 = idx2
+      have hidx_eq := Fr_linear_detailed hdt hraa1 hraa2 hFr1 hFr2
+      subst hidx_eq
+      -- At the same index, the rules have the same action label
+      have hL_eq := detailedRuleAppliedAt'_L_unique hraa1 hraa2
+      -- The action labels are {Register A1' B1' psk1} and {Register A2' B2' psk2}
+      -- So A1' = A2' and B1' = B2'
+      simp at hL_eq
+      obtain ⟨hA_eq', hB_eq', _⟩ := hL_eq
+      constructor
+      · rw [hA1_eq, hA2_eq, hA_eq']
+      · rw [hB1_eq, hB2_eq, hB_eq']
+    | revealPsk => simp at hPsk_in_Q2
+  | revealPsk => simp at hPsk_in_Q1

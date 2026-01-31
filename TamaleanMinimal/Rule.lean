@@ -180,6 +180,58 @@ lemma fresh_unique_detailed :
   have h2' := detailedAtIdx_to_atIdx h2
   exact fresh_unique h1' h2' hij
 
+-- Helper: Steps implies there exists a DetailedSteps with the same effect
+lemma Steps_has_DetailedSteps {s : TamarinState} {tr : Trace} {n : Nat} {s' : TamarinState} :
+    Steps s tr n s' → ∃ dt, DetailedSteps s dt n s' ∧ dt.toTrace = tr := by
+  intro hsteps
+  induction hsteps with
+  | rfl s0 =>
+    exact ⟨[], DetailedSteps.rfl s0, rfl⟩
+  | ext r tr' n' hsteps' hstep ih =>
+    obtain ⟨dt', hdt'_steps, hdt'_eq⟩ := ih
+    let ra : RuleApplication := ⟨_, _, _, r⟩
+    refine ⟨dt' ++ [ra], DetailedSteps.ext ra dt' n' hdt'_steps hstep, ?_⟩
+    unfold DetailedTrace.toTrace
+    simp only [List.map_append, List.map_cons, List.map_nil]
+    exact congrArg (· ++ [_]) hdt'_eq
+
+-- For any Trace, there exists a DetailedTrace that projects to it
+lemma Traces_has_DetailedTrace : Traces tr → ∃ dt, DetailedTraces dt ∧ dt.toTrace = tr := by
+  intro htr
+  cases htr with
+  | mk hexists =>
+    obtain ⟨n, s', hsteps⟩ := hexists
+    obtain ⟨dt, hdt_steps, hdt_eq⟩ := Steps_has_DetailedSteps hsteps
+    apply Exists.intro dt
+    constructor
+    · apply DetailedTraces.mk
+      apply Exists.intro n
+      apply Exists.intro s'
+      exact hdt_steps
+    · exact hdt_eq
+
+-- If atIdx on the projected trace, then detailedAtIdx on the original
+lemma atIdx_to_detailedAtIdx (hdt : DetailedTraces dt) (heq : dt.toTrace = tr) :
+    atIdx tr f i → detailedAtIdx dt f i := by
+  intro hatIdx
+  unfold atIdx at hatIdx
+  obtain ⟨_, hlt, hf⟩ := hatIdx
+  unfold detailedAtIdx
+  constructor
+  · exact hdt
+  · have hlen : dt.toTrace.length = dt.length := by unfold DetailedTrace.toTrace; simp
+    have hlt' : i < dt.length := by rw [← hlen, heq]; exact hlt
+    apply Exists.intro hlt'
+    unfold DetailedTrace.toTrace at heq
+    have hget : tr[i] = dt[i].L := by
+      have h : tr[i]'hlt = (dt.map (·.L))[i]'(by simp; exact hlt') := by
+        congr 1
+        exact heq.symm
+      simp [List.getElem_map] at h
+      exact h
+    rw [hget] at hf
+    exact hf
+
 -- ============================================================================
 -- Fact Production Lemmas: Which rules produce which facts
 -- ============================================================================
