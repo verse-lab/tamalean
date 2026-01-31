@@ -288,10 +288,10 @@ lemma K_requires_KU :
 
 lemma Reveal_source :
     detailedAtIdx dt (ActionFact.Reveal t) k →
-    ∃ A B psk, (t = A ∨ t = B) ∧ detailedRuleAppliedAt' dt (@MinimalRule.revealPsk A B psk) k :=
+    ∃ A B psk, (t = A ∨ t = B) ∧ ruleAppliedAt dt (@MinimalRule.revealPsk A B psk) k :=
   by
     intro hReveal
-    apply detailedAtIdx_detailedRuleAppliedAt' at hReveal
+    apply detailedAtIdx_ruleAppliedAt at hReveal
     obtain ⟨P, L, Q, r, hraa, hlin⟩ := hReveal
     cases r with
     | builtIn bir =>
@@ -319,13 +319,13 @@ lemma Reveal_source :
 -- The fact that idx = j (not strictly less) is correct because:
 -- - isend at index j requires KU(psk) as premise
 -- - KU(psk) must be in state before the j-th rule executes
--- - That state is reached after j steps, so detailedFactOccursAt holds at j
+-- - That state is reached after j steps, so factOccursAt holds at j
 lemma K_implies_KU_detailed :
     detailedAtIdx dt (ActionFact.K psk) j →
-    detailedFactOccursAt dt (TamarinFact.KU psk) j :=
+    factOccursAt dt (TamarinFact.KU psk) j :=
   by
     intro hK
-    apply detailedAtIdx_detailedRuleAppliedAt' at hK
+    apply detailedAtIdx_ruleAppliedAt at hK
     obtain ⟨P, L, Q, r, hraa, hlin⟩ := hK
     cases r with
     | builtIn bir =>
@@ -333,7 +333,7 @@ lemma K_implies_KU_detailed :
       | @isend x =>
         simp at hlin
         have hKU : TamarinFact.KU psk ∈ ({ TamarinFact.KU x } : Premise) := by simp [hlin]
-        exact detailedRuleAppliedAt'_factOccursAt _ hKU hraa
+        exact ruleAppliedAt_factOccursAt _ hKU hraa
       | fr _ => simp at hlin
       | coerce => simp at hlin
       | pub _ => simp at hlin
@@ -350,14 +350,14 @@ lemma K_implies_KU_detailed :
 -- Detailed version: KU can only come from specific sources
 -- Key advantage: we get the EXACT rule from the trace, no existential ambiguity
 lemma KU_source_detailed (hfr : IsFresh psk) :
-    detailedFactOccursAt dt (TamarinFact.KU psk) i →
-    (∃ j, j < i ∧ detailedFactOccursAt dt (TamarinFact.Out psk) j) ∨
-    (∃ j, j < i ∧ detailedFactOccursAt dt (TamarinFact.Fr psk) j) :=
+    factOccursAt dt (TamarinFact.KU psk) i →
+    (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Out psk) j) ∨
+    (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Fr psk) j) :=
   by
     intro hKU
     induction i using Nat.strong_induction_on with
     | _ n ih =>
-      apply detailedFactOccursAt_detailedRuleAppliedAt' at hKU
+      apply factOccursAt_ruleAppliedAt at hKU
       obtain ⟨P, L, Q, r, idx, hraa, hq, hidx⟩ := hKU
       cases r with
       | builtIn bir =>
@@ -367,8 +367,8 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
         | @coerce x =>
           simp at hq
           have hKD : TamarinFact.KD psk ∈ ({ TamarinFact.KD x } : Premise) := by simp [hq]
-          apply detailedRuleAppliedAt'_factOccursAt _ hKD at hraa
-          apply detailedFactOccursAt_detailedRuleAppliedAt' at hraa
+          apply ruleAppliedAt_factOccursAt _ hKD at hraa
+          apply factOccursAt_ruleAppliedAt at hraa
           obtain ⟨P', L', Q', r', idx', hraa', hq', hidx'⟩ := hraa
           cases r' with
           | builtIn bir' =>
@@ -376,7 +376,7 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
             | @irecv y =>
               simp at hq'
               have hOut : TamarinFact.Out psk ∈ ({ TamarinFact.Out y } : Premise) := by simp [hq']
-              apply detailedRuleAppliedAt'_factOccursAt _ hOut at hraa'
+              apply ruleAppliedAt_factOccursAt _ hOut at hraa'
               apply Or.inl
               apply Exists.intro idx'
               apply And.intro _ hraa'
@@ -397,7 +397,7 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
         | @gen_fresh x =>
           simp at hq
           have hFr : TamarinFact.Fr psk ∈ ({ TamarinFact.Fr x } : Premise) := by simp [hq]
-          apply detailedRuleAppliedAt'_factOccursAt _ hFr at hraa
+          apply ruleAppliedAt_factOccursAt _ hFr at hraa
           apply Or.inr
           apply Exists.intro idx
           apply And.intro hidx hraa
@@ -415,15 +415,15 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
 -- Stronger version: returns the rule application in the inr case
 -- This allows us to use Fr_linear_detailed directly
 lemma KU_source_detailed_strong (hfr : IsFresh psk) :
-    detailedFactOccursAt dt (TamarinFact.KU psk) i →
-    (∃ j, j < i ∧ detailedFactOccursAt dt (TamarinFact.Out psk) j) ∨
-    (∃ j P L Q, ∃ r : MinimalRule P L Q, j < i ∧ detailedRuleAppliedAt' dt r j ∧
+    factOccursAt dt (TamarinFact.KU psk) i →
+    (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Out psk) j) ∨
+    (∃ j P L Q, ∃ r : MinimalRule P L Q, j < i ∧ ruleAppliedAt dt r j ∧
       TamarinFact.Fr psk ∈ P ∧ TamarinFact.KU psk ∈ Q) :=
   by
     intro hKU
     induction i using Nat.strong_induction_on with
     | _ n ih =>
-      apply detailedFactOccursAt_detailedRuleAppliedAt' at hKU
+      apply factOccursAt_ruleAppliedAt at hKU
       obtain ⟨P, L, Q, r, idx, hraa, hq, hidx⟩ := hKU
       cases r with
       | builtIn bir =>
@@ -432,8 +432,8 @@ lemma KU_source_detailed_strong (hfr : IsFresh psk) :
         | @coerce x =>
           simp at hq
           have hKD : TamarinFact.KD psk ∈ ({ TamarinFact.KD x } : Premise) := by simp [hq]
-          apply detailedRuleAppliedAt'_factOccursAt _ hKD at hraa
-          apply detailedFactOccursAt_detailedRuleAppliedAt' at hraa
+          apply ruleAppliedAt_factOccursAt _ hKD at hraa
+          apply factOccursAt_ruleAppliedAt at hraa
           obtain ⟨P', L', Q', r', idx', hraa', hq', hidx'⟩ := hraa
           cases r' with
           | builtIn bir' =>
@@ -441,7 +441,7 @@ lemma KU_source_detailed_strong (hfr : IsFresh psk) :
             | @irecv y =>
               simp at hq'
               have hOut : TamarinFact.Out psk ∈ ({ TamarinFact.Out y } : Premise) := by simp [hq']
-              apply detailedRuleAppliedAt'_factOccursAt _ hOut at hraa'
+              apply ruleAppliedAt_factOccursAt _ hOut at hraa'
               apply Or.inl
               apply Exists.intro idx'
               apply And.intro _ hraa'
@@ -478,11 +478,11 @@ lemma KU_source_detailed_strong (hfr : IsFresh psk) :
 
 -- Detailed version: Out(psk) can only come from revealPsk
 lemma Out_source_detailed :
-    detailedFactOccursAt dt (TamarinFact.Out psk) i →
-    ∃ A B idx, idx < i ∧ detailedRuleAppliedAt' dt (@MinimalRule.revealPsk A B psk) idx :=
+    factOccursAt dt (TamarinFact.Out psk) i →
+    ∃ A B idx, idx < i ∧ ruleAppliedAt dt (@MinimalRule.revealPsk A B psk) idx :=
   by
     intro hOut
-    apply detailedFactOccursAt_detailedRuleAppliedAt' at hOut
+    apply factOccursAt_ruleAppliedAt at hOut
     obtain ⟨P, L, Q, r, idx, hraa, hq, hidx⟩ := hOut
     cases r with
     | builtIn bir =>
@@ -507,10 +507,10 @@ lemma Out_source_detailed :
 -- Detailed version: K action implies isend rule was applied, which needs KU
 lemma K_implies_KU_detailed' :
     detailedAtIdx dt (ActionFact.K psk) j →
-    detailedFactOccursAt dt (TamarinFact.KU psk) j :=
+    factOccursAt dt (TamarinFact.KU psk) j :=
   by
     intro hK
-    apply detailedAtIdx_detailedRuleAppliedAt' at hK
+    apply detailedAtIdx_ruleAppliedAt at hK
     obtain ⟨P, L, Q, r, hraa, hlin⟩ := hK
     cases r with
     | builtIn bir =>
@@ -518,7 +518,7 @@ lemma K_implies_KU_detailed' :
       | @isend x =>
         simp at hlin
         have hKU : TamarinFact.KU psk ∈ ({ TamarinFact.KU x } : Premise) := by simp [hlin]
-        exact detailedRuleAppliedAt'_factOccursAt _ hKU hraa
+        exact ruleAppliedAt_factOccursAt _ hKU hraa
       | fr _ => simp at hlin
       | coerce => simp at hlin
       | pub _ => simp at hlin
@@ -563,7 +563,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
   intro dt hdttraces hReg hK
   -- Extract Register rule info first
   have hReg_copy := hReg
-  apply detailedAtIdx_detailedRuleAppliedAt' at hReg_copy
+  apply detailedAtIdx_ruleAppliedAt at hReg_copy
   obtain ⟨P_reg, L_reg, Q_reg, r_reg, hraa_reg, hlin_reg⟩ := hReg_copy
   have hReg_info : TamarinFact.Fr psk ∈ P_reg ∧ TamarinFact.Psk (Term.Const "A") (Term.Const "B") psk ∈ Q_reg :=
     @Register_only_from_registerPsk P_reg L_reg Q_reg (Term.Const "A") (Term.Const "B") psk r_reg hlin_reg
@@ -581,11 +581,11 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     obtain ⟨A', B', idx_reveal, hidx_reveal, hraa_reveal⟩ := hOut
     -- revealPsk requires Psk(A', B', psk) as premise
     have hPsk_in_P : TamarinFact.Psk A' B' psk ∈ ({ TamarinFact.Psk A' B' psk } : Premise) := by simp
-    have hPsk_reveal : detailedFactOccursAt dt (TamarinFact.Psk A' B' psk) idx_reveal :=
-      detailedRuleAppliedAt'_factOccursAt _ hPsk_in_P hraa_reveal
+    have hPsk_reveal : factOccursAt dt (TamarinFact.Psk A' B' psk) idx_reveal :=
+      ruleAppliedAt_factOccursAt _ hPsk_in_P hraa_reveal
     -- registerPsk produces Psk(A,B,psk)
     -- By Psk uniqueness, A' = Term.Const "A" and B' = Term.Const "B"
-    have hPsk_from_reg := detailedRuleAppliedAt_produces_fact r_reg hReg_info.2 hraa_reg
+    have hPsk_from_reg := ruleAppliedAt_produces_fact r_reg hReg_info.2 hraa_reg
     have ⟨hA_eq, hB_eq⟩ := Psk_unique_for_psk_detailed hdttraces hPsk_reveal hPsk_from_reg
     -- revealPsk has Reveal(A') and Reveal(B') in its action label
     -- Show Reveal(A') is at idx_reveal
@@ -593,7 +593,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     constructor
     · left
       -- Need to show detailedAtIdx dt (ActionFact.Reveal (Term.Const "A")) idx_reveal
-      unfold detailedRuleAppliedAt' at hraa_reveal
+      unfold ruleAppliedAt at hraa_reveal
       obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa_reveal
       -- First establish the trace structure
       have hdt_eq : dt = dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk A' B' psk)] ++ tail := hdt.symm
@@ -621,7 +621,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     -- But registerPsk has Register in L_reg, while gen_fresh has KU in L_gen
     exfalso
     subst hidx_eq
-    have hL_eq := detailedRuleAppliedAt'_L_unique hraa_reg hraa_gen
+    have hL_eq := ruleAppliedAt_L_unique hraa_reg hraa_gen
     -- L_reg contains Register, L_gen contains KU
     have hReg_in_L : ActionFact.Register (Term.Const "A") (Term.Const "B") psk ∈ L_reg := hlin_reg
     rw [hL_eq] at hReg_in_L
@@ -658,7 +658,7 @@ lemma psk_secrecy (hfr : IsFresh psk) :
     forallTraces (fun tr =>
       atIdx tr (ActionFact.Register (Term.Const "A") (Term.Const "B") psk) i →
       atIdx tr (ActionFact.K psk) j →
-      ∃ k, (atIdx tr (ActionFact.Reveal (Term.Const "A")) k ∨
+      ∃ k, (atIdx tr (ActionFact.Reveal (Term.Const "A")) k ∧
             atIdx tr (ActionFact.Reveal (Term.Const "B")) k) ∧ k < j) := by
   unfold forallTraces
   intro tr htraces hReg hK

@@ -368,17 +368,17 @@ lemma Fr_count_stays_zero
 -- expresses that Fr(f) will not show up in any state after being consumed once
 lemma Fr_consumed {r : MinimalRule P L Q}
     (hdt : DetailedTraces dt)
-    (hraa : detailedRuleAppliedAt' dt r i)
+    (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
-    forall j, i < j → ¬detailedFactOccursAt dt (TamarinFact.Fr f) j := by
+    forall j, i < j → ¬factOccursAt dt (TamarinFact.Fr f) j := by
   intro j hij hoccurs
 
   -- Step 1: Unfold hraa to get the state after step i
-  unfold detailedRuleAppliedAt' at hraa
+  unfold ruleAppliedAt at hraa
   obtain ⟨dt_i, tail_i, s_i, s_i', hdt_i, hsteps_i, hstep_i⟩ := hraa
 
   -- Step 2: Unfold hoccurs to get Fr f ∈ s_j
-  unfold detailedFactOccursAt at hoccurs
+  unfold factOccursAt at hoccurs
   obtain ⟨dt_j, tail_j, s_j, hdt_j, hsteps_j, hFr_in_sj⟩ := hoccurs
 
   -- Step 3: From hstep_i, extract frame_i and show Fr f count = 0 after step i
@@ -918,9 +918,9 @@ lemma Fr_consumed {r : MinimalRule P L Q}
 -- Fr f is not in the state before Fresh f happens
 lemma Fr_not_yet_created
     (hai : detailedAtIdx dt (ActionFact.Fresh f) i) :
-    forall j, j < i → ¬detailedFactOccursAt dt (TamarinFact.Fr f) j := by
+    forall j, j < i → ¬factOccursAt dt (TamarinFact.Fr f) j := by
   intro j hjlt hoccurs
-  unfold detailedFactOccursAt at hoccurs
+  unfold factOccursAt at hoccurs
   obtain ⟨dt_j, tail_j, s_j, hdt_eq, hsteps_j, hFr_in_sj⟩ := hoccurs
   -- By Fr_implies_creation, Fresh f happened at some k < j
   obtain ⟨k, hk_lt_j, hFresh_k⟩ := Fr_implies_creation hsteps_j hFr_in_sj
@@ -949,9 +949,9 @@ lemma Fr_not_yet_created
 
 lemma Fr_linear_consumed {r : MinimalRule P L Q}
     (hdt : DetailedTraces dt)
-    (hraa : detailedRuleAppliedAt' dt r i)
+    (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
-    ∀ P' L' Q' j, ∀ r' : MinimalRule P' L' Q', i ≠ j → detailedRuleAppliedAt' dt r' j → TamarinFact.Fr f ∉ P' := by
+    ∀ P' L' Q' j, ∀ r' : MinimalRule P' L' Q', i ≠ j → ruleAppliedAt dt r' j → TamarinFact.Fr f ∉ P' := by
   intro P' L' Q' j r' hne hr'
   by_contra hFr'
   -- r' consumes Fr f at step j, and r consumes Fr f at step i, with i ≠ j
@@ -960,19 +960,19 @@ lemma Fr_linear_consumed {r : MinimalRule P L Q}
     -- But r' at step j needs Fr f in state_j. Contradiction.
     have hconsumed := Fr_consumed hdt hraa hf j hij
     -- r' applied at j means Fr f ∈ P' ⊆ state_j, so Fr f occurs at state j
-    unfold detailedRuleAppliedAt' at hr'
+    unfold ruleAppliedAt at hr'
     obtain ⟨dt_j, tail_j, s_j, s_j', hdt_eq, hsteps_j, hstep_j⟩ := hr'
     -- From Step s_j r' s_j', we know s_j = frame + P' for some frame
     cases hstep_j with
     | mk _ frame =>
       -- s_j = frame + P', so Fr f ∈ s_j
       have hFr_in_sj : TamarinFact.Fr f ∈ frame + P' := Multiset.mem_add.mpr (Or.inr hFr')
-      -- This means detailedFactOccursAt dt (Fr f) j
+      -- This means factOccursAt dt (Fr f) j
       -- hdt_eq : dt_j ++ [ra] ++ tail_j = dt, so dt_j ++ ([ra] ++ tail_j) = dt
       have hdt_eq' : dt_j ++ ({ P := P', L := L', Q := Q', rule := r' } :: tail_j) = dt := by
         rw [← List.singleton_append, ← List.append_assoc]; exact hdt_eq
-      have hoccurs : detailedFactOccursAt dt (TamarinFact.Fr f) j := by
-        unfold detailedFactOccursAt
+      have hoccurs : factOccursAt dt (TamarinFact.Fr f) j := by
+        unfold factOccursAt
         exact ⟨dt_j, { P := P', L := L', Q := Q', rule := r' } :: tail_j, frame + P', hdt_eq', hsteps_j, hFr_in_sj⟩
       exact hconsumed hoccurs
   · -- i = j: contradicts hne
@@ -981,21 +981,21 @@ lemma Fr_linear_consumed {r : MinimalRule P L Q}
     -- But r at step i needs Fr f in state_i. Contradiction.
     have hconsumed := Fr_consumed hdt hr' hFr' i hji
     -- r applied at i means Fr f ∈ P ⊆ state_i, so Fr f occurs at state i
-    unfold detailedRuleAppliedAt' at hraa
+    unfold ruleAppliedAt at hraa
     obtain ⟨dt_i, tail_i, s_i, s_i', hdt_eq, hsteps_i, hstep_i⟩ := hraa
     cases hstep_i with
     | mk _ frame =>
       have hFr_in_si : TamarinFact.Fr f ∈ frame + P := Multiset.mem_add.mpr (Or.inr hf)
       have hdt_eq' : dt_i ++ ({ P := P, L := L, Q := Q, rule := r } :: tail_i) = dt := by
         rw [← List.singleton_append, ← List.append_assoc]; exact hdt_eq
-      have hoccurs : detailedFactOccursAt dt (TamarinFact.Fr f) i := by
-        unfold detailedFactOccursAt
+      have hoccurs : factOccursAt dt (TamarinFact.Fr f) i := by
+        unfold factOccursAt
         exact ⟨dt_i, { P := P, L := L, Q := Q, rule := r } :: tail_i, frame + P, hdt_eq', hsteps_i, hFr_in_si⟩
       exact hconsumed hoccurs
 
 lemma Fr_linear_detailed (hdt : DetailedTraces dt) {r1 : MinimalRule P1 L1 Q1} {r2 : MinimalRule P2 L2 Q2} :
-    detailedRuleAppliedAt' dt r1 i →
-    detailedRuleAppliedAt' dt r2 j →
+    ruleAppliedAt dt r1 i →
+    ruleAppliedAt dt r2 j →
     TamarinFact.Fr f ∈ P1 →
     TamarinFact.Fr f ∈ P2 →
     i = j := by
@@ -1005,12 +1005,12 @@ lemma Fr_linear_detailed (hdt : DetailedTraces dt) {r1 : MinimalRule P1 L1 Q1} {
 
 -- DetailedTrace is deterministic: at each index, there's exactly one rule application
 -- So if two rule applications are at the same index, their action labels are equal
-lemma detailedRuleAppliedAt'_L_unique {r : MinimalRule P L Q} {r' : MinimalRule P' L' Q'} :
-    detailedRuleAppliedAt' dt r i →
-    detailedRuleAppliedAt' dt r' i →
+lemma ruleAppliedAt_L_unique {r : MinimalRule P L Q} {r' : MinimalRule P' L' Q'} :
+    ruleAppliedAt dt r i →
+    ruleAppliedAt dt r' i →
     L = L' := by
   intro hr hr'
-  unfold detailedRuleAppliedAt' at hr hr'
+  unfold ruleAppliedAt at hr hr'
   obtain ⟨dt1, tail1, s1, s1', hdt1, hsteps1, hstep1⟩ := hr
   obtain ⟨dt2, tail2, s2, s2', hdt2, hsteps2, hstep2⟩ := hr'
   have hlen1 : dt1.length = i := (DetailedSteps_counter_exact hsteps1).symm
@@ -1033,13 +1033,13 @@ lemma detailedRuleAppliedAt'_L_unique {r : MinimalRule P L Q} {r' : MinimalRule 
 -- 3. Fr can only be consumed once (Fr linearity)
 -- 4. So there's only one registerPsk that produces Psk for a given psk
 lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces dt) :
-    detailedFactOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
-    detailedFactOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
+    factOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
+    factOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
     A1 = A2 ∧ B1 = B2 := by
   intro hPsk1 hPsk2
   -- Psk is only produced by registerPsk
-  apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk1
-  apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk2
+  apply factOccursAt_ruleAppliedAt at hPsk1
+  apply factOccursAt_ruleAppliedAt at hPsk2
   obtain ⟨P1, L1, Q1, r1, idx1, hraa1, hPsk_in_Q1, hidx1⟩ := hPsk1
   obtain ⟨P2, L2, Q2, r2, idx2, hraa2, hPsk_in_Q2, hidx2⟩ := hPsk2
   -- Case analysis on r1 - only registerPsk produces Psk
@@ -1077,7 +1077,7 @@ lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces dt) :
       have hidx_eq := Fr_linear_detailed hdt hraa1 hraa2 hFr1 hFr2
       subst hidx_eq
       -- At the same index, the rules have the same action label
-      have hL_eq := detailedRuleAppliedAt'_L_unique hraa1 hraa2
+      have hL_eq := ruleAppliedAt_L_unique hraa1 hraa2
       -- The action labels are {Register A1' B1' psk1} and {Register A2' B2' psk2}
       -- So A1' = A2' and B1' = B2'
       simp at hL_eq

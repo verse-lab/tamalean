@@ -72,15 +72,15 @@ def detailedAtIdx (dt : DetailedTrace) (f : ActionFact) (idx : Nat) : Prop :=
   DetailedTraces dt ∧ ∃ h : idx < dt.length, f ∈ dt[idx].L
 
 -- Predicate: fact occurs at a given index in a detailed trace
-def detailedFactOccursAt (dt : DetailedTrace) (f : TamarinFact) (idx : Nat) : Prop :=
+def factOccursAt (dt : DetailedTrace) (f : TamarinFact) (idx : Nat) : Prop :=
   ∃ dt' tail s', dt' ++ tail = dt ∧ DetailedSteps initialState dt' idx s' ∧ f ∈ s'
 
 -- Predicate: a specific rule application occurs at a given index
 def detailedRuleAppliedAt (dt : DetailedTrace) (ra : RuleApplication) (idx : Nat) : Prop :=
   idx < dt.length ∧ dt[idx]? = some ra
 
--- Alternative: rule with given properties applied at index
-def detailedRuleAppliedAt' (dt : DetailedTrace) (r : MinimalRule P L Q) (idx : Nat) : Prop :=
+-- Predicate: rule with given properties applied at index
+def ruleAppliedAt (dt : DetailedTrace) (r : MinimalRule P L Q) (idx : Nat) : Prop :=
   ∃ dt' tail s s', dt' ++ [ RuleApplication.mk P L Q r] ++ tail = dt ∧ DetailedSteps initialState dt' idx s ∧ Step s r s'
 
 -- ============================================================================
@@ -103,12 +103,6 @@ inductive Traces : Trace → Prop where
 def atIdx (tr : Trace) (f : ActionFact) (idx : Nat) : Prop :=
   -- Traces tr ∧ idx < tr.length ∧ f ∈ tr.getI idx
   Traces tr ∧ ∃ h : idx < tr.length, f ∈ tr[idx]
-
-def factOccursAt (tr : Trace) (f : TamarinFact) (idx : Nat) : Prop :=
-  ∃ tr' tail s', tr' ++ tail = tr ∧ Steps initialState tr' idx s' ∧ f ∈ s'
-
-def ruleAppliedAt (tr : Trace) (r : MinimalRule P L Q) (idx : Nat) : Prop :=
-  ∃ tr' tail s s', tr' ++ [L] ++ tail = tr ∧ Steps initialState tr' idx s ∧ Step s r s'
 
 def forallTraces (P : Trace → Prop) : Prop :=
   ∀ tr, Traces tr → P tr
@@ -668,46 +662,6 @@ lemma ruleAppliedAt_transitive : ruleAppliedAt tr1 r idx → ruleAppliedAt (tr1 
       apply ih at hraa
       unfold ruleAppliedAt
       unfold ruleAppliedAt at hraa
-      obtain ⟨tr'', tail, s, s', htr'', hsteps, hstep⟩ := hraa
-      apply Exists.intro tr''
-      apply Exists.intro (tail ++ [e])
-      apply Exists.intro s
-      apply Exists.intro s'
-      apply And.intro _ (And.intro hsteps hstep)
-      rw [← List.append_assoc]
-      rw [htr'']
-      simp
-
-lemma detailedRuleAppliedAt_transitive : detailedRuleAppliedAt' tr1 r idx → detailedRuleAppliedAt' (tr1 ++ tr2) r idx :=
-  by
-    induction tr2 using List.reverseRecOn with
-    | nil =>
-      grind
-    | append_singleton tr' e ih =>
-      intro hraa
-      apply ih at hraa
-      unfold detailedRuleAppliedAt'
-      unfold detailedRuleAppliedAt' at hraa
-      obtain ⟨dt'', tail, s, s', hdt'', hsteps, hstep⟩ := hraa
-      apply Exists.intro dt''
-      apply Exists.intro (tail ++ [e])
-      apply Exists.intro s
-      apply Exists.intro s'
-      apply And.intro _ (And.intro hsteps hstep)
-      rw [← List.append_assoc]
-      rw [hdt'']
-      simp
-
-lemma detailedRuleAppliedAt'_transitive : detailedRuleAppliedAt' tr1 r idx → detailedRuleAppliedAt' (tr1 ++ tr2) r idx :=
-  by
-    induction tr2 using List.reverseRecOn with
-    | nil =>
-      grind
-    | append_singleton tr' e ih =>
-      intro hraa
-      apply ih at hraa
-      unfold detailedRuleAppliedAt'
-      unfold detailedRuleAppliedAt' at hraa
       obtain ⟨dt'', tail, s, s', hdt'', hsteps, hstep⟩ := hraa
       apply Exists.intro dt''
       apply Exists.intro (tail ++ [e])
@@ -728,99 +682,6 @@ lemma ruleAppliedAt_subtrace {r : MinimalRule P L Q} (hidx : idx < tr1.length) :
       have hraa' : ruleAppliedAt (tr1 ++ tr') r idx :=
         by
           unfold ruleAppliedAt at hraa
-          obtain ⟨tr'_1, tail, s, s', htr, hsteps, hstep⟩ := hraa
-          have htr'_1_len : tr'_1.length = idx :=
-            by
-              apply Steps_counter_exact at hsteps
-              grind
-          -- tr'_1 ++ [L] ++ tail = tr1 ++ (tr' ++ [e])
-          -- Since tr'_1.length = idx < tr1.length, the action label [L] is within tr1
-          unfold ruleAppliedAt
-          -- Decompose tr1 at position idx
-          have htr1_decomp : ∃ a b, tr1 = a ++ b ∧ a.length = idx :=
-            by
-              apply Exists.intro (tr1.take idx)
-              apply Exists.intro (tr1.drop idx)
-              simp
-              apply min_eq_left
-              grind
-          obtain ⟨tr_a, tr_b, htr1, ha⟩ := htr1_decomp
-          -- Show tr_a = tr'_1 using length and prefix matching
-          have htr_a_eq_tr'_1 : tr_a = tr'_1 :=
-            by
-              have h1 : tr'_1 ++ ([L] ++ tail) = tr1 ++ (tr' ++ [e]) := by
-                simp only [← List.append_assoc] at htr ⊢
-                exact htr
-              rw [htr1] at h1
-              have h2 : tr'_1 ++ ([L] ++ tail) = tr_a ++ (tr_b ++ (tr' ++ [e])) := by
-                simp only [← List.append_assoc] at h1 ⊢
-                exact h1
-              have hlen_eq : tr'_1.length = tr_a.length := by rw [htr'_1_len, ha]
-              exact (List.append_inj h2 hlen_eq).1.symm
-          -- Now we know tr1 = tr'_1 ++ tr_b
-          have htr1' : tr1 = tr'_1 ++ tr_b := by rw [htr1, htr_a_eq_tr'_1]
-          -- From htr: tr'_1 ++ [L] ++ tail = tr1 ++ tr' ++ [e] = tr'_1 ++ tr_b ++ tr' ++ [e]
-          -- So [L] ++ tail = tr_b ++ tr' ++ [e]
-          -- Thus tr_b = [L] ++ rest for some rest, and tail = rest ++ tr' ++ [e]
-          have htail_decomp : ∃ rest, tr_b = [L] ++ rest ∧ tail = rest ++ tr' ++ [e] :=
-            by
-              have h1 : tr'_1 ++ ([L] ++ tail) = tr'_1 ++ (tr_b ++ (tr' ++ [e])) := by
-                rw [htr1'] at htr
-                simp only [List.append_assoc] at htr ⊢
-                exact htr
-              have h2 : [L] ++ tail = tr_b ++ (tr' ++ [e]) :=
-                (List.append_inj h1 rfl).2
-              -- tr_b must start with [L] since the action label is at index idx
-              -- tr_b = tr1.drop idx, which has length > 0 since idx < tr1.length
-              have htr_b_nonempty : tr_b.length > 0 := by
-                have h : tr1.length = tr'_1.length + tr_b.length := by
-                  rw [htr1']
-                  simp
-                rw [htr'_1_len] at h
-                omega
-              match htr_b : tr_b with
-              | [] => simp at htr_b_nonempty
-              | b :: bs =>
-                have hb_eq : b = L :=
-                  by
-                    have h3 : [L] ++ tail = [b] ++ (bs ++ (tr' ++ [e])) := by
-                      simp only [List.cons_append] at h2
-                      simp only [List.cons_append]
-                      exact h2
-                    simp at h3
-                    exact h3.1.symm
-                apply Exists.intro bs
-                constructor
-                · rw [hb_eq]; rfl
-                · have h3 : [L] ++ tail = [b] ++ (bs ++ (tr' ++ [e])) := by
-                    simp only [List.cons_append] at h2
-                    simp only [List.cons_append]
-                    exact h2
-                  simp at h3
-                  simp only [List.append_assoc]
-                  exact h3.2
-          obtain ⟨rest, htr_b_eq, htail_eq⟩ := htail_decomp
-          apply Exists.intro tr'_1
-          apply Exists.intro (rest ++ tr')
-          apply Exists.intro s
-          apply Exists.intro s'
-          apply And.intro _ (And.intro hsteps hstep)
-          -- Show: tr'_1 ++ [L] ++ (rest ++ tr') = tr1 ++ tr'
-          rw [htr1', htr_b_eq]
-          simp only [List.append_assoc]
-      apply ih at hraa'
-      exact hraa'
-
-lemma detailedRuleAppliedAt'_subtrace {r : MinimalRule P L Q} (hidx : idx < tr1.length) : detailedRuleAppliedAt' (tr1 ++ tr2) r idx → detailedRuleAppliedAt' tr1 r idx :=
-  by
-    induction tr2 using List.reverseRecOn with
-    | nil =>
-      grind
-    | append_singleton tr' e ih =>
-      intro hraa
-      have hraa' : detailedRuleAppliedAt' (tr1 ++ tr') r idx :=
-        by
-          unfold detailedRuleAppliedAt' at hraa
           obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa
           have hdt'_len : dt'.length = idx :=
             by
@@ -828,7 +689,7 @@ lemma detailedRuleAppliedAt'_subtrace {r : MinimalRule P L Q} (hidx : idx < tr1.
               grind
           -- dt' ++ [ra] ++ tail = tr1 ++ (tr' ++ [e])
           -- Since dt'.length = idx < tr1.length, the rule application is within tr1
-          unfold detailedRuleAppliedAt'
+          unfold ruleAppliedAt
           -- Decompose tr1 at position idx
           have htr1_decomp : ∃ a b, tr1 = a ++ b ∧ a.length = idx :=
             by
@@ -914,25 +775,6 @@ lemma factOccursAt_transitive : factOccursAt tr1 f idx → factOccursAt (tr1 ++ 
       apply ih at hfoa
       unfold factOccursAt
       unfold factOccursAt at hfoa
-      obtain ⟨tr'', tail, s', htr'', hsteps, hf⟩ := hfoa
-      apply Exists.intro tr''
-      apply Exists.intro (tail ++ [e])
-      apply Exists.intro s'
-      apply And.intro _ (And.intro hsteps hf)
-      rw [← List.append_assoc]
-      rw [htr'']
-      simp
-
-lemma detailedFactOccursAt_transitive : detailedFactOccursAt tr1 f idx → detailedFactOccursAt (tr1 ++ tr2) f idx :=
-  by
-    induction tr2 using List.reverseRecOn with
-    | nil =>
-      grind
-    | append_singleton tr' e ih =>
-      intro hfoa
-      apply ih at hfoa
-      unfold detailedFactOccursAt
-      unfold detailedFactOccursAt at hfoa
       obtain ⟨dt'', tail, s', hdt'', hsteps, hf⟩ := hfoa
       apply Exists.intro dt''
       apply Exists.intro (tail ++ [e])
@@ -952,47 +794,6 @@ lemma factOccursAt_subtrace (hidx : idx ≤ tr1.length) : factOccursAt (tr1 ++ t
       have hfoa' : factOccursAt (tr1 ++ tr') f idx :=
         by
           unfold factOccursAt at hfoa
-          obtain ⟨tr'_1, tail, s', htr, hsteps, hf⟩ := hfoa
-          have htr'_1 : tr'_1.length = idx :=
-            by
-              apply Steps_counter_exact at hsteps
-              grind
-          have htr1 : ∃ a b, tr1 = a ++ b ∧ a.length = idx :=
-            by
-              apply Exists.intro (tr1.take idx)
-              apply Exists.intro (tr1.drop idx)
-              simp
-              apply min_eq_left
-              grind
-          obtain ⟨tr_a, tr_b, htr1, ha⟩ := htr1
-          unfold factOccursAt
-          apply Exists.intro tr'_1
-          apply Exists.intro (tr_b ++ tr')
-          apply Exists.intro s'
-          apply And.intro _ (And.intro hsteps hf)
-          rw [htr1]
-          have htra : tr_a = tr'_1 :=
-            by
-              rw [htr1] at htr
-              rw [List.append_assoc] at htr
-              apply List.append_inj at htr
-              rw [ha] at htr
-              rw [htr'_1] at htr
-              grind
-          grind
-      apply ih at hfoa'
-      exact hfoa'
-
-lemma detailedFactOccursAt_subtrace (hidx : idx ≤ tr1.length) : detailedFactOccursAt (tr1 ++ tr2) f idx → detailedFactOccursAt tr1 f idx :=
-  by
-    induction tr2 using List.reverseRecOn with
-    | nil =>
-      grind
-    | append_singleton tr' e ih =>
-      intro hfoa
-      have hfoa' : detailedFactOccursAt (tr1 ++ tr') f idx :=
-        by
-          unfold detailedFactOccursAt at hfoa
           obtain ⟨dt'_1, tail, s', hdt, hsteps, hf⟩ := hfoa
           have hdt'_1 : dt'_1.length = idx :=
             by
@@ -1006,7 +807,7 @@ lemma detailedFactOccursAt_subtrace (hidx : idx ≤ tr1.length) : detailedFactOc
               apply min_eq_left
               grind
           obtain ⟨tr_a, tr_b, htr1, ha⟩ := htr1
-          unfold detailedFactOccursAt
+          unfold factOccursAt
           apply Exists.intro dt'_1
           apply Exists.intro (tr_b ++ tr')
           apply Exists.intro s'
@@ -1024,93 +825,7 @@ lemma detailedFactOccursAt_subtrace (hidx : idx ≤ tr1.length) : detailedFactOc
       apply ih at hfoa'
       exact hfoa'
 
-lemma atIdx_ruleAppliedAt : atIdx tr l idx → ∃ P L Q, ∃ (r : MinimalRule P L Q), ruleAppliedAt tr r idx ∧ l ∈ L :=
-  by
-    induction tr using List.reverseRecOn with
-    | nil =>
-      intro hai
-      unfold atIdx at hai
-      obtain ⟨htr, hlt, hin⟩ := hai
-      exfalso
-      simp at hlt
-    | append_singleton tr' e ih =>
-      intro hai
-      have htr' : Traces (tr' ++ [e]) :=
-        by
-          unfold atIdx at hai
-          exact hai.left
-      if h : idx < tr'.length then
-        have hai' : atIdx tr' l idx :=
-          by
-            apply atIdx_transitive_rev hai h
-        apply ih at hai'
-        obtain ⟨P, L, Q, r, hraa, hlin⟩ := hai'
-        apply Exists.intro P
-        apply Exists.intro L
-        apply Exists.intro Q
-        apply Exists.intro r
-        apply And.intro _ hlin
-        apply ruleAppliedAt_transitive hraa
-      else
-        unfold atIdx at hai
-        obtain ⟨htr, hlt, hin⟩ := hai
-        have hin' : l ∈ e :=
-          by
-            have hidx : tr'.length ≤ idx :=
-              by
-                grind
-            rw [List.getElem_append_right hidx] at hin
-            simp at hin
-            exact hin
-        cases htr with
-        | mk hsteps' =>
-          obtain ⟨n, s', hsteps'⟩ := hsteps'
-          generalize htr : tr' ++ [e] = trace at hsteps'
-          cases hsteps' with
-          | rfl s =>
-            exfalso
-            simp at htr
-          | @ext P L Q s1 s2 s3 r l1 n1 hsteps'' hstep' =>
-            simp at htr
-            obtain ⟨htr1, htr2⟩ := htr
-            unfold ruleAppliedAt
-            apply Exists.intro P
-            apply Exists.intro L
-            apply Exists.intro Q
-            apply Exists.intro r
-            apply And.intro
-            {
-              apply Exists.intro l1
-              apply Exists.intro []  -- tail is empty since we're at the last position
-              apply Exists.intro s2
-              apply Exists.intro s'
-              apply And.intro
-              {
-                -- Need: l1 ++ [L] ++ [] = tr' ++ [e]
-                -- We have htr1 : tr' = l1 and htr2 : e = L
-                simp only [List.append_nil]
-              }
-              {
-                apply And.intro
-                {
-                  have hn : idx = n1 :=
-                    by
-                      apply Steps_counter_exact at hsteps''
-                      grind
-                  rw [hn]
-                  exact hsteps''
-                }
-                {
-                  exact hstep'
-                }
-              }
-            }
-            {
-              rw [← htr2]
-              exact hin'
-            }
-
-lemma detailedAtIdx_detailedRuleAppliedAt' : detailedAtIdx dt l idx → ∃ P L Q, ∃ (r : MinimalRule P L Q), detailedRuleAppliedAt' dt r idx ∧ l ∈ L :=
+lemma detailedAtIdx_ruleAppliedAt : detailedAtIdx dt l idx → ∃ P L Q, ∃ (r : MinimalRule P L Q), ruleAppliedAt dt r idx ∧ l ∈ L :=
   by
     induction dt using List.reverseRecOn with
     | nil =>
@@ -1136,7 +851,7 @@ lemma detailedAtIdx_detailedRuleAppliedAt' : detailedAtIdx dt l idx → ∃ P L 
         apply Exists.intro Q
         apply Exists.intro r
         apply And.intro _ hlin
-        apply detailedRuleAppliedAt'_transitive hraa
+        apply ruleAppliedAt_transitive hraa
       else
         unfold detailedAtIdx at hai
         obtain ⟨htr, hlt, hin⟩ := hai
@@ -1172,13 +887,13 @@ lemma detailedAtIdx_detailedRuleAppliedAt' : detailedAtIdx dt l idx → ∃ P L 
                     have hlt' : idx < dt'.length + 1 := by simp at hlt; exact hlt
                     omega
                 omega
-            unfold detailedRuleAppliedAt'
+            unfold ruleAppliedAt
             apply Exists.intro ra.P
             apply Exists.intro ra.L
             apply Exists.intro ra.Q
             apply Exists.intro ra.rule
             constructor
-            · -- Show detailedRuleAppliedAt' (dt_inner ++ [ra]) ra.rule idx
+            · -- Show ruleAppliedAt (dt_inner ++ [ra]) ra.rule idx
               apply Exists.intro dt_inner
               apply Exists.intro []
               apply Exists.intro _
@@ -1193,30 +908,12 @@ lemma detailedAtIdx_detailedRuleAppliedAt' : detailedAtIdx dt l idx → ∃ P L 
 
 -- Helper: if a rule produces a fact in Q, that fact occurs in the trace after the rule
 lemma ruleAppliedAt_produces_fact (r : MinimalRule P L Q) (hq : q ∈ Q):
-    ruleAppliedAt tr r idx →
-    factOccursAt tr q (idx + 1) := by
+    ruleAppliedAt dt r idx →
+    factOccursAt dt q (idx + 1) := by
   intro hraa
   unfold ruleAppliedAt at hraa
-  obtain ⟨tr', tail, s, s', htr, hsteps, hstep⟩ := hraa
-  unfold factOccursAt
-  apply Exists.intro (tr' ++ [L])
-  apply Exists.intro tail
-  apply Exists.intro s'
-  apply And.intro htr
-  apply And.intro
-  apply Steps.ext r tr' idx hsteps hstep
-  cases hstep with
-  | mk _ f =>
-    grind
-
--- Detailed trace version
-lemma detailedRuleAppliedAt_produces_fact (r : MinimalRule P L Q) (hq : q ∈ Q):
-    detailedRuleAppliedAt' dt r idx →
-    detailedFactOccursAt dt q (idx + 1) := by
-  intro hraa
-  unfold detailedRuleAppliedAt' at hraa
   obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa
-  unfold detailedFactOccursAt
+  unfold factOccursAt
   apply Exists.intro (dt' ++ [RuleApplication.mk P L Q r])
   apply Exists.intro tail
   apply Exists.intro s'
@@ -1231,30 +928,9 @@ lemma ruleAppliedAt_factOccursAt (r : MinimalRule P L Q) (hp : p ∈ P): ruleApp
   by
     intro hraa
     unfold ruleAppliedAt at hraa
-    -- htr : tr' ++ [L] ++ tr'' = tr
-    obtain ⟨tr', tr'', s, s', htr, hsteps, hstep⟩ := hraa
-    unfold factOccursAt
-    apply Exists.intro tr'
-    apply Exists.intro ([L] ++ tr'')  -- tail includes the action label
-    apply Exists.intro s
-    apply And.intro
-    · -- Show tr' ++ ([L] ++ tr'') = tr
-      simp only [← List.append_assoc]
-      exact htr
-    apply And.intro hsteps
-    cases hstep with
-    | mk r' f =>
-      rw [Multiset.mem_add]
-      apply Or.inr
-      exact hp
-
-lemma detailedRuleAppliedAt'_factOccursAt (r : MinimalRule P L Q) (hp : p ∈ P): detailedRuleAppliedAt' tr r idx → detailedFactOccursAt tr p idx :=
-  by
-    intro hraa
-    unfold detailedRuleAppliedAt' at hraa
     -- hdt : dt' ++ [ra] ++ dt'' = tr
     obtain ⟨dt', dt'', s, s', hdt, hsteps, hstep⟩ := hraa
-    unfold detailedFactOccursAt
+    unfold factOccursAt
     apply Exists.intro dt'
     apply Exists.intro ([RuleApplication.mk P L Q r] ++ dt'')  -- tail includes the rule application
     apply Exists.intro s
@@ -1269,71 +945,20 @@ lemma detailedRuleAppliedAt'_factOccursAt (r : MinimalRule P L Q) (hp : p ∈ P)
       apply Or.inr
       exact hp
 
-lemma factOccursAt_ruleAppliedAt : factOccursAt tr p idx → ∃ P L Q, ∃ r : MinimalRule P L Q, ∃ idx', ruleAppliedAt tr r idx' ∧ p ∈ Q ∧ idx' < idx :=
+lemma factOccursAt_ruleAppliedAt : factOccursAt dt p idx → ∃ P L Q, ∃ r : MinimalRule P L Q, ∃ idx', ruleAppliedAt dt r idx' ∧ p ∈ Q ∧ idx' < idx :=
   by
     intro hfoa
     induction idx using Nat.strong_induction_on with
     | _ n ih =>
       unfold factOccursAt at hfoa
-      obtain ⟨tr', tail, s', htr, hsteps, hp⟩ := hfoa
-      cases hsteps with
-      | rfl s =>
-        contradiction
-      | @ext P' L' Q' s1 s2 s3 r tr'' n hsteps hstep =>
-        have hraa : ruleAppliedAt tr r n :=
-          by
-            unfold ruleAppliedAt
-            apply Exists.intro tr''
-            apply Exists.intro tail
-            apply Exists.intro s2
-            apply Exists.intro s'
-            apply And.intro htr
-            apply And.intro hsteps
-            exact hstep
-        if hq : p ∈ Q' then
-          grind
-        else
-          have hfoa' : factOccursAt tr p n :=
-            by
-              unfold factOccursAt
-              apply Exists.intro tr''
-              apply Exists.intro ([L'] ++ tail)
-              apply Exists.intro s2
-              simp only [List.append_assoc] at htr
-              apply And.intro htr
-              apply And.intro hsteps
-              cases hstep with
-              | mk r' f =>
-                rw [Multiset.mem_add] at hp
-                cases hp with
-                | inl hf =>
-                  rw [Multiset.mem_add]
-                  apply Or.inl
-                  exact hf
-                | inr hq' =>
-                  contradiction
-          apply ih at hfoa'
-          {
-            grind
-          }
-          {
-            grind
-          }
-
-lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p idx → ∃ P L Q, ∃ r : MinimalRule P L Q, ∃ idx', detailedRuleAppliedAt' dt r idx' ∧ p ∈ Q ∧ idx' < idx :=
-  by
-    intro hfoa
-    induction idx using Nat.strong_induction_on with
-    | _ n ih =>
-      unfold detailedFactOccursAt at hfoa
       obtain ⟨dt', tail, s', hdt, hsteps, hp⟩ := hfoa
       cases hsteps with
       | rfl =>
         contradiction
       | ext ra dt_inner n_inner hsteps_inner hstep_inner =>
-        have hraa : detailedRuleAppliedAt' dt ra.rule n_inner :=
+        have hraa : ruleAppliedAt dt ra.rule n_inner :=
           by
-            unfold detailedRuleAppliedAt'
+            unfold ruleAppliedAt
             apply Exists.intro dt_inner
             apply Exists.intro tail
             apply Exists.intro _
@@ -1344,9 +969,9 @@ lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p id
         if hq : p ∈ ra.Q then
           grind
         else
-          have hfoa' : detailedFactOccursAt dt p n_inner :=
+          have hfoa' : factOccursAt dt p n_inner :=
             by
-              unfold detailedFactOccursAt
+              unfold factOccursAt
               apply Exists.intro dt_inner
               apply Exists.intro ([ra] ++ tail)
               apply Exists.intro _
@@ -1377,17 +1002,17 @@ lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p id
 
 -- -- Helper: Fr(f) in state implies Fresh(f) occurred earlier
 -- lemma Fr_from_Fresh_detailed (hdt : DetailedTraces dt) :
---     detailedFactOccursAt dt (TamarinFact.Fr f) i →
+--     factOccursAt dt (TamarinFact.Fr f) i →
 --     ∃ k, k < i ∧ detailedAtIdx dt (ActionFact.Fresh f) k := by
 --   intro hFr
 --   induction i using Nat.strong_induction_on with
 --   | _ n ih =>
---     apply detailedFactOccursAt_detailedRuleAppliedAt' at hFr
+--     apply factOccursAt_ruleAppliedAt at hFr
 --     obtain ⟨P, L, Q, r, idx, hraa, hFr_in_Q, hidx⟩ := hFr
 --     have hFresh_in_L : ActionFact.Fresh f ∈ L := (@Fr_only_from_fr P L Q f r hFr_in_Q).1
 --     apply Exists.intro idx
 --     apply And.intro hidx
---     unfold detailedRuleAppliedAt' at hraa
+--     unfold ruleAppliedAt at hraa
 --     obtain ⟨dt', tail, s, s', hdt_split, hsteps, hstep⟩ := hraa
 --     unfold detailedAtIdx
 --     constructor
@@ -1681,8 +1306,8 @@ lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p id
 -- -- This is the core linearity property: Fr f is produced exactly once (by Fresh at some k),
 -- -- and once consumed, it cannot be in the state again (unless Fresh(f) happens again, which it can't)
 -- lemma Fr_linear_detailed (hdt : DetailedTraces dt) {r1 : MinimalRule P1 L1 Q1} {r2 : MinimalRule P2 L2 Q2} :
---     detailedRuleAppliedAt' dt r1 i →
---     detailedRuleAppliedAt' dt r2 j →
+--     ruleAppliedAt dt r1 i →
+--     ruleAppliedAt dt r2 j →
 --     TamarinFact.Fr f ∈ P1 →
 --     TamarinFact.Fr f ∈ P2 →
 --     i = j := by
@@ -1692,20 +1317,20 @@ lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p id
 --   · push_neg at hij
 --     exact this hr2 hr1 hFr2 hFr1 (Ne.symm h) (Nat.lt_of_le_of_ne hij (Ne.symm h))
 
---   unfold detailedRuleAppliedAt' at hr1 hr2
+--   unfold ruleAppliedAt at hr1 hr2
 --   obtain ⟨dt1, tail1, s1, s1', hdt1, hsteps1, hstep1⟩ := hr1
 --   obtain ⟨dt2, tail2, s2, s2', hdt2, hsteps2, hstep2⟩ := hr2
 
---   have hFr_at_j : detailedFactOccursAt dt (TamarinFact.Fr f) j := by
---     unfold detailedFactOccursAt
+--   have hFr_at_j : factOccursAt dt (TamarinFact.Fr f) j := by
+--     unfold factOccursAt
 --     refine ⟨dt2, [RuleApplication.mk P2 L2 Q2 r2] ++ tail2, s2, ?_, hsteps2, ?_⟩
 --     · simp only [List.append_assoc] at hdt2 ⊢; exact hdt2
 --     · cases hstep2 with | mk _ frame2 => rw [Multiset.mem_add]; right; exact hFr2
 
 --   obtain ⟨k, hk_lt_j, hFresh_at_k⟩ := Fr_from_Fresh_detailed hdt hFr_at_j
 
---   have hFr_at_i : detailedFactOccursAt dt (TamarinFact.Fr f) i := by
---     unfold detailedFactOccursAt
+--   have hFr_at_i : factOccursAt dt (TamarinFact.Fr f) i := by
+--     unfold factOccursAt
 --     refine ⟨dt1, [RuleApplication.mk P1 L1 Q1 r1] ++ tail1, s1, ?_, hsteps1, ?_⟩
 --     · simp only [List.append_assoc] at hdt1 ⊢; exact hdt1
 --     · cases hstep1 with | mk _ frame1 => rw [Multiset.mem_add]; right; exact hFr1
@@ -1790,20 +1415,20 @@ lemma detailedFactOccursAt_detailedRuleAppliedAt' : detailedFactOccursAt dt p id
 
 -- -- Psk uniqueness follows from Fr linearity
 -- lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces dt) :
---     detailedFactOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
---     detailedFactOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
+--     factOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
+--     factOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
 --     A1 = A2 ∧ B1 = B2 := by
 --   intro hPsk1 hPsk2
---   apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk1
+--   apply factOccursAt_ruleAppliedAt at hPsk1
 --   obtain ⟨P1, L1, Q1, r1, idx1, hraa1, hPsk1_in_Q, _⟩ := hPsk1
---   apply detailedFactOccursAt_detailedRuleAppliedAt' at hPsk2
+--   apply factOccursAt_ruleAppliedAt at hPsk2
 --   obtain ⟨P2, L2, Q2, r2, idx2, hraa2, hPsk2_in_Q, _⟩ := hPsk2
 
 --   have hReg1 := @Psk_only_from_registerPsk P1 L1 Q1 A1 B1 psk r1 hPsk1_in_Q
 --   have hReg2 := @Psk_only_from_registerPsk P2 L2 Q2 A2 B2 psk r2 hPsk2_in_Q
 --   have hidx_eq := Fr_linear_detailed hdt hraa1 hraa2 hReg1.2 hReg2.2
 
---   unfold detailedRuleAppliedAt' at hraa1 hraa2
+--   unfold ruleAppliedAt at hraa1 hraa2
 --   obtain ⟨dt1, tail1, s1, s1', hdt1, hsteps1, _⟩ := hraa1
 --   obtain ⟨dt2, tail2, s2, s2', hdt2, hsteps2, _⟩ := hraa2
 
