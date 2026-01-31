@@ -8,7 +8,7 @@ import TamaleanMinimal.Term
 -- Shows that there exists a trace where a Reveal action occurs
 -- ============================================================================
 
-lemma reveal_executable : existsTrace (fun tr => ∃ i s, atIdx tr (ActionFact.Reveal (Term.Const s)) i) :=
+lemma reveal_executable : existsTrace MinimalProtocol (fun tr => ∃ i s, atIdx MinimalProtocol tr (ActionFact.Reveal (Term.Const s)) i) :=
   by
     unfold existsTrace
     simp
@@ -19,37 +19,37 @@ lemma reveal_executable : existsTrace (fun tr => ∃ i s, atIdx tr (ActionFact.R
     let s2 : TamarinState := { TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }
     let l3 : ActionLabel := { ActionFact.Reveal (Term.Const "A"), ActionFact.Reveal (Term.Const "B") }
     let s3 : TamarinState := { TamarinFact.Out (Term.Fresh 0) }
-    have hsteps0 : Steps s0 [] 0 s0 :=
+    have hsteps0 : Steps (Proto := MinimalProtocol) s0 [] 0 s0 :=
       by
         apply Steps.rfl
-    have hsteps1 : Steps s0 [l1] 1 s1 :=
+    have hsteps1 : Steps (Proto := MinimalProtocol) s0 [l1] 1 s1 :=
       by
-        apply Steps.ext (MinimalRule.builtIn (BuiltInRule.fr (by { unfold IsFresh; simp }))) []
+        apply Steps.ext (Rule.builtIn (BuiltInRule.fr (by { unfold IsFresh; simp }))) []
         {
           apply Steps.rfl
         }
         {
-          apply Step.mk (MinimalRule.builtIn (BuiltInRule.fr (by { unfold IsFresh; simp }))) ∅
+          apply Step.mk (Rule.builtIn (BuiltInRule.fr (by { unfold IsFresh; simp }))) ∅
         }
-    have hstep2 : Steps s0 [l1, l2] 2 s2 :=
+    have hstep2 : Steps (Proto := MinimalProtocol) s0 [l1, l2] 2 s2 :=
       by
-        apply Steps.ext (MinimalRule.registerPsk (by { unfold IsFresh; simp }) (by { unfold IsConst; simp }) (by { unfold IsConst; simp })) [l1]
+        apply Steps.ext (Rule.protocol (MinimalProtocolRule.registerPsk (by { unfold IsFresh; simp }) (by { unfold IsConst; simp }) (by { unfold IsConst; simp }))) [l1]
         {
           exact hsteps1
         }
         {
-          apply Step.mk (MinimalRule.registerPsk (by { unfold IsFresh; simp }) (by { unfold IsConst; simp }) (by { unfold IsConst; simp })) ∅
+          apply Step.mk (Rule.protocol (MinimalProtocolRule.registerPsk (by { unfold IsFresh; simp }) (by { unfold IsConst; simp }) (by { unfold IsConst; simp }))) ∅
         }
-    have hstep3 : Steps s0 [l1, l2, l3] 3 s3 :=
+    have hstep3 : Steps (Proto := MinimalProtocol) s0 [l1, l2, l3] 3 s3 :=
       by
-        apply Steps.ext MinimalRule.revealPsk [l1, l2]
+        apply Steps.ext (Rule.protocol MinimalProtocolRule.revealPsk) [l1, l2]
         {
           exact hstep2
         }
         {
-          apply Step.mk MinimalRule.revealPsk ∅
+          apply Step.mk (Rule.protocol MinimalProtocolRule.revealPsk) ∅
         }
-    have htraces : Traces [l1, l2, l3] :=
+    have htraces : Traces (Proto := MinimalProtocol) [l1, l2, l3] :=
       by
         apply Traces.mk
         apply Exists.intro 3
@@ -70,7 +70,7 @@ lemma reveal_executable : existsTrace (fun tr => ∃ i s, atIdx tr (ActionFact.R
 -- Same as above but using DetailedTrace for deterministic execution
 -- ============================================================================
 
-lemma reveal_executable_detailed : ∃ dt : DetailedTrace, DetailedTraces dt ∧ ∃ i s, detailedAtIdx dt (ActionFact.Reveal (Term.Const s)) i :=
+lemma reveal_executable_detailed : ∃ dt : MinimalDetailedTrace, DetailedTraces dt ∧ ∃ i s, detailedAtIdx dt (ActionFact.Reveal (Term.Const s)) i :=
   by
     let s0 : TamarinState := ∅
     let s1 : TamarinState := { TamarinFact.Fr (Term.Fresh 0) }
@@ -82,17 +82,17 @@ lemma reveal_executable_detailed : ∃ dt : DetailedTrace, DetailedTraces dt ∧
     have hB : IsConst (Term.Const "B") := by unfold IsConst; simp
 
     let r1 : MinimalRule ∅ { ActionFact.Fresh (Term.Fresh 0) } { TamarinFact.Fr (Term.Fresh 0) } :=
-      MinimalRule.builtIn (BuiltInRule.fr hfr)
+      Rule.builtIn (BuiltInRule.fr hfr)
     let r2 : MinimalRule { TamarinFact.Fr (Term.Fresh 0) } { ActionFact.Register (Term.Const "A") (Term.Const "B") (Term.Fresh 0) } { TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) } :=
-      MinimalRule.registerPsk hfr hA hB
+      Rule.protocol (MinimalProtocolRule.registerPsk hfr hA hB)
     let r3 : MinimalRule { TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) } { ActionFact.Reveal (Term.Const "A"), ActionFact.Reveal (Term.Const "B") } { TamarinFact.Out (Term.Fresh 0) } :=
-      MinimalRule.revealPsk
+      Rule.protocol MinimalProtocolRule.revealPsk
 
-    let ra1 : RuleApplication := ⟨∅, { ActionFact.Fresh (Term.Fresh 0) }, { TamarinFact.Fr (Term.Fresh 0) }, r1⟩
-    let ra2 : RuleApplication := ⟨{ TamarinFact.Fr (Term.Fresh 0) }, { ActionFact.Register (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, { TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, r2⟩
-    let ra3 : RuleApplication := ⟨{ TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, { ActionFact.Reveal (Term.Const "A"), ActionFact.Reveal (Term.Const "B") }, { TamarinFact.Out (Term.Fresh 0) }, r3⟩
+    let ra1 : MinimalRuleApplication := ⟨∅, { ActionFact.Fresh (Term.Fresh 0) }, { TamarinFact.Fr (Term.Fresh 0) }, r1⟩
+    let ra2 : MinimalRuleApplication := ⟨{ TamarinFact.Fr (Term.Fresh 0) }, { ActionFact.Register (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, { TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, r2⟩
+    let ra3 : MinimalRuleApplication := ⟨{ TamarinFact.Psk (Term.Const "A") (Term.Const "B") (Term.Fresh 0) }, { ActionFact.Reveal (Term.Const "A"), ActionFact.Reveal (Term.Const "B") }, { TamarinFact.Out (Term.Fresh 0) }, r3⟩
 
-    let dt : DetailedTrace := [ra1, ra2, ra3]
+    let dt : MinimalDetailedTrace := [ra1, ra2, ra3]
 
     have hsteps1 : DetailedSteps s0 [ra1] 1 s1 :=
       by
@@ -137,7 +137,7 @@ lemma reveal_executable_detailed : ∃ dt : DetailedTrace, DetailedTraces dt ∧
 -- If KU(psk) occurs at some index and psk is fresh, then either:
 -- 1. Out(psk) occurred earlier (via coerce from KD which came from irecv)
 -- 2. Fr(psk) occurred earlier (via gen_fresh)
-lemma KU_source (hfr : IsFresh psk) :
+lemma KU_source {tr : MinimalDetailedTrace} (hfr : IsFresh psk) :
     factOccursAt tr (TamarinFact.KU psk) i →
     (∃ j, j < i ∧ factOccursAt tr (TamarinFact.Out psk) j) ∨
     (∃ j, j < i ∧ factOccursAt tr (TamarinFact.Fr psk) j) :=
@@ -184,8 +184,10 @@ lemma KU_source (hfr : IsFresh psk) :
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
-          | registerPsk _ _ _ => simp at hq'
-          | revealPsk => simp at hq'
+          | protocol pr' =>
+            cases pr' with
+            | registerPsk _ _ _ => simp at hq'
+            | revealPsk => simp at hq'
         | pub hconst =>
           -- pub requires psk to be a constant, but psk is fresh
           simp at hq
@@ -209,20 +211,22 @@ lemma KU_source (hfr : IsFresh psk) :
         | iequality =>
           -- iequality produces nothing
           simp at hq
-      | registerPsk _ _ _ =>
-        -- registerPsk produces Psk, not KU
-        simp at hq
-      | revealPsk =>
-        -- revealPsk produces Out, not KU
-        simp at hq
+      | protocol pr =>
+        cases pr with
+        | registerPsk _ _ _ =>
+          -- registerPsk produces Psk, not KU
+          simp at hq
+        | revealPsk =>
+          -- revealPsk produces Out, not KU
+          simp at hq
 
 -- ============================================================================
 -- Helper lemma: Out(psk) can only come from revealPsk
 -- ============================================================================
 
-lemma Out_source :
+lemma Out_source {tr : MinimalDetailedTrace} :
     factOccursAt tr (TamarinFact.Out psk) i →
-    ∃ A B idx, idx < i ∧ ruleAppliedAt tr (@MinimalRule.revealPsk A B psk) idx :=
+    ∃ A B idx, idx < i ∧ ruleAppliedAt tr (Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)) idx :=
   by
     intro hOut
     apply factOccursAt_ruleAppliedAt at hOut
@@ -237,15 +241,17 @@ lemma Out_source :
       | isend => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
-    | registerPsk _ _ _ => simp at hq
-    | @revealPsk A' B' psk' =>
-      simp at hq
-      apply Exists.intro A'
-      apply Exists.intro B'
-      apply Exists.intro idx
-      apply And.intro hidx
-      rw [hq]
-      exact hraa
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hq
+      | @revealPsk A' B' psk' =>
+        simp at hq
+        apply Exists.intro A'
+        apply Exists.intro B'
+        apply Exists.intro idx
+        apply And.intro hidx
+        rw [hq]
+        exact hraa
 
 -- ============================================================================
 -- Main security lemma: psk_secrecy
@@ -257,7 +263,7 @@ lemma Out_source :
 -- For now, we state a weaker version that shows if K(psk) occurs and psk is fresh,
 -- then either Out(psk) or Fr(psk) must have occurred earlier.
 
-lemma K_requires_KU :
+lemma K_requires_KU {tr : MinimalDetailedTrace} :
     factOccursAt tr (TamarinFact.In psk) i →
     ∃ j, j < i ∧ factOccursAt tr (TamarinFact.KU psk) j :=
   by
@@ -279,16 +285,18 @@ lemma K_requires_KU :
       | gen_fresh => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
-    | registerPsk _ _ _ => simp at hq
-    | revealPsk => simp at hq
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hq
+      | revealPsk => simp at hq
 
 -- ============================================================================
 -- Helper: Reveal action implies revealPsk rule was applied
 -- ============================================================================
 
-lemma Reveal_source :
+lemma Reveal_source {dt : MinimalDetailedTrace} :
     detailedAtIdx dt (ActionFact.Reveal t) k →
-    ∃ A B psk, (t = A ∨ t = B) ∧ ruleAppliedAt dt (@MinimalRule.revealPsk A B psk) k :=
+    ∃ A B psk, (t = A ∨ t = B) ∧ ruleAppliedAt dt (Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)) k :=
   by
     intro hReveal
     apply detailedAtIdx_ruleAppliedAt at hReveal
@@ -303,13 +311,15 @@ lemma Reveal_source :
       | isend => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
-    | registerPsk _ _ _ => simp at hlin
-    | @revealPsk A' B' psk' =>
-      simp at hlin
-      apply Exists.intro A'
-      apply Exists.intro B'
-      apply Exists.intro psk'
-      apply And.intro hlin hraa
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hlin
+      | @revealPsk A' B' psk' =>
+        simp at hlin
+        apply Exists.intro A'
+        apply Exists.intro B'
+        apply Exists.intro psk'
+        apply And.intro hlin hraa
 
 -- ============================================================================
 -- Helper: K action implies isend rule was applied, which needs KU
@@ -320,7 +330,7 @@ lemma Reveal_source :
 -- - isend at index j requires KU(psk) as premise
 -- - KU(psk) must be in state before the j-th rule executes
 -- - That state is reached after j steps, so factOccursAt holds at j
-lemma K_implies_KU_detailed :
+lemma K_implies_KU_detailed {dt : MinimalDetailedTrace} :
     detailedAtIdx dt (ActionFact.K psk) j →
     factOccursAt dt (TamarinFact.KU psk) j :=
   by
@@ -340,8 +350,10 @@ lemma K_implies_KU_detailed :
       | gen_fresh => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
-    | registerPsk _ _ _ => simp at hlin
-    | revealPsk => simp at hlin
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hlin
+      | revealPsk => simp at hlin
 
 -- ============================================================================
 -- Detailed Trace Helper Lemmas
@@ -349,7 +361,7 @@ lemma K_implies_KU_detailed :
 
 -- Detailed version: KU can only come from specific sources
 -- Key advantage: we get the EXACT rule from the trace, no existential ambiguity
-lemma KU_source_detailed (hfr : IsFresh psk) :
+lemma KU_source_detailed {dt : MinimalDetailedTrace} (hfr : IsFresh psk) :
     factOccursAt dt (TamarinFact.KU psk) i →
     (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Out psk) j) ∨
     (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Fr psk) j) :=
@@ -387,8 +399,10 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
-          | registerPsk _ _ _ => simp at hq'
-          | revealPsk => simp at hq'
+          | protocol pr' =>
+            cases pr' with
+            | registerPsk _ _ _ => simp at hq'
+            | revealPsk => simp at hq'
         | pub hconst =>
           simp at hq
           exfalso
@@ -407,14 +421,16 @@ lemma KU_source_detailed (hfr : IsFresh psk) :
           simp at hq
         | iequality =>
           simp at hq
-      | registerPsk _ _ _ =>
-        simp at hq
-      | revealPsk =>
-        simp at hq
+      | protocol pr =>
+        cases pr with
+        | registerPsk _ _ _ =>
+          simp at hq
+        | revealPsk =>
+          simp at hq
 
 -- Stronger version: returns the rule application in the inr case
 -- This allows us to use Fr_linear_detailed directly
-lemma KU_source_detailed_strong (hfr : IsFresh psk) :
+lemma KU_source_detailed_strong {dt : MinimalDetailedTrace} (hfr : IsFresh psk) :
     factOccursAt dt (TamarinFact.KU psk) i →
     (∃ j, j < i ∧ factOccursAt dt (TamarinFact.Out psk) j) ∨
     (∃ j P L Q, ∃ r : MinimalRule P L Q, j < i ∧ ruleAppliedAt dt r j ∧
@@ -452,8 +468,10 @@ lemma KU_source_detailed_strong (hfr : IsFresh psk) :
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
-          | registerPsk _ _ _ => simp at hq'
-          | revealPsk => simp at hq'
+          | protocol pr' =>
+            cases pr' with
+            | registerPsk _ _ _ => simp at hq'
+            | revealPsk => simp at hq'
         | pub hconst =>
           simp at hq
           exfalso
@@ -466,20 +484,22 @@ lemma KU_source_detailed_strong (hfr : IsFresh psk) :
           apply Exists.intro { TamarinFact.Fr x }
           apply Exists.intro { ActionFact.KU x }
           apply Exists.intro { TamarinFact.KU x }
-          apply Exists.intro (MinimalRule.builtIn BuiltInRule.gen_fresh)
+          apply Exists.intro (Rule.builtIn BuiltInRule.gen_fresh)
           refine ⟨hidx, hraa, ?_, ?_⟩
           · simp [hq]
           · simp [hq]
         | isend => simp at hq
         | irecv => simp at hq
         | iequality => simp at hq
-      | registerPsk _ _ _ => simp at hq
-      | revealPsk => simp at hq
+      | protocol pr =>
+        cases pr with
+        | registerPsk _ _ _ => simp at hq
+        | revealPsk => simp at hq
 
 -- Detailed version: Out(psk) can only come from revealPsk
-lemma Out_source_detailed :
+lemma Out_source_detailed {dt : MinimalDetailedTrace} :
     factOccursAt dt (TamarinFact.Out psk) i →
-    ∃ A B idx, idx < i ∧ ruleAppliedAt dt (@MinimalRule.revealPsk A B psk) idx :=
+    ∃ A B idx, idx < i ∧ ruleAppliedAt dt (Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)) idx :=
   by
     intro hOut
     apply factOccursAt_ruleAppliedAt at hOut
@@ -494,18 +514,20 @@ lemma Out_source_detailed :
       | isend => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
-    | registerPsk _ _ _ => simp at hq
-    | @revealPsk A' B' psk' =>
-      simp at hq
-      apply Exists.intro A'
-      apply Exists.intro B'
-      apply Exists.intro idx
-      apply And.intro hidx
-      rw [hq]
-      exact hraa
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hq
+      | @revealPsk A' B' psk' =>
+        simp at hq
+        apply Exists.intro A'
+        apply Exists.intro B'
+        apply Exists.intro idx
+        apply And.intro hidx
+        rw [hq]
+        exact hraa
 
 -- Detailed version: K action implies isend rule was applied, which needs KU
-lemma K_implies_KU_detailed' :
+lemma K_implies_KU_detailed' {dt : MinimalDetailedTrace} :
     detailedAtIdx dt (ActionFact.K psk) j →
     factOccursAt dt (TamarinFact.KU psk) j :=
   by
@@ -525,8 +547,10 @@ lemma K_implies_KU_detailed' :
       | gen_fresh => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
-    | registerPsk _ _ _ => simp at hlin
-    | revealPsk => simp at hlin
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ => simp at hlin
+      | revealPsk => simp at hlin
 
 -- ============================================================================
 -- Main security lemma: PSK Secrecy
@@ -554,7 +578,7 @@ lemma K_implies_KU_detailed' :
 -- This provides the determinism needed for Fr linearity proofs.
 
 lemma psk_secrecy_detailed (hfr : IsFresh psk) :
-    forallDetailedTraces (fun dt =>
+    forallDetailedTraces (Proto := MinimalProtocol) (fun dt =>
       detailedAtIdx dt (ActionFact.Register (Term.Const "A") (Term.Const "B") psk) i →
       detailedAtIdx dt (ActionFact.K psk) j →
       ∃ k, (detailedAtIdx dt (ActionFact.Reveal (Term.Const "A")) k ∧
@@ -595,7 +619,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
       unfold ruleAppliedAt at hraa_reveal
       obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa_reveal
       -- First establish the trace structure
-      have hdt_eq : dt = dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk A' B' psk)] ++ tail := hdt.symm
+      have hdt_eq : dt = dt' ++ [RuleApplication.mk _ _ _ (Rule.protocol (@MinimalProtocolRule.revealPsk A' B' psk))] ++ tail := hdt.symm
       have hlen : dt'.length = idx_reveal := (DetailedSteps_counter_exact hsteps).symm
       -- Substitute both equalities to simplify
       subst hdt_eq hlen hA_eq hB_eq
@@ -604,7 +628,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
         unfold detailedAtIdx
         constructor
         · exact hdttraces
-        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk (Term.Const "A") (Term.Const "B") psk)] ++ tail).length := by
+        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (Rule.protocol (@MinimalProtocolRule.revealPsk (Term.Const "A") (Term.Const "B") psk))] ++ tail).length := by
             simp
           apply Exists.intro hidx_lt
           simp
@@ -612,7 +636,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
         unfold detailedAtIdx
         constructor
         · exact hdttraces
-        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (@MinimalRule.revealPsk (Term.Const "A") (Term.Const "B") psk)] ++ tail).length := by
+        · have hidx_lt : dt'.length < (dt' ++ [RuleApplication.mk _ _ _ (Rule.protocol (@MinimalProtocolRule.revealPsk (Term.Const "A") (Term.Const "B") psk))] ++ tail).length := by
             simp
           apply Exists.intro hidx_lt
           simp
@@ -651,12 +675,14 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
       | isend => simp at hFr_in_P_gen
       | irecv => simp at hFr_in_P_gen
       | iequality => simp at hFr_in_P_gen
-    | registerPsk _ _ _ =>
-      -- registerPsk doesn't produce KU
-      simp at hKU_in_Q_gen
-    | revealPsk =>
-      -- revealPsk doesn't have Fr in premise
-      simp at hFr_in_P_gen
+    | protocol pr =>
+      cases pr with
+      | registerPsk _ _ _ =>
+        -- registerPsk doesn't produce KU
+        simp at hKU_in_Q_gen
+      | revealPsk =>
+        -- revealPsk doesn't have Fr in premise
+        simp at hFr_in_P_gen
 
 -- ============================================================================
 -- Non-detailed version: Derived from psk_secrecy_detailed
@@ -664,11 +690,11 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
 
 -- This version works with regular Trace by lifting to DetailedTrace
 lemma psk_secrecy (hfr : IsFresh psk) :
-    forallTraces (fun tr =>
-      atIdx tr (ActionFact.Register (Term.Const "A") (Term.Const "B") psk) i →
-      atIdx tr (ActionFact.K psk) j →
-      ∃ k, (atIdx tr (ActionFact.Reveal (Term.Const "A")) k ∧
-            atIdx tr (ActionFact.Reveal (Term.Const "B")) k) ∧ k < j) := by
+    forallTraces (Proto := MinimalProtocol) (fun tr =>
+      atIdx MinimalProtocol tr (ActionFact.Register (Term.Const "A") (Term.Const "B") psk) i →
+      atIdx MinimalProtocol tr (ActionFact.K psk) j →
+      ∃ k, (atIdx MinimalProtocol tr (ActionFact.Reveal (Term.Const "A")) k ∧
+            atIdx MinimalProtocol tr (ActionFact.Reveal (Term.Const "B")) k) ∧ k < j) := by
   unfold forallTraces
   intro tr htraces hReg hK
   -- Get a DetailedTrace that projects to tr
