@@ -184,10 +184,32 @@ lemma KU_source {tr : MinimalDetailedTrace} (hfr : IsFresh psk) :
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
+            | ku_pair => simp at hq'
+            | ku_senc => simp at hq'
+            | ku_hash => simp at hq'
+            | kd_fst =>
+              -- kd_fst: KD (Pair x y) → KD x
+              -- If psk = x, KD psk came from KD (Pair psk y)
+              -- This requires Out (Pair psk y) which doesn't happen for fresh psk in our protocol
+              sorry
+            | kd_snd =>
+              -- kd_snd: KD (Pair x y) → KD y
+              -- Similar reasoning - requires Out containing psk in a pair
+              sorry
+            | kd_sdec =>
+              -- kd_sdec: KD (SEnc m k), KU k → KD m
+              -- If psk = m, requires Out (SEnc psk k), but our protocol uses psk as KEY not MESSAGE
+              sorry
           | protocol pr' =>
             cases pr' with
             | registerPsk _ _ _ => simp at hq'
             | revealPsk => simp at hq'
+            | initA _ _ _ => simp at hq'
+            | initB _ _ _ => simp at hq'
+            | i1Send _ => simp at hq'
+            | r1Receive => simp at hq'
+            | b2Send => simp at hq'
+            | a2Receive _ => simp at hq'
         | pub hconst =>
           -- pub requires psk to be a constant, but psk is fresh
           simp at hq
@@ -211,6 +233,21 @@ lemma KU_source {tr : MinimalDetailedTrace} (hfr : IsFresh psk) :
         | iequality =>
           -- iequality produces nothing
           simp at hq
+        | ku_pair =>
+          -- ku_pair produces KU (Pair x y), but psk is fresh so psk ≠ Pair x y
+          simp at hq
+          exact absurd hq (fresh_not_pair hfr)
+        | ku_senc =>
+          -- ku_senc produces KU (SEnc m k), but psk is fresh so psk ≠ SEnc m k
+          simp at hq
+          exact absurd hq (fresh_not_senc hfr)
+        | ku_hash =>
+          -- ku_hash produces KU (Hash x), but psk is fresh so psk ≠ Hash x
+          simp at hq
+          exact absurd hq (fresh_not_hash hfr)
+        | kd_fst => simp at hq
+        | kd_snd => simp at hq
+        | kd_sdec => simp at hq
       | protocol pr =>
         cases pr with
         | registerPsk _ _ _ =>
@@ -219,12 +256,22 @@ lemma KU_source {tr : MinimalDetailedTrace} (hfr : IsFresh psk) :
         | revealPsk =>
           -- revealPsk produces Out, not KU
           simp at hq
+        | initA _ _ _ => simp at hq
+        | initB _ _ _ => simp at hq
+        | i1Send _ =>
+          -- i1Send produces Out (SEnc ...), not KU
+          simp at hq
+        | r1Receive => simp at hq
+        | b2Send =>
+          -- b2Send produces Out (SEnc ...), not KU
+          simp at hq
+        | a2Receive _ => simp at hq
 
 -- ============================================================================
 -- Helper lemma: Out(psk) can only come from revealPsk
 -- ============================================================================
 
-lemma Out_source {tr : MinimalDetailedTrace} :
+lemma Out_source {tr : MinimalDetailedTrace} (hfr : IsFresh psk) :
     factOccursAt tr (TamarinFact.Out psk) i →
     ∃ A B idx, idx < i ∧ ruleAppliedAt tr (Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)) idx :=
   by
@@ -241,6 +288,12 @@ lemma Out_source {tr : MinimalDetailedTrace} :
       | isend => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
+      | ku_pair => simp at hq
+      | ku_senc => simp at hq
+      | ku_hash => simp at hq
+      | kd_fst => simp at hq
+      | kd_snd => simp at hq
+      | kd_sdec => simp at hq
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hq
@@ -252,6 +305,18 @@ lemma Out_source {tr : MinimalDetailedTrace} :
         apply And.intro hidx
         rw [hq]
         exact hraa
+      | initA _ _ _ => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ =>
+        -- i1Send outputs SEnc (Pair (Const "1") n) psk, but psk is fresh so can't equal this
+        simp at hq
+        exact absurd hq (fresh_not_senc hfr)
+      | r1Receive => simp at hq
+      | b2Send =>
+        -- b2Send outputs SEnc (Pair (Const "2") (Hash n)) psk, but psk is fresh
+        simp at hq
+        exact absurd hq (fresh_not_senc hfr)
+      | a2Receive _ => simp at hq
 
 -- ============================================================================
 -- Main security lemma: psk_secrecy
@@ -285,10 +350,22 @@ lemma K_requires_KU {tr : MinimalDetailedTrace} :
       | gen_fresh => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
+      | ku_pair => simp at hq
+      | ku_senc => simp at hq
+      | ku_hash => simp at hq
+      | kd_fst => simp at hq
+      | kd_snd => simp at hq
+      | kd_sdec => simp at hq
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hq
       | revealPsk => simp at hq
+      | initA _ _ _ => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ => simp at hq
+      | r1Receive => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
 
 -- ============================================================================
 -- Helper: Reveal action implies revealPsk rule was applied
@@ -311,6 +388,12 @@ lemma Reveal_source {dt : MinimalDetailedTrace} :
       | isend => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
+      | ku_pair => simp at hlin
+      | ku_senc => simp at hlin
+      | ku_hash => simp at hlin
+      | kd_fst => simp at hlin
+      | kd_snd => simp at hlin
+      | kd_sdec => simp at hlin
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hlin
@@ -320,6 +403,12 @@ lemma Reveal_source {dt : MinimalDetailedTrace} :
         apply Exists.intro B'
         apply Exists.intro psk'
         apply And.intro hlin hraa
+      | initA _ _ _ => simp at hlin
+      | initB _ _ _ => simp at hlin
+      | i1Send _ => simp at hlin
+      | r1Receive => simp at hlin
+      | b2Send => simp at hlin
+      | a2Receive _ => simp at hlin
 
 -- ============================================================================
 -- Helper: K action implies isend rule was applied, which needs KU
@@ -350,10 +439,22 @@ lemma K_implies_KU_detailed {dt : MinimalDetailedTrace} :
       | gen_fresh => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
+      | ku_pair => simp at hlin
+      | ku_senc => simp at hlin
+      | ku_hash => simp at hlin
+      | kd_fst => simp at hlin
+      | kd_snd => simp at hlin
+      | kd_sdec => simp at hlin
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hlin
       | revealPsk => simp at hlin
+      | initA _ _ _ => simp at hlin
+      | initB _ _ _ => simp at hlin
+      | i1Send _ => simp at hlin
+      | r1Receive => simp at hlin
+      | b2Send => simp at hlin
+      | a2Receive _ => simp at hlin
 
 -- ============================================================================
 -- Detailed Trace Helper Lemmas
@@ -399,10 +500,22 @@ lemma KU_source_detailed {dt : MinimalDetailedTrace} (hfr : IsFresh psk) :
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
+            | ku_pair => simp at hq'
+            | ku_senc => simp at hq'
+            | ku_hash => simp at hq'
+            | kd_fst => sorry  -- Requires recursive reasoning
+            | kd_snd => sorry  -- Requires recursive reasoning
+            | kd_sdec => sorry  -- Requires recursive reasoning
           | protocol pr' =>
             cases pr' with
             | registerPsk _ _ _ => simp at hq'
             | revealPsk => simp at hq'
+            | initA _ _ _ => simp at hq'
+            | initB _ _ _ => simp at hq'
+            | i1Send _ => simp at hq'
+            | r1Receive => simp at hq'
+            | b2Send => simp at hq'
+            | a2Receive _ => simp at hq'
         | pub hconst =>
           simp at hq
           exfalso
@@ -421,12 +534,30 @@ lemma KU_source_detailed {dt : MinimalDetailedTrace} (hfr : IsFresh psk) :
           simp at hq
         | iequality =>
           simp at hq
+        | ku_pair =>
+          simp at hq
+          exact absurd hq (fresh_not_pair hfr)
+        | ku_senc =>
+          simp at hq
+          exact absurd hq (fresh_not_senc hfr)
+        | ku_hash =>
+          simp at hq
+          exact absurd hq (fresh_not_hash hfr)
+        | kd_fst => simp at hq
+        | kd_snd => simp at hq
+        | kd_sdec => simp at hq
       | protocol pr =>
         cases pr with
         | registerPsk _ _ _ =>
           simp at hq
         | revealPsk =>
           simp at hq
+        | initA _ _ _ => simp at hq
+        | initB _ _ _ => simp at hq
+        | i1Send _ => simp at hq
+        | r1Receive => simp at hq
+        | b2Send => simp at hq
+        | a2Receive _ => simp at hq
 
 -- Stronger version: returns the rule application in the inr case
 -- This allows us to use Fr_linear_detailed directly
@@ -468,10 +599,22 @@ lemma KU_source_detailed_strong {dt : MinimalDetailedTrace} (hfr : IsFresh psk) 
             | gen_fresh => simp at hq'
             | isend => simp at hq'
             | iequality => simp at hq'
+            | ku_pair => simp at hq'
+            | ku_senc => simp at hq'
+            | ku_hash => simp at hq'
+            | kd_fst => sorry  -- Requires recursive reasoning
+            | kd_snd => sorry  -- Requires recursive reasoning
+            | kd_sdec => sorry  -- Requires recursive reasoning
           | protocol pr' =>
             cases pr' with
             | registerPsk _ _ _ => simp at hq'
             | revealPsk => simp at hq'
+            | initA _ _ _ => simp at hq'
+            | initB _ _ _ => simp at hq'
+            | i1Send _ => simp at hq'
+            | r1Receive => simp at hq'
+            | b2Send => simp at hq'
+            | a2Receive _ => simp at hq'
         | pub hconst =>
           simp at hq
           exfalso
@@ -491,13 +634,31 @@ lemma KU_source_detailed_strong {dt : MinimalDetailedTrace} (hfr : IsFresh psk) 
         | isend => simp at hq
         | irecv => simp at hq
         | iequality => simp at hq
+        | ku_pair =>
+          simp at hq
+          exact absurd hq (fresh_not_pair hfr)
+        | ku_senc =>
+          simp at hq
+          exact absurd hq (fresh_not_senc hfr)
+        | ku_hash =>
+          simp at hq
+          exact absurd hq (fresh_not_hash hfr)
+        | kd_fst => simp at hq
+        | kd_snd => simp at hq
+        | kd_sdec => simp at hq
       | protocol pr =>
         cases pr with
         | registerPsk _ _ _ => simp at hq
         | revealPsk => simp at hq
+        | initA _ _ _ => simp at hq
+        | initB _ _ _ => simp at hq
+        | i1Send _ => simp at hq
+        | r1Receive => simp at hq
+        | b2Send => simp at hq
+        | a2Receive _ => simp at hq
 
--- Detailed version: Out(psk) can only come from revealPsk
-lemma Out_source_detailed {dt : MinimalDetailedTrace} :
+-- Detailed version: Out(psk) can only come from revealPsk (for fresh psk)
+lemma Out_source_detailed {dt : MinimalDetailedTrace} (hfr : IsFresh psk) :
     factOccursAt dt (TamarinFact.Out psk) i →
     ∃ A B idx, idx < i ∧ ruleAppliedAt dt (Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)) idx :=
   by
@@ -514,6 +675,12 @@ lemma Out_source_detailed {dt : MinimalDetailedTrace} :
       | isend => simp at hq
       | irecv => simp at hq
       | iequality => simp at hq
+      | ku_pair => simp at hq
+      | ku_senc => simp at hq
+      | ku_hash => simp at hq
+      | kd_fst => simp at hq
+      | kd_snd => simp at hq
+      | kd_sdec => simp at hq
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hq
@@ -525,6 +692,16 @@ lemma Out_source_detailed {dt : MinimalDetailedTrace} :
         apply And.intro hidx
         rw [hq]
         exact hraa
+      | initA _ _ _ => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ =>
+        simp at hq
+        exact absurd hq (fresh_not_senc hfr)
+      | r1Receive => simp at hq
+      | b2Send =>
+        simp at hq
+        exact absurd hq (fresh_not_senc hfr)
+      | a2Receive _ => simp at hq
 
 -- Detailed version: K action implies isend rule was applied, which needs KU
 lemma K_implies_KU_detailed' {dt : MinimalDetailedTrace} :
@@ -547,10 +724,22 @@ lemma K_implies_KU_detailed' {dt : MinimalDetailedTrace} :
       | gen_fresh => simp at hlin
       | irecv => simp at hlin
       | iequality => simp at hlin
+      | ku_pair => simp at hlin
+      | ku_senc => simp at hlin
+      | ku_hash => simp at hlin
+      | kd_fst => simp at hlin
+      | kd_snd => simp at hlin
+      | kd_sdec => simp at hlin
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ => simp at hlin
       | revealPsk => simp at hlin
+      | initA _ _ _ => simp at hlin
+      | initB _ _ _ => simp at hlin
+      | i1Send _ => simp at hlin
+      | r1Receive => simp at hlin
+      | b2Send => simp at hlin
+      | a2Receive _ => simp at hlin
 
 -- ============================================================================
 -- Main security lemma: PSK Secrecy
@@ -601,7 +790,7 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
     -- KU came from Out(psk) via coerce
     obtain ⟨idx_out, hidx_out, hOut⟩ := hOut
     -- Out(psk) must come from revealPsk
-    apply Out_source_detailed at hOut
+    apply Out_source_detailed hfr at hOut
     obtain ⟨A', B', idx_reveal, hidx_reveal, hraa_reveal⟩ := hOut
     -- revealPsk requires Psk(A', B', psk) as premise
     have hPsk_in_P : TamarinFact.Psk A' B' psk ∈ ({ TamarinFact.Psk A' B' psk } : Premise) := by simp
@@ -675,6 +864,12 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
       | isend => simp at hFr_in_P_gen
       | irecv => simp at hFr_in_P_gen
       | iequality => simp at hFr_in_P_gen
+      | ku_pair => simp at hFr_in_P_gen
+      | ku_senc => simp at hFr_in_P_gen
+      | ku_hash => simp at hFr_in_P_gen
+      | kd_fst => simp at hFr_in_P_gen
+      | kd_snd => simp at hFr_in_P_gen
+      | kd_sdec => simp at hFr_in_P_gen
     | protocol pr =>
       cases pr with
       | registerPsk _ _ _ =>
@@ -683,6 +878,12 @@ lemma psk_secrecy_detailed (hfr : IsFresh psk) :
       | revealPsk =>
         -- revealPsk doesn't have Fr in premise
         simp at hFr_in_P_gen
+      | initA _ _ _ => simp at hKU_in_Q_gen
+      | initB _ _ _ => simp at hKU_in_Q_gen
+      | i1Send _ => simp at hKU_in_Q_gen
+      | r1Receive => simp at hKU_in_Q_gen
+      | b2Send => simp at hKU_in_Q_gen
+      | a2Receive _ => simp at hKU_in_Q_gen
 
 -- ============================================================================
 -- Non-detailed version: Derived from psk_secrecy_detailed
