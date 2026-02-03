@@ -146,7 +146,8 @@ lemma Reveal_only_from_revealPsk {r : MinimalRule P L Q} :
 -- 2. registerPsk consumes Fr
 -- 3. Fr can only be consumed once (Fr linearity)
 -- 4. So there's only one registerPsk that produces Psk for a given psk
-lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces (Proto := MinimalProtocol) dt) :
+lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces (Proto := MinimalProtocol) dt)
+    (hvalid : DetailedValid dt) :
     factOccursAt dt (TamarinFact.Psk A1 B1 psk) i →
     factOccursAt dt (TamarinFact.Psk A2 B2 psk) j →
     A1 = A2 ∧ B1 = B2 := by
@@ -192,7 +193,7 @@ lemma Psk_unique_for_psk_detailed (hdt : DetailedTraces (Proto := MinimalProtoco
           have hFr1 : TamarinFact.Fr psk ∈ ({ TamarinFact.Fr psk1 } : Premise) := by simp [hpsk1_eq]
           have hFr2 : TamarinFact.Fr psk ∈ ({ TamarinFact.Fr psk2 } : Premise) := by simp [hpsk2_eq]
           -- By Fr_linear_detailed, idx1 = idx2
-          have hidx_eq := Fr_linear_detailed hdt hraa1 hraa2 hFr1 hFr2
+          have hidx_eq := Fr_linear_detailed hdt hvalid hraa1 hraa2 hFr1 hFr2
           subst hidx_eq
           -- At the same index, the rules have the same action label
           have hL_eq := ruleAppliedAt_L_unique hraa1 hraa2

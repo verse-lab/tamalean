@@ -19,6 +19,7 @@ abbrev TamarinState := Multiset TamarinFact
 -- Built-in Rules (common to all Tamarin protocols)
 -- ============================================================================
 
+-- TODO: why are they not persistent
 inductive BuiltInRule : Premise → ActionLabel → Conclusion → Prop where
   -- [] ---> [ Fr(f) ]
   | fr (hf : IsFresh f) : BuiltInRule ∅ { ActionFact.Fresh f } { TamarinFact.Fr f }
@@ -66,6 +67,71 @@ variable {Proto : Protocol}
 inductive Step : TamarinState → Rule Proto P L Q → TamarinState → Prop where
   | mk (r : Rule Proto p l q) (f : TamarinState) : Step (f + p) r (f + q)
 
+inductive Steps : TamarinState → Trace → Nat → TamarinState → Prop where
+  | rfl (s : TamarinState) : Steps s [] 0 s
+  | ext (r : Rule Proto p l q) (l1 : Trace) (n : Nat) : Steps s l1 n s' → Step s' r s'' → Steps s (l1 ++ [l]) (n+1) s''
+
+inductive Traces : Trace → Prop where
+  | mk (htr : ∃ n s', Steps (Proto := Proto) initialState tr n s') : Traces tr
+
+def atIdx (Proto : Protocol) (tr : Trace) (f : ActionFact) (idx : Nat) : Prop :=
+  Traces (Proto := Proto) tr ∧ ∃ h : idx < tr.length, f ∈ tr[idx]
+-- Syntax for "f @ i" meaning "action fact f occurs at index i on the trace"
+-- The @ operator is NOT a macro by itself; its semantics are provided by
+-- existsTrace/forallTraces which substitute the protocol and trace.
+-- A fallback macro_rules handles @ outside those contexts.
+syntax:50 (name := atIdx_at) term:51 " @ " term:51 : term
+
+-- Helper: walk syntax tree and replace (f @ i) with (atIdx proto tr f i)
+open Lean in
+private partial def substAtIdx (proto tr : Syntax) : Syntax → MacroM Syntax
+  | .node info kind args => do
+    if kind == ``atIdx_at then
+      let f ← substAtIdx proto tr args[0]!
+      let i ← substAtIdx proto tr args[2]!
+      let protoT : TSyntax `term := ⟨proto⟩
+      let trT : TSyntax `term := ⟨tr⟩
+      let fT : TSyntax `term := ⟨f⟩
+      let iT : TSyntax `term := ⟨i⟩
+      `(atIdx $protoT $trT $fT $iT)
+    else
+      let args' ← args.mapM (substAtIdx proto tr)
+      return .node info kind args'
+  | other => return other
+
+-- Fallback: @ outside existsTrace/forallTraces expands with holes
+macro_rules (kind := atIdx_at)
+  | `($f:term @ $i:term) => `(atIdx _ _ $f $i)
+
+-- ============================================================================
+-- Trace Validity: Fresh values generated at different points are distinct
+-- ============================================================================
+
+def Valid (tr : Trace) : Prop :=
+  ∀ f1 f2 i j,
+  atIdx Proto tr (ActionFact.Fresh f1) i →
+  atIdx Proto tr (ActionFact.Fresh f2) j →
+  i ≠ j →
+  f1 ≠ f2
+
+open Lean in
+macro "forallTraces" proto:term:max body:term : term => do
+  let tr := mkIdent `tr
+  let body' ← substAtIdx proto.raw tr.raw body.raw
+  let bodyT : TSyntax `term := ⟨body'⟩
+  `(∀ $tr:ident, @Traces $proto $tr → @Valid $proto $tr → $bodyT)
+
+open Lean in
+macro "existsTrace" proto:term:max body:term : term => do
+  let tr := mkIdent `tr
+  let body' ← substAtIdx proto.raw tr.raw body.raw
+  let bodyT : TSyntax `term := ⟨body'⟩
+  `(∃ $tr:ident, @Traces $proto $tr ∧ @Valid $proto $tr ∧ $bodyT)
+
+-- ============================================================================
+-- DetailedTrace
+-- ============================================================================
+
 -- A RuleApplication captures all information about a single rule application
 structure RuleApplication (Proto : Protocol) where
   P : Premise
@@ -107,40 +173,18 @@ def detailedRuleAppliedAt (dt : DetailedTrace Proto) (ra : RuleApplication Proto
 def ruleAppliedAt (dt : DetailedTrace Proto) (r : Rule Proto P L Q) (idx : Nat) : Prop :=
   ∃ dt' tail s s', dt' ++ [RuleApplication.mk P L Q r] ++ tail = dt ∧ DetailedSteps initialState dt' idx s ∧ Step s r s'
 
--- Steps on regular traces
-inductive Steps : TamarinState → Trace → Nat → TamarinState → Prop where
-  | rfl (s : TamarinState) : Steps s [] 0 s
-  | ext (r : Rule Proto p l q) (l1 : Trace) (n : Nat) : Steps s l1 n s' → Step s' r s'' → Steps s (l1 ++ [l]) (n+1) s''
-
-inductive Traces : Trace → Prop where
-  | mk (htr : ∃ n s', Steps (Proto := Proto) initialState tr n s') : Traces tr
-
-def atIdx (Proto : Protocol) (tr : Trace) (f : ActionFact) (idx : Nat) : Prop :=
-  Traces (Proto := Proto) tr ∧ ∃ h : idx < tr.length, f ∈ tr[idx]
-
-def forallTraces (Proto : Protocol) (P : Trace → Prop) : Prop :=
-  ∀ tr, Traces (Proto := Proto) tr → P tr
-
-def existsTrace (Proto : Protocol) (P : Trace → Prop) : Prop :=
-  ∃ tr, Traces (Proto := Proto) tr ∧ P tr
+def DetailedValid (dt : DetailedTrace Proto) : Prop :=
+  ∀ f1 f2 i j,
+  detailedAtIdx dt (ActionFact.Fresh f1) i →
+  detailedAtIdx dt (ActionFact.Fresh f2) j →
+  i ≠ j →
+  f1 ≠ f2
 
 def forallDetailedTraces (P : DetailedTrace Proto → Prop) : Prop :=
-  ∀ dt, DetailedTraces dt → P dt
+  ∀ dt, DetailedTraces dt → DetailedValid dt → P dt
 
 def existsDetailedTrace (P : DetailedTrace Proto → Prop) : Prop :=
-  ∃ dt, DetailedTraces dt ∧ P dt
-
--- ============================================================================
--- Freshness Axiom: Fresh values generated at different points are distinct
--- ============================================================================
-
--- If ActionFact.Fresh occurs at two distinct indices, the fresh values must differ.
--- This captures the semantic property that each Fr rule generates a unique fresh value.
-axiom fresh_unique :
-    atIdx Proto tr (ActionFact.Fresh f1) i →
-    atIdx Proto tr (ActionFact.Fresh f2) j →
-    i ≠ j →
-    f1 ≠ f2
+  ∃ dt, DetailedTraces dt ∧ DetailedValid dt ∧ P dt
 
 -- ============================================================================
 -- Conversion Lemmas: Between DetailedTrace and Trace
@@ -182,15 +226,14 @@ lemma detailedAtIdx_to_atIdx : detailedAtIdx (Proto := Proto) dt f i → atIdx P
     rw [List.getElem_map]
     exact hf
 
-lemma fresh_unique_detailed :
-    detailedAtIdx (Proto := Proto) dt (ActionFact.Fresh f1) i →
-    detailedAtIdx dt (ActionFact.Fresh f2) j →
-    i ≠ j →
-    f1 ≠ f2 := by
-  intro h1 h2 hij
+-- Helper: Valid on projected trace implies DetailedValid
+lemma Valid_to_DetailedValid (_hdt : DetailedTraces (Proto := Proto) dt) (heq : dt.toTrace = tr)
+    (hvalid : Valid (Proto := Proto) tr) : DetailedValid dt := by
+  intro f1 f2 i j h1 h2 hne
   have h1' := detailedAtIdx_to_atIdx h1
   have h2' := detailedAtIdx_to_atIdx h2
-  exact fresh_unique h1' h2' hij
+  rw [heq] at h1' h2'
+  exact hvalid f1 f2 i j h1' h2' hne
 
 -- Helper: Steps implies there exists a DetailedSteps with the same effect
 lemma Steps_has_DetailedSteps {s : TamarinState} {tr : Trace} {n : Nat} {s' : TamarinState} :
@@ -829,6 +872,11 @@ lemma DetailedSteps_deterministic :
 -- Fr Linearity Lemmas
 -- ============================================================================
 
+lemma DetailedValid_subsequence (hvalid : DetailedValid (Proto := Proto) (dt1 ++ dt2))
+    (htr : DetailedTraces (dt1 ++ dt2)) : DetailedValid dt1 := by
+  intro f1 f2 i j h1 h2 hne
+  exact hvalid f1 f2 i j (detailedAtIdx_transitive h1 htr) (detailedAtIdx_transitive h2 htr) hne
+
 -- Helper: If Fr f is in Q, then Q is exactly the singleton {Fr f}
 lemma Fr_Q_eq_singleton {r : Rule Proto P L Q} (hFr : TamarinFact.Fr f ∈ Q) :
     Q = {TamarinFact.Fr f} := by
@@ -894,7 +942,8 @@ lemma Fr_implies_creation
           exact hFresh
 
 lemma Fr_at_most_one
-    (hsteps : DetailedSteps (Proto := Proto) initialState dt n s) :
+    (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
+    (hvalid : DetailedValid dt) :
     s.count (TamarinFact.Fr f) ≤ 1 := by
   induction hsteps with
   | rfl => simp [initialState]
@@ -933,7 +982,7 @@ lemma Fr_at_most_one
               simp only [List.getElem_append_left hk_lt']
               exact hfresh
           have hne : k ≠ n' := by omega
-          have hcontra := fresh_unique_detailed hFresh_at_k hFresh_at_n' hne
+          have hcontra := hvalid _ _ _ _ hFresh_at_k hFresh_at_n' hne
           exact hcontra rfl
         have hQ_count_le : ra.Q.count (TamarinFact.Fr f) ≤ 1 := by
           have hQ_eq := @Fr_Q_eq_singleton Proto ra.P ra.L ra.Q f ra.rule hFr_in_Q
@@ -945,7 +994,10 @@ lemma Fr_at_most_one
       · rw [Multiset.count_add, Multiset.count_eq_zero.mpr hFr_in_Q, Nat.add_zero]
         have h1 : frame.count (TamarinFact.Fr f) ≤ (frame + ra.P).count (TamarinFact.Fr f) := by
           rw [Multiset.count_add]; omega
-        exact Nat.le_trans h1 ih
+        have hvalid' : DetailedValid dt' :=
+          DetailedValid_subsequence hvalid
+            (DetailedTraces.mk ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩)
+        exact Nat.le_trans h1 (ih hvalid')
 
 lemma Fr_created_by_fresh_rule {r : Rule Proto P L Q}
     (hsteps : DetailedSteps initialState dt n s)
@@ -1057,6 +1109,7 @@ lemma Fr_count_stays_zero
 -- expresses that Fr(f) will not show up in any state after being consumed once
 lemma Fr_consumed {r : Rule Proto P L Q}
     (hdt : DetailedTraces dt)
+    (hvalid : DetailedValid dt)
     (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
     ∀ j, i < j → ¬factOccursAt dt (TamarinFact.Fr f) j := by
@@ -1074,7 +1127,11 @@ lemma Fr_consumed {r : Rule Proto P L Q}
       have ⟨_, hP_empty⟩ := @Fr_only_from_fr Proto P L Q f r hFr_Q
       rw [hP_empty] at hf
       simp at hf
-    have hcount_si : (frame_i + P).count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_i
+    have hvalid_i : DetailedValid dt_i := by
+      have : dt_i ++ ([RuleApplication.mk P L Q r] ++ tail_i) = dt := by
+        rw [← List.append_assoc]; exact hdt_i
+      exact DetailedValid_subsequence (this ▸ hvalid) (this ▸ hdt)
+    have hcount_si : (frame_i + P).count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_i hvalid_i
     have hcount_P_pos : 0 < P.count (TamarinFact.Fr f) := Multiset.count_pos.mpr hf
     have hcount_frame_i : frame_i.count (TamarinFact.Fr f) = 0 := by
       have h : (frame_i + P).count (TamarinFact.Fr f) = frame_i.count (TamarinFact.Fr f) + P.count (TamarinFact.Fr f) :=
@@ -1102,7 +1159,10 @@ lemma Fr_consumed {r : Rule Proto P L Q}
       exact hfresh_k
     have hcount_sj_pos : 0 < s_j.count (TamarinFact.Fr f) := Multiset.count_pos.mpr hFr_in_sj
     have hlen_j : dt_j.length = j := (DetailedSteps_counter_exact hsteps_j).symm
-    have hcount_sj : s_j.count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_j
+    have hvalid_j : DetailedValid dt_j := by
+      have : dt_j ++ tail_j = dt := hdt_j
+      exact DetailedValid_subsequence (this ▸ hvalid) (this ▸ hdt)
+    have hcount_sj : s_j.count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_j hvalid_j
     have hcount_sj_eq : s_j.count (TamarinFact.Fr f) = 1 := by omega
     obtain ⟨k', hk'_lt_j, hFresh_k'⟩ := Fr_implies_creation hsteps_j hFr_in_sj
     have hFresh_k'_dt : detailedAtIdx dt (ActionFact.Fresh f) k' := by
@@ -1126,7 +1186,7 @@ lemma Fr_consumed {r : Rule Proto P L Q}
           unfold detailedAtIdx
           exact ⟨hdt, hm_lt, hfresh_m⟩
         have hk_ne_m : k ≠ m := by omega
-        exact fresh_unique_detailed hFresh_k_dt hFresh_m_dt hk_ne_m rfl
+        exact hvalid _ _ _ _ hFresh_k_dt hFresh_m_dt hk_ne_m rfl
       exfalso
       by_cases hij1 : j = i + 1
       · subst hij1
@@ -1204,10 +1264,11 @@ lemma Fr_consumed {r : Rule Proto P L Q}
           exact hno_fresh_after_i (i + 1 + m) hidx_in_dt hidx_ge_i
         have hcount_sj_zero := Fr_count_stays_zero hsteps_middle hcount_si' hno_fresh_middle
         omega
-    · exact fresh_unique_detailed hFresh_k_dt hFresh_k'_dt hkk' rfl
+    · exact hvalid _ _ _ _ hFresh_k_dt hFresh_k'_dt hkk' rfl
 
 -- Fr f is not in the state before Fresh f happens
 lemma Fr_not_yet_created
+    (hvalid : DetailedValid dt)
     (hai : detailedAtIdx (Proto := Proto) dt (ActionFact.Fresh f) i) :
     ∀ j, j < i → ¬factOccursAt dt (TamarinFact.Fr f) j := by
   intro j hjlt hoccurs
@@ -1229,17 +1290,18 @@ lemma Fr_not_yet_created
       simp only [← hdt_eq, heq]
       exact hfresh_k
   have hki : k ≠ i := by omega
-  exact fresh_unique_detailed hFresh_k_dt hai hki rfl
+  exact hvalid _ _ _ _ hFresh_k_dt hai hki rfl
 
 lemma Fr_linear_consumed {r : Rule Proto P L Q}
     (hdt : DetailedTraces dt)
+    (hvalid : DetailedValid dt)
     (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
     ∀ P' L' Q' j, ∀ r' : Rule Proto P' L' Q', i ≠ j → ruleAppliedAt dt r' j → TamarinFact.Fr f ∉ P' := by
   intro P' L' Q' j r' hne hr'
   by_contra hFr'
   rcases Nat.lt_trichotomy i j with hij | heq | hji
-  · have hconsumed := Fr_consumed hdt hraa hf j hij
+  · have hconsumed := Fr_consumed hdt hvalid hraa hf j hij
     unfold ruleAppliedAt at hr'
     obtain ⟨dt_j, tail_j, s_j, s_j', hdt_eq, hsteps_j, hstep_j⟩ := hr'
     cases hstep_j with
@@ -1252,7 +1314,7 @@ lemma Fr_linear_consumed {r : Rule Proto P L Q}
         exact ⟨dt_j, { P := P', L := L', Q := Q', rule := r' } :: tail_j, frame + P', hdt_eq', hsteps_j, hFr_in_sj⟩
       exact hconsumed hoccurs
   · exact hne heq
-  · have hconsumed := Fr_consumed hdt hr' hFr' i hji
+  · have hconsumed := Fr_consumed hdt hvalid hr' hFr' i hji
     unfold ruleAppliedAt at hraa
     obtain ⟨dt_i, tail_i, s_i, s_i', hdt_eq, hsteps_i, hstep_i⟩ := hraa
     cases hstep_i with
@@ -1266,6 +1328,7 @@ lemma Fr_linear_consumed {r : Rule Proto P L Q}
       exact hconsumed hoccurs
 
 lemma Fr_linear_detailed (hdt : DetailedTraces (Proto := Proto) dt)
+    (hvalid : DetailedValid dt)
     {r1 : Rule Proto P1 L1 Q1} {r2 : Rule Proto P2 L2 Q2} :
     ruleAppliedAt dt r1 i →
     ruleAppliedAt dt r2 j →
@@ -1274,7 +1337,7 @@ lemma Fr_linear_detailed (hdt : DetailedTraces (Proto := Proto) dt)
     i = j := by
   intro hr1 hr2 hFr1 hFr2
   by_contra hne
-  exact Fr_linear_consumed hdt hr1 hFr1 P2 L2 Q2 j r2 hne hr2 hFr2
+  exact Fr_linear_consumed hdt hvalid hr1 hFr1 P2 L2 Q2 j r2 hne hr2 hFr2
 
 -- DetailedTrace is deterministic: at each index, there's exactly one rule application
 lemma ruleAppliedAt_L_unique {r : Rule Proto P L Q} {r' : Rule Proto P' L' Q'} :
