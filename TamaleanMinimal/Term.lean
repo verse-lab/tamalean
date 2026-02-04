@@ -4,7 +4,7 @@ inductive Term
   | Fresh : Nat → Term
   | Const : String → Term
   | Hash : Term → Term
-  deriving DecidableEq
+  deriving DecidableEq, Repr, Ord, Hashable
 
 def IsFresh : Term → Prop
   | Term.Fresh _ => True

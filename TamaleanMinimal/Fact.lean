@@ -7,7 +7,7 @@ inductive TamarinFact
   | Psk : Term → Term → Term → TamarinFact
   | KD : Term → TamarinFact
   | KU : Term → TamarinFact
-  deriving DecidableEq
+  deriving DecidableEq, Repr, Ord, Hashable
 
 inductive ActionFact
   | Fresh : Term → ActionFact
@@ -15,4 +15,4 @@ inductive ActionFact
   | Reveal : Term → ActionFact
   | K : Term → ActionFact
   | KU : Term → ActionFact
-  deriving DecidableEq
+  deriving DecidableEq, Repr, Ord, Hashable

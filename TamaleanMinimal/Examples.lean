@@ -1,6 +1,7 @@
 import TamaleanMinimal.Fact
 import TamaleanMinimal.HelperLemmata
 import TamaleanMinimal.Rule
+import TamaleanMinimal.Solver
 import TamaleanMinimal.Term
 
 -- ============================================================================
@@ -82,6 +83,44 @@ lemma reveal_executable : existsTrace MinimalProtocol
     simp
     unfold l3
     simp
+
+-- Same as above, but proved automatically by the certified solver
+lemma reveal_executable' : existsTrace MinimalProtocol
+    (∃ i s, (ActionFact.Reveal (Term.Const s)) @ i) := by
+  let revealCheck : Bool :=
+    solveAndCheck MinimalProtocol { maxDepth := 10, constants := ["A", "B"] }
+      (traceHas (ActionFact.Reveal (Term.Const "A")))
+  obtain ⟨tr, htraces, hvalid, ⟨⟨idx, hidx⟩, hmem⟩⟩ :=
+    solveAndCheck_sound MinimalProtocol _ _ (show revealCheck = true by native_decide)
+  exact ⟨tr, htraces, hvalid, idx, "A", htraces, hidx, hmem⟩
+
+-- ============================================================================
+-- Debug: print a MinimalProtocol search state
+-- ============================================================================
+
+def printSearchState (ss : SearchState MinimalProtocol) : IO Unit := do
+  IO.println s!"Steps: {ss.n}, freshCounter: {ss.freshCounter}"
+  IO.println s!"State: {repr ss.stateList}"
+  IO.println "Trace:"
+  for (label, i) in ss.traceList.zipIdx do
+    IO.println s!"  [{i}] {repr label}"
+
+-- #eval uses the compiler, where Multiset.toList is available
+#eval do
+  let config : SearchConfig := { maxDepth := 100, constants := ["A", "B"] }
+  let some ss := solve config (fun ss =>
+    let hasOut := ss.stateList.any fun | TamarinFact.Out _ => true | _ => false
+    if hasOut then some ss else none)
+    | IO.println "No solution found"
+  printSearchState ss
+
+#eval do
+  let config : SearchConfig := { maxDepth := 100, constants := ["A", "B"] }
+  let some ss := solve config (fun ss =>
+    let outCount := ss.traceList.countP (fun l => (ActionFact.Reveal (Term.Const "A")) ∈ l)
+    if outCount == 10 then some ss else none)
+    | IO.println "No solution found"
+  printSearchState ss
 
 -- ============================================================================
 -- Example 1 (Detailed Trace version): reveal_executable_detailed
