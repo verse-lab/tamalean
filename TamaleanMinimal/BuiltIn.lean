@@ -35,6 +35,19 @@ inductive BuiltInRule : Premise → ActionLabel → Conclusion → Prop where
   | irecv : BuiltInRule { TamarinFact.Out x } ∅ { TamarinFact.KD x }
   -- rule iequality: [ KU( x ) , KD( x ) ] --> []
   | iequality : BuiltInRule { TamarinFact.KU x, TamarinFact.KD x } ∅ ∅
+  -- Adversary rules for term construction and destruction
+  -- rule ku_pair: [ KU(x), KU(y) ] --> [ KU(<x,y>) ]
+  | ku_pair : BuiltInRule { TamarinFact.KU x, TamarinFact.KU y } ∅ { TamarinFact.KU (Term.Pair x y) }
+  -- rule ku_senc: [ KU(m), KU(k) ] --> [ KU(senc(m,k)) ]
+  | ku_senc : BuiltInRule { TamarinFact.KU m, TamarinFact.KU k } ∅ { TamarinFact.KU (Term.SEnc m k) }
+  -- rule ku_hash: [ KU(x) ] --> [ KU(h(x)) ]
+  | ku_hash : BuiltInRule { TamarinFact.KU x } ∅ { TamarinFact.KU (Term.Hash x) }
+  -- rule kd_fst: [ KD(<x,y>) ] --> [ KD(x) ]
+  | kd_fst : BuiltInRule { TamarinFact.KD (Term.Pair x y) } ∅ { TamarinFact.KD x }
+  -- rule kd_snd: [ KD(<x,y>) ] --> [ KD(y) ]
+  | kd_snd : BuiltInRule { TamarinFact.KD (Term.Pair x y) } ∅ { TamarinFact.KD y }
+  -- rule kd_sdec: [ KD(senc(m,k)), KU(k) ] --> [ KD(m) ]
+  | kd_sdec : BuiltInRule { TamarinFact.KD (Term.SEnc m k), TamarinFact.KU k } ∅ { TamarinFact.KD m }
 
 -- ============================================================================
 -- Protocol Class: Syntactic assumptions for protocol-specific rules
@@ -309,6 +322,12 @@ lemma Fr_only_from_fr {r : Rule Proto P L Q} :
     | isend => simp at hFr
     | irecv => simp at hFr
     | iequality => simp at hFr
+    | ku_pair => simp at hFr
+    | ku_senc => simp at hFr
+    | ku_hash => simp at hFr
+    | kd_fst => simp at hFr
+    | kd_snd => simp at hFr
+    | kd_sdec => simp at hFr
   | protocol pr =>
     -- Protocol rules don't produce Fr by assumption
     exact absurd hFr (Protocol.protocol_no_Fr P L Q f pr)
@@ -893,6 +912,12 @@ lemma Fr_Q_eq_singleton {r : Rule Proto P L Q} (hFr : TamarinFact.Fr f ∈ Q) :
     | isend => simp at hFr
     | irecv => simp at hFr
     | iequality => simp at hFr
+    | ku_pair => simp at hFr
+    | ku_senc => simp at hFr
+    | ku_hash => simp at hFr
+    | kd_fst => simp at hFr
+    | kd_snd => simp at hFr
+    | kd_sdec => simp at hFr
   | protocol pr =>
     exact absurd hFr (Protocol.protocol_no_Fr P L Q f pr)
 
@@ -1032,6 +1057,12 @@ lemma Fr_created_by_fresh_rule {r : Rule Proto P L Q}
         | isend => simp at hFr_in_Q
         | irecv => simp at hFr_in_Q
         | iequality => simp at hFr_in_Q
+        | ku_pair => simp at hFr_in_Q
+        | ku_senc => simp at hFr_in_Q
+        | ku_hash => simp at hFr_in_Q
+        | kd_fst => simp at hFr_in_Q
+        | kd_snd => simp at hFr_in_Q
+        | kd_sdec => simp at hFr_in_Q
       | protocol pr =>
         exact absurd hFr_in_Q (Proto.protocol_no_Fr P L Q f pr)
     exact ⟨hP_empty, hL_eq, hQ_eq⟩
@@ -1357,3 +1388,21 @@ lemma ruleAppliedAt_L_unique {r : Rule Proto P L Q} {r' : Rule Proto P' L' Q'} :
   have hprefix := List.append_inj heq hlen_eq
   simp at hprefix
   exact hprefix.2.1.2.1
+
+lemma ruleAppliedAt_Q_unique {r : Rule Proto P L Q} {r' : Rule Proto P' L' Q'} :
+    ruleAppliedAt dt r i →
+    ruleAppliedAt dt r' i →
+    Q = Q' := by
+  intro hr hr'
+  unfold ruleAppliedAt at hr hr'
+  obtain ⟨dt1, tail1, s1, s1', hdt1, hsteps1, hstep1⟩ := hr
+  obtain ⟨dt2, tail2, s2, s2', hdt2, hsteps2, hstep2⟩ := hr'
+  have hlen1 : dt1.length = i := (DetailedSteps_counter_exact hsteps1).symm
+  have hlen2 : dt2.length = i := (DetailedSteps_counter_exact hsteps2).symm
+  have heq : dt1 ++ [RuleApplication.mk P L Q r] ++ tail1 = dt2 ++ [RuleApplication.mk P' L' Q' r'] ++ tail2 :=
+    hdt1.trans hdt2.symm
+  have hlen_eq : dt1.length = dt2.length := by omega
+  simp only [List.append_assoc] at heq
+  have hprefix := List.append_inj heq hlen_eq
+  simp at hprefix
+  exact hprefix.2.1.2.2
