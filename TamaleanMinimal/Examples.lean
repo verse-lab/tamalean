@@ -113,12 +113,23 @@ lemma finish_executable : existsTrace MinimalProtocol
 -- Debug: print a MinimalProtocol search state
 -- ============================================================================
 
+private def padRight (s : String) (w : Nat) : String :=
+  s ++ String.ofList (List.replicate (w - s.length) ' ')
+
 def printSearchState (ss : SearchState MinimalProtocol) : IO Unit := do
   IO.println s!"Steps: {ss.n}, freshCounter: {ss.freshCounter}"
   IO.println s!"State: {repr ss.stateList}"
-  IO.println "Trace:"
-  for (label, i) in ss.traceList.zipIdx do
-    IO.println s!"  [{i}] {repr label}"
+  IO.println ""
+  let entries := (ss.traceList.zip ss.ruleNames).zipIdx
+  let idxWidth := max 3 (toString ss.n |>.length)
+  let nameWidth := max 4 (ss.ruleNames.foldl (fun acc n => max acc n.length) 0)
+  IO.println s!"  {padRight "Idx" idxWidth}  {padRight "Rule" nameWidth}  Action Label"
+  IO.println s!"  {String.ofList (List.replicate idxWidth '-')}  {String.ofList (List.replicate nameWidth '-')}  ------------"
+  for ((label, name), i) in entries do
+    let actions := ", ".intercalate (label.map toString)
+    let idx := padRight (toString i) idxWidth
+    let rule := padRight name nameWidth
+    IO.println s!"  {idx}  {rule}  [{actions}]"
 
 -- #eval uses the compiler, where Multiset.toList is available
 #eval do

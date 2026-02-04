@@ -13,7 +13,8 @@ private def enumerateReveal (ss : SearchState MinimalProtocol)
     if h : P ≤ ss.state then
       some (ss.applyRule' r h
         [TamarinFact.Psk A B psk] [TamarinFact.Out psk]
-        [ActionFact.Reveal A, ActionFact.Reveal B] rfl rfl rfl)
+        [ActionFact.Reveal A, ActionFact.Reveal B] rfl rfl rfl
+        MinimalProtocolRule.revealPskName)
     else none
 
 -- Enumerate registerPsk: for each (A,B) and Fr(psk) or auto-fresh
@@ -32,7 +33,8 @@ private def enumerateRegister (ss : SearchState MinimalProtocol) (config : Searc
           if h : ({TamarinFact.Fr psk} : Premise) ≤ ss.state then
             some (ss.applyRule' r h
               [TamarinFact.Fr psk] [TamarinFact.Psk A B psk]
-              [ActionFact.Register A B psk] rfl rfl rfl)
+              [ActionFact.Register A B psk] rfl rfl rfl
+              MinimalProtocolRule.registerPskName)
           else none
         else none
       -- Case 2: auto-generate fresh, then registerPsk
@@ -44,7 +46,8 @@ private def enumerateRegister (ss : SearchState MinimalProtocol) (config : Searc
         if h : ({TamarinFact.Fr psk} : Premise) ≤ ss1.state then
           [ss1.applyRule' r h
             [TamarinFact.Fr psk] [TamarinFact.Psk A B psk]
-            [ActionFact.Register A B psk] rfl rfl rfl]
+            [ActionFact.Register A B psk] rfl rfl rfl
+            MinimalProtocolRule.registerPskName]
         else []
       fromExisting ++ fromFresh
 
@@ -63,7 +66,8 @@ private def enumerateInitA (ss : SearchState MinimalProtocol)
           some (ss1.applyRule' r h
             [TamarinFact.Fr sid, TamarinFact.Psk I R psk]
             [TamarinFact.Setup_I I sid R psk, TamarinFact.Psk I R psk]
-            [] rfl rfl rfl)
+            [] rfl rfl rfl
+            MinimalProtocolRule.initAName)
         else none
       else none
     else none
@@ -83,7 +87,8 @@ private def enumerateInitB (ss : SearchState MinimalProtocol)
           some (ss1.applyRule' r h
             [TamarinFact.Fr sid, TamarinFact.Psk I R psk]
             [TamarinFact.Setup_R R sid I psk, TamarinFact.Psk I R psk]
-            [] rfl rfl rfl)
+            [] rfl rfl rfl
+            MinimalProtocolRule.initBName)
         else none
       else none
     else none
@@ -102,7 +107,8 @@ private def enumerateI1Send (ss : SearchState MinimalProtocol)
         [TamarinFact.Setup_I I sid R psk, TamarinFact.Fr n]
         [TamarinFact.St_I_1 I sid R psk n, TamarinFact.Out (Term.SEnc (Term.Pair (Term.Const "1") n) psk)]
         [ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)]
-        rfl rfl rfl)
+        rfl rfl rfl
+        MinimalProtocolRule.i1SendName)
     else none
 
 -- Enumerate r1Receive: for each Setup_R(R,sid,I,psk), find matching Out message and relay
@@ -123,7 +129,8 @@ private def enumerateR1Receive (ss : SearchState MinimalProtocol)
               some (ss1.applyRule' r h
                 [TamarinFact.Setup_R R sid I psk, TamarinFact.In msg]
                 [TamarinFact.St_R_1 R sid I psk n]
-                [] rfl rfl rfl)
+                [] rfl rfl rfl
+                MinimalProtocolRule.r1ReceiveName)
             else none
           | none => none
         else none
@@ -143,7 +150,8 @@ private def enumerateB2Send (ss : SearchState MinimalProtocol)
          ActionFact.Running (Term.Const "I") (Term.Const "R") (Term.Pair (Term.Pair I R) n),
          ActionFact.Commit (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n),
          ActionFact.Honest R, ActionFact.Honest I]
-        rfl rfl rfl)
+        rfl rfl rfl
+        MinimalProtocolRule.b2SendName)
     else none
 
 -- Enumerate a2Receive: for each St_I_1(I,sid,R,psk,n), find matching Out response and relay
@@ -163,7 +171,8 @@ private def enumerateA2Receive (ss : SearchState MinimalProtocol)
             [ActionFact.Finish, ActionFact.Secret I R n,
              ActionFact.Commit (Term.Const "I") (Term.Const "R") (Term.Pair (Term.Pair I R) n),
              ActionFact.Honest I, ActionFact.Honest R]
-            rfl rfl rfl)
+            rfl rfl rfl
+            MinimalProtocolRule.a2ReceiveName)
         else none
       | none => none
     else none

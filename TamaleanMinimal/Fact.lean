@@ -30,6 +30,19 @@ inductive ActionFact
   | Finish : ActionFact                         -- ()
   deriving DecidableEq, Repr, Ord, Hashable
 
+instance : ToString ActionFact where
+  toString
+    | .Fresh t => s!"Fresh({t})"
+    | .Register a b psk => s!"Register({a}, {b}, {psk})"
+    | .Reveal t => s!"Reveal({t})"
+    | .K t => s!"K({t})"
+    | .KU t => s!"KU({t})"
+    | .Running r1 r2 d => s!"Running({r1}, {r2}, {d})"
+    | .Commit r1 r2 d => s!"Commit({r1}, {r2}, {d})"
+    | .Secret a b s => s!"Secret({a}, {b}, {s})"
+    | .Honest x => s!"Honest({x})"
+    | .Finish => "Finish"
+
 -- ============================================================================
 -- Fact extraction helpers
 -- ============================================================================

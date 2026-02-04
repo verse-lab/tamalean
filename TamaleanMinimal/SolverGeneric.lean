@@ -48,6 +48,7 @@ structure SearchState (Proto : Protocol) where
   n : Nat
   freshCounter : Nat
   steps : Steps (Proto := Proto) initialState trace n state
+  ruleNames : List String := []
 
 structure SearchConfig where
   maxDepth : Nat
@@ -77,6 +78,7 @@ def SearchState.applyRule' (ss : SearchState Proto)
     (premList : List TamarinFact) (concList : List TamarinFact)
     (labelList : List ActionFact)
     (hPrem : P = ↑premList) (hConc : Q = ↑concList) (hLabel : L = ↑labelList)
+    (ruleName : String)
     : SearchState Proto where
   state := ss.state - P + Q
   stateList := ss.stateList.diff premList ++ concList
@@ -89,6 +91,7 @@ def SearchState.applyRule' (ss : SearchState Proto)
   n := ss.n + 1
   freshCounter := ss.freshCounter
   steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLe r h)
+  ruleNames := ss.ruleNames ++ [ruleName]
 
 -- Apply the fresh rule (always applicable)
 def SearchState.applyFr (ss : SearchState Proto) (t : Term) (hfr : IsFresh t)
@@ -114,6 +117,7 @@ def SearchState.applyFr (ss : SearchState Proto) (t : Term) (hfr : IsFresh t)
     have : ss.state + (∅ : Multiset TamarinFact) = ss.state := by simp
     rw [this] at hstep
     exact Steps.ext r ss.trace ss.n ss.steps hstep
+  ruleNames := ss.ruleNames ++ [BuiltInRule.frName]
 
 -- ============================================================================
 -- Section 5: Out(x) → In(x) attacker chain helper
@@ -128,17 +132,17 @@ def applyOutToIn {Proto : Protocol} (ss : SearchState Proto) (x : Term)
   let P1 : Premise := {TamarinFact.Out x}
   if h1 : P1 ≤ ss.state then
     let ss1 := ss.applyRule' (Rule.builtIn (@BuiltInRule.irecv x)) h1
-      [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl
+      [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl BuiltInRule.irecvName
     -- Step 2: coerce (KD(x) → KU(x), action: KU(x))
     let P2 : Premise := {TamarinFact.KD x}
     if h2 : P2 ≤ ss1.state then
       let ss2 := ss1.applyRule' (Rule.builtIn (@BuiltInRule.coerce x)) h2
-        [TamarinFact.KD x] [TamarinFact.KU x] [ActionFact.KU x] rfl rfl rfl
+        [TamarinFact.KD x] [TamarinFact.KU x] [ActionFact.KU x] rfl rfl rfl BuiltInRule.coerceName
       -- Step 3: isend (KU(x) → In(x), action: K(x))
       let P3 : Premise := {TamarinFact.KU x}
       if h3 : P3 ≤ ss2.state then
         some (ss2.applyRule' (Rule.builtIn (@BuiltInRule.isend x)) h3
-          [TamarinFact.KU x] [TamarinFact.In x] [ActionFact.K x] rfl rfl rfl)
+          [TamarinFact.KU x] [TamarinFact.In x] [ActionFact.K x] rfl rfl rfl BuiltInRule.isendName)
       else none
     else none
   else none
@@ -152,9 +156,10 @@ private def applySinglePremise {Proto : Protocol} (ss : SearchState Proto)
     (prem : TamarinFact) (conc : TamarinFact) (L : ActionLabel)
     (r : Rule Proto {prem} L {conc})
     (labelList : List ActionFact) (hLabel : L = ↑labelList)
+    (ruleName : String)
     : Option (SearchState Proto) :=
   if h : ({prem} : Premise) ≤ ss.state then
-    some (ss.applyRule' r h [prem] [conc] labelList rfl rfl hLabel)
+    some (ss.applyRule' r h [prem] [conc] labelList rfl rfl hLabel ruleName)
   else none
 
 -- Enumerate coerce: for each KD(x) in state
@@ -162,21 +167,21 @@ private def enumerateCoerce {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
   (extractKD ss.stateList).filterMap fun x =>
     applySinglePremise ss (TamarinFact.KD x) (TamarinFact.KU x)
-      {ActionFact.KU x} (Rule.builtIn BuiltInRule.coerce) [ActionFact.KU x] rfl
+      {ActionFact.KU x} (Rule.builtIn BuiltInRule.coerce) [ActionFact.KU x] rfl BuiltInRule.coerceName
 
 -- Enumerate gen_fresh: for each Fr(x) in state
 private def enumerateGenFresh {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
   (extractFr ss.stateList).filterMap fun x =>
     applySinglePremise ss (TamarinFact.Fr x) (TamarinFact.KU x)
-      {ActionFact.KU x} (Rule.builtIn BuiltInRule.gen_fresh) [ActionFact.KU x] rfl
+      {ActionFact.KU x} (Rule.builtIn BuiltInRule.gen_fresh) [ActionFact.KU x] rfl BuiltInRule.genFreshName
 
 -- Enumerate isend: for each KU(x) in state
 private def enumerateIsend {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
   (extractKU ss.stateList).filterMap fun x =>
     applySinglePremise ss (TamarinFact.KU x) (TamarinFact.In x)
-      {ActionFact.K x} (Rule.builtIn BuiltInRule.isend) [ActionFact.K x] rfl
+      {ActionFact.K x} (Rule.builtIn BuiltInRule.isend) [ActionFact.K x] rfl BuiltInRule.isendName
 
 -- Enumerate irecv: for each Out(x) in state
 private def enumerateIrecv {Proto : Protocol} (ss : SearchState Proto)
@@ -186,7 +191,7 @@ private def enumerateIrecv {Proto : Protocol} (ss : SearchState Proto)
     let r := Rule.builtIn (@BuiltInRule.irecv x)
     if h : P ≤ ss.state then
       some (ss.applyRule' r h
-        [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl)
+        [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl BuiltInRule.irecvName)
     else none
 
 -- ============================================================================

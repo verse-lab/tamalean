@@ -49,6 +49,24 @@ inductive BuiltInRule : Premise → ActionLabel → Conclusion → Prop where
   -- rule kd_sdec: [ KD(senc(m,k)), KU(k) ] --> [ KD(m) ]
   | kd_sdec : BuiltInRule { TamarinFact.KD (Term.SEnc m k), TamarinFact.KU k } ∅ { TamarinFact.KD m }
 
+-- Human-readable names for built-in rules (for debug output).
+-- Since BuiltInRule is a Prop, we define names as companion constants.
+namespace BuiltInRule
+@[inline] def frName : String := "fr"
+@[inline] def coerceName : String := "coerce"
+@[inline] def pubName : String := "pub"
+@[inline] def genFreshName : String := "gen_fresh"
+@[inline] def isendName : String := "isend"
+@[inline] def irecvName : String := "irecv"
+@[inline] def iequalityName : String := "iequality"
+@[inline] def kuPairName : String := "ku_pair"
+@[inline] def kuSencName : String := "ku_senc"
+@[inline] def kuHashName : String := "ku_hash"
+@[inline] def kdFstName : String := "kd_fst"
+@[inline] def kdSndName : String := "kd_snd"
+@[inline] def kdSdecName : String := "kd_sdec"
+end BuiltInRule
+
 -- ============================================================================
 -- Protocol Class: Syntactic assumptions for protocol-specific rules
 -- ============================================================================

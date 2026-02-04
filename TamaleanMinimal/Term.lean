@@ -32,6 +32,15 @@ instance : DecidablePred IsConst := fun t =>
   | Term.SEnc _ _ => isFalse id
   | Term.Pair _ _ => isFalse id
 
+def Term.toString : Term → String
+  | Term.Fresh n => s!"~{n}"
+  | Term.Const s => s!"${s}"
+  | Term.Hash t => s!"h({t.toString})"
+  | Term.SEnc m k => s!"senc({m.toString}, {k.toString})"
+  | Term.Pair x y => s!"<{x.toString}, {y.toString}>"
+
+instance : ToString Term := ⟨Term.toString⟩
+
 lemma fresh_const_distinct : IsFresh t1 → IsConst t2 → t1 ≠ t2 :=
   by
     unfold IsFresh IsConst

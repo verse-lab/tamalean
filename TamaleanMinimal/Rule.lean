@@ -58,6 +58,19 @@ inductive MinimalProtocolRule : Premise → ActionLabel → Conclusion → Prop 
           ActionFact.Honest I, ActionFact.Honest R }
         { TamarinFact.St_I_2 I sid R psk n }
 
+-- Human-readable names for protocol rules (for debug output).
+-- Since MinimalProtocolRule is a Prop, we define names as companion constants.
+namespace MinimalProtocolRule
+@[inline] def registerPskName : String := "registerPsk"
+@[inline] def revealPskName : String := "revealPsk"
+@[inline] def initAName : String := "initA"
+@[inline] def initBName : String := "initB"
+@[inline] def i1SendName : String := "i1Send"
+@[inline] def r1ReceiveName : String := "r1Receive"
+@[inline] def b2SendName : String := "b2Send"
+@[inline] def a2ReceiveName : String := "a2Receive"
+end MinimalProtocolRule
+
 -- ============================================================================
 -- Protocol Instance: Proving MinimalProtocolRule satisfies the Protocol assumptions
 -- ============================================================================
