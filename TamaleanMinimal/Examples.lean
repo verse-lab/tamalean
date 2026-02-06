@@ -3,6 +3,7 @@ import TamaleanMinimal.HelperLemmata
 import TamaleanMinimal.Rule
 import TamaleanMinimal.Solver
 import TamaleanMinimal.Term
+import TamaleanMinimal.BackwardSolver
 
 -- ============================================================================
 -- Example 1: reveal_executable
@@ -209,9 +210,142 @@ lemma reveal_executable_detailed :
     simp
 
 -- ============================================================================
--- Source lemmas and security proofs
+-- Backward Search Examples
 -- ============================================================================
--- NOTE: The source lemmas (KU_source, Out_source, etc.) and security proofs
--- (psk_secrecy) need updating for the expanded protocol (new protocol rules
--- and new built-in adversary rules for pairs/encryption). This is left for
--- future work — the focus here is on executability via the certified solver.
+
+-- ============================================================================
+-- Example: nonce_secrecy (backward search)
+-- ============================================================================
+
+/-- The nonce_secrecy property (matching Tamarin):
+    ∀ A B s #i. Secret(A,B,s) @ i
+      ==> not (Ex #j. K(s) @j)
+          | (Ex X #r. Reveal(X) @ r & Honest(X) @i)
+
+    Negation (attack scenario):
+    Secret(A,B,s) @ i ∧ K(s) @ j ∧ ¬(∃ X r. Reveal(X) @ r ∧ Honest(X) @ i)
+
+    The search tracks all actions on the trace. When both Honest(X) and Reveal(X)
+    appear on the trace, this witnesses the existential and contradicts the attack. -/
+def setup_nonce_secrecy : BackwardState :=
+  let cs : ConstraintSystem := { nextMetaVar := 3 }
+  let mA := SymTerm.metaVar 0
+  let mB := SymTerm.metaVar 1
+  let mS := SymTerm.metaVar 2
+  { goals := [.actionSource (.Secret mA mB mS),
+              .actionSource (.K mS)]
+    cs := cs
+    traceActions := []
+    resolvedGoals := []
+    depth := 0 }
+
+#eval! do
+  IO.println "=== nonce_secrecy (backward search) ==="
+  match backwardSearch setup_nonce_secrecy 500 with
+  | some tree =>
+    IO.println "✓ All branches closed!"
+    printProofTree tree
+  | none =>
+    IO.println "✗ Search did not complete"
+
+-- ============================================================================
+-- Example: noninjective_agreement_A (backward search)
+-- ============================================================================
+
+/-- noninjective_agreement_A:
+    ∀ A B t #i. Commit('I', 'R', <A, B, t>) @ i
+      ==> (Ex #j. Running('I', 'R', <A, B, t>) @j)
+          | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)
+
+    Negation (attack scenario):
+    Commit('I', 'R', <A, B, t>) @ i ∧ ¬Running('I', 'R', <A, B, t>) ∧ ¬(Reveal ∧ Honest)
+
+    Contradiction occurs when:
+    1. Reveal(C) ∧ Honest(C) on trace, OR
+    2. Running('I', 'R', <A, B, t>) on trace (witnesses the existential) -/
+def setup_noninjective_agreement_A : BackwardState :=
+  let cs : ConstraintSystem := { nextMetaVar := 3 }
+  let mA := SymTerm.metaVar 0
+  let mB := SymTerm.metaVar 1
+  let mT := SymTerm.metaVar 2
+  { goals := [.actionSource (.Commit (.const "I") (.const "R") (.pair (.pair mA mB) mT))]
+    cs := cs
+    traceActions := []
+    resolvedGoals := []
+    depth := 0 }
+
+#eval! do
+  IO.println "\n=== noninjective_agreement_A (backward search) ==="
+  match backwardSearch setup_noninjective_agreement_A 500 with
+  | some tree =>
+    IO.println "✓ All branches closed!"
+    printProofTree tree
+  | none =>
+    IO.println "✗ Search did not complete (need Running witness extension)"
+
+-- ============================================================================
+-- Example: noninjective_agreement_B (backward search)
+-- ============================================================================
+
+/-- noninjective_agreement_B:
+    ∀ A B t #i. Commit('R', 'I', <A, B, t>) @ i
+      ==> (Ex #j. Running('R', 'I', <A, B, t>) @j)
+          | (Ex C #r. Reveal(C) @ r & Honest(C) @ i) -/
+def setup_noninjective_agreement_B : BackwardState :=
+  let cs : ConstraintSystem := { nextMetaVar := 3 }
+  let mA := SymTerm.metaVar 0
+  let mB := SymTerm.metaVar 1
+  let mT := SymTerm.metaVar 2
+  { goals := [.actionSource (.Commit (.const "R") (.const "I") (.pair (.pair mA mB) mT))]
+    cs := cs
+    traceActions := []
+    resolvedGoals := []
+    depth := 0 }
+
+#eval! do
+  IO.println "\n=== noninjective_agreement_B (backward search) ==="
+  match backwardSearch setup_noninjective_agreement_B 500 with
+  | some tree =>
+    IO.println "✓ All branches closed!"
+    printProofTree tree
+  | none =>
+    IO.println "✗ Search did not complete (need Running witness extension)"
+
+-- ============================================================================
+-- Example: injective_agreement_A (backward search)
+-- ============================================================================
+
+/-- injective_agreement_A:
+    ∀ A B t #i. Commit('I', 'R', <A, B, t>) @ i
+      ==> ((Ex #j. Running('I', 'R', <A, B, t>) @j)
+           & (All #ii. Commit('I', 'R', <A, B, t>) @ ii ==> #i = #ii))
+          | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)
+
+    Note: The injectivity part (All #ii. Commit @ ii ==> #i = #ii) requires additional
+    mechanism to track. For this protocol, once we prove Running exists, the injective
+    agreement follows from the protocol structure (each session produces one Commit).
+
+    For the backward search, we use the same setup as noninjective - the search proves
+    that Running must exist (or Reveal of honest party), which is the main part.
+    The injectivity would need to be proven separately via protocol invariants. -/
+def setup_injective_agreement_A : BackwardState :=
+  let cs : ConstraintSystem := { nextMetaVar := 3 }
+  let mA := SymTerm.metaVar 0
+  let mB := SymTerm.metaVar 1
+  let mT := SymTerm.metaVar 2
+  { goals := [.actionSource (.Commit (.const "I") (.const "R") (.pair (.pair mA mB) mT))]
+    cs := cs
+    traceActions := []
+    resolvedGoals := []
+    depth := 0 }
+
+#eval! do
+  IO.println "\n=== injective_agreement_A (backward search) ==="
+  IO.println "(Note: injectivity part requires separate proof via protocol invariants)"
+  match backwardSearch setup_injective_agreement_A 500 with
+  | some tree =>
+    IO.println "✓ All branches closed - Running witness found!"
+    -- Print summary instead of full tree (same as noninjective_agreement_A)
+    IO.println "  (same proof tree as noninjective_agreement_A)"
+  | none =>
+    IO.println "✗ Search did not complete"

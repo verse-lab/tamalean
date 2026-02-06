@@ -561,6 +561,52 @@ def secretActionSources (sA sB sS : SymTerm) (cs : ConstraintSystem) : List Sour
     | _ => match b2Src with | some s => [s] | none => []
   | _ => []
 
+/-- Sources for actionSource(Commit(role, peer, data)) -/
+def commitActionSources (sRole sPeer sData : SymTerm) (cs : ConstraintSystem) : List SourceResult :=
+  -- b2Send: Commit('R', 'I', <<I, R>, n>)
+  let (vars1, cs1) := cs.freshMetas 5
+  match vars1 with
+  | [vR, vSid, vI, vPsk, vN] =>
+    let b2Src := do
+      let cs' ← cs1.unify sRole (.const "R")
+      let cs'' ← cs'.unify sPeer (.const "I")
+      let cs''' ← cs''.unify sData (.pair (.pair vI vR) vN)
+      let cs'''' := cs'''.addConstraint (.isFresh (getMetaVarId vN))
+      let cs5 := cs''''.addConstraint (.isProtocolNonce (getMetaVarId vN))
+      if cs5.constraintsOk then
+        some { name := "b2Send"
+               emittedActions := [.Secret vR vI vN,
+                 .Running (.const "I") (.const "R") (.pair (.pair vI vR) vN),
+                 .Commit (.const "R") (.const "I") (.pair (.pair vI vR) vN),
+                 .Honest vR, .Honest vI]
+               newGoals := [.factSource (.St_R_1 vR vSid vI vPsk vN)]
+               cs := cs5 }
+      else none
+    -- a2Receive: Commit('I', 'R', <<I, R>, n>)
+    let (vars2, cs2) := cs.freshMetas 5
+    match vars2 with
+    | [vI2, vSid2, vR2, vPsk2, vN2] =>
+      let a2Src := do
+        let cs' ← cs2.unify sRole (.const "I")
+        let cs'' ← cs'.unify sPeer (.const "R")
+        let cs''' ← cs''.unify sData (.pair (.pair vI2 vR2) vN2)
+        let cs'''' := cs'''.addConstraint (.isFresh (getMetaVarId vN2))
+        let cs5 := cs''''.addConstraint (.isProtocolNonce (getMetaVarId vN2))
+        if cs5.constraintsOk then
+          let inTerm := SymTerm.senc (.pair (.const "2") (.hash vN2)) vPsk2
+          some { name := "a2Receive"
+                 emittedActions := [.Finish, .Secret vI2 vR2 vN2,
+                   .Commit (.const "I") (.const "R") (.pair (.pair vI2 vR2) vN2),
+                   .Honest vI2, .Honest vR2]
+                 newGoals := [.factSource (.St_I_1 vI2 vSid2 vR2 vPsk2 vN2),
+                             .factSource (.In inTerm)]
+                 cs := cs5 }
+        else none
+      (match b2Src with | some s => [s] | none => []) ++
+      (match a2Src with | some s => [s] | none => [])
+    | _ => match b2Src with | some s => [s] | none => []
+  | _ => []
+
 /-- Sources for actionSource(Reveal(t)) -/
 def revealActionSources (t : SymTerm) (cs : ConstraintSystem) : List SourceResult :=
   -- revealPsk: Psk(A,B,psk) --[Reveal(A), Reveal(B)]--> Out(psk)
@@ -617,7 +663,7 @@ def enumerateActionSources (a : SymActionFact) (cs : ConstraintSystem) : List So
   | .Fresh _ => []  -- Fresh is from fr rule, handled via factSource(Fr)
   | .Register _ _ _ => []  -- only from registerPsk, handled via Psk source
   | .Running _ _ _ => []
-  | .Commit _ _ _ => []
+  | .Commit role peer data => commitActionSources role peer data cs
   | .Honest _ => []
   | .Finish => []  -- only from a2Receive, handled via Secret source
 
@@ -633,21 +679,39 @@ def enumerateSources (goal : BackwardGoal) (cs : ConstraintSystem) : List Source
 structure BackwardState where
   goals : List BackwardGoal
   cs : ConstraintSystem
-  honestParties : List SymTerm  -- parties marked Honest at the time of Secret
+  traceActions : List SymActionFact  -- actions that appear on the trace
   resolvedGoals : List BackwardGoal
   depth : Nat
 
-/-- Check if Reveal(X) is emitted for some X that is in the honest parties list.
-    This implements the Tamarin semantics: Reveal(X) is only a problem if Honest(X) @i -/
-def checkRevealOfHonest (emitted : List SymActionFact) (honestParties : List SymTerm) (σ : Substitution) : Option SymActionFact :=
-  emitted.findSome? fun e =>
-    match e with
-    | .Reveal x =>
+/-- Check if the trace has a contradiction. Contradictions include:
+    1. Honest(X) ∧ Reveal(X) for same X - witnesses (∃ X r. Reveal(X) @ r ∧ Honest(X) @ i)
+    2. Commit(role, peer, data) ∧ Running(role, peer, data) - witnesses (∃ j. Running(...) @ j)
+
+    Both witness existentials in security properties, contradicting their negation in attack scenarios. -/
+def checkTraceContradiction (actions : List SymActionFact) (σ : Substitution) : Option (SymActionFact × SymActionFact) :=
+  actions.findSome? fun a1 =>
+    match a1 with
+    | .Honest x =>
       let x' := x.applySubst σ
-      if honestParties.any (fun h => (h.applySubst σ).matchesPattern x') then
-        some e
-      else
-        none
+      actions.findSome? fun a2 =>
+        match a2 with
+        | .Reveal y =>
+          let y' := y.applySubst σ
+          if x'.matchesPattern y' then some (a1, a2) else none
+        | _ => none
+    | .Commit role1 peer1 data1 =>
+      let role1' := role1.applySubst σ
+      let peer1' := peer1.applySubst σ
+      let data1' := data1.applySubst σ
+      actions.findSome? fun a2 =>
+        match a2 with
+        | .Running role2 peer2 data2 =>
+          let role2' := role2.applySubst σ
+          let peer2' := peer2.applySubst σ
+          let data2' := data2.applySubst σ
+          if role1'.matchesPattern role2' && peer1'.matchesPattern peer2' && data1'.matchesPattern data2'
+          then some (a1, a2) else none
+        | _ => none
     | _ => none
 
 /-- Normalize a goal for cycle detection by applying the current substitution -/
@@ -679,16 +743,13 @@ def backwardSearch (state : BackwardState) (fuel : Nat) : Option BackwardProofTr
         else
           -- Try each source; must close ALL branches
           let results : List (String × Option BackwardProofTree) := sources.map fun src =>
-            -- Extract newly honest parties from emitted actions
-            let newHonest := src.emittedActions.filterMap fun a =>
-              match a with
-              | .Honest x => some x
-              | _ => none
-            let allHonest := newHonest ++ state.honestParties
-            -- Check if Reveal(X) is emitted for some honest party X
-            match checkRevealOfHonest src.emittedActions allHonest src.cs.subst with
-            | some forbiddenAction =>
-              (src.name, some (BackwardProofTree.closed (.requiredForbidden forbiddenAction)))
+            -- Add emitted actions to the trace
+            let allTraceActions := src.emittedActions ++ state.traceActions
+            -- Check if trace has contradiction: Honest(X) ∧ Reveal(X) for same X
+            match checkTraceContradiction allTraceActions src.cs.subst with
+            | some (honest, reveal) =>
+              -- Found Honest(X) and Reveal(X) on trace - contradiction with attack scenario
+              (src.name, some (BackwardProofTree.closed (.requiredForbidden reveal)))
             | none =>
               -- Prioritize actionSource goals (they can lead to contradictions faster)
               let allGoals := src.newGoals ++ rest
@@ -700,7 +761,7 @@ def backwardSearch (state : BackwardState) (fuel : Nat) : Option BackwardProofTr
               let newState : BackwardState := {
                 goals := prioritizedGoals
                 cs := src.cs
-                honestParties := allHonest
+                traceActions := allTraceActions
                 resolvedGoals := normGoal :: state.resolvedGoals
                 depth := state.depth + 1
               }
@@ -734,7 +795,7 @@ def setupPskKUSources : BackwardState :=
     | none => cs'
   { goals := [.factSource (.KU mPsk), .factSource (.Psk mA mB mPsk)]
     cs := cs''
-    honestParties := [mA, mB]  -- A and B are honest (for the Psk)
+    traceActions := [.Honest mA, .Honest mB]  -- A and B are honest on the trace
     resolvedGoals := []
     depth := 0 }
 
@@ -749,8 +810,8 @@ def pskKUSources_search : Bool :=
     Negation (attack scenario):
     Secret(A,B,s) @ i ∧ K(s) @ j ∧ ¬(∃ X r. Reveal(X) @ r ∧ Honest(X) @ i)
 
-    The key difference from before: we only forbid Reveal(X) if X is marked Honest
-    at the time of Secret. This is tracked via honestParties in BackwardState. -/
+    The search tracks all actions on the trace. When both Honest(X) and Reveal(X)
+    appear on the trace, this witnesses the existential and contradicts the attack. -/
 def setupNonceSecrecyNegation : BackwardState :=
   let cs : ConstraintSystem := { nextMetaVar := 3 }
   let mA := SymTerm.metaVar 0
@@ -759,7 +820,7 @@ def setupNonceSecrecyNegation : BackwardState :=
   { goals := [.actionSource (.Secret mA mB mS),
               .actionSource (.K mS)]  -- K instead of KU (attacker knowledge action)
     cs := cs
-    honestParties := []  -- Will be populated when Secret source emits Honest
+    traceActions := []  -- Populated as we discover actions on the trace
     resolvedGoals := []
     depth := 0 }
 
