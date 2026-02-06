@@ -766,6 +766,37 @@ lemma detailedAtIdx_ruleAppliedAt : detailedAtIdx (Proto := Proto) dt l idx →
               · exact hstep_inner
           · exact hin'
 
+-- Helper: if a rule was applied at idx with action a in its label, then a occurs at idx
+lemma ruleAppliedAt_to_detailedAtIdx {r : Rule Proto P L Q} :
+    DetailedTraces dt →
+    ruleAppliedAt dt r idx →
+    a ∈ L →
+    detailedAtIdx dt a idx := by
+  intro hDt hraa haL
+  unfold ruleAppliedAt at hraa
+  obtain ⟨dt', tail, s, s', hdt, hsteps, hstep⟩ := hraa
+  unfold detailedAtIdx
+  constructor
+  · exact hDt
+  · have h1 : idx = dt'.length := DetailedSteps_counter_exact hsteps
+    subst hdt
+    have hidx : idx < (dt' ++ [RuleApplication.mk P L Q r] ++ tail).length := by
+      simp only [List.length_append, List.length_singleton]
+      omega
+    refine ⟨hidx, ?_⟩
+    -- The element at idx is the rule application
+    have hget : (dt' ++ [RuleApplication.mk P L Q r] ++ tail)[idx]'hidx =
+                RuleApplication.mk P L Q r := by
+      simp only [List.append_assoc]
+      rw [List.getElem_append_right (by omega : dt'.length ≤ idx)]
+      simp only [h1, Nat.sub_self]
+      rfl
+    -- Now use this to show a ∈ L
+    have hL : ((dt' ++ [RuleApplication.mk P L Q r] ++ tail)[idx]'hidx).L = L := by
+      rw [hget]
+    rw [hL]
+    exact haL
+
 -- Helper: if a rule produces a fact in Q, that fact occurs in the trace after the rule
 lemma ruleAppliedAt_produces_fact (r : Rule Proto P L Q) (hq : q ∈ Q) :
     ruleAppliedAt dt r idx →
