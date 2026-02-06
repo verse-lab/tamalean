@@ -1,6 +1,55 @@
 import TamaleanMinimal.BackwardSolverGeneric
 import TamaleanMinimal.Rule
 
+/-!
+# Backward Solver for MinimalPSK Protocol
+
+This file implements the backward search for the MinimalPSK protocol using
+manually-defined protocol-specific sources. For automatic source generation
+from protocol rule specifications, see `BackwardSolverAuto.lean`.
+
+## Interface for New Protocols
+
+There are two approaches:
+
+### Approach 1: Automatic Source Generation (Recommended)
+See `BackwardSolverAuto.lean`. Define protocol rules as `ProtocolRuleSpec` data
+and use `protocolConfigFromRules` to automatically generate sources.
+
+### Approach 2: Manual Source Implementation (This File)
+Manually implement source functions for each protocol rule:
+
+1. **Protocol-Specific Symbolic Facts**: Extend `SymTamarinFact` inductive
+2. **Protocol-Specific Symbolic Actions**: Extend `SymActionFact` inductive
+3. **Protocol Fact Sources**: Implement functions like `outFactSources`, `pskFactSources`
+4. **Protocol Action Sources**: Implement functions like `secretActionSources`
+5. **Property-Specific Contradiction Check**: Implement `checkTraceContradiction`
+
+## Built-in Sources (Protocol-Independent, in BackwardSolverCore.lean)
+
+These are handled automatically:
+- `kuFactSources`: pub, gen_fresh, coerce, ku_pair, ku_senc, ku_hash
+- `kdFactSources`: irecv, kd_fst, kd_snd, kd_sdec
+- `inFactSources`: isend
+- `frFactSources`: fr
+- `kuActionSources`: coerce, pub, gen_fresh
+- `kActionSources`: isend
+
+## MinimalPSK Protocol Rules → Sources Mapping
+
+| Protocol Rule  | Fact Sources                          | Action Sources           |
+|----------------|---------------------------------------|--------------------------|
+| registerPsk    | pskFactSources                        | (none - via Psk source)  |
+| revealPsk      | outFactSources                        | revealActionSources      |
+| initA          | setupIFactSources                     | (none)                   |
+| initB          | setupRFactSources                     | (none)                   |
+| i1Send         | outFactSources, stI1FactSources       | (Running via Secret)     |
+| r1Receive      | stR1FactSources                       | (none)                   |
+| b2Send         | outFactSources                        | secretActionSources, commitActionSources |
+| a2Receive      | (none - St_I_2 is terminal)           | secretActionSources, commitActionSources |
+
+-/
+
 -- ============================================================================
 -- Symbolic Facts (mirroring TamarinFact and ActionFact with SymTerm)
 -- ============================================================================
