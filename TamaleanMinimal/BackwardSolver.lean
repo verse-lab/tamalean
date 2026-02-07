@@ -51,9 +51,12 @@ These are handled automatically:
 -/
 
 -- ============================================================================
--- Symbolic Facts (mirroring TamarinFact and ActionFact with SymTerm)
+-- Protocol-Specific Symbolic Types (namespaced to avoid conflict with generic types)
 -- ============================================================================
 
+namespace MinimalPSK
+
+/-- Protocol-specific symbolic facts for MinimalPSK -/
 inductive SymTamarinFact where
   | In : SymTerm → SymTamarinFact
   | Out : SymTerm → SymTamarinFact
@@ -903,3 +906,5 @@ partial def printProofTree (tree : BackwardProofTree) (indent : Nat := 0) : IO U
   match backwardSearch setupNonceSecrecyNegation 500 with
   | some tree => printProofTree tree
   | none => IO.println "Search did not complete"
+
+end MinimalPSK

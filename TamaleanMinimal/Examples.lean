@@ -5,6 +5,8 @@ import TamaleanMinimal.Solver
 import TamaleanMinimal.Term
 import TamaleanMinimal.BackwardSolver
 
+open MinimalPSK
+
 -- ============================================================================
 -- Example 1: reveal_executable
 -- Shows that there exists a trace where a Reveal action occurs

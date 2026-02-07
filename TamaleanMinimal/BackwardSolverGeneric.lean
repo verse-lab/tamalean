@@ -75,6 +75,15 @@ def SymTerm.occursIn (n : Nat) : SymTerm → Bool
   | .senc m k => m.occursIn n || k.occursIn n
   | .pair x y => x.occursIn n || y.occursIn n
 
+/-- Collect all metavar IDs in a SymTerm -/
+def SymTerm.metaVars : SymTerm → List Nat
+  | .metaVar n => [n]
+  | .fresh _ => []
+  | .const _ => []
+  | .hash t => t.metaVars
+  | .senc m k => m.metaVars ++ k.metaVars
+  | .pair x y => x.metaVars ++ y.metaVars
+
 -- ============================================================================
 -- Unification (with fuel for termination)
 -- ============================================================================
@@ -83,6 +92,15 @@ def SymTerm.occursIn (n : Nat) : SymTerm → Bool
 def SymTerm.resolve (σ : Substitution) : SymTerm → SymTerm
   | .metaVar n => σ.lookup n |>.getD (.metaVar n)
   | t => t
+
+/-- Fully resolve a term by repeatedly applying substitution until fixed point.
+    Uses fuel to prevent infinite loops from cyclic substitutions. -/
+def SymTerm.fullyResolve (t : SymTerm) (σ : Substitution) (fuel : Nat := 100) : SymTerm :=
+  match fuel with
+  | 0 => t  -- Fuel exhausted, return current term
+  | fuel + 1 =>
+    let t' := t.applySubst σ
+    if t == t' then t else t'.fullyResolve σ fuel
 
 def symUnify (t1 t2 : SymTerm) (σ : Substitution) (fuel : Nat := 100) : Option Substitution :=
   match fuel with
@@ -133,6 +151,58 @@ inductive TermConstraint where
   deriving DecidableEq, Repr, BEq
 
 -- ============================================================================
+-- Symbolic Action Facts (needed for action constraints)
+-- ============================================================================
+
+/-- Symbolic action facts for constraint tracking.
+    These are defined here (not in BackwardSolverCore) to avoid circular imports. -/
+inductive SymActionFact where
+  | Fresh : SymTerm → SymActionFact
+  | K : SymTerm → SymActionFact
+  | KU : SymTerm → SymActionFact
+  | Ext : Nat → List SymTerm → SymActionFact
+  deriving DecidableEq, Repr, BEq
+
+def SymActionFact.applySubst (σ : Substitution) : SymActionFact → SymActionFact
+  | .Fresh t => .Fresh (t.applySubst σ)
+  | .K t => .K (t.applySubst σ)
+  | .KU t => .KU (t.applySubst σ)
+  | .Ext n ts => .Ext n (ts.map (·.applySubst σ))
+
+def SymActionFact.toString : SymActionFact → String
+  | .Fresh t => s!"Fresh({t})"
+  | .K t => s!"K({t})"
+  | .KU t => s!"KU({t})"
+  | .Ext n ts => s!"Ext({n}, {ts})"
+
+instance : ToString SymActionFact := ⟨SymActionFact.toString⟩
+
+-- ============================================================================
+-- Forbidden Clauses (for general contradiction detection)
+-- ============================================================================
+
+/-- A forbidden clause represents a conjunction of actions that, if all present
+    on the trace (with compatible substitution), makes the constraints unsatisfiable.
+
+    This models the negation of existentials in lemma conclusions:
+    - For secrecy: ¬(∃ X. Reveal(X) ∧ Honest(X)) → forbidden [Reveal(?X), Honest(?X)]
+    - For agreement: ¬(∃ j. Running(r,p,d)) → forbidden [Running(r,p,d)]
+
+    When all actions in a forbidden clause are found on the trace, the attack
+    scenario is contradicted (we've witnessed the existential). -/
+structure ForbiddenClause where
+  /-- Actions that must all be present (with unifiable arguments) to trigger -/
+  actions : List SymActionFact
+  /-- Human-readable name for proof output -/
+  name : String
+  deriving Repr
+
+def ForbiddenClause.toString (fc : ForbiddenClause) : String :=
+  s!"Forbidden({fc.name}): {fc.actions}"
+
+instance : ToString ForbiddenClause := ⟨ForbiddenClause.toString⟩
+
+-- ============================================================================
 -- Constraint System
 -- ============================================================================
 
@@ -141,6 +211,11 @@ structure ConstraintSystem where
   constraints : List TermConstraint := []
   nextMetaVar : Nat := 0
   claimedFr : List SymTerm := []
+  /-- Actions on the trace -/
+  traceActions : List SymActionFact := []
+  /-- Forbidden clauses from the negated lemma -/
+  forbiddenClauses : List ForbiddenClause := []
+  deriving Nonempty
 
 def ConstraintSystem.freshMeta (cs : ConstraintSystem) : SymTerm × ConstraintSystem :=
   (.metaVar cs.nextMetaVar, { cs with nextMetaVar := cs.nextMetaVar + 1 })
@@ -160,10 +235,11 @@ def ConstraintSystem.unify (cs : ConstraintSystem) (t1 t2 : SymTerm) : Option Co
 def ConstraintSystem.addConstraint (cs : ConstraintSystem) (c : TermConstraint) : ConstraintSystem :=
   { cs with constraints := c :: cs.constraints }
 
-/-- Claim a Fr fact for linearity tracking. Returns none if already claimed. -/
+/-- Claim a Fr fact for linearity tracking. Returns none if already claimed.
+    Uses fullyResolve to handle transitive substitution chains. -/
 def ConstraintSystem.claimFr (cs : ConstraintSystem) (t : SymTerm) : Option ConstraintSystem :=
-  let t' := t.applySubst cs.subst
-  if cs.claimedFr.any (fun f => f.applySubst cs.subst == t') then
+  let t' := t.fullyResolve cs.subst
+  if cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t') then
     none
   else
     some { cs with claimedFr := t :: cs.claimedFr }
@@ -198,9 +274,145 @@ def ConstraintSystem.isProtocolNonce (cs : ConstraintSystem) (t : SymTerm) : Boo
       t' == n'
     | _ => false
 
-/-- Check all constraints; false if any is definitely violated or if
+/-- Add an action to the trace -/
+def ConstraintSystem.addAction (cs : ConstraintSystem) (a : SymActionFact) : ConstraintSystem :=
+  { cs with traceActions := a :: cs.traceActions }
+
+/-- Add multiple actions to the trace -/
+def ConstraintSystem.addActions (cs : ConstraintSystem) (as : List SymActionFact) : ConstraintSystem :=
+  { cs with traceActions := as ++ cs.traceActions }
+
+/-- Check if two actions match (after applying substitution).
+    Uses pattern matching where metaVars can match anything. -/
+def SymActionFact.matches (a1 a2 : SymActionFact) (σ : Substitution) : Bool :=
+  let a1' := a1.applySubst σ
+  let a2' := a2.applySubst σ
+  match a1', a2' with
+  | .Fresh t1, .Fresh t2 => t1.matchesPattern t2
+  | .K t1, .K t2 => t1.matchesPattern t2
+  | .KU t1, .KU t2 => t1.matchesPattern t2
+  | .Ext n1 ts1, .Ext n2 ts2 =>
+    n1 == n2 && ts1.length == ts2.length &&
+    (ts1.zip ts2).all fun (t1, t2) => t1.matchesPattern t2
+  | _, _ => false
+
+/-- Try to unify two action facts, returning extended substitution on success -/
+def SymActionFact.unify (a1 a2 : SymActionFact) (σ : Substitution) : Option Substitution :=
+  match a1, a2 with
+  | .Fresh t1, .Fresh t2 => symUnify t1 t2 σ
+  | .K t1, .K t2 => symUnify t1 t2 σ
+  | .KU t1, .KU t2 => symUnify t1 t2 σ
+  | .Ext n1 ts1, .Ext n2 ts2 =>
+    if n1 == n2 && ts1.length == ts2.length then
+      (ts1.zip ts2).foldlM (fun σ' (t1, t2) => symUnify t1 t2 σ') σ
+    else none
+  | _, _ => none
+
+/-- Check if an action pattern has a matching action on the trace -/
+def ConstraintSystem.hasMatchingAction (cs : ConstraintSystem) (pattern : SymActionFact) : Bool :=
+  cs.traceActions.any fun a => pattern.matches a cs.subst
+
+/-- Fully resolve an action fact -/
+def SymActionFact.fullyResolve (a : SymActionFact) (σ : Substitution) : SymActionFact :=
+  match a with
+  | .Fresh t => .Fresh (t.fullyResolve σ)
+  | .K t => .K (t.fullyResolve σ)
+  | .KU t => .KU (t.fullyResolve σ)
+  | .Ext n ts => .Ext n (ts.map (·.fullyResolve σ))
+
+/-- Check if two terms are equal after full resolution.
+    Metavars that don't resolve to concrete values are compared by identity. -/
+def SymTerm.equalsResolved (t1 t2 : SymTerm) (σ : Substitution) : Bool :=
+  t1.fullyResolve σ == t2.fullyResolve σ
+
+/-- Check if two action facts are equal after full resolution -/
+def SymActionFact.equalsResolved (a1 a2 : SymActionFact) (σ : Substitution) : Bool :=
+  match a1, a2 with
+  | .Fresh t1, .Fresh t2 => t1.equalsResolved t2 σ
+  | .K t1, .K t2 => t1.equalsResolved t2 σ
+  | .KU t1, .KU t2 => t1.equalsResolved t2 σ
+  | .Ext n1 ts1, .Ext n2 ts2 =>
+    n1 == n2 && ts1.length == ts2.length &&
+    (ts1.zip ts2).all fun (t1, t2) => t1.equalsResolved t2 σ
+  | _, _ => false
+
+/-- Collect all metavar IDs from an action fact -/
+def SymActionFact.metaVars : SymActionFact → List Nat
+  | .Fresh t => t.metaVars
+  | .K t => t.metaVars
+  | .KU t => t.metaVars
+  | .Ext _ ts => ts.flatMap (·.metaVars)
+
+/-- Check if a forbidden clause is satisfied by the current trace.
+    A clause is satisfied when ALL its actions can be matched to trace actions
+    with a CONSISTENT binding for clause variables.
+
+    For example, [Honest(?X), Reveal(?X)] requires finding trace actions
+    Honest(t1) and Reveal(t2) where t1 and t2 resolve to the SAME value
+    under the constraint system's substitution.
+
+    Simply having Honest(?0) and Reveal(?20) on the trace is NOT enough
+    if ?0 and ?20 resolve to different values (or are unrelated metavars). -/
+def ForbiddenClause.isSatisfied (fc : ForbiddenClause) (cs : ConstraintSystem) : Bool :=
+  -- Collect clause variable IDs (the metavars that appear in the clause patterns)
+  let clauseVars := fc.actions.flatMap (·.metaVars)
+  -- Try to find a consistent assignment of clause variables to trace terms
+  -- clauseSubst maps clause variables (like ?1000) to terms from trace actions
+  go clauseVars fc.actions []
+where
+  go (clauseVars : List Nat) : List SymActionFact → Substitution → Bool
+    | [], _ => true  -- All patterns matched with consistent binding
+    | pattern :: rest, clauseSubst =>
+      -- Apply clause substitution to pattern
+      let pattern' := pattern.applySubst clauseSubst
+      cs.traceActions.any fun traceAction =>
+        -- Fully resolve the trace action using cs.subst
+        let traceAction' := traceAction.fullyResolve cs.subst
+        -- Try to match pattern' against traceAction', building new clause bindings
+        match tryMatch clauseVars pattern' traceAction' clauseSubst with
+        | some clauseSubst' => go clauseVars rest clauseSubst'
+        | none => false
+
+  /-- Try to match a pattern against a trace action, binding clause variables.
+      Returns extended substitution on success. Unlike unification, this only
+      binds pattern metavars that are clause variables (one-directional matching). -/
+  tryMatch (clauseVars : List Nat) (pattern traceAction : SymActionFact)
+      (σ : Substitution) : Option Substitution :=
+    match pattern, traceAction with
+    | .Fresh p, .Fresh t => tryMatchTerm clauseVars p t σ
+    | .K p, .K t => tryMatchTerm clauseVars p t σ
+    | .KU p, .KU t => tryMatchTerm clauseVars p t σ
+    | .Ext n1 ps, .Ext n2 ts =>
+      if n1 == n2 && ps.length == ts.length then
+        (ps.zip ts).foldlM (fun σ' (p, t) => tryMatchTerm clauseVars p t σ') σ
+      else none
+    | _, _ => none
+
+  /-- Match a pattern term against a trace term, binding only clause metavars -/
+  tryMatchTerm (clauseVars : List Nat) (pattern traceTerm : SymTerm)
+      (σ : Substitution) : Option Substitution :=
+    -- First resolve pattern through existing clause substitution
+    let pattern' := pattern.fullyResolve σ
+    match pattern' with
+    | .metaVar n =>
+      if clauseVars.contains n then
+        -- This is an unbound clause variable - bind it to the trace term
+        some ((n, traceTerm) :: σ)
+      else
+        -- This is a constraint system variable - check equality
+        if pattern' == traceTerm then some σ else none
+    | _ =>
+      -- Pattern is concrete - check equality
+      if pattern' == traceTerm then some σ else none
+
+/-- Check if any forbidden clause is satisfied.
+    Returns the first satisfied clause (for proof tree output). -/
+def ConstraintSystem.checkForbidden (cs : ConstraintSystem) : Option ForbiddenClause :=
+  cs.forbiddenClauses.find? fun fc => fc.isSatisfied cs
+
+/-- Check all term constraints; false if any is definitely violated or if
     the same metavar has both isFresh and isConst. -/
-def ConstraintSystem.constraintsOk (cs : ConstraintSystem) : Bool :=
+def ConstraintSystem.termConstraintsOk (cs : ConstraintSystem) : Bool :=
   cs.constraints.all (fun c =>
     match checkTermConstraint cs.subst c with
     | some false => false
@@ -215,6 +427,12 @@ def ConstraintSystem.constraintsOk (cs : ConstraintSystem) : Bool :=
         let t2 := (SymTerm.metaVar n2).resolve cs.subst
         t1 != t2
       | _, _ => true
+
+/-- Check all constraints including forbidden clauses.
+    Returns false if term constraints are violated OR if a forbidden clause is satisfied.
+    (A satisfied forbidden clause means the attack scenario is impossible.) -/
+def ConstraintSystem.constraintsOk (cs : ConstraintSystem) : Bool :=
+  cs.termConstraintsOk && cs.checkForbidden.isNone
 
 -- ============================================================================
 -- Ground Terms and Substitutions (for soundness proofs)
@@ -278,15 +496,6 @@ lemma Term.toSym_isGround (t : Term) : t.toSym.isGround = true := by
   | Hash t ih => simp [toSym, SymTerm.isGround, ih]
   | SEnc m k ihm ihk => simp [toSym, SymTerm.isGround, ihm, ihk]
   | Pair x y ihx ihy => simp [toSym, SymTerm.isGround, ihx, ihy]
-
-/-- Collect all metavar IDs in a SymTerm -/
-def SymTerm.metaVars : SymTerm → List Nat
-  | .metaVar n => [n]
-  | .fresh _ => []
-  | .const _ => []
-  | .hash t => t.metaVars
-  | .senc m k => m.metaVars ++ k.metaVars
-  | .pair x y => x.metaVars ++ y.metaVars
 
 /-- A substitution is grounding for a term if applying it produces a ground term -/
 def Substitution.groundsTo (σ : Substitution) (t : SymTerm) : Bool :=
