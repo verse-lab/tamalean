@@ -4,6 +4,7 @@
   These tests document important bug fixes and ensure they don't regress.
 -/
 import TamaleanMinimal.BackwardSolverAuto
+import TamaleanMinimal.BackwardSearchServer
 
 -- ============================================================================
 -- Test Utilities
@@ -67,21 +68,17 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
   IO.println "\n=== Test: Forbidden Clause Matching ==="
   IO.println "These tests ensure forbidden clauses only fire when variables match consistently.\n"
 
-  -- Get action IDs (hashes of action names)
-  let honestId := honestActionName.hash.toNat
-  let revealId := revealActionName.hash.toNat
-
   -- Create a forbidden clause: [Honest(?1000), Reveal(?1000)]
   -- The same variable ?1000 must appear in both actions
   let clauseVar : Nat := 1000
   let forbiddenHonestReveal : ForbiddenClause := {
     name := "honest_reveal"
-    actions := [.Ext honestId [.metaVar clauseVar], .Ext revealId [.metaVar clauseVar]]
+    actions := [.Ext honestActionName [.metaVar clauseVar], .Ext revealActionName [.metaVar clauseVar]]
   }
 
   -- Test 1: Same entity in both actions → should fire
   let cs1 : ConstraintSystem := {
-    traceActions := [.Ext honestId [.fresh 1], .Ext revealId [.fresh 1]]
+    traceActions := [.Ext honestActionName [.fresh 1], .Ext revealActionName [.fresh 1]]
     forbiddenClauses := [forbiddenHonestReveal]
   }
   let test1 ← assertTrue
@@ -90,7 +87,7 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
 
   -- Test 2: Different entities → should NOT fire
   let cs2 : ConstraintSystem := {
-    traceActions := [.Ext honestId [.fresh 1], .Ext revealId [.fresh 2]]
+    traceActions := [.Ext honestActionName [.fresh 1], .Ext revealActionName [.fresh 2]]
     forbiddenClauses := [forbiddenHonestReveal]
   }
   let test2 ← assertFalse
@@ -100,7 +97,7 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
   -- Test 3: Metavars that resolve to the same value via substitution → should fire
   let cs3 : ConstraintSystem := {
     subst := [(0, .fresh 1), (20, .fresh 1)]  -- Both resolve to $1
-    traceActions := [.Ext honestId [.metaVar 0], .Ext revealId [.metaVar 20]]
+    traceActions := [.Ext honestActionName [.metaVar 0], .Ext revealActionName [.metaVar 20]]
     forbiddenClauses := [forbiddenHonestReveal]
   }
   let test3 ← assertTrue
@@ -110,7 +107,7 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
   -- Test 4: Metavars that resolve to different values → should NOT fire
   let cs4 : ConstraintSystem := {
     subst := [(0, .fresh 1), (20, .fresh 2)]  -- Resolve to different values
-    traceActions := [.Ext honestId [.metaVar 0], .Ext revealId [.metaVar 20]]
+    traceActions := [.Ext honestActionName [.metaVar 0], .Ext revealActionName [.metaVar 20]]
     forbiddenClauses := [forbiddenHonestReveal]
   }
   let test4 ← assertFalse
@@ -120,7 +117,7 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
   -- Test 5: Unrelated metavars (not in subst) → should NOT fire
   let cs5 : ConstraintSystem := {
     subst := []  -- No substitution - metavars are unrelated
-    traceActions := [.Ext honestId [.metaVar 0], .Ext revealId [.metaVar 20]]
+    traceActions := [.Ext honestActionName [.metaVar 0], .Ext revealActionName [.metaVar 20]]
     forbiddenClauses := [forbiddenHonestReveal]
   }
   let test5 ← assertFalse
@@ -303,6 +300,200 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
 
   let allPassed := test1 && test2 && test3
   IO.println s!"\nRule conclusions tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
+  return allPassed
+
+
+-- ============================================================================
+-- Test: Metavar Collision in Source Enumeration
+-- ============================================================================
+-- Bug: getProtocolSources hardcoded nextMetaVar := 100, but goals could use
+-- higher metavar IDs (e.g., ?102, ?103). When rules like registerPsk allocated
+-- their own variables starting from 100, they could collide with goal variables,
+-- causing false constraint conflicts (isFresh vs isConst for the same metavar).
+--
+-- Fix: Pass proper nextMeta from ExploreState.ctx.nextMeta, track maximum
+-- nextMetaVar used by source enumeration, and update ctx after each rule application.
+--
+-- This test ensures registerPsk is available as a choice when it should be,
+-- even when goal metavar IDs are high.
+
+#eval! do
+  IO.println "\n=== Test: Metavar Collision in Source Enumeration ==="
+  IO.println "Tests that rule sources are correctly enumerated without metavar ID collisions.\n"
+
+  -- Navigate to path b2Send/r1Receive/initB
+  -- At this point, the goal is Psk(?102, ?102, ?103) and registerPsk should be available
+  let path1 := ["b2Send", "r1Receive", "initB"]
+  let result1 := followPath minimalPSKConfig setupNonceSecrecyAuto path1
+
+  -- registerPsk should be available (it was missing before the fix due to metavar collision)
+  let hasRegisterPsk1 := result1.availableRules.contains "registerPsk"
+  let test1 ← assertTrue
+    "registerPsk should be available at path b2Send/r1Receive/initB"
+    hasRegisterPsk1
+
+  -- After initA, the goal changes to an action goal (isend), so registerPsk is not expected
+  -- But initA and initB should both be available since the Psk goal can be resolved by either
+  let hasInitA := result1.availableRules.contains "initA"
+  let hasInitB := result1.availableRules.contains "initB"
+  let test2 ← assertTrue
+    "initA and initB should be available at path b2Send/r1Receive/initB"
+    (hasInitA && hasInitB)
+
+  IO.println s!"Available rules after initB: {result1.availableRules}"
+
+  let allPassed := test1 && test2
+  IO.println s!"\nMetavar collision tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
+  return allPassed
+
+
+-- ============================================================================
+-- Test: Edge Connection in DOT Visualization
+-- ============================================================================
+-- Bug: Edges in DOT output connected entire rule applications instead of
+-- connecting specific conclusions to specific premises. For example, isend's
+-- conclusion was connected to registerPsk instead of r1Receive's In premise.
+--
+-- Fix: Track goal provenance (which rule created each goal and which premise
+-- index it corresponds to). When generating edges, connect the rule's conclusion
+-- port (c0) to the parent rule's specific premise port (pN), accounting for
+-- Fr claims that are prepended to the premises list.
+--
+-- This test uses buildAppliedRules to verify edge connections are correct.
+
+#eval! do
+  IO.println "\n=== Test: Edge Connection in DOT Visualization ==="
+  IO.println "Tests that edges connect specific conclusions to specific premises.\n"
+
+  -- Path: b2Send/r1Receive/initB/registerPsk/isend
+  -- The isend rule should connect to r1Receive's In premise (index 1 in premises),
+  -- not to registerPsk which comes later in the path
+  let path := ["b2Send", "r1Receive", "initB", "registerPsk", "isend"]
+  let appliedRules : List AppliedRule := buildAppliedRules path
+
+  -- Find the isend rule
+  let isendRule : Option AppliedRule := appliedRules.find? (fun (r : AppliedRule) => r.ruleName == "isend")
+
+  let test1 ← assertSome "isend rule should be in applied rules" isendRule
+
+  -- isend should be connected to a rule that has "In(" in its premises
+  -- In this path, that's r1Receive (id=1), not registerPsk (id=3)
+  let test2 ← match isendRule with
+    | some rule =>
+      -- isend should be connected to r1Receive (the rule with the In premise)
+      -- r1Receive is rule id 1 in this path
+      let isConnectedToR1Receive := rule.createdByRuleId == some 1
+      assertTrue
+        "isend should be connected to r1Receive (rule id 1), not registerPsk"
+        isConnectedToR1Receive
+    | none =>
+      assertFalse "isend rule not found" true
+
+  -- Also verify registerPsk connects to initB's Psk premise
+  let registerPskRule : Option AppliedRule := appliedRules.find? (fun (r : AppliedRule) => r.ruleName == "registerPsk")
+
+  let test3 ← match registerPskRule with
+    | some rule =>
+      -- registerPsk should be connected to initB (which is rule id 2)
+      let isConnectedToInitB := rule.createdByRuleId == some 2
+      assertTrue
+        "registerPsk should be connected to initB (rule id 2)"
+        isConnectedToInitB
+    | none =>
+      assertFalse "registerPsk rule not found" true
+
+  -- Print debug info
+  IO.println "Applied rules:"
+  for rule in appliedRules do
+    IO.println s!"  #{rule.id} {rule.ruleName}: createdByRuleId={rule.createdByRuleId}, premiseIndex={rule.premiseIndex}"
+
+  let allPassed := test1 && test2 && test3
+  IO.println s!"\nEdge connection tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
+  return allPassed
+
+
+-- ============================================================================
+-- Test: Edge Direction in DOT (Happens-Before Ordering)
+-- ============================================================================
+-- Bug: Edges in DOT output were pointing in the wrong direction, making the
+-- visualization confusing. The edge direction should represent happens-before:
+-- a fact is produced in a conclusion, then consumed in a premise. The arrow
+-- should go from conclusion to premise, pointing downward.
+--
+-- Fix: Use rankdir=TB (top-to-bottom) and edge direction from conclusion (c0)
+-- to premise (pN). This places producers above consumers, with arrows pointing
+-- downward to indicate the happens-before relationship.
+--
+-- This test verifies the DOT output has correct layout and edge directions.
+
+#eval! do
+  IO.println "\n=== Test: Edge Direction in DOT (Happens-Before Ordering) ==="
+  IO.println "Tests that edges point from conclusion to premise (producer → consumer).\n"
+
+  -- Build the DOT for a path with multiple rules
+  let path := ["b2Send", "r1Receive", "initB", "registerPsk", "isend"]
+  let appliedRules : List AppliedRule := buildAppliedRules path
+
+  -- Generate DOT (we need to create a minimal ExploreState for this)
+  -- For simplicity, we'll just check the edge patterns directly from buildAppliedRules
+
+  -- Test 1: Check that edges go from child conclusion to parent premise
+  -- registerPsk (id=3) should connect TO initB (id=2), meaning:
+  -- rule_3:c0 -> rule_2:pN (registerPsk's conclusion → initB's premise)
+  let registerPskRule : Option AppliedRule := appliedRules.find? (fun r => r.ruleName == "registerPsk")
+  let test1 ← match registerPskRule with
+    | some rule =>
+      -- The edge should be: rule_3:c0 -> rule_2:pN
+      -- This means registerPsk (producer) connects TO initB (consumer)
+      -- With TB layout, registerPsk will be ABOVE initB
+      let edgeGoesToParent := rule.createdByRuleId == some 2
+      assertTrue
+        "registerPsk's conclusion should connect TO initB's premise (producer → consumer)"
+        edgeGoesToParent
+    | none =>
+      assertFalse "registerPsk rule not found" true
+
+  -- Test 2: isend (id=4) should connect TO r1Receive (id=1)
+  let isendRule : Option AppliedRule := appliedRules.find? (fun r => r.ruleName == "isend")
+  let test2 ← match isendRule with
+    | some rule =>
+      let edgeGoesToParent := rule.createdByRuleId == some 1
+      assertTrue
+        "isend's conclusion should connect TO r1Receive's premise (producer → consumer)"
+        edgeGoesToParent
+    | none =>
+      assertFalse "isend rule not found" true
+
+  -- Test 3: Verify happens-before ordering by checking rule IDs
+  -- In protocol execution order:
+  --   registerPsk produces Psk (happens first)
+  --   initB consumes Psk, produces Setup_R (happens second)
+  --   isend produces In (happens at some point)
+  --   r1Receive consumes Setup_R and In, produces St_R_1 (happens later)
+  --   b2Send consumes St_R_1 (happens last)
+  -- With edges from producer to consumer and TB layout, producers are above consumers
+  let initBRule := appliedRules.find? (fun (r : AppliedRule) => r.ruleName == "initB")
+  let r1ReceiveRule := appliedRules.find? (fun (r : AppliedRule) => r.ruleName == "r1Receive")
+
+  let test3 ← match (initBRule, r1ReceiveRule, registerPskRule) with
+    | (some initB, some r1Receive, some registerPsk) =>
+      -- registerPsk produces what initB consumes, so registerPsk should be "above" initB
+      -- In terms of edges: registerPsk:c0 -> initB:pN means registerPsk is the source
+      -- With TB, source is above target
+      let registerPskAboveInitB := registerPsk.createdByRuleId == some initB.id
+      -- initB produces what r1Receive consumes
+      let initBAboveR1Receive := initB.createdByRuleId == some r1Receive.id
+      assertTrue
+        "Happens-before: registerPsk above initB, initB above r1Receive"
+        (registerPskAboveInitB && initBAboveR1Receive)
+    | _ =>
+      assertFalse "Could not find required rules" true
+
+  IO.println "Edge direction pattern: rule_X:c0 -> rule_Y:pN (producer → consumer)"
+  IO.println "With rankdir=TB, this places producers ABOVE consumers (happens-before)"
+
+  let allPassed := test1 && test2 && test3
+  IO.println s!"\nEdge direction tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
   return allPassed
 
 

@@ -160,20 +160,20 @@ inductive SymActionFact where
   | Fresh : SymTerm → SymActionFact
   | K : SymTerm → SymActionFact
   | KU : SymTerm → SymActionFact
-  | Ext : Nat → List SymTerm → SymActionFact
+  | Ext : String → List SymTerm → SymActionFact
   deriving DecidableEq, Repr, BEq
 
 def SymActionFact.applySubst (σ : Substitution) : SymActionFact → SymActionFact
   | .Fresh t => .Fresh (t.applySubst σ)
   | .K t => .K (t.applySubst σ)
   | .KU t => .KU (t.applySubst σ)
-  | .Ext n ts => .Ext n (ts.map (·.applySubst σ))
+  | .Ext name ts => .Ext name (ts.map (·.applySubst σ))
 
 def SymActionFact.toString : SymActionFact → String
   | .Fresh t => s!"Fresh({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
-  | .Ext n ts => s!"Ext({n}, {ts})"
+  | .Ext name ts => s!"{name}({ts})"
 
 instance : ToString SymActionFact := ⟨SymActionFact.toString⟩
 

@@ -89,7 +89,7 @@ def FactPattern.toSymFact (f : FactPattern) (baseVar : Nat) : SymTamarinFact :=
   | .Fr t => .Fr (t.toSymTerm baseVar)
   | .KD t => .KD (t.toSymTerm baseVar)
   | .KU t => .KU (t.toSymTerm baseVar)
-  | .Ext name ts => .Ext name.hash.toNat (ts.map (·.toSymTerm baseVar))
+  | .Ext name ts => .Ext name (ts.map (·.toSymTerm baseVar))
 
 def FactPattern.toString : FactPattern → String
   | .In t => s!"In({t})"
@@ -119,7 +119,7 @@ def ActionPattern.toSymAction (a : ActionPattern) (baseVar : Nat) : SymActionFac
   | .Fresh t => .Fresh (t.toSymTerm baseVar)
   | .K t => .K (t.toSymTerm baseVar)
   | .KU t => .KU (t.toSymTerm baseVar)
-  | .Ext name ts => .Ext name.hash.toNat (ts.map (·.toSymTerm baseVar))
+  | .Ext name ts => .Ext name (ts.map (·.toSymTerm baseVar))
 
 def ActionPattern.toString : ActionPattern → String
   | .Fresh t => s!"Fresh({t})"
@@ -460,42 +460,14 @@ def finishAction : ActionPattern :=
   .Ext finishActionName []
 
 -- ============================================================================
--- Name Lookup for Pretty Printing
+-- Pretty Printing
 -- ============================================================================
-
-/-- Map from hash IDs to human-readable names for facts -/
-def factNameLookup : List (Nat × String) :=
-  [ (pskFactName.hash.toNat, "Psk")
-  , (setupIFactName.hash.toNat, "Setup_I")
-  , (setupRFactName.hash.toNat, "Setup_R")
-  , (stI1FactName.hash.toNat, "St_I_1")
-  , (stR1FactName.hash.toNat, "St_R_1")
-  , (stI2FactName.hash.toNat, "St_I_2")
-  , (stR2FactName.hash.toNat, "St_R_2")
-  ]
-
-/-- Map from hash IDs to human-readable names for actions -/
-def actionNameLookup : List (Nat × String) :=
-  [ (registerActionName.hash.toNat, "Register")
-  , (revealActionName.hash.toNat, "Reveal")
-  , (runningActionName.hash.toNat, "Running")
-  , (commitActionName.hash.toNat, "Commit")
-  , (secretActionName.hash.toNat, "Secret")
-  , (honestActionName.hash.toNat, "Honest")
-  , (finishActionName.hash.toNat, "Finish")
-  ]
-
-/-- Look up a human-readable name for a hash ID -/
-def lookupName (id : Nat) (lookup : List (Nat × String)) : String :=
-  match lookup.find? (·.1 == id) with
-  | some (_, name) => name
-  | none => s!"Ext({id})"
 
 /-- Format a list of terms without brackets -/
 def formatTerms (ts : List SymTerm) : String :=
   ", ".intercalate (ts.map toString)
 
-/-- Pretty print a SymTamarinFact with human-readable names -/
+/-- Pretty print a SymTamarinFact -/
 def prettyFact (f : SymTamarinFact) : String :=
   match f with
   | .In t => s!"In({t})"
@@ -503,15 +475,15 @@ def prettyFact (f : SymTamarinFact) : String :=
   | .Fr t => s!"Fr({t})"
   | .KD t => s!"KD({t})"
   | .KU t => s!"KU({t})"
-  | .Ext n ts => s!"{lookupName n factNameLookup}({formatTerms ts})"
+  | .Ext name ts => s!"{name}({formatTerms ts})"
 
-/-- Pretty print a SymActionFact with human-readable names -/
+/-- Pretty print a SymActionFact -/
 def prettyAction (a : SymActionFact) : String :=
   match a with
   | .Fresh t => s!"Fresh({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
-  | .Ext n ts => s!"{lookupName n actionNameLookup}({formatTerms ts})"
+  | .Ext name ts => s!"{name}({formatTerms ts})"
 
 /-- Pretty print a BackwardGoal with human-readable names -/
 def prettyGoal (g : BackwardGoal) : String :=
@@ -1216,7 +1188,7 @@ def minimalPSKConfig : ProtocolBackwardConfig :=
   let mA := SymTerm.metaVar 0
   let mB := SymTerm.metaVar 1
   let mS := SymTerm.metaVar 2
-  let secretGoal := SymActionFact.Ext secretActionName.hash.toNat [mA, mB, mS]
+  let secretGoal := SymActionFact.Ext secretActionName [mA, mB, mS]
 
   let actionSources := minimalPSKConfig.protocolActionSources secretGoal cs2
   IO.println s!"\nSources for Secret(?0, ?1, ?2): {actionSources.length}"
@@ -1232,18 +1204,15 @@ def minimalPSKConfig : ProtocolBackwardConfig :=
     If both appear on the trace, the attack scenario is contradicted
     (we've witnessed the existential in the lemma conclusion). -/
 def secrecyForbiddenClause : ForbiddenClause :=
-  let honestId := honestActionName.hash.toNat
-  let revealId := revealActionName.hash.toNat
   let mX := SymTerm.metaVar 1000  -- Use high metavar to avoid conflict
-  { actions := [.Ext honestId [mX], .Ext revealId [mX]]
+  { actions := [.Ext honestActionName [mX], .Ext revealActionName [mX]]
     name := "Honest∧Reveal" }
 
 /-- Forbidden clause for agreement: Running(r,p,d) with matching Commit
     Also includes the Honest∧Reveal alternative. -/
 def agreementForbiddenClauses (role peer : SymTerm) (data : SymTerm) : List ForbiddenClause :=
-  let runningId := runningActionName.hash.toNat
   [ -- Running witnesses the existential
-    { actions := [.Ext runningId [role, peer, data]]
+    { actions := [.Ext runningActionName [role, peer, data]]
       name := "Running" },
     -- Reveal∧Honest alternative
     secrecyForbiddenClause ]
@@ -1263,7 +1232,7 @@ def setupNonceSecrecyAuto : BackwardState :=
     nextMetaVar := 3
     forbiddenClauses := [secrecyForbiddenClause]
   }
-  { goals := [.actionSource (SymActionFact.Ext secretActionName.hash.toNat [mA, mB, mS]),
+  { goals := [.actionSource (SymActionFact.Ext secretActionName [mA, mB, mS]),
               .actionSource (.K mS)]
     cs := cs
     resolvedGoals := []
@@ -1277,15 +1246,13 @@ def setupNonceSecrecyAuto : BackwardState :=
 /-
 #eval! do
   IO.println "\n=== Debug: Test forbidden clause check ==="
-  let honestId := honestActionName.hash.toNat
-  let revealId := revealActionName.hash.toNat
-  IO.println s!"Honest hash: {honestId}"
-  IO.println s!"Reveal hash: {revealId}"
+  IO.println s!"Honest: {honestActionName}"
+  IO.println s!"Reveal: {revealActionName}"
 
   let x := SymTerm.metaVar 0
   let cs : ConstraintSystem := {
     nextMetaVar := 1
-    traceActions := [.Ext honestId [x], .Ext revealId [x]]
+    traceActions := [.Ext honestActionName [x], .Ext revealActionName [x]]
     forbiddenClauses := [secrecyForbiddenClause]
   }
 
@@ -1320,12 +1287,11 @@ def setupAgreementA_Auto : BackwardState :=
   let mA := SymTerm.metaVar 0
   let mB := SymTerm.metaVar 1
   let mT := SymTerm.metaVar 2
-  let commitId := commitActionName.hash.toNat
   let cs : ConstraintSystem := {
     nextMetaVar := 3
     forbiddenClauses := agreementForbiddenClauses (.const "I") (.const "R") (.pair (.pair mA mB) mT)
   }
-  { goals := [.actionSource (SymActionFact.Ext commitId [.const "I", .const "R", .pair (.pair mA mB) mT])]
+  { goals := [.actionSource (SymActionFact.Ext commitActionName [.const "I", .const "R", .pair (.pair mA mB) mT])]
     cs := cs
     resolvedGoals := []
     depth := 0
@@ -1337,12 +1303,11 @@ def setupAgreementB_Auto : BackwardState :=
   let mA := SymTerm.metaVar 0
   let mB := SymTerm.metaVar 1
   let mT := SymTerm.metaVar 2
-  let commitId := commitActionName.hash.toNat
   let cs : ConstraintSystem := {
     nextMetaVar := 3
     forbiddenClauses := agreementForbiddenClauses (.const "R") (.const "I") (.pair (.pair mA mB) mT)
   }
-  { goals := [.actionSource (SymActionFact.Ext commitId [.const "R", .const "I", .pair (.pair mA mB) mT])]
+  { goals := [.actionSource (SymActionFact.Ext commitActionName [.const "R", .const "I", .pair (.pair mA mB) mT])]
     cs := cs
     resolvedGoals := []
     depth := 0

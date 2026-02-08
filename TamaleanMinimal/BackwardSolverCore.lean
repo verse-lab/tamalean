@@ -43,8 +43,8 @@ inductive SymTamarinFact where
   | Fr : SymTerm → SymTamarinFact
   | KD : SymTerm → SymTamarinFact
   | KU : SymTerm → SymTamarinFact
-  -- Protocol-specific facts are added via extension (see MinimalPSK)
-  | Ext : Nat → List SymTerm → SymTamarinFact  -- Extensible protocol facts
+  -- Protocol-specific facts with human-readable name
+  | Ext : String → List SymTerm → SymTamarinFact
   deriving DecidableEq, Repr, BEq
 
 -- Note: SymActionFact is defined in BackwardSolverGeneric.lean to allow

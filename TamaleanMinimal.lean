@@ -5,3 +5,4 @@ import TamaleanMinimal.Fact
 import TamaleanMinimal.Rule
 import TamaleanMinimal.Term
 import TamaleanMinimal.BackwardSolverAuto
+import TamaleanMinimal.BackwardSearch

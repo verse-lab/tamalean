@@ -9,14 +9,237 @@ Endpoints:
     GET /graph         - Get DOT graph with default fuel (50)
     GET /graph?fuel=N  - Get DOT graph with specified fuel
 
+    # New BackwardSearch endpoints (stateful):
+    GET /new/init      - Initialize new exploration
+    GET /new/choices   - Get available choices
+    GET /new/apply?idx=N - Apply choice at index N
+    GET /new/back      - Go back one step
+    GET /new/dot       - Get DOT visualization
+    GET /new/state     - Get current state summary
+    GET /new/reset     - Reset to initial state
+
 Example:
     curl http://localhost:8080/graph?fuel=20
+    curl http://localhost:8080/new/choices
 """
 
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import subprocess
 import os
+import threading
+import json
+import sys
+import time
+
+
+class BackwardSearchREPL:
+    """Manages a long-running Lean REPL process for BackwardSearch using a queue."""
+
+    def __init__(self):
+        self.process = None
+        self.lock = threading.Lock()
+        self.cwd = os.path.dirname(os.path.abspath(__file__))
+        self.output_queue = None
+        self.reader_thread = None
+        self.stderr_thread = None
+        self.master_file = None
+
+    def start(self):
+        """Start the Lean REPL process."""
+        if self.process is not None and self.process.poll() is None:
+            return True
+
+        print("[REPL] Starting Lean REPL process...", file=sys.stderr)
+        print(f"[REPL] Working directory: {self.cwd}", file=sys.stderr)
+        try:
+            import queue
+            import pty
+            import io
+            self.output_queue = queue.Queue()
+
+            # Use full path to lake in case PATH isn't set correctly
+            import shutil
+            lake_path = shutil.which("lake") or "/Users/arquintlinard/.elan/bin/lake"
+            cmd = [lake_path, "env", "lean", "--run", "TamaleanMinimal/BackwardSearchServer.lean"]
+            print(f"[REPL] Command: {' '.join(cmd)}", file=sys.stderr)
+
+            # Use PTY to make Lean think it's running in a terminal (forces line buffering)
+            master_fd, slave_fd = pty.openpty()
+
+            self.process = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=slave_fd,
+                stderr=subprocess.PIPE,
+                text=True,
+                cwd=self.cwd,
+                bufsize=1
+            )
+            os.close(slave_fd)  # Close slave in parent
+
+            # Wrap master fd as a file object for reading
+            self.master_file = os.fdopen(master_fd, 'r')
+            print(f"[REPL] Process started with PID {self.process.pid}", file=sys.stderr)
+
+            # Start reader threads
+            def stdout_reader():
+                print("[REPL] Stdout reader thread started (PTY)", file=sys.stderr)
+                try:
+                    while True:
+                        line = self.master_file.readline()
+                        if not line:
+                            print("[REPL] Stdout reader: got empty line, EOF", file=sys.stderr)
+                            break
+                        line = line.rstrip('\n\r')
+                        print(f"[REPL] Stdout reader: got '{line}'", file=sys.stderr)
+                        self.output_queue.put(line)
+                except Exception as e:
+                    print(f"[REPL] Stdout reader error: {e}", file=sys.stderr)
+                self.output_queue.put(None)  # Signal EOF
+                print("[REPL] Stdout reader thread exiting", file=sys.stderr)
+
+            def stderr_reader():
+                print("[REPL] Stderr reader thread started", file=sys.stderr)
+                try:
+                    while True:
+                        line = self.process.stderr.readline()
+                        if not line:
+                            break
+                        print(f"[REPL stderr] {line.rstrip()}", file=sys.stderr)
+                except Exception as e:
+                    print(f"[REPL] Stderr reader error: {e}", file=sys.stderr)
+                print("[REPL] Stderr reader thread exiting", file=sys.stderr)
+
+            self.reader_thread = threading.Thread(target=stdout_reader, daemon=True)
+            self.reader_thread.start()
+            self.stderr_thread = threading.Thread(target=stderr_reader, daemon=True)
+            self.stderr_thread.start()
+            print("[REPL] Reader threads started", file=sys.stderr)
+
+            # Read the initial banner lines with timeout
+            if self._read_until_ready(timeout=60):
+                print("[REPL] Started successfully", file=sys.stderr)
+                return True
+            else:
+                print("[REPL] Failed to start - timeout waiting for READY", file=sys.stderr)
+                self._kill_process()
+                return False
+        except Exception as e:
+            print(f"[REPL] Failed to start: {e}", file=sys.stderr)
+            return False
+
+    def _kill_process(self):
+        """Kill the process if it exists."""
+        if hasattr(self, 'master_file') and self.master_file:
+            try:
+                self.master_file.close()
+            except:
+                pass
+            self.master_file = None
+        if self.process:
+            try:
+                self.process.kill()
+                self.process.wait(timeout=2)
+            except:
+                pass
+            self.process = None
+
+    def _read_until_ready(self, timeout=30):
+        """Read output until we see READY. Returns True on success."""
+        import queue
+        start_time = time.time()
+        lines = []
+
+        while True:
+            remaining = timeout - (time.time() - start_time)
+            if remaining <= 0:
+                print(f"[REPL] Timeout after {timeout}s, lines so far: {lines}", file=sys.stderr)
+                return False
+
+            try:
+                line = self.output_queue.get(timeout=min(remaining, 1.0))
+                if line is None:
+                    print("[REPL] EOF on stdout", file=sys.stderr)
+                    return False
+                print(f"[REPL] Read: {line}", file=sys.stderr)
+                if line == "READY":
+                    return True
+                lines.append(line)
+            except queue.Empty:
+                if self.process and self.process.poll() is not None:
+                    print(f"[REPL] Process died, return code: {self.process.returncode}", file=sys.stderr)
+                    return False
+
+    def _read_response(self, timeout=30):
+        """Read response until ---END---. Returns (success, response)."""
+        import queue
+        start_time = time.time()
+        lines = []
+
+        while True:
+            remaining = timeout - (time.time() - start_time)
+            if remaining <= 0:
+                return (False, "Timeout waiting for response")
+
+            try:
+                line = self.output_queue.get(timeout=min(remaining, 1.0))
+                if line is None:
+                    return (False, "EOF")
+                if line == "---END---":
+                    return (True, '\n'.join(lines))
+                lines.append(line)
+            except queue.Empty:
+                if self.process and self.process.poll() is not None:
+                    return (False, "Process died")
+
+    def send_command(self, cmd):
+        """Send a command and get the response."""
+        with self.lock:
+            if self.process is None or self.process.poll() is not None:
+                if not self.start():
+                    return json.dumps({"status": "error", "message": "Failed to start REPL"})
+
+            try:
+                print(f"[REPL] Sending: {cmd}", file=sys.stderr)
+                self.process.stdin.write(cmd + "\n")
+                self.process.stdin.flush()
+
+                success, response = self._read_response()
+                if not success:
+                    print(f"[REPL] Read response failed: {response}", file=sys.stderr)
+                    self._kill_process()
+                    return json.dumps({"status": "error", "message": response})
+
+                print(f"[REPL] Response: {response[:100]}...", file=sys.stderr)
+
+                if not self._read_until_ready(timeout=10):
+                    print("[REPL] Failed to get READY after response", file=sys.stderr)
+                    self._kill_process()
+                    return json.dumps({"status": "error", "message": "REPL not ready after command"})
+
+                return response
+            except Exception as e:
+                print(f"[REPL] Error: {e}", file=sys.stderr)
+                self._kill_process()
+                return json.dumps({"status": "error", "message": f"REPL error: {str(e)}"})
+
+    def stop(self):
+        """Stop the REPL process."""
+        with self.lock:
+            if self.process:
+                try:
+                    self.process.stdin.write("quit\n")
+                    self.process.stdin.flush()
+                    self.process.wait(timeout=5)
+                except:
+                    pass
+                self._kill_process()
+
+
+# Global REPL instance
+backward_search_repl = BackwardSearchREPL()
+
 
 class GraphHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -360,8 +583,305 @@ class GraphHandler(BaseHTTPRequestHandler):
 </html>"""
             self.wfile.write(html.encode())
 
+        # === New BackwardSearch routes ===
+        elif parsed.path.startswith("/new/"):
+            self._handle_new_route(parsed)
+
+        elif parsed.path == "/new":
+            # Serve the new explorer UI
+            self._serve_new_explorer()
+
         else:
             self.send_error(404)
+
+    def _handle_new_route(self, parsed):
+        """Handle /new/* routes for the new BackwardSearch implementation."""
+        params = parse_qs(parsed.query)
+        route = parsed.path[5:]  # Remove "/new/" prefix
+
+        if route == "init":
+            response = backward_search_repl.send_command("init")
+        elif route == "choices":
+            response = backward_search_repl.send_command("choices")
+        elif route == "apply":
+            idx = params.get("idx", ["0"])[0]
+            response = backward_search_repl.send_command(f"apply {idx}")
+        elif route == "apply_name":
+            rule = params.get("rule", [""])[0]
+            response = backward_search_repl.send_command(f"apply_name {rule}")
+        elif route == "path":
+            path = params.get("p", [""])[0]
+            response = backward_search_repl.send_command(f"path {path}")
+        elif route == "back":
+            response = backward_search_repl.send_command("back")
+        elif route == "dot":
+            response = backward_search_repl.send_command("dot")
+        elif route == "state":
+            response = backward_search_repl.send_command("state")
+        elif route == "reset":
+            response = backward_search_repl.send_command("reset")
+        else:
+            self.send_error(404)
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(response.encode())
+
+    def _serve_new_explorer(self):
+        """Serve the new BackwardSearch explorer UI with Tamarin-style tree view and path navigation."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        html = """<!DOCTYPE html>
+<html>
+<head>
+    <title>Tamalean Proof Explorer (Fast)</title>
+    <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: monospace; margin: 0; padding: 10px; height: 100vh; font-size: 12px; }
+        h1 { margin: 0 0 10px 0; font-size: 16px; }
+        #container { display: flex; height: calc(100vh - 60px); gap: 10px; }
+        #tree-panel { width: 35%; overflow: auto; border: 1px solid #ccc; padding: 10px; background: #fff; }
+        #graph-panel { width: 65%; overflow: auto; border: 1px solid #ccc; background: #fff; }
+        #controls { margin-bottom: 10px; }
+
+        /* Tamarin-style proof tree */
+        .proof-tree { font-family: monospace; font-size: 11px; line-height: 1.6; }
+        .solve { margin-left: 16px; }
+        .solve-keyword { color: #000; }
+        .goal-text { color: #666; }
+        .case { margin-left: 16px; }
+        .case-link { color: #0066cc; text-decoration: none; cursor: pointer; }
+        .case-link:hover { text-decoration: underline; }
+        .case-link.current { background: #FFD700; padding: 1px 4px; border-radius: 2px; }
+        .case-link.next-step { color: #0066cc; font-weight: bold; }
+        .sorry { color: #cc6600; font-style: italic; margin-left: 8px; }
+        .qed { color: #006600; font-weight: bold; }
+        .no-source { color: #990000; font-size: 10px; margin-left: 8px; }
+
+        /* Graph panel */
+        #graph-panel svg { max-width: 100%; height: auto; }
+
+        /* Controls */
+        #controls button { margin-right: 8px; padding: 4px 12px; cursor: pointer; }
+        #status { color: #666; margin-left: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Fast)</span></h1>
+    <div id="controls">
+        <button onclick="reset()">Reset</button>
+        <button onclick="goBack()">Back</button>
+        <span id="status"></span>
+    </div>
+    <div id="container">
+        <div id="tree-panel"></div>
+        <div id="graph-panel">Loading...</div>
+    </div>
+    <script>
+        let vizInstance = null;
+        let currentPath = '';
+        let explorationTree = {};
+
+        async function initViz() {
+            vizInstance = await Viz.instance();
+        }
+        initViz();
+
+        function getPathFromURL() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('path') || '';
+        }
+
+        function updateURL(path, pushState = true) {
+            const url = path ? '/new?path=' + encodeURIComponent(path) : '/new';
+            if (pushState) {
+                history.pushState({ path: path }, '', url);
+            } else {
+                history.replaceState({ path: path }, '', url);
+            }
+        }
+
+        window.addEventListener('popstate', async (event) => {
+            const path = event.state?.path || getPathFromURL();
+            await navigateToPath(path, false);
+        });
+
+        async function reset() {
+            explorationTree = {};
+            await fetch('/new/reset');
+            await navigateToPath('');
+        }
+
+        async function goBack() {
+            if (!currentPath) {
+                document.getElementById('status').textContent = 'Already at root';
+                return;
+            }
+            const parts = currentPath.split('/');
+            parts.pop();
+            const newPath = parts.join('/');
+            await navigateToPath(newPath);
+        }
+
+        function renderTree() {
+            const container = document.getElementById('tree-panel');
+            if (!explorationTree.goal) {
+                container.innerHTML = '<div style="color: #666;">Loading...</div>';
+                return;
+            }
+            container.innerHTML = '<div class="proof-tree">' + renderNode('', explorationTree, 0) + '</div>';
+        }
+
+        function renderNode(path, node, depth) {
+            if (!node || !node.goal) return '';
+
+            let html = '<div class="solve">';
+            html += '<span class="solve-keyword">solve</span>( ';
+            html += '<span class="goal-text">' + escapeHtml(node.goal) + '</span>';
+            html += ' )';
+
+            if (node.rules && node.rules.length > 0) {
+                for (const rule of node.rules) {
+                    const rulePath = path ? path + '/' + rule : rule;
+                    const isExplored = node.children && node.children[rule];
+                    const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
+
+                    html += '<div class="case">';
+                    const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
+                    html += '<a class="' + linkClass + '" onclick="selectRule(\\'' + escapePath(rulePath) + '\\')">case ' + escapeHtml(rule) + '</a>';
+
+                    if (isExplored && node.children[rule]) {
+                        html += renderNode(rulePath, node.children[rule], depth + 1);
+                    } else if (!isExplored) {
+                        html += '<span class="sorry">by sorry</span>';
+                    }
+                    html += '</div>';
+                }
+            } else if (node.noSource) {
+                html += '<span class="no-source">(no source)</span>';
+            } else if (node.complete) {
+                html += '<span class="qed">qed</span>';
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function escapePath(str) {
+            return str.replace(/'/g, "\\\\'");
+        }
+
+        async function selectRule(path) {
+            await navigateToPath(path);
+        }
+
+        async function navigateToPath(path, updateBrowserHistory = true) {
+            currentPath = path;
+            if (updateBrowserHistory) {
+                updateURL(path, true);
+            }
+
+            document.getElementById('graph-panel').innerHTML = 'Loading...';
+            document.getElementById('status').textContent = path ? 'Path: ' + path : 'Initial state';
+
+            try {
+                const response = await fetch('/new/path?p=' + encodeURIComponent(path));
+                const data = await response.json();
+
+                if (data.status === 'error') {
+                    document.getElementById('graph-panel').innerHTML = '<pre style="color: red;">' + escapeHtml(data.message) + '</pre>';
+                    return;
+                }
+
+                updateTreeFromResponse(path, data);
+                renderTree();
+                await loadDOT();
+            } catch (e) {
+                document.getElementById('graph-panel').innerHTML = 'Error: ' + e;
+            }
+        }
+
+        function updateTreeFromResponse(path, data) {
+            const pathParts = path ? path.split('/') : [];
+            let node = explorationTree;
+
+            if (!node.goal && pathParts.length === 0) {
+                node.goal = data.goal || 'Start';
+                node.rules = (data.choices || []).map(c => c.rule);
+                node.children = {};
+                if (data.status === 'complete') node.complete = true;
+                if (data.choices && data.choices.length === 0) node.noSource = true;
+                return;
+            }
+
+            for (let i = 0; i < pathParts.length; i++) {
+                const part = pathParts[i];
+                if (!node.children) node.children = {};
+                if (!node.children[part]) {
+                    node.children[part] = { goal: '...', rules: [], children: {} };
+                }
+                node = node.children[part];
+            }
+
+            node.goal = data.goal || (pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'Start');
+            node.rules = (data.choices || []).map(c => c.rule);
+            if (data.status === 'complete') node.complete = true;
+            if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
+        }
+
+        async function loadDOT() {
+            try {
+                const response = await fetch('/new/dot');
+                const data = await response.json();
+                if (data.status === 'ok' && data.dot) {
+                    if (!vizInstance) vizInstance = await Viz.instance();
+                    const svg = vizInstance.renderSVGElement(data.dot);
+                    document.getElementById('graph-panel').innerHTML = '';
+                    document.getElementById('graph-panel').appendChild(svg);
+                }
+            } catch (e) {
+                document.getElementById('graph-panel').innerHTML = 'Error loading graph: ' + e;
+            }
+        }
+
+        async function loadPathWithPrefixes(path) {
+            await fetch('/new/reset');
+            explorationTree = {};
+
+            if (!path) {
+                await navigateToPath('', false);
+                return;
+            }
+
+            const parts = path.split('/');
+            const prefixes = [''];
+            for (let i = 0; i < parts.length; i++) {
+                prefixes.push(parts.slice(0, i + 1).join('/'));
+            }
+
+            for (const prefix of prefixes) {
+                await navigateToPath(prefix, false);
+            }
+        }
+
+        const initialPath = getPathFromURL();
+        loadPathWithPrefixes(initialPath).then(() => {
+            history.replaceState({ path: initialPath }, '', window.location.href);
+        });
+    </script>
+</body>
+</html>"""
+        self.wfile.write(html.encode())
 
     def log_message(self, format, *args):
         print(f"[{self.log_date_time_string()}] {format % args}")
@@ -372,8 +892,36 @@ def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 
     print(f"Starting server at http://localhost:{port}")
-    print(f"  - Open http://localhost:{port}/ for the viewer")
+    print(f"  - Open http://localhost:{port}/ for the original viewer")
+    print(f"  - Open http://localhost:{port}/new for the new BackwardSearch explorer")
     print(f"  - GET http://localhost:{port}/graph?fuel=N for raw DOT")
+    print(f"  - /new/init, /new/choices, /new/apply?idx=N, /new/back, /new/dot, /new/state, /new/reset")
+
+    # Build the module first to avoid slow compilation when REPL starts
+    print("\n[Server] Building BackwardSearchServer module (this may take a while the first time)...")
+    cwd = os.path.dirname(os.path.abspath(__file__))
+    build_start = time.time()
+    build_result = subprocess.run(
+        ["lake", "build", "TamaleanMinimal.BackwardSearchServer"],
+        capture_output=True,
+        text=True,
+        cwd=cwd
+    )
+    build_time = time.time() - build_start
+    if build_result.returncode != 0:
+        print(f"[Server] Warning: Build failed after {build_time:.1f}s: {build_result.stderr}", file=sys.stderr)
+    else:
+        print(f"[Server] Build complete in {build_time:.1f}s.")
+
+    # Pre-start the REPL BEFORE accepting connections
+    print("[Server] Pre-starting BackwardSearch REPL...")
+    repl_start = time.time()
+    if backward_search_repl.start():
+        repl_time = time.time() - repl_start
+        print(f"[Server] REPL is ready! (started in {repl_time:.1f}s)")
+    else:
+        repl_time = time.time() - repl_start
+        print(f"[Server] Warning: Failed to pre-start REPL after {repl_time:.1f}s - will retry on first request")
 
     server = HTTPServer(("", port), GraphHandler)
     try:
