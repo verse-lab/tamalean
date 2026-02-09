@@ -149,7 +149,11 @@ def symUnify (t1 t2 : SymTerm) (σ : Substitution) (fuel : Nat := 100) : Option 
     let t2' := t2.resolve σ
     match t1', t2' with
     | .metaVar n, .metaVar m =>
-      if n == m then some σ else some ((n, .metaVar m) :: σ)
+      if n == m then some σ
+      -- Map the newer (higher ID) metavar to the older (lower ID) one
+      -- This keeps goal variables stable as we apply rules backward
+      else if n.id < m.id then some ((m, .metaVar n) :: σ)
+      else some ((n, .metaVar m) :: σ)
     | .metaVar n, t =>
       if t.occursIn n then none else some ((n, t) :: σ)
     | t, .metaVar n =>
