@@ -26,22 +26,33 @@ def findSomeStateful (xs : List α) (acc : σ) (f : α → σ → Option β × �
 -- Section 1: Helper lemma for Step construction
 -- ============================================================================
 
--- Construct a Step when we know premises ≤ state
-lemma Step.ofLe (r : Rule Proto P L Q) (h : P ≤ s) :
-    Step s r (s - P + Q) := by
-  have hsub : (s - P) + P = s := Multiset.sub_add_cancel h
-  have hstep : Step ((s - P) + P) r ((s - P) + Q) := Step.mk r (s - P)
-  rw [hsub] at hstep
-  exact hstep
+/-- Construct a Step when we know:
+    - Linear premises are contained in state.linear
+    - Persistent premises are contained in state.persistent -/
+lemma Step.ofLePers (r : Rule Proto P L Q)
+    (hLin : P.filterLinear ≤ s.linear)
+    (hPers : P.filterPersistent ⊆ s.persistent) :
+    Step s r ⟨s.linear - P.filterLinear + Q.filterLinear,
+              s.persistent ∪ Q.filterPersistent⟩ := by
+  let frame : TamarinState := ⟨s.linear - P.filterLinear, s.persistent⟩
+  have hsub : frame.linear + P.filterLinear = s.linear := Multiset.sub_add_cancel hLin
+  have hstep : Step ⟨frame.linear + P.filterLinear, frame.persistent⟩ r
+      ⟨frame.linear + Q.filterLinear, frame.persistent ∪ Q.filterPersistent⟩ :=
+    Step.mk r frame hPers
+  simp only [hsub] at hstep
+  convert hstep using 2
 
 -- ============================================================================
 -- Section 3: SearchState
 -- ============================================================================
 
+/-- Search state with explicit linear and persistent fact tracking.
+    The stateList represents linear facts, persistentList represents persistent facts. -/
 structure SearchState (Proto : Protocol) where
   state : TamarinState
-  stateList : List TamarinFact
-  stateEq : state = ↑stateList
+  stateList : List TamarinFact  -- Linear facts as list
+  persistentList : List TamarinFact  -- Persistent facts as list
+  stateEq : state.linear = ↑stateList ∧ state.persistent = (↑persistentList : Multiset TamarinFact).toFinset
   trace : Trace
   traceList : List (List ActionFact)
   traceEq : trace = traceList.map (↑·)
@@ -57,6 +68,7 @@ structure SearchConfig where
 def SearchState.initial (Proto : Protocol) : SearchState Proto where
   state := initialState
   stateList := []
+  persistentList := []
   stateEq := by simp [initialState]
   trace := []
   traceList := []
@@ -69,40 +81,54 @@ def SearchState.initial (Proto : Protocol) : SearchState Proto where
 -- Section 4: Rule Application
 -- ============================================================================
 
--- Apply a rule when premises ≤ state
+-- Apply a rule when linear premises ≤ state.linear and persistent premises ⊆ state.persistent
 -- premList/concList must match the rule's P and Q as multisets
 def SearchState.applyRule' (ss : SearchState Proto)
     {P : Premise} {L : ActionLabel} {Q : Conclusion}
     (r : Rule Proto P L Q)
-    (h : P ≤ ss.state)
-    (premList : List TamarinFact) (concList : List TamarinFact)
+    (hLin : P.filterLinear ≤ ss.state.linear)
+    (hPers : P.filterPersistent ⊆ ss.state.persistent)
+    (premListLin : List TamarinFact) (concListLin : List TamarinFact)
+    (concListPers : List TamarinFact)
     (labelList : List ActionFact)
-    (hPrem : P = ↑premList) (hConc : Q = ↑concList) (hLabel : L = ↑labelList)
+    (hPremLin : P.filterLinear = ↑premListLin)
+    (hConcLin : Q.filterLinear = ↑concListLin)
+    (hConcPers : Q.filterPersistent = (↑concListPers : Multiset TamarinFact).toFinset)
+    (hLabel : L = ↑labelList)
     (ruleName : String)
     : SearchState Proto where
-  state := ss.state - P + Q
-  stateList := ss.stateList.diff premList ++ concList
+  state := ⟨ss.state.linear - P.filterLinear + Q.filterLinear,
+            ss.state.persistent ∪ Q.filterPersistent⟩
+  stateList := ss.stateList.diff premListLin ++ concListLin
+  persistentList := (ss.persistentList ++ concListPers).dedup
   stateEq := by
-    rw [ss.stateEq, hPrem, hConc]
-    simp [← Multiset.coe_sub, ← Multiset.coe_add]
+    constructor
+    · rw [ss.stateEq.1, hPremLin, hConcLin]
+      simp [← Multiset.coe_sub, ← Multiset.coe_add]
+    · rw [ss.stateEq.2, hConcPers]
+      ext x
+      simp only [Finset.mem_union, Multiset.mem_toFinset, Multiset.mem_coe, List.mem_dedup,
+                 List.mem_append]
   trace := ss.trace ++ [L]
   traceList := ss.traceList ++ [labelList]
   traceEq := by simp [ss.traceEq, hLabel]
   n := ss.n + 1
   freshCounter := ss.freshCounter
-  steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLe r h)
+  steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLePers r hLin hPers)
   ruleNames := ss.ruleNames ++ [ruleName]
 
 -- Apply the fresh rule (always applicable)
+-- Fr is a linear fact, so only the linear part of state changes
 def SearchState.applyFr (ss : SearchState Proto) (t : Term) (hfr : IsFresh t)
     : SearchState Proto where
-  state := ss.state + ({TamarinFact.Fr t} : Multiset TamarinFact)
+  state := ⟨ss.state.linear + {TamarinFact.Fr t}, ss.state.persistent⟩
   stateList := ss.stateList ++ [TamarinFact.Fr t]
+  persistentList := ss.persistentList
   stateEq := by
-    rw [ss.stateEq]
-    show ↑ss.stateList + ({TamarinFact.Fr t} : Multiset TamarinFact) = ↑(ss.stateList ++ [TamarinFact.Fr t])
-    rw [← Multiset.coe_add]
-    rfl
+    constructor
+    · rw [ss.stateEq.1]
+      simp [← Multiset.coe_add]
+    · exact ss.stateEq.2
   trace := ss.trace ++ [{ActionFact.Fresh t}]
   traceList := ss.traceList ++ [[ActionFact.Fresh t]]
   traceEq := by simp [ss.traceEq]
@@ -111,88 +137,215 @@ def SearchState.applyFr (ss : SearchState Proto) (t : Term) (hfr : IsFresh t)
   steps := by
     let r : Rule Proto ∅ {ActionFact.Fresh t} {TamarinFact.Fr t} :=
       Rule.builtIn (BuiltInRule.fr hfr)
-    have hstep : Step (ss.state + (∅ : Multiset TamarinFact)) r
-        (ss.state + ({TamarinFact.Fr t} : Multiset TamarinFact)) :=
-      Step.mk r ss.state
-    have : ss.state + (∅ : Multiset TamarinFact) = ss.state := by simp
-    rw [this] at hstep
+    -- Use Step.mk directly with ss.state as frame
+    -- Premise is ∅, so persistent premise check is trivial
+    have hPers : (∅ : Multiset TamarinFact).filterPersistent ⊆ ss.state.persistent := by
+      simp [Multiset.filterPersistent]
+    have hstep : Step ⟨ss.state.linear + (∅ : Multiset TamarinFact).filterLinear, ss.state.persistent⟩ r
+        ⟨ss.state.linear + ({TamarinFact.Fr t} : Multiset TamarinFact).filterLinear,
+         ss.state.persistent ∪ ({TamarinFact.Fr t} : Multiset TamarinFact).filterPersistent⟩ :=
+      Step.mk r ss.state hPers
+    -- Simplify: Fr is linear, so filterLinear gives {Fr t} and filterPersistent gives ∅
+    have hFrLin : ({TamarinFact.Fr t} : Multiset TamarinFact).filterLinear = {TamarinFact.Fr t} := by
+      simp [Multiset.filterLinear, TamarinFact.isPersistent]
+    have hFrPers : ({TamarinFact.Fr t} : Multiset TamarinFact).filterPersistent = ∅ := by
+      simp [Multiset.filterPersistent, TamarinFact.isPersistent]
+    have hEmptyLin : (∅ : Multiset TamarinFact).filterLinear = 0 := by simp [Multiset.filterLinear]
+    simp only [hFrLin, hFrPers, hEmptyLin, Multiset.add_zero, Multiset.toFinset_zero] at hstep
+    have hunion : ss.state.persistent ∪ ∅ = ss.state.persistent := by
+      ext x; simp
+    rw [hunion] at hstep
     exact Steps.ext r ss.trace ss.n ss.steps hstep
   ruleNames := ss.ruleNames ++ [BuiltInRule.frName]
 
 -- ============================================================================
--- Section 5: Out(x) → In(x) attacker chain helper
+-- Section 5: Premise checking helpers
 -- ============================================================================
 
--- Auto-apply the 3-step attacker chain: irecv → coerce → isend
--- Transforms Out(x) in state into In(x), analogous to applyFr for Fr premises.
--- Use this when a protocol rule needs In(x) and Out(x) is available.
-def applyOutToIn {Proto : Protocol} (ss : SearchState Proto) (x : Term)
-    : Option (SearchState Proto) :=
-  -- Step 1: irecv (Out(x) → KD(x), no action label)
-  let P1 : Premise := {TamarinFact.Out x}
-  if h1 : P1 ≤ ss.state then
-    let ss1 := ss.applyRule' (Rule.builtIn (@BuiltInRule.irecv x)) h1
-      [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl BuiltInRule.irecvName
-    -- Step 2: coerce (KD(x) → KU(x), action: KU(x))
-    let P2 : Premise := {TamarinFact.KD x}
-    if h2 : P2 ≤ ss1.state then
-      let ss2 := ss1.applyRule' (Rule.builtIn (@BuiltInRule.coerce x)) h2
-        [TamarinFact.KD x] [TamarinFact.KU x] [ActionFact.KU x] rfl rfl rfl BuiltInRule.coerceName
-      -- Step 3: isend (KU(x) → In(x), action: K(x))
-      let P3 : Premise := {TamarinFact.KU x}
-      if h3 : P3 ≤ ss2.state then
-        some (ss2.applyRule' (Rule.builtIn (@BuiltInRule.isend x)) h3
-          [TamarinFact.KU x] [TamarinFact.In x] [ActionFact.K x] rfl rfl rfl BuiltInRule.isendName)
-      else none
-    else none
-  else none
+/-- Check if premises are satisfied: linear in state.linear, persistent in state.persistent -/
+def premisesSatisfied (P : Premise) (s : TamarinState) : Bool :=
+  P.filterLinear ≤ s.linear ∧ P.filterPersistent ⊆ s.persistent
+
+/-- When premisesSatisfied returns true, we can extract the proofs -/
+lemma premisesSatisfied_spec {P : Premise} {s : TamarinState}
+    (h : premisesSatisfied P s = true) :
+    P.filterLinear ≤ s.linear ∧ P.filterPersistent ⊆ s.persistent := by
+  simp [premisesSatisfied] at h
+  exact h
+
+-- ============================================================================
+-- Section 5b: Out(x) → In(x) attacker chain helper
+-- ============================================================================
+
+-- For now, disable the complex Out→In chain until rule application is stabilized
+-- TODO: Re-enable once basic rule application works
+def applyOutToIn {Proto : Protocol} (_ss : SearchState Proto) (_x : Term)
+    : Option (SearchState Proto) := none
 
 -- ============================================================================
 -- Section 6: Generic Attacker Rule Enumeration
 -- ============================================================================
 
--- Helper: apply a single-premise rule
-private def applySinglePremise {Proto : Protocol} (ss : SearchState Proto)
+-- Note on fact types:
+-- Linear: Fr, Out, In (and protocol-specific facts)
+-- Persistent: KD, KU, Psk
+
+-- Helper: apply a rule with linear premise → persistent conclusion
+-- Used for: irecv (Out→KD), gen_fresh (Fr→KU)
+private def applyLinToPers {Proto : Protocol} (ss : SearchState Proto)
     (prem : TamarinFact) (conc : TamarinFact) (L : ActionLabel)
     (r : Rule Proto {prem} L {conc})
     (labelList : List ActionFact) (hLabel : L = ↑labelList)
+    (hPremLin : prem.isPersistent = false) (hConcPers : conc.isPersistent = true)
     (ruleName : String)
     : Option (SearchState Proto) :=
-  if h : ({prem} : Premise) ≤ ss.state then
-    some (ss.applyRule' r h [prem] [conc] labelList rfl rfl hLabel ruleName)
+  if hIn : {prem} ≤ ss.state.linear then
+    let hLin : ({prem} : Multiset TamarinFact).filterLinear ≤ ss.state.linear := by
+      simp only [filterLinear_singleton_linear hPremLin]; exact hIn
+    let hPers : ({prem} : Multiset TamarinFact).filterPersistent ⊆ ss.state.persistent := by
+      simp only [filterPersistent_singleton_linear hPremLin, Multiset.toFinset_zero, Finset.empty_subset]
+    some {
+      state := ⟨ss.state.linear - ({prem} : Multiset _).filterLinear + ({conc} : Multiset _).filterLinear,
+                ss.state.persistent ∪ ({conc} : Multiset _).filterPersistent⟩
+      stateList := ss.stateList.diff [prem]
+      persistentList := (ss.persistentList ++ [conc]).dedup
+      stateEq := by
+        constructor
+        · simp only [filterLinear_singleton_linear hPremLin, filterLinear_singleton_persistent hConcPers,
+                     Multiset.add_zero]
+          rw [ss.stateEq.1, ← Multiset.coe_sub]
+          rfl
+        · simp only [filterPersistent_singleton_persistent hConcPers]
+          rw [ss.stateEq.2]
+          ext x; simp [List.mem_dedup]
+      trace := ss.trace ++ [L]
+      traceList := ss.traceList ++ [labelList]
+      traceEq := by simp [ss.traceEq, hLabel]
+      n := ss.n + 1
+      freshCounter := ss.freshCounter
+      steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLePers r hLin hPers)
+      ruleNames := ss.ruleNames ++ [ruleName]
+    }
   else none
 
--- Enumerate coerce: for each KD(x) in state
+-- Helper: apply a rule with persistent premise → persistent conclusion
+-- Used for: coerce (KD→KU)
+private def applyPersToPers {Proto : Protocol} (ss : SearchState Proto)
+    (prem : TamarinFact) (conc : TamarinFact) (L : ActionLabel)
+    (r : Rule Proto {prem} L {conc})
+    (labelList : List ActionFact) (hLabel : L = ↑labelList)
+    (hPremPers : prem.isPersistent = true) (hConcPers : conc.isPersistent = true)
+    (ruleName : String)
+    : Option (SearchState Proto) :=
+  if hIn : prem ∈ ss.state.persistent then
+    let hLin : ({prem} : Multiset TamarinFact).filterLinear ≤ ss.state.linear := by
+      simp only [filterLinear_singleton_persistent hPremPers]; exact Multiset.zero_le _
+    let hPers : ({prem} : Multiset TamarinFact).filterPersistent ⊆ ss.state.persistent := by
+      simp only [filterPersistent_singleton_persistent hPremPers, Multiset.toFinset_singleton,
+                 Finset.singleton_subset_iff, hIn]
+    some {
+      state := ⟨ss.state.linear - ({prem} : Multiset _).filterLinear + ({conc} : Multiset _).filterLinear,
+                ss.state.persistent ∪ ({conc} : Multiset _).filterPersistent⟩
+      stateList := ss.stateList  -- Linear unchanged
+      persistentList := (ss.persistentList ++ [conc]).dedup
+      stateEq := by
+        constructor
+        · simp only [filterLinear_singleton_persistent hPremPers, filterLinear_singleton_persistent hConcPers,
+                     Multiset.sub_zero, Multiset.add_zero]
+          exact ss.stateEq.1
+        · simp only [filterPersistent_singleton_persistent hConcPers]
+          rw [ss.stateEq.2]
+          ext x; simp [List.mem_dedup]
+      trace := ss.trace ++ [L]
+      traceList := ss.traceList ++ [labelList]
+      traceEq := by simp [ss.traceEq, hLabel]
+      n := ss.n + 1
+      freshCounter := ss.freshCounter
+      steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLePers r hLin hPers)
+      ruleNames := ss.ruleNames ++ [ruleName]
+    }
+  else none
+
+-- Helper: apply a rule with persistent premise → linear conclusion
+-- Used for: isend (KU→In)
+private def applyPersToLin {Proto : Protocol} (ss : SearchState Proto)
+    (prem : TamarinFact) (conc : TamarinFact) (L : ActionLabel)
+    (r : Rule Proto {prem} L {conc})
+    (labelList : List ActionFact) (hLabel : L = ↑labelList)
+    (hPremPers : prem.isPersistent = true) (hConcLin : conc.isPersistent = false)
+    (ruleName : String)
+    : Option (SearchState Proto) :=
+  if hIn : prem ∈ ss.state.persistent then
+    let hLin : ({prem} : Multiset TamarinFact).filterLinear ≤ ss.state.linear := by
+      simp only [filterLinear_singleton_persistent hPremPers]; exact Multiset.zero_le _
+    let hPers : ({prem} : Multiset TamarinFact).filterPersistent ⊆ ss.state.persistent := by
+      simp only [filterPersistent_singleton_persistent hPremPers, Multiset.toFinset_singleton,
+                 Finset.singleton_subset_iff, hIn]
+    some {
+      state := ⟨ss.state.linear - ({prem} : Multiset _).filterLinear + ({conc} : Multiset _).filterLinear,
+                ss.state.persistent ∪ ({conc} : Multiset _).filterPersistent⟩
+      stateList := ss.stateList ++ [conc]
+      persistentList := ss.persistentList  -- Persistent unchanged
+      stateEq := by
+        constructor
+        · simp only [filterLinear_singleton_persistent hPremPers, filterLinear_singleton_linear hConcLin,
+                     Multiset.sub_zero]
+          rw [ss.stateEq.1, ← Multiset.coe_add]
+          rfl
+        · simp only [filterPersistent_singleton_linear hConcLin, Multiset.toFinset_zero]
+          rw [ss.stateEq.2]
+          simp
+      trace := ss.trace ++ [L]
+      traceList := ss.traceList ++ [labelList]
+      traceEq := by simp [ss.traceEq, hLabel]
+      n := ss.n + 1
+      freshCounter := ss.freshCounter
+      steps := Steps.ext r ss.trace ss.n ss.steps (Step.ofLePers r hLin hPers)
+      ruleNames := ss.ruleNames ++ [ruleName]
+    }
+  else none
+
+-- Enumerate coerce: for each KD(x) in persistent state
+-- KD is persistent, KU is persistent
 private def enumerateCoerce {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
-  (extractKD ss.stateList).filterMap fun x =>
-    applySinglePremise ss (TamarinFact.KD x) (TamarinFact.KU x)
-      {ActionFact.KU x} (Rule.builtIn BuiltInRule.coerce) [ActionFact.KU x] rfl BuiltInRule.coerceName
+  ss.persistentList.filterMap fun prem =>
+    match prem with
+    | TamarinFact.KD x =>
+      applyPersToPers ss (TamarinFact.KD x) (TamarinFact.KU x)
+        {ActionFact.KU x} (Rule.builtIn BuiltInRule.coerce) [ActionFact.KU x] rfl
+        rfl rfl BuiltInRule.coerceName
+    | _ => none
 
--- Enumerate gen_fresh: for each Fr(x) in state
+-- Enumerate gen_fresh: for each Fr(x) in linear state
+-- Fr is linear, KU is persistent
 private def enumerateGenFresh {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
   (extractFr ss.stateList).filterMap fun x =>
-    applySinglePremise ss (TamarinFact.Fr x) (TamarinFact.KU x)
-      {ActionFact.KU x} (Rule.builtIn BuiltInRule.gen_fresh) [ActionFact.KU x] rfl BuiltInRule.genFreshName
+    applyLinToPers ss (TamarinFact.Fr x) (TamarinFact.KU x)
+      {ActionFact.KU x} (Rule.builtIn BuiltInRule.gen_fresh) [ActionFact.KU x] rfl
+      rfl rfl BuiltInRule.genFreshName
 
--- Enumerate isend: for each KU(x) in state
+-- Enumerate isend: for each KU(x) in persistent state
+-- KU is persistent, In is linear
 private def enumerateIsend {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
-  (extractKU ss.stateList).filterMap fun x =>
-    applySinglePremise ss (TamarinFact.KU x) (TamarinFact.In x)
-      {ActionFact.K x} (Rule.builtIn BuiltInRule.isend) [ActionFact.K x] rfl BuiltInRule.isendName
+  ss.persistentList.filterMap fun prem =>
+    match prem with
+    | TamarinFact.KU x =>
+      applyPersToLin ss (TamarinFact.KU x) (TamarinFact.In x)
+        {ActionFact.K x} (Rule.builtIn BuiltInRule.isend) [ActionFact.K x] rfl
+        rfl rfl BuiltInRule.isendName
+    | _ => none
 
--- Enumerate irecv: for each Out(x) in state
+-- Enumerate irecv: for each Out(x) in linear state
+-- Out is linear, KD is persistent
 private def enumerateIrecv {Proto : Protocol} (ss : SearchState Proto)
     : List (SearchState Proto) :=
   (extractOut ss.stateList).filterMap fun x =>
-    let P : Premise := {TamarinFact.Out x}
-    let r := Rule.builtIn (@BuiltInRule.irecv x)
-    if h : P ≤ ss.state then
-      some (ss.applyRule' r h
-        [TamarinFact.Out x] [TamarinFact.KD x] [] rfl rfl rfl BuiltInRule.irecvName)
-    else none
+    applyLinToPers ss (TamarinFact.Out x) (TamarinFact.KD x)
+      ∅ (Rule.builtIn (@BuiltInRule.irecv x)) [] rfl
+      rfl rfl BuiltInRule.irecvName
 
 -- ============================================================================
 -- Section 6b: ProtocolEnumerator typeclass

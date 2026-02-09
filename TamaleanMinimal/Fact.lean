@@ -1,4 +1,7 @@
 import TamaleanMinimal.Term
+import Mathlib.Data.Multiset.Basic
+import Mathlib.Data.Multiset.Filter
+import Mathlib.Data.Finset.Basic
 
 inductive TamarinFact
   | In : Term → TamarinFact
@@ -15,6 +18,49 @@ inductive TamarinFact
   | St_I_2 : Term → Term → Term → Term → Term → TamarinFact  -- (I, id, R, psk, n)
   | St_R_2 : Term → Term → Term → Term → Term → TamarinFact  -- (R, id, I, psk, n)
   deriving DecidableEq, Repr, Ord, Hashable
+
+/-- Predicate for persistent facts (Tamarin's ! prefix).
+    Persistent facts are only checked (not consumed) in premises,
+    and have multiplicity at most 1 in the state. -/
+def TamarinFact.isPersistent : TamarinFact → Bool
+  | .Psk _ _ _ => true  -- Pre-shared keys persist
+  | .KD _ => true       -- Attacker knowledge (down) persists
+  | .KU _ => true       -- Attacker knowledge (up) persists
+  | _ => false          -- All other facts are linear
+
+/-- Filter persistent facts from a multiset, returning a Finset.
+    Since persistent facts have multiplicity at most 1, a Finset is the natural type. -/
+def Multiset.filterPersistent (s : Multiset TamarinFact) : Finset TamarinFact :=
+  (Multiset.filter (fun f => f.isPersistent = true) s).toFinset
+
+/-- Filter linear (non-persistent) facts from a multiset -/
+def Multiset.filterLinear (s : Multiset TamarinFact) : Multiset TamarinFact :=
+  Multiset.filter (fun f => f.isPersistent = false) s
+
+-- Helper lemmas for filtering singletons
+@[simp] lemma filterLinear_singleton_linear {f : TamarinFact} (h : f.isPersistent = false) :
+    ({f} : Multiset TamarinFact).filterLinear = {f} := by
+  simp [Multiset.filterLinear, h]
+
+@[simp] lemma filterLinear_singleton_persistent {f : TamarinFact} (h : f.isPersistent = true) :
+    ({f} : Multiset TamarinFact).filterLinear = 0 := by
+  simp [Multiset.filterLinear, h]
+
+@[simp] lemma filterPersistent_singleton_linear {f : TamarinFact} (h : f.isPersistent = false) :
+    ({f} : Multiset TamarinFact).filterPersistent = ∅ := by
+  simp [Multiset.filterPersistent, h]
+
+@[simp] lemma filterPersistent_singleton_persistent {f : TamarinFact} (h : f.isPersistent = true) :
+    ({f} : Multiset TamarinFact).filterPersistent = {f} := by
+  simp [Multiset.filterPersistent, h]
+
+-- Specific facts
+@[simp] lemma KD_isPersistent (x : Term) : (TamarinFact.KD x).isPersistent = true := rfl
+@[simp] lemma KU_isPersistent (x : Term) : (TamarinFact.KU x).isPersistent = true := rfl
+@[simp] lemma Psk_isPersistent (a b c : Term) : (TamarinFact.Psk a b c).isPersistent = true := rfl
+@[simp] lemma Fr_isPersistent (x : Term) : (TamarinFact.Fr x).isPersistent = false := rfl
+@[simp] lemma Out_isPersistent (x : Term) : (TamarinFact.Out x).isPersistent = false := rfl
+@[simp] lemma In_isPersistent (x : Term) : (TamarinFact.In x).isPersistent = false := rfl
 
 inductive ActionFact
   | Fresh : Term → ActionFact

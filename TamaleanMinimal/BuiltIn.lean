@@ -1,5 +1,7 @@
 import Mathlib.Data.Multiset.Basic
 import Mathlib.Data.Multiset.AddSub
+import Mathlib.Data.Multiset.Filter
+import Mathlib.Data.Finset.Basic
 import Mathlib.Data.List.Induction
 import TamaleanMinimal.Fact
 import TamaleanMinimal.Term
@@ -12,41 +14,74 @@ abbrev Premise := Multiset TamarinFact
 abbrev Conclusion := Multiset TamarinFact
 abbrev ActionLabel := Multiset ActionFact
 abbrev Trace := List ActionLabel
-abbrev TamarinState := Multiset TamarinFact
-@[simp] def initialState : TamarinState := ∅
+/-- Tamarin state with separated linear and persistent facts.
+    Linear facts are a multiset (can have multiplicities > 1).
+    Persistent facts are a set (multiplicity is always exactly 1). -/
+structure TamarinState where
+  linear : Multiset TamarinFact
+  persistent : Finset TamarinFact
+  deriving DecidableEq
+
+/-- A fact is in a state based on its persistence:
+    - Persistent facts are checked in s.persistent
+    - Linear facts are checked in s.linear -/
+instance : Membership TamarinFact TamarinState where
+  mem (s : TamarinState) (f : TamarinFact) :=
+    if f.isPersistent then f ∈ s.persistent else f ∈ s.linear
+
+@[simp] def initialState : TamarinState := ⟨∅, ∅⟩
+
+-- ============================================================================
+-- Linear Fact Helpers
+-- ============================================================================
+
+/-- Fr facts pass through filterLinear unchanged -/
+lemma Fr_filterLinear_count (f : Term) (m : Multiset TamarinFact) :
+    m.filterLinear.count (TamarinFact.Fr f) = m.count (TamarinFact.Fr f) := by
+  simp [Multiset.filterLinear]
+
+/-- Linear facts are not in filterPersistent -/
+lemma linear_not_in_filterPersistent {fact : TamarinFact} (hlin : fact.isPersistent = false)
+    (m : Multiset TamarinFact) : fact ∉ m.filterPersistent := by
+  simp [Multiset.filterPersistent, Multiset.mem_toFinset, hlin]
 
 -- ============================================================================
 -- Built-in Rules (common to all Tamarin protocols)
 -- ============================================================================
 
--- TODO: why are they not persistent
+-- Taken from https://github.com/tamarin-prover/tamarin-prover/blob/4b6239f1386912a2ae15d71c75bcad1bdcafdce1/lib/theory/src/Theory/Tools/IntruderRules.hs#L59
+--
+-- Notation: `!` prefix indicates persistent facts (KD, KU):
+--   - Persistent premises are checked (not consumed) in the state
+--   - Persistent conclusions are added with set-union semantics (at most 1 copy)
+-- The Step relation enforces these semantics via `filterPersistent` and `filterLinear`.
 inductive BuiltInRule : Premise → ActionLabel → Conclusion → Prop where
   -- [] ---> [ Fr(f) ]
   | fr (hf : IsFresh f) : BuiltInRule ∅ { ActionFact.Fresh f } { TamarinFact.Fr f }
-  -- rule coerce: [ KD( x ) ] --[ KU( x ) ]-> [ KU( x ) ]
+  -- rule coerce: [ !KD( x ) ] --[ KU( x ) ]-> [ !KU( x ) ]
   | coerce : BuiltInRule { TamarinFact.KD x } { ActionFact.KU x } { TamarinFact.KU x }
-  -- rule pub: [ ] --[ KU( $x ) ]-> [ KU( $x ) ]
+  -- rule pub: [ ] --[ KU( $x ) ]-> [ !KU( $x ) ]
   | pub (hconst : IsConst x) : BuiltInRule ∅ { ActionFact.KU x } { TamarinFact.KU x }
-  -- rule gen_fresh: [ Fr( x ) ] --[ KU( x ) ]-> [ KU( x ) ]
+  -- rule gen_fresh: [ Fr( x ) ] --[ KU( x ) ]-> [ !KU( x ) ]
   | gen_fresh : BuiltInRule { TamarinFact.Fr x } { ActionFact.KU x } { TamarinFact.KU x }
-  -- rule isend: [ KU( x) ] --[ K( x ) ]-> [ In( x ) ]
+  -- rule isend: [ !KU( x) ] --[ K( x ) ]-> [ In( x ) ]
   | isend : BuiltInRule { TamarinFact.KU x } { ActionFact.K x } { TamarinFact.In x }
-  -- rule irecv: [ Out( x) ] --> [ KD( x ) ]
+  -- rule irecv: [ Out( x) ] --> [ !KD( x ) ]
   | irecv : BuiltInRule { TamarinFact.Out x } ∅ { TamarinFact.KD x }
-  -- rule iequality: [ KU( x ) , KD( x ) ] --> []
+  -- rule iequality: [ !KU( x ) , !KD( x ) ] --> []
   | iequality : BuiltInRule { TamarinFact.KU x, TamarinFact.KD x } ∅ ∅
   -- Adversary rules for term construction and destruction
-  -- rule ku_pair: [ KU(x), KU(y) ] --> [ KU(<x,y>) ]
+  -- rule ku_pair: [ !KU(x), !KU(y) ] --> [ !KU(<x,y>) ]
   | ku_pair : BuiltInRule { TamarinFact.KU x, TamarinFact.KU y } ∅ { TamarinFact.KU (Term.Pair x y) }
-  -- rule ku_senc: [ KU(m), KU(k) ] --> [ KU(senc(m,k)) ]
+  -- rule ku_senc: [ !KU(m), !KU(k) ] --> [ !KU(senc(m,k)) ]
   | ku_senc : BuiltInRule { TamarinFact.KU m, TamarinFact.KU k } ∅ { TamarinFact.KU (Term.SEnc m k) }
-  -- rule ku_hash: [ KU(x) ] --> [ KU(h(x)) ]
+  -- rule ku_hash: [ !KU(x) ] --> [ !KU(h(x)) ]
   | ku_hash : BuiltInRule { TamarinFact.KU x } ∅ { TamarinFact.KU (Term.Hash x) }
-  -- rule kd_fst: [ KD(<x,y>) ] --> [ KD(x) ]
+  -- rule kd_fst: [ !KD(<x,y>) ] --> [ !KD(x) ]
   | kd_fst : BuiltInRule { TamarinFact.KD (Term.Pair x y) } ∅ { TamarinFact.KD x }
-  -- rule kd_snd: [ KD(<x,y>) ] --> [ KD(y) ]
+  -- rule kd_snd: [ !KD(<x,y>) ] --> [ !KD(y) ]
   | kd_snd : BuiltInRule { TamarinFact.KD (Term.Pair x y) } ∅ { TamarinFact.KD y }
-  -- rule kd_sdec: [ KD(senc(m,k)), KU(k) ] --> [ KD(m) ]
+  -- rule kd_sdec: [ !KD(senc(m,k)), !KU(k) ] --> [ !KD(m) ]
   | kd_sdec : BuiltInRule { TamarinFact.KD (Term.SEnc m k), TamarinFact.KU k } ∅ { TamarinFact.KD m }
 
 -- Human-readable names for built-in rules (for debug output).
@@ -95,8 +130,19 @@ inductive Rule (Proto : Protocol) : Premise → ActionLabel → Conclusion → P
 
 variable {Proto : Protocol}
 
+/-- Step relation with persistent fact semantics.
+    For a rule with premise P and conclusion Q:
+    - Persistent premises: checked via set membership (⊆)
+    - Linear premises: consumed from state (implicit in pattern match)
+    - Persistent conclusions: added via set union (∪)
+    - Linear conclusions: added normally (+)
+-/
 inductive Step : TamarinState → Rule Proto P L Q → TamarinState → Prop where
-  | mk (r : Rule Proto p l q) (f : TamarinState) : Step (f + p) r (f + q)
+  | mk (r : Rule Proto p l q)
+       (frame : TamarinState)
+       (hPersPrem : p.filterPersistent ⊆ frame.persistent)
+       : Step ⟨frame.linear + p.filterLinear, frame.persistent⟩ r
+              ⟨frame.linear + q.filterLinear, frame.persistent ∪ q.filterPersistent⟩
 
 inductive Steps : TamarinState → Trace → Nat → TamarinState → Prop where
   | rfl (s : TamarinState) : Steps s [] 0 s
@@ -184,6 +230,33 @@ inductive DetailedSteps : TamarinState → DetailedTrace Proto → Nat → Tamar
       DetailedSteps s dt n s' →
       Step s' ra.rule s'' →
       DetailedSteps s (dt ++ [ra]) (n+1) s''
+
+/-- Linear facts never appear in the persistent component of any reachable state.
+    This follows because:
+    - Initial state has empty persistent set
+    - Each step only adds Q.filterPersistent to persistent
+    - Linear facts are not persistent, so they never appear in filterPersistent -/
+lemma linear_never_persistent {fact : TamarinFact} (hlin : fact.isPersistent = false)
+    (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
+    (hfact : fact ∈ s.persistent) : False := by
+  induction hsteps with
+  | rfl =>
+    simp [initialState] at hfact
+  | ext ra dt' n' hsteps' hstep ih =>
+    cases hstep with
+    | mk _ frame hPersPrem =>
+      -- s.persistent = frame.persistent ∪ ra.Q.filterPersistent
+      simp only [Finset.mem_union] at hfact
+      cases hfact with
+      | inl hframe =>
+        -- fact ∈ frame.persistent
+        -- The pre-state s' = ⟨frame.linear + ra.P.filterLinear, frame.persistent⟩
+        -- So s'.persistent = frame.persistent
+        -- ih : fact ∈ s'.persistent → False
+        exact ih hframe
+      | inr hQ =>
+        -- fact ∈ ra.Q.filterPersistent, but fact is not persistent
+        exact linear_not_in_filterPersistent hlin ra.Q hQ
 
 -- A valid detailed trace
 inductive DetailedTraces : DetailedTrace Proto → Prop where
@@ -462,6 +535,45 @@ lemma DetailedTraces_subsequence : DetailedTraces (Proto := Proto) (dt1 ++ dt2) 
     apply Exists.intro s''
     exact hsteps.left
 
+/-- DetailedSteps on an empty list means the states are equal -/
+lemma DetailedSteps_nil (hsteps : DetailedSteps (Proto := Proto) s [] n s') : n = 0 ∧ s' = s := by
+  have hn : n = 0 := DetailedSteps_counter_exact hsteps
+  subst hn
+  -- Generalize the empty list to match on DetailedSteps
+  generalize hdt : ([] : DetailedTrace Proto) = dt at hsteps
+  cases hsteps with
+  | rfl => exact ⟨rfl, rfl⟩
+  -- The ext case (dt' ++ [ra] = []) is automatically ruled out by Lean
+
+/-- DetailedSteps on a singleton list [ra] means there's exactly one step from s to s' -/
+lemma DetailedSteps_singleton {ra : RuleApplication Proto}
+    (hsteps : DetailedSteps s [ra] n s') :
+    n = 1 ∧ Step s ra.rule s' := by
+  have hn : n = 1 := by
+    have := DetailedSteps_counter_exact hsteps
+    simp at this
+    exact this
+  subst hn
+  -- Generalize to match on DetailedSteps
+  generalize hdt : [ra] = dt at hsteps
+  cases hsteps with
+  -- The rfl case ([] = [ra]) is automatically ruled out by Lean
+  | ext ra' dt' n' hsteps' hstep =>
+    -- hdt : [ra] = dt' ++ [ra']
+    have hlen : (dt' ++ [ra']).length = [ra].length := by rw [← hdt]
+    simp at hlen
+    have hdt'_nil : dt' = [] := by
+      cases dt' with
+      | nil => rfl
+      | cons _ _ => simp at hlen
+    subst hdt'_nil
+    simp at hdt
+    subst hdt
+    -- hsteps' : DetailedSteps s [] n' s_mid
+    have ⟨_, hs_mid⟩ := DetailedSteps_nil hsteps'
+    subst hs_mid
+    exact ⟨rfl, hstep⟩
+
 -- ============================================================================
 -- Transitivity Lemmas
 -- ============================================================================
@@ -582,9 +694,8 @@ lemma ruleAppliedAt_subtrace {r : Rule Proto P L Q} (hidx : idx < tr1.length) :
       have htr1_decomp : ∃ a b, tr1 = a ++ b ∧ a.length = idx := by
         apply Exists.intro (tr1.take idx)
         apply Exists.intro (tr1.drop idx)
-        simp
-        apply min_eq_left
-        grind
+        simp only [List.take_append_drop, List.length_take, true_and]
+        omega
       obtain ⟨tr_a, tr_b, htr1, ha⟩ := htr1_decomp
       have htr_a_eq_dt' : tr_a = dt' := by
         have h1 : dt' ++ ([RuleApplication.mk P L Q r] ++ tail) = tr1 ++ (tr' ++ [e]) := by
@@ -671,9 +782,8 @@ lemma factOccursAt_subtrace (hidx : idx ≤ tr1.length) :
       have htr1 : ∃ a b, tr1 = a ++ b ∧ a.length = idx := by
         apply Exists.intro (tr1.take idx)
         apply Exists.intro (tr1.drop idx)
-        simp
-        apply min_eq_left
-        grind
+        simp only [List.take_append_drop, List.length_take, true_and]
+        omega
       obtain ⟨tr_a, tr_b, htr1, ha⟩ := htr1
       unfold factOccursAt
       apply Exists.intro dt'_1
@@ -812,7 +922,23 @@ lemma ruleAppliedAt_produces_fact (r : Rule Proto P L Q) (hq : q ∈ Q) :
   apply And.intro
   apply DetailedSteps.ext ⟨P, L, Q, r⟩ dt' idx hsteps hstep
   cases hstep with
-  | mk _ f => grind
+  | mk _ frame _ =>
+    -- s' = ⟨frame.linear + Q.filterLinear, frame.persistent ∪ Q.filterPersistent⟩
+    -- Need to show q ∈ s'
+    by_cases hpers : q.isPersistent = true
+    · -- q is persistent, so q ∈ Q.filterPersistent
+      simp only [Membership.mem, hpers, ite_true]
+      refine Finset.mem_union_right _ ?_
+      simp only [Multiset.filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter, hq, hpers,
+                 and_self]
+    · -- q is linear, so q ∈ Q.filterLinear
+      have hpers' : q.isPersistent = false := Bool.eq_false_of_not_eq_true hpers
+      simp only [Membership.mem, hpers', Bool.false_eq_true, ↓reduceIte]
+      show q ∈ frame.linear + Q.filterLinear
+      rw [Multiset.mem_add]
+      right
+      simp only [Multiset.filterLinear, Multiset.mem_filter]
+      exact And.intro hq hpers'
 
 lemma ruleAppliedAt_factOccursAt (r : Rule Proto P L Q) (hp : p ∈ P) :
     ruleAppliedAt dt r idx → factOccursAt dt p idx := by
@@ -828,75 +954,143 @@ lemma ruleAppliedAt_factOccursAt (r : Rule Proto P L Q) (hp : p ∈ P) :
     exact hdt
   apply And.intro hsteps
   cases hstep with
-  | mk r' f =>
-    rw [Multiset.mem_add]
-    apply Or.inr
-    exact hp
+  | mk r' frame hPersPrem =>
+    -- s = ⟨frame.linear + P.filterLinear, frame.persistent⟩
+    -- Need to show p ∈ s given p ∈ P
+    by_cases hpers : p.isPersistent = true
+    · -- p is persistent, so p ∈ P.filterPersistent ⊆ frame.persistent
+      simp only [Membership.mem, hpers, ite_true]
+      apply hPersPrem
+      simp only [Multiset.filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
+      exact ⟨hp, hpers⟩
+    · -- p is linear, so p ∈ P.filterLinear
+      have hpers' : p.isPersistent = false := Bool.eq_false_of_not_eq_true hpers
+      simp only [Membership.mem, hpers', Bool.false_eq_true, ↓reduceIte]
+      show p ∈ frame.linear + P.filterLinear
+      rw [Multiset.mem_add]
+      right
+      simp only [Multiset.filterLinear, Multiset.mem_filter]
+      exact And.intro hp hpers'
+
+-- Helper: if a fact is in a state after steps from initial, a rule produced it
+lemma fact_produced_by_rule (hsteps : DetailedSteps (Proto := Proto) initialState dt n s) (hf : p ∈ s) :
+    ∃ P L Q, ∃ r : Rule Proto P L Q, ∃ idx, ruleAppliedAt dt r idx ∧ p ∈ Q ∧ idx < n := by
+  induction hsteps generalizing p with
+  | rfl =>
+    -- s = initialState = ⟨∅, ∅⟩, so p ∈ s is impossible
+    simp only [Membership.mem, initialState] at hf
+    split at hf
+    · exact absurd hf (Finset.notMem_empty _)
+    · exact absurd hf (Multiset.notMem_zero _)
+  | ext ra dt' n' hsteps' hstep ih =>
+    cases hstep with
+    | mk _ frame hPersPrem =>
+      -- pre-state: ⟨frame.linear + ra.P.filterLinear, frame.persistent⟩
+      -- post-state: ⟨frame.linear + ra.Q.filterLinear, frame.persistent ∪ ra.Q.filterPersistent⟩
+      -- Check if p was added by this step or was already in the state
+      by_cases hp_new_lin : p ∈ ra.Q.filterLinear
+      · -- p was added as linear fact by this step
+        refine ⟨ra.P, ra.L, ra.Q, ra.rule, n', ?_, ?_, by omega⟩
+        · unfold ruleAppliedAt
+          exact ⟨dt', [], _, _, by simp, hsteps', Step.mk ra.rule frame hPersPrem⟩
+        · simp only [Multiset.filterLinear, Multiset.mem_filter] at hp_new_lin
+          exact hp_new_lin.1
+      · by_cases hp_new_pers : p ∈ ra.Q.filterPersistent
+        · -- p was added as persistent fact by this step
+          refine ⟨ra.P, ra.L, ra.Q, ra.rule, n', ?_, ?_, by omega⟩
+          · unfold ruleAppliedAt
+            exact ⟨dt', [], _, _, by simp, hsteps', Step.mk ra.rule frame hPersPrem⟩
+          · simp only [Multiset.filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hp_new_pers
+            exact hp_new_pers.1
+        · -- p was already in the state before this step
+          have hp_in_pre : p ∈ (⟨frame.linear + ra.P.filterLinear, frame.persistent⟩ : TamarinState) := by
+            by_cases hpers : p.isPersistent = true
+            · -- p is persistent
+              simp only [Membership.mem, hpers, ite_true] at hf ⊢
+              have hf' : p ∈ frame.persistent ∪ ra.Q.filterPersistent := hf
+              rw [Finset.mem_union] at hf'
+              rcases hf' with hframe | hQ
+              · exact hframe
+              · exfalso
+                simp only [Multiset.filterPersistent] at hp_new_pers hQ
+                exact hp_new_pers hQ
+            · -- p is linear
+              have hpers' : p.isPersistent = false := Bool.eq_false_of_not_eq_true hpers
+              simp only [Membership.mem, hpers', Bool.false_eq_true, ↓reduceIte] at hf ⊢
+              have hf' : p ∈ frame.linear + ra.Q.filterLinear := hf
+              rw [Multiset.mem_add] at hf'
+              show p ∈ frame.linear + ra.P.filterLinear
+              rw [Multiset.mem_add]
+              rcases hf' with hframe | hQ
+              · left; exact hframe
+              · exfalso
+                simp only [Multiset.filterLinear, Multiset.mem_filter] at hp_new_lin hQ
+                exact hp_new_lin hQ
+          -- The pre-state was reached by DetailedSteps s₀ dt' n' frame' for some frame'
+          -- But wait, the pre-state structure is ⟨frame.linear + ra.P.filterLinear, frame.persistent⟩
+          -- We need to show the intermediate state from hsteps' has p in it
+          -- This requires showing DetailedSteps relates to the frame
+          have hdt' : DetailedTraces dt' := DetailedTraces.mk ⟨n', _, hsteps'⟩
+          -- We need to show that there exists some state s_mid such that
+          -- DetailedSteps initialState dt' n' s_mid and p ∈ s_mid
+          -- But hsteps' gives us DetailedSteps initialState dt' n' some_state
+          -- and the current step's pre-state is built from frame
+          -- Actually we need to recover the relationship between hsteps' final state and frame
+          -- The frame comes from the Step, which patterns on the pre-state
+          -- hsteps' : DetailedSteps initialState dt' n' s'_mid
+          -- Step s'_mid ra.rule s''
+          -- where s'_mid = ⟨frame.linear + ra.P.filterLinear, frame.persistent⟩
+          -- So we need p ∈ s'_mid
+          -- s'_mid.linear = frame.linear + ra.P.filterLinear
+          -- s'_mid.persistent = frame.persistent
+          -- We have hp_in_pre : p ∈ s'_mid
+          obtain ⟨P', L', Q', r', idx', hraa', hp_in_Q', hidx'_lt⟩ := ih hp_in_pre
+          refine ⟨P', L', Q', r', idx', ?_, hp_in_Q', by omega⟩
+          exact ruleAppliedAt_transitive hraa'
 
 lemma factOccursAt_ruleAppliedAt : factOccursAt (Proto := Proto) dt p idx →
     ∃ P L Q, ∃ r : Rule Proto P L Q, ∃ idx', ruleAppliedAt dt r idx' ∧ p ∈ Q ∧ idx' < idx := by
   intro hfoa
-  induction idx using Nat.strong_induction_on with
-  | _ n ih =>
-    unfold factOccursAt at hfoa
-    obtain ⟨dt', tail, s', hdt, hsteps, hp⟩ := hfoa
-    cases hsteps with
-    | rfl => contradiction
-    | ext ra dt_inner n_inner hsteps_inner hstep_inner =>
-      have hraa : ruleAppliedAt dt ra.rule n_inner := by
-        unfold ruleAppliedAt
-        apply Exists.intro dt_inner
-        apply Exists.intro tail
-        apply Exists.intro _
-        apply Exists.intro s'
-        apply And.intro hdt
-        apply And.intro hsteps_inner
-        exact hstep_inner
-      if hq : p ∈ ra.Q then
-        grind
-      else
-        have hfoa' : factOccursAt dt p n_inner := by
-          unfold factOccursAt
-          apply Exists.intro dt_inner
-          apply Exists.intro ([ra] ++ tail)
-          apply Exists.intro _
-          simp only [List.append_assoc] at hdt
-          apply And.intro hdt
-          apply And.intro hsteps_inner
-          cases hstep_inner with
-          | mk r' f =>
-            rw [Multiset.mem_add] at hp
-            cases hp with
-            | inl hf =>
-              rw [Multiset.mem_add]
-              apply Or.inl
-              exact hf
-            | inr hq' => contradiction
-        apply ih at hfoa'
-        · grind
-        · grind
+  unfold factOccursAt at hfoa
+  obtain ⟨dt', tail, s', hdt, hsteps, hf⟩ := hfoa
+  have hn := DetailedSteps_counter_exact hsteps
+  obtain ⟨P', L', Q', r', idx', hraa', hp_in_Q', hidx'_lt⟩ := fact_produced_by_rule hsteps hf
+  refine ⟨P', L', Q', r', idx', ?_, hp_in_Q', by omega⟩
+  rw [← hdt]
+  exact ruleAppliedAt_transitive hraa'
 
 -- ============================================================================
 -- Step Determinism Lemmas
 -- ============================================================================
 
--- Helper: the output of a Step is uniquely determined by input state and rule
-lemma Step_output_eq {r : Rule Proto P L Q} (hstep : Step s r s') (frame : TamarinState)
-    (hs : s = frame + P) : s' = frame + Q := by
+-- Helper: extract frame from Step
+lemma Step_frame_unique {r : Rule Proto P L Q}
+    (hstep : Step s r s') :
+    ∃ (frame : TamarinState) (_ : P.filterPersistent ⊆ frame.persistent),
+      s = ⟨frame.linear + P.filterLinear, frame.persistent⟩ ∧
+      s' = ⟨frame.linear + Q.filterLinear, frame.persistent ∪ Q.filterPersistent⟩ := by
   cases hstep with
-  | mk _ frame' =>
-    have heq : frame' = frame := Multiset.add_left_inj.mp hs
-    rw [heq]
+  | mk _ frame hPers => exact ⟨frame, hPers, rfl, rfl⟩
 
 -- Determinism helper: Step is deterministic
+-- Given the same pre-state and rule, the post-state is uniquely determined
 lemma Step_deterministic {r : Rule Proto P L Q}
     (hstep1 : Step s r s')
     (hstep2 : Step s r s'') :
     s' = s'' := by
-  cases hstep1 with
-  | mk _ frame =>
-    have h := Step_output_eq hstep2 frame rfl
-    exact h.symm
+  obtain ⟨frame1, hPers1, hs1, hs'1⟩ := Step_frame_unique hstep1
+  obtain ⟨frame2, hPers2, hs2, hs'2⟩ := Step_frame_unique hstep2
+  -- hs1 : s = ⟨frame1.linear + P.filterLinear, frame1.persistent⟩
+  -- hs2 : s = ⟨frame2.linear + P.filterLinear, frame2.persistent⟩
+  -- So frame1 = frame2
+  have heq : frame1.linear + P.filterLinear = frame2.linear + P.filterLinear ∧
+             frame1.persistent = frame2.persistent := by
+    rw [hs1] at hs2
+    simp only [TamarinState.mk.injEq] at hs2
+    exact hs2
+  have hlin : frame1.linear = frame2.linear := Multiset.add_left_inj.mp heq.1
+  have hpers : frame1.persistent = frame2.persistent := heq.2
+  rw [hs'1, hs'2, hlin, hpers]
 
 -- Determinism: DetailedSteps is deterministic (same trace, same initial state → same final state)
 lemma DetailedSteps_deterministic :
@@ -974,124 +1168,114 @@ lemma Fr_implies_creation
     (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
     (hf : TamarinFact.Fr f ∈ s) :
     ∃ k, k < n ∧ detailedAtIdx dt (ActionFact.Fresh f) k := by
-  induction hsteps with
+  -- Fr f is in the state, so some rule must have produced it
+  obtain ⟨P', L', Q', r', idx', hraa', hFr_in_Q', hidx'_lt⟩ := fact_produced_by_rule hsteps hf
+  -- Fr is only produced by the fr rule with Fresh f action
+  have hFresh_and_P : ActionFact.Fresh f ∈ L' ∧ P' = ∅ := @Fr_only_from_fr Proto P' L' Q' f r' hFr_in_Q'
+  refine ⟨idx', hidx'_lt, ?_⟩
+  have hdt : DetailedTraces dt := DetailedTraces.mk ⟨n, s, hsteps⟩
+  exact ruleAppliedAt_to_detailedAtIdx hdt hraa' hFresh_and_P.1
+
+-- Note: Fr is a linear fact, so count is on linear component
+-- Helper for Fr_at_most_one: by induction on DetailedSteps
+lemma Fr_at_most_one_aux
+    (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
+    (hvalid : DetailedValid dt) :
+    s.linear.count (TamarinFact.Fr f) ≤ 1 := by
+  induction hsteps generalizing f with
   | rfl =>
-    simp [initialState] at hf
+    -- Initial state has empty linear component, count = 0
+    simp [initialState]
   | ext ra dt' n' hsteps' hstep ih =>
+    have hvalid' : DetailedValid dt' := by
+      intro f1 f2 i j h1 h2 hne
+      have htr : DetailedTraces (dt' ++ [ra]) := DetailedTraces.mk ⟨n' + 1, _, DetailedSteps.ext ra dt' n' hsteps' hstep⟩
+      exact hvalid f1 f2 i j (detailedAtIdx_transitive h1 htr) (detailedAtIdx_transitive h2 htr) hne
     cases hstep with
-    | mk _ frame =>
-      rw [Multiset.mem_add] at hf
-      cases hf with
-      | inl hf_frame =>
-        have hf_prev : TamarinFact.Fr f ∈ frame + ra.P := by
-          rw [Multiset.mem_add]; left; exact hf_frame
-        obtain ⟨k, hk_lt, hk_at⟩ := ih hf_prev
-        refine ⟨k, ?_, ?_⟩
-        · omega
-        · unfold detailedAtIdx at hk_at ⊢
-          obtain ⟨hdt', hidx, hfresh⟩ := hk_at
-          refine ⟨?_, ?_, ?_⟩
-          · apply DetailedTraces.mk
-            exact ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩
-          · have hlen : dt'.length = n' := (DetailedSteps_counter_exact hsteps').symm
-            simp only [List.length_append, List.length_singleton]
-            rw [hlen]
-            omega
-          · have hlen : dt'.length = n' := (DetailedSteps_counter_exact hsteps').symm
-            have hk_lt' : k < dt'.length := by rw [hlen]; exact hk_lt
-            simp only [List.getElem_append_left hk_lt']
-            exact hfresh
-      | inr hf_Q =>
-        have ⟨hFresh, _⟩ := @Fr_only_from_fr Proto ra.P ra.L ra.Q f ra.rule hf_Q
-        refine ⟨n', by omega, ?_⟩
-        unfold detailedAtIdx
-        have hlen : dt'.length = n' := (DetailedSteps_counter_exact hsteps').symm
-        refine ⟨?_, ?_, ?_⟩
-        · apply DetailedTraces.mk
-          exact ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩
-        · simp only [List.length_append, List.length_singleton]; omega
-        · have heq : n' - dt'.length = 0 := by omega
-          rw [List.getElem_append_right (by omega : dt'.length ≤ n')]
-          simp only [heq, List.getElem_cons_zero]
-          exact hFresh
+    | mk _ frame hPersPrem =>
+      -- s = ⟨frame.linear + ra.Q.filterLinear, ...⟩
+      -- pre-state was ⟨frame.linear + ra.P.filterLinear, ...⟩
+      simp only [Multiset.count_add, Fr_filterLinear_count]
+      have hpre := @ih f hvalid'
+      simp only [Multiset.count_add, Fr_filterLinear_count] at hpre
+      by_cases hQ : TamarinFact.Fr f ∈ ra.Q
+      · -- Fr f is in Q, so this is the fr rule with P = ∅
+        have hFresh_and_P : ActionFact.Fresh f ∈ ra.L ∧ ra.P = ∅ :=
+          @Fr_only_from_fr Proto ra.P ra.L ra.Q f ra.rule hQ
+        simp only [hFresh_and_P.2] at hpre
+        simp at hpre
+        -- Q = {Fr f}, so Q.count (Fr f) = 1
+        have hQ_eq := @Fr_Q_eq_singleton Proto ra.P ra.L ra.Q f ra.rule hQ
+        simp only [hQ_eq, Multiset.count_singleton_self]
+        -- We need to show frame.linear.count (Fr f) = 0
+        -- Because if it were ≥ 1, there would have been a previous Fresh f action
+        -- and creating Fr f again would give a second Fresh f action at a different index
+        -- violating validity.
+        -- By hpre: frame.linear.count (Fr f) ≤ 1, but we need = 0.
+        by_contra hcontra
+        push_neg at hcontra
+        -- Rewrite hsteps' using ra.P = ∅
+        have hsteps'_simp : DetailedSteps initialState dt' n' ⟨frame.linear, frame.persistent⟩ := by
+          have hP_empty : ra.P = (∅ : Multiset TamarinFact) := hFresh_and_P.2
+          have h : ra.P.filterLinear = (∅ : Multiset TamarinFact) := by
+            simp [Multiset.filterLinear, hP_empty]
+          have h2 : (⟨frame.linear + ra.P.filterLinear, frame.persistent⟩ : TamarinState) = ⟨frame.linear, frame.persistent⟩ := by
+            simp [h]
+          rw [h2] at hsteps'
+          exact hsteps'
+        -- If frame.linear.count (Fr f) ≥ 1, there was a Fresh f earlier
+        have hFr_in_pre : TamarinFact.Fr f ∈ (⟨frame.linear, frame.persistent⟩ : TamarinState) := by
+          simp only [Membership.mem, Fr_isPersistent, ite_false]
+          exact Multiset.count_pos.mp (by omega : frame.linear.count (TamarinFact.Fr f) > 0)
+        obtain ⟨k, hk_lt, hFresh_k⟩ := Fr_implies_creation hsteps'_simp hFr_in_pre
+        -- Fresh f at index k < n', and Fresh f at index n' (from ra.L)
+        have hn' : n' = dt'.length := DetailedSteps_counter_exact hsteps'_simp
+        have hFresh_n' : detailedAtIdx (dt' ++ [ra]) (ActionFact.Fresh f) n' := by
+          unfold detailedAtIdx
+          refine ⟨DetailedTraces.mk ⟨n' + 1, _, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame hPersPrem)⟩, ?_, ?_⟩
+          · simp [hn']
+          · simp only [List.getElem_append_right (by simp [hn'] : dt'.length ≤ n')]
+            simp only [hn', Nat.sub_self]
+            exact hFresh_and_P.1
+        have hFresh_k' : detailedAtIdx (dt' ++ [ra]) (ActionFact.Fresh f) k := by
+          have htr : DetailedTraces (dt' ++ [ra]) := DetailedTraces.mk ⟨n' + 1, _, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame hPersPrem)⟩
+          exact detailedAtIdx_transitive hFresh_k htr
+        have hkn' : k ≠ n' := by omega
+        exact hvalid f f k n' hFresh_k' hFresh_n' hkn' rfl
+      · -- Fr f is not in Q, so count in Q is 0
+        have hQ_count : ra.Q.count (TamarinFact.Fr f) = 0 := Multiset.count_eq_zero.mpr hQ
+        rw [hQ_count]
+        -- frame.count ≤ frame.count + P.count ≤ 1
+        omega
 
 lemma Fr_at_most_one
     (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
     (hvalid : DetailedValid dt) :
-    s.count (TamarinFact.Fr f) ≤ 1 := by
-  induction hsteps with
-  | rfl => simp [initialState]
-  | ext ra dt' n' hsteps' hstep ih =>
-    cases hstep with
-    | mk r frame =>
-      by_cases hFr_in_Q : TamarinFact.Fr f ∈ ra.Q
-      · have ⟨hFresh, hP_empty⟩ := @Fr_only_from_fr Proto ra.P ra.L ra.Q f ra.rule hFr_in_Q
-        have hframe_eq : frame + ra.P = frame := by rw [hP_empty]; simp
-        have hcount_zero : frame.count (TamarinFact.Fr f) = 0 := by
-          by_contra h
-          push_neg at h
-          have hcount_pos : 0 < frame.count (TamarinFact.Fr f) := Nat.pos_of_ne_zero h
-          have hFr_in_frame : TamarinFact.Fr f ∈ frame := Multiset.count_pos.mp hcount_pos
-          have hFr_in_prev : TamarinFact.Fr f ∈ frame + ra.P := by rw [hframe_eq]; exact hFr_in_frame
-          obtain ⟨k, hk_lt, hk_at⟩ := Fr_implies_creation hsteps' hFr_in_prev
-          have hlen : dt'.length = n' := (DetailedSteps_counter_exact hsteps').symm
-          have hFresh_at_n' : detailedAtIdx (dt' ++ [ra]) (ActionFact.Fresh f) n' := by
-            unfold detailedAtIdx
-            refine ⟨?_, ?_, ?_⟩
-            · apply DetailedTraces.mk
-              exact ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩
-            · simp only [List.length_append, List.length_singleton]; omega
-            · have heq : n' - dt'.length = 0 := by omega
-              rw [List.getElem_append_right (by omega : dt'.length ≤ n')]
-              simp only [heq, List.getElem_cons_zero]
-              exact hFresh
-          have hFresh_at_k : detailedAtIdx (dt' ++ [ra]) (ActionFact.Fresh f) k := by
-            unfold detailedAtIdx at hk_at ⊢
-            obtain ⟨hdt', hidx, hfresh⟩ := hk_at
-            refine ⟨?_, ?_, ?_⟩
-            · apply DetailedTraces.mk
-              exact ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩
-            · simp only [List.length_append, List.length_singleton]; rw [hlen]; omega
-            · have hk_lt' : k < dt'.length := by rw [hlen]; exact hk_lt
-              simp only [List.getElem_append_left hk_lt']
-              exact hfresh
-          have hne : k ≠ n' := by omega
-          have hcontra := hvalid _ _ _ _ hFresh_at_k hFresh_at_n' hne
-          exact hcontra rfl
-        have hQ_count_le : ra.Q.count (TamarinFact.Fr f) ≤ 1 := by
-          have hQ_eq := @Fr_Q_eq_singleton Proto ra.P ra.L ra.Q f ra.rule hFr_in_Q
-          rw [hQ_eq]
-          simp
-        rw [Multiset.count_add, hcount_zero]
-        simp only [Nat.zero_add]
-        exact hQ_count_le
-      · rw [Multiset.count_add, Multiset.count_eq_zero.mpr hFr_in_Q, Nat.add_zero]
-        have h1 : frame.count (TamarinFact.Fr f) ≤ (frame + ra.P).count (TamarinFact.Fr f) := by
-          rw [Multiset.count_add]; omega
-        have hvalid' : DetailedValid dt' :=
-          DetailedValid_subsequence hvalid
-            (DetailedTraces.mk ⟨n' + 1, frame + ra.Q, DetailedSteps.ext ra dt' n' hsteps' (Step.mk ra.rule frame)⟩)
-        exact Nat.le_trans h1 (ih hvalid')
+    s.linear.count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one_aux hsteps hvalid
 
+-- Note: Fr is a linear fact, so count is on linear component
 lemma Fr_created_by_fresh_rule {r : Rule Proto P L Q}
     (hsteps : DetailedSteps initialState dt n s)
     (hstep : Step s r s')
-    (hs : s.count (TamarinFact.Fr f) = 0)
-    (hs' : s'.count (TamarinFact.Fr f) = 1) :
+    (hs : s.linear.count (TamarinFact.Fr f) = 0)
+    (hs' : s'.linear.count (TamarinFact.Fr f) = 1) :
     P = ∅ ∧ L = { ActionFact.Fresh f } ∧ Q = { TamarinFact.Fr f } := by
   cases hstep with
-  | mk _ frame =>
-    have hframe_count : frame.count (TamarinFact.Fr f) = 0 := by
-      have h : frame.count (TamarinFact.Fr f) ≤ (frame + P).count (TamarinFact.Fr f) := by
-        rw [Multiset.count_add]; omega
-      omega
-    have hQ_count : Q.count (TamarinFact.Fr f) = 1 := by
-      have h : (frame + Q).count (TamarinFact.Fr f) = frame.count (TamarinFact.Fr f) + Q.count (TamarinFact.Fr f) :=
-        Multiset.count_add _ _ _
-      omega
-    have hFr_in_Q : TamarinFact.Fr f ∈ Q := Multiset.count_pos.mp (by omega : 0 < Q.count (TamarinFact.Fr f))
-    have ⟨hFresh_in_L, hP_empty⟩ := @Fr_only_from_fr Proto P L Q f r hFr_in_Q
+  | mk _ frame _ =>
+    -- s = ⟨frame.linear + P.filterLinear, frame.persistent⟩
+    -- s' = ⟨frame.linear + Q.filterLinear, frame.persistent ∪ ...⟩
+    simp only [Multiset.count_add, Fr_filterLinear_count] at hs hs'
+    -- hs : frame.linear.count + P.count = 0
+    -- hs' : frame.linear.count + Q.count = 1
+    have hframe : frame.linear.count (TamarinFact.Fr f) = 0 := by omega
+    have hP : P.count (TamarinFact.Fr f) = 0 := by omega
+    have hQ : Q.count (TamarinFact.Fr f) = 1 := by omega
+    -- Q has Fr f with count 1, so Fr f ∈ Q
+    have hFr_in_Q : TamarinFact.Fr f ∈ Q := Multiset.count_pos.mp (by omega)
+    -- Use Fr_only_from_fr
+    have ⟨hFresh, hP_empty⟩ := @Fr_only_from_fr Proto P L Q f r hFr_in_Q
     have hQ_eq := @Fr_Q_eq_singleton Proto P L Q f r hFr_in_Q
+    -- L = {Fresh f} since fr rule has exactly this action
     have hL_eq : L = { ActionFact.Fresh f } := by
       cases r with
       | builtIn bir =>
@@ -1100,91 +1284,65 @@ lemma Fr_created_by_fresh_rule {r : Rule Proto P L Q}
           simp at hFr_in_Q
           subst hFr_in_Q
           rfl
-        | coerce => simp at hFr_in_Q
-        | pub => simp at hFr_in_Q
-        | gen_fresh => simp at hFr_in_Q
-        | isend => simp at hFr_in_Q
-        | irecv => simp at hFr_in_Q
-        | iequality => simp at hFr_in_Q
-        | ku_pair => simp at hFr_in_Q
-        | ku_senc => simp at hFr_in_Q
-        | ku_hash => simp at hFr_in_Q
-        | kd_fst => simp at hFr_in_Q
-        | kd_snd => simp at hFr_in_Q
-        | kd_sdec => simp at hFr_in_Q
-      | protocol pr =>
-        exact absurd hFr_in_Q (Proto.protocol_no_Fr P L Q f pr)
+        | _ => simp at hFr_in_Q
+      | protocol pr => exact absurd hFr_in_Q (@Protocol.protocol_no_Fr Proto P L Q f pr)
     exact ⟨hP_empty, hL_eq, hQ_eq⟩
 
 lemma Fr_created_by_fresh_action {r : Rule Proto P L Q}
     (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
     (hstep : Step s r s')
-    (hs : s.count (TamarinFact.Fr f) = 0)
-    (hs' : s'.count (TamarinFact.Fr f) = 1) :
+    (hs : s.linear.count (TamarinFact.Fr f) = 0)
+    (hs' : s'.linear.count (TamarinFact.Fr f) = 1) :
     detailedAtIdx (dt ++ [RuleApplication.mk P L Q r]) (ActionFact.Fresh f) n := by
-  have hL : L = { ActionFact.Fresh f } := by
-    have ⟨_, hL_eq, _⟩ := Fr_created_by_fresh_rule hsteps hstep hs hs'
-    exact hL_eq
+  have ⟨_, hL, _⟩ := Fr_created_by_fresh_rule hsteps hstep hs hs'
+  have hn : n = dt.length := DetailedSteps_counter_exact hsteps
   unfold detailedAtIdx
-  cases hsteps with
-  | rfl =>
-    apply And.intro
-    · apply DetailedTraces.mk
-      apply Exists.intro 1
-      apply Exists.intro s'
-      apply DetailedSteps.ext (RuleApplication.mk P L Q r) [] 0
-      · apply DetailedSteps.rfl
-      · apply hstep
-    · simp; rw [hL]; simp
-  | ext ra dt' n' hsteps' hstep' =>
-    apply And.intro
-    · apply DetailedTraces.mk
-      apply Exists.intro (n' + 1 + 1)
-      apply Exists.intro s'
-      apply DetailedSteps.ext (RuleApplication.mk P L Q r) (dt' ++ [ra]) (n' + 1)
-      · apply DetailedSteps.ext ra dt' n' hsteps' hstep'
-      · apply hstep
-    · simp only [List.length_append, List.length_singleton]
-      apply DetailedSteps_counter_exact at hsteps'
-      rw [hsteps']
-      simp; rw [hL]; simp
+  refine ⟨?_, ?_, ?_⟩
+  · exact DetailedTraces.mk ⟨n + 1, s', DetailedSteps.ext ⟨P, L, Q, r⟩ dt n hsteps hstep⟩
+  · simp [hn]
+  · have hle : dt.length ≤ n := by simp [hn]
+    rw [List.getElem_append_right hle]
+    simp [hn, hL]
 
 -- Helper: If count = 0 and no Fresh f occurs in the trace, count stays 0
+-- Note: Fr is a linear fact, so count is on linear component
 lemma Fr_count_stays_zero
     (hsteps : DetailedSteps (Proto := Proto) s dt n s')
-    (hcount_zero : s.count (TamarinFact.Fr f) = 0)
+    (hcount_zero : s.linear.count (TamarinFact.Fr f) = 0)
     (hno_fresh : ∀ m, m < n → ∀ (hm : m < dt.length), ActionFact.Fresh f ∉ (dt[m]'hm).L) :
-    s'.count (TamarinFact.Fr f) = 0 := by
-  induction hsteps with
+    s'.linear.count (TamarinFact.Fr f) = 0 := by
+  induction hsteps generalizing f with
   | rfl => exact hcount_zero
   | ext ra dt' n' hsteps' hstep ih =>
+    have hlen' : n' = dt'.length := DetailedSteps_counter_exact hsteps'
+    have hno_fresh' : ∀ m, m < n' → ∀ (hm : m < dt'.length), ActionFact.Fresh f ∉ (dt'[m]'hm).L := by
+      intro m hm_lt hm
+      have hm_lt_n : m < n' + 1 := by omega
+      have hm_lt_dt : m < (dt' ++ [ra]).length := by simp; omega
+      have heq : (dt' ++ [ra])[m]'hm_lt_dt = dt'[m]'hm := by
+        simp only [List.getElem_append_left hm]
+      have := hno_fresh m hm_lt_n hm_lt_dt
+      rw [heq] at this
+      exact this
+    have hcount_mid : (⟨_, _⟩ : TamarinState).linear.count (TamarinFact.Fr f) = 0 := ih hcount_zero hno_fresh'
     cases hstep with
-    | mk r frame =>
-      have hlen : dt'.length = n' := (DetailedSteps_counter_exact hsteps').symm
-      have hcount_prev : (frame + ra.P).count (TamarinFact.Fr f) = 0 := by
-        apply ih
-        intro m hm hm_lt_dt'
-        have hm' : m < n' + 1 := by omega
-        have hm_lt_app : m < (dt' ++ [ra]).length := by simp; omega
-        have h := hno_fresh m hm' hm_lt_app
-        simp only [List.getElem_append_left hm_lt_dt'] at h
-        exact h
-      have hFresh_not_in_L : ActionFact.Fresh f ∉ ra.L := by
+    | mk _ frame hPersPrem =>
+      simp only [Multiset.count_add, Fr_filterLinear_count] at hcount_mid ⊢
+      by_cases hQ : TamarinFact.Fr f ∈ ra.Q
+      · -- Fr f is in Q, so Fresh f must be in L by Fr_only_from_fr
+        have hFresh := (@Fr_only_from_fr Proto ra.P ra.L ra.Q f ra.rule hQ).1
+        -- But this contradicts hno_fresh at index n'
         have hn'_lt : n' < n' + 1 := by omega
-        have hn'_lt_app : n' < (dt' ++ [ra]).length := by simp; omega
-        have h := hno_fresh n' hn'_lt hn'_lt_app
-        have heq : n' - dt'.length = 0 := by omega
-        rw [List.getElem_append_right (by omega : dt'.length ≤ n')] at h
-        simp only [heq] at h
-        exact h
-      have hFr_not_in_Q : TamarinFact.Fr f ∉ ra.Q := by
-        intro hFr_Q
-        have ⟨hFresh, _⟩ := @Fr_only_from_fr Proto ra.P ra.L ra.Q f ra.rule hFr_Q
-        exact hFresh_not_in_L hFresh
-      rw [Multiset.count_add, Multiset.count_eq_zero.mpr hFr_not_in_Q, Nat.add_zero]
-      have h : frame.count (TamarinFact.Fr f) ≤ (frame + ra.P).count (TamarinFact.Fr f) := by
-        rw [Multiset.count_add]; omega
-      omega
+        have hn'_dt : n' < (dt' ++ [ra]).length := by simp [hlen']
+        have heq : (dt' ++ [ra])[n']'hn'_dt = ra := by
+          simp only [List.getElem_append_right (by simp [hlen'] : dt'.length ≤ n')]
+          simp [hlen']
+        have := hno_fresh n' hn'_lt hn'_dt
+        rw [heq] at this
+        exact absurd hFresh this
+      · -- Fr f is not in Q, so count in Q is 0
+        have hQ_count : ra.Q.count (TamarinFact.Fr f) = 0 := Multiset.count_eq_zero.mpr hQ
+        omega
 
 -- expresses that Fr(f) will not show up in any state after being consumed once
 lemma Fr_consumed {r : Rule Proto P L Q}
@@ -1193,158 +1351,244 @@ lemma Fr_consumed {r : Rule Proto P L Q}
     (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
     ∀ j, i < j → ¬factOccursAt dt (TamarinFact.Fr f) j := by
+  -- Proof strategy:
+  -- 1. Fr f is consumed at step i (goes from count ≥ 1 to count = 0)
+  -- 2. For Fr f to appear at step j > i, it would need Fresh f action between i and j
+  -- 3. But Fresh f already occurred before step i (when Fr f was created)
+  -- 4. Two Fresh f actions at different indices violates validity
   intro j hij hoccurs
   unfold ruleAppliedAt at hraa
-  obtain ⟨dt_i, tail_i, s_i, s_i', hdt_i, hsteps_i, hstep_i⟩ := hraa
+  obtain ⟨dt1, tail1, s_i, s_i', hdt_eq1, hsteps_i, hstep_i⟩ := hraa
   unfold factOccursAt at hoccurs
-  obtain ⟨dt_j, tail_j, s_j, hdt_j, hsteps_j, hFr_in_sj⟩ := hoccurs
+  obtain ⟨dt_j, tail_j, s_j, hdt_eq_j, hsteps_j, hFr_in_sj⟩ := hoccurs
+  -- dt = dt1 ++ [ra] ++ tail1 and dt = dt_j ++ tail_j
+  -- |dt1| = i and |dt_j| = j where j > i
+  have hlen_i : dt1.length = i := (DetailedSteps_counter_exact hsteps_i).symm
+  have hlen_j : dt_j.length = j := (DetailedSteps_counter_exact hsteps_j).symm
+  -- dt_j contains dt1 ++ [ra] as prefix since j > i
+  have hdt_j_decomp : ∃ middle, dt_j = dt1 ++ [RuleApplication.mk P L Q r] ++ middle := by
+    -- Since dt = dt1 ++ [ra] ++ tail1 and dt = dt_j ++ tail_j
+    -- and |dt_j| = j > i = |dt1| + 1, dt_j has dt1 ++ [ra] as prefix
+    have hdteq : (dt1 ++ [RuleApplication.mk P L Q r]) ++ tail1 = dt_j ++ tail_j := by
+      have h := hdt_eq1.trans hdt_eq_j.symm
+      simp only [List.append_assoc] at h ⊢
+      exact h
+    have hlen_dt1_ra : (dt1 ++ [RuleApplication.mk P L Q r]).length = i + 1 := by simp [hlen_i]
+    have hj_gt : i + 1 ≤ j := by omega
+    have hlen_prefix_le : (dt1 ++ [RuleApplication.mk P L Q r]).length ≤ dt_j.length := by
+      simp [hlen_i, hlen_j]; omega
+    -- Extract prefix using List.append_eq_append_iff
+    have hprefix := List.append_eq_append_iff.mp hdteq
+    cases hprefix with
+    | inl hl =>
+      -- dt_j = (dt1 ++ [ra]) ++ l for some l
+      obtain ⟨l, hl1, _⟩ := hl
+      simp only [List.append_assoc] at hl1 ⊢
+      exact ⟨l, hl1⟩
+    | inr hr =>
+      -- (dt1 ++ [ra]) = dt_j ++ l for some l, meaning dt_j is a prefix of (dt1 ++ [ra])
+      obtain ⟨l, hl1, _⟩ := hr
+      -- |dt_j| + |l| = |dt1 ++ [ra]| = i + 1
+      have hlen_eq : dt_j.length + l.length = (dt1 ++ [RuleApplication.mk P L Q r]).length := by
+        have h := congrArg List.length hl1
+        simp at h ⊢
+        omega
+      simp only [hlen_i] at hlen_eq
+      -- But |dt_j| = j > i, so j + |l| = i + 1 implies j ≤ i + 1
+      -- Combined with j > i, we get j = i + 1 and |l| = 0
+      have hj_bound : j ≤ i + 1 := by rw [hlen_j] at hlen_eq; omega
+      have hj_eq : j = i + 1 := by omega
+      have hl_empty : l = [] := by
+        have hl_len : l.length = 0 := by rw [hlen_j] at hlen_eq; omega
+        exact List.eq_nil_of_length_eq_zero hl_len
+      subst hl_empty hj_eq
+      rw [List.append_nil] at hl1
+      -- dt_j = dt1 ++ [ra]
+      exact ⟨[], by simp [hl1]⟩
+  obtain ⟨middle, hdt_j_eq⟩ := hdt_j_decomp
+  -- Get state after step i+1 using DetailedSteps_subsequence
+  have hsteps_j_decomp := DetailedSteps_subsequence initialState s_j (dt1 ++ [RuleApplication.mk P L Q r]) middle
+    (hdt_j_eq ▸ hsteps_j)
+  obtain ⟨s_after_i, n_prefix, n_middle, hsteps_prefix, hsteps_middle, hn_eq⟩ := hsteps_j_decomp
+  -- hsteps_prefix : DetailedSteps initialState (dt1 ++ [ra]) n_prefix s_after_i
+  -- hsteps_middle : DetailedSteps s_after_i middle n_middle s_j
+  have hn_prefix_eq : n_prefix = i + 1 := by
+    have h := DetailedSteps_counter_exact hsteps_prefix
+    simp [hlen_i] at h
+    omega
+  -- Decompose hsteps_prefix to get the step at index i
+  have hsteps_prefix_decomp := DetailedSteps_subsequence initialState s_after_i dt1 [RuleApplication.mk P L Q r] hsteps_prefix
+  obtain ⟨s_before_i, n1, n2, hsteps_dt1, hsteps_ra, hn12_eq⟩ := hsteps_prefix_decomp
+  have hn1_eq : n1 = i := by
+    have h := DetailedSteps_counter_exact hsteps_dt1
+    simp [hlen_i] at h
+    omega
+  -- Get Step from singleton DetailedSteps
+  have ⟨_, hstep_singleton⟩ := DetailedSteps_singleton hsteps_ra
+  -- s_before_i = s_i by determinism
+  have hs_before_eq : s_before_i = s_i := by
+    rw [hn1_eq] at hsteps_dt1
+    exact DetailedSteps_deterministic hsteps_dt1 hsteps_i
+  -- s_after_i = s_i' by determinism
+  have hs_after_eq : s_after_i = s_i' := by
+    rw [hs_before_eq] at hstep_singleton
+    exact Step_deterministic hstep_singleton hstep_i
+  -- Fr f ∈ P means it's consumed: count goes from ≥1 to 0 (or stays 0) in linear part
+  -- Since Fr is linear, Fr f is in P.filterLinear
+  have hFr_linear : TamarinFact.Fr f ∈ P.filterLinear := by
+    simp only [Multiset.filterLinear, Multiset.mem_filter]
+    exact ⟨hf, Fr_isPersistent f⟩
+  -- After the step at i, Fr f count decreases
   cases hstep_i with
-  | mk _ frame_i =>
-    have hFr_in_si : TamarinFact.Fr f ∈ frame_i + P := by
-      rw [Multiset.mem_add]; right; exact hf
-    have hFr_not_in_Q : TamarinFact.Fr f ∉ Q := by
-      intro hFr_Q
-      have ⟨_, hP_empty⟩ := @Fr_only_from_fr Proto P L Q f r hFr_Q
-      rw [hP_empty] at hf
-      simp at hf
-    have hvalid_i : DetailedValid dt_i := by
-      have : dt_i ++ ([RuleApplication.mk P L Q r] ++ tail_i) = dt := by
-        rw [← List.append_assoc]; exact hdt_i
-      exact DetailedValid_subsequence (this ▸ hvalid) (this ▸ hdt)
-    have hcount_si : (frame_i + P).count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_i hvalid_i
-    have hcount_P_pos : 0 < P.count (TamarinFact.Fr f) := Multiset.count_pos.mpr hf
-    have hcount_frame_i : frame_i.count (TamarinFact.Fr f) = 0 := by
-      have h : (frame_i + P).count (TamarinFact.Fr f) = frame_i.count (TamarinFact.Fr f) + P.count (TamarinFact.Fr f) :=
-        Multiset.count_add _ _ _
+  | mk _ frame_i hPersPrem_i =>
+    -- s_i = ⟨frame_i.linear + P.filterLinear, frame_i.persistent⟩
+    -- s_i' = ⟨frame_i.linear + Q.filterLinear, frame_i.persistent ∪ ...⟩
+    -- Count of Fr f in s_i'.linear = frame_i.linear.count + Q.filterLinear.count
+    -- Fr f is not produced by protocol rules unless via Fresh (which requires valid)
+    -- We need: s_i'.linear.count (Fr f) = 0
+    -- Case 1: Fr f ∉ Q → Q.filterLinear.count = 0, and frame_i.linear.count = 0 (since Fr f was consumed from P)
+    -- Case 2: Fr f ∈ Q → this would mean Fresh f ∈ L, but Fresh f already occurred before step i
+    -- Check if Fr f is in frame_i.linear
+    by_cases hFr_in_frame : TamarinFact.Fr f ∈ frame_i.linear
+    · -- Fr f in frame means there was an earlier Fresh f creation, and it wasn't consumed until now
+      -- But wait, Fr f is also in P.filterLinear, so it's being consumed from frame + P
+      -- Actually this case is impossible if Fr f is in both frame and P
+      -- Let's use Fr_at_most_one: in any valid state, count ≤ 1
+      -- s_i has Fr f in frame + P, so count ≥ 1 (from P) + count in frame ≥ 1, total ≥ 2
+      -- But by Fr_at_most_one, count ≤ 1. Contradiction.
+      have hcount_P : P.filterLinear.count (TamarinFact.Fr f) ≥ 1 :=
+        Multiset.count_pos.mpr hFr_linear
+      have hcount_frame : frame_i.linear.count (TamarinFact.Fr f) ≥ 1 :=
+        Multiset.count_pos.mpr hFr_in_frame
+      have hcount_s_i : (⟨frame_i.linear + P.filterLinear, frame_i.persistent⟩ : TamarinState).linear.count (TamarinFact.Fr f) ≥ 2 := by
+        simp only [Multiset.count_add]
+        omega
+      have hdt_eq1' : dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1) = dt := by
+        simp only [← List.append_assoc]; exact hdt_eq1
+      have hdt_full : DetailedTraces (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1)) := hdt_eq1' ▸ hdt
+      have hdt1_traces : DetailedTraces dt1 := DetailedTraces_subsequence hdt_full
+      have hvalid1 : DetailedValid dt1 := DetailedValid_subsequence (hdt_eq1' ▸ hvalid) hdt_full
+      have hat_most_one := @Fr_at_most_one Proto dt1 i _ f hsteps_i hvalid1
       omega
-    have hcount_si' : (frame_i + Q).count (TamarinFact.Fr f) = 0 := by
-      rw [Multiset.count_add, hcount_frame_i, Multiset.count_eq_zero.mpr hFr_not_in_Q]
-    obtain ⟨k, hk_lt_i, hFresh_k⟩ := Fr_implies_creation hsteps_i hFr_in_si
-    have hlen_i : dt_i.length = i := (DetailedSteps_counter_exact hsteps_i).symm
-    have hFresh_k_dt : detailedAtIdx dt (ActionFact.Fresh f) k := by
-      unfold detailedAtIdx at hFresh_k ⊢
-      obtain ⟨_, _, hfresh_k⟩ := hFresh_k
-      have hk_lt' : k < dt_i.length := by rw [hlen_i]; exact hk_lt_i
-      have hdt_len : dt.length = dt_i.length + 1 + tail_i.length := by
-        rw [← hdt_i]; simp only [List.length_append, List.length_singleton]
-      have hk_lt_dt : k < dt.length := by omega
-      refine ⟨hdt, hk_lt_dt, ?_⟩
-      have hk_lt_app : k < (dt_i ++ [RuleApplication.mk P L Q r] ++ tail_i).length := by simp; omega
-      have h1 : (dt_i ++ [RuleApplication.mk P L Q r] ++ tail_i)[k]'hk_lt_app = dt_i[k]'hk_lt' := by
-        simp only [List.getElem_append_left (by simp; omega : k < (dt_i ++ [RuleApplication.mk P L Q r]).length)]
-        simp only [List.getElem_append_left hk_lt']
-      have h2 : dt[k]'hk_lt_dt = (dt_i ++ [RuleApplication.mk P L Q r] ++ tail_i)[k]'hk_lt_app := by
-        congr 1; exact hdt_i.symm
-      rw [h2, h1]
-      exact hfresh_k
-    have hcount_sj_pos : 0 < s_j.count (TamarinFact.Fr f) := Multiset.count_pos.mpr hFr_in_sj
-    have hlen_j : dt_j.length = j := (DetailedSteps_counter_exact hsteps_j).symm
-    have hvalid_j : DetailedValid dt_j := by
-      have : dt_j ++ tail_j = dt := hdt_j
-      exact DetailedValid_subsequence (this ▸ hvalid) (this ▸ hdt)
-    have hcount_sj : s_j.count (TamarinFact.Fr f) ≤ 1 := Fr_at_most_one hsteps_j hvalid_j
-    have hcount_sj_eq : s_j.count (TamarinFact.Fr f) = 1 := by omega
-    obtain ⟨k', hk'_lt_j, hFresh_k'⟩ := Fr_implies_creation hsteps_j hFr_in_sj
-    have hFresh_k'_dt : detailedAtIdx dt (ActionFact.Fresh f) k' := by
-      unfold detailedAtIdx at hFresh_k' ⊢
-      obtain ⟨_, _, hfresh_k'⟩ := hFresh_k'
-      have hk'_lt' : k' < dt_j.length := by rw [hlen_j]; exact hk'_lt_j
-      have hdt_len : dt.length = dt_j.length + tail_j.length := by rw [← hdt_j]; simp
-      have hk'_lt_dt : k' < dt.length := by omega
-      refine ⟨hdt, hk'_lt_dt, ?_⟩
-      have hk'_lt_app : k' < (dt_j ++ tail_j).length := by simp; omega
-      have heq : (dt_j ++ tail_j)[k']'hk'_lt_app = dt_j[k']'hk'_lt' := by
-        simp only [List.getElem_append_left hk'_lt']
-      simp only [← hdt_j, heq]
-      exact hfresh_k'
-    by_cases hkk' : k = k'
-    · subst hkk'
-      have hno_fresh_after_i : ∀ m (hm_lt : m < dt.length), i ≤ m → ActionFact.Fresh f ∉ (dt[m]'hm_lt).L := by
-        intro m hm_lt hm_ge_i
-        intro hfresh_m
-        have hFresh_m_dt : detailedAtIdx dt (ActionFact.Fresh f) m := by
-          unfold detailedAtIdx
-          exact ⟨hdt, hm_lt, hfresh_m⟩
-        have hk_ne_m : k ≠ m := by omega
-        exact hvalid _ _ _ _ hFresh_k_dt hFresh_m_dt hk_ne_m rfl
-      exfalso
-      by_cases hij1 : j = i + 1
-      · subst hij1
-        let ra := RuleApplication.mk P L Q r
-        have hsteps_i_ext : DetailedSteps initialState (dt_i ++ [ra]) (i + 1) (frame_i + Q) :=
-          DetailedSteps.ext ra dt_i i hsteps_i (Step.mk r frame_i)
-        have hdt_j_eq : dt_j = dt_i ++ [ra] := by
-          have heq : dt_j ++ tail_j = dt_i ++ [ra] ++ tail_i := by rw [hdt_j, hdt_i]
-          have hlen_eq : dt_j.length = (dt_i ++ [ra]).length := by simp [hlen_j, hlen_i]
-          have htake1 : (dt_j ++ tail_j).take dt_j.length = dt_j := List.take_left
-          have htake2 : (dt_i ++ [ra] ++ tail_i).take (dt_i ++ [ra]).length = dt_i ++ [ra] :=
-            List.take_left
-          calc dt_j
-              = (dt_j ++ tail_j).take dt_j.length := htake1.symm
-            _ = (dt_i ++ [ra] ++ tail_i).take dt_j.length := by rw [heq]
-            _ = (dt_i ++ [ra] ++ tail_i).take (dt_i ++ [ra]).length := by rw [hlen_eq]
-            _ = dt_i ++ [ra] := htake2
-        rw [hdt_j_eq] at hsteps_j
-        have hsj_eq := DetailedSteps_deterministic hsteps_j hsteps_i_ext
-        rw [hsj_eq] at hcount_sj_eq
-        omega
-      · have hij_gt : i + 1 < j := Nat.lt_of_le_of_ne (Nat.succ_le_of_lt hij) (Ne.symm hij1)
-        let ra := RuleApplication.mk P L Q r
-        have hlen_i_ra : (dt_i ++ [ra]).length = i + 1 := by simp [hlen_i]
-        have hdt_j_split : ∃ middle, dt_j = dt_i ++ [ra] ++ middle := by
-          have heq : dt_j ++ tail_j = dt_i ++ [ra] ++ tail_i := by rw [hdt_j, hdt_i]
-          have hprefix : dt_i ++ [ra] = dt_j.take (i + 1) := by
-            have h1 : dt_i ++ [ra] = (dt_i ++ [ra] ++ tail_i).take (i + 1) := by
-              have hlen : (dt_i ++ [ra]).length = i + 1 := by simp [hlen_i]
-              rw [List.take_append]
-              simp only [hlen, Nat.sub_self, List.take_zero, List.append_nil]
-              rw [List.take_of_length_le (by omega)]
-            have h2 : (dt_j ++ tail_j).take (i + 1) = dt_j.take (i + 1) := by
-              rw [List.take_append_of_le_length (by omega)]
-            rw [h1, ← heq, h2]
-          use dt_j.drop (i + 1)
-          rw [hprefix, List.take_append_drop]
-        obtain ⟨middle, hdt_j_eq⟩ := hdt_j_split
-        rw [hdt_j_eq] at hsteps_j
-        obtain ⟨s_mid, n1, n2, hsteps_prefix, hsteps_middle, hn_eq⟩ :=
-          DetailedSteps_subsequence initialState s_j (dt_i ++ [ra]) middle hsteps_j
-        have hsteps_i_ext : DetailedSteps initialState (dt_i ++ [ra]) (i + 1) (frame_i + Q) :=
-          DetailedSteps.ext ra dt_i i hsteps_i (Step.mk r frame_i)
-        have hs_mid_eq := DetailedSteps_deterministic hsteps_prefix hsteps_i_ext
-        subst hs_mid_eq
-        have hn2_eq : n2 = middle.length := DetailedSteps_counter_exact hsteps_middle
-        have hno_fresh_middle : ∀ m, m < n2 → ∀ (hm : m < middle.length), ActionFact.Fresh f ∉ (middle[m]'hm).L := by
-          intro m hm_bound hm_lt
+    · -- Fr f not in frame_i.linear
+      have hcount_frame_zero : frame_i.linear.count (TamarinFact.Fr f) = 0 :=
+        Multiset.count_eq_zero.mpr hFr_in_frame
+      -- After step i: s_i'.linear.count (Fr f) = frame_i.linear.count + Q.filterLinear.count
+      -- = 0 + Q.filterLinear.count
+      by_cases hFr_in_Q : TamarinFact.Fr f ∈ Q
+      · -- Fr f ∈ Q means this is the fresh rule, so Fresh f ∈ L
+        have ⟨_, hP_empty⟩ := @Fr_only_from_fr Proto P L Q f r hFr_in_Q
+        -- But P = ∅ contradicts hf : Fr f ∈ P
+        rw [hP_empty] at hf
+        exact Multiset.notMem_zero _ hf
+      · -- Fr f ∉ Q
+        have hcount_Q_zero : Q.filterLinear.count (TamarinFact.Fr f) = 0 := by
+          rw [Multiset.filterLinear, Multiset.count_filter]
+          simp only [Fr_isPersistent, decide_true, ite_true]
+          exact Multiset.count_eq_zero.mpr hFr_in_Q
+        -- The post-state after step i is: ⟨frame_i.linear + Q.filterLinear, ...⟩
+        -- s_after_i = s_i' via hs_after_eq
+        have hcount_post_zero : (frame_i.linear + Q.filterLinear).count (TamarinFact.Fr f) = 0 := by
+          simp only [Multiset.count_add]
+          omega
+        -- Now use Fr_count_stays_zero for the steps from post-state to s_j via middle
+        -- We need: no Fresh f in middle
+        -- Show: any Fresh f in middle would be a second Fresh f (violating validity)
+        -- First, show there was a Fresh f before step i (to create Fr f in s_i)
+        -- Fr f ∈ P means s_i has Fr f, so there was Fresh f at some k < i
+        have hFr_in_s_i : TamarinFact.Fr f ∈ (⟨frame_i.linear + P.filterLinear, frame_i.persistent⟩ : TamarinState) := by
+          simp only [Membership.mem, Fr_isPersistent, ite_false]
+          show TamarinFact.Fr f ∈ frame_i.linear + P.filterLinear
+          rw [Multiset.mem_add]
+          right
+          exact hFr_linear
+        have hdt_eq1'' : dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1) = dt := by
+          simp only [← List.append_assoc]; exact hdt_eq1
+        have hdt_full' : DetailedTraces (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1)) := hdt_eq1'' ▸ hdt
+        have hdt1_traces : DetailedTraces dt1 := DetailedTraces_subsequence hdt_full'
+        obtain ⟨k, hk_lt_i, hFresh_at_k⟩ := Fr_implies_creation hsteps_i hFr_in_s_i
+        -- Convert to detailedAtIdx dt
+        have hFresh_at_k_dt : detailedAtIdx dt (ActionFact.Fresh f) k := by
+          unfold detailedAtIdx at hFresh_at_k ⊢
+          obtain ⟨htr_dt1, hidx_k, hfresh_k⟩ := hFresh_at_k
+          constructor
+          · exact hdt
+          · have hk_lt_dt1 : k < dt1.length := by rw [hlen_i]; exact hk_lt_i
+            have hk_lt_dt : k < dt.length := by
+              simp only [← hdt_eq1'', List.length_append, List.length_singleton]; omega
+            refine ⟨hk_lt_dt, ?_⟩
+            -- dt[k] = dt1[k] since k < |dt1|
+            have hk_lt_dt1_app : k < (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1)).length := by simp; omega
+            have heq1 : (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1))[k]'hk_lt_dt1_app = dt1[k]'hk_lt_dt1 :=
+              List.getElem_append_left hk_lt_dt1
+            have heq2 : dt[k]'hk_lt_dt = (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1))[k]'hk_lt_dt1_app := by
+              congr 1; exact hdt_eq1''.symm
+            rw [heq2, heq1]
+            exact hfresh_k
+        -- Now show: no Fresh f in middle (indices i+1 to j-1)
+        have hno_fresh_middle : ∀ m, m < n_middle → ∀ (hm : m < middle.length), ActionFact.Fresh f ∉ (middle[m]'hm).L := by
+          intro m hm_lt hm hFresh_m
+          -- Fresh f at index i+1+m in dt
+          have hlen_middle : middle.length = n_middle := (DetailedSteps_counter_exact hsteps_middle).symm
+          -- dt = dt_j ++ tail_j and dt_j = dt1 ++ [ra] ++ middle
+          -- So tail1 = middle ++ tail_j (since dt = dt1 ++ [ra] ++ tail1)
+          have htail1_ge_middle : tail1.length ≥ middle.length := by
+            have hdt_eq : dt1 ++ [RuleApplication.mk P L Q r] ++ tail1 = (dt1 ++ [RuleApplication.mk P L Q r] ++ middle) ++ tail_j := by
+              rw [hdt_j_eq] at hdt_eq_j
+              exact hdt_eq1.trans hdt_eq_j.symm
+            simp only [List.append_assoc] at hdt_eq
+            have h := List.append_cancel_left (List.append_cancel_left hdt_eq)
+            rw [h]; simp
           have hidx_in_dt : i + 1 + m < dt.length := by
-            have h2 : dt_j.length = j := hlen_j
-            rw [hdt_j_eq] at h2
-            simp only [List.length_append, List.length_singleton] at h2
-            have h3 : dt.length = dt_j.length + tail_j.length := by rw [← hdt_j]; simp
-            rw [hdt_j_eq] at h3
-            simp only [List.length_append, List.length_singleton] at h3
+            simp only [← hdt_eq1'', List.length_append, List.length_singleton]
+            rw [hlen_middle] at hm
             omega
-          have hidx_ge_i : i ≤ i + 1 + m := by omega
-          have hmiddle_eq_dt : middle[m]'hm_lt = dt[i + 1 + m]'hidx_in_dt := by
-            have hdt_full : dt = dt_i ++ [ra] ++ middle ++ tail_j := by
-              rw [← hdt_j, hdt_j_eq]
-            have hidx_in_middle : i + 1 + m < (dt_i ++ [ra] ++ middle).length := by
-              simp only [List.length_append, List.length_singleton, hlen_i]; omega
-            have h1 : middle[m]'hm_lt = (dt_i ++ [ra] ++ middle)[i + 1 + m]'hidx_in_middle := by
-              have hge : (dt_i ++ [ra]).length ≤ i + 1 + m := by simp [hlen_i]
-              rw [List.getElem_append_right hge]
-              simp only [List.length_append, List.length_singleton, hlen_i]
-              congr 1
-              omega
-            have h2 : dt[i + 1 + m]'hidx_in_dt = (dt_i ++ [ra] ++ middle ++ tail_j)[i + 1 + m]'(by rw [← hdt_full]; exact hidx_in_dt) := by
-              congr 1
-            rw [h1]
-            conv_rhs => rw [h2]
-            simp only [List.getElem_append_left hidx_in_middle]
-          rw [hmiddle_eq_dt]
-          exact hno_fresh_after_i (i + 1 + m) hidx_in_dt hidx_ge_i
-        have hcount_sj_zero := Fr_count_stays_zero hsteps_middle hcount_si' hno_fresh_middle
+          have hFresh_at_m : detailedAtIdx dt (ActionFact.Fresh f) (i + 1 + m) := by
+            unfold detailedAtIdx
+            constructor
+            · exact hdt
+            · refine ⟨hidx_in_dt, ?_⟩
+              -- Show: dt[i + 1 + m] = middle[m]
+              -- dt = dt1 ++ [ra] ++ tail1 and dt_j = dt1 ++ [ra] ++ middle
+              -- i + 1 + m - (i + 1) = m, and we're indexing into the middle part
+              have hidx_in_dtj : i + 1 + m < (dt1 ++ [RuleApplication.mk P L Q r] ++ middle).length := by
+                simp; rw [hlen_middle] at hm; omega
+              have hidx_in_middle : m < middle.length := hm
+              -- Establish: tail1 = middle ++ tail_j
+              have htail1_eq : tail1 = middle ++ tail_j := by
+                have hdt_eq : dt1 ++ [RuleApplication.mk P L Q r] ++ tail1 = (dt1 ++ [RuleApplication.mk P L Q r] ++ middle) ++ tail_j := by
+                  rw [hdt_j_eq] at hdt_eq_j
+                  exact hdt_eq1.trans hdt_eq_j.symm
+                simp only [List.append_assoc] at hdt_eq
+                exact List.append_cancel_left (List.append_cancel_left hdt_eq)
+              -- Index into tail1: dt[i + 1 + m] = tail1[m]
+              have hidx_in_tail1 : m < tail1.length := by
+                rw [htail1_eq]; simp only [List.length_append]; omega
+              have hdt_idx_tail1 : dt[i + 1 + m]'hidx_in_dt = tail1[m]'hidx_in_tail1 := by
+                have hdt_eq' : dt = dt1 ++ [RuleApplication.mk P L Q r] ++ tail1 := by
+                  rw [List.append_assoc]; exact hdt_eq1''.symm
+                subst hdt_eq'
+                rw [List.getElem_append_right (by simp [hlen_i] : (dt1 ++ [RuleApplication.mk P L Q r]).length ≤ i + 1 + m)]
+                congr 1
+                simp [hlen_i]
+              -- Index into middle: tail1[m] = middle[m]
+              have htail1_idx_middle : tail1[m]'hidx_in_tail1 = middle[m]'hidx_in_middle := by
+                subst htail1_eq
+                rw [List.getElem_append_left hidx_in_middle]
+              rw [hdt_idx_tail1, htail1_idx_middle]
+              exact hFresh_m
+          -- i + 1 + m ≠ k (since k < i and m ≥ 0)
+          have hne : i + 1 + m ≠ k := by omega
+          exact hvalid f f (i + 1 + m) k hFresh_at_m hFresh_at_k_dt hne rfl
+        -- Use Fr_count_stays_zero
+        rw [hs_after_eq] at hsteps_middle
+        have hcount_s_j_zero : s_j.linear.count (TamarinFact.Fr f) = 0 :=
+          Fr_count_stays_zero hsteps_middle hcount_post_zero hno_fresh_middle
+        -- But hFr_in_sj says Fr f ∈ s_j
+        -- Since Fr is not persistent, hFr_in_sj means Fr f ∈ s_j.linear
+        simp only [Membership.mem, Fr_isPersistent, ite_false] at hFr_in_sj
+        have hcount_pos : s_j.linear.count (TamarinFact.Fr f) ≥ 1 := Multiset.count_pos.mpr hFr_in_sj
         omega
-    · exact hvalid _ _ _ _ hFresh_k_dt hFresh_k'_dt hkk' rfl
 
 -- Fr f is not in the state before Fresh f happens
 lemma Fr_not_yet_created
@@ -1378,34 +1622,61 @@ lemma Fr_linear_consumed {r : Rule Proto P L Q}
     (hraa : ruleAppliedAt dt r i)
     (hf : TamarinFact.Fr f ∈ P) :
     ∀ P' L' Q' j, ∀ r' : Rule Proto P' L' Q', i ≠ j → ruleAppliedAt dt r' j → TamarinFact.Fr f ∉ P' := by
-  intro P' L' Q' j r' hne hr'
-  by_contra hFr'
-  rcases Nat.lt_trichotomy i j with hij | heq | hji
-  · have hconsumed := Fr_consumed hdt hvalid hraa hf j hij
-    unfold ruleAppliedAt at hr'
-    obtain ⟨dt_j, tail_j, s_j, s_j', hdt_eq, hsteps_j, hstep_j⟩ := hr'
-    cases hstep_j with
-    | mk _ frame =>
-      have hFr_in_sj : TamarinFact.Fr f ∈ frame + P' := Multiset.mem_add.mpr (Or.inr hFr')
-      have hdt_eq' : dt_j ++ ({ P := P', L := L', Q := Q', rule := r' } :: tail_j) = dt := by
-        rw [← List.singleton_append, ← List.append_assoc]; exact hdt_eq
-      have hoccurs : factOccursAt dt (TamarinFact.Fr f) j := by
-        unfold factOccursAt
-        exact ⟨dt_j, { P := P', L := L', Q := Q', rule := r' } :: tail_j, frame + P', hdt_eq', hsteps_j, hFr_in_sj⟩
-      exact hconsumed hoccurs
-  · exact hne heq
-  · have hconsumed := Fr_consumed hdt hvalid hr' hFr' i hji
+  intro P' L' Q' j r' hne hr'aa hf'
+  -- Case split on whether j > i or j < i
+  rcases Nat.lt_trichotomy i j with hij | hij | hij
+  case inl =>
+    -- Case j > i: By Fr_consumed, Fr f doesn't occur at index j
+    have hno_Fr_at_j := Fr_consumed hdt hvalid hraa hf j hij
+    -- But for rule r' at j with Fr f ∈ P', the pre-state at j must contain Fr f
+    -- This contradicts hno_Fr_at_j
+    apply hno_Fr_at_j
+    -- Need to show: factOccursAt dt (TamarinFact.Fr f) j
+    unfold factOccursAt
+    unfold ruleAppliedAt at hr'aa
+    obtain ⟨dt', tail', s', s'', hdt'_eq, hsteps', hstep'⟩ := hr'aa
+    -- The pre-state s' must contain Fr f since Fr f ∈ P'
+    have hdt'_eq' : dt' ++ ([RuleApplication.mk P' L' Q' r'] ++ tail') = dt := by
+      simp only [← List.append_assoc]; exact hdt'_eq
+    refine ⟨dt', _, s', hdt'_eq', hsteps', ?_⟩
+    -- Fr f ∈ P' and Step s' r' s'' means Fr f ∈ s' (in linear or persistent part)
+    cases hstep' with
+    | mk _ frame' hPersPrem' =>
+      -- s' = ⟨frame'.linear + P'.filterLinear, frame'.persistent⟩
+      -- Fr f ∈ P' means Fr f ∈ P'.filterLinear (since Fr is linear)
+      have hFr_linear' : TamarinFact.Fr f ∈ P'.filterLinear := by
+        simp only [Multiset.filterLinear, Multiset.mem_filter]
+        exact ⟨hf', Fr_isPersistent f⟩
+      simp only [Membership.mem, Fr_isPersistent, ite_false]
+      show TamarinFact.Fr f ∈ frame'.linear + P'.filterLinear
+      rw [Multiset.mem_add]
+      right
+      exact hFr_linear'
+  case inr.inl =>
+    -- Case i = j: contradicts hne
+    exact absurd hij hne
+  case inr.inr =>
+    -- Case j < i: Apply Fr_consumed to rule r' at j
+    -- Then Fr f doesn't occur at index i > j
+    have hno_Fr_at_i := Fr_consumed hdt hvalid hr'aa hf' i hij
+    -- But for rule r at i with Fr f ∈ P, the pre-state at i must contain Fr f
+    apply hno_Fr_at_i
+    unfold factOccursAt
     unfold ruleAppliedAt at hraa
-    obtain ⟨dt_i, tail_i, s_i, s_i', hdt_eq, hsteps_i, hstep_i⟩ := hraa
-    cases hstep_i with
-    | mk _ frame =>
-      have hFr_in_si : TamarinFact.Fr f ∈ frame + P := Multiset.mem_add.mpr (Or.inr hf)
-      have hdt_eq' : dt_i ++ ({ P := P, L := L, Q := Q, rule := r } :: tail_i) = dt := by
-        rw [← List.singleton_append, ← List.append_assoc]; exact hdt_eq
-      have hoccurs : factOccursAt dt (TamarinFact.Fr f) i := by
-        unfold factOccursAt
-        exact ⟨dt_i, { P := P, L := L, Q := Q, rule := r } :: tail_i, frame + P, hdt_eq', hsteps_i, hFr_in_si⟩
-      exact hconsumed hoccurs
+    obtain ⟨dt', tail', s', s'', hdt'_eq, hsteps', hstep'⟩ := hraa
+    have hdt'_eq' : dt' ++ ([RuleApplication.mk P L Q r] ++ tail') = dt := by
+      simp only [← List.append_assoc]; exact hdt'_eq
+    refine ⟨dt', _, s', hdt'_eq', hsteps', ?_⟩
+    cases hstep' with
+    | mk _ frame' hPersPrem' =>
+      have hFr_linear' : TamarinFact.Fr f ∈ P.filterLinear := by
+        simp only [Multiset.filterLinear, Multiset.mem_filter]
+        exact ⟨hf, Fr_isPersistent f⟩
+      simp only [Membership.mem, Fr_isPersistent, ite_false]
+      show TamarinFact.Fr f ∈ frame'.linear + P.filterLinear
+      rw [Multiset.mem_add]
+      right
+      exact hFr_linear'
 
 lemma Fr_linear_detailed (hdt : DetailedTraces (Proto := Proto) dt)
     (hvalid : DetailedValid dt)

@@ -12,17 +12,17 @@ inductive MinimalProtocolRule : Premise → ActionLabel → Conclusion → Prop 
   | revealPsk :
       MinimalProtocolRule { TamarinFact.Psk A B psk } { ActionFact.Reveal A, ActionFact.Reveal B } { TamarinFact.Out psk }
 
-  -- Setup rules (duplicate Psk to model persistence)
+  -- Setup rules
   | initA (hid : IsFresh sid) (hI : IsConst I) (hR : IsConst R) :
       MinimalProtocolRule
         { TamarinFact.Fr sid, TamarinFact.Psk I R psk }
         ∅
-        { TamarinFact.Setup_I I sid R psk, TamarinFact.Psk I R psk }
+        { TamarinFact.Setup_I I sid R psk }
   | initB (hid : IsFresh sid) (hI : IsConst I) (hR : IsConst R) :
       MinimalProtocolRule
         { TamarinFact.Fr sid, TamarinFact.Psk I R psk }
         ∅
-        { TamarinFact.Setup_R R sid I psk, TamarinFact.Psk I R psk }
+        { TamarinFact.Setup_R R sid I psk }
 
   -- Protocol step 1: Initiator sends
   | i1Send (hn : IsFresh n) :
@@ -98,12 +98,10 @@ abbrev MinimalRuleApplication := RuleApplication MinimalProtocol
 -- Protocol-Specific Fact Production Lemmas
 -- ============================================================================
 
--- Psk is only originally created by registerPsk (with Register action and Fr premise)
--- or passed through by initA/initB (where Psk is also in the premise)
-lemma Psk_only_from_registerPsk_or_passthrough {r : MinimalRule P L Q} :
+-- Psk is only created by registerPsk (with Register action and Fr premise)
+lemma Psk_only_from_registerPsk {r : MinimalRule P L Q} :
     TamarinFact.Psk A B psk ∈ Q →
-    (ActionFact.Register A B psk ∈ L ∧ TamarinFact.Fr psk ∈ P) ∨
-    (TamarinFact.Psk A B psk ∈ P) := by
+    ActionFact.Register A B psk ∈ L ∧ TamarinFact.Fr psk ∈ P := by
   intro hPsk
   cases r with
   | builtIn bir => cases bir <;> simp at hPsk
@@ -177,24 +175,8 @@ lemma Psk_traceback
         subst hA_eq hB_eq hpsk_eq
         exact ⟨idx, hidx, hfr', hA', hB', hraa⟩
       | MinimalProtocolRule.revealPsk => simp at hq
-      | MinimalProtocolRule.initA hid hI hR =>
-        simp at hq
-        obtain ⟨hA_eq, hB_eq, hpsk_eq⟩ := hq
-        subst hA_eq hB_eq hpsk_eq
-        have hraa' := ruleAppliedAt_factOccursAt (Rule.protocol (MinimalProtocolRule.initA hid hI hR))
-          (by simp : TamarinFact.Psk A B psk ∈ _) hraa
-        have hih := ih idx hidx hraa'
-        obtain ⟨j, hj_lt, hfr, hA', hB', hraa''⟩ := hih
-        exact ⟨j, Nat.lt_trans hj_lt hidx, hfr, hA', hB', hraa''⟩
-      | MinimalProtocolRule.initB hid hI hR =>
-        simp at hq
-        obtain ⟨hA_eq, hB_eq, hpsk_eq⟩ := hq
-        subst hA_eq hB_eq hpsk_eq
-        have hraa' := ruleAppliedAt_factOccursAt (Rule.protocol (MinimalProtocolRule.initB hid hI hR))
-          (by simp : TamarinFact.Psk A B psk ∈ _) hraa
-        have hih := ih idx hidx hraa'
-        obtain ⟨j, hj_lt, hfr, hA', hB', hraa''⟩ := hih
-        exact ⟨j, Nat.lt_trans hj_lt hidx, hfr, hA', hB', hraa''⟩
+      | MinimalProtocolRule.initA hid hI hR => simp at hq
+      | MinimalProtocolRule.initB hid hI hR => simp at hq
       | MinimalProtocolRule.i1Send _ => simp at hq
       | MinimalProtocolRule.r1Receive => simp at hq
       | MinimalProtocolRule.b2Send => simp at hq
