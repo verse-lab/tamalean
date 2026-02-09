@@ -1080,26 +1080,24 @@ def minimalPSKRules : List ProtocolRuleSpec := [
     conclusion := [.Out (.var 2)]
   },
 
-  -- initA: Fr(sid) + Psk(I,R,psk) --> Setup_I(I,sid,R,psk) + Psk(I,R,psk)
+  -- initA: Fr(sid) + !Psk(I,R,psk) --> Setup_I(I,sid,R,psk)
   -- Variables: 0=I, 1=sid, 2=R, 3=psk
   { name := "initA"
     numVars := 4
     premise := [.Fr (.var 1), pskFact (.var 0) (.var 2) (.var 3)]
     actions := []
-    conclusion := [setupIFact (.var 0) (.var 1) (.var 2) (.var 3),
-                   pskFact (.var 0) (.var 2) (.var 3)]
+    conclusion := [setupIFact (.var 0) (.var 1) (.var 2) (.var 3)]
     freshVars := [1]
     constVars := [0, 2]
   },
 
-  -- initB: Fr(sid) + Psk(I,R,psk) --> Setup_R(R,sid,I,psk) + Psk(I,R,psk)
+  -- initB: Fr(sid) + !Psk(I,R,psk) --> Setup_R(R,sid,I,psk)
   -- Variables: 0=I, 1=sid, 2=R, 3=psk
   { name := "initB"
     numVars := 4
     premise := [.Fr (.var 1), pskFact (.var 0) (.var 2) (.var 3)]
     actions := []
-    conclusion := [setupRFact (.var 2) (.var 1) (.var 0) (.var 3),
-                   pskFact (.var 0) (.var 2) (.var 3)]
+    conclusion := [setupRFact (.var 2) (.var 1) (.var 0) (.var 3)]
     freshVars := [1]
     constVars := [0, 2]
   },

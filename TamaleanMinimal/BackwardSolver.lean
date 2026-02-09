@@ -463,7 +463,7 @@ def pskFactSources (sA sB sPsk : SymTerm) (cs : ConstraintSystem) : List SourceR
 
 /-- Sources for factSource(Setup_I(I, sid, R, psk)) -/
 def setupIFactSources (sI sSid sR sPsk : SymTerm) (cs : ConstraintSystem) : List SourceResult :=
-  -- initA: Fr(sid) + Psk(I,R,psk) → Setup_I(I,sid,R,psk) + Psk(I,R,psk)
+  -- initA: Fr(sid) + !Psk(I,R,psk) → Setup_I(I,sid,R,psk)
   let (vars, cs1) := cs.freshMetas 4
   match vars with
   | [vI, vSid, vR, vPsk] =>
@@ -488,7 +488,7 @@ def setupIFactSources (sI sSid sR sPsk : SymTerm) (cs : ConstraintSystem) : List
 
 /-- Sources for factSource(Setup_R(R, sid, I, psk)) -/
 def setupRFactSources (sR sSid sI sPsk : SymTerm) (cs : ConstraintSystem) : List SourceResult :=
-  -- initB: Fr(sid) + Psk(I,R,psk) → Setup_R(R,sid,I,psk) + Psk(I,R,psk)
+  -- initB: Fr(sid) + !Psk(I,R,psk) → Setup_R(R,sid,I,psk)
   let (vars, cs1) := cs.freshMetas 4
   match vars with
   | [vI, vSid, vR, vPsk] =>
