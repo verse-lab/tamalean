@@ -1,12 +1,47 @@
 import TamaleanMinimal.BuiltIn
 
 -- ============================================================================
+-- Type-Safe Identifiers
+-- ============================================================================
+
+/-- A metavariable identifier (distinct from GoalId, FreshId, etc.)
+    Using a wrapper type prevents accidental mixing with other Nat-based IDs. -/
+structure MetaVarId where
+  id : Nat
+  deriving DecidableEq, Repr, Hashable, BEq, Ord
+
+namespace MetaVarId
+def zero : MetaVarId := ⟨0⟩
+def succ (m : MetaVarId) : MetaVarId := ⟨m.id + 1⟩
+instance : ToString MetaVarId where toString m := s!"?{m.id}"
+instance : Nonempty MetaVarId := ⟨zero⟩
+instance : Inhabited MetaVarId := ⟨zero⟩
+instance : OfNat MetaVarId n := ⟨⟨n⟩⟩
+instance : HAdd MetaVarId Nat MetaVarId := ⟨fun m n => ⟨m.id + n⟩⟩
+instance : HSub MetaVarId Nat MetaVarId := ⟨fun m n => ⟨m.id - n⟩⟩
+instance : HAdd MetaVarId MetaVarId MetaVarId := ⟨fun m n => ⟨m.id + n.id⟩⟩
+instance : LT MetaVarId := ⟨fun m n => m.id < n.id⟩
+instance : LE MetaVarId := ⟨fun m n => m.id ≤ n.id⟩
+instance : DecidableRel (α := MetaVarId) (· < ·) := fun m n => inferInstanceAs (Decidable (m.id < n.id))
+instance : DecidableRel (α := MetaVarId) (· ≤ ·) := fun m n => inferInstanceAs (Decidable (m.id ≤ n.id))
+end MetaVarId
+
+/-- Fresh value identifier (for ~n in terms) -/
+structure FreshId where
+  id : Nat
+  deriving DecidableEq, Repr, Hashable, BEq, Ord
+
+namespace FreshId
+instance : ToString FreshId where toString f := s!"~{f.id}"
+end FreshId
+
+-- ============================================================================
 -- Symbolic Terms
 -- ============================================================================
 
 inductive SymTerm where
-  | metaVar : Nat → SymTerm
-  | fresh : Nat → SymTerm
+  | metaVar : MetaVarId → SymTerm
+  | fresh : FreshId → SymTerm
   | const : String → SymTerm
   | hash : SymTerm → SymTerm
   | senc : SymTerm → SymTerm → SymTerm
@@ -18,7 +53,7 @@ inductive SymTerm where
 -- ============================================================================
 
 def Term.toSym : Term → SymTerm
-  | .Fresh n => .fresh n
+  | .Fresh n => .fresh ⟨n⟩
   | .Const s => .const s
   | .Hash t => .hash t.toSym
   | .SEnc m k => .senc m.toSym k.toSym
@@ -26,7 +61,7 @@ def Term.toSym : Term → SymTerm
 
 def SymTerm.toConcrete : SymTerm → Option Term
   | .metaVar _ => none
-  | .fresh n => some (.Fresh n)
+  | .fresh f => some (.Fresh f.id)
   | .const s => some (.Const s)
   | .hash t => t.toConcrete.map .Hash
   | .senc m k => do let m' ← m.toConcrete; let k' ← k.toConcrete; return .SEnc m' k'
@@ -37,8 +72,8 @@ def SymTerm.toConcrete : SymTerm → Option Term
 -- ============================================================================
 
 def SymTerm.toString : SymTerm → String
-  | .metaVar n => s!"?{n}"
-  | .fresh n => s!"~{n}"
+  | .metaVar m => s!"?{m.id}"
+  | .fresh f => s!"~{f.id}"
   | .const s => s!"${s}"
   | .hash t => s!"h({t.toString})"
   | .senc m k => s!"senc({m.toString}, {k.toString})"
@@ -50,14 +85,18 @@ instance : ToString SymTerm := ⟨SymTerm.toString⟩
 -- Substitution
 -- ============================================================================
 
-abbrev Substitution := List (Nat × SymTerm)
+abbrev Substitution := List (MetaVarId × SymTerm)
+
+/-- Lookup a metavar in a substitution -/
+def Substitution.lookup (σ : Substitution) (m : MetaVarId) : Option SymTerm :=
+  σ.find? (·.1 == m) |>.map (·.2)
 
 /-- Apply a substitution to a SymTerm (single-level, no chain following) -/
 def SymTerm.applySubst (σ : Substitution) : SymTerm → SymTerm
-  | .metaVar n => match σ.lookup n with
+  | .metaVar m => match σ.lookup m with
     | some t => t
-    | none => .metaVar n
-  | .fresh n => .fresh n
+    | none => .metaVar m
+  | .fresh f => .fresh f
   | .const s => .const s
   | .hash t => .hash (t.applySubst σ)
   | .senc m k => .senc (m.applySubst σ) (k.applySubst σ)
@@ -67,7 +106,7 @@ def SymTerm.applySubst (σ : Substitution) : SymTerm → SymTerm
 -- Occurs Check
 -- ============================================================================
 
-def SymTerm.occursIn (n : Nat) : SymTerm → Bool
+def SymTerm.occursIn (n : MetaVarId) : SymTerm → Bool
   | .metaVar m => n == m
   | .fresh _ => false
   | .const _ => false
@@ -76,8 +115,8 @@ def SymTerm.occursIn (n : Nat) : SymTerm → Bool
   | .pair x y => x.occursIn n || y.occursIn n
 
 /-- Collect all metavar IDs in a SymTerm -/
-def SymTerm.metaVars : SymTerm → List Nat
-  | .metaVar n => [n]
+def SymTerm.metaVars : SymTerm → List MetaVarId
+  | .metaVar m => [m]
   | .fresh _ => []
   | .const _ => []
   | .hash t => t.metaVars
@@ -145,9 +184,9 @@ def SymTerm.matchesPattern : SymTerm → SymTerm → Bool
 -- ============================================================================
 
 inductive TermConstraint where
-  | isFresh : Nat → TermConstraint
-  | isConst : Nat → TermConstraint
-  | isProtocolNonce : Nat → TermConstraint  -- attacker cannot generate this
+  | isFresh : MetaVarId → TermConstraint
+  | isConst : MetaVarId → TermConstraint
+  | isProtocolNonce : MetaVarId → TermConstraint  -- attacker cannot generate this
   deriving DecidableEq, Repr, BEq
 
 -- ============================================================================
@@ -209,7 +248,7 @@ instance : ToString ForbiddenClause := ⟨ForbiddenClause.toString⟩
 structure ConstraintSystem where
   subst : Substitution := []
   constraints : List TermConstraint := []
-  nextMetaVar : Nat := 0
+  nextMetaVar : MetaVarId := MetaVarId.zero
   claimedFr : List SymTerm := []
   /-- Actions on the trace -/
   traceActions : List SymActionFact := []
@@ -218,7 +257,7 @@ structure ConstraintSystem where
   deriving Nonempty
 
 def ConstraintSystem.freshMeta (cs : ConstraintSystem) : SymTerm × ConstraintSystem :=
-  (.metaVar cs.nextMetaVar, { cs with nextMetaVar := cs.nextMetaVar + 1 })
+  (.metaVar cs.nextMetaVar, { cs with nextMetaVar := cs.nextMetaVar.succ })
 
 def ConstraintSystem.freshMetas (cs : ConstraintSystem) : (n : Nat) → List SymTerm × ConstraintSystem
   | 0 => ([], cs)
@@ -338,7 +377,7 @@ def SymActionFact.equalsResolved (a1 a2 : SymActionFact) (σ : Substitution) : B
   | _, _ => false
 
 /-- Collect all metavar IDs from an action fact -/
-def SymActionFact.metaVars : SymActionFact → List Nat
+def SymActionFact.metaVars : SymActionFact → List MetaVarId
   | .Fresh t => t.metaVars
   | .K t => t.metaVars
   | .KU t => t.metaVars
@@ -361,7 +400,7 @@ def ForbiddenClause.isSatisfied (fc : ForbiddenClause) (cs : ConstraintSystem) :
   -- clauseSubst maps clause variables (like ?1000) to terms from trace actions
   go clauseVars fc.actions []
 where
-  go (clauseVars : List Nat) : List SymActionFact → Substitution → Bool
+  go (clauseVars : List MetaVarId) : List SymActionFact → Substitution → Bool
     | [], _ => true  -- All patterns matched with consistent binding
     | pattern :: rest, clauseSubst =>
       -- Apply clause substitution to pattern
@@ -377,7 +416,7 @@ where
   /-- Try to match a pattern against a trace action, binding clause variables.
       Returns extended substitution on success. Unlike unification, this only
       binds pattern metavars that are clause variables (one-directional matching). -/
-  tryMatch (clauseVars : List Nat) (pattern traceAction : SymActionFact)
+  tryMatch (clauseVars : List MetaVarId) (pattern traceAction : SymActionFact)
       (σ : Substitution) : Option Substitution :=
     match pattern, traceAction with
     | .Fresh p, .Fresh t => tryMatchTerm clauseVars p t σ
@@ -390,15 +429,15 @@ where
     | _, _ => none
 
   /-- Match a pattern term against a trace term, binding only clause metavars -/
-  tryMatchTerm (clauseVars : List Nat) (pattern traceTerm : SymTerm)
+  tryMatchTerm (clauseVars : List MetaVarId) (pattern traceTerm : SymTerm)
       (σ : Substitution) : Option Substitution :=
     -- First resolve pattern through existing clause substitution
     let pattern' := pattern.fullyResolve σ
     match pattern' with
-    | .metaVar n =>
-      if clauseVars.contains n then
+    | .metaVar m =>
+      if clauseVars.contains m then
         -- This is an unbound clause variable - bind it to the trace term
-        some ((n, traceTerm) :: σ)
+        some ((m, traceTerm) :: σ)
       else
         -- This is a constraint system variable - check equality
         if pattern' == traceTerm then some σ else none

@@ -25,9 +25,17 @@ namespace BackwardSearch
 -- Core Type Aliases
 -- ============================================================================
 
-abbrev MetaVarId := Nat
-abbrev GoalId := Nat
-abbrev FreshId := Nat
+-- MetaVarId and FreshId are imported from BackwardSolverGeneric
+
+/-- Goal identifier (distinct from MetaVarId) -/
+structure GoalId where
+  id : Nat
+  deriving DecidableEq, Repr, Hashable, BEq
+
+namespace GoalId
+instance : Inhabited GoalId := ⟨⟨0⟩⟩
+instance : ToString GoalId := ⟨fun g => s!"{g.id}"⟩
+end GoalId
 
 -- ============================================================================
 -- Idempotent Substitution
@@ -167,19 +175,19 @@ structure RuleApplication where
 
 /-- Global context shared across all branches -/
 structure GlobalCtx where
-  nextMeta : Nat      -- Fresh metavar counter
-  nextGoalId : Nat    -- Fresh goal ID counter
+  nextMeta : MetaVarId      -- Fresh metavar counter
+  nextGoalId : GoalId       -- Fresh goal ID counter
   deriving Repr, Inhabited
 
 namespace GlobalCtx
 
-def init : GlobalCtx := { nextMeta := 0, nextGoalId := 0 }
+def init : GlobalCtx := { nextMeta := MetaVarId.zero, nextGoalId := ⟨0⟩ }
 
 def freshMeta (ctx : GlobalCtx) : (MetaVarId × GlobalCtx) :=
-  (ctx.nextMeta, { ctx with nextMeta := ctx.nextMeta + 1 })
+  (ctx.nextMeta, { ctx with nextMeta := ctx.nextMeta.succ })
 
 def freshGoalId (ctx : GlobalCtx) : (GoalId × GlobalCtx) :=
-  (ctx.nextGoalId, { ctx with nextGoalId := ctx.nextGoalId + 1 })
+  (ctx.nextGoalId, { ctx with nextGoalId := ⟨ctx.nextGoalId.id + 1⟩ })
 
 /-- Allocate goal IDs for a list of goal contents -/
 def allocateGoals (ctx : GlobalCtx) (contents : List GoalContent) : (List Goal × GlobalCtx) :=
@@ -292,12 +300,12 @@ def unifyAction (a1 a2 : SymActionFact) (σ : Subst) : Option Subst :=
 -- ============================================================================
 
 /-- Generate fresh metavariables for a term pattern -/
-def freshenTerm (t : SymTerm) (ctx : GlobalCtx) (varMap : List (Nat × Nat))
-    : (SymTerm × GlobalCtx × List (Nat × Nat)) :=
+def freshenTerm (t : SymTerm) (ctx : GlobalCtx) (varMap : List (MetaVarId × MetaVarId))
+    : (SymTerm × GlobalCtx × List (MetaVarId × MetaVarId)) :=
   match t with
   | .metaVar n =>
-    match varMap.lookup n with
-    | some m => (.metaVar m, ctx, varMap)
+    match varMap.find? (·.1 == n) with
+    | some (_, m) => (.metaVar m, ctx, varMap)
     | none =>
       let (m, ctx') := ctx.freshMeta
       (.metaVar m, ctx', (n, m) :: varMap)
@@ -490,8 +498,8 @@ def applyRule (ctx : GlobalCtx) (state : ProofState) (app : RuleApplication)
 partial def prettyTerm (t : SymTerm) (σ : Subst) : String :=
   let t' := σ.apply t
   match t' with
-  | .metaVar n => s!"?{n}"
-  | .fresh n => s!"${n}"
+  | .metaVar n => s!"?{n.id}"
+  | .fresh n => s!"${n.id}"
   | .const s => s
   | .hash inner => s!"h({prettyTerm inner σ})"
   | .senc m k => s!"senc({prettyTerm m σ}, {prettyTerm k σ})"

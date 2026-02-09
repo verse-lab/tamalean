@@ -52,19 +52,19 @@ def sourceResultToRuleApp (sr : SourceResult) (σ : Subst) : RuleApplication := 
 /-- Get sources for a goal using the existing PSK protocol configuration.
     IMPORTANT: nextMeta must be >= any metavar ID used in the goal to avoid collisions.
     Returns the list of rule applications and the maximum nextMetaVar used. -/
-def getProtocolSourcesWithMeta (goal : GoalContent) (σ : Subst) (nextMeta : Nat := 1000) : List RuleApplication × Nat :=
+def getProtocolSourcesWithMeta (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩) : List RuleApplication × MetaVarId :=
   let cs : ConstraintSystem := { subst := σ.bindings, nextMetaVar := nextMeta }
   let backwardGoal := match goal with
     | .fact f => BackwardGoal.factSource f
     | .action a => BackwardGoal.actionSource a
   let sources := enumerateSources minimalPSKConfig backwardGoal cs
   let apps := sources.map (sourceResultToRuleApp · σ)
-  let maxNextMeta := sources.foldl (fun acc sr => max acc sr.cs.nextMetaVar) nextMeta
+  let maxNextMeta := sources.foldl (fun acc sr => if sr.cs.nextMetaVar.id > acc.id then sr.cs.nextMetaVar else acc) nextMeta
   (apps, maxNextMeta)
 
 /-- Get sources for a goal using the existing PSK protocol configuration.
     IMPORTANT: nextMeta must be >= any metavar ID used in the goal to avoid collisions. -/
-def getProtocolSources (goal : GoalContent) (σ : Subst) (nextMeta : Nat := 1000) : List RuleApplication :=
+def getProtocolSources (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩) : List RuleApplication :=
   (getProtocolSourcesWithMeta goal σ nextMeta).1
 
 -- ============================================================================
@@ -76,9 +76,9 @@ def getProtocolSources (goal : GoalContent) (σ : Subst) (nextMeta : Nat := 1000
     2. K(?2) - attacker knowledge of the secret
     This matches the old setupNonceSecrecyAuto. -/
 def mkNonceSecrecyGoals : List GoalContent :=
-  let mA := SymTerm.metaVar 0
-  let mB := SymTerm.metaVar 1
-  let mS := SymTerm.metaVar 2
+  let mA := SymTerm.metaVar ⟨0⟩
+  let mB := SymTerm.metaVar ⟨1⟩
+  let mS := SymTerm.metaVar ⟨2⟩
   [ .action (.Ext "Secret" [mA, mB, mS])
   , .action (.K mS) ]
 
@@ -86,7 +86,7 @@ def mkNonceSecrecyGoals : List GoalContent :=
 def initNonceSecrecy : ExploreState :=
   let es := ExploreState.init mkNonceSecrecyGoals
   -- The initial goals use metavars 0, 1, 2, so start allocating from 3
-  { es with ctx := { es.ctx with nextMeta := 3 } }
+  { es with ctx := { es.ctx with nextMeta := ⟨3⟩ } }
 
 -- ============================================================================
 -- JSON-like Output
@@ -165,7 +165,7 @@ end PathCache
 structure AppliedRule where
   id : Nat
   ruleName : String
-  resolvedGoalId : Nat          -- The goal ID this rule resolved
+  resolvedGoalId : GoalId       -- The goal ID this rule resolved
   resolvedGoal : String         -- The goal this rule resolved (for display)
   createdByRuleId : Option Nat  -- Which rule created the goal we resolved (none = initial)
   premiseIndex : Option Nat     -- Which premise of that rule we satisfied
@@ -422,7 +422,7 @@ def mkAppliedRule (id : Nat) (ruleName : String) (goal : Goal) (app : RuleApplic
 
 /-- Track which rule created each goal -/
 structure GoalProvenance where
-  goalId : Nat
+  goalId : GoalId
   createdByRuleId : Option Nat  -- None for initial goals
   premiseIndex : Option Nat     -- Which premise of the rule
   deriving Repr, BEq

@@ -270,10 +270,10 @@ structure ProtocolBackwardConfig where
 -- Built-in Attacker Sources (Protocol-Independent)
 -- ============================================================================
 
-/-- Extract the metavar id from a SymTerm -/
-def getMetaVarId : SymTerm → Nat
-  | .metaVar n => n
-  | _ => 0
+/-- Extract the metavar ID from a SymTerm, if it is a metavar -/
+def getMetaVarId : SymTerm → Option MetaVarId
+  | .metaVar m => some m
+  | _ => none
 
 /-- Built-in sources for KU(t) fact -/
 def builtInKUFactSources (t : SymTerm) (cs : ConstraintSystem) : List SourceResult :=
@@ -282,7 +282,7 @@ def builtInKUFactSources (t : SymTerm) (cs : ConstraintSystem) : List SourceResu
     let (mv, cs') := cs.freshMeta
     match cs'.unify t mv with
     | some cs'' =>
-      let cs''' := cs''.addConstraint (.isConst (getMetaVarId mv))
+      let cs''' := cs''.addConstraint (.isConst ((getMetaVarId mv).get!))
       if cs'''.constraintsOk then
         [⟨"pub", [.KU t], [], cs'''⟩]
       else []
@@ -295,7 +295,7 @@ def builtInKUFactSources (t : SymTerm) (cs : ConstraintSystem) : List SourceResu
       let (mv, cs'') := cs'.freshMeta
       match cs''.unify t mv with
       | some cs''' =>
-        let cs'''' := cs'''.addConstraint (.isFresh (getMetaVarId mv))
+        let cs'''' := cs'''.addConstraint (.isFresh ((getMetaVarId mv).get!))
         if cs''''.constraintsOk then
           [⟨"gen_fresh", [.KU t], [], cs''''⟩]
         else []
@@ -337,7 +337,7 @@ def builtInFrFactSources (t : SymTerm) (cs : ConstraintSystem) : List SourceResu
     let (mv, cs'') := cs'.freshMeta
     match cs''.unify t mv with
     | some cs''' =>
-      let cs'''' := cs'''.addConstraint (.isFresh (getMetaVarId mv))
+      let cs'''' := cs'''.addConstraint (.isFresh ((getMetaVarId mv).get!))
       if cs''''.constraintsOk then
         [⟨"fr", [.Fresh t], [], cs''''⟩]
       else []
@@ -352,7 +352,7 @@ def builtInKUActionSources (t : SymTerm) (cs : ConstraintSystem) : List SourceRe
   let (mv, cs1) := cs.freshMeta
   let pubSource := match cs1.unify t mv with
     | some cs' =>
-      let cs'' := cs'.addConstraint (.isConst (getMetaVarId mv))
+      let cs'' := cs'.addConstraint (.isConst ((getMetaVarId mv).get!))
       if cs''.constraintsOk then
         [⟨"pub", [.KU t], [], cs''⟩]
       else []
@@ -365,7 +365,7 @@ def builtInKUActionSources (t : SymTerm) (cs : ConstraintSystem) : List SourceRe
       let (mv, cs'') := cs'.freshMeta
       match cs''.unify t mv with
       | some cs''' =>
-        let cs'''' := cs'''.addConstraint (.isFresh (getMetaVarId mv))
+        let cs'''' := cs'''.addConstraint (.isFresh ((getMetaVarId mv).get!))
         if cs''''.constraintsOk then
           [⟨"gen_fresh", [.KU t], [], cs''''⟩]
         else []

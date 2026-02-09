@@ -50,7 +50,7 @@ inductive TermPattern where
   deriving DecidableEq, Repr, BEq
 
 /-- Convert a TermPattern to a SymTerm, mapping variable references to metavars -/
-def TermPattern.toSymTerm (p : TermPattern) (baseVar : Nat) : SymTerm :=
+def TermPattern.toSymTerm (p : TermPattern) (baseVar : MetaVarId) : SymTerm :=
   match p with
   | .var n => .metaVar (baseVar + n)
   | .const s => .const s
@@ -82,7 +82,7 @@ inductive FactPattern where
   | Ext : String → List TermPattern → FactPattern
   deriving DecidableEq, Repr, BEq
 
-def FactPattern.toSymFact (f : FactPattern) (baseVar : Nat) : SymTamarinFact :=
+def FactPattern.toSymFact (f : FactPattern) (baseVar : MetaVarId) : SymTamarinFact :=
   match f with
   | .In t => .In (t.toSymTerm baseVar)
   | .Out t => .Out (t.toSymTerm baseVar)
@@ -114,7 +114,7 @@ inductive ActionPattern where
   | Ext : String → List TermPattern → ActionPattern
   deriving DecidableEq, Repr, BEq
 
-def ActionPattern.toSymAction (a : ActionPattern) (baseVar : Nat) : SymActionFact :=
+def ActionPattern.toSymAction (a : ActionPattern) (baseVar : MetaVarId) : SymActionFact :=
   match a with
   | .Fresh t => .Fresh (t.toSymTerm baseVar)
   | .K t => .K (t.toSymTerm baseVar)
@@ -166,7 +166,7 @@ instance : ToString ProtocolRuleSpec := ⟨ProtocolRuleSpec.toString⟩
 /-- Try to unify a SymTamarinFact with a FactPattern.
     Returns the updated constraint system if successful. -/
 def unifyFactWithPattern (fact : SymTamarinFact) (pattern : FactPattern)
-    (cs : ConstraintSystem) (baseVar : Nat) : Option ConstraintSystem :=
+    (cs : ConstraintSystem) (baseVar : MetaVarId) : Option ConstraintSystem :=
   let patFact := pattern.toSymFact baseVar
   match fact, patFact with
   | .In t1, .In t2 => cs.unify t1 t2
@@ -183,7 +183,7 @@ def unifyFactWithPattern (fact : SymTamarinFact) (pattern : FactPattern)
 /-- Try to unify a SymActionFact with an ActionPattern.
     Returns the updated constraint system if successful. -/
 def unifyActionWithPattern (action : SymActionFact) (pattern : ActionPattern)
-    (cs : ConstraintSystem) (baseVar : Nat) : Option ConstraintSystem :=
+    (cs : ConstraintSystem) (baseVar : MetaVarId) : Option ConstraintSystem :=
   let patAction := pattern.toSymAction baseVar
   match action, patAction with
   | .Fresh t1, .Fresh t2 => cs.unify t1 t2
@@ -337,7 +337,7 @@ def generateExtractionSource (rule : ProtocolRuleSpec) (outPat : TermPattern)
 where
   /-- Try to extract target from a term pattern -/
   tryExtractSubterm (pat : TermPattern) (target : SymTerm) (key : TermPattern)
-      (baseVar : Nat) (cs : ConstraintSystem) (rule : ProtocolRuleSpec) : List SourceResult :=
+      (baseVar : MetaVarId) (cs : ConstraintSystem) (rule : ProtocolRuleSpec) : List SourceResult :=
     -- Direct match
     let direct := tryUnify pat target key baseVar cs rule
     -- Nested extraction from pairs
@@ -350,7 +350,7 @@ where
 
   /-- Try to unify pattern with target and generate source -/
   tryUnify (pat : TermPattern) (target : SymTerm) (key : TermPattern)
-      (baseVar : Nat) (cs : ConstraintSystem) (rule : ProtocolRuleSpec) : List SourceResult :=
+      (baseVar : MetaVarId) (cs : ConstraintSystem) (rule : ProtocolRuleSpec) : List SourceResult :=
     let patSym := pat.toSymTerm baseVar
     match cs.unify target patSym with
     | some cs' =>
@@ -1503,7 +1503,7 @@ def pathSearchResultToApps (result : PathSearchResult) (rules : List ProtocolRul
       | some spec =>
         let baseVar := srcCS.nextMetaVar - spec.numVars
         let frVarIndices := spec.freshVars
-        frVarIndices.map fun varIdx =>
+        frVarIndices.map fun (varIdx : VarRef) =>
           let symTerm := SymTerm.metaVar (baseVar + varIdx)
           let actualTerm := symTerm.applySubstFix srcCS.subst
           s!"Fr({actualTerm})"
