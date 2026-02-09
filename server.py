@@ -618,6 +618,8 @@ class GraphHandler(BaseHTTPRequestHandler):
             response = backward_search_repl.send_command("dot")
         elif route == "state":
             response = backward_search_repl.send_command("state")
+        elif route == "subst":
+            response = backward_search_repl.send_command("subst")
         elif route == "reset":
             response = backward_search_repl.send_command("reset")
         else:

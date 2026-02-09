@@ -236,13 +236,14 @@ def ConstraintSystem.addConstraint (cs : ConstraintSystem) (c : TermConstraint) 
   { cs with constraints := c :: cs.constraints }
 
 /-- Claim a Fr fact for linearity tracking. Returns none if already claimed.
-    Uses fullyResolve to handle transitive substitution chains. -/
+    Uses fullyResolve to handle transitive substitution chains.
+    Stores the resolved term for consistent display. -/
 def ConstraintSystem.claimFr (cs : ConstraintSystem) (t : SymTerm) : Option ConstraintSystem :=
   let t' := t.fullyResolve cs.subst
   if cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t') then
     none
   else
-    some { cs with claimedFr := t :: cs.claimedFr }
+    some { cs with claimedFr := t' :: cs.claimedFr }
 
 /-- Check if a term constraint is satisfied, violated, or undetermined -/
 def checkTermConstraint (σ : Substitution) : TermConstraint → Option Bool

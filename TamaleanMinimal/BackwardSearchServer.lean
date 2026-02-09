@@ -392,9 +392,12 @@ def applyProtocolSourceByName (es : ExploreState) (ruleName : String) : Option (
     | some idx =>
       applyProtocolSource es idx |>.map (·, idx)
 
-/-- Build an AppliedRule from rule application context -/
+/-- Build an AppliedRule from rule application context.
+    σ should be the final substitution (after all rules applied) for consistent variable naming. -/
 def mkAppliedRule (id : Nat) (ruleName : String) (goal : Goal) (app : RuleApplication) (σ : Subst)
     (createdByRuleId : Option Nat) (premiseIndex : Option Nat) : AppliedRule :=
+  -- Use σ directly - when called from buildAppliedRules, this is the final substitution
+  -- which already includes all bindings from all rule applications
   let resolvedGoal := prettyGoalContent goal.content σ
   -- Get premises from newGoals (what needs to be satisfied)
   let premises := app.newGoals.map (prettyGoalContent · σ)
@@ -424,37 +427,63 @@ structure GoalProvenance where
   premiseIndex : Option Nat     -- Which premise of the rule
   deriving Repr, BEq
 
-/-- Build applied rules list by replaying from initial state, tracking goal provenance -/
-def buildAppliedRules (path : List String) : List AppliedRule :=
-  -- Track which rule created each goal: goalId -> (ruleId, premiseIndex)
-  let rec go (es : ExploreState) (remainingPath : List String) (id : Nat)
-             (goalProvenance : List GoalProvenance) (acc : List AppliedRule) : List AppliedRule :=
+/-- Intermediate data collected during path replay, before rendering -/
+structure RuleAppData where
+  id : Nat
+  ruleName : String
+  goal : Goal
+  app : RuleApplication
+  createdByRuleId : Option Nat
+  premiseIndex : Option Nat
+
+/-- Build applied rules list by replaying from initial state, tracking goal provenance.
+    Takes an optional substitution to use for rendering. If provided, uses that substitution
+    (from cached state) for consistent variable naming. -/
+def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst) : List AppliedRule :=
+  -- First pass: collect all rule application data without rendering
+  let rec collectData (es : ExploreState) (remainingPath : List String) (id : Nat)
+             (goalProvenance : List GoalProvenance) (acc : List RuleAppData)
+             : List RuleAppData × ExploreState :=
     match remainingPath with
-    | [] => acc.reverse
+    | [] => (acc.reverse, es)
     | ruleName :: rest =>
       match es.state.goals with
-      | [] => acc.reverse  -- No more goals
+      | [] => (acc.reverse, es)
       | goal :: _ =>
         let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
         match apps.find? (·.ruleName == ruleName) with
-        | none => acc.reverse  -- Rule not found
+        | none => (acc.reverse, es)
         | some app =>
-          -- Find which rule created this goal
           let provenance := goalProvenance.find? (·.goalId == goal.id)
           let createdByRuleId := provenance.bind (·.createdByRuleId)
           let premiseIndex := provenance.bind (·.premiseIndex)
-          let appliedRule := mkAppliedRule id ruleName goal app es.state.subst createdByRuleId premiseIndex
+          let ruleData : RuleAppData := {
+            id := id
+            ruleName := ruleName
+            goal := goal
+            app := app
+            createdByRuleId := createdByRuleId
+            premiseIndex := premiseIndex
+          }
           match applyProtocolSourceByName es ruleName with
-          | none => acc.reverse
+          | none => (acc.reverse, es)
           | some (newEs, _) =>
-            -- Track provenance for new goals created by this rule
             let newGoalProvenance := newEs.state.goals.take app.newGoals.length |>.mapIdx fun i g =>
               { goalId := g.id, createdByRuleId := some id, premiseIndex := some i }
-            go newEs rest (id + 1) (newGoalProvenance ++ goalProvenance) (appliedRule :: acc)
-  -- Initial goals have no creator
+            collectData newEs rest (id + 1) (newGoalProvenance ++ goalProvenance) (ruleData :: acc)
+
   let initialProvenance := initNonceSecrecy.state.goals.map fun g =>
     { goalId := g.id, createdByRuleId := none, premiseIndex := none }
-  go initNonceSecrecy path 0 initialProvenance []
+  let (ruleDataList, finalEs) := collectData initNonceSecrecy path 0 initialProvenance []
+
+  -- Use provided substitution if available, otherwise use the computed final substitution
+  let finalSubst := renderSubst.getD finalEs.state.subst
+  ruleDataList.map fun rd =>
+    mkAppliedRule rd.id rd.ruleName rd.goal rd.app finalSubst rd.createdByRuleId rd.premiseIndex
+
+/-- Build applied rules list by replaying from initial state -/
+def buildAppliedRules (path : List String) : List AppliedRule :=
+  buildAppliedRulesWithSubst path none
 
 /-- Navigate to a path, using cache where possible.
     Returns the new state and whether navigation succeeded. -/
@@ -462,8 +491,8 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
   -- Check if we already have this exact path cached
   match state.cache.get targetPath with
   | some es =>
-    -- Rebuild applied rules from path
-    let appliedRules := buildAppliedRules targetPath
+    -- Rebuild applied rules from path, using cached state's substitution for consistent rendering
+    let appliedRules := buildAppliedRulesWithSubst targetPath (some es.state.subst)
     let newState := { state with
       explore := es
       currentPath := targetPath
@@ -492,8 +521,8 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
       -- Navigation failed - stay at current state
       (state, false)
     | some (finalEs, finalPath, finalCache) =>
-      -- Rebuild applied rules from path
-      let appliedRules := buildAppliedRules finalPath
+      -- Rebuild applied rules from path, using final state's substitution for consistent rendering
+      let appliedRules := buildAppliedRulesWithSubst finalPath (some finalEs.state.subst)
       let newState := { state with
         explore := finalEs
         currentPath := finalPath
@@ -640,6 +669,14 @@ where
 
     | ["state"] =>
       (state, stateToJson state.explore)
+
+    | ["subst"] =>
+      -- Debug: dump the current substitution bindings
+      let bindings := state.explore.state.subst.bindings.map fun (n, t) =>
+        s!"{n}: {prettyTerm t Subst.empty}"
+      let json := "{\"status\": \"ok\", \"bindings\": [" ++
+        "\"".intercalate (bindings.intersperse "\", \"") ++ "\"]}"
+      (state, json)
 
     | ["reset"] =>
       (ReplState.init, "{\"status\": \"ok\", \"message\": \"Reset to initial state\"}")

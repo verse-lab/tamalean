@@ -498,6 +498,86 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
 
 
 -- ============================================================================
+-- Test: claimFr Stores Resolved Terms
+-- ============================================================================
+-- Bug: claimFr was storing the original unresolved term `t` in claimedFr instead
+-- of the fully resolved term `t'`. This caused inconsistent metavariable IDs to
+-- be displayed - e.g., Psk showed psk as ?16 but Fr showed ?19.
+--
+-- Fix: claimFr now stores `t'` (the fully resolved term) instead of `t`,
+-- ensuring consistent metavariable IDs throughout the constraint system.
+--
+-- Regression path: b2Send/r1Receive/initB/registerPsk - at this path, the psk
+-- variable should have the same ID in Psk(..., psk) and Fr(psk).
+
+#eval! do
+  IO.println "\n=== Test: claimFr Stores Resolved Terms ==="
+  IO.println "Tests that claimFr stores the canonical (resolved) metavariable ID.\n"
+
+  -- Test 1: When claiming Fr(?19) where ?19 → ?16, the stored term should be ?16
+  let cs1 : ConstraintSystem := {
+    subst := [(19, .metaVar 16)]
+    claimedFr := []
+  }
+  let result1 := cs1.claimFr (.metaVar 19)
+  let test1 ← match result1 with
+    | some cs' =>
+      -- The stored term should be ?16 (the resolved form), not ?19
+      let storedTerm := cs'.claimedFr.head?
+      match storedTerm with
+      | some (.metaVar 16) =>
+        assertTrue "claimFr should store ?16 (resolved), not ?19 (original)" true
+      | some t =>
+        assertFalse s!"claimFr stored {t} instead of ?16" true
+      | none =>
+        assertFalse "claimFr didn't store anything" true
+    | none =>
+      assertFalse "claimFr unexpectedly failed" true
+
+  -- Test 2: Longer chain - claiming ?28 where ?28 → ?19 → ?16 should store ?16
+  let cs2 : ConstraintSystem := {
+    subst := [(28, .metaVar 19), (19, .metaVar 16)]
+    claimedFr := []
+  }
+  let result2 := cs2.claimFr (.metaVar 28)
+  let test2 ← match result2 with
+    | some cs' =>
+      let storedTerm := cs'.claimedFr.head?
+      match storedTerm with
+      | some (.metaVar 16) =>
+        assertTrue "claimFr should store ?16 (fully resolved through chain)" true
+      | some t =>
+        assertFalse s!"claimFr stored {t} instead of ?16" true
+      | none =>
+        assertFalse "claimFr didn't store anything" true
+    | none =>
+      assertFalse "claimFr unexpectedly failed" true
+
+  -- Test 3: When the term resolves to a fresh constant, that should be stored
+  let cs3 : ConstraintSystem := {
+    subst := [(19, .fresh 42)]
+    claimedFr := []
+  }
+  let result3 := cs3.claimFr (.metaVar 19)
+  let test3 ← match result3 with
+    | some cs' =>
+      let storedTerm := cs'.claimedFr.head?
+      match storedTerm with
+      | some (.fresh 42) =>
+        assertTrue "claimFr should store $42 (resolved fresh constant)" true
+      | some t =>
+        assertFalse s!"claimFr stored {t} instead of $42" true
+      | none =>
+        assertFalse "claimFr didn't store anything" true
+    | none =>
+      assertFalse "claimFr unexpectedly failed" true
+
+  let allPassed := test1 && test2 && test3
+  IO.println s!"\nclaimFr resolution tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
+  return allPassed
+
+
+-- ============================================================================
 -- Run All Tests
 -- ============================================================================
 
