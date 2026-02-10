@@ -468,7 +468,48 @@ def backwardSearch (config : ProtocolBackwardConfig) (state : BackwardState) (fu
         let normGoal := normalizeGoal goal state.cs.subst
         if state.resolvedGoals.any (fun g => normalizeGoal g state.cs.subst == normGoal) then
           some (.closed (.cycle normGoal))
-        else
+        -- Check for Fr linearity violation: if the goal is Fr(t) and t is already claimed
+        else match goal with
+        | .factSource (.Fr t) =>
+          match state.cs.checkFrConflict t with
+          | some conflictTerm => some (.closed (.frLinearityViolation conflictTerm))
+          | none =>
+            -- No conflict, proceed with normal source enumeration
+            let sources := enumerateSources config goal state.cs
+            if sources.isEmpty then
+              some (.closed (.noSource normGoal))
+            else
+              let results : List (String × Option BackwardProofTree) := sources.map fun src =>
+                let csWithActions := src.cs.addActions src.emittedActions
+                if !csWithActions.termConstraintsOk then
+                  (src.name, some (BackwardProofTree.closed .constraintConflict))
+                else match csWithActions.checkForbidden with
+                | some fc =>
+                  (src.name, some (BackwardProofTree.closed (.forbiddenClauseSatisfied fc)))
+                | none =>
+                  let allGoals := src.newGoals ++ rest
+                  let (actionGoals, factGoals) := allGoals.partition fun g =>
+                    match g with
+                    | BackwardGoal.actionSource _ => true
+                    | BackwardGoal.factSource _ => false
+                  let prioritizedGoals := factGoals ++ actionGoals
+                  let newState : BackwardState := {
+                    goals := prioritizedGoals
+                    cs := csWithActions
+                    resolvedGoals := normGoal :: state.resolvedGoals
+                    depth := state.depth + 1
+                  }
+                  (src.name, backwardSearch config newState fuel showPartial)
+              if results.all (·.2.isSome) then
+                some (BackwardProofTree.caseSplit normGoal (results.filterMap fun (n, t) => t.map (n, ·)))
+              else if showPartial then
+                let filledResults := results.map fun (name, optTree) =>
+                  match optTree with
+                  | some tree => (name, tree)
+                  | none => (name, BackwardProofTree.closed (.openBranch normGoal))
+                some (BackwardProofTree.caseSplit normGoal filledResults)
+              else none
+        | _ =>
           let sources := enumerateSources config goal state.cs
           if sources.isEmpty then
             some (.closed (.noSource normGoal))

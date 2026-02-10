@@ -284,6 +284,15 @@ def DetailedValid (dt : DetailedTrace Proto) : Prop :=
   i ≠ j →
   f1 ≠ f2
 
+/-- Two Fresh actions for the same term at different indices contradicts DetailedValid.
+    This is the core lemma used to close branches with Fr linearity violations. -/
+lemma Fresh_same_term_contradiction
+    (hvalid : DetailedValid dt)
+    (h1 : detailedAtIdx dt (ActionFact.Fresh f) i)
+    (h2 : detailedAtIdx dt (ActionFact.Fresh f) j)
+    (hne : i ≠ j) : False :=
+  hvalid f f i j h1 h2 hne rfl
+
 def forallDetailedTraces (P : DetailedTrace Proto → Prop) : Prop :=
   ∀ dt, DetailedTraces dt → DetailedValid dt → P dt
 

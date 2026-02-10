@@ -288,6 +288,16 @@ def ConstraintSystem.claimFr (cs : ConstraintSystem) (t : SymTerm) : Option Cons
   else
     some { cs with claimedFr := t' :: cs.claimedFr }
 
+/-- Check if claiming an Fr fact would cause a linearity violation.
+    Returns `some t'` if claiming Fr(t) would conflict (t' is the resolved term),
+    `none` if no conflict. Used to detect Fr violations before source enumeration. -/
+def ConstraintSystem.checkFrConflict (cs : ConstraintSystem) (t : SymTerm) : Option SymTerm :=
+  let t' := t.fullyResolve cs.subst
+  if cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t') then
+    some t'
+  else
+    none
+
 /-- Check if a term constraint is satisfied, violated, or undetermined -/
 def checkTermConstraint (σ : Substitution) : TermConstraint → Option Bool
   | .isFresh n =>
