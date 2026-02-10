@@ -28,6 +28,7 @@ from urllib.parse import urlparse, parse_qs
 import subprocess
 import os
 import threading
+import signal
 import json
 import sys
 import time
@@ -606,6 +607,9 @@ class GraphHandler(BaseHTTPRequestHandler):
         elif route == "apply":
             idx = params.get("idx", ["0"])[0]
             response = backward_search_repl.send_command(f"apply {idx}")
+        elif route == "goal":
+            idx = params.get("idx", ["0"])[0]
+            response = backward_search_repl.send_command(f"goal {idx}")
         elif route == "apply_name":
             rule = params.get("rule", [""])[0]
             response = backward_search_repl.send_command(f"apply_name {rule}")
@@ -664,6 +668,7 @@ class GraphHandler(BaseHTTPRequestHandler):
         .sorry { color: #cc6600; font-style: italic; margin-left: 8px; }
         .qed { color: #006600; font-weight: bold; }
         .no-source { color: #990000; font-size: 10px; margin-left: 8px; }
+        .contradiction { color: #FF0000; font-weight: bold; font-size: 11px; margin-left: 8px; background: #FFE0E0; padding: 2px 6px; border-radius: 3px; }
 
         /* Graph panel */
         #graph-panel svg { max-width: 100%; height: auto; }
@@ -671,6 +676,20 @@ class GraphHandler(BaseHTTPRequestHandler):
         /* Controls */
         #controls button { margin-right: 8px; padding: 4px 12px; cursor: pointer; }
         #status { color: #666; margin-left: 20px; }
+
+        /* Goal picker */
+        #goal-picker { margin-bottom: 10px; padding: 8px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; }
+        #goal-picker h3 { margin: 0 0 8px 0; font-size: 12px; color: #333; }
+        .goal-item { padding: 4px 8px; margin: 2px 0; cursor: pointer; border-radius: 3px; }
+        .goal-item:hover { background: #e0e0e0; }
+        .goal-item.selected { background: #FFD700; font-weight: bold; }
+        .goal-index { color: #666; font-size: 10px; margin-right: 6px; }
+
+        /* Constraints panel */
+        #constraints-panel { margin-top: 15px; padding: 10px; background: #fafafa; border: 1px solid #ddd; border-radius: 4px; }
+        #constraints-panel h3 { margin: 0 0 8px 0; font-size: 12px; color: #333; }
+        #fr-constraints { font-family: monospace; font-size: 11px; color: #555; }
+        #fr-constraints .constraint { display: inline-block; margin: 2px 4px; padding: 2px 6px; background: #e8e8e8; border-radius: 3px; }
     </style>
 </head>
 <body>
@@ -680,19 +699,66 @@ class GraphHandler(BaseHTTPRequestHandler):
         <button onclick="goBack()">Back</button>
         <span id="status"></span>
     </div>
+    <div id="goal-picker">
+        <h3>Goals (click to select):</h3>
+        <div id="goal-list">Loading...</div>
+    </div>
     <div id="container">
         <div id="tree-panel"></div>
         <div id="graph-panel">Loading...</div>
     </div>
+    <div id="constraints-panel">
+        <h3>Accumulated Constraints:</h3>
+        <div id="fr-constraints"></div>
+    </div>
     <script>
         let vizInstance = null;
         let currentPath = '';
+        let currentGoalIdx = 0;
+        let allGoals = [];
         let explorationTree = {};
 
         async function initViz() {
             vizInstance = await Viz.instance();
         }
         initViz();
+
+        function renderGoalPicker() {
+            const container = document.getElementById('goal-list');
+            if (!allGoals || allGoals.length === 0) {
+                container.innerHTML = '<div style="color: #666;">No goals</div>';
+                return;
+            }
+            let html = '';
+            for (let i = 0; i < allGoals.length; i++) {
+                const goal = allGoals[i];
+                const selectedClass = goal.selected === 'true' || i === currentGoalIdx ? 'selected' : '';
+                html += '<div class="goal-item ' + selectedClass + '" onclick="selectGoal(' + i + ')">';
+                html += '<span class="goal-index">[' + i + ']</span>' + escapeHtml(goal.content);
+                html += '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        async function selectGoal(idx) {
+            currentGoalIdx = idx;
+            try {
+                const response = await fetch('/new/goal?idx=' + idx);
+                const data = await response.json();
+                if (data.status === 'ok') {
+                    if (data.allGoals) {
+                        allGoals = data.allGoals;
+                    }
+                    updateTreeFromResponse(currentPath, data);
+                    renderGoalPicker();
+                    renderTree();
+                    // Reload DOT to update URLs with @goalIdx suffix
+                    await loadDOT();
+                }
+            } catch (e) {
+                console.error('Error selecting goal:', e);
+            }
+        }
 
         function getPathFromURL() {
             const params = new URLSearchParams(window.location.search);
@@ -747,7 +813,21 @@ class GraphHandler(BaseHTTPRequestHandler):
             html += '<span class="goal-text">' + escapeHtml(node.goal) + '</span>';
             html += ' )';
 
-            if (node.rules && node.rules.length > 0) {
+            // Check for contradiction FIRST - if present, show it instead of goals/rules
+            if (node.contradiction) {
+                const orig = node.contradiction.originalDepth;
+                const origRule = node.contradiction.originalRule || 'unknown';
+                const conflictType = node.contradiction.type || 'frLinearityViolation';
+
+                if (conflictType === 'freshConstConflict') {
+                    // Fresh-vs-const conflict: term is fresh but pub requires const
+                    html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') fresh from #' + orig + ' (' + escapeHtml(origRule) + '), but pub requires const</span>';
+                } else {
+                    // Fr linearity violation: same Fr claimed twice
+                    const conf = node.contradiction.conflictDepth;
+                    html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') claimed at #' + orig + ' (' + escapeHtml(origRule) + ') and #' + conf + '</span>';
+                }
+            } else if (node.rules && node.rules.length > 0) {
                 for (const rule of node.rules) {
                     const rulePath = path ? path + '/' + rule : rule;
                     const isExplored = node.children && node.children[rule];
@@ -814,6 +894,13 @@ class GraphHandler(BaseHTTPRequestHandler):
         }
 
         function updateTreeFromResponse(path, data) {
+            // Update goals list for goal picker
+            if (data.allGoals) {
+                allGoals = data.allGoals;
+                currentGoalIdx = data.selectedGoalIdx || 0;
+                renderGoalPicker();
+            }
+
             const pathParts = path ? path.split('/') : [];
             let node = explorationTree;
 
@@ -822,7 +909,8 @@ class GraphHandler(BaseHTTPRequestHandler):
                 node.rules = (data.choices || []).map(c => c.rule);
                 node.children = {};
                 if (data.status === 'complete') node.complete = true;
-                if (data.choices && data.choices.length === 0) node.noSource = true;
+                if (data.choices && data.choices.length === 0 && !data.contradiction) node.noSource = true;
+                if (data.contradiction) node.contradiction = data.contradiction;
                 return;
             }
 
@@ -838,7 +926,8 @@ class GraphHandler(BaseHTTPRequestHandler):
             node.goal = data.goal || (pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'Start');
             node.rules = (data.choices || []).map(c => c.rule);
             if (data.status === 'complete') node.complete = true;
-            if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
+            if (data.choices && data.choices.length === 0 && data.status !== 'complete' && !data.contradiction) node.noSource = true;
+            if (data.contradiction) node.contradiction = data.contradiction;
         }
 
         async function loadDOT() {
@@ -850,10 +939,28 @@ class GraphHandler(BaseHTTPRequestHandler):
                     const svg = vizInstance.renderSVGElement(data.dot);
                     document.getElementById('graph-panel').innerHTML = '';
                     document.getElementById('graph-panel').appendChild(svg);
+
+                    // Parse and display Fr constraints
+                    updateConstraintsDisplay(data.dot);
                 }
             } catch (e) {
                 document.getElementById('graph-panel').innerHTML = 'Error loading graph: ' + e;
             }
+        }
+
+        function updateConstraintsDisplay(dot) {
+            const container = document.getElementById('fr-constraints');
+            const match = dot.match(/META_FR_CONSTRAINTS: ([^\\n]*)/);
+            if (match && match[1].trim()) {
+                const constraints = match[1].trim().split(', ').filter(c => c);
+                if (constraints.length > 0) {
+                    container.innerHTML = constraints.map(c =>
+                        '<span class="constraint">' + escapeHtml(c) + '</span>'
+                    ).join('');
+                    return;
+                }
+            }
+            container.innerHTML = '<span style="color: #999;">None</span>';
         }
 
         async function loadPathWithPrefixes(path) {
@@ -889,9 +996,46 @@ class GraphHandler(BaseHTTPRequestHandler):
         print(f"[{self.log_date_time_string()}] {format % args}")
 
 
+def kill_existing_server(port):
+    """Kill any existing server.py process using the specified port."""
+    import sys
+    try:
+        # Use lsof to find the process using the port
+        result = subprocess.run(
+            ["lsof", "-ti", f":{port}"],
+            capture_output=True,
+            text=True
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            pids = result.stdout.strip().split('\n')
+            for pid_str in pids:
+                try:
+                    pid = int(pid_str)
+                    # Check if it's a Python process (likely our server)
+                    ps_result = subprocess.run(
+                        ["ps", "-p", str(pid), "-o", "command="],
+                        capture_output=True,
+                        text=True
+                    )
+                    if ps_result.returncode == 0:
+                        cmd = ps_result.stdout.strip()
+                        if "python" in cmd.lower() and "server.py" in cmd:
+                            print(f"[Server] Killing existing server.py process (PID {pid}) on port {port}", flush=True)
+                            os.kill(pid, signal.SIGTERM)
+                            time.sleep(0.5)  # Give it time to shut down
+                except (ValueError, ProcessLookupError):
+                    pass
+    except FileNotFoundError:
+        # lsof not available (non-Unix system)
+        pass
+
+
 def main():
     import sys
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+
+    # Kill any existing server.py process on this port
+    kill_existing_server(port)
 
     print(f"Starting server at http://localhost:{port}")
     print(f"  - Open http://localhost:{port}/ for the original viewer")

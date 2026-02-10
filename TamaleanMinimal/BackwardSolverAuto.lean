@@ -211,9 +211,9 @@ def generateFactSource (rule : ProtocolRuleSpec) (goal : SymTamarinFact)
   let matchingFact ← rule.conclusion.findSome? fun pat =>
     unifyFactWithPattern goal pat cs' baseVar
 
-  -- Claim Fr for fresh variables
+  -- Claim Fr for fresh variables (with provenance for Fr linearity violation messages)
   let cs'' ← rule.freshVars.foldlM (fun cs v =>
-    cs.claimFr (.metaVar (baseVar + v))) matchingFact
+    cs.claimFr (.metaVar (baseVar + v)) rule.name) matchingFact
 
   -- Add freshness constraints
   let cs''' := rule.freshVars.foldl (fun cs v =>
@@ -257,9 +257,9 @@ def generateActionSource (rule : ProtocolRuleSpec) (goal : SymActionFact)
   let matchingAction ← rule.actions.findSome? fun pat =>
     unifyActionWithPattern goal pat cs' baseVar
 
-  -- Claim Fr for fresh variables
+  -- Claim Fr for fresh variables (with provenance for Fr linearity violation messages)
   let cs'' ← rule.freshVars.foldlM (fun cs v =>
-    cs.claimFr (.metaVar (baseVar + v))) matchingAction
+    cs.claimFr (.metaVar (baseVar + v)) rule.name) matchingAction
 
   -- Add freshness constraints
   let cs''' := rule.freshVars.foldl (fun cs v =>
@@ -498,6 +498,8 @@ def prettyContradiction (c : Contradiction) : String :=
   | .forbiddenClauseSatisfied fc => s!"forbiddenClauseSatisfied({fc.name})"
   | .constraintConflict => "constraintConflict"
   | .frLinearityViolation t => s!"frLinearityViolation({t})"
+  | .frLinearityViolationFull t d1 d2 rule => s!"frLinearityViolation({t}, claimed@{d1} by {rule}, conflict@{d2})"
+  | .freshConstConflict t d rule => s!"freshConstConflict({t}, fresh from #{d} {rule}, but pub requires const)"
   | .cycle g => s!"cycle({prettyGoal g})"
   | .fuelExhausted g => s!"FUEL_EXHAUSTED({prettyGoal g})"
   | .openBranch g => s!"OPEN({prettyGoal g})"
@@ -529,6 +531,8 @@ def closedFillColor : Contradiction → String
   | .forbiddenClauseSatisfied _ => "\"#90EE90\""  -- light green for attack contradicted
   | .constraintConflict => "\"#87CEEB\""  -- sky blue for constraint conflict
   | .frLinearityViolation _ => "\"#87CEEB\""  -- sky blue
+  | .frLinearityViolationFull _ _ _ _ => "\"#87CEEB\""  -- sky blue
+  | .freshConstConflict _ _ _ => "\"#87CEEB\""  -- sky blue for fresh-const conflict
   | .cycle _ => "\"#DDA0DD\""  -- plum for cycle
 
 /-- Get node shape for a closed branch (Tamarin-style) -/
@@ -1767,6 +1771,8 @@ where
         | .forbiddenClauseSatisfied _ => "forbidden-satisfied"
         | .constraintConflict => "constraint-conflict"
         | .frLinearityViolation _ => "fr-violation"
+        | .frLinearityViolationFull _ _ _ _ => "fr-violation"
+        | .freshConstConflict _ _ _ => "fr-violation"  -- same style as Fr violations
         | .cycle _ => "cycle"
       s!"{pad}<div class=\"closed {colorClass}\">" ++
       s!"<a href=\"{url}\" target=\"graph-frame\">✗ {escapeHTML (prettyContradiction c)}</a></div>\n"

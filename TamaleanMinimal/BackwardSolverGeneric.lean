@@ -246,6 +246,26 @@ def ForbiddenClause.toString (fc : ForbiddenClause) : String :=
 instance : ToString ForbiddenClause := ⟨ForbiddenClause.toString⟩
 
 -- ============================================================================
+-- Fr Claim Tracking (for proof composition)
+-- ============================================================================
+
+/-- Information about where an Fr fact was claimed in the proof tree.
+    Used to generate proofs of Fr linearity violation. -/
+structure FrClaimInfo where
+  /-- The claimed term (fully resolved at time of claim) -/
+  term : SymTerm
+  /-- The rule that claimed this Fr (e.g., "b2Send", "fr") -/
+  ruleName : String
+  /-- The depth at which this claim was made (corresponds to trace index) -/
+  depth : Nat
+  deriving Repr, BEq
+
+def FrClaimInfo.toString (info : FrClaimInfo) : String :=
+  s!"FrClaim({info.term}, rule={info.ruleName}, depth={info.depth})"
+
+instance : ToString FrClaimInfo := ⟨FrClaimInfo.toString⟩
+
+-- ============================================================================
 -- Constraint System
 -- ============================================================================
 
@@ -253,11 +273,16 @@ structure ConstraintSystem where
   subst : Substitution := []
   constraints : List TermConstraint := []
   nextMetaVar : MetaVarId := MetaVarId.zero
+  /-- Fr claims with provenance for proof generation -/
+  claimedFrInfo : List FrClaimInfo := []
+  /-- Legacy: simple list of claimed Fr terms (for backwards compatibility) -/
   claimedFr : List SymTerm := []
   /-- Actions on the trace -/
   traceActions : List SymActionFact := []
   /-- Forbidden clauses from the negated lemma -/
   forbiddenClauses : List ForbiddenClause := []
+  /-- Current depth in the proof tree (for Fr claim tracking) -/
+  currentDepth : Nat := 0
   deriving Nonempty
 
 def ConstraintSystem.freshMeta (cs : ConstraintSystem) : SymTerm × ConstraintSystem :=
@@ -278,15 +303,24 @@ def ConstraintSystem.unify (cs : ConstraintSystem) (t1 t2 : SymTerm) : Option Co
 def ConstraintSystem.addConstraint (cs : ConstraintSystem) (c : TermConstraint) : ConstraintSystem :=
   { cs with constraints := c :: cs.constraints }
 
-/-- Claim a Fr fact for linearity tracking. Returns none if already claimed.
-    Uses fullyResolve to handle transitive substitution chains.
-    Stores the resolved term for consistent display. -/
-def ConstraintSystem.claimFr (cs : ConstraintSystem) (t : SymTerm) : Option ConstraintSystem :=
+/-- Claim a Fr fact with provenance information for proof generation.
+    Returns the updated constraint system, or none if conflict.
+    The ruleName parameter tracks which rule made this claim for Fr linearity violation messages.
+    Checks BOTH claimedFrInfo and claimedFr for conflicts. -/
+def ConstraintSystem.claimFr (cs : ConstraintSystem) (t : SymTerm) (ruleName : String := "unknown")
+    : Option ConstraintSystem :=
   let t' := t.fullyResolve cs.subst
-  if cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t') then
+  -- Check claimedFrInfo for conflicts (has provenance info)
+  let conflictInInfo := cs.claimedFrInfo.any (fun info => info.term.fullyResolve cs.subst == t')
+  -- Also check claimedFr for conflicts (may be populated without claimedFrInfo)
+  let conflictInFr := cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t')
+  if conflictInInfo || conflictInFr then
     none
   else
-    some { cs with claimedFr := t' :: cs.claimedFr }
+    let info : FrClaimInfo := { term := t', ruleName := ruleName, depth := cs.currentDepth }
+    some { cs with
+      claimedFrInfo := info :: cs.claimedFrInfo
+      claimedFr := t' :: cs.claimedFr }
 
 /-- Check if claiming an Fr fact would cause a linearity violation.
     Returns `some t'` if claiming Fr(t) would conflict (t' is the resolved term),
@@ -297,6 +331,53 @@ def ConstraintSystem.checkFrConflict (cs : ConstraintSystem) (t : SymTerm) : Opt
     some t'
   else
     none
+
+/-- Result of checking for Fr linearity violation with full provenance.
+    Contains both the conflicting term and the original claim that conflicts. -/
+structure FrConflictInfo where
+  /-- The term that was claimed twice -/
+  term : SymTerm
+  /-- The original claim that conflicts with the new one -/
+  originalClaim : FrClaimInfo
+  /-- The current depth where the conflict was detected -/
+  conflictDepth : Nat
+  /-- The rule that is causing the conflict (e.g., "gen_fresh", "pub") -/
+  conflictingRule : String := ""
+  deriving Repr
+
+def FrConflictInfo.toString (info : FrConflictInfo) : String :=
+  s!"FrConflict({info.term}, original={info.originalClaim}, conflictAt={info.conflictDepth}, rule={info.conflictingRule})"
+
+instance : ToString FrConflictInfo := ⟨FrConflictInfo.toString⟩
+
+/-- Check for Fr linearity violation with full provenance information.
+    Returns conflict info including the original claim's position.
+    This is used for generating composable proof terms.
+    Checks BOTH claimedFrInfo and claimedFr for conflicts (the latter may be
+    populated without claimedFrInfo in some code paths). -/
+def ConstraintSystem.checkFrConflictWithInfo (cs : ConstraintSystem) (t : SymTerm)
+    : Option FrConflictInfo :=
+  let t' := t.fullyResolve cs.subst
+  -- First check claimedFrInfo (has provenance)
+  match cs.claimedFrInfo.find? (fun info => info.term.fullyResolve cs.subst == t') with
+  | some originalClaim => some {
+      term := t'
+      originalClaim := originalClaim
+      conflictDepth := cs.currentDepth }
+  | none =>
+    -- Also check claimedFr (may be populated without claimedFrInfo)
+    if cs.claimedFr.any (fun f => f.fullyResolve cs.subst == t') then
+      -- Create a synthetic FrClaimInfo for the conflict
+      some {
+        term := t'
+        originalClaim := { term := t', ruleName := "unknown", depth := 0 }
+        conflictDepth := cs.currentDepth }
+    else
+      none
+
+/-- Increment the depth counter (called when entering a new rule application) -/
+def ConstraintSystem.incrementDepth (cs : ConstraintSystem) : ConstraintSystem :=
+  { cs with currentDepth := cs.currentDepth + 1 }
 
 /-- Check if a term constraint is satisfied, violated, or undetermined -/
 def checkTermConstraint (σ : Substitution) : TermConstraint → Option Bool

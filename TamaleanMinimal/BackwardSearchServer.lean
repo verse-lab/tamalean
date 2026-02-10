@@ -32,40 +32,93 @@ open BackwardSearch
 -- Bridge to Existing Protocol Sources
 -- ============================================================================
 
-/-- Convert a SourceResult from the old system to a RuleApplication for the new system -/
-def sourceResultToRuleApp (sr : SourceResult) (σ : Subst) : RuleApplication := {
-  ruleName := sr.name
-  instantiation := { bindings := sr.cs.subst.filter fun (n, _) => !σ.bindings.any (·.1 == n) }
-  newGoals := sr.newGoals.map fun goal =>
-    match goal with
-    | .factSource f => .fact f
-    | .actionSource a => .action a
-  newConstraints := sr.cs.constraints.map fun c =>
-    match c with
-    | .isFresh n => .termFresh n
-    | .isConst n => .termConst n
-    | .isProtocolNonce _ => .termFresh 0  -- Simplification
-  frClaims := sr.cs.claimedFr
-  emittedActions := sr.emittedActions
-}
+/-- Convert a SourceResult from the old system to a RuleApplication for the new system.
+    existingFrClaims: Fr claims that existed BEFORE this rule was applied.
+    The frClaims field will contain only the NEW Fr claims introduced by this rule.
+    If the source has an Fr conflict, include the conflicting term as a premise and set frConflict. -/
+def sourceResultToRuleApp (sr : SourceResult) (σ : Subst) (existingFrClaims : List SymTerm := []) : RuleApplication :=
+  -- Compute only the NEW Fr claims (claims in result that weren't in existing)
+  let newFrClaims := sr.cs.claimedFr.filter fun claim =>
+    !existingFrClaims.any fun existing =>
+      claim.fullyResolve sr.cs.subst == existing.fullyResolve sr.cs.subst
+  -- If there's an Fr conflict, add the conflicting term to frClaims ONLY if the rule
+  -- actually claims Fr. We determine this by checking if the conflicting rule is one
+  -- that semantically claims Fr (like gen_fresh for built-in, or protocol rules with
+  -- Fr in their premises) vs one that requires const (like pub).
+  --
+  -- Semantically:
+  -- - gen_fresh: "I generate a fresh term, claiming Fr(t)" → show Fr(t) as premise
+  -- - pub: "I require a constant, checking t is NOT fresh" → no Fr premise
+  -- - Protocol rules with Fr premise: show Fr(t) as premise
+  let frClaimsWithConflict := match sr.frConflict with
+    | some conflictInfo =>
+      -- Check if the conflicting rule claims Fr:
+      -- 1. Built-in gen_fresh claims Fr
+      -- 2. Protocol rules with Fr in their spec premises claim Fr
+      let isGenFresh := conflictInfo.conflictingRule == "gen_fresh"
+      let isProtocolRuleWithFr := minimalPSKRules.any fun spec =>
+        spec.name == conflictInfo.conflictingRule &&
+        spec.premise.any fun p => match p with | .Fr _ => true | _ => false
+      if isGenFresh || isProtocolRuleWithFr then
+        conflictInfo.term :: newFrClaims
+      else
+        newFrClaims
+    | none => newFrClaims
+  {
+    ruleName := sr.name
+    instantiation := { bindings := sr.cs.subst.filter fun (n, _) => !σ.bindings.any (·.1 == n) }
+    newGoals := sr.newGoals.map fun goal =>
+      match goal with
+      | .factSource f => .fact f
+      | .actionSource a => .action a
+    newConstraints := sr.cs.constraints.map fun c =>
+      match c with
+      | .isFresh n => .termFresh n
+      | .isConst n => .termConst n
+      | .isProtocolNonce _ => .termFresh 0  -- Simplification
+    frClaims := frClaimsWithConflict
+    emittedActions := sr.emittedActions
+    frConflict := sr.frConflict
+  }
+
+/-- Convert (term, goalId, ruleName, ruleIndex) tuples to FrClaimInfo list for the constraint system -/
+def frClaimsToInfo (claims : List (SymTerm × GoalId × String × Nat)) : List FrClaimInfo :=
+  claims.map fun (t, _, ruleName, ruleIndex) =>
+    { term := t, ruleName := ruleName, depth := ruleIndex }
 
 /-- Get sources for a goal using the existing PSK protocol configuration.
     IMPORTANT: nextMeta must be >= any metavar ID used in the goal to avoid collisions.
-    Returns the list of rule applications and the maximum nextMetaVar used. -/
-def getProtocolSourcesWithMeta (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩) : List RuleApplication × MetaVarId :=
-  let cs : ConstraintSystem := { subst := σ.bindings, nextMetaVar := nextMeta }
+    Returns the list of rule applications and the maximum nextMetaVar used.
+    The existingFrClaims parameter should contain Fr terms already claimed in the proof tree.
+    currentRuleIndex is the path position (#N in visualization) for new Fr claims. -/
+def getProtocolSourcesWithMeta (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩)
+    (existingFrClaims : List (SymTerm × GoalId × String × Nat) := [])
+    (currentRuleIndex : Nat := 0) : List RuleApplication × MetaVarId :=
+  let frTerms := existingFrClaims.map (·.1)
+  let frInfo := frClaimsToInfo existingFrClaims
+  let cs : ConstraintSystem := {
+    subst := σ.bindings,
+    nextMetaVar := nextMeta,
+    claimedFr := frTerms,
+    claimedFrInfo := frInfo,
+    currentDepth := currentRuleIndex  -- Use rule index as current depth for new claims
+  }
   let backwardGoal := match goal with
     | .fact f => BackwardGoal.factSource f
     | .action a => BackwardGoal.actionSource a
   let sources := enumerateSources minimalPSKConfig backwardGoal cs
-  let apps := sources.map (sourceResultToRuleApp · σ)
+  let apps := sources.map (sourceResultToRuleApp · σ frTerms)
   let maxNextMeta := sources.foldl (fun acc sr => if sr.cs.nextMetaVar.id > acc.id then sr.cs.nextMetaVar else acc) nextMeta
   (apps, maxNextMeta)
 
 /-- Get sources for a goal using the existing PSK protocol configuration.
-    IMPORTANT: nextMeta must be >= any metavar ID used in the goal to avoid collisions. -/
-def getProtocolSources (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩) : List RuleApplication :=
-  (getProtocolSourcesWithMeta goal σ nextMeta).1
+    IMPORTANT: nextMeta must be >= any metavar ID used in the goal to avoid collisions.
+    The existingFrClaims parameter should contain Fr terms already claimed in the proof tree.
+    currentRuleIndex is the path position (#N in visualization) for new Fr claims. -/
+def getProtocolSources (goal : GoalContent) (σ : Subst) (nextMeta : MetaVarId := ⟨1000⟩)
+    (existingFrClaims : List (SymTerm × GoalId × String × Nat) := [])
+    (currentRuleIndex : Nat := 0) : List RuleApplication :=
+  (getProtocolSourcesWithMeta goal σ nextMeta existingFrClaims currentRuleIndex).1
 
 -- ============================================================================
 -- Setup for PSK Nonce Secrecy
@@ -105,8 +158,10 @@ def choicesToJson (es : ExploreState) : String :=
   | goal :: _ =>
     let goalStr := prettyGoalContent goal.content es.state.subst
     let nl := "\n"
-    -- Get sources from the protocol configuration
-    let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
+    -- Get sources from the protocol configuration (passing existing Fr claims for linearity checking)
+    let existingFr := es.state.frClaims
+    let ruleIndex := es.history.length
+    let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
     if apps.isEmpty then
       "{\"status\": \"ok\", \"goal\": \"" ++ escapeJson goalStr ++ "\", \"goalId\": " ++ toString goal.id ++ ", \"choices\": [], \"message\": \"No sources available\"}"
     else
@@ -180,10 +235,14 @@ structure ReplState where
   currentPath : List String      -- Current navigation path
   cache : PathCache              -- Cached states for path navigation
   appliedRules : List AppliedRule  -- Track applied rules for visualization
+  selectedGoalIdx : Nat := 0     -- Currently selected goal index for UI
+  /-- If set, the current state has an Fr linearity contradiction (e.g., after choosing gen_fresh@1 when Fr is already claimed) -/
+  frContradiction : Option FrConflictInfo := none
   deriving Repr
 
 /-- Generate Tamarin-style DOT visualization -/
-def generateTamarinDOT (appliedRules : List AppliedRule) (es : ExploreState) (currentPath : List String) : String :=
+def generateTamarinDOT (appliedRules : List AppliedRule) (es : ExploreState) (currentPath : List String)
+    (selectedGoalIdx : Nat := 0) (frContradiction : Option FrConflictInfo := none) : String :=
 
   -- Header (top-to-bottom layout: earlier steps at top)
   let header := String.join [
@@ -197,15 +256,29 @@ def generateTamarinDOT (appliedRules : List AppliedRule) (es : ExploreState) (cu
   ]
 
   -- Metadata for JavaScript
-  let nextRules := match es.state.goals with
-    | [] => []
-    | goal :: _ => (getProtocolSources goal.content es.state.subst es.ctx.nextMeta).map (·.ruleName)
+  let existingFr := es.state.frClaims
+  -- Get the selected goal (default to goal 0 if invalid index)
+  let goalIdx := if selectedGoalIdx < es.state.goals.length then selectedGoalIdx else 0
+  let ruleIndex := es.history.length
+  let nextRules := match es.state.goals[goalIdx]? with
+    | none => []
+    | some goal => (getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex).map (·.ruleName)
   let nextRulesStr := ", ".intercalate nextRules
   let pathStr := "/".intercalate currentPath
-  let currentGoalStr := match es.state.goals with
-    | [] => "Complete"
-    | goal :: _ => prettyGoalContent goal.content es.state.subst
-  let metadata := s!"  // META_NEXT_RULES: {nextRulesStr}\n  // META_CURRENT_PATH: {pathStr}\n  // META_CURRENT_GOAL: {currentGoalStr}\n\n"
+  let currentGoalStr := match es.state.goals[goalIdx]? with
+    | none => "Complete"
+    | some goal => prettyGoalContent goal.content es.state.subst
+  -- Deduplicate Fr constraints (comparing fully resolved terms)
+  let frConstraintsDedup := existingFr.foldl (fun acc (term, _, _, _) =>
+    let resolved := term.fullyResolve es.state.subst.bindings
+    if acc.any (fun (_, r) => r == resolved) then acc else (term, resolved) :: acc
+    ) ([] : List (SymTerm × SymTerm))
+  let frConstraintsStr := frConstraintsDedup.map (fun (t, _) => s!"Fr({prettyTerm t es.state.subst})") |> ", ".intercalate
+  -- Add contradiction to metadata if present
+  let contradictionStr := match frContradiction with
+    | some info => s!"Fr({prettyTerm info.term es.state.subst})"
+    | none => ""
+  let metadata := s!"  // META_NEXT_RULES: {nextRulesStr}\n  // META_CURRENT_PATH: {pathStr}\n  // META_CURRENT_GOAL: {currentGoalStr}\n  // META_FR_CONSTRAINTS: {frConstraintsStr}\n  // META_CONTRADICTION: {contradictionStr}\n\n"
 
   -- Initial goal node (if no rules applied yet)
   let initialGoalNode := if appliedRules.isEmpty then
@@ -252,26 +325,42 @@ def generateTamarinDOT (appliedRules : List AppliedRule) (es : ExploreState) (cu
       none
   let edgesStr := "".intercalate edges
 
-  -- Show available next steps as clickable nodes
-  let nextStepsSection := if nextRules.isEmpty then
-    if es.state.goals.isEmpty then
-      "  complete [label=\"✓ All goals resolved\", shape=ellipse, style=filled, fillcolor=\"#90EE90\"];\n" ++
-      (if appliedRules.isEmpty then "" else s!"  rule_{appliedRules.length - 1} -> complete;\n")
+  -- Show Fr-related contradiction if present
+  let contradictionSection := match frContradiction with
+    | some info =>
+      let termStr := prettyTerm info.term es.state.subst
+      -- Distinguish between Fr linearity violation and fresh-vs-const conflict
+      let label := if info.conflictingRule == "pub" then
+        s!"⊥ Fresh/Const Conflict\\nFr({escapeHTML termStr}) claimed at #{info.originalClaim.depth} ({escapeHTML info.originalClaim.ruleName})\\nbut pub requires const"
+      else
+        s!"⊥ Fr Linearity Violation\\nFr({escapeHTML termStr}) claimed at:\\n• #{info.originalClaim.depth} ({escapeHTML info.originalClaim.ruleName})\\n• #{info.conflictDepth} (current rule)"
+      "  contradiction [label=\"" ++ label ++ "\", shape=box, style=filled, fillcolor=\"#FF6B6B\", fontcolor=\"white\"];\n" ++
+      (if appliedRules.isEmpty then "" else s!"  rule_{appliedRules.length - 1} -> contradiction [style=bold, color=\"red\"];\n")
+    | none => ""
+
+  -- Show available next steps as clickable nodes (only if no contradiction)
+  let nextStepsSection := if frContradiction.isSome then ""
+    else if nextRules.isEmpty then
+      if es.state.goals.isEmpty then
+        "  complete [label=\"✓ All goals resolved\", shape=ellipse, style=filled, fillcolor=\"#90EE90\"];\n" ++
+        (if appliedRules.isEmpty then "" else s!"  rule_{appliedRules.length - 1} -> complete;\n")
+      else
+        "  nosource [label=\"✗ No sources available\", shape=ellipse, style=filled, fillcolor=\"#FFB6C1\"];\n" ++
+        (if appliedRules.isEmpty then "" else s!"  rule_{appliedRules.length - 1} -> nosource;\n")
     else
-      "  nosource [label=\"✗ No sources available\", shape=ellipse, style=filled, fillcolor=\"#FFB6C1\"];\n" ++
-      (if appliedRules.isEmpty then "" else s!"  rule_{appliedRules.length - 1} -> nosource;\n")
-  else
-    let nextNodes := nextRules.mapIdx fun i ruleName =>
-      let newPath := pathStr ++ (if pathStr.isEmpty then "" else "/") ++ ruleName
-      s!"  next_{i} [label=\"{escapeHTML ruleName}?\", shape=ellipse, style=filled, fillcolor=\"#ADD8E6\", href=\"/new?path={newPath}\"];\n"
-    let nextEdges := nextRules.mapIdx fun i _ =>
-      if appliedRules.isEmpty then s!"  initial_goal -> next_{i} [style=dashed];\n"
-      else s!"  rule_{appliedRules.length - 1} -> next_{i} [style=dashed];\n"
-    "".intercalate nextNodes ++ "".intercalate nextEdges
+      let nextNodes := nextRules.mapIdx fun i ruleName =>
+        -- Include goal index in path when not goal 0 (e.g., "ruleName@1")
+        let ruleWithGoal := if goalIdx == 0 then ruleName else s!"{ruleName}@{goalIdx}"
+        let newPath := pathStr ++ (if pathStr.isEmpty then "" else "/") ++ ruleWithGoal
+        s!"  next_{i} [label=\"{escapeHTML ruleName}?\", shape=ellipse, style=filled, fillcolor=\"#ADD8E6\", href=\"/new?path={newPath}\"];\n"
+      let nextEdges := nextRules.mapIdx fun i _ =>
+        if appliedRules.isEmpty then s!"  initial_goal -> next_{i} [style=dashed];\n"
+        else s!"  rule_{appliedRules.length - 1} -> next_{i} [style=dashed];\n"
+      "".intercalate nextNodes ++ "".intercalate nextEdges
 
   let footer := "}\n"
 
-  header ++ metadata ++ initialGoalNode ++ ruleNodesStr ++ edgesStr ++ nextStepsSection ++ footer
+  header ++ metadata ++ initialGoalNode ++ ruleNodesStr ++ edgesStr ++ contradictionSection ++ nextStepsSection ++ footer
 
 /-- Generate DOT visualization using protocol sources (legacy simple version) -/
 def generateDOTWithSources (es : ExploreState) : String :=
@@ -291,10 +380,12 @@ def generateDOTWithSources (es : ExploreState) : String :=
       "  subgraph cluster_goals {\n    label=\"Open Goals\";\n" ++ goalsJoined ++ "\n  }\n\n"
 
   -- Show choices for current goal using protocol sources
+  let ruleIndex := es.history.length
   let choicesSection := match es.state.goals with
     | [] => ""
     | goal :: _ =>
-      let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
+      let existingFr := es.state.frClaims
+      let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
       if apps.isEmpty then
         "  subgraph cluster_choices {\n    label=\"No sources available\";\n    color=red;\n    nosource [label=\"Dead end\"];\n  }\n\n"
       else
@@ -342,7 +433,9 @@ def applyProtocolSource (es : ExploreState) (idx : Nat) : Option ExploreState :=
   match es.state.goals with
   | [] => none  -- No goals
   | goal :: rest =>
-    let (apps, newNextMeta) := getProtocolSourcesWithMeta goal.content es.state.subst es.ctx.nextMeta
+    let existingFr := es.state.frClaims
+    let ruleIndex := es.history.length
+    let (apps, newNextMeta) := getProtocolSourcesWithMeta goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
     match apps[idx]? with
     | none => none  -- Invalid index
     | some app =>
@@ -359,11 +452,13 @@ def applyProtocolSource (es : ExploreState) (idx : Nat) : Option ExploreState :=
         let (factGoals, actionGoals) := allGoals.partition isFactGoal
         let prioritizedGoals := factGoals ++ actionGoals
         -- Update state
+        -- ruleIndex is the path position (#N in visualization)
+        let ruleIndex := es.history.length
         let newState : ProofState := {
           goals := prioritizedGoals
           subst := σ'
           constraints := es.state.constraints ++ app.newConstraints
-          frClaims := app.frClaims.map (·, goal.id) ++ es.state.frClaims
+          frClaims := app.frClaims.map (·, goal.id, app.ruleName, ruleIndex) ++ es.state.frClaims
           trace := app.emittedActions.map (·, goal.id) ++ es.state.trace
           resolvedGoals := goal :: es.state.resolvedGoals
         }
@@ -386,16 +481,34 @@ def applyProtocolSourceByName (es : ExploreState) (ruleName : String) : Option (
   match es.state.goals with
   | [] => none
   | goal :: _ =>
-    let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
+    let existingFr := es.state.frClaims
+    let ruleIndex := es.history.length
+    let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
     match apps.findIdx? (·.ruleName == ruleName) with
     | none => none
     | some idx =>
       applyProtocolSource es idx |>.map (·, idx)
 
+/-- Apply a rule by name to a specific goal index.
+    Reorders goals to put the selected goal first, then applies the rule. -/
+def applyProtocolSourceByNameToGoal (es : ExploreState) (ruleName : String) (goalIdx : Nat) : Option (ExploreState × Nat) :=
+  if goalIdx == 0 || goalIdx >= es.state.goals.length then
+    applyProtocolSourceByName es ruleName
+  else
+    -- Reorder goals to put the selected goal first
+    match es.state.goals[goalIdx]? with
+    | none => none
+    | some selectedGoal =>
+      let otherGoals := es.state.goals.take goalIdx ++ es.state.goals.drop (goalIdx + 1)
+      let reorderedState := { es.state with goals := selectedGoal :: otherGoals }
+      let reorderedEs := { es with state := reorderedState }
+      applyProtocolSourceByName reorderedEs ruleName
+
 /-- Build an AppliedRule from rule application context.
-    σ should be the final substitution (after all rules applied) for consistent variable naming. -/
+    σ should be the final substitution (after all rules applied) for consistent variable naming.
+    baseVar is the nextMeta at the time of rule application, used to instantiate rule spec conclusions. -/
 def mkAppliedRule (id : Nat) (ruleName : String) (goal : Goal) (app : RuleApplication) (σ : Subst)
-    (createdByRuleId : Option Nat) (premiseIndex : Option Nat) : AppliedRule :=
+    (createdByRuleId : Option Nat) (premiseIndex : Option Nat) (baseVar : MetaVarId) : AppliedRule :=
   -- Use σ directly - when called from buildAppliedRules, this is the final substitution
   -- which already includes all bindings from all rule applications
   let resolvedGoal := prettyGoalContent goal.content σ
@@ -403,8 +516,16 @@ def mkAppliedRule (id : Nat) (ruleName : String) (goal : Goal) (app : RuleApplic
   let premises := app.newGoals.map (prettyGoalContent · σ)
   -- Add Fr claims as premises
   let frPremises := app.frClaims.map fun t => s!"Fr({prettyTerm t σ})"
-  -- Get conclusions (what this rule produces - the resolved goal)
-  let conclusions := [resolvedGoal]
+  -- Get conclusions by looking up the rule spec and instantiating with baseVar
+  let conclusions := match minimalPSKRules.find? (fun (spec : ProtocolRuleSpec) => spec.name == ruleName) with
+    | some spec =>
+      -- Convert spec conclusions to SymFacts and pretty-print them
+      spec.conclusion.map fun fp =>
+        let symFact := fp.toSymFact baseVar
+        prettyFact symFact σ
+    | none =>
+      -- Built-in rule (like isend, coerce, etc.) - just use the resolved goal
+      [resolvedGoal]
   -- Get actions
   let actions := app.emittedActions.map (prettyAction · σ)
   -- Check if KU rule
@@ -435,6 +556,7 @@ structure RuleAppData where
   app : RuleApplication
   createdByRuleId : Option Nat
   premiseIndex : Option Nat
+  baseVar : MetaVarId  -- The nextMeta at time of rule application (for instantiating spec conclusions)
 
 /-- Build applied rules list by replaying from initial state, tracking goal provenance.
     Takes an optional substitution to use for rendering. If provided, uses that substitution
@@ -446,11 +568,17 @@ def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst)
              : List RuleAppData × ExploreState :=
     match remainingPath with
     | [] => (acc.reverse, es)
-    | ruleName :: rest =>
-      match es.state.goals with
-      | [] => (acc.reverse, es)
-      | goal :: _ =>
-        let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
+    | step :: rest =>
+      -- Parse goal index from path step (e.g., "ruleName@1")
+      let (ruleName, goalIdx) := parsePathStep step
+      -- Get the goal to work on (reorder if needed)
+      let actualGoalIdx := if goalIdx < es.state.goals.length then goalIdx else 0
+      match es.state.goals[actualGoalIdx]? with
+      | none => (acc.reverse, es)
+      | some goal =>
+        let existingFr := es.state.frClaims
+        let ruleIndex := es.history.length
+        let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
         match apps.find? (·.ruleName == ruleName) with
         | none => (acc.reverse, es)
         | some app =>
@@ -464,8 +592,9 @@ def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst)
             app := app
             createdByRuleId := createdByRuleId
             premiseIndex := premiseIndex
+            baseVar := es.ctx.nextMeta
           }
-          match applyProtocolSourceByName es ruleName with
+          match applyProtocolSourceByNameToGoal es ruleName goalIdx with
           | none => (acc.reverse, es)
           | some (newEs, _) =>
             let newGoalProvenance := newEs.state.goals.take app.newGoals.length |>.mapIdx fun i g =>
@@ -479,24 +608,70 @@ def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst)
   -- Use provided substitution if available, otherwise use the computed final substitution
   let finalSubst := renderSubst.getD finalEs.state.subst
   ruleDataList.map fun rd =>
-    mkAppliedRule rd.id rd.ruleName rd.goal rd.app finalSubst rd.createdByRuleId rd.premiseIndex
+    mkAppliedRule rd.id rd.ruleName rd.goal rd.app finalSubst rd.createdByRuleId rd.premiseIndex rd.baseVar
 
 /-- Build applied rules list by replaying from initial state -/
 def buildAppliedRules (path : List String) : List AppliedRule :=
   buildAppliedRulesWithSubst path none
 
+/-- Result of navigation - either success with optional contradiction, or failure -/
+inductive NavResult where
+  | success : ExploreState → List String → PathCache → Option FrConflictInfo → NavResult
+  | failure : NavResult
+
+/-- Check if the last step of a path has an Fr conflict.
+    We need to look at the state BEFORE the last step was applied. -/
+def checkFrConflictForLastStep (targetPath : List String) : Option FrConflictInfo :=
+  match targetPath.getLast? with
+  | none => none
+  | some lastStep =>
+    -- Navigate to the state before the last step
+    let prefixPath := targetPath.dropLast
+    let rec navigatePrefix (es : ExploreState) (path : List String) : Option ExploreState :=
+      match path with
+      | [] => some es
+      | step :: rest =>
+        let (ruleName, goalIdx) := parsePathStep step
+        match applyProtocolSourceByNameToGoal es ruleName goalIdx with
+        | none => none
+        | some (newEs, _) => navigatePrefix newEs rest
+    match navigatePrefix initNonceSecrecy prefixPath with
+    | none => none
+    | some prefixEs =>
+      -- Now check if the last step has an Fr conflict
+      let (ruleName, goalIdx) := parsePathStep lastStep
+      let actualGoalIdx := if goalIdx < prefixEs.state.goals.length then goalIdx else 0
+      match prefixEs.state.goals[actualGoalIdx]? with
+      | none => none
+      | some goal =>
+        let existingFr := prefixEs.state.frClaims
+        let ruleIndex := prefixEs.history.length
+        let apps := getProtocolSources goal.content prefixEs.state.subst prefixEs.ctx.nextMeta existingFr ruleIndex
+        match apps.find? (·.ruleName == ruleName) with
+        | none => none
+        | some app => app.frConflict
+
 /-- Navigate to a path, using cache where possible.
-    Returns the new state and whether navigation succeeded. -/
+    Returns the new state and whether navigation succeeded.
+    If the last step would cause an Fr linearity violation, stores the contradiction info. -/
 def navigateToPath (state : ReplState) (targetPath : List String) : ReplState × Bool :=
+  -- Determine selectedGoalIdx from the last path step (if it has @N suffix)
+  let selectedGoalIdx := match targetPath.getLast? with
+    | none => 0
+    | some lastStep => (parsePathStep lastStep).2
   -- Check if we already have this exact path cached
   match state.cache.get targetPath with
   | some es =>
     -- Rebuild applied rules from path, using cached state's substitution for consistent rendering
     let appliedRules := buildAppliedRulesWithSubst targetPath (some es.state.subst)
+    -- Re-check for Fr conflict since the cache doesn't store it
+    let frConflict := checkFrConflictForLastStep targetPath
     let newState := { state with
       explore := es
       currentPath := targetPath
       appliedRules := appliedRules
+      selectedGoalIdx := selectedGoalIdx  -- Preserve goal index from path suffix
+      frContradiction := frConflict
     }
     (newState, true)
   | none =>
@@ -504,23 +679,51 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
     let (startPath, startEs) := state.cache.longestPrefix targetPath |>.getD ([], initNonceSecrecy)
     let remainingPath := targetPath.drop startPath.length
 
-    -- Replay from the cached prefix
-    let rec replay (es : ExploreState) (path : List String) (currentPath : List String) (cache : PathCache) : Option (ExploreState × List String × PathCache) :=
+    -- Replay from the cached prefix, tracking Fr conflicts
+    let rec replay (es : ExploreState) (path : List String) (currentPath : List String) (cache : PathCache)
+        : NavResult :=
       match path with
-      | [] => some (es, currentPath, cache)
-      | ruleName :: rest =>
-        match applyProtocolSourceByName es ruleName with
-        | none => none  -- Rule not available
-        | some (newEs, _) =>
-          let newPath := currentPath ++ [ruleName]
-          let newCache := cache.set newPath newEs  -- Cache each step
-          replay newEs rest newPath newCache
+      | [] => .success es currentPath cache none
+      | step :: rest =>
+        -- Parse goal index from path step (e.g., "ruleName@1")
+        let (ruleName, goalIdx) := parsePathStep step
+        -- Get the goal to work on (reorder if needed)
+        let actualGoalIdx := if goalIdx < es.state.goals.length then goalIdx else 0
+        match es.state.goals[actualGoalIdx]? with
+        | none => .failure
+        | some goal =>
+          -- Get available sources to check for Fr conflict
+          let existingFr := es.state.frClaims
+          let ruleIndex := es.history.length
+          let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
+          match apps.find? (·.ruleName == ruleName) with
+          | none => .failure  -- Rule not available
+          | some app =>
+            -- Check if this rule has an Fr conflict
+            match app.frConflict with
+            | some conflictInfo =>
+              -- Fr conflict detected! Return success with the contradiction
+              -- We still apply the rule for visualization purposes
+              match applyProtocolSourceByNameToGoal es ruleName goalIdx with
+              | none => .failure
+              | some (newEs, _) =>
+                let newPath := currentPath ++ [step]
+                let newCache := cache.set newPath newEs
+                .success newEs newPath newCache (some conflictInfo)
+            | none =>
+              -- No conflict, apply normally
+              match applyProtocolSourceByNameToGoal es ruleName goalIdx with
+              | none => .failure
+              | some (newEs, _) =>
+                let newPath := currentPath ++ [step]
+                let newCache := cache.set newPath newEs
+                replay newEs rest newPath newCache
 
     match replay startEs remainingPath startPath state.cache with
-    | none =>
+    | .failure =>
       -- Navigation failed - stay at current state
       (state, false)
-    | some (finalEs, finalPath, finalCache) =>
+    | .success finalEs finalPath finalCache frConflict =>
       -- Rebuild applied rules from path, using final state's substitution for consistent rendering
       let appliedRules := buildAppliedRulesWithSubst finalPath (some finalEs.state.subst)
       let newState := { state with
@@ -528,26 +731,66 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
         currentPath := finalPath
         cache := finalCache
         appliedRules := appliedRules
+        selectedGoalIdx := selectedGoalIdx  -- Preserve goal index from path suffix
+        frContradiction := frConflict
       }
       (newState, true)
 
-/-- Generate choices JSON with path info -/
-def choicesToJsonWithPath (es : ExploreState) (path : List String) : String :=
+/-- Generate choices JSON with path info, including all goals for goal picker.
+    If frContradiction is set, includes a contradiction field in the response. -/
+def choicesToJsonWithPath (es : ExploreState) (path : List String) (selectedGoalIdx : Nat := 0)
+    (frContradiction : Option FrConflictInfo := none) : String :=
   let pathStr := "/".intercalate path
+  let nl := "\n"
+  -- Generate JSON for all goals (for goal picker UI)
+  let allGoalsJson := es.state.goals.mapIdx fun i g =>
+    let content := prettyGoalContent g.content es.state.subst
+    let selected := if i == selectedGoalIdx then "true" else "false"
+    s!"    \{\"index\": {i}, \"id\": {g.id}, \"content\": \"{escapeJson content}\", \"selected\": {selected}}"
+  let allGoalsStr := (",\n").intercalate allGoalsJson
+  -- Generate contradiction JSON if present
+  let contradictionJson := match frContradiction with
+    | some info =>
+      let termStr := prettyTerm info.term es.state.subst
+      -- Distinguish between Fr linearity violation and fresh-vs-const conflict
+      let conflictType := if info.conflictingRule == "pub" then "freshConstConflict" else "frLinearityViolation"
+      s!", \"contradiction\": \{\"type\": \"{conflictType}\", \"term\": \"{escapeJson termStr}\", \"originalRule\": \"{escapeJson info.originalClaim.ruleName}\", \"originalDepth\": {info.originalClaim.depth}, \"conflictDepth\": {info.conflictDepth}, \"conflictingRule\": \"{escapeJson info.conflictingRule}\"}"
+    | none => ""
   match es.state.goals with
-  | [] => "{\"status\": \"complete\", \"path\": \"" ++ escapeJson pathStr ++ "\", \"message\": \"No more goals - proof complete\"}"
-  | goal :: _ =>
-    let goalStr := prettyGoalContent goal.content es.state.subst
-    let nl := "\n"
-    let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta
-    if apps.isEmpty then
-      "{\"status\": \"ok\", \"path\": \"" ++ escapeJson pathStr ++ "\", \"goal\": \"" ++ escapeJson goalStr ++ "\", \"goalId\": " ++ toString goal.id ++ ", \"choices\": [], \"message\": \"No sources available\"}"
-    else
-      let appsJson := apps.mapIdx fun i app =>
-        let newGoalsStr := app.newGoals.map (prettyGoalContent · es.state.subst) |> ", ".intercalate
-        "  {\"index\": " ++ toString i ++ ", \"rule\": \"" ++ escapeJson app.ruleName ++ "\", \"newGoals\": \"" ++ escapeJson newGoalsStr ++ "\"}"
-      let appsStr := (",\n").intercalate appsJson
-      "{\"status\": \"ok\", \"path\": \"" ++ escapeJson pathStr ++ "\", \"goal\": \"" ++ escapeJson goalStr ++ "\", \"goalId\": " ++ toString goal.id ++ ", \"choices\": [" ++ nl ++ appsStr ++ nl ++ "]}"
+  | [] =>
+    "{\"status\": \"complete\", \"path\": \"" ++ escapeJson pathStr ++ "\"" ++ contradictionJson ++ ", \"message\": \"No more goals - proof complete\"}"
+  | _ =>
+    -- Get the selected goal (or first if invalid index)
+    let goalIdx := if selectedGoalIdx < es.state.goals.length then selectedGoalIdx else 0
+    match es.state.goals[goalIdx]? with
+    | none => "{\"status\": \"error\", \"message\": \"Invalid goal index\"}"
+    | some goal =>
+      let goalStr := prettyGoalContent goal.content es.state.subst
+      let existingFr := es.state.frClaims
+      let ruleIndex := es.history.length
+      let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
+      if apps.isEmpty then
+        "{\"status\": \"ok\", \"path\": \"" ++ escapeJson pathStr ++
+        "\", \"goal\": \"" ++ escapeJson goalStr ++
+        "\", \"goalId\": " ++ toString goal.id ++
+        ", \"selectedGoalIdx\": " ++ toString goalIdx ++
+        ", \"allGoals\": [" ++ nl ++ allGoalsStr ++ nl ++ "  ]" ++
+        contradictionJson ++
+        ", \"choices\": [], \"message\": \"No sources available\"}"
+      else
+        let appsJson := apps.mapIdx fun i app =>
+          let newGoalsStr := app.newGoals.map (prettyGoalContent · es.state.subst) |> ", ".intercalate
+          -- Include @goalIdx suffix in rule name when not goal 0
+          let ruleWithGoal := if goalIdx == 0 then app.ruleName else s!"{app.ruleName}@{goalIdx}"
+          "  {\"index\": " ++ toString i ++ ", \"rule\": \"" ++ escapeJson ruleWithGoal ++ "\", \"newGoals\": \"" ++ escapeJson newGoalsStr ++ "\"}"
+        let appsStr := (",\n").intercalate appsJson
+        "{\"status\": \"ok\", \"path\": \"" ++ escapeJson pathStr ++
+        "\", \"goal\": \"" ++ escapeJson goalStr ++
+        "\", \"goalId\": " ++ toString goal.id ++
+        ", \"selectedGoalIdx\": " ++ toString goalIdx ++
+        ", \"allGoals\": [" ++ nl ++ allGoalsStr ++ nl ++ "  ]" ++
+        contradictionJson ++
+        ", \"choices\": [" ++ nl ++ appsStr ++ nl ++ "]}"
 
 partial def replLoop (state : ReplState) : IO Unit := do
   IO.println "READY"
@@ -572,14 +815,16 @@ where
       (ReplState.init, "{\"status\": \"ok\", \"message\": \"Initialized with nonce secrecy goal\"}")
 
     | ["choices"] =>
-      (state, choicesToJsonWithPath state.explore state.currentPath)
+      (state, choicesToJsonWithPath state.explore state.currentPath state.selectedGoalIdx state.frContradiction)
 
     | ["apply", idxStr] =>
       match idxStr.toNat? with
       | some idx =>
         match state.explore.state.goals with
         | goal :: _ =>
-          let apps := getProtocolSources goal.content state.explore.state.subst state.explore.ctx.nextMeta
+          let existingFr := state.explore.state.frClaims
+          let ruleIndex := state.explore.history.length
+          let apps := getProtocolSources goal.content state.explore.state.subst state.explore.ctx.nextMeta existingFr ruleIndex
           match apps[idx]? with
           | some app =>
             match applyProtocolSource state.explore idx with
@@ -593,8 +838,8 @@ where
                 |>.map (prevRule.id, ·)
               let createdByRuleId := createdBy.map (·.1)
               let premiseIndex := createdBy.map (·.2)
-              -- Build the applied rule
-              let newAppliedRule := mkAppliedRule state.appliedRules.length ruleName goal app state.explore.state.subst createdByRuleId premiseIndex
+              -- Build the applied rule (baseVar is the nextMeta BEFORE applying the rule)
+              let newAppliedRule := mkAppliedRule state.appliedRules.length ruleName goal app state.explore.state.subst createdByRuleId premiseIndex state.explore.ctx.nextMeta
               let newAppliedRules := state.appliedRules ++ [newAppliedRule]
               let newState := { state with explore := newExplore, currentPath := newPath, cache := newCache, appliedRules := newAppliedRules }
               (newState, "{\"status\": \"ok\", \"applied\": " ++ toString idx ++ ", \"rule\": \"" ++ escapeJson ruleName ++ "\", \"path\": \"" ++ escapeJson ("/".intercalate newPath) ++ "\"}")
@@ -610,7 +855,9 @@ where
     | ["apply_name", ruleName] =>
       match state.explore.state.goals with
       | goal :: _ =>
-        let apps := getProtocolSources goal.content state.explore.state.subst state.explore.ctx.nextMeta
+        let existingFr := state.explore.state.frClaims
+        let ruleIndex := state.explore.history.length
+        let apps := getProtocolSources goal.content state.explore.state.subst state.explore.ctx.nextMeta existingFr ruleIndex
         match apps.find? (·.ruleName == ruleName) with
         | some app =>
           match applyProtocolSourceByName state.explore ruleName with
@@ -623,8 +870,8 @@ where
               |>.map (prevRule.id, ·)
             let createdByRuleId := createdBy.map (·.1)
             let premiseIndex := createdBy.map (·.2)
-            -- Build the applied rule
-            let newAppliedRule := mkAppliedRule state.appliedRules.length ruleName goal app state.explore.state.subst createdByRuleId premiseIndex
+            -- Build the applied rule (baseVar is the nextMeta BEFORE applying the rule)
+            let newAppliedRule := mkAppliedRule state.appliedRules.length ruleName goal app state.explore.state.subst createdByRuleId premiseIndex state.explore.ctx.nextMeta
             let newAppliedRules := state.appliedRules ++ [newAppliedRule]
             let newState := { state with explore := newExplore, currentPath := newPath, cache := newCache, appliedRules := newAppliedRules }
             (newState, "{\"status\": \"ok\", \"applied\": " ++ toString idx ++ ", \"rule\": \"" ++ escapeJson ruleName ++ "\", \"path\": \"" ++ escapeJson ("/".intercalate newPath) ++ "\"}")
@@ -641,7 +888,7 @@ where
       let targetPath := pathStr.splitOn "/" |>.filter (· != "")
       let (newState, success) := navigateToPath state targetPath
       if success then
-        (newState, choicesToJsonWithPath newState.explore newState.currentPath)
+        (newState, choicesToJsonWithPath newState.explore newState.currentPath newState.selectedGoalIdx newState.frContradiction)
       else
         (state, "{\"status\": \"error\", \"message\": \"Cannot navigate to path: " ++ escapeJson pathStr ++ "\"}")
 
@@ -664,11 +911,23 @@ where
             (state, "{\"status\": \"error\", \"message\": \"Cannot go back\"}")
 
     | ["dot"] =>
-      let dot := generateTamarinDOT state.appliedRules state.explore state.currentPath
+      let dot := generateTamarinDOT state.appliedRules state.explore state.currentPath state.selectedGoalIdx state.frContradiction
       (state, "{\"status\": \"ok\", \"path\": \"" ++ escapeJson ("/".intercalate state.currentPath) ++ "\", \"dot\": \"" ++ escapeJson dot ++ "\"}")
 
     | ["state"] =>
       (state, stateToJson state.explore)
+
+    | ["goal", idxStr] =>
+      -- Select a goal by index and update selected goal in state
+      match idxStr.toNat? with
+      | some idx =>
+        if idx < state.explore.state.goals.length then
+          let newState := { state with selectedGoalIdx := idx }
+          (newState, choicesToJsonWithPath state.explore state.currentPath idx state.frContradiction)
+        else
+          (state, "{\"status\": \"error\", \"message\": \"Invalid goal index: " ++ idxStr ++ "\"}")
+      | none =>
+        (state, "{\"status\": \"error\", \"message\": \"Invalid goal index: " ++ idxStr ++ "\"}")
 
     | ["subst"] =>
       -- Debug: dump the current substitution bindings

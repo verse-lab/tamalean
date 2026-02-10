@@ -167,6 +167,8 @@ structure RuleApplication where
   newConstraints : List Constraint   -- Constraints this adds
   frClaims : List SymTerm            -- Fresh values claimed
   emittedActions : List SymActionFact -- Actions added to trace
+  /-- If set, applying this rule would cause an Fr linearity violation. -/
+  frConflict : Option FrConflictInfo := none
   deriving Repr
 
 -- ============================================================================
@@ -203,7 +205,9 @@ structure ProofState where
   goals : List Goal                         -- Open goals to resolve
   subst : Subst                             -- Current variable bindings (idempotent)
   constraints : List Constraint             -- All constraints
-  frClaims : List (SymTerm × GoalId)        -- Fr linearity tracking
+  /-- Fr linearity tracking: (term, goalId, ruleName, ruleIndex)
+      ruleIndex is the path position (#N in visualization) where Fr was claimed -/
+  frClaims : List (SymTerm × GoalId × String × Nat)
   trace : List (SymActionFact × GoalId)     -- Actions on trace
   resolvedGoals : List Goal                 -- Goals we've already resolved
   deriving Repr
@@ -463,8 +467,9 @@ def getChoices (ctx : GlobalCtx) (state : ProofState) : Option (AvailableChoices
     ) ([], ctx)
     some ({ goal := goal, applications := apps }, finalCtx)
 
-/-- Apply a rule application to the current state -/
-def applyRule (ctx : GlobalCtx) (state : ProofState) (app : RuleApplication)
+/-- Apply a rule application to the current state.
+    ruleIndex is the path position (#N in visualization) for provenance tracking. -/
+def applyRule (ctx : GlobalCtx) (state : ProofState) (app : RuleApplication) (ruleIndex : Nat)
     : StepResult :=
   match state.goals with
   | [] => .done ctx state
@@ -475,8 +480,8 @@ def applyRule (ctx : GlobalCtx) (state : ProofState) (app : RuleApplication)
     | some σ' =>
       -- 2. Add new constraints
       let allConstraints := state.constraints ++ app.newConstraints
-      -- 3. Track Fr claims (simplified - no linearity check for now)
-      let frClaims' := app.frClaims.map (·, goal.id) ++ state.frClaims
+      -- 3. Track Fr claims with rule name and rule index for provenance
+      let frClaims' := app.frClaims.map (·, goal.id, app.ruleName, ruleIndex) ++ state.frClaims
       -- 4. Add trace actions
       let trace' := app.emittedActions.map (·, goal.id) ++ state.trace
       -- 5. Allocate fresh goal IDs
@@ -632,7 +637,9 @@ def applyChoice (es : ExploreState) (idx : Nat) : Option ExploreState :=
     match c.applications[idx]? with
     | none => none
     | some app =>
-      match applyRule ctx' es.state app with
+      -- ruleIndex is the path position (#N in visualization)
+      let ruleIndex := es.history.length
+      match applyRule ctx' es.state app ruleIndex with
       | .ok ctx'' state' =>
         some {
           ctx := ctx''
