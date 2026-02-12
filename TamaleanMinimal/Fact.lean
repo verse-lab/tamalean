@@ -3,6 +3,15 @@ import Mathlib.Data.Multiset.Basic
 import Mathlib.Data.Multiset.Filter
 import Mathlib.Data.Finset.Basic
 
+/-!
+# Fact
+
+Defines `TamarinFact` (protocol state facts: In, Out, Fr, KD, KU, and MinimalPSK-specific state
+facts) and `ActionFact` (trace labels: Fresh, KU, K, Secret, Honest, Reveal, etc.). Includes
+persistence classification, multiset filter helpers (`filterLinear`, `filterPersistent`), and
+`ToString` / `Repr` instances.
+-/
+
 inductive TamarinFact
   | In : Term → TamarinFact
   | Out : Term → TamarinFact

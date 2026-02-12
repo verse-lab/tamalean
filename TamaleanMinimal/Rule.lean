@@ -1,5 +1,14 @@
 import TamaleanMinimal.BuiltIn
 
+/-!
+# Rule
+
+Protocol-specific rules for the MinimalPSK protocol and the `MinimalProtocol` instance of the
+`Protocol` class. Defines `MinimalProtocolRule` (registerPsk, revealPsk, initA, initB, i1Send,
+r1Receive, b2Send, a2Receive) and proves the syntactic assumptions required by `Protocol`
+(no Fresh/Fr production by protocol rules).
+-/
+
 -- ============================================================================
 -- Protocol-Specific Rules for the Minimal PSK Protocol
 -- ============================================================================
@@ -80,6 +89,9 @@ end MinimalProtocolRule
 instance MinimalProtocol : Protocol where
   ProtocolRule := MinimalProtocolRule
   protocol_no_Fr := by
+    intro P L Q f hRule
+    cases hRule <;> simp
+  protocol_no_Fresh := by
     intro P L Q f hRule
     cases hRule <;> simp
 

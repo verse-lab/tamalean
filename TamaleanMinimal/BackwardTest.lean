@@ -1,4 +1,6 @@
-import TamaleanMinimal.BackwardSolverProofs
+import TamaleanMinimal.BackwardSolverExample
+
+namespace MinimalPSK
 
 -- Test: gen_fresh should be blocked for protocol nonces
 #eval! do
@@ -42,6 +44,8 @@ import TamaleanMinimal.BackwardSolverProofs
     printProofTree tree
   | none =>
     IO.println "✗ Search did not complete"
+
+end MinimalPSK
 
 -- Verify the theorem type
 #check @nonce_secrecy

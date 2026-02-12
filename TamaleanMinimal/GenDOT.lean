@@ -1,4 +1,4 @@
-import TamaleanMinimal.BackwardSolverAuto
+import TamaleanMinimal.BackwardSolverExample
 
 /-
 CLI entry point: generate DOT or HTML tree for PSK secrecy proof.

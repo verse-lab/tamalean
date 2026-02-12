@@ -5,7 +5,7 @@
   Maintains state between requests for interactive exploration.
   Supports path-based navigation with state caching for efficient subtree switching.
 
-  Uses the existing protocol configuration from BackwardSolverAuto to
+  Uses the existing protocol configuration from BackwardSolverExample to
   get protocol-specific rule sources.
 
   Usage: lake env lean --run TamaleanMinimal/BackwardSearchServer.lean
@@ -24,7 +24,7 @@
 -/
 
 import TamaleanMinimal.BackwardSearch
-import TamaleanMinimal.BackwardSolverAuto
+import TamaleanMinimal.BackwardSolverExample
 
 open BackwardSearch
 

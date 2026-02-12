@@ -3,7 +3,7 @@
 
   These tests document important bug fixes and ensure they don't regress.
 -/
-import TamaleanMinimal.BackwardSolverAuto
+import TamaleanMinimal.BackwardSolverExample
 import TamaleanMinimal.BackwardSearchServer
 
 -- ============================================================================

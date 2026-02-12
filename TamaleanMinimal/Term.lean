@@ -1,5 +1,13 @@
 import Mathlib.Tactic.Lemma
 
+/-!
+# Term
+
+Concrete terms for the Tamarin-style protocol model. Includes `Term` (Fresh, Const, Hash, SEnc, Pair),
+predicates `IsFresh` / `IsConst`, a `ToString` instance, and freshness lemmas (`fresh_not_compound`,
+`fresh_not_const`).
+-/
+
 inductive Term
   | Fresh : Nat → Term
   | Const : String → Term
@@ -45,3 +53,14 @@ lemma fresh_const_distinct : IsFresh t1 → IsConst t2 → t1 ≠ t2 :=
   by
     unfold IsFresh IsConst
     grind
+
+/-- A fresh term is not a pair, senc, or hash -/
+lemma fresh_not_compound (hfr : IsFresh t) :
+    (∀ x y, t ≠ Term.Pair x y) ∧ (∀ m k, t ≠ Term.SEnc m k) ∧ (∀ x, t ≠ Term.Hash x) := by
+  unfold IsFresh at hfr
+  cases t <;> simp_all
+
+/-- A fresh term is not a constant -/
+lemma fresh_not_const (hfr : IsFresh t) : ¬IsConst t := by
+  unfold IsFresh IsConst at *
+  cases t <;> simp_all

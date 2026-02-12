@@ -6,6 +6,30 @@ import Mathlib.Data.List.Induction
 import TamaleanMinimal.Fact
 import TamaleanMinimal.Term
 
+/-!
+# Built-in Rules and Trace Infrastructure
+
+Core infrastructure for Tamarin-style protocol verification, generic over any `Protocol` instance.
+
+## Sections
+1. **Basic Types** -- Premise, Conclusion, ActionLabel, Trace, TamarinState
+2. **Linear Fact Helpers** -- filterLinear/filterPersistent lemmas
+3. **Built-in Rules** -- BuiltInRule (fr, coerce, pub, gen_fresh, isend, irecv, ku_*, kd_*)
+4. **Protocol Class** -- Syntactic assumptions for protocol-specific rules
+5. **Generic Rule** -- Combines built-in and protocol rules
+6. **Step and Traces** -- Step relation, atIdx, forallTraces/existsTrace macros
+7. **Trace Validity** -- Fresh values generated at different points are distinct
+8. **DetailedTrace** -- RuleApplication, deterministic traces
+9. **Conversion Lemmas** -- Between DetailedTrace and Trace
+10. **Fact Production Lemmas** -- Fr only from fr rule, Fr_in_Q_implies_IsFresh
+11. **Counter and Subsequence** -- Steps_counter, subsequence lemmas
+12. **Transitivity** -- atIdx/detailedAtIdx/ruleAppliedAt/factOccursAt transitivity
+13. **Rule Application** -- detailedAtIdx ↔ ruleAppliedAt ↔ factOccursAt conversions
+14. **Step Determinism** -- Step/DetailedSteps determinism
+15. **Fr Linearity** -- Full proof chain for Fr linear consumption
+16. **Fresh Action Lemmas** -- Protocol-independent: Fr_Fact/Action_requires_IsFresh, no_Fr_compound
+-/
+
 -- ============================================================================
 -- Basic Type Definitions
 -- ============================================================================
@@ -114,6 +138,8 @@ class Protocol where
   ProtocolRule : Premise → ActionLabel → Conclusion → Prop
   /-- Protocol rules do not produce Fr facts -/
   protocol_no_Fr : ∀ P L Q f, ProtocolRule P L Q → TamarinFact.Fr f ∉ Q
+  /-- Protocol rules do not emit Fresh actions (only the built-in fr rule does) -/
+  protocol_no_Fresh : ∀ P L Q f, ProtocolRule P L Q → ActionFact.Fresh f ∉ L
 
 -- ============================================================================
 -- Generic Rule: Combines built-in and protocol rules
@@ -430,6 +456,32 @@ lemma Fr_only_from_fr {r : Rule Proto P L Q} :
     | kd_sdec => simp at hFr
   | protocol pr =>
     -- Protocol rules don't produce Fr by assumption
+    exact absurd hFr (Protocol.protocol_no_Fr P L Q f pr)
+
+/-- If Fr(f) is in the conclusion of a rule, then f is fresh.
+    This follows because only the built-in `fr` rule produces Fr facts,
+    and it requires `IsFresh f`. Protocol rules are excluded by `protocol_no_Fr`. -/
+lemma Fr_in_Q_implies_IsFresh {r : Rule Proto P L Q} (hFr : TamarinFact.Fr f ∈ Q) : IsFresh f := by
+  cases r with
+  | builtIn bir =>
+    cases bir with
+    | @fr f' hfr =>
+      simp at hFr
+      subst hFr
+      exact hfr
+    | coerce => simp at hFr
+    | pub _ => simp at hFr
+    | gen_fresh => simp at hFr
+    | isend => simp at hFr
+    | irecv => simp at hFr
+    | iequality => simp at hFr
+    | ku_pair => simp at hFr
+    | ku_senc => simp at hFr
+    | ku_hash => simp at hFr
+    | kd_fst => simp at hFr
+    | kd_snd => simp at hFr
+    | kd_sdec => simp at hFr
+  | protocol pr =>
     exact absurd hFr (Protocol.protocol_no_Fr P L Q f pr)
 
 -- ============================================================================
@@ -1176,14 +1228,14 @@ lemma Fr_Q_eq_singleton {r : Rule Proto P L Q} (hFr : TamarinFact.Fr f ∈ Q) :
 lemma Fr_implies_creation
     (hsteps : DetailedSteps (Proto := Proto) initialState dt n s)
     (hf : TamarinFact.Fr f ∈ s) :
-    ∃ k, k < n ∧ detailedAtIdx dt (ActionFact.Fresh f) k := by
+    ∃ k, k < n ∧ detailedAtIdx dt (ActionFact.Fresh f) k ∧ IsFresh f := by
   -- Fr f is in the state, so some rule must have produced it
   obtain ⟨P', L', Q', r', idx', hraa', hFr_in_Q', hidx'_lt⟩ := fact_produced_by_rule hsteps hf
   -- Fr is only produced by the fr rule with Fresh f action
   have hFresh_and_P : ActionFact.Fresh f ∈ L' ∧ P' = ∅ := @Fr_only_from_fr Proto P' L' Q' f r' hFr_in_Q'
-  refine ⟨idx', hidx'_lt, ?_⟩
+  have hIsFresh : IsFresh f := @Fr_in_Q_implies_IsFresh Proto P' L' Q' f r' hFr_in_Q'
   have hdt : DetailedTraces dt := DetailedTraces.mk ⟨n, s, hsteps⟩
-  exact ruleAppliedAt_to_detailedAtIdx hdt hraa' hFresh_and_P.1
+  exact ⟨idx', hidx'_lt, ruleAppliedAt_to_detailedAtIdx hdt hraa' hFresh_and_P.1, hIsFresh⟩
 
 -- Note: Fr is a linear fact, so count is on linear component
 -- Helper for Fr_at_most_one: by induction on DetailedSteps
@@ -1236,7 +1288,7 @@ lemma Fr_at_most_one_aux
         have hFr_in_pre : TamarinFact.Fr f ∈ (⟨frame.linear, frame.persistent⟩ : TamarinState) := by
           simp only [Membership.mem, Fr_isPersistent, ite_false]
           exact Multiset.count_pos.mp (by omega : frame.linear.count (TamarinFact.Fr f) > 0)
-        obtain ⟨k, hk_lt, hFresh_k⟩ := Fr_implies_creation hsteps'_simp hFr_in_pre
+        obtain ⟨k, hk_lt, hFresh_k, _⟩ := Fr_implies_creation hsteps'_simp hFr_in_pre
         -- Fresh f at index k < n', and Fresh f at index n' (from ra.L)
         have hn' : n' = dt'.length := DetailedSteps_counter_exact hsteps'_simp
         have hFresh_n' : detailedAtIdx (dt' ++ [ra]) (ActionFact.Fresh f) n' := by
@@ -1515,7 +1567,7 @@ lemma Fr_consumed {r : Rule Proto P L Q}
           simp only [← List.append_assoc]; exact hdt_eq1
         have hdt_full' : DetailedTraces (dt1 ++ ([RuleApplication.mk P L Q r] ++ tail1)) := hdt_eq1'' ▸ hdt
         have hdt1_traces : DetailedTraces dt1 := DetailedTraces_subsequence hdt_full'
-        obtain ⟨k, hk_lt_i, hFresh_at_k⟩ := Fr_implies_creation hsteps_i hFr_in_s_i
+        obtain ⟨k, hk_lt_i, hFresh_at_k, _⟩ := Fr_implies_creation hsteps_i hFr_in_s_i
         -- Convert to detailedAtIdx dt
         have hFresh_at_k_dt : detailedAtIdx dt (ActionFact.Fresh f) k := by
           unfold detailedAtIdx at hFresh_at_k ⊢
@@ -1607,7 +1659,7 @@ lemma Fr_not_yet_created
   intro j hjlt hoccurs
   unfold factOccursAt at hoccurs
   obtain ⟨dt_j, tail_j, s_j, hdt_eq, hsteps_j, hFr_in_sj⟩ := hoccurs
-  obtain ⟨k, hk_lt_j, hFresh_k⟩ := Fr_implies_creation hsteps_j hFr_in_sj
+  obtain ⟨k, hk_lt_j, hFresh_k, _⟩ := Fr_implies_creation hsteps_j hFr_in_sj
   have hdt_traces : DetailedTraces dt := by
     unfold detailedAtIdx at hai; exact hai.1
   have hlen_j : dt_j.length = j := (DetailedSteps_counter_exact hsteps_j).symm
@@ -1735,3 +1787,56 @@ lemma ruleAppliedAt_Q_unique {r : Rule Proto P L Q} {r' : Rule Proto P' L' Q'} :
   have hprefix := List.append_inj heq hlen_eq
   simp at hprefix
   exact hprefix.2.1.2.2
+
+-- ============================================================================
+-- Fresh Action Lemmas (Protocol-Independent)
+-- ============================================================================
+
+/-- If Fr(f) occurs in a trace, then IsFresh f.
+    This follows from the fact that Fr is only produced by the fr rule which requires IsFresh.
+    Uses `protocol_no_Fr` to handle protocol rules generically. -/
+lemma Fr_Fact_requires_IsFresh
+    (hFr : factOccursAt (Proto := Proto) dt (TamarinFact.Fr f) j) :
+    IsFresh f := by
+  unfold factOccursAt at hFr
+  obtain ⟨dt_j, tail_j, s_j, hdt_eq, hsteps_j, hFr_in_sj⟩ := hFr
+  exact (Fr_implies_creation hsteps_j hFr_in_sj).choose_spec.2.2
+
+lemma Fr_Action_requires_IsFresh
+    (hFr : detailedAtIdx (Proto := Proto) dt (ActionFact.Fresh f) i) :
+    IsFresh f := by
+  unfold detailedAtIdx at hFr
+  obtain ⟨_, hi_bound, hget⟩ := hFr
+  cases t : dt[i] with
+  | mk P L Q r =>
+    rw [t] at hget
+    cases r with
+    | builtIn bir =>
+      cases bir with
+      | @fr f' hfr =>
+        simp only [Multiset.mem_singleton] at hget
+        injection hget with heq
+        subst heq
+        exact hfr
+      | coerce => simp at hget
+      | pub _ => simp at hget
+      | gen_fresh => simp at hget
+      | irecv => simp at hget
+      | isend => simp at hget
+      | ku_pair => simp at hget
+      | ku_senc => simp at hget
+      | ku_hash => simp at hget
+      | kd_fst => simp at hget
+      | kd_snd => simp at hget
+      | kd_sdec => simp at hget
+      | iequality => simp at hget
+    | protocol pr =>
+      exact absurd hget (Protocol.protocol_no_Fresh P L Q f pr)
+
+/-- No Fr(Pair _ _) can occur in a valid trace because IsFresh (Pair _ _) is false -/
+lemma no_Fr_compound :
+    ¬ factOccursAt (Proto := Proto) dt (TamarinFact.Fr (Term.Pair a b)) j := by
+  intro hFr
+  have hIsFresh := Fr_Fact_requires_IsFresh hFr
+  unfold IsFresh at hIsFresh
+  simp at hIsFresh

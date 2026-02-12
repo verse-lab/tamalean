@@ -8,7 +8,7 @@
   - Certification-ready: Designed to generate Lean proofs (future)
 -/
 
-import TamaleanMinimal.BackwardSolverCore
+import TamaleanMinimal.BackwardSolver
 
 -- ============================================================================
 -- Clean Backward Search Algorithm
@@ -25,7 +25,7 @@ namespace BackwardSearch
 -- Core Type Aliases
 -- ============================================================================
 
--- MetaVarId and FreshId are imported from BackwardSolverGeneric
+-- MetaVarId and FreshId are imported from BackwardSolverBase
 
 /-- Goal identifier (distinct from MetaVarId) -/
 structure GoalId where

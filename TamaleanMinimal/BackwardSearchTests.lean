@@ -10,7 +10,7 @@
   - Integration with protocol sources
 -/
 import TamaleanMinimal.BackwardSearchServer
-import TamaleanMinimal.BackwardSolverCore
+import TamaleanMinimal.BackwardSolver
 
 open BackwardSearch
 

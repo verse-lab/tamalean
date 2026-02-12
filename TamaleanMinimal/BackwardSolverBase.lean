@@ -1,5 +1,17 @@
 import TamaleanMinimal.BuiltIn
 
+/-!
+# Backward Solver Base
+
+Foundation types for the backward solver, shared by all backward solver modules. Defines:
+- **Type-safe identifiers**: `MetaVarId`, `FreshId`
+- **Symbolic terms**: `SymTerm` (metaVar, fresh, const, pair, senc, hash) with substitution
+- **Constraint system**: `Substitution`, `TermConstraint`, `ConstraintSystem` with unification
+- **Symbolic facts**: `SymTamarinFact`, `SymActionFact` with unification and matching
+- **Forbidden clauses**: `ForbiddenClause` with satisfaction checking
+- **Protocol action matcher**: `ProtocolActionMatcher` typeclass for mapping Ext actions to concrete types
+-/
+
 -- ============================================================================
 -- Type-Safe Identifiers
 -- ============================================================================
@@ -198,7 +210,7 @@ inductive TermConstraint where
 -- ============================================================================
 
 /-- Symbolic action facts for constraint tracking.
-    These are defined here (not in BackwardSolverCore) to avoid circular imports. -/
+    These are defined here (not in BackwardSolverState) to avoid circular imports. -/
 inductive SymActionFact where
   | Fresh : SymTerm → SymActionFact
   | K : SymTerm → SymActionFact
@@ -219,6 +231,26 @@ def SymActionFact.toString : SymActionFact → String
   | .Ext name ts => s!"{name}({ts})"
 
 instance : ToString SymActionFact := ⟨SymActionFact.toString⟩
+
+-- ============================================================================
+-- Protocol Action Matcher (typeclass for Ext action matching)
+-- ============================================================================
+
+/-- Typeclass for matching protocol-specific `Ext` symbolic actions to concrete `ActionFact`s.
+    Protocols implement this to define how their `Ext` actions (e.g., "Secret", "Honest", "Reveal")
+    correspond to concrete `ActionFact` constructors under a substitution.
+
+    The default implementation returns `False` for all `Ext` actions, preserving backward
+    compatibility with the original behavior. -/
+class ProtocolActionMatcher (Proto : Protocol) where
+  /-- Match an Ext symbolic action to a concrete ActionFact under substitution.
+      Returns `True` when the Ext action with the given name and symbolic arguments
+      matches the concrete action fact under the substitution σ. -/
+  extMatchesConcrete : String → List SymTerm → ActionFact → Substitution → Prop
+
+/-- Default instance: Ext actions match nothing (preserves original behavior) -/
+instance (priority := low) : ProtocolActionMatcher Proto where
+  extMatchesConcrete := fun _ _ _ _ => False
 
 -- ============================================================================
 -- Forbidden Clauses (for general contradiction detection)
