@@ -28,6 +28,7 @@ from urllib.parse import urlparse, parse_qs
 import subprocess
 import os
 import threading
+import socketserver
 import signal
 import json
 import sys
@@ -45,13 +46,17 @@ class BackwardSearchREPL:
         self.reader_thread = None
         self.stderr_thread = None
         self.master_file = None
+        self.current_lemma = "secrecy"
 
-    def start(self):
+    def start(self, lemma=None):
         """Start the Lean REPL process."""
         if self.process is not None and self.process.poll() is None:
             return True
 
-        print("[REPL] Starting Lean REPL process...", file=sys.stderr)
+        if lemma:
+            self.current_lemma = lemma
+
+        print(f"[REPL] Starting Lean REPL process (lemma: {self.current_lemma})...", file=sys.stderr)
         print(f"[REPL] Working directory: {self.cwd}", file=sys.stderr)
         try:
             import queue
@@ -62,7 +67,7 @@ class BackwardSearchREPL:
             # Use full path to lake in case PATH isn't set correctly
             import shutil
             lake_path = shutil.which("lake") or "/Users/arquintlinard/.elan/bin/lake"
-            cmd = [lake_path, "env", "lean", "--run", "TamaleanMinimal/BackwardSearchServer.lean"]
+            cmd = [lake_path, "env", "lean", "--run", "TamaleanMinimal/BackwardSearchServer.lean", self.current_lemma]
             print(f"[REPL] Command: {' '.join(cmd)}", file=sys.stderr)
 
             # Use PTY to make Lean think it's running in a terminal (forces line buffering)
@@ -84,27 +89,33 @@ class BackwardSearchREPL:
             print(f"[REPL] Process started with PID {self.process.pid}", file=sys.stderr)
 
             # Start reader threads
-            def stdout_reader():
+            # IMPORTANT: Capture queue/file as local variables so old reader threads
+            # from a previous REPL process don't write EOF into the new queue
+            local_queue = self.output_queue
+            local_master = self.master_file
+            local_process = self.process
+
+            def stdout_reader(q=local_queue, f=local_master):
                 print("[REPL] Stdout reader thread started (PTY)", file=sys.stderr)
                 try:
                     while True:
-                        line = self.master_file.readline()
+                        line = f.readline()
                         if not line:
                             print("[REPL] Stdout reader: got empty line, EOF", file=sys.stderr)
                             break
                         line = line.rstrip('\n\r')
                         print(f"[REPL] Stdout reader: got '{line}'", file=sys.stderr)
-                        self.output_queue.put(line)
+                        q.put(line)
                 except Exception as e:
                     print(f"[REPL] Stdout reader error: {e}", file=sys.stderr)
-                self.output_queue.put(None)  # Signal EOF
+                q.put(None)  # Signal EOF
                 print("[REPL] Stdout reader thread exiting", file=sys.stderr)
 
-            def stderr_reader():
+            def stderr_reader(p=local_process):
                 print("[REPL] Stderr reader thread started", file=sys.stderr)
                 try:
                     while True:
-                        line = self.process.stderr.readline()
+                        line = p.stderr.readline()
                         if not line:
                             break
                         print(f"[REPL stderr] {line.rstrip()}", file=sys.stderr)
@@ -237,6 +248,23 @@ class BackwardSearchREPL:
                     pass
                 self._kill_process()
 
+    def restart_with_lemma(self, lemma):
+        """Restart the REPL with a different lemma. Returns True on success."""
+        with self.lock:
+            self.current_lemma = lemma
+            # Kill existing process
+            if self.process:
+                try:
+                    self.process.stdin.write("quit\n")
+                    self.process.stdin.flush()
+                    self.process.wait(timeout=2)
+                except:
+                    pass
+                self._kill_process()
+            self.process = None  # Force start() to create a new process
+        # start() acquires its own lock
+        return self.start(lemma)
+
 
 # Global REPL instance
 backward_search_repl = BackwardSearchREPL()
@@ -254,11 +282,12 @@ class GraphHandler(BaseHTTPRequestHandler):
             # Path is like a directory structure (Tamarin-style): /b2Send/r1Receive
             # The path determines how deep to show - no separate depth parameter needed
             path = params.get("path", [""])[0]
+            lemma = params.get("lemma", ["secrecy"])[0]  # "secrecy", "running_fresh", "agreement_a", "agreement_b"
 
             # Run Lean to generate DOT or HTML
             cwd = os.path.dirname(os.path.abspath(__file__))
             result = subprocess.run(
-                ["lake", "env", "lean", "--run", "TamaleanMinimal/GenDOT.lean", fuel, style, path],
+                ["lake", "env", "lean", "--run", "TamaleanMinimal/GenDOT.lean", fuel, style, path, lemma],
                 capture_output=True,
                 text=True,
                 cwd=cwd
@@ -294,7 +323,14 @@ class GraphHandler(BaseHTTPRequestHandler):
         h1 { margin: 0 0 10px 0; font-size: 16px; }
         #container { display: flex; height: calc(100vh - 60px); gap: 10px; }
         #tree-panel { width: 35%; overflow: auto; border: 1px solid #ccc; padding: 10px; background: #fff; }
-        #graph-panel { width: 65%; overflow: auto; border: 1px solid #ccc; background: #fff; }
+        #right-panel { width: 65%; display: flex; flex-direction: column; gap: 10px; }
+        #graph-panel { flex: 1; overflow: auto; border: 1px solid #ccc; background: #fff; }
+        #lean-panel { height: 220px; min-height: 100px; border: 1px solid #ccc; background: #1e1e1e; color: #d4d4d4; padding: 10px; overflow: auto; }
+        #lean-panel pre { margin: 0; white-space: pre-wrap; font-size: 11px; }
+        #lean-panel .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        #lean-panel .panel-header span { color: #888; font-size: 10px; }
+        #lean-panel button { background: #333; color: #ccc; border: 1px solid #555; padding: 2px 8px; cursor: pointer; font-size: 10px; }
+        #lean-panel button:hover { background: #444; }
         #controls { margin-bottom: 10px; }
 
         /* Tamarin-style proof tree */
@@ -322,13 +358,28 @@ class GraphHandler(BaseHTTPRequestHandler):
 <body>
     <h1>Tamalean Proof Explorer</h1>
     <div id="controls">
+        <select id="lemma-select" onchange="switchLemma()">
+            <option value="secrecy">Nonce Secrecy</option>
+            <option value="running_fresh">Running → Fresh</option>
+            <option value="agreement_a">Agreement A</option>
+            <option value="agreement_b">Agreement B</option>
+        </select>
         <button onclick="reset()">Reset</button>
         <button onclick="goBack()">Back</button>
         <span id="status" style="margin-left: 20px;"></span>
     </div>
     <div id="container">
         <div id="tree-panel"></div>
-        <div id="graph-panel">Loading...</div>
+        <div id="right-panel">
+            <div id="graph-panel">Loading...</div>
+            <div id="lean-panel">
+                <div class="panel-header">
+                    <span>BackwardProofTree (Lean)</span>
+                    <button onclick="copyLean()">Copy</button>
+                </div>
+                <pre id="lean-code">-- Loading...</pre>
+            </div>
+        </div>
     </div>
     <script>
         let vizInstance = null;
@@ -361,6 +412,20 @@ class GraphHandler(BaseHTTPRequestHandler):
             const path = event.state?.path || getPathFromURL();
             await loadGraph(path, false); // false = don't push to history
         });
+
+        function copyLean() {
+            const code = document.getElementById('lean-code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = document.querySelector('#lean-panel button');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 1500);
+            });
+        }
+
+        function switchLemma() {
+            explorationTree = {};
+            loadGraph('');
+        }
 
         function reset() {
             explorationTree = {};
@@ -445,14 +510,21 @@ class GraphHandler(BaseHTTPRequestHandler):
 
             try {
                 // Use moderate fuel - path controls depth but we need enough for the search
-                const url = '/graph?fuel=20&style=tamarin&path=' + encodeURIComponent(path);
+                const lemma = document.getElementById('lemma-select').value;
+                const url = '/graph?fuel=20&style=tamarin&path=' + encodeURIComponent(path) + '&lemma=' + lemma;
                 const response = await fetch(url);
-                const dot = await response.text();
+                const fullResponse = await response.text();
 
-                if (dot.startsWith('Error:')) {
-                    document.getElementById('graph-panel').innerHTML = '<pre>' + dot + '</pre>';
+                if (fullResponse.startsWith('Error:')) {
+                    document.getElementById('graph-panel').innerHTML = '<pre>' + fullResponse + '</pre>';
                     return;
                 }
+
+                // Split response: DOT ===LEAN=== Lean expression
+                const parts = fullResponse.split('\\n===LEAN===\\n');
+                const dot = parts[0];
+                const leanCode = parts.length > 1 ? parts[1] : '-- No Lean expression';
+                document.getElementById('lean-code').textContent = leanCode;
 
                 // Extract info from DOT to update exploration tree
                 updateExplorationTree(path, dot);
@@ -477,6 +549,7 @@ class GraphHandler(BaseHTTPRequestHandler):
                         });
                     }
                 });
+                // Lean expression is already extracted from the tamarin response above
             } catch (e) {
                 document.getElementById('graph-panel').innerHTML = 'Error: ' + e;
             }
@@ -601,7 +674,11 @@ class GraphHandler(BaseHTTPRequestHandler):
         route = parsed.path[5:]  # Remove "/new/" prefix
 
         if route == "init":
-            response = backward_search_repl.send_command("init")
+            lemma = params.get("lemma", ["secrecy"])[0] or "secrecy"
+            if backward_search_repl.restart_with_lemma(lemma):
+                response = json.dumps({"status": "ok", "message": f"Initialized with {lemma}"})
+            else:
+                response = json.dumps({"status": "error", "message": f"Failed to restart REPL with {lemma}"})
         elif route == "choices":
             response = backward_search_repl.send_command("choices")
         elif route == "apply":
@@ -610,6 +687,8 @@ class GraphHandler(BaseHTTPRequestHandler):
         elif route == "goal":
             idx = params.get("idx", ["0"])[0]
             response = backward_search_repl.send_command(f"goal {idx}")
+        elif route == "lean":
+            response = backward_search_repl.send_command("lean")
         elif route == "apply_name":
             rule = params.get("rule", [""])[0]
             response = backward_search_repl.send_command(f"apply_name {rule}")
@@ -625,7 +704,16 @@ class GraphHandler(BaseHTTPRequestHandler):
         elif route == "subst":
             response = backward_search_repl.send_command("subst")
         elif route == "reset":
-            response = backward_search_repl.send_command("reset")
+            lemma = params.get("lemma", [""])[0]
+            if lemma and lemma != backward_search_repl.current_lemma:
+                # Different lemma: restart the REPL
+                if backward_search_repl.restart_with_lemma(lemma):
+                    response = json.dumps({"status": "ok", "message": f"Reset with {lemma}"})
+                else:
+                    response = json.dumps({"status": "error", "message": f"Failed to restart REPL with {lemma}"})
+            else:
+                # Same lemma or no lemma: use REPL reset command
+                response = backward_search_repl.send_command("reset")
         else:
             self.send_error(404)
             return
@@ -652,7 +740,14 @@ class GraphHandler(BaseHTTPRequestHandler):
         h1 { margin: 0 0 10px 0; font-size: 16px; }
         #container { display: flex; height: calc(100vh - 60px); gap: 10px; }
         #tree-panel { width: 35%; overflow: auto; border: 1px solid #ccc; padding: 10px; background: #fff; }
-        #graph-panel { width: 65%; overflow: auto; border: 1px solid #ccc; background: #fff; }
+        #right-panel { width: 65%; display: flex; flex-direction: column; gap: 10px; }
+        #graph-panel { flex: 1; overflow: auto; border: 1px solid #ccc; background: #fff; }
+        #lean-panel { height: 220px; min-height: 100px; border: 1px solid #ccc; background: #1e1e1e; color: #d4d4d4; padding: 10px; overflow: auto; }
+        #lean-panel pre { margin: 0; white-space: pre-wrap; font-size: 11px; }
+        #lean-panel .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        #lean-panel .panel-header span { color: #888; font-size: 10px; }
+        #lean-panel button { background: #333; color: #ccc; border: 1px solid #555; padding: 2px 8px; cursor: pointer; font-size: 10px; }
+        #lean-panel button:hover { background: #444; }
         #controls { margin-bottom: 10px; }
 
         /* Tamarin-style proof tree */
@@ -695,6 +790,13 @@ class GraphHandler(BaseHTTPRequestHandler):
 <body>
     <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Fast)</span></h1>
     <div id="controls">
+        <select id="lemma-select">
+            <option value="secrecy">Nonce Secrecy</option>
+            <option value="running_fresh">Running &rarr; Fresh</option>
+            <option value="agreement_a">Agreement A</option>
+            <option value="agreement_b">Agreement B</option>
+        </select>
+        <button onclick="switchLemma()">Load Lemma</button>
         <button onclick="reset()">Reset</button>
         <button onclick="goBack()">Back</button>
         <span id="status"></span>
@@ -705,7 +807,16 @@ class GraphHandler(BaseHTTPRequestHandler):
     </div>
     <div id="container">
         <div id="tree-panel"></div>
-        <div id="graph-panel">Loading...</div>
+        <div id="right-panel">
+            <div id="graph-panel">Loading...</div>
+            <div id="lean-panel">
+                <div class="panel-header">
+                    <span>BackwardProofTree (Lean)</span>
+                    <button onclick="copyLean()">Copy</button>
+                </div>
+                <pre id="lean-code">-- Loading...</pre>
+            </div>
+        </div>
     </div>
     <div id="constraints-panel">
         <h3>Accumulated Constraints:</h3>
@@ -722,6 +833,41 @@ class GraphHandler(BaseHTTPRequestHandler):
             vizInstance = await Viz.instance();
         }
         initViz();
+
+        function copyLean() {
+            const code = document.getElementById('lean-code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = document.querySelector('#lean-panel button');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 1500);
+            });
+        }
+
+        async function updateLeanPanel() {
+            try {
+                const response = await fetch('/new/lean');
+                const data = await response.json();
+                if (data.status === 'ok' && data.lean) {
+                    document.getElementById('lean-code').textContent = data.lean;
+                } else {
+                    document.getElementById('lean-code').textContent = '-- ' + (data.message || 'No tree');
+                }
+            } catch (e) {
+                document.getElementById('lean-code').textContent = '-- Error: ' + e;
+            }
+        }
+
+        async function switchLemma() {
+            const lem = document.getElementById('lemma-select').value;
+            document.getElementById('status').textContent = 'Switching to ' + lem + '...';
+            explorationTree = {};
+            try {
+                await fetch('/new/init?lemma=' + lem);
+                await navigateToPath('');
+            } catch (e) {
+                document.getElementById('status').textContent = 'Error: ' + e;
+            }
+        }
 
         function renderGoalPicker() {
             const container = document.getElementById('goal-list');
@@ -752,6 +898,7 @@ class GraphHandler(BaseHTTPRequestHandler):
                     updateTreeFromResponse(currentPath, data);
                     renderGoalPicker();
                     renderTree();
+                    await updateLeanPanel();
                     // Reload DOT to update URLs with @goalIdx suffix
                     await loadDOT();
                 }
@@ -765,23 +912,44 @@ class GraphHandler(BaseHTTPRequestHandler):
             return params.get('path') || '';
         }
 
+        function getLemmaFromURL() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('lemma') || '';
+        }
+
+        function getCurrentLemma() {
+            return document.getElementById('lemma-select').value;
+        }
+
         function updateURL(path, pushState = true) {
-            const url = path ? '/new?path=' + encodeURIComponent(path) : '/new';
+            const lem = getCurrentLemma();
+            let url = '/new';
+            const params = [];
+            if (lem && lem !== 'secrecy') params.push('lemma=' + encodeURIComponent(lem));
+            if (path) params.push('path=' + encodeURIComponent(path));
+            if (params.length > 0) url += '?' + params.join('&');
             if (pushState) {
-                history.pushState({ path: path }, '', url);
+                history.pushState({ path: path, lemma: lem }, '', url);
             } else {
-                history.replaceState({ path: path }, '', url);
+                history.replaceState({ path: path, lemma: lem }, '', url);
             }
         }
 
         window.addEventListener('popstate', async (event) => {
             const path = event.state?.path || getPathFromURL();
+            const lem = event.state?.lemma || getLemmaFromURL() || 'secrecy';
+            if (lem !== getCurrentLemma()) {
+                document.getElementById('lemma-select').value = lem;
+                await fetch('/new/init?lemma=' + lem);
+                explorationTree = {};
+            }
             await navigateToPath(path, false);
         });
 
         async function reset() {
             explorationTree = {};
-            await fetch('/new/reset');
+            const lem = document.getElementById('lemma-select').value;
+            await fetch('/new/reset?lemma=' + lem);
             await navigateToPath('');
         }
 
@@ -808,9 +976,10 @@ class GraphHandler(BaseHTTPRequestHandler):
         function renderNode(path, node, depth) {
             if (!node || !node.goal) return '';
 
+            const displayGoal = node.goalOverride || node.goal;
             let html = '<div class="solve">';
             html += '<span class="solve-keyword">solve</span>( ';
-            html += '<span class="goal-text">' + escapeHtml(node.goal) + '</span>';
+            html += '<span class="goal-text">' + escapeHtml(displayGoal) + '</span>';
             html += ' )';
 
             // Check for contradiction FIRST - if present, show it instead of goals/rules
@@ -820,34 +989,65 @@ class GraphHandler(BaseHTTPRequestHandler):
                 const conflictType = node.contradiction.type || 'frLinearityViolation';
 
                 if (conflictType === 'freshConstConflict') {
-                    // Fresh-vs-const conflict: term is fresh but pub requires const
                     html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') fresh from #' + orig + ' (' + escapeHtml(origRule) + '), but pub requires const</span>';
                 } else {
-                    // Fr linearity violation: same Fr claimed twice
                     const conf = node.contradiction.conflictDepth;
                     html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') claimed at #' + orig + ' (' + escapeHtml(origRule) + ') and #' + conf + '</span>';
                 }
-            } else if (node.rules && node.rules.length > 0) {
-                for (const rule of node.rules) {
-                    const rulePath = path ? path + '/' + rule : rule;
-                    const isExplored = node.children && node.children[rule];
-                    const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
+            } else {
+                // Collect all rules to render: current goal's rules + explored children from other goals
+                const renderedRules = new Set();
+                const allRules = [];
 
-                    html += '<div class="case">';
-                    const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
-                    html += '<a class="' + linkClass + '" onclick="selectRule(\\'' + escapePath(rulePath) + '\\')">case ' + escapeHtml(rule) + '</a>';
-
-                    if (isExplored && node.children[rule]) {
-                        html += renderNode(rulePath, node.children[rule], depth + 1);
-                    } else if (!isExplored) {
-                        html += '<span class="sorry">by sorry</span>';
+                // First: rules for the currently selected goal
+                if (node.rules) {
+                    for (const rule of node.rules) {
+                        allRules.push(rule);
+                        renderedRules.add(rule);
                     }
-                    html += '</div>';
                 }
-            } else if (node.noSource) {
-                html += '<span class="no-source">(no source)</span>';
-            } else if (node.complete) {
-                html += '<span class="qed">qed</span>';
+
+                // Then: explored children not already in the rules list (from other goals)
+                if (node.children) {
+                    for (const childKey of Object.keys(node.children)) {
+                        if (!renderedRules.has(childKey)) {
+                            allRules.push(childKey);
+                            renderedRules.add(childKey);
+                        }
+                    }
+                }
+
+                if (allRules.length > 0) {
+                    for (const rule of allRules) {
+                        const rulePath = path ? path + '/' + rule : rule;
+                        const isExplored = node.children && node.children[rule];
+                        const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
+
+                        html += '<div class="case">';
+                        const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
+                        html += '<a class="' + linkClass + '" onclick="selectRule(\\'' + escapePath(rulePath) + '\\')">case ' + escapeHtml(rule) + '</a>';
+
+                        if (isExplored && node.children[rule]) {
+                            // For @N rules, override the child goal with the correct goal from parent's allGoals
+                            const childNode = node.children[rule];
+                            const atIdx = rule.indexOf('@');
+                            if (atIdx >= 0 && node.allGoals) {
+                                const goalIdx = parseInt(rule.substring(atIdx + 1));
+                                if (node.allGoals[goalIdx] && node.allGoals[goalIdx].content) {
+                                    childNode.goalOverride = node.allGoals[goalIdx].content;
+                                }
+                            }
+                            html += renderNode(rulePath, childNode, depth + 1);
+                        } else if (!isExplored) {
+                            html += '<span class="sorry">by sorry</span>';
+                        }
+                        html += '</div>';
+                    }
+                } else if (node.noSource) {
+                    html += '<span class="no-source">(no source)</span>';
+                } else if (node.complete) {
+                    html += '<span class="qed">qed</span>';
+                }
             }
 
             html += '</div>';
@@ -887,6 +1087,7 @@ class GraphHandler(BaseHTTPRequestHandler):
 
                 updateTreeFromResponse(path, data);
                 renderTree();
+                updateLeanPanel();
                 await loadDOT();
             } catch (e) {
                 document.getElementById('graph-panel').innerHTML = 'Error: ' + e;
@@ -907,6 +1108,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             if (!node.goal && pathParts.length === 0) {
                 node.goal = data.goal || 'Start';
                 node.rules = (data.choices || []).map(c => c.rule);
+                node.allGoals = data.allGoals || [];
                 node.children = {};
                 if (data.status === 'complete') node.complete = true;
                 if (data.choices && data.choices.length === 0 && !data.contradiction) node.noSource = true;
@@ -925,9 +1127,32 @@ class GraphHandler(BaseHTTPRequestHandler):
 
             node.goal = data.goal || (pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'Start');
             node.rules = (data.choices || []).map(c => c.rule);
+            node.allGoals = data.allGoals || [];
             if (data.status === 'complete') node.complete = true;
             if (data.choices && data.choices.length === 0 && data.status !== 'complete' && !data.contradiction) node.noSource = true;
             if (data.contradiction) node.contradiction = data.contradiction;
+
+            // Detect when the applied rule added 0 new subgoals (leaf resolution).
+            // Compare parent's goal count with current goal count:
+            //   newSubgoalCount = currentGoals - parentGoals + 1
+            // If <= 0, this step resolved a goal without adding children.
+            if (pathParts.length > 0 && !data.contradiction) {
+                let parent = explorationTree;
+                for (let i = 0; i < pathParts.length - 1; i++) {
+                    if (parent.children && parent.children[pathParts[i]]) {
+                        parent = parent.children[pathParts[i]];
+                    }
+                }
+                if (parent && parent.allGoals && parent.allGoals.length > 0) {
+                    const parentGoalCount = parent.allGoals.length;
+                    const currentGoalCount = (data.allGoals || []).length;
+                    const newSubgoalCount = currentGoalCount - parentGoalCount + 1;
+                    if (newSubgoalCount <= 0) {
+                        node.complete = true;
+                        node.rules = [];
+                    }
+                }
+            }
         }
 
         async function loadDOT() {
@@ -963,8 +1188,13 @@ class GraphHandler(BaseHTTPRequestHandler):
             container.innerHTML = '<span style="color: #999;">None</span>';
         }
 
-        async function loadPathWithPrefixes(path) {
-            await fetch('/new/reset');
+        async function loadPathWithPrefixes(path, lemma) {
+            // Init REPL with the correct lemma
+            if (lemma && lemma !== 'secrecy') {
+                await fetch('/new/init?lemma=' + encodeURIComponent(lemma));
+            } else {
+                await fetch('/new/reset');
+            }
             explorationTree = {};
 
             if (!path) {
@@ -983,9 +1213,12 @@ class GraphHandler(BaseHTTPRequestHandler):
             }
         }
 
+        // On load: read lemma from URL, set dropdown, init REPL
+        const initialLemma = getLemmaFromURL() || 'secrecy';
+        document.getElementById('lemma-select').value = initialLemma;
         const initialPath = getPathFromURL();
-        loadPathWithPrefixes(initialPath).then(() => {
-            history.replaceState({ path: initialPath }, '', window.location.href);
+        loadPathWithPrefixes(initialPath, initialLemma).then(() => {
+            history.replaceState({ path: initialPath, lemma: initialLemma }, '', window.location.href);
         });
     </script>
 </body>
@@ -1069,7 +1302,10 @@ def main():
         repl_time = time.time() - repl_start
         print(f"[Server] Warning: Failed to pre-start REPL after {repl_time:.1f}s - will retry on first request")
 
-    server = HTTPServer(("", port), GraphHandler)
+    class ThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):
+        daemon_threads = True
+
+    server = ThreadingHTTPServer(("", port), GraphHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

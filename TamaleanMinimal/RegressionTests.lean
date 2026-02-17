@@ -578,6 +578,73 @@ def assertNone (name : String) (opt : Option α) : IO Bool := do
 
 
 -- ============================================================================
+-- Test: Fr Goal Resolution is a Leaf (No New Subgoals)
+-- ============================================================================
+-- Bug: In the proof explorer UI, navigating to i1Send/fr@1 for the
+-- running_fresh lemma showed the remaining sibling goals (e.g., Setup_I)
+-- as children of the fr@1 node. This made it look like the Fr branch
+-- was not resolved, displaying "case initA / by sorry" under "solve(Fr(?2))".
+--
+-- Root cause: The fr rule resolves Fr(?2) with 0 new subgoals. After fr@1,
+-- the remaining goals are siblings (from the parent level), not children of
+-- the fr step. The UI must detect this and mark the fr@1 node as complete.
+--
+-- Fix: The client computes newSubgoalCount = currentGoals - parentGoals + 1.
+-- When newSubgoalCount <= 0, the node is marked as complete (leaf).
+-- This test verifies the server-side behavior that the fix relies on.
+
+#eval! do
+  IO.println "\n=== Test: Fr Goal Resolution is a Leaf (No New Subgoals) ==="
+  IO.println "Tests that fr@1 resolves Fr(?2) without adding new subgoals.\n"
+
+  -- Initialize state for running_fresh lemma
+  let initialState := ReplState.initForLemma "running_fresh"
+
+  -- Navigate to i1Send
+  let (stateAfterI1Send, success1) := navigateToPath initialState ["i1Send"]
+  let test1 ← assertTrue
+    "Navigate to i1Send should succeed"
+    success1
+
+  let goalCountAfterI1Send := stateAfterI1Send.explore.state.goals.length
+  IO.println s!"  Goals after i1Send: {goalCountAfterI1Send}"
+
+  -- Navigate to i1Send/fr@1
+  let (stateAfterFr, success2) := navigateToPath initialState ["i1Send", "fr@1"]
+  let test2 ← assertTrue
+    "Navigate to i1Send/fr@1 should succeed"
+    success2
+
+  let goalCountAfterFr := stateAfterFr.explore.state.goals.length
+  IO.println s!"  Goals after fr@1: {goalCountAfterFr}"
+
+  -- Key assertion: newSubgoalCount = currentGoals - parentGoals + 1
+  -- For fr@1: the fr rule resolves 1 goal and adds 0 new subgoals
+  -- So: goalCountAfterFr = goalCountAfterI1Send - 1 + 0
+  let newSubgoalCount := goalCountAfterFr + 1 - goalCountAfterI1Send
+  IO.println s!"  newSubgoalCount = {goalCountAfterFr} + 1 - {goalCountAfterI1Send} = {newSubgoalCount}"
+
+  let test3 ← assertEq
+    "fr rule should add 0 new subgoals (newSubgoalCount = 0)"
+    newSubgoalCount
+    0
+
+  -- Verify the remaining goals are all from the parent (siblings, not children)
+  -- After fr@1, the remaining goals should NOT include any Fr goal
+  let hasRemainingFr := stateAfterFr.explore.state.goals.any fun g =>
+    match g.content with
+    | .fact (.Fr _) => true
+    | _ => false
+  let test4 ← assertFalse
+    "After fr@1, no Fr goals should remain (Fr was resolved)"
+    hasRemainingFr
+
+  let allPassed := test1 && test2 && test3 && test4
+  IO.println s!"\nFr leaf resolution tests: {if allPassed then "ALL PASSED" else "SOME FAILED"}"
+  return allPassed
+
+
+-- ============================================================================
 -- Run All Tests
 -- ============================================================================
 

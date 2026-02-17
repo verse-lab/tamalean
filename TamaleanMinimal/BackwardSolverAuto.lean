@@ -211,38 +211,28 @@ def generateFactSource (rule : ProtocolRuleSpec) (goal : SymTamarinFact)
   let matchingFact ← rule.conclusion.findSome? fun pat =>
     unifyFactWithPattern goal pat cs' baseVar
 
-  -- Claim Fr for fresh variables (with provenance for Fr linearity violation messages)
-  let cs'' ← rule.freshVars.foldlM (fun cs v =>
-    cs.claimFr (.metaVar (baseVar + v)) rule.name) matchingFact
-
-  -- Add freshness constraints
-  let cs''' := rule.freshVars.foldl (fun cs v =>
-    cs.addConstraint (.isFresh (baseVar + v))) cs''
-
   -- Add const constraints
-  let cs'''' := rule.constVars.foldl (fun cs v =>
-    cs.addConstraint (.isConst (baseVar + v))) cs'''
+  let cs'' := rule.constVars.foldl (fun cs v =>
+    cs.addConstraint (.isConst (baseVar + v))) matchingFact
 
   -- Add protocol nonce constraints
-  let cs5 := rule.protocolNonceVars.foldl (fun cs v =>
-    cs.addConstraint (.isProtocolNonce (baseVar + v))) cs''''
+  let cs''' := rule.protocolNonceVars.foldl (fun cs v =>
+    cs.addConstraint (.isProtocolNonce (baseVar + v))) cs''
 
-  guard cs5.constraintsOk
+  guard cs'''.constraintsOk
 
   -- Convert actions to SymActionFacts
   let emittedActions := rule.actions.map (·.toSymAction baseVar)
 
-  -- Convert non-Fr premises to new goals
-  let newGoals := rule.premise.filterMap fun pat =>
-    match pat with
-    | .Fr _ => none  -- Fr is handled by claiming
-    | _ => some (.factSource (pat.toSymFact baseVar))
+  -- Convert ALL premises to new goals (including Fr — resolved explicitly)
+  let newGoals := rule.premise.map fun pat =>
+    .factSource (pat.toSymFact baseVar)
 
   return {
     name := rule.name
     emittedActions := emittedActions
     newGoals := newGoals
-    cs := cs5
+    cs := cs'''
   }
 
 /-- Generate a source from a rule for a given action goal.
@@ -257,38 +247,28 @@ def generateActionSource (rule : ProtocolRuleSpec) (goal : SymActionFact)
   let matchingAction ← rule.actions.findSome? fun pat =>
     unifyActionWithPattern goal pat cs' baseVar
 
-  -- Claim Fr for fresh variables (with provenance for Fr linearity violation messages)
-  let cs'' ← rule.freshVars.foldlM (fun cs v =>
-    cs.claimFr (.metaVar (baseVar + v)) rule.name) matchingAction
-
-  -- Add freshness constraints
-  let cs''' := rule.freshVars.foldl (fun cs v =>
-    cs.addConstraint (.isFresh (baseVar + v))) cs''
-
   -- Add const constraints
-  let cs'''' := rule.constVars.foldl (fun cs v =>
-    cs.addConstraint (.isConst (baseVar + v))) cs'''
+  let cs'' := rule.constVars.foldl (fun cs v =>
+    cs.addConstraint (.isConst (baseVar + v))) matchingAction
 
   -- Add protocol nonce constraints
-  let cs5 := rule.protocolNonceVars.foldl (fun cs v =>
-    cs.addConstraint (.isProtocolNonce (baseVar + v))) cs''''
+  let cs''' := rule.protocolNonceVars.foldl (fun cs v =>
+    cs.addConstraint (.isProtocolNonce (baseVar + v))) cs''
 
-  guard cs5.constraintsOk
+  guard cs'''.constraintsOk
 
   -- Convert ALL actions to SymActionFacts (the whole label is emitted)
   let emittedActions := rule.actions.map (·.toSymAction baseVar)
 
-  -- Convert non-Fr premises to new goals
-  let newGoals := rule.premise.filterMap fun pat =>
-    match pat with
-    | .Fr _ => none
-    | _ => some (.factSource (pat.toSymFact baseVar))
+  -- Convert ALL premises to new goals (including Fr — resolved explicitly)
+  let newGoals := rule.premise.map fun pat =>
+    .factSource (pat.toSymFact baseVar)
 
   return {
     name := rule.name
     emittedActions := emittedActions
     newGoals := newGoals
-    cs := cs5
+    cs := cs'''
   }
 
 /-- Generate all fact sources from a list of rules -/
@@ -355,20 +335,17 @@ where
     match cs.unify target patSym with
     | some cs' =>
       -- Apply rule constraints
-      let cs'' := rule.freshVars.foldl (fun c v => c.addConstraint (.isFresh (baseVar + v))) cs'
-      let cs''' := rule.constVars.foldl (fun c v => c.addConstraint (.isConst (baseVar + v))) cs''
-      let cs4 := rule.protocolNonceVars.foldl (fun c v => c.addConstraint (.isProtocolNonce (baseVar + v))) cs'''
-      if cs4.constraintsOk then
-        -- Need: rule's premises (to get the Out) + KU(key) for decryption
-        let premiseGoals := rule.premise.filterMap fun f =>
-          match f with
-          | .Fr _ => none
-          | _ => some (.factSource (f.toSymFact baseVar))
+      let cs'' := rule.constVars.foldl (fun c v => c.addConstraint (.isConst (baseVar + v))) cs'
+      let cs''' := rule.protocolNonceVars.foldl (fun c v => c.addConstraint (.isProtocolNonce (baseVar + v))) cs''
+      if cs'''.constraintsOk then
+        -- Need: rule's ALL premises (including Fr) + KU(key) for decryption
+        let premiseGoals := rule.premise.map fun f =>
+          .factSource (f.toSymFact baseVar)
         let keyGoal := BackwardGoal.factSource (.KU (key.toSymTerm baseVar))
         [{ name := s!"{rule.name}→sdec"
            emittedActions := rule.actions.map (·.toSymAction baseVar)
            newGoals := premiseGoals ++ [keyGoal]
-           cs := cs4 }]
+           cs := cs''' }]
       else []
     | none => []
 
@@ -448,6 +425,72 @@ partial def prettyPrintProofTree (tree : BackwardProofTree) (indent : Nat := 0) 
     for (name, subtree) in branches do
       IO.println s!"{pad}  ├─ {name}:"
       prettyPrintProofTree subtree (indent + 2)
+
+-- ============================================================================
+-- Lean Expression Export (copy-pasteable)
+-- ============================================================================
+
+/-- Convert a SymTerm to a valid Lean expression string -/
+def SymTerm.toLean : SymTerm → String
+  | .metaVar ⟨n⟩ => s!"(.metaVar ⟨{n}⟩)"
+  | .fresh ⟨n⟩ => s!"(.fresh ⟨{n}⟩)"
+  | .const s => s!"(.const \"{s}\")"
+  | .hash t => s!"(.hash {t.toLean})"
+  | .senc t1 t2 => s!"(.senc {t1.toLean} {t2.toLean})"
+  | .pair t1 t2 => s!"(.pair {t1.toLean} {t2.toLean})"
+
+/-- Convert a SymActionFact to a valid Lean expression string -/
+def SymActionFact.toLean : SymActionFact → String
+  | .Fresh t => s!"(.Fresh {t.toLean})"
+  | .K t => s!"(.K {t.toLean})"
+  | .KU t => s!"(.KU {t.toLean})"
+  | .Ext name ts =>
+    let args := ", ".intercalate (ts.map SymTerm.toLean)
+    s!"(.Ext \"{name}\" [{args}])"
+
+/-- Convert a SymTamarinFact to a valid Lean expression string -/
+def SymTamarinFact.toLean : SymTamarinFact → String
+  | .In t => s!"(.In {t.toLean})"
+  | .Out t => s!"(.Out {t.toLean})"
+  | .Fr t => s!"(.Fr {t.toLean})"
+  | .KD t => s!"(.KD {t.toLean})"
+  | .KU t => s!"(.KU {t.toLean})"
+  | .Ext name ts =>
+    let args := ", ".intercalate (ts.map SymTerm.toLean)
+    s!"(.Ext \"{name}\" [{args}])"
+
+/-- Convert a BackwardGoal to a valid Lean expression string -/
+def BackwardGoal.toLean : BackwardGoal → String
+  | .actionSource a => s!"(.actionSource {a.toLean})"
+  | .factSource f => s!"(.factSource {f.toLean})"
+
+/-- Convert a ForbiddenClause to a valid Lean expression string -/
+def ForbiddenClause.toLean (fc : ForbiddenClause) : String :=
+  let actions := ", ".intercalate (fc.actions.map SymActionFact.toLean)
+  s!"⟨[{actions}], \"{fc.name}\"⟩"
+
+/-- Convert a Contradiction to a valid Lean expression string -/
+def Contradiction.toLean : Contradiction → String
+  | .noSource g => s!"(.noSource {g.toLean})"
+  | .forbiddenClauseSatisfied fc => s!"(.forbiddenClauseSatisfied {fc.toLean})"
+  | .constraintConflict => ".constraintConflict"
+  | .frLinearityViolation t => s!"(.frLinearityViolation {t.toLean})"
+  | .frLinearityViolationFull t d1 d2 r => s!"(.frLinearityViolationFull {t.toLean} {d1} {d2} \"{r}\")"
+  | .freshConstConflict t d r => s!"(.freshConstConflict {t.toLean} {d} \"{r}\")"
+  | .cycle g => s!"(.cycle {g.toLean})"
+  | .fuelExhausted g => s!"(.fuelExhausted {g.toLean})"
+  | .openBranch g => s!"(.openBranch {g.toLean})"
+
+/-- Convert a BackwardProofTree to a valid Lean expression string -/
+partial def BackwardProofTree.toLean (tree : BackwardProofTree) (indent : Nat := 0) : String :=
+  let pad := String.ofList (List.replicate (indent * 2) ' ')
+  match tree with
+  | .closed c => s!"{pad}.closed {c.toLean}"
+  | .caseSplit goal branches =>
+    let branchStrs := branches.map fun (name, subtree) =>
+      s!"{pad}    (\"{name}\",\n{subtree.toLean (indent + 3)})"
+    let branchList := ",\n".intercalate branchStrs
+    s!"{pad}.caseSplit {goal.toLean}\n{pad}  [\n{branchList}\n{pad}  ]"
 
 -- ============================================================================
 -- DOT Export for Visualization (Tamarin-style)

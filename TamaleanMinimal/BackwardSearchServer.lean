@@ -135,10 +135,44 @@ def mkNonceSecrecyGoals : List GoalContent :=
   [ .action (.Ext "Secret" [mA, mB, mS])
   , .action (.K mS) ]
 
+/-- Create the initial goals for running_implies_fresh:
+    Running('R', 'I', <<A,B>,t>) -/
+def mkRunningFreshGoals : List GoalContent :=
+  let mA := SymTerm.metaVar ⟨0⟩
+  let mB := SymTerm.metaVar ⟨1⟩
+  let mT := SymTerm.metaVar ⟨2⟩
+  [ .action (.Ext "Running" [.const "R", .const "I", .pair (.pair mA mB) mT]) ]
+
+/-- Create the initial goals for agreement_a:
+    Commit('I', 'R', <<A,B>,t>) -/
+def mkAgreementAGoals : List GoalContent :=
+  let mA := SymTerm.metaVar ⟨0⟩
+  let mB := SymTerm.metaVar ⟨1⟩
+  let mT := SymTerm.metaVar ⟨2⟩
+  [ .action (.Ext "Commit" [.const "I", .const "R", .pair (.pair mA mB) mT]) ]
+
+/-- Create the initial goals for agreement_b:
+    Commit('R', 'I', <<A,B>,t>) -/
+def mkAgreementBGoals : List GoalContent :=
+  let mA := SymTerm.metaVar ⟨0⟩
+  let mB := SymTerm.metaVar ⟨1⟩
+  let mT := SymTerm.metaVar ⟨2⟩
+  [ .action (.Ext "Commit" [.const "R", .const "I", .pair (.pair mA mB) mT]) ]
+
 /-- Initialize exploration state for nonce secrecy -/
 def initNonceSecrecy : ExploreState :=
   let es := ExploreState.init mkNonceSecrecyGoals
   -- The initial goals use metavars 0, 1, 2, so start allocating from 3
+  { es with ctx := { es.ctx with nextMeta := ⟨3⟩ } }
+
+/-- Initialize exploration state for a given lemma name -/
+def initExploreForLemma (lem : String) : ExploreState :=
+  let goals := match lem with
+    | "running_fresh" => mkRunningFreshGoals
+    | "agreement_a" => mkAgreementAGoals
+    | "agreement_b" => mkAgreementBGoals
+    | _ => mkNonceSecrecyGoals  -- default: secrecy
+  let es := ExploreState.init goals
   { es with ctx := { es.ctx with nextMeta := ⟨3⟩ } }
 
 -- ============================================================================
@@ -238,6 +272,10 @@ structure ReplState where
   selectedGoalIdx : Nat := 0     -- Currently selected goal index for UI
   /-- If set, the current state has an Fr linearity contradiction (e.g., after choosing gen_fresh@1 when Fr is already claimed) -/
   frContradiction : Option FrConflictInfo := none
+  /-- The initial ExploreState for the current lemma (used for path replay) -/
+  initialExplore : ExploreState
+  /-- The current lemma name -/
+  lemmaName : String := "secrecy"
   deriving Repr
 
 /-- Generate Tamarin-style DOT visualization -/
@@ -468,12 +506,14 @@ def applyProtocolSource (es : ExploreState) (idx : Nat) : Option ExploreState :=
           history := (es.ctx, es.state) :: es.history
         }
 
-def ReplState.init : ReplState :=
-  let es := initNonceSecrecy
+def ReplState.initForLemma (lem : String := "secrecy") : ReplState :=
+  let es := initExploreForLemma lem
   { explore := es
     currentPath := []
-    cache := PathCache.empty.set [] es  -- Cache the initial state at empty path
+    cache := PathCache.empty.set [] es
     appliedRules := []
+    initialExplore := es
+    lemmaName := lem
   }
 
 /-- Apply a rule by name instead of index -/
@@ -561,7 +601,7 @@ structure RuleAppData where
 /-- Build applied rules list by replaying from initial state, tracking goal provenance.
     Takes an optional substitution to use for rendering. If provided, uses that substitution
     (from cached state) for consistent variable naming. -/
-def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst) : List AppliedRule :=
+def buildAppliedRulesWithSubst (initEs : ExploreState) (path : List String) (renderSubst : Option Subst) : List AppliedRule :=
   -- First pass: collect all rule application data without rendering
   let rec collectData (es : ExploreState) (remainingPath : List String) (id : Nat)
              (goalProvenance : List GoalProvenance) (acc : List RuleAppData)
@@ -601,9 +641,9 @@ def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst)
               { goalId := g.id, createdByRuleId := some id, premiseIndex := some i }
             collectData newEs rest (id + 1) (newGoalProvenance ++ goalProvenance) (ruleData :: acc)
 
-  let initialProvenance := initNonceSecrecy.state.goals.map fun g =>
+  let initialProvenance := initEs.state.goals.map fun g =>
     { goalId := g.id, createdByRuleId := none, premiseIndex := none }
-  let (ruleDataList, finalEs) := collectData initNonceSecrecy path 0 initialProvenance []
+  let (ruleDataList, finalEs) := collectData initEs path 0 initialProvenance []
 
   -- Use provided substitution if available, otherwise use the computed final substitution
   let finalSubst := renderSubst.getD finalEs.state.subst
@@ -611,8 +651,8 @@ def buildAppliedRulesWithSubst (path : List String) (renderSubst : Option Subst)
     mkAppliedRule rd.id rd.ruleName rd.goal rd.app finalSubst rd.createdByRuleId rd.premiseIndex rd.baseVar
 
 /-- Build applied rules list by replaying from initial state -/
-def buildAppliedRules (path : List String) : List AppliedRule :=
-  buildAppliedRulesWithSubst path none
+def buildAppliedRules (initEs : ExploreState) (path : List String) : List AppliedRule :=
+  buildAppliedRulesWithSubst initEs path none
 
 /-- Result of navigation - either success with optional contradiction, or failure -/
 inductive NavResult where
@@ -621,7 +661,7 @@ inductive NavResult where
 
 /-- Check if the last step of a path has an Fr conflict.
     We need to look at the state BEFORE the last step was applied. -/
-def checkFrConflictForLastStep (targetPath : List String) : Option FrConflictInfo :=
+def checkFrConflictForLastStep (initEs : ExploreState) (targetPath : List String) : Option FrConflictInfo :=
   match targetPath.getLast? with
   | none => none
   | some lastStep =>
@@ -635,7 +675,7 @@ def checkFrConflictForLastStep (targetPath : List String) : Option FrConflictInf
         match applyProtocolSourceByNameToGoal es ruleName goalIdx with
         | none => none
         | some (newEs, _) => navigatePrefix newEs rest
-    match navigatePrefix initNonceSecrecy prefixPath with
+    match navigatePrefix initEs prefixPath with
     | none => none
     | some prefixEs =>
       -- Now check if the last step has an Fr conflict
@@ -655,6 +695,7 @@ def checkFrConflictForLastStep (targetPath : List String) : Option FrConflictInf
     Returns the new state and whether navigation succeeded.
     If the last step would cause an Fr linearity violation, stores the contradiction info. -/
 def navigateToPath (state : ReplState) (targetPath : List String) : ReplState × Bool :=
+  let initEs := state.initialExplore
   -- Determine selectedGoalIdx from the last path step (if it has @N suffix)
   let selectedGoalIdx := match targetPath.getLast? with
     | none => 0
@@ -663,20 +704,20 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
   match state.cache.get targetPath with
   | some es =>
     -- Rebuild applied rules from path, using cached state's substitution for consistent rendering
-    let appliedRules := buildAppliedRulesWithSubst targetPath (some es.state.subst)
+    let appliedRules := buildAppliedRulesWithSubst initEs targetPath (some es.state.subst)
     -- Re-check for Fr conflict since the cache doesn't store it
-    let frConflict := checkFrConflictForLastStep targetPath
+    let frConflict := checkFrConflictForLastStep initEs targetPath
     let newState := { state with
       explore := es
       currentPath := targetPath
       appliedRules := appliedRules
-      selectedGoalIdx := selectedGoalIdx  -- Preserve goal index from path suffix
+      selectedGoalIdx := selectedGoalIdx
       frContradiction := frConflict
     }
     (newState, true)
   | none =>
     -- Find longest cached prefix
-    let (startPath, startEs) := state.cache.longestPrefix targetPath |>.getD ([], initNonceSecrecy)
+    let (startPath, startEs) := state.cache.longestPrefix targetPath |>.getD ([], initEs)
     let remainingPath := targetPath.drop startPath.length
 
     -- Replay from the cached prefix, tracking Fr conflicts
@@ -685,25 +726,19 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
       match path with
       | [] => .success es currentPath cache none
       | step :: rest =>
-        -- Parse goal index from path step (e.g., "ruleName@1")
         let (ruleName, goalIdx) := parsePathStep step
-        -- Get the goal to work on (reorder if needed)
         let actualGoalIdx := if goalIdx < es.state.goals.length then goalIdx else 0
         match es.state.goals[actualGoalIdx]? with
         | none => .failure
         | some goal =>
-          -- Get available sources to check for Fr conflict
           let existingFr := es.state.frClaims
           let ruleIndex := es.history.length
           let apps := getProtocolSources goal.content es.state.subst es.ctx.nextMeta existingFr ruleIndex
           match apps.find? (·.ruleName == ruleName) with
-          | none => .failure  -- Rule not available
+          | none => .failure
           | some app =>
-            -- Check if this rule has an Fr conflict
             match app.frConflict with
             | some conflictInfo =>
-              -- Fr conflict detected! Return success with the contradiction
-              -- We still apply the rule for visualization purposes
               match applyProtocolSourceByNameToGoal es ruleName goalIdx with
               | none => .failure
               | some (newEs, _) =>
@@ -711,7 +746,6 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
                 let newCache := cache.set newPath newEs
                 .success newEs newPath newCache (some conflictInfo)
             | none =>
-              -- No conflict, apply normally
               match applyProtocolSourceByNameToGoal es ruleName goalIdx with
               | none => .failure
               | some (newEs, _) =>
@@ -721,17 +755,15 @@ def navigateToPath (state : ReplState) (targetPath : List String) : ReplState ×
 
     match replay startEs remainingPath startPath state.cache with
     | .failure =>
-      -- Navigation failed - stay at current state
       (state, false)
     | .success finalEs finalPath finalCache frConflict =>
-      -- Rebuild applied rules from path, using final state's substitution for consistent rendering
-      let appliedRules := buildAppliedRulesWithSubst finalPath (some finalEs.state.subst)
+      let appliedRules := buildAppliedRulesWithSubst initEs finalPath (some finalEs.state.subst)
       let newState := { state with
         explore := finalEs
         currentPath := finalPath
         cache := finalCache
         appliedRules := appliedRules
-        selectedGoalIdx := selectedGoalIdx  -- Preserve goal index from path suffix
+        selectedGoalIdx := selectedGoalIdx
         frContradiction := frConflict
       }
       (newState, true)
@@ -812,7 +844,10 @@ where
     let words := cmd.splitOn " " |>.filter (· != "")
     match words with
     | ["init"] =>
-      (ReplState.init, "{\"status\": \"ok\", \"message\": \"Initialized with nonce secrecy goal\"}")
+      (ReplState.initForLemma state.lemmaName, "{\"status\": \"ok\", \"message\": \"Initialized\"}")
+
+    | ["init", lem] =>
+      (ReplState.initForLemma lem, "{\"status\": \"ok\", \"message\": \"Initialized with " ++ lem ++ "\"}")
 
     | ["choices"] =>
       (state, choicesToJsonWithPath state.explore state.currentPath state.selectedGoalIdx state.frContradiction)
@@ -937,13 +972,30 @@ where
         "\"".intercalate (bindings.intersperse "\", \"") ++ "\"]}"
       (state, json)
 
+    | ["lean"] =>
+      -- Run full backward search and return BackwardProofTree.toLean
+      let initialState := match state.lemmaName with
+        | "running_fresh" => runningFreshInitialState
+        | "agreement_a" => setupAgreementA_Auto
+        | "agreement_b" => setupAgreementB_Auto
+        | _ => setupNonceSecrecyAuto
+      let fuel := 50
+      let leanExpr := match backwardSearch minimalPSKConfig initialState fuel (showPartial := true) with
+        | some tree => tree.toLean
+        | none => "-- Search returned no tree"
+      (state, "{\"status\": \"ok\", \"lean\": \"" ++ escapeJson leanExpr ++ "\"}")
+
     | ["reset"] =>
-      (ReplState.init, "{\"status\": \"ok\", \"message\": \"Reset to initial state\"}")
+      (ReplState.initForLemma state.lemmaName, "{\"status\": \"ok\", \"message\": \"Reset to initial state\"}")
+
+    | ["reset", lem] =>
+      (ReplState.initForLemma lem, "{\"status\": \"ok\", \"message\": \"Reset with " ++ lem ++ "\"}")
 
     | _ =>
       (state, "{\"status\": \"error\", \"message\": \"Unknown command: " ++ cmd ++ "\"}")
 
-def main : IO Unit := do
-  IO.println "BackwardSearch REPL"
-  IO.println "Commands: init, choices, apply <n>, apply_name <rule>, path <a/b/c>, back, dot, state, reset, quit"
-  replLoop ReplState.init
+def main (args : List String) : IO Unit := do
+  let lem := args.head?.getD "secrecy"
+  IO.println s!"BackwardSearch REPL ({lem})"
+  IO.println "Commands: init [lemma], choices, apply <n>, apply_name <rule>, path <a/b/c>, back, dot, state, reset [lemma], quit"
+  replLoop (ReplState.initForLemma lem)

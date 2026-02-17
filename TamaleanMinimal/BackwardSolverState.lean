@@ -174,6 +174,27 @@ inductive BackwardProofTree where
   | caseSplit : BackwardGoal → List (String × BackwardProofTree) → BackwardProofTree
   deriving Repr
 
+/-- A proof tree indexed by the proposition it proves.
+    At closed leaves, the proposition is proved directly.
+    At case splits, the proposition is decomposed into sub-propositions
+    via an exhaustiveness proof. -/
+inductive BackwardProofTreeProp : Prop → Type where
+  /-- Closed leaf: directly carries proof of P -/
+  | closed : P → BackwardProofTreeProp P
+  /-- Case split: each branch proves a sub-proposition Qs i,
+      and exhaustiveness shows that all branches together imply P -/
+  | caseSplit :
+      {n : Nat} →
+      {Qs : Fin n → Prop} →
+      (branches : (i : Fin n) → BackwardProofTreeProp (Qs i)) →
+      (hExhaustive : (∀ i, Qs i) → P) →
+      BackwardProofTreeProp P
+
+/-- Extract the proof from a BackwardProofTreeProp. Trivial by induction. -/
+def BackwardProofTreeProp.proof : BackwardProofTreeProp P → P
+  | .closed h => h
+  | .caseSplit branches hExhaustive => hExhaustive (fun i => (branches i).proof)
+
 /-- Result of backward search including both the proof tree and the final proof graph -/
 structure BackwardSearchResult where
   tree : BackwardProofTree

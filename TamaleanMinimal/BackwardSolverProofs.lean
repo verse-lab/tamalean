@@ -655,7 +655,7 @@ inductive EncodableProperty where
 def EncodableProperty.encode : EncodableProperty → PropertyEncoding
   | .secrecy t => encodeSecrecy t
   | .correspondence name trigger response => encodeCorrespondence name trigger response
-  | .nonExistence name action =>
+  | .nonExistence _ action =>
     { goals := [.actionSource action]
       forbiddenClauses := [] }  -- No way to close, so any occurrence is an attack
   | .conj p1 p2 =>
@@ -775,8 +775,7 @@ theorem EncodableProperty.encode_correct (Proto : Protocol) (prop : EncodablePro
     intro dt htraces hvalid
     constructor
     -- Forward: attack exists → ¬P
-    · intro ⟨σ, hgoals, hforbidden⟩
-      intro ⟨hP1, hP2⟩
+    · intro ⟨σ, hgoals, hforbidden⟩ ⟨hP1, hP2⟩
       simp only [encode, List.mem_append] at hgoals hforbidden
       -- Split the goals and forbidden clauses
       have hgoals1 : ∀ g ∈ p1.encode.goals, g.satisfiedBy Proto dt σ :=
