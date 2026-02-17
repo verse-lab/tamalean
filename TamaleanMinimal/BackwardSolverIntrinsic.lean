@@ -209,6 +209,127 @@ lemma BackwardSearchState.mkContradictionProof {Proto : Protocol}
   apply hcontra dt hvalid
   apply hconst
 
+-- ============================================================================
+-- Generic Backward Search Framework (Protocol-Independent)
+-- ============================================================================
+
+/-- Result of a backward search step: successor states + soundness proof.
+    - .successors: computable data — Lean can reduce this to a concrete list
+    - .soundness: proof (Prop) — erased at runtime, used only during typechecking -/
+structure StepResult {Proto : Protocol} (s : @BackwardSearchState Proto) where
+  successors : List (@BackwardSearchState Proto)
+  soundness :
+    (∀ succ ∈ successors, ∀ dt, succ.contradicts dt) →
+    ∀ dt, s.contradicts dt
+
+/-- One source: a rule that can produce a fact -/
+structure FactSource {Proto : Protocol} where
+  name : String
+  /-- Additional constraints learned from this source -/
+  newConstraints : (dt : DetailedTrace Proto) → Prop
+  /-- New subgoals from the source's premises -/
+  newGoals : List (@BackwardSearchGoal Proto)
+
+/-- Complete enumeration of rules producing fact f.
+    The protocol must provide this for each fact type. -/
+structure FactSourceEnumeration {Proto : Protocol} (f : TamarinFact) where
+  sources : List (@FactSource Proto)
+  complete : ∀ dt (i : Nat),
+    DetailedTraces dt → DetailedValid dt →
+    factOccursAt dt f i →
+    ∃ src ∈ sources,
+      src.newConstraints dt ∧ ∀ ng ∈ src.newGoals, ng dt
+
+/-- Helper: if l[n]? = some a then a ∈ l -/
+private lemma mem_of_getElem?_eq_some {α : Type*} {l : List α} {n : Nat} {a : α}
+    (h : l[n]? = some a) : a ∈ l := by
+  simp [List.getElem?_eq_some_iff] at h
+  obtain ⟨hlt, heq⟩ := h
+  exact heq ▸ List.getElem_mem hlt
+
+/-- Helper: membership in eraseIdx implies membership in original -/
+private lemma mem_of_mem_eraseIdx {α : Type*} {l : List α} {i : Nat} {a : α}
+    (h : a ∈ l.eraseIdx i) : a ∈ l := by
+  induction l generalizing i with
+  | nil => simp at h
+  | cons x xs ih =>
+    cases i with
+    | zero => exact List.Mem.tail _ (by simpa [List.eraseIdx] using h)
+    | succ i =>
+      simp [List.eraseIdx] at h
+      cases h with
+      | inl h => exact h ▸ List.Mem.head _
+      | inr h => exact List.Mem.tail _ (ih h)
+
+/-- Internal: construct a StepResult from a completeness proof.
+    If all goals hold, some successor is fully satisfied. -/
+def goalResolution {Proto : Protocol}
+    (s : @BackwardSearchState Proto)
+    (successors : List (@BackwardSearchState Proto))
+    (hcomplete : ∀ dt, DetailedValid dt → s.constraints dt →
+      (∀ g ∈ s.goals, g dt) →
+      ∃ succ ∈ successors, succ.constraints dt ∧ ∀ sg ∈ succ.goals, sg dt)
+    : StepResult s :=
+  { successors := successors
+    soundness := by
+      intro hAllContra dt
+      unfold BackwardSearchState.contradicts
+      intro hvalid hconst
+      by_contra hnotContra
+      push_neg at hnotContra
+      obtain ⟨succ, hsucc_mem, hsucc_const, hsucc_goals⟩ :=
+        hcomplete dt hvalid hconst hnotContra
+      have hcontra := hAllContra succ hsucc_mem dt
+      unfold BackwardSearchState.contradicts at hcontra
+      obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra hvalid hsucc_const
+      exact hsg_neg (hsucc_goals sg hsg_mem) }
+
+/-- One step of backward search for a factOccursAt goal.
+    Executable: computes successors from fse.sources (one per source).
+    Intrinsic: .soundness proves that closing all successors implies s contradicts. -/
+def factResolutionStep {Proto : Protocol}
+    (s : @BackwardSearchState Proto)
+    (goalIdx : Nat)
+    (f : TamarinFact) (i : Nat)
+    (hGoalIsFact : s.goals[goalIdx]? = some (fun dt => factOccursAt dt f i))
+    (hTraces : ∀ dt, s.constraints dt → DetailedTraces dt)
+    (fse : @FactSourceEnumeration Proto f)
+    : StepResult s :=
+  goalResolution s
+    (fse.sources.map fun src =>
+      @BackwardSearchState.mk Proto
+        (fun dt => s.constraints dt ∧ src.newConstraints dt)
+        (src.newGoals ++ s.goals.eraseIdx goalIdx))
+    (by
+      intro dt hvalid hconst hgoals
+      have hmem := mem_of_getElem?_eq_some hGoalIsFact
+      have hfact : factOccursAt dt f i := by
+        have := hgoals _ hmem
+        exact this
+      have hdt_traces := hTraces dt hconst
+      obtain ⟨src, hsrc_mem, hsrc_const, hsrc_goals⟩ :=
+        fse.complete dt i hdt_traces hvalid hfact
+      refine ⟨⟨fun dt => s.constraints dt ∧ src.newConstraints dt,
+              src.newGoals ++ s.goals.eraseIdx goalIdx⟩,
+             List.mem_map.mpr ⟨src, hsrc_mem, rfl⟩,
+             ⟨hconst, hsrc_const⟩, ?_⟩
+      intro sg hsg_mem
+      rw [List.mem_append] at hsg_mem
+      cases hsg_mem with
+      | inl h => exact hsrc_goals sg h
+      | inr h => exact hgoals sg (mem_of_mem_eraseIdx h))
+
+/-- Contradiction from unsatisfiable constraints.
+    Returns StepResult with empty successors (vacuously sound). -/
+def constraintContradiction {Proto : Protocol} (s : @BackwardSearchState Proto)
+    (h : ∀ dt, DetailedValid dt → s.constraints dt → False) :
+    StepResult s :=
+  { successors := []
+    soundness := fun _ dt => by
+      unfold BackwardSearchState.contradicts
+      intro hvalid hconst
+      exact False.elim (h dt hvalid hconst) }
+
 def goal {Proto : Protocol} := ∀ tr I R n, @Traces Proto tr → @Valid Proto tr → ∃ i, atIdx Proto tr (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, atIdx Proto tr (ActionFact.Fresh n) j
 def step1 {Proto : Protocol} (dt : DetailedTrace Proto) (I R n : Term) (_hValid : @DetailedValid Proto dt) := ∃ i, detailedAtIdx dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, detailedAtIdx dt (ActionFact.Fresh n) j
 def step1neg {Proto : Protocol} (dt : DetailedTrace Proto) (I R n : Term) (_hValid : @DetailedValid Proto dt) := ∀ i, detailedAtIdx dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → (∃ j, ¬detailedAtIdx dt (ActionFact.Fresh n) j) → False
@@ -366,6 +487,48 @@ theorem overallproperty_to_goal :
   have hdetailed := atIdx_to_detailedAtIdx hdt rfl hatIdx
   obtain ⟨j, hj⟩ := hgoal_applied I R n 0 hdetailed
   exact ⟨j, detailedAtIdx_to_atIdx hj⟩
+
+-- ============================================================================
+-- MinimalPSK FactSourceEnumeration Instances (Framework Usage Example)
+-- ============================================================================
+
+/-- FactSourceEnumeration for Fr n: the only rule producing Fr n is the built-in fr rule.
+    When Fr n is in the state, Fr_implies_creation gives us ∃ k, Fresh n at k. -/
+def frSourceEnumeration (n : Term) : @FactSourceEnumeration MinimalProtocol (TamarinFact.Fr n) where
+  sources := [{ name := "fr"
+                newConstraints := fun dt => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k
+                newGoals := [] }]
+  complete := by
+    intro dt i htraces hvalid hfact
+    refine ⟨_, List.Mem.head _, ?_, fun _ h => by simp at h⟩
+    unfold factOccursAt at hfact
+    obtain ⟨dt', tail, s', hdt_eq, hsteps, hFr_in_s⟩ := hfact
+    obtain ⟨k, _, hFresh_k, _⟩ := Fr_implies_creation hsteps hFr_in_s
+    refine ⟨k, ?_⟩
+    have htraces' : DetailedTraces (dt' ++ tail) := by rw [hdt_eq]; exact htraces
+    have := detailedAtIdx_transitive hFresh_k htraces'
+    rw [hdt_eq] at this
+    exact this
+
+/-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.
+    Replaces the manual `state2_contradicted` proof using the generic framework. -/
+theorem state2_contradicted_via_framework (n : Term) (i : Nat) :
+    ∀ dt, (state2 n i).contradicts dt := by
+  let step := factResolutionStep (state2 n i) 1
+    (TamarinFact.Fr n) i
+    (by simp [state2])
+    (by intro dt ⟨_, _, _, h⟩; exact h.1)
+    (frSourceEnumeration n)
+  apply step.soundness
+  intro succ hmem dt
+  simp only [step, factResolutionStep, goalResolution, frSourceEnumeration,
+    List.map, List.mem_cons, List.mem_nil_iff, or_false] at hmem
+  subst hmem
+  unfold BackwardSearchState.contradicts
+  intro hvalid hconst
+  simp only [state2] at hconst
+  obtain ⟨⟨hnfresh, _⟩, hfresh⟩ := hconst
+  exact absurd hfresh hnfresh
 
 /--
 def greedySearchInternal {Proto : Protocol}
