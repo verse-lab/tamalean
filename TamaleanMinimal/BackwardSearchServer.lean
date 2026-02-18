@@ -286,8 +286,12 @@ structure IntrinsicReplState where
 def intrinsicGoalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat) : String :=
   let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol goal)
   let typ := match goal with
-    | BackwardSearchGoal.factGoal _ _ => "factGoal"
+    | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
+    | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
     | BackwardSearchGoal.custom _ _ => "custom"
+  let indexInfo := match goal with
+    | BackwardSearchGoal.factGoal _ iv => s!", \"indexVar\": \"{escapeJson iv.describe}\""
+    | _ => ""
   let hasFSE := match goal with
     | BackwardSearchGoal.factGoal f _ => (minimalPSKFseLookup f).isSome
     | BackwardSearchGoal.custom _ _ => false
@@ -300,17 +304,20 @@ def intrinsicGoalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat)
         "[" ++ ", ".intercalate srcs ++ "]"
       | none => "[]"
     | BackwardSearchGoal.custom _ _ => "[]"
-  s!"\{\"index\": {idx}, \"description\": \"{desc}\", \"type\": \"{typ}\", \"hasFSE\": {hasFSE}, \"sources\": {sourcesJson}}"
+  s!"\{\"index\": {idx}, \"description\": \"{desc}\", \"type\": \"{typ}\"{indexInfo}, \"hasFSE\": {hasFSE}, \"sources\": {sourcesJson}}"
 
 /-- Generate JSON for the current intrinsic state (legacy format) -/
 def intrinsicStateToJson (ist : IntrinsicReplState) : String :=
   let goals := ist.currentState.goals.mapIdx fun i g => intrinsicGoalToJson g i
   let goalsJson := "[" ++ ", ".intercalate goals ++ "]"
   let numSteps := ist.stepHistory.length
-  s!"\{\"status\": \"ok\", \"goals\": {goalsJson}, \"numSteps\": {numSteps}}"
+  let constraintsJson := ist.currentState.indexConstraints.map fun ic =>
+    s!"\"{escapeJson (IndexConstraint.describe ic)}\""
+  let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
+  s!"\{\"status\": \"ok\", \"goals\": {goalsJson}, \"numSteps\": {numSteps}, \"indexConstraints\": {constraintsStr}}"
 
 /-- Generate the enhanced JSON response for intrinsic path navigation.
-    Includes allGoals, choices, path, selectedGoalIdx, goal — matching the symbolic explorer format. -/
+    Includes allGoals, choices, path, selectedGoalIdx, goal, indexConstraints — matching the symbolic explorer format. -/
 def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   let selectedIdx := if ist.selectedGoalIdx < ist.currentState.goals.length
                      then ist.selectedGoalIdx else 0
@@ -318,7 +325,11 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   let allGoalsJson := ist.currentState.goals.mapIdx fun i g =>
     let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
     let sel := if i == selectedIdx then "true" else "false"
-    s!"\{\"index\": {i}, \"content\": \"{desc}\", \"selected\": {sel}}"
+    let typ := match g with
+      | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
+      | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
+      | BackwardSearchGoal.custom _ _ => "custom"
+    s!"\{\"index\": {i}, \"content\": \"{desc}\", \"selected\": {sel}, \"type\": \"{typ}\"}"
   let allGoalsStr := "[" ++ ", ".intercalate allGoalsJson ++ "]"
   -- goal: description of the selected goal
   let goalDesc := match ist.currentState.goals[selectedIdx]? with
@@ -335,11 +346,15 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
         "[" ++ ", ".intercalate srcs ++ "]"
       | none => "[]"
     | _ => "[]"
+  -- Index constraints
+  let constraintsJson := ist.currentState.indexConstraints.map fun ic =>
+    s!"\"{escapeJson (IndexConstraint.describe ic)}\""
+  let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
   -- Build response
   if ist.currentState.goals.isEmpty then
-    s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"message\": \"All goals resolved\"}"
+    s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"indexConstraints\": {constraintsStr}, \"message\": \"All goals resolved\"}"
   else
-    s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}}"
+    s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}, \"indexConstraints\": {constraintsStr}}"
 
 /-- Generate replayable Lean code from intrinsic step history -/
 def intrinsicToLean (ist : IntrinsicReplState) : String :=
@@ -453,8 +468,15 @@ def intrinsicToDot (ist : IntrinsicReplState) : String :=
   let startNode := if steps.isEmpty then
     "  start [label=\"Initial State\", shape=ellipse, style=filled, fillcolor=\"#FFFFFF\"];\n"
   else ""
+  -- Index constraints section
+  let constraintsSection := if ist.currentState.indexConstraints.isEmpty then ""
+    else
+      let constraintLines := ist.currentState.indexConstraints.map fun ic =>
+        escapeJson (IndexConstraint.describe ic)
+      let constraintLabel := "Index Constraints:\\n" ++ "\\n".intercalate constraintLines
+      s!"  constraints [label=\"{constraintLabel}\", shape=note, style=filled, fillcolor=\"#FFFACD\"];\n"
   let footer := "}\n"
-  header ++ startNode ++ stepNodesStr ++ stepEdgesStr ++ goalNodesStr ++ lastStepEdgesStr ++ footer
+  header ++ startNode ++ stepNodesStr ++ stepEdgesStr ++ goalNodesStr ++ lastStepEdgesStr ++ constraintsSection ++ footer
 
 structure ReplState where
   explore : ExploreState

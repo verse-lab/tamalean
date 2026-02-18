@@ -885,6 +885,18 @@ class GraphHandler(BaseHTTPRequestHandler):
             container.innerHTML = html;
         }
 
+        function updateConstraintsPanel(constraints) {
+            const panel = document.getElementById('constraints-panel');
+            if (!constraints || constraints.length === 0) {
+                panel.innerHTML = 'Index Constraints: <em>none</em>';
+                panel.style.color = '#999';
+            } else {
+                const items = constraints.map(c => '<code>' + escapeHtml(c) + '</code>').join(', ');
+                panel.innerHTML = 'Index Constraints: ' + items;
+                panel.style.color = '#333';
+            }
+        }
+
         async function selectGoal(idx) {
             currentGoalIdx = idx;
             try {
@@ -894,6 +906,7 @@ class GraphHandler(BaseHTTPRequestHandler):
                     if (data.allGoals) allGoals = data.allGoals;
                     // Update the current tree node's goal and rules
                     updateCurrentNodeChoices(data);
+                    updateConstraintsPanel(data.indexConstraints || []);
                     renderGoalPicker();
                     renderTree();
                     await loadDOT();
@@ -1076,6 +1089,9 @@ class GraphHandler(BaseHTTPRequestHandler):
                     currentGoalIdx = data.selectedGoalIdx || 0;
                     renderGoalPicker();
                 }
+
+                // Update index constraints panel
+                updateConstraintsPanel(data.indexConstraints || []);
 
                 // Update tree
                 updateTreeFromResponse(path, data);
