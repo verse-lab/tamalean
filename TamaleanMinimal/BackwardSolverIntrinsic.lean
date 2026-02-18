@@ -518,6 +518,71 @@ def frSourceEnumeration (n : Term) : @FactSourceEnumeration MinimalProtocol (Tam
     rw [hdt_eq] at this
     exact this
 
+/-- FactSourceEnumeration for Setup_I: the only rule producing Setup_I is initA.
+    When Setup_I(I, sid, R, psk) is in the state, it was produced by initA,
+    which consumed Fr(sid) and Psk(I, R, psk) from the state at the rule's step.
+
+    ## General Pattern for Implementing FSE for an Arbitrary Fact
+
+    To implement `FactSourceEnumeration` for a fact `f` in a protocol:
+
+    1. **Identify all rules producing `f`**: Scan `ProtocolRule` for rules with `f ∈ Q`
+       (conclusion). Each such rule becomes one entry in `sources`.
+
+    2. **For each producing rule**: Create a `FactSource` with:
+       - `name`: human-readable rule name
+       - `newConstraints`: additional conditions learned (often `fun _ => True`)
+       - `newGoals`: premises of the rule as new subgoals. Since the producing rule
+         fires at an earlier step `idx' < i`, the premises occur at `idx'` (not `i`).
+         Use `.custom` goals with existential index quantification:
+         `∃ j, factOccursAt dt premise j`.
+
+    3. **Prove completeness**: Use `factOccursAt_ruleAppliedAt` to get the producing
+       rule and its step, then case-split on rules (`cases r`). For each case:
+       - Built-in rules: `simp at hq` to eliminate non-producing rules
+       - Protocol rules: `cases pr` to match the specific rule constructor
+       - For the matching rule: use `ruleAppliedAt_factOccursAt` to show premises
+         occur at the rule's step index. -/
+def setupISourceEnumeration (I sid R psk : Term) :
+    @FactSourceEnumeration MinimalProtocol (TamarinFact.Setup_I I sid R psk) where
+  sources := [{ name := "initA"
+                newConstraints := fun _ => True
+                newGoals := [
+                  .custom s!"∃ j, Fr({sid}) at j"
+                    (fun dt => ∃ j, factOccursAt dt (TamarinFact.Fr sid) j),
+                  .custom s!"∃ j, Psk({I}, {R}, {psk}) at j"
+                    (fun dt => ∃ j, factOccursAt dt (TamarinFact.Psk I R psk) j)] }]
+  complete := by
+    intro dt i htraces _hvalid hfact
+    refine ⟨_, List.Mem.head _, trivial, ?_⟩
+    -- Setup_I was produced by some rule at idx' < i
+    obtain ⟨P, L, Q, r, idx', hraa, hq, _hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    -- Case split: only initA produces Setup_I
+    cases r with
+    | builtIn bir => cases bir <;> simp at hq
+    | protocol pr =>
+      cases pr with
+      | @initA sid' I' R' psk' hid hI hR =>
+        simp at hq
+        obtain ⟨hI_eq, hsid_eq, hR_eq, hpsk_eq⟩ := hq
+        subst hI_eq hsid_eq hR_eq hpsk_eq
+        intro ng hng_mem
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hng_mem
+        cases hng_mem with
+        | inl hfr_goal =>
+          subst hfr_goal; simp [BackwardSearchGoal.toProp]
+          exact ⟨idx', ruleAppliedAt_factOccursAt _ (by simp) hraa⟩
+        | inr hpsk_goal =>
+          subst hpsk_goal; simp [BackwardSearchGoal.toProp]
+          exact ⟨idx', ruleAppliedAt_factOccursAt _ (by simp) hraa⟩
+      | registerPsk _ _ _ => simp at hq
+      | revealPsk => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ => simp at hq
+      | r1Receive => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
+
 -- ============================================================================
 -- Runtime Step Execution (for REPL)
 -- ============================================================================
@@ -539,9 +604,11 @@ def performStep {Proto : Protocol}
     | none => none
   | _ => none
 
-/-- FSE lookup for MinimalPSK: only Fr has an FSE instance. -/
+/-- FSE lookup for MinimalPSK protocol.
+    Maps each fact type to its FactSourceEnumeration (if available). -/
 def minimalPSKFseLookup : (f : TamarinFact) → Option (@FactSourceEnumeration MinimalProtocol f)
   | .Fr n => some (frSourceEnumeration n)
+  | .Setup_I I sid R psk => some (setupISourceEnumeration I sid R psk)
   | _ => none
 
 /-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.

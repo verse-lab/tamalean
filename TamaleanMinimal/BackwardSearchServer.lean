@@ -25,6 +25,7 @@
 
 import TamaleanMinimal.BackwardSearch
 import TamaleanMinimal.BackwardSolverExample
+import TamaleanMinimal.BackwardSolverIntrinsic
 
 open BackwardSearch
 
@@ -264,6 +265,197 @@ structure AppliedRule where
   isKU : Bool := false
   deriving Repr
 
+-- ============================================================================
+-- Intrinsic REPL State
+-- ============================================================================
+
+/-- One step in the intrinsic backward search history -/
+structure IntrinsicStepEntry where
+  goalIdx : Nat
+  sourceIdx : Nat
+  sourceName : String
+  previousState : @BackwardSearchState MinimalProtocol
+
+/-- State for the intrinsic backward search REPL -/
+structure IntrinsicReplState where
+  currentState : @BackwardSearchState MinimalProtocol
+  stepHistory : List IntrinsicStepEntry := []
+  selectedGoalIdx : Nat := 0
+
+/-- Describe an intrinsic goal for JSON output -/
+def intrinsicGoalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat) : String :=
+  let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol goal)
+  let typ := match goal with
+    | BackwardSearchGoal.factGoal _ _ => "factGoal"
+    | BackwardSearchGoal.custom _ _ => "custom"
+  let hasFSE := match goal with
+    | BackwardSearchGoal.factGoal f _ => (minimalPSKFseLookup f).isSome
+    | BackwardSearchGoal.custom _ _ => false
+  let sourcesJson := match goal with
+    | BackwardSearchGoal.factGoal f _ =>
+      match minimalPSKFseLookup f with
+      | some fse =>
+        let srcs := fse.sources.mapIdx fun i (src : @FactSource MinimalProtocol) =>
+          s!"\{\"index\": {i}, \"name\": \"{escapeJson src.name}\"}"
+        "[" ++ ", ".intercalate srcs ++ "]"
+      | none => "[]"
+    | BackwardSearchGoal.custom _ _ => "[]"
+  s!"\{\"index\": {idx}, \"description\": \"{desc}\", \"type\": \"{typ}\", \"hasFSE\": {hasFSE}, \"sources\": {sourcesJson}}"
+
+/-- Generate JSON for the current intrinsic state (legacy format) -/
+def intrinsicStateToJson (ist : IntrinsicReplState) : String :=
+  let goals := ist.currentState.goals.mapIdx fun i g => intrinsicGoalToJson g i
+  let goalsJson := "[" ++ ", ".intercalate goals ++ "]"
+  let numSteps := ist.stepHistory.length
+  s!"\{\"status\": \"ok\", \"goals\": {goalsJson}, \"numSteps\": {numSteps}}"
+
+/-- Generate the enhanced JSON response for intrinsic path navigation.
+    Includes allGoals, choices, path, selectedGoalIdx, goal — matching the symbolic explorer format. -/
+def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
+  let selectedIdx := if ist.selectedGoalIdx < ist.currentState.goals.length
+                     then ist.selectedGoalIdx else 0
+  -- allGoals: all goals with selected flag
+  let allGoalsJson := ist.currentState.goals.mapIdx fun i g =>
+    let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
+    let sel := if i == selectedIdx then "true" else "false"
+    s!"\{\"index\": {i}, \"content\": \"{desc}\", \"selected\": {sel}}"
+  let allGoalsStr := "[" ++ ", ".intercalate allGoalsJson ++ "]"
+  -- goal: description of the selected goal
+  let goalDesc := match ist.currentState.goals[selectedIdx]? with
+    | some g => escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
+    | none => "Complete"
+  -- choices: FSE sources for the selected goal
+  let choicesJson := match ist.currentState.goals[selectedIdx]? with
+    | some (BackwardSearchGoal.factGoal f _) =>
+      match minimalPSKFseLookup f with
+      | some fse =>
+        let srcs := fse.sources.mapIdx fun i (src : @FactSource MinimalProtocol) =>
+          -- rule encodes 2 path segments: goalIdx/sourceIdx
+          s!"\{\"index\": {i}, \"rule\": \"{selectedIdx}/{i}\", \"sourceName\": \"{escapeJson src.name}\"}"
+        "[" ++ ", ".intercalate srcs ++ "]"
+      | none => "[]"
+    | _ => "[]"
+  -- Build response
+  if ist.currentState.goals.isEmpty then
+    s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"message\": \"All goals resolved\"}"
+  else
+    s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}}"
+
+/-- Generate replayable Lean code from intrinsic step history -/
+def intrinsicToLean (ist : IntrinsicReplState) : String :=
+  let steps := ist.stepHistory.reverse
+  let header := "-- Intrinsic Proof Replay\n-- Generated from interactive backward search\n\n"
+  let body := steps.foldl (init := ("", 0)) fun (acc, i) entry =>
+    let goalDesc := match entry.previousState.goals[entry.goalIdx]? with
+      | some g => @BackwardSearchGoal.describe MinimalProtocol g
+      | none => "unknown"
+    let stepCode := s!"-- Step {i}: resolve goal {entry.goalIdx} ({goalDesc})\n" ++
+      s!"-- Source: {entry.sourceName} (source {entry.sourceIdx})\n" ++
+      s!"-- let step{i} := factResolutionStep state{i} {entry.goalIdx}\n" ++
+      s!"--   ... (by simp [state{i}])\n" ++
+      s!"--   (frSourceEnumeration ...)\n\n"
+    (acc ++ stepCode, i + 1)
+  let footer := if ist.currentState.goals.isEmpty then
+    "-- All goals resolved!\n"
+  else
+    s!"-- {ist.currentState.goals.length} goals remaining (sorry)\n"
+  header ++ body.1 ++ footer
+
+/-- Replay an intrinsic path from the initial state.
+    Path encoding: alternating goalIdx/successorIdx segments.
+    E.g., "1/0/0/0" = resolve goal 1 → successor 0, then resolve goal 0 → successor 0.
+    Returns the final IntrinsicReplState with the replayed history. -/
+def replayIntrinsicPath (initState : @BackwardSearchState MinimalProtocol)
+    (pathStr : String) : Option IntrinsicReplState :=
+  let segments := pathStr.splitOn "/" |>.filter (· != "")
+  let segNats := segments.filterMap (·.toNat?)
+  -- Must have the same number of valid segments
+  if segNats.length != segments.length then none
+  else
+    -- Process pairs: (goalIdx, successorIdx)
+    let rec go (remaining : List Nat) (ist : IntrinsicReplState)
+        : Option IntrinsicReplState :=
+      match remaining with
+      | [] => some ist
+      | [goalIdx] =>
+        -- Odd segment: just select the goal, don't enter a successor
+        some { ist with selectedGoalIdx := goalIdx }
+      | goalIdx :: successorIdx :: rest =>
+        match performStep ist.currentState goalIdx minimalPSKFseLookup with
+        | some step =>
+          match step.successors[successorIdx]? with
+          | some succ =>
+            let sourceName := match ist.currentState.goals[goalIdx]? with
+              | some (BackwardSearchGoal.factGoal f _) =>
+                match minimalPSKFseLookup f with
+                | some fse => (fse.sources[successorIdx]?.map (·.name)).getD "unknown"
+                | none => "unknown"
+              | _ => "unknown"
+            let entry : IntrinsicStepEntry := {
+              goalIdx := goalIdx
+              sourceIdx := successorIdx
+              sourceName := sourceName
+              previousState := ist.currentState
+            }
+            let newIst : IntrinsicReplState := {
+              currentState := succ
+              stepHistory := entry :: ist.stepHistory
+              selectedGoalIdx := 0
+            }
+            go rest newIst
+          | none => none
+        | none => none
+    go segNats { currentState := initState }
+
+/-- Generate DOT visualization for intrinsic backward search state -/
+def intrinsicToDot (ist : IntrinsicReplState) : String :=
+  let header := String.join [
+    "digraph IntrinsicSearch {\n",
+    "  rankdir=TB;\n",
+    "  nodesep=0.5;\n",
+    "  ranksep=0.7;\n",
+    "  node [fontname=\"Helvetica\", fontsize=10];\n",
+    "  edge [fontname=\"Helvetica\", fontsize=9];\n\n"
+  ]
+  -- Show completed steps from history (reversed to get chronological order)
+  let steps := ist.stepHistory.reverse
+  let stepNodes := steps.mapIdx fun i entry =>
+    let goalDesc := match entry.previousState.goals[entry.goalIdx]? with
+      | some g => escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
+      | none => "unknown"
+    s!"  step_{i} [label=\"#{i}: {goalDesc}\\nvia {entry.sourceName}\", shape=box, style=filled, fillcolor=\"#90EE90\"];\n"
+  let stepNodesStr := "".intercalate stepNodes
+  -- Edges between consecutive steps
+  let stepEdges := if steps.length > 1 then
+    (List.range (steps.length - 1)).map fun i =>
+      s!"  step_{i} -> step_{i + 1};\n"
+  else []
+  let stepEdgesStr := "".intercalate stepEdges
+  -- Current goals
+  let goalNodes := ist.currentState.goals.mapIdx fun i g =>
+    let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
+    let hasFSE := match g with
+      | BackwardSearchGoal.factGoal f _ => (minimalPSKFseLookup f).isSome
+      | BackwardSearchGoal.custom _ _ => false
+    let color := if hasFSE then "#ADD8E6" else "#FFE4B5"
+    let selected := if i == ist.selectedGoalIdx then ", penwidth=3" else ""
+    s!"  goal_{i} [label=\"Goal {i}: {desc}\", shape=ellipse, style=filled, fillcolor=\"{color}\"{selected}];\n"
+  let goalNodesStr := "".intercalate goalNodes
+  -- Edge from last step to current goals
+  let lastStepEdges := if steps.isEmpty then
+    ist.currentState.goals.mapIdx fun i _ =>
+      s!"  start -> goal_{i} [style=dashed];\n"
+  else
+    ist.currentState.goals.mapIdx fun i _ =>
+      s!"  step_{steps.length - 1} -> goal_{i} [style=dashed];\n"
+  let lastStepEdgesStr := "".intercalate lastStepEdges
+  -- Start node if no steps
+  let startNode := if steps.isEmpty then
+    "  start [label=\"Initial State\", shape=ellipse, style=filled, fillcolor=\"#FFFFFF\"];\n"
+  else ""
+  let footer := "}\n"
+  header ++ startNode ++ stepNodesStr ++ stepEdgesStr ++ goalNodesStr ++ lastStepEdgesStr ++ footer
+
 structure ReplState where
   explore : ExploreState
   currentPath : List String      -- Current navigation path
@@ -276,7 +468,8 @@ structure ReplState where
   initialExplore : ExploreState
   /-- The current lemma name -/
   lemmaName : String := "secrecy"
-  deriving Repr
+  /-- Intrinsic backward search state (for /new intrinsic mode) -/
+  intrinsicState : Option IntrinsicReplState := none
 
 /-- Generate Tamarin-style DOT visualization -/
 def generateTamarinDOT (appliedRules : List AppliedRule) (es : ExploreState) (currentPath : List String)
@@ -990,6 +1183,123 @@ where
 
     | ["reset", lem] =>
       (ReplState.initForLemma lem, "{\"status\": \"ok\", \"message\": \"Reset with " ++ lem ++ "\"}")
+
+    -- ================================================================
+    -- Intrinsic backward search commands
+    -- ================================================================
+
+    | ["intrinsic_init"] =>
+      -- Initialize intrinsic state with state2 as example
+      let initState := state2 (Term.Fresh 0) 0
+      let ist : IntrinsicReplState := { currentState := initState }
+      let newState := { state with intrinsicState := some ist }
+      (newState, intrinsicStateToJson ist)
+
+    | ["intrinsic_choices"] =>
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized. Use intrinsic_init first.\"}")
+      | some ist => (state, intrinsicStateToJson ist)
+
+    | ["intrinsic_step", goalIdxStr, sourceIdxStr] =>
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
+      | some ist =>
+        match goalIdxStr.toNat?, sourceIdxStr.toNat? with
+        | some goalIdx, some sourceIdx =>
+          match performStep ist.currentState goalIdx minimalPSKFseLookup with
+          | some step =>
+            match step.successors[sourceIdx]? with
+            | some succ =>
+              let sourceName := match ist.currentState.goals[goalIdx]? with
+                | some (BackwardSearchGoal.factGoal f _) =>
+                  match minimalPSKFseLookup f with
+                  | some fse => (fse.sources[sourceIdx]?.map (·.name)).getD "unknown"
+                  | none => "unknown"
+                | _ => "unknown"
+              let entry : IntrinsicStepEntry := {
+                goalIdx := goalIdx
+                sourceIdx := sourceIdx
+                sourceName := sourceName
+                previousState := ist.currentState
+              }
+              let newIst : IntrinsicReplState := {
+                currentState := succ
+                stepHistory := entry :: ist.stepHistory
+              }
+              let newState := { state with intrinsicState := some newIst }
+              (newState, intrinsicStateToJson newIst)
+            | none =>
+              (state, s!"\{\"status\": \"error\", \"message\": \"Source index {sourceIdx} out of range\"}")
+          | none =>
+            (state, s!"\{\"status\": \"error\", \"message\": \"No FSE available for goal {goalIdx}\"}")
+        | _, _ =>
+          (state, "{\"status\": \"error\", \"message\": \"Invalid arguments. Usage: intrinsic_step <goalIdx> <sourceIdx>\"}")
+
+    | ["intrinsic_back"] =>
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
+      | some ist =>
+        match ist.stepHistory with
+        | [] => (state, "{\"status\": \"error\", \"message\": \"No steps to undo.\"}")
+        | entry :: rest =>
+          let newIst : IntrinsicReplState := {
+            currentState := entry.previousState
+            stepHistory := rest
+          }
+          let newState := { state with intrinsicState := some newIst }
+          (newState, intrinsicStateToJson newIst)
+
+    | ["intrinsic_lean"] =>
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
+      | some ist =>
+        let leanCode := intrinsicToLean ist
+        (state, "{\"status\": \"ok\", \"lean\": \"" ++ escapeJson leanCode ++ "\"}")
+
+    | "intrinsic_path" :: pathParts =>
+      -- Navigate to an intrinsic path (alternating goalIdx/successorIdx segments)
+      let pathStr := " ".intercalate pathParts
+      let initState := state2 (Term.Fresh 0) 0
+      match replayIntrinsicPath initState pathStr with
+      | some ist =>
+        let newState := { state with intrinsicState := some ist }
+        (newState, intrinsicPathToJson ist pathStr)
+      | none =>
+        -- Empty path: return initial state
+        if pathStr.trim.isEmpty then
+          let ist : IntrinsicReplState := { currentState := initState }
+          let newState := { state with intrinsicState := some ist }
+          (newState, intrinsicPathToJson ist "")
+        else
+          (state, s!"\{\"status\": \"error\", \"message\": \"Cannot navigate to intrinsic path: {escapeJson pathStr}\"}")
+
+    | ["intrinsic_goal", idxStr] =>
+      -- Select a goal by index (updates selectedGoalIdx, returns new choices)
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
+      | some ist =>
+        match idxStr.toNat? with
+        | some idx =>
+          if idx < ist.currentState.goals.length then
+            let newIst := { ist with selectedGoalIdx := idx }
+            let newState := { state with intrinsicState := some newIst }
+            -- Reconstruct path from history
+            let pathSegments := ist.stepHistory.reverse.map fun entry =>
+              s!"{entry.goalIdx}/{entry.sourceIdx}"
+            let pathStr := "/".intercalate pathSegments
+            (newState, intrinsicPathToJson newIst pathStr)
+          else
+            (state, s!"\{\"status\": \"error\", \"message\": \"Invalid goal index: {idx}\"}")
+        | none =>
+          (state, s!"\{\"status\": \"error\", \"message\": \"Invalid goal index: {escapeJson idxStr}\"}")
+
+    | ["intrinsic_dot"] =>
+      -- Generate DOT visualization for intrinsic state
+      match state.intrinsicState with
+      | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
+      | some ist =>
+        let dot := intrinsicToDot ist
+        (state, "{\"status\": \"ok\", \"dot\": \"" ++ escapeJson dot ++ "\"}")
 
     | _ =>
       (state, "{\"status\": \"error\", \"message\": \"Unknown command: " ++ cmd ++ "\"}")

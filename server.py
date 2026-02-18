@@ -714,6 +714,27 @@ class GraphHandler(BaseHTTPRequestHandler):
             else:
                 # Same lemma or no lemma: use REPL reset command
                 response = backward_search_repl.send_command("reset")
+        # === Intrinsic backward search routes ===
+        elif route == "intrinsic_init":
+            response = backward_search_repl.send_command("intrinsic_init")
+        elif route == "intrinsic_choices":
+            response = backward_search_repl.send_command("intrinsic_choices")
+        elif route == "intrinsic_step":
+            goal = params.get("goal", ["0"])[0]
+            source = params.get("source", ["0"])[0]
+            response = backward_search_repl.send_command(f"intrinsic_step {goal} {source}")
+        elif route == "intrinsic_back":
+            response = backward_search_repl.send_command("intrinsic_back")
+        elif route == "intrinsic_lean":
+            response = backward_search_repl.send_command("intrinsic_lean")
+        elif route == "intrinsic_path":
+            path = params.get("p", [""])[0]
+            response = backward_search_repl.send_command(f"intrinsic_path {path}")
+        elif route == "intrinsic_goal":
+            idx = params.get("idx", ["0"])[0]
+            response = backward_search_repl.send_command(f"intrinsic_goal {idx}")
+        elif route == "intrinsic_dot":
+            response = backward_search_repl.send_command("intrinsic_dot")
         else:
             self.send_error(404)
             return
@@ -725,20 +746,20 @@ class GraphHandler(BaseHTTPRequestHandler):
         self.wfile.write(response.encode())
 
     def _serve_new_explorer(self):
-        """Serve the new BackwardSearch explorer UI with Tamarin-style tree view and path navigation."""
+        """Serve the intrinsic backward search explorer UI powered by performStep."""
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
         html = """<!DOCTYPE html>
 <html>
 <head>
-    <title>Tamalean Proof Explorer (Fast)</title>
+    <title>Tamalean Proof Explorer (Intrinsic)</title>
     <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
     <style>
         * { box-sizing: border-box; }
         body { font-family: monospace; margin: 0; padding: 10px; height: 100vh; font-size: 12px; }
         h1 { margin: 0 0 10px 0; font-size: 16px; }
-        #container { display: flex; height: calc(100vh - 60px); gap: 10px; }
+        #container { display: flex; height: calc(100vh - 110px); gap: 10px; }
         #tree-panel { width: 35%; overflow: auto; border: 1px solid #ccc; padding: 10px; background: #fff; }
         #right-panel { width: 65%; display: flex; flex-direction: column; gap: 10px; }
         #graph-panel { flex: 1; overflow: auto; border: 1px solid #ccc; background: #fff; }
@@ -763,7 +784,6 @@ class GraphHandler(BaseHTTPRequestHandler):
         .sorry { color: #cc6600; font-style: italic; margin-left: 8px; }
         .qed { color: #006600; font-weight: bold; }
         .no-source { color: #990000; font-size: 10px; margin-left: 8px; }
-        .contradiction { color: #FF0000; font-weight: bold; font-size: 11px; margin-left: 8px; background: #FFE0E0; padding: 2px 6px; border-radius: 3px; }
 
         /* Graph panel */
         #graph-panel svg { max-width: 100%; height: auto; }
@@ -773,54 +793,42 @@ class GraphHandler(BaseHTTPRequestHandler):
         #status { color: #666; margin-left: 20px; }
 
         /* Goal picker */
-        #goal-picker { margin-bottom: 10px; padding: 8px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; }
-        #goal-picker h3 { margin: 0 0 8px 0; font-size: 12px; color: #333; }
+        #goal-picker { margin-bottom: 10px; padding: 8px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; display: flex; gap: 20px; align-items: flex-start; }
+        #goal-picker h3 { margin: 0; font-size: 12px; color: #333; white-space: nowrap; padding-top: 4px; }
+        #goal-list { flex: 1; }
         .goal-item { padding: 4px 8px; margin: 2px 0; cursor: pointer; border-radius: 3px; }
         .goal-item:hover { background: #e0e0e0; }
         .goal-item.selected { background: #FFD700; font-weight: bold; }
         .goal-index { color: #666; font-size: 10px; margin-right: 6px; }
 
         /* Constraints panel */
-        #constraints-panel { margin-top: 15px; padding: 10px; background: #fafafa; border: 1px solid #ddd; border-radius: 4px; }
-        #constraints-panel h3 { margin: 0 0 8px 0; font-size: 12px; color: #333; }
-        #fr-constraints { font-family: monospace; font-size: 11px; color: #555; }
-        #fr-constraints .constraint { display: inline-block; margin: 2px 4px; padding: 2px 6px; background: #e8e8e8; border-radius: 3px; }
+        #constraints-panel { padding: 6px 8px; background: #fafafa; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; color: #999; }
     </style>
 </head>
 <body>
-    <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Fast)</span></h1>
+    <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Intrinsic)</span></h1>
     <div id="controls">
-        <select id="lemma-select">
-            <option value="secrecy">Nonce Secrecy</option>
-            <option value="running_fresh">Running &rarr; Fresh</option>
-            <option value="agreement_a">Agreement A</option>
-            <option value="agreement_b">Agreement B</option>
-        </select>
-        <button onclick="switchLemma()">Load Lemma</button>
         <button onclick="reset()">Reset</button>
         <button onclick="goBack()">Back</button>
         <span id="status"></span>
     </div>
     <div id="goal-picker">
-        <h3>Goals (click to select):</h3>
+        <h3>Goals:</h3>
         <div id="goal-list">Loading...</div>
     </div>
+    <div id="constraints-panel">Constraints: (not yet tracked)</div>
     <div id="container">
         <div id="tree-panel"></div>
         <div id="right-panel">
             <div id="graph-panel">Loading...</div>
             <div id="lean-panel">
                 <div class="panel-header">
-                    <span>BackwardProofTree (Lean)</span>
+                    <span>Intrinsic Proof Replay (Lean)</span>
                     <button onclick="copyLean()">Copy</button>
                 </div>
                 <pre id="lean-code">-- Loading...</pre>
             </div>
         </div>
-    </div>
-    <div id="constraints-panel">
-        <h3>Accumulated Constraints:</h3>
-        <div id="fr-constraints"></div>
     </div>
     <script>
         let vizInstance = null;
@@ -828,6 +836,8 @@ class GraphHandler(BaseHTTPRequestHandler):
         let currentGoalIdx = 0;
         let allGoals = [];
         let explorationTree = {};
+        // Map from rule string (e.g. "1/0") to sourceName for display
+        let ruleDisplayNames = {};
 
         async function initViz() {
             vizInstance = await Viz.instance();
@@ -845,40 +855,29 @@ class GraphHandler(BaseHTTPRequestHandler):
 
         async function updateLeanPanel() {
             try {
-                const response = await fetch('/new/lean');
+                const response = await fetch('/new/intrinsic_lean');
                 const data = await response.json();
                 if (data.status === 'ok' && data.lean) {
                     document.getElementById('lean-code').textContent = data.lean;
                 } else {
-                    document.getElementById('lean-code').textContent = '-- ' + (data.message || 'No tree');
+                    document.getElementById('lean-code').textContent = '-- ' + (data.message || 'No data');
                 }
             } catch (e) {
                 document.getElementById('lean-code').textContent = '-- Error: ' + e;
             }
         }
 
-        async function switchLemma() {
-            const lem = document.getElementById('lemma-select').value;
-            document.getElementById('status').textContent = 'Switching to ' + lem + '...';
-            explorationTree = {};
-            try {
-                await fetch('/new/init?lemma=' + lem);
-                await navigateToPath('');
-            } catch (e) {
-                document.getElementById('status').textContent = 'Error: ' + e;
-            }
-        }
-
         function renderGoalPicker() {
             const container = document.getElementById('goal-list');
             if (!allGoals || allGoals.length === 0) {
-                container.innerHTML = '<div style="color: #666;">No goals</div>';
+                container.innerHTML = '<div style="color: #006600; font-weight: bold;">All goals resolved!</div>';
                 return;
             }
             let html = '';
             for (let i = 0; i < allGoals.length; i++) {
                 const goal = allGoals[i];
-                const selectedClass = goal.selected === 'true' || i === currentGoalIdx ? 'selected' : '';
+                const isSelected = (goal.selected === true || goal.selected === 'true') || i === currentGoalIdx;
+                const selectedClass = isSelected ? 'selected' : '';
                 html += '<div class="goal-item ' + selectedClass + '" onclick="selectGoal(' + i + ')">';
                 html += '<span class="goal-index">[' + i + ']</span>' + escapeHtml(goal.content);
                 html += '</div>';
@@ -889,21 +888,46 @@ class GraphHandler(BaseHTTPRequestHandler):
         async function selectGoal(idx) {
             currentGoalIdx = idx;
             try {
-                const response = await fetch('/new/goal?idx=' + idx);
+                const response = await fetch('/new/intrinsic_goal?idx=' + idx);
                 const data = await response.json();
-                if (data.status === 'ok') {
-                    if (data.allGoals) {
-                        allGoals = data.allGoals;
-                    }
-                    updateTreeFromResponse(currentPath, data);
+                if (data.status === 'ok' || data.status === 'complete') {
+                    if (data.allGoals) allGoals = data.allGoals;
+                    // Update the current tree node's goal and rules
+                    updateCurrentNodeChoices(data);
                     renderGoalPicker();
                     renderTree();
-                    await updateLeanPanel();
-                    // Reload DOT to update URLs with @goalIdx suffix
                     await loadDOT();
                 }
             } catch (e) {
                 console.error('Error selecting goal:', e);
+            }
+        }
+
+        function updateCurrentNodeChoices(data) {
+            // Navigate to the current node in the tree and update its goal + rules
+            const pathParts = currentPath ? currentPath.split('/') : [];
+            let node = explorationTree;
+            // Walk in pairs (each step = 2 segments)
+            for (let i = 0; i < pathParts.length; i += 2) {
+                const key = pathParts[i] + '/' + (pathParts[i+1] || '0');
+                if (node.children && node.children[key]) {
+                    node = node.children[key];
+                } else {
+                    return; // Can't find node
+                }
+            }
+            // Update goal description and rules from choices
+            if (data.goal) node.goal = data.goal;
+            if (data.choices) {
+                node.rules = data.choices.map(c => c.rule);
+                for (const c of data.choices) {
+                    ruleDisplayNames[c.rule] = c.sourceName;
+                }
+            }
+            if (data.choices && data.choices.length === 0 && data.status !== 'complete') {
+                node.noSource = true;
+            } else {
+                node.noSource = false;
             }
         }
 
@@ -912,44 +936,24 @@ class GraphHandler(BaseHTTPRequestHandler):
             return params.get('path') || '';
         }
 
-        function getLemmaFromURL() {
-            const params = new URLSearchParams(window.location.search);
-            return params.get('lemma') || '';
-        }
-
-        function getCurrentLemma() {
-            return document.getElementById('lemma-select').value;
-        }
-
         function updateURL(path, pushState = true) {
-            const lem = getCurrentLemma();
             let url = '/new';
-            const params = [];
-            if (lem && lem !== 'secrecy') params.push('lemma=' + encodeURIComponent(lem));
-            if (path) params.push('path=' + encodeURIComponent(path));
-            if (params.length > 0) url += '?' + params.join('&');
+            if (path) url += '?path=' + encodeURIComponent(path);
             if (pushState) {
-                history.pushState({ path: path, lemma: lem }, '', url);
+                history.pushState({ path: path }, '', url);
             } else {
-                history.replaceState({ path: path, lemma: lem }, '', url);
+                history.replaceState({ path: path }, '', url);
             }
         }
 
         window.addEventListener('popstate', async (event) => {
             const path = event.state?.path || getPathFromURL();
-            const lem = event.state?.lemma || getLemmaFromURL() || 'secrecy';
-            if (lem !== getCurrentLemma()) {
-                document.getElementById('lemma-select').value = lem;
-                await fetch('/new/init?lemma=' + lem);
-                explorationTree = {};
-            }
             await navigateToPath(path, false);
         });
 
         async function reset() {
             explorationTree = {};
-            const lem = document.getElementById('lemma-select').value;
-            await fetch('/new/reset?lemma=' + lem);
+            ruleDisplayNames = {};
             await navigateToPath('');
         }
 
@@ -958,8 +962,14 @@ class GraphHandler(BaseHTTPRequestHandler):
                 document.getElementById('status').textContent = 'Already at root';
                 return;
             }
+            // Remove last 2 segments (one step = goalIdx/successorIdx)
             const parts = currentPath.split('/');
-            parts.pop();
+            if (parts.length >= 2) {
+                parts.pop();
+                parts.pop();
+            } else {
+                parts.length = 0;
+            }
             const newPath = parts.join('/');
             await navigateToPath(newPath);
         }
@@ -976,78 +986,53 @@ class GraphHandler(BaseHTTPRequestHandler):
         function renderNode(path, node, depth) {
             if (!node || !node.goal) return '';
 
-            const displayGoal = node.goalOverride || node.goal;
             let html = '<div class="solve">';
             html += '<span class="solve-keyword">solve</span>( ';
-            html += '<span class="goal-text">' + escapeHtml(displayGoal) + '</span>';
+            html += '<span class="goal-text">' + escapeHtml(node.goal) + '</span>';
             html += ' )';
 
-            // Check for contradiction FIRST - if present, show it instead of goals/rules
-            if (node.contradiction) {
-                const orig = node.contradiction.originalDepth;
-                const origRule = node.contradiction.originalRule || 'unknown';
-                const conflictType = node.contradiction.type || 'frLinearityViolation';
+            // Collect all rules: current choices + explored children
+            const renderedRules = new Set();
+            const allRuleKeys = [];
 
-                if (conflictType === 'freshConstConflict') {
-                    html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') fresh from #' + orig + ' (' + escapeHtml(origRule) + '), but pub requires const</span>';
-                } else {
-                    const conf = node.contradiction.conflictDepth;
-                    html += '<span class="contradiction">⊥ Fr(' + escapeHtml(node.contradiction.term) + ') claimed at #' + orig + ' (' + escapeHtml(origRule) + ') and #' + conf + '</span>';
+            if (node.rules) {
+                for (const rule of node.rules) {
+                    allRuleKeys.push(rule);
+                    renderedRules.add(rule);
                 }
-            } else {
-                // Collect all rules to render: current goal's rules + explored children from other goals
-                const renderedRules = new Set();
-                const allRules = [];
-
-                // First: rules for the currently selected goal
-                if (node.rules) {
-                    for (const rule of node.rules) {
-                        allRules.push(rule);
-                        renderedRules.add(rule);
+            }
+            if (node.children) {
+                for (const childKey of Object.keys(node.children)) {
+                    if (!renderedRules.has(childKey)) {
+                        allRuleKeys.push(childKey);
+                        renderedRules.add(childKey);
                     }
                 }
+            }
 
-                // Then: explored children not already in the rules list (from other goals)
-                if (node.children) {
-                    for (const childKey of Object.keys(node.children)) {
-                        if (!renderedRules.has(childKey)) {
-                            allRules.push(childKey);
-                            renderedRules.add(childKey);
-                        }
+            if (allRuleKeys.length > 0) {
+                for (const rule of allRuleKeys) {
+                    // rule is like "1/0" — 2 segments appended to current path
+                    const rulePath = path ? path + '/' + rule : rule;
+                    const isExplored = node.children && node.children[rule];
+                    const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
+                    const displayName = ruleDisplayNames[rule] || rule;
+
+                    html += '<div class="case">';
+                    const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
+                    html += '<a class="' + linkClass + '" onclick="selectRule(\\'' + escapePath(rulePath) + '\\')">case ' + escapeHtml(displayName) + '</a>';
+
+                    if (isExplored && node.children[rule]) {
+                        html += renderNode(rulePath, node.children[rule], depth + 1);
+                    } else if (!isExplored) {
+                        html += '<span class="sorry">by sorry</span>';
                     }
+                    html += '</div>';
                 }
-
-                if (allRules.length > 0) {
-                    for (const rule of allRules) {
-                        const rulePath = path ? path + '/' + rule : rule;
-                        const isExplored = node.children && node.children[rule];
-                        const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
-
-                        html += '<div class="case">';
-                        const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
-                        html += '<a class="' + linkClass + '" onclick="selectRule(\\'' + escapePath(rulePath) + '\\')">case ' + escapeHtml(rule) + '</a>';
-
-                        if (isExplored && node.children[rule]) {
-                            // For @N rules, override the child goal with the correct goal from parent's allGoals
-                            const childNode = node.children[rule];
-                            const atIdx = rule.indexOf('@');
-                            if (atIdx >= 0 && node.allGoals) {
-                                const goalIdx = parseInt(rule.substring(atIdx + 1));
-                                if (node.allGoals[goalIdx] && node.allGoals[goalIdx].content) {
-                                    childNode.goalOverride = node.allGoals[goalIdx].content;
-                                }
-                            }
-                            html += renderNode(rulePath, childNode, depth + 1);
-                        } else if (!isExplored) {
-                            html += '<span class="sorry">by sorry</span>';
-                        }
-                        html += '</div>';
-                    }
-                } else if (node.noSource) {
-                    html += '<span class="no-source">(no source)</span>';
-                } else if (node.complete) {
-                    html += '<span class="qed">qed</span>';
-                }
+            } else if (node.noSource) {
+                html += '<span class="no-source">(no source)</span>';
+            } else if (node.complete) {
+                html += '<span class="qed">qed</span>';
             }
 
             html += '</div>';
@@ -1077,7 +1062,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             document.getElementById('status').textContent = path ? 'Path: ' + path : 'Initial state';
 
             try {
-                const response = await fetch('/new/path?p=' + encodeURIComponent(path));
+                const response = await fetch('/new/intrinsic_path?p=' + encodeURIComponent(path));
                 const data = await response.json();
 
                 if (data.status === 'error') {
@@ -1085,8 +1070,18 @@ class GraphHandler(BaseHTTPRequestHandler):
                     return;
                 }
 
+                // Update goals
+                if (data.allGoals) {
+                    allGoals = data.allGoals;
+                    currentGoalIdx = data.selectedGoalIdx || 0;
+                    renderGoalPicker();
+                }
+
+                // Update tree
                 updateTreeFromResponse(path, data);
                 renderTree();
+
+                // Update lean panel and DOT graph
                 updateLeanPanel();
                 await loadDOT();
             } catch (e) {
@@ -1095,117 +1090,85 @@ class GraphHandler(BaseHTTPRequestHandler):
         }
 
         function updateTreeFromResponse(path, data) {
-            // Update goals list for goal picker
-            if (data.allGoals) {
-                allGoals = data.allGoals;
-                currentGoalIdx = data.selectedGoalIdx || 0;
-                renderGoalPicker();
+            // Store display names for choices
+            if (data.choices) {
+                for (const c of data.choices) {
+                    ruleDisplayNames[c.rule] = c.sourceName;
+                }
             }
 
+            // Path uses 2 segments per step: goalIdx/successorIdx
+            // Walk the tree in pairs
             const pathParts = path ? path.split('/') : [];
             let node = explorationTree;
 
-            if (!node.goal && pathParts.length === 0) {
+            if (pathParts.length === 0) {
+                // Root node
                 node.goal = data.goal || 'Start';
                 node.rules = (data.choices || []).map(c => c.rule);
                 node.allGoals = data.allGoals || [];
-                node.children = {};
+                if (!node.children) node.children = {};
                 if (data.status === 'complete') node.complete = true;
-                if (data.choices && data.choices.length === 0 && !data.contradiction) node.noSource = true;
-                if (data.contradiction) node.contradiction = data.contradiction;
+                if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
                 return;
             }
 
-            for (let i = 0; i < pathParts.length; i++) {
-                const part = pathParts[i];
+            // Walk down in pairs (each step = 2 segments)
+            for (let i = 0; i < pathParts.length; i += 2) {
+                const key = pathParts[i] + '/' + (pathParts[i+1] !== undefined ? pathParts[i+1] : '0');
                 if (!node.children) node.children = {};
-                if (!node.children[part]) {
-                    node.children[part] = { goal: '...', rules: [], children: {} };
+                if (!node.children[key]) {
+                    node.children[key] = { goal: '...', rules: [], children: {} };
                 }
-                node = node.children[part];
+                node = node.children[key];
             }
 
-            node.goal = data.goal || (pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'Start');
+            // Update the target node
+            node.goal = data.goal || 'Start';
             node.rules = (data.choices || []).map(c => c.rule);
             node.allGoals = data.allGoals || [];
-            if (data.status === 'complete') node.complete = true;
-            if (data.choices && data.choices.length === 0 && data.status !== 'complete' && !data.contradiction) node.noSource = true;
-            if (data.contradiction) node.contradiction = data.contradiction;
-
-            // Detect when the applied rule added 0 new subgoals (leaf resolution).
-            // Compare parent's goal count with current goal count:
-            //   newSubgoalCount = currentGoals - parentGoals + 1
-            // If <= 0, this step resolved a goal without adding children.
-            if (pathParts.length > 0 && !data.contradiction) {
-                let parent = explorationTree;
-                for (let i = 0; i < pathParts.length - 1; i++) {
-                    if (parent.children && parent.children[pathParts[i]]) {
-                        parent = parent.children[pathParts[i]];
-                    }
-                }
-                if (parent && parent.allGoals && parent.allGoals.length > 0) {
-                    const parentGoalCount = parent.allGoals.length;
-                    const currentGoalCount = (data.allGoals || []).length;
-                    const newSubgoalCount = currentGoalCount - parentGoalCount + 1;
-                    if (newSubgoalCount <= 0) {
-                        node.complete = true;
-                        node.rules = [];
-                    }
-                }
+            if (data.status === 'complete') {
+                node.complete = true;
+                node.rules = [];
             }
+            if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
         }
 
         async function loadDOT() {
             try {
-                const response = await fetch('/new/dot');
+                const response = await fetch('/new/intrinsic_dot');
                 const data = await response.json();
                 if (data.status === 'ok' && data.dot) {
                     if (!vizInstance) vizInstance = await Viz.instance();
                     const svg = vizInstance.renderSVGElement(data.dot);
                     document.getElementById('graph-panel').innerHTML = '';
                     document.getElementById('graph-panel').appendChild(svg);
-
-                    // Parse and display Fr constraints
-                    updateConstraintsDisplay(data.dot);
+                } else {
+                    document.getElementById('graph-panel').innerHTML = '<div style="color: #666;">No graph data</div>';
                 }
             } catch (e) {
                 document.getElementById('graph-panel').innerHTML = 'Error loading graph: ' + e;
             }
         }
 
-        function updateConstraintsDisplay(dot) {
-            const container = document.getElementById('fr-constraints');
-            const match = dot.match(/META_FR_CONSTRAINTS: ([^\\n]*)/);
-            if (match && match[1].trim()) {
-                const constraints = match[1].trim().split(', ').filter(c => c);
-                if (constraints.length > 0) {
-                    container.innerHTML = constraints.map(c =>
-                        '<span class="constraint">' + escapeHtml(c) + '</span>'
-                    ).join('');
-                    return;
-                }
-            }
-            container.innerHTML = '<span style="color: #999;">None</span>';
-        }
-
-        async function loadPathWithPrefixes(path, lemma) {
-            // Init REPL with the correct lemma
-            if (lemma && lemma !== 'secrecy') {
-                await fetch('/new/init?lemma=' + encodeURIComponent(lemma));
-            } else {
-                await fetch('/new/reset');
-            }
+        async function loadPathWithPrefixes(path) {
             explorationTree = {};
+            ruleDisplayNames = {};
 
             if (!path) {
                 await navigateToPath('', false);
                 return;
             }
 
+            // Build prefixes in pairs (each step = 2 segments)
             const parts = path.split('/');
             const prefixes = [''];
-            for (let i = 0; i < parts.length; i++) {
+            for (let i = 1; i < parts.length; i += 2) {
                 prefixes.push(parts.slice(0, i + 1).join('/'));
+            }
+            // If odd number of segments, add the full path too
+            if (parts.length % 2 === 1 && prefixes[prefixes.length - 1] !== path) {
+                prefixes.push(path);
             }
 
             for (const prefix of prefixes) {
@@ -1213,12 +1176,10 @@ class GraphHandler(BaseHTTPRequestHandler):
             }
         }
 
-        // On load: read lemma from URL, set dropdown, init REPL
-        const initialLemma = getLemmaFromURL() || 'secrecy';
-        document.getElementById('lemma-select').value = initialLemma;
+        // On load: navigate to path from URL (if any)
         const initialPath = getPathFromURL();
-        loadPathWithPrefixes(initialPath, initialLemma).then(() => {
-            history.replaceState({ path: initialPath, lemma: initialLemma }, '', window.location.href);
+        loadPathWithPrefixes(initialPath).then(() => {
+            history.replaceState({ path: initialPath }, '', window.location.href);
         });
     </script>
 </body>
