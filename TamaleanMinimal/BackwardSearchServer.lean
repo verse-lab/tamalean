@@ -294,6 +294,7 @@ def intrinsicGoalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat)
   let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol goal)
   let typ := match goal with
     | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
+    | BackwardSearchGoal.factGoal _ (.skolem _ _) => "factGoal"
     | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
     | BackwardSearchGoal.custom _ _ => "custom"
   let indexInfo := match goal with
@@ -417,7 +418,7 @@ def intrinsicToDot (ist : IntrinsicReplState) (origin : OriginRuleInfo) : String
       let maxCols := max (if premises.isEmpty then 1 else premises.length) 1
       let actionsStr := if actions.isEmpty then ""
         else "[" ++ ", ".intercalate (actions.map escapeHTML) ++ "]"
-      let ruleCell := s!"<TD COLSPAN=\"{maxCols}\">#{stepIdx}: {escapeHTML entry.sourceName}{actionsStr}</TD>"
+      let ruleCell := s!"<TD COLSPAN=\"{maxCols}\">#i{stepIdx}: {escapeHTML entry.sourceName}{actionsStr}</TD>"
       let conclusionCells := s!"<TD PORT=\"c0\" COLSPAN=\"{maxCols}\">{escapeHTML conclusion}</TD>"
       let table := String.join [
         "<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" BGCOLOR=\"#90EE90\">",
@@ -456,6 +457,7 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
     let sel := if i == selectedIdx then "true" else "false"
     let typ := match g with
       | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
+      | BackwardSearchGoal.factGoal _ (.skolem _ _) => "factGoal"
       | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
       | BackwardSearchGoal.custom _ _ => "custom"
     s!"\{\"index\": {i}, \"content\": \"{desc}\", \"selected\": {sel}, \"type\": \"{typ}\"}"
@@ -483,11 +485,11 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
   -- Origin rule info (i1Send produces the Running action that the property references)
   -- Use the same TermVar system as state2's goals for consistent meta variable display
-  let tvI : TermVar   := .metaVar ⟨0⟩                    -- ?t0
-  let tvR : TermVar   := .metaVar ⟨1⟩                    -- ?t1
-  let tvSid : TermVar := .metaVar ⟨2⟩                    -- ?t2
-  let tvPsk : TermVar := .metaVar ⟨3⟩                    -- ?t3
-  let tvN : TermVar   := .concrete (Term.Fresh 0)         -- ~0
+  let tvI : TermVar   := .skolem "I" (Term.Fresh 1)
+  let tvR : TermVar   := .skolem "R" (Term.Fresh 2)
+  let tvSid : TermVar := .metaVar ⟨0⟩                    -- ?t0
+  let tvPsk : TermVar := .metaVar ⟨1⟩                    -- ?t1
+  let tvN : TermVar   := .skolem "n" (Term.Fresh 0)
   let tvConstR : TermVar := .concrete (Term.Const "R")
   let tvConstI : TermVar := .concrete (Term.Const "I")
   let tvConst1 : TermVar := .concrete (Term.Const "1")
@@ -1307,7 +1309,7 @@ where
 
     | ["intrinsic_init"] =>
       -- Initialize intrinsic state with state2 as example
-      let initState := state2 (Term.Fresh 0) 0
+      let initState := state2 (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
       let ist : IntrinsicReplState := { currentState := initState }
       let newState := { state with intrinsicState := some ist }
       (newState, intrinsicStateToJson ist)
@@ -1376,7 +1378,7 @@ where
     | "intrinsic_path" :: pathParts =>
       -- Navigate to an intrinsic path (alternating goalIdx/successorIdx segments)
       let pathStr := " ".intercalate pathParts
-      let initState := state2 (Term.Fresh 0) 0
+      let initState := state2 (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
       match replayIntrinsicPath initState pathStr with
       | some ist =>
         let newState := { state with intrinsicState := some ist }
@@ -1415,11 +1417,11 @@ where
       match state.intrinsicState with
       | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
       | some ist =>
-        let tvI : TermVar   := .metaVar ⟨0⟩
-        let tvR : TermVar   := .metaVar ⟨1⟩
-        let tvSid : TermVar := .metaVar ⟨2⟩
-        let tvPsk : TermVar := .metaVar ⟨3⟩
-        let tvN : TermVar   := .concrete (Term.Fresh 0)
+        let tvI : TermVar   := .skolem "I" (Term.Fresh 1)
+        let tvR : TermVar   := .skolem "R" (Term.Fresh 2)
+        let tvSid : TermVar := .metaVar ⟨0⟩
+        let tvPsk : TermVar := .metaVar ⟨1⟩
+        let tvN : TermVar   := .skolem "n" (Term.Fresh 0)
         let tvConstR : TermVar := .concrete (Term.Const "R")
         let tvConstI : TermVar := .concrete (Term.Const "I")
         let tvConst1 : TermVar := .concrete (Term.Const "1")

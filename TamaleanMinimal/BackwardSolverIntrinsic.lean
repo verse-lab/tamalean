@@ -207,11 +207,12 @@ instance : DecidableRel (α := TermMetaId) (· < ·) :=
 -- Index Variables and Constraints
 -- ============================================================================
 
-/-- Index variable: either a concrete trace step index or a meta variable
-    to be determined by constraint solving. -/
+/-- Index variable: either a concrete trace step index, a meta variable
+    to be determined by constraint solving, or a named Skolem constant. -/
 inductive IndexVar where
   | concrete : Nat → IndexVar
   | metaIdx : IndexMetaId → IndexVar
+  | skolem : String → Nat → IndexVar
   deriving DecidableEq, Repr, BEq, Hashable
 
 /-- Ordering constraint: smaller < larger -/
@@ -226,10 +227,12 @@ abbrev IndexValuation := IndexMetaId → Nat
 def IndexVar.eval : IndexVar → IndexValuation → Nat
   | .concrete n, _ => n
   | .metaIdx id, v => v id
+  | .skolem _ n, _ => n
 
 def IndexVar.describe : IndexVar → String
   | .concrete n => toString n
   | .metaIdx id => s!"?i{id.val}"
+  | .skolem name _ => name
 
 def IndexConstraint.describe (ic : IndexConstraint) : String :=
   s!"{IndexVar.describe ic.smaller} < {IndexVar.describe ic.larger}"
@@ -239,6 +242,7 @@ def IndexConstraint.describe (ic : IndexConstraint) : String :=
 def IndexVar.metaLt : IndexVar → IndexMetaId → Prop
   | .concrete _, _ => True
   | .metaIdx id, bound => id < bound
+  | .skolem _ _, _ => True
 
 /-- If iv.metaLt bound, then evaluations agree when valuations agree below bound -/
 lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : IndexMetaId}
@@ -248,15 +252,18 @@ lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : IndexMetaId}
   cases iv with
   | concrete n => rfl
   | metaIdx id => exact heq id hlt
+  | skolem name n => rfl
 
 -- ============================================================================
 -- Term Variables
 -- ============================================================================
 
-/-- Term variable: either a concrete term or a meta variable to be determined. -/
+/-- Term variable: either a concrete term, a meta variable to be determined,
+    or a named Skolem constant (concrete term with a human-readable display name). -/
 inductive TermVar where
   | concrete : Term → TermVar
   | metaVar : TermMetaId → TermVar
+  | skolem : String → Term → TermVar
   deriving DecidableEq, Repr, BEq, Hashable
 
 /-- Assignment of term meta variables to concrete terms -/
@@ -265,14 +272,17 @@ abbrev TermValuation := TermMetaId → Term
 def TermVar.eval : TermVar → TermValuation → Term
   | .concrete t, _ => t
   | .metaVar id, tv => tv id
+  | .skolem _ t, _ => t
 
 def TermVar.describe : TermVar → String
   | .concrete t => toString t
   | .metaVar id => s!"?t{id.val}"
+  | .skolem name _ => name
 
 def TermVar.metaLt : TermVar → TermMetaId → Prop
   | .concrete _, _ => True
   | .metaVar id, bound => id < bound
+  | .skolem _ _, _ => True
 
 lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
     (hlt : tv.metaLt bound) (val₁ val₂ : TermValuation)
@@ -281,6 +291,7 @@ lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
   cases tv with
   | concrete t => rfl
   | metaVar id => exact heq id hlt
+  | skolem name t => rfl
 
 -- ============================================================================
 -- Fact Patterns (TamarinFact with TermVar instead of Term)
@@ -703,33 +714,33 @@ abbrev i1SendApp (I R sid psk n : Term) (hn : IsFresh n) := RuleApplication.mk
 
 def overallproperty := @BackwardSearchState.mk MinimalProtocol (fun _ _ => true) [.custom "∀ I R n i, Running i → ∃ j, Fresh j" (fun dt _tv => (∀ I R n i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j))] [] ⟨0⟩ ⟨0⟩
 def state1 (n : Term) := @BackwardSearchState.mk MinimalProtocol (fun dt _tv => ¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) [.custom "∃ I R i, Running i" (fun dt _tv => ∃ I R i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)] [] ⟨0⟩ ⟨0⟩
-def state2 (n : Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol
-  (fun dt _tv => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ ∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)
-  [.factGoal (.Setup_I (.metaVar ⟨0⟩) (.metaVar ⟨2⟩) (.metaVar ⟨1⟩) (.metaVar ⟨3⟩)) (.concrete i),
-   .factGoal (.Fr (.concrete n)) (.concrete i)]
-  [] ⟨0⟩ ⟨4⟩
+def state2 (I R n : Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol
+  (fun dt _tv => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)
+  [.factGoal (.Setup_I (.skolem "I" I) (.metaVar ⟨0⟩) (.skolem "R" R) (.metaVar ⟨1⟩)) (.skolem "i" i),
+   .factGoal (.Fr (.skolem "n" n)) (.skolem "i" i)]
+  [] ⟨0⟩ ⟨2⟩
 -- def state3 (n: Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ (∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k)) []
-def state3 (n : Term) (i : Nat) := BackwardSearchState.mkContradiction (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ (∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k))
+def state3 (I R n : Term) (i : Nat) := BackwardSearchState.mkContradiction (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k))
 
-theorem state3_contradicted (n : Term) (i : Nat) :
-    ∀ dt, (state3 n i).contradicts dt := by
+theorem state3_contradicted (I R n : Term) (i : Nat) :
+    ∀ dt, (state3 I R n i).contradicts dt := by
   intro dt _htraces hvalid _tv hconst v _hic
   simp only [state3] at hconst
   obtain ⟨hnfresh, _, hfresh⟩ := hconst
   exact absurd hfresh hnfresh
 
-theorem state3_contradicted2 (n : Term) (i : Nat) :
-    ∀ dt, (state3 n i).contradicts dt := by
+theorem state3_contradicted2 (I R n : Term) (i : Nat) :
+    ∀ dt, (state3 I R n i).contradicts dt := by
   apply BackwardSearchState.mkContradictionProof
   intro dt _hvalid ⟨hnfresh, _, hfresh⟩
   exact absurd hfresh hnfresh
 
-theorem state2_contradicted (n : Term) (i : Nat) :
-    ∀ dt, (state2 n i).contradicts dt := by
+theorem state2_contradicted (I R n : Term) (i : Nat) :
+    ∀ dt, (state2 I R n i).contradicts dt := by
   sorry
 
 theorem state2_to_state1 (n : Term) :
-    (∀ i (dt : DetailedTrace MinimalProtocol), (state2 n i).contradicts dt) →
+    (∀ I R i (dt : DetailedTrace MinimalProtocol), (state2 I R n i).contradicts dt) →
     (∀ dt : DetailedTrace MinimalProtocol, (state1 n).contradicts dt) := by
   sorry
 
@@ -895,12 +906,12 @@ def minimalPSKFseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration 
 
 /-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.
     Replaces the manual `state2_contradicted` proof using the generic framework. -/
-theorem state2_contradicted_via_framework (n : Term) (i : Nat) :
-    ∀ dt, (state2 n i).contradicts dt := by
-  let step := factResolutionStep (state2 n i) 1
-    (.Fr (.concrete n)) (.concrete i)
+theorem state2_contradicted_via_framework (I R n : Term) (i : Nat) :
+    ∀ dt, (state2 I R n i).contradicts dt := by
+  let step := factResolutionStep (state2 I R n i) 1
+    (.Fr (.skolem "n" n)) (.skolem "i" i)
     (by simp [state2])
-    (frSourceEnumeration (.concrete n))
+    (frSourceEnumeration (.skolem "n" n))
     ⟨by simp [state2], by
       intro g hg fp iv heq; simp [state2] at hg
       rcases hg with rfl | rfl
