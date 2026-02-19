@@ -180,6 +180,30 @@ G_12: detailedRuleAppliedAt tr r1 i ∧
 -/
 
 -- ============================================================================
+-- Type-Safe Meta Variable IDs
+-- ============================================================================
+
+/-- Opaque ID for index meta variables. Distinct from Nat (concrete indices)
+    and from TermMetaId to prevent mix-ups. -/
+structure IndexMetaId where
+  val : Nat
+  deriving DecidableEq, Repr, BEq, Hashable, Ord
+
+instance : LT IndexMetaId := ⟨fun a b => a.val < b.val⟩
+instance : DecidableRel (α := IndexMetaId) (· < ·) :=
+  fun a b => inferInstanceAs (Decidable (a.val < b.val))
+
+/-- Opaque ID for term meta variables. Distinct from IndexMetaId
+    and from Term to prevent mix-ups. -/
+structure TermMetaId where
+  val : Nat
+  deriving DecidableEq, Repr, BEq, Hashable, Ord
+
+instance : LT TermMetaId := ⟨fun a b => a.val < b.val⟩
+instance : DecidableRel (α := TermMetaId) (· < ·) :=
+  fun a b => inferInstanceAs (Decidable (a.val < b.val))
+
+-- ============================================================================
 -- Index Variables and Constraints
 -- ============================================================================
 
@@ -187,7 +211,7 @@ G_12: detailedRuleAppliedAt tr r1 i ∧
     to be determined by constraint solving. -/
 inductive IndexVar where
   | concrete : Nat → IndexVar
-  | metaIdx : Nat → IndexVar
+  | metaIdx : IndexMetaId → IndexVar
   deriving DecidableEq, Repr, BEq, Hashable
 
 /-- Ordering constraint: smaller < larger -/
@@ -197,7 +221,7 @@ structure IndexConstraint where
   deriving DecidableEq, Repr
 
 /-- Assignment of index meta variables to concrete indices -/
-abbrev IndexValuation := Nat → Nat
+abbrev IndexValuation := IndexMetaId → Nat
 
 def IndexVar.eval : IndexVar → IndexValuation → Nat
   | .concrete n, _ => n
@@ -205,25 +229,165 @@ def IndexVar.eval : IndexVar → IndexValuation → Nat
 
 def IndexVar.describe : IndexVar → String
   | .concrete n => toString n
-  | .metaIdx id => s!"?i{id}"
+  | .metaIdx id => s!"?i{id.val}"
 
 def IndexConstraint.describe (ic : IndexConstraint) : String :=
   s!"{IndexVar.describe ic.smaller} < {IndexVar.describe ic.larger}"
 
 /-- All meta variable indices in this IndexVar are strictly less than bound.
     Used to express that nextIndexMeta is fresh w.r.t. existing index variables. -/
-def IndexVar.metaLt : IndexVar → Nat → Prop
+def IndexVar.metaLt : IndexVar → IndexMetaId → Prop
   | .concrete _, _ => True
   | .metaIdx id, bound => id < bound
 
 /-- If iv.metaLt bound, then evaluations agree when valuations agree below bound -/
-lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : Nat}
+lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : IndexMetaId}
     (hlt : iv.metaLt bound) (v₁ v₂ : IndexValuation)
-    (heq : ∀ x, x < bound → v₁ x = v₂ x) :
+    (heq : ∀ x : IndexMetaId, x < bound → v₁ x = v₂ x) :
     iv.eval v₁ = iv.eval v₂ := by
   cases iv with
   | concrete n => rfl
   | metaIdx id => exact heq id hlt
+
+-- ============================================================================
+-- Term Variables
+-- ============================================================================
+
+/-- Term variable: either a concrete term or a meta variable to be determined. -/
+inductive TermVar where
+  | concrete : Term → TermVar
+  | metaVar : TermMetaId → TermVar
+  deriving DecidableEq, Repr, BEq, Hashable
+
+/-- Assignment of term meta variables to concrete terms -/
+abbrev TermValuation := TermMetaId → Term
+
+def TermVar.eval : TermVar → TermValuation → Term
+  | .concrete t, _ => t
+  | .metaVar id, tv => tv id
+
+def TermVar.describe : TermVar → String
+  | .concrete t => toString t
+  | .metaVar id => s!"?t{id.val}"
+
+def TermVar.metaLt : TermVar → TermMetaId → Prop
+  | .concrete _, _ => True
+  | .metaVar id, bound => id < bound
+
+lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
+    (hlt : tv.metaLt bound) (val₁ val₂ : TermValuation)
+    (heq : ∀ x : TermMetaId, x < bound → val₁ x = val₂ x) :
+    tv.eval val₁ = tv.eval val₂ := by
+  cases tv with
+  | concrete t => rfl
+  | metaVar id => exact heq id hlt
+
+-- ============================================================================
+-- Fact Patterns (TamarinFact with TermVar instead of Term)
+-- ============================================================================
+
+namespace Intrinsic
+
+/-- A fact pattern mirrors TamarinFact but uses TermVar instead of Term,
+    allowing term meta variables in fact arguments. -/
+inductive FactPattern where
+  | In : TermVar → FactPattern
+  | Out : TermVar → FactPattern
+  | Fr : TermVar → FactPattern
+  | Psk : TermVar → TermVar → TermVar → FactPattern
+  | KD : TermVar → FactPattern
+  | KU : TermVar → FactPattern
+  | Setup_I : TermVar → TermVar → TermVar → TermVar → FactPattern
+  | Setup_R : TermVar → TermVar → TermVar → TermVar → FactPattern
+  | St_I_1 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
+  | St_R_1 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
+  | St_I_2 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
+  | St_R_2 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
+  deriving Repr
+
+def FactPattern.eval (fp : FactPattern) (tv : TermValuation) : TamarinFact :=
+  match fp with
+  | .In t => .In (t.eval tv)
+  | .Out t => .Out (t.eval tv)
+  | .Fr t => .Fr (t.eval tv)
+  | .Psk a b c => .Psk (a.eval tv) (b.eval tv) (c.eval tv)
+  | .KD t => .KD (t.eval tv)
+  | .KU t => .KU (t.eval tv)
+  | .Setup_I a b c d => .Setup_I (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv)
+  | .Setup_R a b c d => .Setup_R (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv)
+  | .St_I_1 a b c d e => .St_I_1 (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv) (e.eval tv)
+  | .St_R_1 a b c d e => .St_R_1 (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv) (e.eval tv)
+  | .St_I_2 a b c d e => .St_I_2 (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv) (e.eval tv)
+  | .St_R_2 a b c d e => .St_R_2 (a.eval tv) (b.eval tv) (c.eval tv) (d.eval tv) (e.eval tv)
+
+def FactPattern.describe (fp : FactPattern) : String :=
+  match fp with
+  | .In t => s!"In({t.describe})"
+  | .Out t => s!"Out({t.describe})"
+  | .Fr t => s!"Fr({t.describe})"
+  | .Psk a b c => s!"Psk({a.describe}, {b.describe}, {c.describe})"
+  | .KD t => s!"KD({t.describe})"
+  | .KU t => s!"KU({t.describe})"
+  | .Setup_I a b c d => s!"Setup_I({a.describe}, {b.describe}, {c.describe}, {d.describe})"
+  | .Setup_R a b c d => s!"Setup_R({a.describe}, {b.describe}, {c.describe}, {d.describe})"
+  | .St_I_1 a b c d e => s!"St_I_1({a.describe}, {b.describe}, {c.describe}, {d.describe}, {e.describe})"
+  | .St_R_1 a b c d e => s!"St_R_1({a.describe}, {b.describe}, {c.describe}, {d.describe}, {e.describe})"
+  | .St_I_2 a b c d e => s!"St_I_2({a.describe}, {b.describe}, {c.describe}, {d.describe}, {e.describe})"
+  | .St_R_2 a b c d e => s!"St_R_2({a.describe}, {b.describe}, {c.describe}, {d.describe}, {e.describe})"
+
+/-- Wrap a concrete TamarinFact as a FactPattern with all-concrete TermVars -/
+def FactPattern.ofFact : TamarinFact → FactPattern
+  | .In t => .In (.concrete t)
+  | .Out t => .Out (.concrete t)
+  | .Fr t => .Fr (.concrete t)
+  | .Psk a b c => .Psk (.concrete a) (.concrete b) (.concrete c)
+  | .KD t => .KD (.concrete t)
+  | .KU t => .KU (.concrete t)
+  | .Setup_I a b c d => .Setup_I (.concrete a) (.concrete b) (.concrete c) (.concrete d)
+  | .Setup_R a b c d => .Setup_R (.concrete a) (.concrete b) (.concrete c) (.concrete d)
+  | .St_I_1 a b c d e => .St_I_1 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
+  | .St_R_1 a b c d e => .St_R_1 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
+  | .St_I_2 a b c d e => .St_I_2 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
+  | .St_R_2 a b c d e => .St_R_2 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
+
+@[simp] lemma FactPattern.eval_ofFact (f : TamarinFact) (tv : TermValuation) :
+    (FactPattern.ofFact f).eval tv = f := by
+  cases f <;> rfl
+
+/-- All term meta IDs in this pattern are below the bound -/
+def FactPattern.metaLt (fp : FactPattern) (bound : TermMetaId) : Prop :=
+  match fp with
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.metaLt bound
+  | .Psk a b c => a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound
+  | .Setup_I a b c d | .Setup_R a b c d =>
+    a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound ∧ d.metaLt bound
+  | .St_I_1 a b c d e | .St_R_1 a b c d e | .St_I_2 a b c d e | .St_R_2 a b c d e =>
+    a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound ∧ d.metaLt bound ∧ e.metaLt bound
+
+lemma FactPattern.eval_eq_of_metaLt {fp : FactPattern} {bound : TermMetaId}
+    (hlt : fp.metaLt bound) (tv₁ tv₂ : TermValuation)
+    (heq : ∀ x : TermMetaId, x < bound → tv₁ x = tv₂ x) :
+    fp.eval tv₁ = fp.eval tv₂ := by
+  cases fp <;> simp [FactPattern.eval, FactPattern.metaLt] at hlt ⊢ <;>
+    (try exact TermVar.eval_eq_of_metaLt hlt tv₁ tv₂ heq) <;>
+    (try (obtain ⟨h1, h2, h3⟩ := hlt
+          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq⟩)) <;>
+    (try (obtain ⟨h1, h2, h3, h4⟩ := hlt
+          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h4 tv₁ tv₂ heq⟩)) <;>
+    (try (obtain ⟨h1, h2, h3, h4, h5⟩ := hlt
+          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h4 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h5 tv₁ tv₂ heq⟩))
+
+end Intrinsic
+open Intrinsic
 
 -- ============================================================================
 -- Backward Search Goals
@@ -231,25 +395,25 @@ lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : Nat}
 
 /-- Structured goal type: inspectable at runtime, derives proposition via toProp -/
 inductive BackwardSearchGoal {Proto : Protocol} where
-  | factGoal : TamarinFact → IndexVar → BackwardSearchGoal
-  | custom : String → (DetailedTrace Proto → Prop) → BackwardSearchGoal
+  | factGoal : FactPattern → IndexVar → BackwardSearchGoal
+  | custom : String → (DetailedTrace Proto → TermValuation → Prop) → BackwardSearchGoal
 
 /-- Convert structured goal to its underlying proposition.
-    factGoal goals depend on the index valuation; custom goals ignore it. -/
+    factGoal goals depend on both index and term valuations; custom goals ignore index valuation. -/
 def BackwardSearchGoal.toProp {Proto : Protocol}
-    : @BackwardSearchGoal Proto → DetailedTrace Proto → IndexValuation → Prop
-  | .factGoal f iv => fun dt v => factOccursAt dt f (iv.eval v)
-  | .custom _ p => fun dt _ => p dt
+    : @BackwardSearchGoal Proto → DetailedTrace Proto → IndexValuation → TermValuation → Prop
+  | .factGoal fp iv => fun dt v tv => factOccursAt dt (fp.eval tv) (iv.eval v)
+  | .custom _ p => fun dt _ tv => p dt tv
 
 @[simp] lemma BackwardSearchGoal.toProp_factGoal {Proto : Protocol}
-    (f : TamarinFact) (iv : IndexVar) (dt : DetailedTrace Proto) (v : IndexValuation) :
-    (@BackwardSearchGoal.factGoal Proto f iv).toProp dt v ↔ factOccursAt dt f (iv.eval v) :=
+    (fp : FactPattern) (iv : IndexVar) (dt : DetailedTrace Proto) (v : IndexValuation) (tv : TermValuation) :
+    (@BackwardSearchGoal.factGoal Proto fp iv).toProp dt v tv ↔ factOccursAt dt (fp.eval tv) (iv.eval v) :=
   Iff.rfl
 
 /-- Human-readable description of a structured goal -/
 def BackwardSearchGoal.describe {Proto : Protocol}
     : @BackwardSearchGoal Proto → String
-  | .factGoal f iv => s!"factOccursAt {repr f} {iv.describe}"
+  | .factGoal fp iv => s!"{fp.describe} at {iv.describe}"
   | .custom desc _ => desc
 
 -- ============================================================================
@@ -257,40 +421,44 @@ def BackwardSearchGoal.describe {Proto : Protocol}
 -- ============================================================================
 
 structure BackwardSearchState {Proto : Protocol} where
-  constraints : (dt : DetailedTrace Proto) → Prop
+  constraints : (dt : DetailedTrace Proto) → TermValuation → Prop
   goals : List (@BackwardSearchGoal Proto)
   indexConstraints : List IndexConstraint
-  nextIndexMeta : Nat
+  nextIndexMeta : IndexMetaId
+  nextTermMeta : TermMetaId
 
-/-- Well-formedness: all meta variable indices in the state are < nextIndexMeta.
-    This ensures that nextIndexMeta is fresh and can be safely allocated. -/
+/-- Well-formedness: all meta variable indices in the state are < nextIndexMeta/nextTermMeta.
+    This ensures that nextIndexMeta/nextTermMeta are fresh and can be safely allocated. -/
 def BackwardSearchState.wf {Proto : Protocol} (s : @BackwardSearchState Proto) : Prop :=
   (∀ ic ∈ s.indexConstraints,
     ic.smaller.metaLt s.nextIndexMeta ∧ ic.larger.metaLt s.nextIndexMeta) ∧
-  (∀ g ∈ s.goals, ∀ f iv,
-    g = @BackwardSearchGoal.factGoal Proto f iv → iv.metaLt s.nextIndexMeta)
+  (∀ g ∈ s.goals, ∀ fp iv,
+    g = @BackwardSearchGoal.factGoal Proto fp iv →
+      iv.metaLt s.nextIndexMeta ∧ fp.metaLt s.nextTermMeta)
 
 def BackwardSearchState.proved {Proto : Protocol} (s : @BackwardSearchState Proto) : (DetailedTrace Proto) → Prop :=
-  fun dt => DetailedTraces dt → DetailedValid dt → s.constraints dt →
-    ∃ v : IndexValuation,
-      (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) ∧
-      ∀ g ∈ s.goals, g.toProp dt v
+  fun dt => DetailedTraces dt → DetailedValid dt →
+    ∃ tv : TermValuation, s.constraints dt tv ∧
+      ∃ v : IndexValuation,
+        (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) ∧
+        ∀ g ∈ s.goals, g.toProp dt v tv
 
 def BackwardSearchState.contradicts {Proto : Protocol} (s : @BackwardSearchState Proto) : (DetailedTrace Proto) → Prop :=
-  fun dt => DetailedTraces dt → DetailedValid dt → s.constraints dt →
-    ∀ v : IndexValuation,
-      (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) →
-      ∃ g ∈ s.goals, ¬(g.toProp dt v)
+  fun dt => DetailedTraces dt → DetailedValid dt →
+    ∀ tv : TermValuation, s.constraints dt tv →
+      ∀ v : IndexValuation,
+        (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) →
+        ∃ g ∈ s.goals, ¬(g.toProp dt v tv)
 
 abbrev BackwardSearchState.mkContradiction {Proto : Protocol}
     (constraints : (dt : DetailedTrace Proto) → Prop) :=
-  BackwardSearchState.mk constraints [] [] 0
+  BackwardSearchState.mk (fun dt _ => constraints dt) [] [] ⟨0⟩ ⟨0⟩
 
 lemma BackwardSearchState.mkContradictionProof {Proto : Protocol}
     (constraints : (dt : DetailedTrace Proto) → Prop)
     (hcontra : ∀ dt, DetailedValid dt → constraints dt → False) :
     ∀ dt, (BackwardSearchState.mkContradiction constraints).contradicts dt := by
-  intro dt _htraces hvalid hconst _v _hic
+  intro dt _htraces hvalid _tv hconst _v _hic
   exfalso
   exact hcontra dt hvalid hconst
 
@@ -309,28 +477,28 @@ structure StepResult {Proto : Protocol} (s : @BackwardSearchState Proto) where
 
 /-- One source: a rule that can produce a fact.
     Specifies the rule name, any additional constraints learned,
-    and the premises of the rule (as TamarinFacts).
+    and the premises of the rule (as FactPatterns).
     The backward search framework handles introducing index meta variables
     and ordering constraints — the source just lists its premises. -/
 structure FactSource {Proto : Protocol} where
   name : String
   /-- Additional constraints learned from this source (e.g., ∃ k, Fresh n at k) -/
-  newConstraints : (dt : DetailedTrace Proto) → Prop
+  newConstraints : (dt : DetailedTrace Proto) → TermValuation → Prop
   /-- Premises of the producing rule — become factGoal subgoals at the rule's step index -/
-  premises : List TamarinFact
+  premises : List FactPattern
 
-/-- Complete enumeration of rules producing fact f.
+/-- Complete enumeration of rules producing a fact matching pattern fp.
     The protocol must provide this for each fact type.
-    Completeness: for any occurrence of f at step i, some source explains it
-    via a rule application at step j < i, with all premises holding at j. -/
-structure FactSourceEnumeration {Proto : Protocol} (f : TamarinFact) where
+    Completeness: for any occurrence of fp.eval tv at step i, some source explains it
+    via a rule application at step j < i, with all premises holding at j under the same tv. -/
+structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
   sources : List (@FactSource Proto)
-  complete : ∀ dt (i : Nat),
+  complete : ∀ dt (i : Nat) (tv : TermValuation),
     DetailedTraces dt → DetailedValid dt →
-    factOccursAt dt f i →
+    factOccursAt dt (fp.eval tv) i →
     ∃ src ∈ sources, ∃ j, j < i ∧
-      src.newConstraints dt ∧
-      ∀ p ∈ src.premises, factOccursAt dt p j
+      src.newConstraints dt tv ∧
+      ∀ p ∈ src.premises, factOccursAt dt (p.eval tv) j
 
 /-- Helper: if l[n]? = some a then a ∈ l -/
 private lemma mem_of_getElem?_eq_some {α : Type*} {l : List α} {n : Nat} {a : α}
@@ -354,31 +522,31 @@ private lemma mem_of_mem_eraseIdx {α : Type*} {l : List α} {i : Nat} {a : α}
       | inr h => exact List.Mem.tail _ (ih h)
 
 /-- Internal: construct a StepResult from a completeness proof.
-    If all goals hold under some valuation, some successor is fully satisfied
-    under an extended valuation. -/
+    If all goals hold under some valuations, some successor is fully satisfied
+    under an extended index valuation (same term valuation). -/
 def goalResolution {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (successors : List (@BackwardSearchState Proto))
-    (hcomplete : ∀ dt v, DetailedTraces dt → DetailedValid dt → s.constraints dt →
+    (hcomplete : ∀ dt v tv, DetailedTraces dt → DetailedValid dt → s.constraints dt tv →
       (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) →
-      (∀ g ∈ s.goals, g.toProp dt v) →
+      (∀ g ∈ s.goals, g.toProp dt v tv) →
       ∃ succ ∈ successors, ∃ v',
-        succ.constraints dt ∧
+        succ.constraints dt tv ∧
         (∀ ic ∈ succ.indexConstraints, ic.smaller.eval v' < ic.larger.eval v') ∧
-        (∀ sg ∈ succ.goals, sg.toProp dt v'))
+        (∀ sg ∈ succ.goals, sg.toProp dt v' tv))
     : StepResult s :=
   { successors := successors
     soundness := by
       intro hAllContra dt
       unfold BackwardSearchState.contradicts
-      intro htraces hvalid hconst v hic
+      intro htraces hvalid tv hconst v hic
       by_contra hnotContra
       push_neg at hnotContra
       obtain ⟨succ, hsucc_mem, v', hsucc_const, hsucc_ic, hsucc_goals⟩ :=
-        hcomplete dt v htraces hvalid hconst hic hnotContra
+        hcomplete dt v tv htraces hvalid hconst hic hnotContra
       have hcontra := hAllContra succ hsucc_mem dt
       unfold BackwardSearchState.contradicts at hcontra
-      obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra htraces hvalid hsucc_const v' hsucc_ic
+      obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra htraces hvalid tv hsucc_const v' hsucc_ic
       exact hsg_neg (hsucc_goals sg hsg_mem) }
 
 /-- One step of backward search for a factOccursAt goal.
@@ -390,35 +558,36 @@ def goalResolution {Proto : Protocol}
 def factResolutionStep {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (goalIdx : Nat)
-    (f : TamarinFact) (iv : IndexVar)
-    (hGoalIsFact : s.goals[goalIdx]? = some (.factGoal f iv))
-    (fse : @FactSourceEnumeration Proto f)
+    (fp : FactPattern) (iv : IndexVar)
+    (hGoalIsFact : s.goals[goalIdx]? = some (.factGoal fp iv))
+    (fse : @FactSourceEnumeration Proto fp)
     (hwf : s.wf)
     : StepResult s :=
   let jMeta := IndexVar.metaIdx s.nextIndexMeta
   goalResolution s
     (fse.sources.map fun src =>
       @BackwardSearchState.mk Proto
-        (fun dt => s.constraints dt ∧ src.newConstraints dt)
+        (fun dt tv => s.constraints dt tv ∧ src.newConstraints dt tv)
         (src.premises.map (fun p => @BackwardSearchGoal.factGoal Proto p jMeta) ++ s.goals.eraseIdx goalIdx)
         ({ smaller := jMeta, larger := iv } :: s.indexConstraints)
-        (s.nextIndexMeta + 1))
+        ⟨s.nextIndexMeta.val + 1⟩
+        s.nextTermMeta)
     (by
       obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
-      intro dt v htraces hvalid hconst hic hallgoals
-      -- The resolved goal holds under v
+      intro dt v tv htraces hvalid hconst hic hallgoals
+      -- The resolved goal holds under v, tv
       have hGoalMem := mem_of_getElem?_eq_some hGoalIsFact
-      have hFactHolds : factOccursAt dt f (iv.eval v) :=
-        (BackwardSearchGoal.toProp_factGoal f iv dt v).mp (hallgoals _ hGoalMem)
+      have hFactHolds : factOccursAt dt (fp.eval tv) (iv.eval v) :=
+        (BackwardSearchGoal.toProp_factGoal fp iv dt v tv).mp (hallgoals _ hGoalMem)
       -- FSE completeness gives a source and rule application step j
       obtain ⟨src, hsrc_mem, j, hj_lt, hnew_const, hprems⟩ :=
-        fse.complete dt (iv.eval v) htraces hvalid hFactHolds
+        fse.complete dt (iv.eval v) tv htraces hvalid hFactHolds
       -- The successor for this source is in the mapped list
       refine ⟨_, List.mem_map.mpr ⟨src, hsrc_mem, rfl⟩, ?_⟩
       -- Extended valuation: maps nextIndexMeta to j, agrees with v elsewhere
-      let v' : IndexValuation := fun x => if x = s.nextIndexMeta then j else v x
-      have hv'_agree : ∀ x, x < s.nextIndexMeta → v' x = v x :=
-        fun x hx => if_neg (by omega)
+      let v' : IndexValuation := fun (x : IndexMetaId) => if x = s.nextIndexMeta then j else v x
+      have hv'_agree : ∀ x : IndexMetaId, x < s.nextIndexMeta → v' x = v x :=
+        fun x hx => if_neg (by intro heq; subst heq; exact Nat.lt_irrefl _ hx)
       refine ⟨v', ⟨hconst, hnew_const⟩, ?_, ?_⟩
       -- Index constraints (new + old)
       · intro ic hic_mem
@@ -427,7 +596,7 @@ def factResolutionStep {Proto : Protocol}
         · -- New constraint: jMeta < iv
           show v' s.nextIndexMeta < iv.eval v'
           simp only [v', if_pos rfl]
-          rw [IndexVar.eval_eq_of_metaLt (hFreshGoals _ hGoalMem f iv rfl) v' v hv'_agree]
+          rw [IndexVar.eval_eq_of_metaLt (hFreshGoals _ hGoalMem fp iv rfl).1 v' v hv'_agree]
           exact hj_lt
         · -- Old constraint: holds under v, transfer to v' via freshness
           have ⟨hsf, hlf⟩ := hFreshIC _ hic_old
@@ -438,31 +607,32 @@ def factResolutionStep {Proto : Protocol}
       · intro sg hsg_mem
         simp only [List.mem_append, List.mem_map] at hsg_mem
         rcases hsg_mem with ⟨p, hp_mem, rfl⟩ | hsg_old
-        · -- New premise goal: factOccursAt dt p j
+        · -- New premise goal: factOccursAt dt (p.eval tv) j
           simp only [BackwardSearchGoal.toProp_factGoal, IndexVar.eval]
-          show v' s.nextIndexMeta |> factOccursAt dt p
+          show factOccursAt dt (p.eval tv) (v' s.nextIndexMeta)
           simp only [v', if_pos rfl]
           exact hprems p hp_mem
         · -- Surviving goal from eraseIdx
           have hg_mem := mem_of_mem_eraseIdx hsg_old
           cases sg with
-          | factGoal f' giv =>
+          | factGoal fp' giv =>
             simp only [BackwardSearchGoal.toProp_factGoal]
-            rw [IndexVar.eval_eq_of_metaLt (hFreshGoals _ hg_mem f' giv rfl) v' v hv'_agree]
-            exact (BackwardSearchGoal.toProp_factGoal f' giv dt v).mp (hallgoals _ hg_mem)
+            have ⟨hiv_lt, hfp_lt⟩ := hFreshGoals _ hg_mem fp' giv rfl
+            rw [IndexVar.eval_eq_of_metaLt hiv_lt v' v hv'_agree]
+            exact (BackwardSearchGoal.toProp_factGoal fp' giv dt v tv).mp (hallgoals _ hg_mem)
           | custom desc p =>
             exact hallgoals _ hg_mem)
 
 /-- Contradiction from unsatisfiable constraints.
     Returns StepResult with empty successors (vacuously sound). -/
 def constraintContradiction {Proto : Protocol} (s : @BackwardSearchState Proto)
-    (h : ∀ dt, DetailedValid dt → s.constraints dt → False) :
+    (h : ∀ dt tv, DetailedValid dt → s.constraints dt tv → False) :
     StepResult s :=
   { successors := []
     soundness := fun _ dt => by
       unfold BackwardSearchState.contradicts
-      intro _htraces hvalid hconst _v _hic
-      exact False.elim (h dt hvalid hconst) }
+      intro _htraces hvalid tv hconst _v _hic
+      exact False.elim (h dt tv hvalid hconst) }
 
 /-- Contradiction from unsatisfiable index constraints.
     When ordering constraints form a cycle, no valuation can satisfy them. -/
@@ -472,7 +642,7 @@ def indexContradiction {Proto : Protocol} (s : @BackwardSearchState Proto)
   { successors := []
     soundness := fun _ dt => by
       unfold BackwardSearchState.contradicts
-      intro _htraces _hvalid _hconst v hic
+      intro _htraces _hvalid _tv _hconst v hic
       exact absurd hic (h v) }
 
 def goal {Proto : Protocol} := ∀ tr I R n, @Traces Proto tr → @Valid Proto tr → ∃ i, atIdx Proto tr (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, atIdx Proto tr (ActionFact.Fresh n) j
@@ -488,27 +658,28 @@ abbrev i1SendApp (I R sid psk n : Term) (hn : IsFresh n) := RuleApplication.mk
   { TamarinFact.St_I_1 I sid R psk n, TamarinFact.Out (Term.SEnc (Term.Pair (Term.Const "1") n) psk) }
   (Rule.protocol (@MinimalProtocolRule.i1Send n I sid R psk hn))
 
-def overallproperty := @BackwardSearchState.mk MinimalProtocol (fun _ => true) [.custom "∀ I R n i, Running i → ∃ j, Fresh j" (fun dt => (∀ I R n i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j))] [] 0
-def state1 (n : Term) := @BackwardSearchState.mk MinimalProtocol (fun dt => ¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) [.custom "∃ I R i, Running i" (fun dt => ∃ I R i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)] [] 0
-def state2 (n : Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ ∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) [.custom "∃ I R sid psk, Setup_I at i" (fun dt => ∃ I R sid psk, factOccursAt dt (TamarinFact.Setup_I I sid R psk) i), .factGoal (TamarinFact.Fr n) (.concrete i)] [] 0
+def overallproperty := @BackwardSearchState.mk MinimalProtocol (fun _ _ => true) [.custom "∀ I R n i, Running i → ∃ j, Fresh j" (fun dt _tv => (∀ I R n i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j))] [] ⟨0⟩ ⟨0⟩
+def state1 (n : Term) := @BackwardSearchState.mk MinimalProtocol (fun dt _tv => ¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) [.custom "∃ I R i, Running i" (fun dt _tv => ∃ I R i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)] [] ⟨0⟩ ⟨0⟩
+def state2 (n : Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol
+  (fun dt _tv => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ ∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)
+  [.factGoal (.Setup_I (.metaVar ⟨0⟩) (.metaVar ⟨2⟩) (.metaVar ⟨1⟩) (.metaVar ⟨3⟩)) (.concrete i),
+   .factGoal (.Fr (.concrete n)) (.concrete i)]
+  [] ⟨0⟩ ⟨4⟩
 -- def state3 (n: Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ (∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k)) []
 def state3 (n : Term) (i : Nat) := BackwardSearchState.mkContradiction (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ (∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k))
 
 theorem state3_contradicted (n : Term) (i : Nat) :
     ∀ dt, (state3 n i).contradicts dt := by
-  intro dt _htraces hvalid hconst v _hic
+  intro dt _htraces hvalid _tv hconst v _hic
   simp only [state3] at hconst
   obtain ⟨hnfresh, _, hfresh⟩ := hconst
   exact absurd hfresh hnfresh
 
 theorem state3_contradicted2 (n : Term) (i : Nat) :
     ∀ dt, (state3 n i).contradicts dt := by
-  have hcontra : ∀ dt, DetailedValid dt → (state3 n i).constraints dt → False := by
-    intro dt hvalid hconst
-    simp only [state3] at hconst
-    obtain ⟨hnfresh, _, hfresh⟩ := hconst
-    exact absurd hfresh hnfresh
-  apply BackwardSearchState.mkContradictionProof (state3 n i).constraints hcontra
+  apply BackwardSearchState.mkContradictionProof
+  intro dt _hvalid ⟨hnfresh, _, hfresh⟩
+  exact absurd hfresh hnfresh
 
 theorem state2_contradicted (n : Term) (i : Nat) :
     ∀ dt, (state2 n i).contradicts dt := by
@@ -533,14 +704,15 @@ theorem overallproperty_to_goal :
 -- MinimalPSK FactSourceEnumeration Instances (Framework Usage Example)
 -- ============================================================================
 
-/-- FactSourceEnumeration for Fr n: the only rule producing Fr n is the built-in fr rule.
-    When Fr n is in the state, Fr_implies_creation gives us ∃ k, Fresh n at k. -/
-def frSourceEnumeration (n : Term) : @FactSourceEnumeration MinimalProtocol (TamarinFact.Fr n) where
+/-- FactSourceEnumeration for Fr(t): the only rule producing Fr is the built-in fr rule.
+    When Fr(t.eval tv) is in the state, Fr_implies_creation gives us ∃ k, Fresh (t.eval tv) at k. -/
+def frSourceEnumeration (t : TermVar) : @FactSourceEnumeration MinimalProtocol (.Fr t) where
   sources := [{ name := "fr"
-                newConstraints := fun dt => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k
+                newConstraints := fun dt tv => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (t.eval tv)) k
                 premises := [] }]
   complete := by
-    intro dt i htraces _hvalid hfact
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
     refine ⟨_, List.Mem.head _, ?_⟩
     -- Fr was produced by the built-in fr rule at some step idx' < i
     obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
@@ -579,13 +751,14 @@ def frSourceEnumeration (n : Term) : @FactSourceEnumeration MinimalProtocol (Tam
        - Protocol rules: `cases pr` to match the specific rule constructor
        - For the matching rule: provide `idx'` as the witness for `j`, `hidx` for
          `j < i`, and use `ruleAppliedAt_factOccursAt` to show premises occur at `idx'`. -/
-def setupISourceEnumeration (I sid R psk : Term) :
-    @FactSourceEnumeration MinimalProtocol (TamarinFact.Setup_I I sid R psk) where
+def setupISourceEnumeration (a b c d : TermVar) :
+    @FactSourceEnumeration MinimalProtocol (.Setup_I a b c d) where
   sources := [{ name := "initA"
-                newConstraints := fun _ => True
-                premises := [TamarinFact.Fr sid, TamarinFact.Psk I R psk] }]
+                newConstraints := fun _ _ => True
+                premises := [.Fr b, .Psk a c d] }]
   complete := by
-    intro dt i htraces _hvalid hfact
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
     -- Setup_I was produced by some rule at idx' < i
     obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
     -- Case split: only initA produces Setup_I
@@ -595,16 +768,50 @@ def setupISourceEnumeration (I sid R psk : Term) :
       cases pr with
       | @initA sid' I' R' psk' hid hI hR =>
         simp at hq
-        obtain ⟨hI_eq, hsid_eq, hR_eq, hpsk_eq⟩ := hq
-        subst hI_eq hsid_eq hR_eq hpsk_eq
+        obtain ⟨ha_eq, hb_eq, hc_eq, hd_eq⟩ := hq
         refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
         intro p hp
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
         cases hp with
-        | inl hfr => subst hfr; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
-        | inr hpsk => subst hpsk; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        | inl hfr =>
+          subst hfr; simp [FactPattern.eval]
+          rw [hb_eq]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        | inr hpsk =>
+          subst hpsk; simp [FactPattern.eval]
+          rw [ha_eq, hc_eq, hd_eq]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp at hq
       | revealPsk => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ => simp at hq
+      | r1Receive => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
+
+/-- FactSourceEnumeration for Psk(a, b, c): the only rule producing Psk is registerPsk.
+    registerPsk consumes Fr(psk) and produces Psk(A, B, psk). -/
+def pskSourceEnumeration (a b c : TermVar) :
+    @FactSourceEnumeration MinimalProtocol (.Psk a b c) where
+  sources := [{ name := "registerPsk"
+                newConstraints := fun _ _ => True
+                premises := [.Fr c] }]
+  complete := by
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir => cases bir <;> simp at hq
+    | protocol pr =>
+      cases pr with
+      | @registerPsk psk' A' B' hfr hA hB =>
+        simp at hq
+        obtain ⟨ha_eq, hb_eq, hc_eq⟩ := hq
+        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        subst hp; simp [FactPattern.eval]
+        rw [hc_eq]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+      | revealPsk => simp at hq
+      | initA _ _ _ => simp at hq
       | initB _ _ _ => simp at hq
       | i1Send _ => simp at hq
       | r1Receive => simp at hq
@@ -622,21 +829,22 @@ def setupISourceEnumeration (I sid R psk : Term) :
 def performStep {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (goalIdx : Nat)
-    (fseLookup : (f : TamarinFact) → Option (@FactSourceEnumeration Proto f))
+    (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
     : Option (StepResult s) :=
   match h : s.goals[goalIdx]? with
-  | some (.factGoal f i) =>
-    match fseLookup f with
+  | some (.factGoal fp iv) =>
+    match fseLookup fp with
     | some fse =>
-      some (factResolutionStep s goalIdx f i h fse (by sorry))
+      some (factResolutionStep s goalIdx fp iv h fse (by sorry))
     | none => none
   | _ => none
 
 /-- FSE lookup for MinimalPSK protocol.
-    Maps each fact type to its FactSourceEnumeration (if available). -/
-def minimalPSKFseLookup : (f : TamarinFact) → Option (@FactSourceEnumeration MinimalProtocol f)
-  | .Fr n => some (frSourceEnumeration n)
-  | .Setup_I I sid R psk => some (setupISourceEnumeration I sid R psk)
+    Maps each fact pattern to its FactSourceEnumeration (if available). -/
+def minimalPSKFseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration MinimalProtocol fp)
+  | .Fr t => some (frSourceEnumeration t)
+  | .Setup_I a b c d => some (setupISourceEnumeration a b c d)
+  | .Psk a b c => some (pskSourceEnumeration a b c)
   | _ => none
 
 /-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.
@@ -644,21 +852,24 @@ def minimalPSKFseLookup : (f : TamarinFact) → Option (@FactSourceEnumeration M
 theorem state2_contradicted_via_framework (n : Term) (i : Nat) :
     ∀ dt, (state2 n i).contradicts dt := by
   let step := factResolutionStep (state2 n i) 1
-    (TamarinFact.Fr n) (.concrete i)
+    (.Fr (.concrete n)) (.concrete i)
     (by simp [state2])
-    (frSourceEnumeration n)
+    (frSourceEnumeration (.concrete n))
     ⟨by simp [state2], by
-      intro g hg f iv heq; simp [state2] at hg
+      intro g hg fp iv heq; simp [state2] at hg
       rcases hg with rfl | rfl
-      · simp at heq
-      · simp at heq; obtain ⟨-, rfl⟩ := heq; trivial⟩
+      · obtain ⟨rfl, rfl⟩ := heq
+        simp only [state2, IndexVar.metaLt, FactPattern.metaLt, TermVar.metaLt]
+        decide
+      · simp at heq; obtain ⟨rfl, rfl⟩ := heq
+        exact ⟨trivial, trivial⟩⟩
   apply step.soundness
   intro succ hmem dt
   simp only [step, factResolutionStep, goalResolution, frSourceEnumeration,
     List.map, List.mem_cons, List.mem_nil_iff, or_false] at hmem
   subst hmem
   unfold BackwardSearchState.contradicts
-  intro _htraces hvalid hconst v _hic
+  intro _htraces hvalid tv hconst v _hic
   simp only [state2] at hconst
   obtain ⟨⟨hnfresh, _⟩, hfresh⟩ := hconst
   exact absurd hfresh hnfresh
