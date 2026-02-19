@@ -477,10 +477,12 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
         "[" ++ ", ".intercalate srcs ++ "]"
       | none => "[]"
     | _ => "[]"
-  -- Index constraints
-  let constraintsJson := ist.currentState.indexConstraints.map fun ic =>
+  -- Index constraints + action constraints
+  let indexConstraintsJson := ist.currentState.indexConstraints.map fun ic =>
     s!"\"{escapeJson (IndexConstraint.describe ic)}\""
-  let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
+  let actionConstraintsJson := ist.currentState.actionConstraints.map fun ac =>
+    s!"\"{escapeJson (Intrinsic.ActionExistenceConstraint.describe ac)}\""
+  let constraintsStr := "[" ++ ", ".intercalate (indexConstraintsJson ++ actionConstraintsJson) ++ "]"
   -- Property description
   let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
   -- Origin rule info (i1Send produces the Running action that the property references)
@@ -504,7 +506,9 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   -- DOT visualization
   let dot := intrinsicToDot ist origin
   -- Build response
-  if ist.currentState.goals.isEmpty then
+  if ist.currentState.hasActionContradiction then
+    s!"\{\"status\": \"contradicted\", \"path\": \"{escapeJson path}\", \"allGoals\": {allGoalsStr}, \"choices\": [], \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\", \"message\": \"Constraint contradiction detected\"}"
+  else if ist.currentState.goals.isEmpty then
     s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\", \"message\": \"All goals resolved\"}"
   else
     s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}, \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\"}"

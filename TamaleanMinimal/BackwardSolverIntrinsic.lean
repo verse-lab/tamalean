@@ -410,7 +410,7 @@ inductive ActionFactPattern where
   | Secret : TermVar → TermVar → TermVar → ActionFactPattern
   | Honest : TermVar → ActionFactPattern
   | Finish : ActionFactPattern
-  deriving Repr
+  deriving Repr, BEq
 
 def ActionFactPattern.eval (afp : ActionFactPattern) (tv : TermValuation) : ActionFact :=
   match afp with
@@ -437,6 +437,18 @@ def ActionFactPattern.describe (afp : ActionFactPattern) : String :=
   | .Secret a b c => s!"Secret({a.describe}, {b.describe}, {c.describe})"
   | .Honest t => s!"Honest({t.describe})"
   | .Finish => "Finish"
+
+/-- Structured action existence constraint: tracks whether an action fact
+    is known to exist or known not to exist. Enables runtime contradiction
+    detection when both exist and notExist for the same pattern. -/
+inductive ActionExistenceConstraint where
+  | «exists» : ActionFactPattern → ActionExistenceConstraint
+  | notExists : ActionFactPattern → ActionExistenceConstraint
+  deriving BEq, Repr
+
+def ActionExistenceConstraint.describe : ActionExistenceConstraint → String
+  | .exists afp => s!"∃ k, {afp.describe} @ k"
+  | .notExists afp => s!"¬∃ j, {afp.describe} @ j"
 
 end Intrinsic
 open Intrinsic
@@ -476,8 +488,19 @@ structure BackwardSearchState {Proto : Protocol} where
   constraints : (dt : DetailedTrace Proto) → TermValuation → Prop
   goals : List (@BackwardSearchGoal Proto)
   indexConstraints : List IndexConstraint
+  actionConstraints : List ActionExistenceConstraint
   nextIndexMeta : IndexMetaId
   nextTermMeta : TermMetaId
+
+/-- Check if the action constraints contain a contradiction:
+    some action fact pattern appears in both an `exists` and a `notExists` constraint. -/
+def BackwardSearchState.hasActionContradiction {Proto : Protocol}
+    (s : @BackwardSearchState Proto) : Bool :=
+  s.actionConstraints.any fun c1 =>
+    s.actionConstraints.any fun c2 =>
+      match c1, c2 with
+      | .notExists afp1, .exists afp2 => afp1 == afp2
+      | _, _ => false
 
 /-- Well-formedness: all meta variable indices in the state are < nextIndexMeta/nextTermMeta.
     This ensures that nextIndexMeta/nextTermMeta are fresh and can be safely allocated. -/
@@ -504,7 +527,7 @@ def BackwardSearchState.contradicts {Proto : Protocol} (s : @BackwardSearchState
 
 abbrev BackwardSearchState.mkContradiction {Proto : Protocol}
     (constraints : (dt : DetailedTrace Proto) → Prop) :=
-  BackwardSearchState.mk (fun dt _ => constraints dt) [] [] ⟨0⟩ ⟨0⟩
+  BackwardSearchState.mk (fun dt _ => constraints dt) [] [] [] ⟨0⟩ ⟨0⟩
 
 lemma BackwardSearchState.mkContradictionProof {Proto : Protocol}
     (constraints : (dt : DetailedTrace Proto) → Prop)
@@ -624,6 +647,7 @@ def factResolutionStep {Proto : Protocol}
         (fun dt tv => s.constraints dt tv ∧ src.newConstraints dt tv)
         (src.premises.map (fun p => @BackwardSearchGoal.factGoal Proto p jMeta) ++ s.goals.eraseIdx goalIdx)
         ({ smaller := jMeta, larger := iv } :: s.indexConstraints)
+        (s.actionConstraints ++ src.actionFacts.map .exists)
         ⟨s.nextIndexMeta.val + 1⟩
         s.nextTermMeta)
     (by
@@ -712,13 +736,13 @@ abbrev i1SendApp (I R sid psk n : Term) (hn : IsFresh n) := RuleApplication.mk
   { TamarinFact.St_I_1 I sid R psk n, TamarinFact.Out (Term.SEnc (Term.Pair (Term.Const "1") n) psk) }
   (Rule.protocol (@MinimalProtocolRule.i1Send n I sid R psk hn))
 
-def overallproperty := @BackwardSearchState.mk MinimalProtocol (fun _ _ => true) [.custom "∀ I R n i, Running i → ∃ j, Fresh j" (fun dt _tv => (∀ I R n i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j))] [] ⟨0⟩ ⟨0⟩
-def state1 (n : Term) := @BackwardSearchState.mk MinimalProtocol (fun dt _tv => ¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) [.custom "∃ I R i, Running i" (fun dt _tv => ∃ I R i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)] [] ⟨0⟩ ⟨0⟩
+def overallproperty := @BackwardSearchState.mk MinimalProtocol (fun _ _ => true) [.custom "∀ I R n i, Running i → ∃ j, Fresh j" (fun dt _tv => (∀ I R n i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i → ∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j))] [] [] ⟨0⟩ ⟨0⟩
+def state1 (n : Term) := @BackwardSearchState.mk MinimalProtocol (fun dt _tv => ¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) [.custom "∃ I R i, Running i" (fun dt _tv => ∃ I R i, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)] [] [.notExists (.Fresh (.skolem "n" n))] ⟨0⟩ ⟨0⟩
 def state2 (I R n : Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol
   (fun dt _tv => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i)
   [.factGoal (.Setup_I (.skolem "I" I) (.metaVar ⟨0⟩) (.skolem "R" R) (.metaVar ⟨1⟩)) (.skolem "i" i),
    .factGoal (.Fr (.skolem "n" n)) (.skolem "i" i)]
-  [] ⟨0⟩ ⟨2⟩
+  [] [.notExists (.Fresh (.skolem "n" n))] ⟨0⟩ ⟨2⟩
 -- def state3 (n: Term) (i : Nat) := @BackwardSearchState.mk MinimalProtocol (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ (∃ I R, @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i) ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k)) []
 def state3 (I R n : Term) (i : Nat) := BackwardSearchState.mkContradiction (fun dt => (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) j) ∧ @detailedAtIdx MinimalProtocol dt (ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)) i ∧ (∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh n) k))
 

@@ -1050,6 +1050,8 @@ class GraphHandler(BaseHTTPRequestHandler):
                 html += '<span class="no-source">(no source)</span>';
             } else if (node.complete) {
                 html += '<span class="qed">qed</span>';
+            } else if (node.contradicted) {
+                html += '<span class="qed" style="color: #c0392b;">contradiction</span>';
             }
 
             html += '</div>';
@@ -1136,7 +1138,8 @@ class GraphHandler(BaseHTTPRequestHandler):
                 node.allGoals = data.allGoals || [];
                 if (!node.children) node.children = {};
                 if (data.status === 'complete') node.complete = true;
-                if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
+                if (data.status === 'contradicted') node.contradicted = true;
+                if (data.choices && data.choices.length === 0 && data.status !== 'complete' && data.status !== 'contradicted') node.noSource = true;
                 return;
             }
 
@@ -1158,7 +1161,11 @@ class GraphHandler(BaseHTTPRequestHandler):
                 node.complete = true;
                 node.rules = [];
             }
-            if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
+            if (data.status === 'contradicted') {
+                node.contradicted = true;
+                node.rules = [];
+            }
+            if (data.choices && data.choices.length === 0 && data.status !== 'complete' && data.status !== 'contradicted') node.noSource = true;
         }
 
         function renderDOT(dotStr) {
