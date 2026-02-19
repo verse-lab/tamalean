@@ -282,6 +282,13 @@ structure IntrinsicReplState where
   stepHistory : List IntrinsicStepEntry := []
   selectedGoalIdx : Nat := 0
 
+/-- Metadata about the rule that generated the initial backward search goals.
+    Rendered as a "zeroth" rule box in the DOT visualization. -/
+structure OriginRuleInfo where
+  name : String
+  actions : List String
+  conclusions : List String
+
 /-- Describe an intrinsic goal for JSON output -/
 def intrinsicGoalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat) : String :=
   let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol goal)
@@ -349,8 +356,9 @@ private def getStepPremiseCount (entry : IntrinsicStepEntry) : Nat :=
 
 /-- Generate DOT visualization for intrinsic backward search state.
     Shows Tamarin-style rule boxes with premises/actions/conclusions and
-    edges connecting conclusions to the premises they feed. -/
-def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :=
+    edges connecting conclusions to the premises they feed.
+    The origin rule box represents the rule that produced the initial goals. -/
+def intrinsicToDot (ist : IntrinsicReplState) (origin : OriginRuleInfo) : String :=
   let header := String.join [
     "digraph IntrinsicSearch {\n",
     "  rankdir=TB;\n",
@@ -359,18 +367,44 @@ def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :
     "  node [fontname=\"Helvetica\", fontsize=10];\n",
     "  edge [fontname=\"Helvetica\", fontsize=9];\n\n"
   ]
-  -- Property node at top
-  let propertyNode :=
-    s!"  property [label=\"{escapeJson propertyDesc}\", shape=box, style=\"filled,rounded\", fillcolor=\"#E8E8FF\"];\n\n"
   -- Steps in chronological order
   let steps := ist.stepHistory.reverse
-  -- Track provenance: for each goal in the current goals list, who created it?
-  -- Entry = (createdByStepIdx, premiseIdx) or none for initial goals.
+  -- Initial goal count (premises of the origin rule)
   let initialGoalCount := match steps.head? with
     | some entry => entry.previousState.goals.length
     | none => ist.currentState.goals.length
+  -- Build origin rule box (the rule that generated the initial goals)
+  -- Use "at i" instead of the concrete index (which is misleadingly 0)
+  let describeGoalAtI : @BackwardSearchGoal MinimalProtocol → String
+    | .factGoal fp _ => s!"{Intrinsic.FactPattern.describe fp} at i"
+    | .custom desc _ => desc
+  let initialGoalDescs := match steps.head? with
+    | some entry => entry.previousState.goals.map describeGoalAtI
+    | none => ist.currentState.goals.map describeGoalAtI
+  let originPremCells := if initialGoalDescs.isEmpty then "<TD>&nbsp;</TD>"
+    else initialGoalDescs.mapIdx (fun i desc =>
+      s!"<TD PORT=\"p{i}\">{escapeHTML desc}</TD>") |> "".intercalate
+  let originMaxCols := max (max initialGoalDescs.length origin.conclusions.length) 1
+  let originActionsStr := if origin.actions.isEmpty then ""
+    else "[" ++ ", ".intercalate (origin.actions.map escapeHTML) ++ "]"
+  let originRuleCell := s!"<TD COLSPAN=\"{originMaxCols}\">#i: {escapeHTML origin.name}{originActionsStr}</TD>"
+  let originConcCells := if origin.conclusions.isEmpty then
+      s!"<TD PORT=\"c0\" COLSPAN=\"{originMaxCols}\">&nbsp;</TD>"
+    else origin.conclusions.mapIdx (fun i desc =>
+      s!"<TD PORT=\"c{i}\">{escapeHTML desc}</TD>") |> "".intercalate
+  let originTable := String.join [
+    "<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" BGCOLOR=\"#90EE90\">",
+    "<TR>", originPremCells, "</TR>",
+    "<TR>", originRuleCell, "</TR>",
+    "<TR>", originConcCells, "</TR>",
+    "</TABLE>"
+  ]
+  let originNode := s!"  rule_origin [shape=none, label=<{originTable}>];\n\n"
+  -- Sentinel value for origin provenance (never a valid step index)
+  let ORIGIN := steps.length
+  -- Track provenance: initial goals point to origin
   let initProvenance : List (Option (Nat × Nat)) :=
-    List.replicate initialGoalCount none
+    (List.range initialGoalCount).map (fun i => some (ORIGIN, i))
   -- Process steps: build rule nodes, compute provenance, collect edges
   let (ruleNodesStr, edgesStr, _, _) := steps.foldl (init := ("", "", initProvenance, 0))
     fun (nodesAcc, edgesAcc, provenance, stepIdx) entry =>
@@ -381,9 +415,9 @@ def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :
         else premises.mapIdx (fun i p =>
           s!"<TD PORT=\"p{i}\">{escapeHTML p}</TD>") |> "".intercalate
       let maxCols := max (if premises.isEmpty then 1 else premises.length) 1
-      let actionsLine := if actions.isEmpty then ""
-        else "<BR/>--[ " ++ ", ".intercalate (actions.map escapeHTML) ++ " ]--&gt;"
-      let ruleCell := s!"<TD COLSPAN=\"{maxCols}\">#{stepIdx}: {escapeHTML entry.sourceName}{actionsLine}</TD>"
+      let actionsStr := if actions.isEmpty then ""
+        else "[" ++ ", ".intercalate (actions.map escapeHTML) ++ "]"
+      let ruleCell := s!"<TD COLSPAN=\"{maxCols}\">#{stepIdx}: {escapeHTML entry.sourceName}{actionsStr}</TD>"
       let conclusionCells := s!"<TD PORT=\"c0\" COLSPAN=\"{maxCols}\">{escapeHTML conclusion}</TD>"
       let table := String.join [
         "<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" BGCOLOR=\"#90EE90\">",
@@ -393,14 +427,15 @@ def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :
         "</TABLE>"
       ]
       let nodeStr := s!"  rule_{stepIdx} [shape=none, label=<{table}>];\n"
-      -- Compute edge: if the resolved goal was created by a previous step, draw conclusion→premise edge
+      -- Compute edge: conclusion connects to the parent's premise port
       let goalProv := provenance[entry.goalIdx]?  |>.join
       let edgeStr := match goalProv with
         | some (parentStep, premIdx) =>
-          s!"  rule_{stepIdx}:c0 -> rule_{parentStep}:p{premIdx};\n"
-        | none =>
-          -- Initial goal: connect from property node
-          s!"  property -> rule_{stepIdx}:c0 [style=dashed, color=\"#999999\"];\n"
+          if parentStep == ORIGIN then
+            s!"  rule_{stepIdx}:c0 -> rule_origin:p{premIdx};\n"
+          else
+            s!"  rule_{stepIdx}:c0 -> rule_{parentStep}:p{premIdx};\n"
+        | none => ""
       -- Update provenance: new premises at front, then surviving goals with resolved removed
       let newPremProv : List (Option (Nat × Nat)) :=
         (List.range premCount).map (fun i => some (stepIdx, i))
@@ -408,7 +443,7 @@ def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :
       let newProvenance := newPremProv ++ surviving
       (nodesAcc ++ nodeStr, edgesAcc ++ edgeStr, newProvenance, stepIdx + 1)
   let footer := "}\n"
-  header ++ propertyNode ++ ruleNodesStr ++ edgesStr ++ footer
+  header ++ originNode ++ ruleNodesStr ++ edgesStr ++ footer
 
 /-- Generate the enhanced JSON response for intrinsic path navigation.
     Includes allGoals, choices, path, selectedGoalIdx, goal, indexConstraints — matching the symbolic explorer format. -/
@@ -446,8 +481,26 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
   -- Property description
   let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
+  -- Origin rule info (i1Send produces the Running action that the property references)
+  -- Use the same TermVar system as state2's goals for consistent meta variable display
+  let tvI : TermVar   := .metaVar ⟨0⟩                    -- ?t0
+  let tvR : TermVar   := .metaVar ⟨1⟩                    -- ?t1
+  let tvSid : TermVar := .metaVar ⟨2⟩                    -- ?t2
+  let tvPsk : TermVar := .metaVar ⟨3⟩                    -- ?t3
+  let tvN : TermVar   := .concrete (Term.Fresh 0)         -- ~0
+  let tvConstR : TermVar := .concrete (Term.Const "R")
+  let tvConstI : TermVar := .concrete (Term.Const "I")
+  let tvConst1 : TermVar := .concrete (Term.Const "1")
+  let origin : OriginRuleInfo := {
+    name := "i1Send"
+    actions := [s!"Running({tvConstR.describe}, {tvConstI.describe}, ⟨⟨{tvI.describe}, {tvR.describe}⟩, {tvN.describe}⟩)"]
+    conclusions := [
+      (Intrinsic.FactPattern.St_I_1 tvI tvSid tvR tvPsk tvN).describe,
+      s!"Out(senc(⟨{tvConst1.describe}, {tvN.describe}⟩, {tvPsk.describe}))"
+    ]
+  }
   -- DOT visualization
-  let dot := intrinsicToDot ist propertyDesc
+  let dot := intrinsicToDot ist origin
   -- Build response
   if ist.currentState.goals.isEmpty then
     s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\", \"message\": \"All goals resolved\"}"
@@ -1362,8 +1415,23 @@ where
       match state.intrinsicState with
       | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
       | some ist =>
-        let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
-        let dot := intrinsicToDot ist propertyDesc
+        let tvI : TermVar   := .metaVar ⟨0⟩
+        let tvR : TermVar   := .metaVar ⟨1⟩
+        let tvSid : TermVar := .metaVar ⟨2⟩
+        let tvPsk : TermVar := .metaVar ⟨3⟩
+        let tvN : TermVar   := .concrete (Term.Fresh 0)
+        let tvConstR : TermVar := .concrete (Term.Const "R")
+        let tvConstI : TermVar := .concrete (Term.Const "I")
+        let tvConst1 : TermVar := .concrete (Term.Const "1")
+        let origin : OriginRuleInfo := {
+          name := "i1Send"
+          actions := [s!"Running({tvConstR.describe}, {tvConstI.describe}, ⟨⟨{tvI.describe}, {tvR.describe}⟩, {tvN.describe}⟩)"]
+          conclusions := [
+            (Intrinsic.FactPattern.St_I_1 tvI tvSid tvR tvPsk tvN).describe,
+            s!"Out(senc(⟨{tvConst1.describe}, {tvN.describe}⟩, {tvPsk.describe}))"
+          ]
+        }
+        let dot := intrinsicToDot ist origin
         (state, "{\"status\": \"ok\", \"dot\": \"" ++ escapeJson dot ++ "\"}")
 
     | _ =>
