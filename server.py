@@ -801,12 +801,16 @@ class GraphHandler(BaseHTTPRequestHandler):
         .goal-item.selected { background: #FFD700; font-weight: bold; }
         .goal-index { color: #666; font-size: 10px; margin-right: 6px; }
 
+        /* Property banner */
+        #property-banner { padding: 6px 10px; background: #E8E8FF; border: 1px solid #c0c0e0; border-radius: 4px; font-size: 11px; color: #333; margin-bottom: 10px; }
+
         /* Constraints panel */
         #constraints-panel { padding: 6px 8px; background: #fafafa; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; color: #999; }
     </style>
 </head>
 <body>
     <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Intrinsic)</span></h1>
+    <div id="property-banner">Property: loading...</div>
     <div id="controls">
         <button onclick="reset()">Reset</button>
         <button onclick="goBack()">Back</button>
@@ -816,11 +820,11 @@ class GraphHandler(BaseHTTPRequestHandler):
         <h3>Goals:</h3>
         <div id="goal-list">Loading...</div>
     </div>
-    <div id="constraints-panel">Constraints: (not yet tracked)</div>
     <div id="container">
         <div id="tree-panel"></div>
         <div id="right-panel">
             <div id="graph-panel">Loading...</div>
+            <div id="constraints-panel">Constraints: (none)</div>
             <div id="lean-panel">
                 <div class="panel-header">
                     <span>Intrinsic Proof Replay (Lean)</span>
@@ -888,11 +892,11 @@ class GraphHandler(BaseHTTPRequestHandler):
         function updateConstraintsPanel(constraints) {
             const panel = document.getElementById('constraints-panel');
             if (!constraints || constraints.length === 0) {
-                panel.innerHTML = 'Index Constraints: <em>none</em>';
+                panel.innerHTML = 'Constraints: <em>none</em>';
                 panel.style.color = '#999';
             } else {
-                const items = constraints.map(c => '<code>' + escapeHtml(c) + '</code>').join(', ');
-                panel.innerHTML = 'Index Constraints: ' + items;
+                const conjunction = constraints.map(c => escapeHtml(c)).join(' ∧ ');
+                panel.innerHTML = 'Constraints: <code>' + conjunction + '</code>';
                 panel.style.color = '#333';
             }
         }
@@ -909,7 +913,7 @@ class GraphHandler(BaseHTTPRequestHandler):
                     updateConstraintsPanel(data.indexConstraints || []);
                     renderGoalPicker();
                     renderTree();
-                    await loadDOT();
+                    renderDOT(data.dot);
                 }
             } catch (e) {
                 console.error('Error selecting goal:', e);
@@ -1083,6 +1087,11 @@ class GraphHandler(BaseHTTPRequestHandler):
                     return;
                 }
 
+                // Update property banner
+                if (data.property) {
+                    document.getElementById('property-banner').textContent = 'Property: ' + data.property;
+                }
+
                 // Update goals
                 if (data.allGoals) {
                     allGoals = data.allGoals;
@@ -1097,9 +1106,11 @@ class GraphHandler(BaseHTTPRequestHandler):
                 updateTreeFromResponse(path, data);
                 renderTree();
 
-                // Update lean panel and DOT graph
+                // Update lean panel
                 updateLeanPanel();
-                await loadDOT();
+
+                // Render DOT from inline data
+                renderDOT(data.dot);
             } catch (e) {
                 document.getElementById('graph-panel').innerHTML = 'Error: ' + e;
             }
@@ -1150,20 +1161,22 @@ class GraphHandler(BaseHTTPRequestHandler):
             if (data.choices && data.choices.length === 0 && data.status !== 'complete') node.noSource = true;
         }
 
-        async function loadDOT() {
+        function renderDOT(dotStr) {
+            const panel = document.getElementById('graph-panel');
+            if (!dotStr) {
+                panel.innerHTML = '<div style="color: #666;">No graph data</div>';
+                return;
+            }
             try {
-                const response = await fetch('/new/intrinsic_dot');
-                const data = await response.json();
-                if (data.status === 'ok' && data.dot) {
-                    if (!vizInstance) vizInstance = await Viz.instance();
-                    const svg = vizInstance.renderSVGElement(data.dot);
-                    document.getElementById('graph-panel').innerHTML = '';
-                    document.getElementById('graph-panel').appendChild(svg);
-                } else {
-                    document.getElementById('graph-panel').innerHTML = '<div style="color: #666;">No graph data</div>';
+                if (!vizInstance) {
+                    panel.innerHTML = '<div style="color: #666;">Viz not ready</div>';
+                    return;
                 }
+                const svg = vizInstance.renderSVGElement(dotStr);
+                panel.innerHTML = '';
+                panel.appendChild(svg);
             } catch (e) {
-                document.getElementById('graph-panel').innerHTML = 'Error loading graph: ' + e;
+                panel.innerHTML = 'Error rendering graph: ' + e;
             }
         }
 

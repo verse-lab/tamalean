@@ -386,6 +386,47 @@ lemma FactPattern.eval_eq_of_metaLt {fp : FactPattern} {bound : TermMetaId}
                  TermVar.eval_eq_of_metaLt h4 tv₁ tv₂ heq,
                  TermVar.eval_eq_of_metaLt h5 tv₁ tv₂ heq⟩))
 
+/-- An action fact pattern mirrors ActionFact but uses TermVar instead of Term,
+    allowing term meta variables in action fact arguments. -/
+inductive ActionFactPattern where
+  | Fresh : TermVar → ActionFactPattern
+  | Register : TermVar → TermVar → TermVar → ActionFactPattern
+  | Reveal : TermVar → ActionFactPattern
+  | K : TermVar → ActionFactPattern
+  | KU : TermVar → ActionFactPattern
+  | Running : TermVar → TermVar → TermVar → ActionFactPattern
+  | Commit : TermVar → TermVar → TermVar → ActionFactPattern
+  | Secret : TermVar → TermVar → TermVar → ActionFactPattern
+  | Honest : TermVar → ActionFactPattern
+  | Finish : ActionFactPattern
+  deriving Repr
+
+def ActionFactPattern.eval (afp : ActionFactPattern) (tv : TermValuation) : ActionFact :=
+  match afp with
+  | .Fresh t => .Fresh (t.eval tv)
+  | .Register a b c => .Register (a.eval tv) (b.eval tv) (c.eval tv)
+  | .Reveal t => .Reveal (t.eval tv)
+  | .K t => .K (t.eval tv)
+  | .KU t => .KU (t.eval tv)
+  | .Running a b c => .Running (a.eval tv) (b.eval tv) (c.eval tv)
+  | .Commit a b c => .Commit (a.eval tv) (b.eval tv) (c.eval tv)
+  | .Secret a b c => .Secret (a.eval tv) (b.eval tv) (c.eval tv)
+  | .Honest t => .Honest (t.eval tv)
+  | .Finish => .Finish
+
+def ActionFactPattern.describe (afp : ActionFactPattern) : String :=
+  match afp with
+  | .Fresh t => s!"Fresh({t.describe})"
+  | .Register a b c => s!"Register({a.describe}, {b.describe}, {c.describe})"
+  | .Reveal t => s!"Reveal({t.describe})"
+  | .K t => s!"K({t.describe})"
+  | .KU t => s!"KU({t.describe})"
+  | .Running a b c => s!"Running({a.describe}, {b.describe}, {c.describe})"
+  | .Commit a b c => s!"Commit({a.describe}, {b.describe}, {c.describe})"
+  | .Secret a b c => s!"Secret({a.describe}, {b.describe}, {c.describe})"
+  | .Honest t => s!"Honest({t.describe})"
+  | .Finish => "Finish"
+
 end Intrinsic
 open Intrinsic
 
@@ -486,6 +527,8 @@ structure FactSource {Proto : Protocol} where
   newConstraints : (dt : DetailedTrace Proto) → TermValuation → Prop
   /-- Premises of the producing rule — become factGoal subgoals at the rule's step index -/
   premises : List FactPattern
+  /-- Action facts emitted by this rule application -/
+  actionFacts : List ActionFactPattern
 
 /-- Complete enumeration of rules producing a fact matching pattern fp.
     The protocol must provide this for each fact type.
@@ -709,7 +752,8 @@ theorem overallproperty_to_goal :
 def frSourceEnumeration (t : TermVar) : @FactSourceEnumeration MinimalProtocol (.Fr t) where
   sources := [{ name := "fr"
                 newConstraints := fun dt tv => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (t.eval tv)) k
-                premises := [] }]
+                premises := []
+                actionFacts := [.Fresh t] }]
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -755,7 +799,8 @@ def setupISourceEnumeration (a b c d : TermVar) :
     @FactSourceEnumeration MinimalProtocol (.Setup_I a b c d) where
   sources := [{ name := "initA"
                 newConstraints := fun _ _ => True
-                premises := [.Fr b, .Psk a c d] }]
+                premises := [.Fr b, .Psk a c d]
+                actionFacts := [] }]
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -793,7 +838,8 @@ def pskSourceEnumeration (a b c : TermVar) :
     @FactSourceEnumeration MinimalProtocol (.Psk a b c) where
   sources := [{ name := "registerPsk"
                 newConstraints := fun _ _ => True
-                premises := [.Fr c] }]
+                premises := [.Fr c]
+                actionFacts := [.Register a b c] }]
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact

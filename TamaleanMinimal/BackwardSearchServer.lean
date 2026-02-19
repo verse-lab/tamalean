@@ -316,6 +316,100 @@ def intrinsicStateToJson (ist : IntrinsicReplState) : String :=
   let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
   s!"\{\"status\": \"ok\", \"goals\": {goalsJson}, \"numSteps\": {numSteps}, \"indexConstraints\": {constraintsStr}}"
 
+/-- Get the premises, actions, and conclusion description for a step entry by looking up the FSE. -/
+private def getStepRuleInfo (entry : IntrinsicStepEntry)
+    : List String × List String × String :=
+  let conclusion := match entry.previousState.goals[entry.goalIdx]? with
+    | some g => @BackwardSearchGoal.describe MinimalProtocol g
+    | none => "unknown"
+  match entry.previousState.goals[entry.goalIdx]? with
+  | some (BackwardSearchGoal.factGoal f _) =>
+    match minimalPSKFseLookup f with
+    | some fse =>
+      match fse.sources[entry.sourceIdx]? with
+      | some src =>
+        let premises := src.premises.map Intrinsic.FactPattern.describe
+        let actions := src.actionFacts.map Intrinsic.ActionFactPattern.describe
+        (premises, actions, conclusion)
+      | none => ([], [], conclusion)
+    | none => ([], [], conclusion)
+  | _ => ([], [], conclusion)
+
+/-- Get the number of premises for a step (used for provenance tracking). -/
+private def getStepPremiseCount (entry : IntrinsicStepEntry) : Nat :=
+  match entry.previousState.goals[entry.goalIdx]? with
+  | some (BackwardSearchGoal.factGoal f _) =>
+    match minimalPSKFseLookup f with
+    | some fse =>
+      match fse.sources[entry.sourceIdx]? with
+      | some src => src.premises.length
+      | none => 0
+    | none => 0
+  | _ => 0
+
+/-- Generate DOT visualization for intrinsic backward search state.
+    Shows Tamarin-style rule boxes with premises/actions/conclusions and
+    edges connecting conclusions to the premises they feed. -/
+def intrinsicToDot (ist : IntrinsicReplState) (propertyDesc : String) : String :=
+  let header := String.join [
+    "digraph IntrinsicSearch {\n",
+    "  rankdir=TB;\n",
+    "  nodesep=0.5;\n",
+    "  ranksep=0.7;\n",
+    "  node [fontname=\"Helvetica\", fontsize=10];\n",
+    "  edge [fontname=\"Helvetica\", fontsize=9];\n\n"
+  ]
+  -- Property node at top
+  let propertyNode :=
+    s!"  property [label=\"{escapeJson propertyDesc}\", shape=box, style=\"filled,rounded\", fillcolor=\"#E8E8FF\"];\n\n"
+  -- Steps in chronological order
+  let steps := ist.stepHistory.reverse
+  -- Track provenance: for each goal in the current goals list, who created it?
+  -- Entry = (createdByStepIdx, premiseIdx) or none for initial goals.
+  let initialGoalCount := match steps.head? with
+    | some entry => entry.previousState.goals.length
+    | none => ist.currentState.goals.length
+  let initProvenance : List (Option (Nat × Nat)) :=
+    List.replicate initialGoalCount none
+  -- Process steps: build rule nodes, compute provenance, collect edges
+  let (ruleNodesStr, edgesStr, _, _) := steps.foldl (init := ("", "", initProvenance, 0))
+    fun (nodesAcc, edgesAcc, provenance, stepIdx) entry =>
+      let (premises, actions, conclusion) := getStepRuleInfo entry
+      let premCount := getStepPremiseCount entry
+      -- Build HTML table for this rule (Tamarin-style)
+      let premisesCells := if premises.isEmpty then "<TD>&nbsp;</TD>"
+        else premises.mapIdx (fun i p =>
+          s!"<TD PORT=\"p{i}\">{escapeHTML p}</TD>") |> "".intercalate
+      let maxCols := max (if premises.isEmpty then 1 else premises.length) 1
+      let actionsLine := if actions.isEmpty then ""
+        else "<BR/>--[ " ++ ", ".intercalate (actions.map escapeHTML) ++ " ]--&gt;"
+      let ruleCell := s!"<TD COLSPAN=\"{maxCols}\">#{stepIdx}: {escapeHTML entry.sourceName}{actionsLine}</TD>"
+      let conclusionCells := s!"<TD PORT=\"c0\" COLSPAN=\"{maxCols}\">{escapeHTML conclusion}</TD>"
+      let table := String.join [
+        "<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" BGCOLOR=\"#90EE90\">",
+        "<TR>", premisesCells, "</TR>",
+        "<TR>", ruleCell, "</TR>",
+        "<TR>", conclusionCells, "</TR>",
+        "</TABLE>"
+      ]
+      let nodeStr := s!"  rule_{stepIdx} [shape=none, label=<{table}>];\n"
+      -- Compute edge: if the resolved goal was created by a previous step, draw conclusion→premise edge
+      let goalProv := provenance[entry.goalIdx]?  |>.join
+      let edgeStr := match goalProv with
+        | some (parentStep, premIdx) =>
+          s!"  rule_{stepIdx}:c0 -> rule_{parentStep}:p{premIdx};\n"
+        | none =>
+          -- Initial goal: connect from property node
+          s!"  property -> rule_{stepIdx}:c0 [style=dashed, color=\"#999999\"];\n"
+      -- Update provenance: new premises at front, then surviving goals with resolved removed
+      let newPremProv : List (Option (Nat × Nat)) :=
+        (List.range premCount).map (fun i => some (stepIdx, i))
+      let surviving := provenance.eraseIdx entry.goalIdx
+      let newProvenance := newPremProv ++ surviving
+      (nodesAcc ++ nodeStr, edgesAcc ++ edgeStr, newProvenance, stepIdx + 1)
+  let footer := "}\n"
+  header ++ propertyNode ++ ruleNodesStr ++ edgesStr ++ footer
+
 /-- Generate the enhanced JSON response for intrinsic path navigation.
     Includes allGoals, choices, path, selectedGoalIdx, goal, indexConstraints — matching the symbolic explorer format. -/
 def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
@@ -350,11 +444,15 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   let constraintsJson := ist.currentState.indexConstraints.map fun ic =>
     s!"\"{escapeJson (IndexConstraint.describe ic)}\""
   let constraintsStr := "[" ++ ", ".intercalate constraintsJson ++ "]"
+  -- Property description
+  let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
+  -- DOT visualization
+  let dot := intrinsicToDot ist propertyDesc
   -- Build response
   if ist.currentState.goals.isEmpty then
-    s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"indexConstraints\": {constraintsStr}, \"message\": \"All goals resolved\"}"
+    s!"\{\"status\": \"complete\", \"path\": \"{escapeJson path}\", \"allGoals\": [], \"choices\": [], \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\", \"message\": \"All goals resolved\"}"
   else
-    s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}, \"indexConstraints\": {constraintsStr}}"
+    s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}, \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\"}"
 
 /-- Generate replayable Lean code from intrinsic step history -/
 def intrinsicToLean (ist : IntrinsicReplState) : String :=
@@ -421,62 +519,6 @@ def replayIntrinsicPath (initState : @BackwardSearchState MinimalProtocol)
           | none => none
         | none => none
     go segNats { currentState := initState }
-
-/-- Generate DOT visualization for intrinsic backward search state -/
-def intrinsicToDot (ist : IntrinsicReplState) : String :=
-  let header := String.join [
-    "digraph IntrinsicSearch {\n",
-    "  rankdir=TB;\n",
-    "  nodesep=0.5;\n",
-    "  ranksep=0.7;\n",
-    "  node [fontname=\"Helvetica\", fontsize=10];\n",
-    "  edge [fontname=\"Helvetica\", fontsize=9];\n\n"
-  ]
-  -- Show completed steps from history (reversed to get chronological order)
-  let steps := ist.stepHistory.reverse
-  let stepNodes := steps.mapIdx fun i entry =>
-    let goalDesc := match entry.previousState.goals[entry.goalIdx]? with
-      | some g => escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
-      | none => "unknown"
-    s!"  step_{i} [label=\"#{i}: {goalDesc}\\nvia {entry.sourceName}\", shape=box, style=filled, fillcolor=\"#90EE90\"];\n"
-  let stepNodesStr := "".intercalate stepNodes
-  -- Edges between consecutive steps
-  let stepEdges := if steps.length > 1 then
-    (List.range (steps.length - 1)).map fun i =>
-      s!"  step_{i} -> step_{i + 1};\n"
-  else []
-  let stepEdgesStr := "".intercalate stepEdges
-  -- Current goals
-  let goalNodes := ist.currentState.goals.mapIdx fun i g =>
-    let desc := escapeJson (@BackwardSearchGoal.describe MinimalProtocol g)
-    let hasFSE := match g with
-      | BackwardSearchGoal.factGoal f _ => (minimalPSKFseLookup f).isSome
-      | BackwardSearchGoal.custom _ _ => false
-    let color := if hasFSE then "#ADD8E6" else "#FFE4B5"
-    let selected := if i == ist.selectedGoalIdx then ", penwidth=3" else ""
-    s!"  goal_{i} [label=\"Goal {i}: {desc}\", shape=ellipse, style=filled, fillcolor=\"{color}\"{selected}];\n"
-  let goalNodesStr := "".intercalate goalNodes
-  -- Edge from last step to current goals
-  let lastStepEdges := if steps.isEmpty then
-    ist.currentState.goals.mapIdx fun i _ =>
-      s!"  start -> goal_{i} [style=dashed];\n"
-  else
-    ist.currentState.goals.mapIdx fun i _ =>
-      s!"  step_{steps.length - 1} -> goal_{i} [style=dashed];\n"
-  let lastStepEdgesStr := "".intercalate lastStepEdges
-  -- Start node if no steps
-  let startNode := if steps.isEmpty then
-    "  start [label=\"Initial State\", shape=ellipse, style=filled, fillcolor=\"#FFFFFF\"];\n"
-  else ""
-  -- Index constraints section
-  let constraintsSection := if ist.currentState.indexConstraints.isEmpty then ""
-    else
-      let constraintLines := ist.currentState.indexConstraints.map fun ic =>
-        escapeJson (IndexConstraint.describe ic)
-      let constraintLabel := "Index Constraints:\\n" ++ "\\n".intercalate constraintLines
-      s!"  constraints [label=\"{constraintLabel}\", shape=note, style=filled, fillcolor=\"#FFFACD\"];\n"
-  let footer := "}\n"
-  header ++ startNode ++ stepNodesStr ++ stepEdgesStr ++ goalNodesStr ++ lastStepEdgesStr ++ constraintsSection ++ footer
 
 structure ReplState where
   explore : ExploreState
@@ -1320,7 +1362,8 @@ where
       match state.intrinsicState with
       | none => (state, "{\"status\": \"error\", \"message\": \"Intrinsic state not initialized.\"}")
       | some ist =>
-        let dot := intrinsicToDot ist
+        let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
+        let dot := intrinsicToDot ist propertyDesc
         (state, "{\"status\": \"ok\", \"dot\": \"" ++ escapeJson dot ++ "\"}")
 
     | _ =>
