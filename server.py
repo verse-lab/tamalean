@@ -310,11 +310,12 @@ class GraphHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/":
             # Interactive exploration: dynamic tree on left (grows as you explore), graph on right
             self.send_response(200)
-            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             html = """<!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
     <title>Tamalean Proof Explorer</title>
     <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
     <style>
@@ -748,11 +749,12 @@ class GraphHandler(BaseHTTPRequestHandler):
     def _serve_new_explorer(self):
         """Serve the intrinsic backward search explorer UI powered by performStep."""
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
         html = """<!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
     <title>Tamalean Proof Explorer (Intrinsic)</title>
     <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
     <style>

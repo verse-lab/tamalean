@@ -513,25 +513,33 @@ def intrinsicPathToJson (ist : IntrinsicReplState) (path : String) : String :=
   else
     s!"\{\"status\": \"ok\", \"path\": \"{escapeJson path}\", \"goal\": \"{goalDesc}\", \"selectedGoalIdx\": {selectedIdx}, \"allGoals\": {allGoalsStr}, \"choices\": {choicesJson}, \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\"}"
 
-/-- Generate replayable Lean code from intrinsic step history -/
+/-- Generate replayable Lean code from intrinsic step history.
+    Produces a ProofReplay tree definition and a validateReplay call. -/
 def intrinsicToLean (ist : IntrinsicReplState) : String :=
   let steps := ist.stepHistory.reverse
-  let header := "-- Intrinsic Proof Replay\n-- Generated from interactive backward search\n\n"
-  let body := steps.foldl (init := ("", 0)) fun (acc, i) entry =>
+  -- Determine the leaf node
+  let leaf := if ist.currentState.hasActionContradiction then
+    ".contradiction"
+  else if ist.currentState.goals.isEmpty then
+    ".contradiction -- all goals resolved"
+  else
+    "sorry /- goals remaining -/"
+  -- Build the ProofReplay tree from inside out using foldr
+  -- Linear chain: .step goalIdx <| .step goalIdx <| ... <| .contradiction
+  let indexed := List.zip steps (List.range steps.length)
+  let tree := indexed.foldr (init := leaf) fun (entry, _) inner =>
     let goalDesc := match entry.previousState.goals[entry.goalIdx]? with
       | some g => @BackwardSearchGoal.describe MinimalProtocol g
       | none => "unknown"
-    let stepCode := s!"-- Step {i}: resolve goal {entry.goalIdx} ({goalDesc})\n" ++
-      s!"-- Source: {entry.sourceName} (source {entry.sourceIdx})\n" ++
-      s!"-- let step{i} := factResolutionStep state{i} {entry.goalIdx}\n" ++
-      s!"--   ... (by simp [state{i}])\n" ++
-      s!"--   (frSourceEnumeration ...)\n\n"
-    (acc ++ stepCode, i + 1)
-  let footer := if ist.currentState.goals.isEmpty then
-    "-- All goals resolved!\n"
-  else
-    s!"-- {ist.currentState.goals.length} goals remaining (sorry)\n"
-  header ++ body.1 ++ footer
+    s!".step {entry.goalIdx} <| -- {goalDesc} → {entry.sourceName}\n  {inner}"
+  let header := "-- Proof Replay for running_implies_fresh\n" ++
+    "-- Generated from interactive backward search\n\n"
+  let defn := s!"def myReplay : ProofReplay :=\n  {tree}\n\n"
+  let thm := "-- Universal validity: works for all I, R, n, i\n" ++
+    "theorem replay_valid (I R n : Term) (i : Nat) :\n" ++
+    "    validateReplay (state2 I R n i) minimalPSKFseLookup myReplay = true := by\n" ++
+    "  rfl\n"
+  header ++ defn ++ thm
 
 /-- Replay an intrinsic path from the initial state.
     Path encoding: alternating goalIdx/successorIdx segments.
