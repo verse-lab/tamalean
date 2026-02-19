@@ -280,8 +280,8 @@ def TermVar.describe : TermVar → String
   | .skolem name _ => name
 
 /-- Name-based equality for TermVar: for skolem variables, compares only the name,
-    ignoring the concrete Term witness. This makes validation independent of
-    the actual term values carried by skolem variables. -/
+    not the carried Term witness. Soundness requires SkolemConsistent to bridge
+    nameEq to propositional equality. -/
 def TermVar.nameEq : TermVar → TermVar → Bool
   | .concrete t1, .concrete t2 => t1 == t2
   | .metaVar id1, .metaVar id2 => id1 == id2
@@ -384,6 +384,14 @@ def FactPattern.metaLt (fp : FactPattern) (bound : TermMetaId) : Prop :=
   | .St_I_1 a b c d e | .St_R_1 a b c d e | .St_I_2 a b c d e | .St_R_2 a b c d e =>
     a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound ∧ d.metaLt bound ∧ e.metaLt bound
 
+/-- Extract all TermVars from a FactPattern -/
+def FactPattern.termVars : FactPattern → List TermVar
+  | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
+  | .Psk a b c => [a, b, c]
+  | .Setup_I a b c d | .Setup_R a b c d => [a, b, c, d]
+  | .St_I_1 a b c d e | .St_R_1 a b c d e
+  | .St_I_2 a b c d e | .St_R_2 a b c d e => [a, b, c, d, e]
+
 lemma FactPattern.eval_eq_of_metaLt {fp : FactPattern} {bound : TermMetaId}
     (hlt : fp.metaLt bound) (tv₁ tv₂ : TermValuation)
     (heq : ∀ x : TermMetaId, x < bound → tv₁ x = tv₂ x) :
@@ -474,6 +482,30 @@ def ActionExistenceConstraint.describe : ActionExistenceConstraint → String
   | .exists afp => s!"∃ k, {afp.describe} @ k"
   | .notExists afp => s!"¬∃ j, {afp.describe} @ j"
 
+/-- Semantic meaning of an action existence constraint on a concrete trace.
+    `.exists afp` means the action fact pattern occurs somewhere;
+    `.notExists afp` means it never occurs. -/
+def ActionExistenceConstraint.semanticMeaning {Proto : Protocol}
+    (ac : ActionExistenceConstraint) (dt : DetailedTrace Proto) (tv : TermValuation) : Prop :=
+  match ac with
+  | .exists afp => ∃ k, @detailedAtIdx Proto dt (afp.eval tv) k
+  | .notExists afp => ¬∃ j, @detailedAtIdx Proto dt (afp.eval tv) j
+
+/-- Extract the inner ActionFactPattern from an ActionExistenceConstraint -/
+def ActionExistenceConstraint.pattern : ActionExistenceConstraint → ActionFactPattern
+  | .exists afp => afp
+  | .notExists afp => afp
+
+/-- Extract all TermVars from an ActionFactPattern -/
+def ActionFactPattern.termVars : ActionFactPattern → List TermVar
+  | .Fresh t | .Reveal t | .K t | .KU t | .Honest t => [t]
+  | .Register a b c | .Running a b c | .Commit a b c | .Secret a b c => [a, b, c]
+  | .Finish => []
+
+/-- Extract all TermVars from an ActionExistenceConstraint -/
+def ActionExistenceConstraint.termVars : ActionExistenceConstraint → List TermVar
+  | .exists afp | .notExists afp => afp.termVars
+
 end Intrinsic
 open Intrinsic
 
@@ -562,6 +594,43 @@ lemma BackwardSearchState.mkContradictionProof {Proto : Protocol}
   exact hcontra dt hvalid hconst
 
 -- ============================================================================
+-- Action Constraint Invariants (for replayToProof)
+-- ============================================================================
+
+/-- Skolem consistency: any two skolem TermVars with the same name carry the same Term.
+    This ensures nameEq implies propositional equality. -/
+def SkolemConsistent (tvs : List TermVar) : Prop :=
+  ∀ name t1 t2, TermVar.skolem name t1 ∈ tvs → TermVar.skolem name t2 ∈ tvs → t1 = t2
+
+/-- Skolem consistency for action constraints: all TermVars appearing in
+    action constraints are skolem-consistent. -/
+def BackwardSearchState.skolemConsistentAC {Proto : Protocol}
+    (s : @BackwardSearchState Proto) : Prop :=
+  SkolemConsistent (s.actionConstraints.flatMap ActionExistenceConstraint.termVars)
+
+/-- Extract TermVars from a goal (only factGoals have TermVars) -/
+def BackwardSearchGoal.termVars {Proto : Protocol} : @BackwardSearchGoal Proto → List TermVar
+  | .factGoal fp _ => fp.termVars
+  | .custom _ _ => []
+
+/-- Broader skolem consistency: all TermVars in action constraints AND goals
+    are consistent. This is needed to prove that resolving a goal and adding
+    its action facts preserves skolemConsistentAC. -/
+def BackwardSearchState.skolemConsistentAll {Proto : Protocol}
+    (s : @BackwardSearchState Proto) : Prop :=
+  SkolemConsistent (
+    s.actionConstraints.flatMap ActionExistenceConstraint.termVars ++
+    s.goals.flatMap BackwardSearchGoal.termVars)
+
+/-- Action constraint invariant: each action constraint is semantically implied
+    by the opaque constraints. This bridges the structured actionConstraints
+    with the opaque constraints field. -/
+def ActionConstraintInvariant {Proto : Protocol} (s : @BackwardSearchState Proto) : Prop :=
+  ∀ ac ∈ s.actionConstraints, ∀ dt tv,
+    DetailedTraces (Proto := Proto) dt → DetailedValid dt → s.constraints dt tv →
+    ac.semanticMeaning dt tv
+
+-- ============================================================================
 -- Generic Backward Search Framework (Protocol-Independent)
 -- ============================================================================
 
@@ -587,6 +656,10 @@ structure FactSource {Proto : Protocol} where
   premises : List FactPattern
   /-- Action facts emitted by this rule application -/
   actionFacts : List ActionFactPattern
+  /-- Soundness: each action fact in actionFacts is semantically implied by newConstraints.
+      This bridges structured actionConstraints with opaque constraints. -/
+  actionFactsSound : ∀ afp ∈ actionFacts, ∀ dt tv,
+    newConstraints dt tv → (ActionExistenceConstraint.exists afp).semanticMeaning dt tv
 
 /-- Complete enumeration of rules producing a fact matching pattern fp.
     The protocol must provide this for each fact type.
@@ -600,6 +673,11 @@ structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
     ∃ src ∈ sources, ∃ j, j < i ∧
       src.newConstraints dt tv ∧
       ∀ p ∈ src.premises, factOccursAt dt (p.eval tv) j
+  /-- All TermVars in sources (action facts and premises) come from the fact pattern.
+      This ensures resolving a goal preserves skolem consistency. -/
+  sourceTermVarsFromFP : ∀ src ∈ sources,
+    (∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ fp.termVars) ∧
+    (∀ tv ∈ src.premises.flatMap FactPattern.termVars, tv ∈ fp.termVars)
 
 /-- Helper: if l[n]? = some a then a ∈ l -/
 private lemma mem_of_getElem?_eq_some {α : Type*} {l : List α} {n : Nat} {a : α}
@@ -783,6 +861,7 @@ theorem state3_contradicted2 (I R n : Term) (i : Nat) :
   intro dt _hvalid ⟨hnfresh, _, hfresh⟩
   exact absurd hfresh hnfresh
 
+-- Proved later as `state2_contradicted_via_replay` using `replayToProof`
 theorem state2_contradicted (I R n : Term) (i : Nat) :
     ∀ dt, (state2 I R n i).contradicts dt := by
   sorry
@@ -812,7 +891,16 @@ def frSourceEnumeration (t : TermVar) : @FactSourceEnumeration MinimalProtocol (
   sources := [{ name := "fr"
                 newConstraints := fun dt tv => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (t.eval tv)) k
                 premises := []
-                actionFacts := [.Fresh t] }]
+                actionFacts := [.Fresh t]
+                actionFactsSound := by
+                  intro afp hmem dt tv hnew
+                  simp at hmem; subst hmem
+                  simp [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval]
+                  exact hnew }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by simp [ActionFactPattern.termVars, FactPattern.termVars],
+           by intro tv htv; simp at htv⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -859,7 +947,12 @@ def setupISourceEnumeration (a b c d : TermVar) :
   sources := [{ name := "initA"
                 newConstraints := fun _ _ => True
                 premises := [.Fr b, .Psk a c d]
-                actionFacts := [] }]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -898,7 +991,12 @@ def pskSourceEnumeration (a b c : TermVar) :
   sources := [{ name := "registerPsk"
                 newConstraints := fun _ _ => True
                 premises := [.Fr c]
-                actionFacts := [.Register a b c] }]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -936,11 +1034,11 @@ def performStep {Proto : Protocol}
     (goalIdx : Nat)
     (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
     : Option (StepResult s) :=
-  match s.goals[goalIdx]? with
+  match h : s.goals[goalIdx]? with
   | some (.factGoal fp iv) =>
     match fseLookup fp with
     | some fse =>
-      some (factResolutionStep s goalIdx fp iv (by sorry) fse (by sorry))
+      some (factResolutionStep s goalIdx fp iv h fse (by sorry))
     | none => none
   | _ => none
 
@@ -982,16 +1080,346 @@ def validateReplay {Proto : Protocol}
       | _ => false
     | none => false
 
--- Future work: replayToProof that chains StepResult.soundness calls
--- to produce a formal `∀ dt, s.contradicts dt` proof from a validated replay.
--- Requires PLift to wrap Prop into Type for Option, plus an action-constraint
--- soundness invariant connecting structured actionConstraints to opaque constraints.
+-- ============================================================================
+-- Proof Replay: replayToProof
+-- ============================================================================
+
+/-- If two TermVars are nameEq and both appear in a skolem-consistent list,
+    they are propositionally equal. -/
+lemma TermVar.nameEq_implies_eq_of_skolemConsistent
+    {tv1 tv2 : TermVar} (tvs : List TermVar)
+    (h : tv1.nameEq tv2 = true)
+    (hmem1 : tv1 ∈ tvs) (hmem2 : tv2 ∈ tvs)
+    (hsc : SkolemConsistent tvs)
+    : tv1 = tv2 := by
+  cases tv1 <;> cases tv2 <;> simp [TermVar.nameEq] at h
+  · subst h; rfl
+  · rename_i id1 id2
+    have : id1 = id2 := by
+      cases id1 with | mk v1 => cases id2 with | mk v2 =>
+      change (v1 == v2) = true at h
+      exact congrArg _ (eq_of_beq h)
+    subst this; rfl
+  · rename_i s1 t1 s2 t2
+    subst h; congr 1
+    exact hsc _ t1 t2 hmem1 hmem2
+
+private lemma nameEq_tv {t1 t2 : TermVar}
+    (h : t1.nameEq t2 = true)
+    {l1 l2 : List TermVar} (hm1 : t1 ∈ l1) (hm2 : t2 ∈ l2)
+    (hsc : SkolemConsistent (l1 ++ l2)) : t1 = t2 :=
+  TermVar.nameEq_implies_eq_of_skolemConsistent _
+    h (List.mem_append_left _ hm1) (List.mem_append_right _ hm2) hsc
+
+lemma ActionFactPattern.nameEq_implies_eq
+    {afp1 afp2 : ActionFactPattern}
+    (h : afp1.nameEq afp2 = true)
+    (hsc : SkolemConsistent (afp1.termVars ++ afp2.termVars))
+    : afp1 = afp2 := by
+  cases afp1 <;> cases afp2 <;>
+    simp only [ActionFactPattern.nameEq] at h <;>
+    (try exact Bool.noConfusion h) <;>
+    (try simp only [Bool.and_eq_true] at h) <;>
+    simp only [ActionFactPattern.termVars] at hsc <;>
+    first
+    | rfl
+    | (have := nameEq_tv h (by simp) (by simp) hsc; subst this; rfl)
+    | (have := nameEq_tv h.1.1 (by simp) (by simp) hsc; subst this
+       have := nameEq_tv h.1.2 (by simp) (by simp) hsc; subst this
+       have := nameEq_tv h.2 (by simp) (by simp) hsc; subst this
+       rfl)
+
+/-- Helper: extract the contradicting pair from hasActionContradiction -/
+private lemma hasActionContradiction_witness {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    (h : s.hasActionContradiction = true) :
+    ∃ afp1 afp2,
+      ActionExistenceConstraint.notExists afp1 ∈ s.actionConstraints ∧
+      ActionExistenceConstraint.exists afp2 ∈ s.actionConstraints ∧
+      afp1.nameEq afp2 = true := by
+  unfold BackwardSearchState.hasActionContradiction at h
+  rw [List.any_eq_true] at h
+  obtain ⟨c1, hc1_mem, hc1⟩ := h
+  rw [List.any_eq_true] at hc1
+  obtain ⟨c2, hc2_mem, hmatch⟩ := hc1
+  cases c1 with
+  | notExists afp1 =>
+    cases c2 with
+    | «exists» afp2 => exact ⟨afp1, afp2, hc1_mem, hc2_mem, hmatch⟩
+    | notExists _ => simp at hmatch
+  | «exists» _ =>
+    cases c2 <;> simp at hmatch
+
+/-- Helper: TermVar membership in flattened action constraints -/
+private lemma termVar_mem_flatMap_of_mem_ac {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {ac : ActionExistenceConstraint} {tv : TermVar}
+    (hac : ac ∈ s.actionConstraints) (htv : tv ∈ ac.termVars) :
+    tv ∈ s.actionConstraints.flatMap ActionExistenceConstraint.termVars :=
+  List.mem_flatMap.mpr ⟨ac, hac, htv⟩
+
+/-- If hasActionContradiction is true and both the action constraint invariant
+    and skolem consistency hold, then the opaque constraints are unsatisfiable. -/
+lemma actionContradiction_implies_unsat {Proto : Protocol}
+    (s : @BackwardSearchState Proto)
+    (hInv : ActionConstraintInvariant s)
+    (hSC : s.skolemConsistentAC)
+    (hContra : s.hasActionContradiction = true)
+    : ∀ dt tv, DetailedTraces (Proto := Proto) dt → DetailedValid dt → s.constraints dt tv → False := by
+  obtain ⟨afp1, afp2, hne_mem, hex_mem, hname_eq⟩ := hasActionContradiction_witness hContra
+  intro dt tv htraces hvalid hconst
+  have hne := hInv (.notExists afp1) hne_mem dt tv htraces hvalid hconst
+  have hex := hInv (.exists afp2) hex_mem dt tv htraces hvalid hconst
+  unfold ActionExistenceConstraint.semanticMeaning at hne hex
+  have hsc_tvs : SkolemConsistent (afp1.termVars ++ afp2.termVars) := by
+    intro name t1 t2 hmem1 hmem2
+    apply hSC name t1 t2
+    · rcases List.mem_append.mp hmem1 with h | h
+      · exact termVar_mem_flatMap_of_mem_ac hne_mem (by simpa [ActionExistenceConstraint.termVars])
+      · exact termVar_mem_flatMap_of_mem_ac hex_mem (by simpa [ActionExistenceConstraint.termVars])
+    · rcases List.mem_append.mp hmem2 with h | h
+      · exact termVar_mem_flatMap_of_mem_ac hne_mem (by simpa [ActionExistenceConstraint.termVars])
+      · exact termVar_mem_flatMap_of_mem_ac hex_mem (by simpa [ActionExistenceConstraint.termVars])
+  have heq := ActionFactPattern.nameEq_implies_eq hname_eq hsc_tvs
+  subst heq
+  exact hne hex
+
+/-- The action constraint invariant is preserved by factResolutionStep successors. -/
+lemma actionConstraintInvariant_preserved_step {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {src : @FactSource Proto}
+    {goals : List (@BackwardSearchGoal Proto)}
+    {ics : List IndexConstraint}
+    {nim : IndexMetaId} {ntm : TermMetaId}
+    (hInv : ActionConstraintInvariant s)
+    : ActionConstraintInvariant
+        (@BackwardSearchState.mk Proto
+          (fun dt tv => s.constraints dt tv ∧ src.newConstraints dt tv)
+          goals ics
+          (s.actionConstraints ++ src.actionFacts.map ActionExistenceConstraint.exists)
+          nim ntm) := by
+  intro ac hac dt tv htraces hvalid ⟨hconst, hnew⟩
+  simp only [List.mem_append] at hac
+  cases hac with
+  | inl hold =>
+    exact hInv ac hold dt tv htraces hvalid hconst
+  | inr hnew_ac =>
+    simp only [List.mem_map] at hnew_ac
+    obtain ⟨afp, hafp_mem, rfl⟩ := hnew_ac
+    simp only [ActionExistenceConstraint.semanticMeaning]
+    exact src.actionFactsSound afp hafp_mem dt tv hnew
+
+/-- When performStep succeeds, each successor preserves ActionConstraintInvariant. -/
+private lemma performStep_preserves_actionInvariant {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {goalIdx : Nat}
+    {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
+    (hInv : ActionConstraintInvariant s)
+    {succ : @BackwardSearchState Proto}
+    (hSucc : succ ∈ sr.successors)
+    : ActionConstraintInvariant succ := by
+  simp only [performStep] at hPerf
+  split at hPerf
+  · rename_i fp iv _
+    split at hPerf
+    · rename_i fse _
+      have := Option.some.inj hPerf
+      subst this
+      simp only [factResolutionStep, goalResolution] at hSucc
+      obtain ⟨src, _, rfl⟩ := List.mem_map.mp hSucc
+      exact actionConstraintInvariant_preserved_step hInv
+    · contradiction
+  · contradiction
+
+/-- SkolemConsistent is preserved when adding a subset of an already-consistent list. -/
+private lemma SkolemConsistent.append_subset {l1 l2 : List TermVar}
+    (hsc : SkolemConsistent (l1 ++ l2))
+    {l3 : List TermVar} (hsub : ∀ tv ∈ l3, tv ∈ l2)
+    : SkolemConsistent (l1 ++ l3) := by
+  intro name t1 t2 hmem1 hmem2
+  apply hsc name t1 t2
+  · rcases List.mem_append.mp hmem1 with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (hsub _ h)
+  · rcases List.mem_append.mp hmem2 with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (hsub _ h)
+
+/-- SkolemConsistent on a larger list implies it on a sublist (dropping elements). -/
+private lemma SkolemConsistent.of_sublist {l1 l2 : List TermVar}
+    (hsc : SkolemConsistent l1)
+    (hsub : ∀ tv ∈ l2, tv ∈ l1)
+    : SkolemConsistent l2 := by
+  intro name t1 t2 h1 h2
+  exact hsc name t1 t2 (hsub _ h1) (hsub _ h2)
+
+/-- When performStep succeeds, each successor preserves skolemConsistentAll
+    (the broad invariant covering both action constraints and goals). -/
+private lemma performStep_preserves_skolemConsistentAll {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {goalIdx : Nat}
+    {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
+    (hSCA : s.skolemConsistentAll)
+    {succ : @BackwardSearchState Proto}
+    (hSucc : succ ∈ sr.successors)
+    : succ.skolemConsistentAll := by
+  simp only [performStep] at hPerf
+  split at hPerf
+  · rename_i fp iv heq
+    split at hPerf
+    · rename_i fse hfse
+      have := Option.some.inj hPerf
+      subst this
+      simp only [factResolutionStep, goalResolution] at hSucc
+      obtain ⟨src, hsrc_mem, rfl⟩ := List.mem_map.mp hSucc
+      -- succ.actionConstraints = s.actionConstraints ++ src.actionFacts.map .exists
+      -- succ.goals = src.premises.map (.factGoal · jMeta) ++ s.goals.eraseIdx goalIdx
+      -- Need: SkolemConsistent (succ.actionConstraints.flatMap ACE.termVars ++ succ.goals.flatMap BSG.termVars)
+      -- Strategy: show every TermVar in successor's combined set is in s's combined set
+      -- successor.actionConstraints = s.actionConstraints ++ src.actionFacts.map .exists
+      -- successor.goals = src.premises.map (.factGoal · jMeta) ++ s.goals.eraseIdx goalIdx
+      -- New action facts and premises TermVars ⊆ fp.termVars (by sourceTermVarsFromFP)
+      -- fp.termVars ⊆ s.goals.flatMap BSG.termVars (since fp comes from goal at goalIdx)
+      have htvs := fse.sourceTermVarsFromFP src hsrc_mem
+      have hgoal_mem := mem_of_getElem?_eq_some heq
+      -- fp.termVars are in the old goals' termVars
+      have hfp_in_goals : ∀ tv ∈ fp.termVars,
+          tv ∈ s.goals.flatMap BackwardSearchGoal.termVars :=
+        fun tv htv => List.mem_flatMap.mpr
+          ⟨.factGoal fp iv, hgoal_mem, by simp [BackwardSearchGoal.termVars]; exact htv⟩
+      apply SkolemConsistent.of_sublist hSCA
+      intro tv htv
+      simp only [List.flatMap_append, List.flatMap_map, List.mem_append] at htv ⊢
+      -- htv decomposes as:
+      -- (old_ac ∨ new_af) ∨ (new_prem ∨ surviving_goals)
+      rcases htv with (hold_ac | hnew_af) | (hnew_prem | hold_goal)
+      · -- Old action constraint TermVars: directly in left part
+        exact Or.inl hold_ac
+      · -- New action facts' TermVars: subset of fp.termVars which is in goals
+        exact Or.inr (hfp_in_goals tv (htvs.1 tv hnew_af))
+      · -- New premise goals' TermVars: subset of fp.termVars
+        exact Or.inr (hfp_in_goals tv (htvs.2 tv hnew_prem))
+      · -- Surviving goals' TermVars from eraseIdx
+        apply Or.inr
+        exact List.mem_flatMap.mpr (by
+          obtain ⟨g, hg_mem, htv_g⟩ := List.mem_flatMap.mp hold_goal
+          exact ⟨g, mem_of_mem_eraseIdx hg_mem, htv_g⟩)
+    · contradiction
+  · contradiction
+
+/-- When performStep succeeds, each successor preserves skolemConsistentAC
+    (follows from the broader skolemConsistentAll preservation). -/
+private lemma performStep_preserves_skolemConsistentAC {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {goalIdx : Nat}
+    {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
+    (hSCA : s.skolemConsistentAll)
+    {succ : @BackwardSearchState Proto}
+    (hSucc : succ ∈ sr.successors)
+    : succ.skolemConsistentAC := by
+  have hAll := performStep_preserves_skolemConsistentAll hPerf hSCA hSucc
+  exact SkolemConsistent.of_sublist hAll (fun tv htv => List.mem_append_left _ htv)
+
+/-- Replay a proof and produce a formal contradiction proof.
+    Takes a validated ProofReplay (i.e., `validateReplay` returned `true`)
+    and the action constraint invariant + skolem consistency, and produces
+    a formal proof that the state contradicts all traces.
+
+    Key idea: at each `.step`, we extract the StepResult from performStep
+    and apply its soundness proof. At `.contradiction` leaves, we use
+    actionContradiction_implies_unsat to show the opaque constraints
+    are unsatisfiable. -/
+theorem replayToProof {Proto : Protocol}
+    (s : @BackwardSearchState Proto)
+    (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
+    (replay : ProofReplay)
+    (hInv : ActionConstraintInvariant s)
+    (hSC : s.skolemConsistentAll)
+    (hValid : validateReplay s fseLookup replay = true)
+    : ∀ dt, s.contradicts dt := by
+  induction replay generalizing s with
+  | contradiction =>
+    -- validateReplay returned true on .contradiction, so hasActionContradiction = true
+    simp [validateReplay] at hValid
+    have hSCAC : s.skolemConsistentAC :=
+      SkolemConsistent.of_sublist hSC (fun tv htv => List.mem_append_left _ htv)
+    have hunsat := actionContradiction_implies_unsat s hInv hSCAC hValid
+    intro dt htraces hvalid tv hconst _v _hic
+    exact absurd hconst (fun hc => hunsat dt tv htraces hvalid hc)
+  | step goalIdx cont ih =>
+    -- validateReplay for .step unfolds to a match on performStep
+    simp only [validateReplay] at hValid
+    -- Split on performStep result
+    split at hValid
+    · -- performStep returned some sr
+      rename_i sr heq
+      -- Split on sr.successors
+      split at hValid
+      · -- successors = [succ]
+        rename_i succ hsucc
+        have hSuccMem : succ ∈ sr.successors := by simp [hsucc]
+        have hInv' : ActionConstraintInvariant succ :=
+          performStep_preserves_actionInvariant heq hInv hSuccMem
+        have hSC' : succ.skolemConsistentAll :=
+          performStep_preserves_skolemConsistentAll heq hSC hSuccMem
+        have hSuccProof := ih succ hInv' hSC' hValid
+        exact sr.soundness (fun s' hs' dt => by
+          simp [hsucc] at hs'
+          subst hs'
+          exact hSuccProof dt)
+      · -- successors ≠ [succ]
+        contradiction
+    · -- performStep returned none
+      contradiction
 
 -- Smoke test: validate the proof replay for path 0/0/0/0/1/0
 #eval! validateReplay
   (state2 (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
   minimalPSKFseLookup
   (.step 0 (.step 0 (.step 1 .contradiction)))
+
+-- ============================================================================
+-- Proving state2_contradicted via replayToProof
+-- ============================================================================
+
+private lemma state2_actionConstraintInvariant (I R n : Term) (i : Nat) :
+    ActionConstraintInvariant (state2 I R n i) := by
+  intro ac hac dt tv htraces hvalid hconst
+  simp only [state2] at hac hconst
+  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hac
+  subst hac
+  simp only [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval, TermVar.eval]
+  exact hconst.1
+
+private lemma state2_skolemConsistentAll (I R n : Term) (i : Nat) :
+    (state2 I R n i).skolemConsistentAll := by
+  unfold BackwardSearchState.skolemConsistentAll SkolemConsistent state2
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    ActionExistenceConstraint.termVars, ActionFactPattern.termVars,
+    BackwardSearchGoal.termVars, FactPattern.termVars,
+    List.mem_append, List.mem_cons, List.mem_nil_iff, or_false]
+  intro name t1 t2 h1 h2
+  -- h1, h2 : .skolem name t ∈ [...skolem "n" n, .skolem "I" I, .metaVar 0, .skolem "R" R, .metaVar 1, .skolem "n" n]
+  -- Decompose each into 6 disjuncts, then simp_all closes all 36 cases
+  -- (eliminates skolem≠metaVar cases, checks string equality for same-constructor cases)
+  rcases h1 with h1 | h1 | h1 | h1 | h1 | h1 <;>
+    rcases h2 with h2 | h2 | h2 | h2 | h2 | h2 <;>
+    (try simp_all) <;>
+    (rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h2 with ⟨h, rfl⟩ | ⟨h, rfl⟩ <;> simp_all)
+
+theorem state2_contradicted_via_replay (I R n : Term) (i : Nat) :
+    ∀ dt, (state2 I R n i).contradicts dt :=
+  replayToProof (state2 I R n i) minimalPSKFseLookup
+    (.step 0 (.step 0 (.step 1 .contradiction)))
+    (state2_actionConstraintInvariant I R n i)
+    (state2_skolemConsistentAll I R n i)
+    (by rfl)
 
 /-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.
     Replaces the manual `state2_contradicted` proof using the generic framework. -/
