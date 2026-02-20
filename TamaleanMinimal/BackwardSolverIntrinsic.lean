@@ -244,6 +244,14 @@ def IndexVar.metaLt : IndexVar → IndexMetaId → Prop
   | .metaIdx id, bound => id < bound
   | .skolem _ _, _ => True
 
+/-- metaLt is monotone: if iv.metaLt n then iv.metaLt (n+1) -/
+lemma IndexVar.metaLt_succ {iv : IndexVar} {n : IndexMetaId}
+    (h : iv.metaLt n) : iv.metaLt ⟨n.val + 1⟩ := by
+  cases iv with
+  | concrete _ => trivial
+  | metaIdx id => exact Nat.lt_succ_of_lt h
+  | skolem _ _ => trivial
+
 /-- If iv.metaLt bound, then evaluations agree when valuations agree below bound -/
 lemma IndexVar.eval_eq_of_metaLt {iv : IndexVar} {bound : IndexMetaId}
     (hlt : iv.metaLt bound) (v₁ v₂ : IndexValuation)
@@ -391,6 +399,16 @@ def FactPattern.termVars : FactPattern → List TermVar
   | .Setup_I a b c d | .Setup_R a b c d => [a, b, c, d]
   | .St_I_1 a b c d e | .St_R_1 a b c d e
   | .St_I_2 a b c d e | .St_R_2 a b c d e => [a, b, c, d, e]
+
+/-- fp.metaLt bound implies all termVars satisfy metaLt bound -/
+lemma FactPattern.metaLt_implies_termVars {fp : FactPattern} {bound : TermMetaId}
+    (h : fp.metaLt bound) : ∀ tv ∈ fp.termVars, tv.metaLt bound := by
+  cases fp <;> simp_all [FactPattern.metaLt, FactPattern.termVars]
+
+/-- All termVars satisfying metaLt bound implies fp.metaLt bound -/
+lemma FactPattern.metaLt_of_termVars {fp : FactPattern} {bound : TermMetaId}
+    (h : ∀ tv ∈ fp.termVars, tv.metaLt bound) : fp.metaLt bound := by
+  cases fp <;> simp_all [FactPattern.metaLt, FactPattern.termVars]
 
 lemma FactPattern.eval_eq_of_metaLt {fp : FactPattern} {bound : TermMetaId}
     (hlt : fp.metaLt bound) (tv₁ tv₂ : TermValuation)
@@ -1033,14 +1051,68 @@ def performStep {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (goalIdx : Nat)
     (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
+    (hwf : s.wf)
     : Option (StepResult s) :=
   match h : s.goals[goalIdx]? with
   | some (.factGoal fp iv) =>
     match fseLookup fp with
     | some fse =>
-      some (factResolutionStep s goalIdx fp iv h fse (by sorry))
+      some (factResolutionStep s goalIdx fp iv h fse hwf)
     | none => none
   | _ => none
+
+/-- When performStep succeeds, each successor preserves well-formedness. -/
+private lemma performStep_preserves_wf {Proto : Protocol}
+    {s : @BackwardSearchState Proto}
+    {goalIdx : Nat}
+    {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
+    {hwf : s.wf} {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
+    {succ : @BackwardSearchState Proto}
+    (hSucc : succ ∈ sr.successors) : succ.wf := by
+  simp only [performStep] at hPerf
+  split at hPerf
+  · rename_i fp iv heq
+    split at hPerf
+    · rename_i fse hfse
+      have := Option.some.inj hPerf
+      subst this
+      simp only [factResolutionStep, goalResolution] at hSucc
+      obtain ⟨src, hsrc_mem, rfl⟩ := List.mem_map.mp hSucc
+      obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
+      have hGoalMem := mem_of_getElem?_eq_some heq
+      have ⟨hiv_lt, hfp_lt⟩ := hFreshGoals _ hGoalMem fp iv rfl
+      constructor
+      · -- Index constraints: { smaller := jMeta, larger := iv } :: s.indexConstraints
+        intro ic hic_mem
+        simp only [List.mem_cons] at hic_mem
+        rcases hic_mem with rfl | hic_old
+        · -- New constraint: jMeta.metaLt (n+1) ∧ iv.metaLt (n+1)
+          exact ⟨Nat.lt_succ_self _, IndexVar.metaLt_succ hiv_lt⟩
+        · -- Old constraints
+          have ⟨hsf, hlf⟩ := hFreshIC _ hic_old
+          exact ⟨IndexVar.metaLt_succ hsf, IndexVar.metaLt_succ hlf⟩
+      · -- Goals: src.premises.map (.factGoal · jMeta) ++ s.goals.eraseIdx goalIdx
+        intro g hg_mem fp' iv' heq'
+        simp only [List.mem_append, List.mem_map] at hg_mem
+        rcases hg_mem with ⟨p, hp_mem, rfl⟩ | hg_old
+        · -- New premise goal: .factGoal p jMeta
+          obtain ⟨rfl, rfl⟩ := heq'
+          constructor
+          · -- jMeta.metaLt (n+1)
+            exact Nat.lt_succ_self _
+          · -- p.metaLt s.nextTermMeta
+            have htvs := (fse.sourceTermVarsFromFP src hsrc_mem).2
+            apply FactPattern.metaLt_of_termVars
+            intro tv htv
+            exact FactPattern.metaLt_implies_termVars hfp_lt tv
+              (htvs tv (List.mem_flatMap.mpr ⟨fp', hp_mem, htv⟩))
+        · -- Surviving goal from eraseIdx
+          have hg_orig := mem_of_mem_eraseIdx hg_old
+          have ⟨hiv_lt', hfp_lt'⟩ := hFreshGoals _ hg_orig fp' iv' heq'
+          exact ⟨IndexVar.metaLt_succ hiv_lt', hfp_lt'⟩
+    · contradiction
+  · contradiction
 
 /-- FSE lookup for MinimalPSK protocol.
     Maps each fact pattern to its FactSourceEnumeration (if available). -/
@@ -1071,12 +1143,15 @@ inductive ProofReplay where
 def validateReplay {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
+    (hwf : s.wf)
     : ProofReplay → Bool
   | .contradiction => s.hasActionContradiction
   | .step goalIdx cont =>
-    match performStep s goalIdx fseLookup with
-    | some sr => match sr.successors with
-      | [succ] => validateReplay succ fseLookup cont
+    match h : performStep s goalIdx fseLookup hwf with
+    | some sr => match hsucc : sr.successors with
+      | [succ] =>
+          have hmem : succ ∈ sr.successors := by rw [hsucc]; simp
+          validateReplay succ fseLookup (performStep_preserves_wf h hmem) cont
       | _ => false
     | none => false
 
@@ -1214,8 +1289,8 @@ private lemma performStep_preserves_actionInvariant {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup = some sr)
+    {hwf : s.wf} {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
     (hInv : ActionConstraintInvariant s)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1261,8 +1336,8 @@ private lemma performStep_preserves_skolemConsistentAll {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup = some sr)
+    {hwf : s.wf} {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
     (hSCA : s.skolemConsistentAll)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1317,8 +1392,8 @@ private lemma performStep_preserves_skolemConsistentAC {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup = some sr)
+    {hwf : s.wf} {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
     (hSCA : s.skolemConsistentAll)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1341,7 +1416,8 @@ theorem replayToProof {Proto : Protocol}
     (replay : ProofReplay)
     (hInv : ActionConstraintInvariant s)
     (hSC : s.skolemConsistentAll)
-    (hValid : validateReplay s fseLookup replay = true)
+    (hwf : s.wf)
+    (hValid : validateReplay s fseLookup hwf replay = true)
     : ∀ dt, s.contradicts dt := by
   induction replay generalizing s with
   | contradiction =>
@@ -1368,7 +1444,9 @@ theorem replayToProof {Proto : Protocol}
           performStep_preserves_actionInvariant heq hInv hSuccMem
         have hSC' : succ.skolemConsistentAll :=
           performStep_preserves_skolemConsistentAll heq hSC hSuccMem
-        have hSuccProof := ih succ hInv' hSC' hValid
+        have hwf' : succ.wf :=
+          performStep_preserves_wf heq hSuccMem
+        have hSuccProof := ih succ hInv' hSC' hwf' hValid
         exact sr.soundness (fun s' hs' dt => by
           simp [hsucc] at hs'
           subst hs'
@@ -1377,12 +1455,6 @@ theorem replayToProof {Proto : Protocol}
         contradiction
     · -- performStep returned none
       contradiction
-
--- Smoke test: validate the proof replay for path 0/0/0/0/1/0
-#eval! validateReplay
-  (state2 (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
-  minimalPSKFseLookup
-  (.step 0 (.step 0 (.step 1 .contradiction)))
 
 -- ============================================================================
 -- Proving state2_contradicted via replayToProof
@@ -1413,12 +1485,27 @@ private lemma state2_skolemConsistentAll (I R n : Term) (i : Nat) :
     (try simp_all) <;>
     (rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h2 with ⟨h, rfl⟩ | ⟨h, rfl⟩ <;> simp_all)
 
+private lemma state2_wf (I R n : Term) (i : Nat) : (state2 I R n i).wf := by
+  constructor
+  · -- indexConstraints = []
+    simp [state2]
+  · -- goals
+    intro g hg fp iv heq
+    simp [state2] at hg
+    rcases hg with rfl | rfl
+    · obtain ⟨rfl, rfl⟩ := heq
+      simp only [IndexVar.metaLt, FactPattern.metaLt, TermVar.metaLt, state2]
+      decide
+    · obtain ⟨rfl, rfl⟩ := heq
+      exact ⟨trivial, trivial⟩
+
 theorem state2_contradicted_via_replay (I R n : Term) (i : Nat) :
     ∀ dt, (state2 I R n i).contradicts dt :=
   replayToProof (state2 I R n i) minimalPSKFseLookup
     (.step 0 (.step 0 (.step 1 .contradiction)))
     (state2_actionConstraintInvariant I R n i)
     (state2_skolemConsistentAll I R n i)
+    (state2_wf I R n i)
     (by rfl)
 
 /-- Use the framework to prove state2 contradicts via factResolutionStep on the Fr goal.
@@ -1692,5 +1779,5 @@ def myReplay : ProofReplay :=
 
 -- Universal validity: works for all I, R, n, i
 theorem replay_valid (I R n : Term) (i : Nat) :
-    validateReplay (state2 I R n i) minimalPSKFseLookup myReplay = true := by
+    validateReplay (state2 I R n i) minimalPSKFseLookup (state2_wf I R n i) myReplay = true := by
   rfl

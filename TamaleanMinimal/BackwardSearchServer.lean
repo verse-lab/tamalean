@@ -537,7 +537,7 @@ def intrinsicToLean (ist : IntrinsicReplState) : String :=
   let defn := s!"def myReplay : ProofReplay :=\n  {tree}\n\n"
   let thm := "-- Universal validity: works for all I, R, n, i\n" ++
     "theorem replay_valid (I R n : Term) (i : Nat) :\n" ++
-    "    validateReplay (state2 I R n i) minimalPSKFseLookup myReplay = true := by\n" ++
+    "    validateReplay (state2 I R n i) minimalPSKFseLookup (state2_wf I R n i) myReplay = true := by\n" ++
     "  rfl\n"
   header ++ defn ++ thm
 
@@ -561,7 +561,7 @@ def replayIntrinsicPath (initState : @BackwardSearchState MinimalProtocol)
         -- Odd segment: just select the goal, don't enter a successor
         some { ist with selectedGoalIdx := goalIdx }
       | goalIdx :: successorIdx :: rest =>
-        match performStep ist.currentState goalIdx minimalPSKFseLookup with
+        match performStep ist.currentState goalIdx minimalPSKFseLookup (by sorry) with
         | some step =>
           match step.successors[successorIdx]? with
           | some succ =>
@@ -1337,7 +1337,7 @@ where
       | some ist =>
         match goalIdxStr.toNat?, sourceIdxStr.toNat? with
         | some goalIdx, some sourceIdx =>
-          match performStep ist.currentState goalIdx minimalPSKFseLookup with
+          match performStep ist.currentState goalIdx minimalPSKFseLookup (by sorry) with
           | some step =>
             match step.successors[sourceIdx]? with
             | some succ =>
