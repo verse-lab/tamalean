@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
 """
-Simple HTTP server that serves DOT graphs from the Lean backward solver.
+HTTP server for the Tamalean backward search proof explorer.
+
+Provides a web UI for interactive backward search exploration using the
+intrinsic proof system (performStep, validateReplay, replayToProof).
 
 Usage:
     python server.py [port]
 
 Endpoints:
-    GET /graph         - Get DOT graph with default fuel (50)
-    GET /graph?fuel=N  - Get DOT graph with specified fuel
-
-    # New BackwardSearch endpoints (stateful):
-    GET /new/init      - Initialize new exploration
-    GET /new/choices   - Get available choices
-    GET /new/apply?idx=N - Apply choice at index N
-    GET /new/back      - Go back one step
-    GET /new/dot       - Get DOT visualization
-    GET /new/state     - Get current state summary
-    GET /new/reset     - Reset to initial state
+    GET /                     - Proof explorer UI
+    GET /init                 - Initialize exploration
+    GET /choices              - Get available choices
+    GET /step?goal=N&source=M - Apply source M to goal N
+    GET /back                 - Undo last step
+    GET /lean                 - Generate Lean proof code
+    GET /path?p=g/s/g/s/...   - Navigate to path
+    GET /goal?idx=N           - Select goal by index
+    GET /dot                  - Get DOT visualization
+    GET /reset                - Reset to initial state
 
 Example:
-    curl http://localhost:8080/graph?fuel=20
-    curl http://localhost:8080/new/choices
+    python server.py 8080
+    # Open http://localhost:8080/ in browser
 """
 
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -273,469 +275,42 @@ backward_search_repl = BackwardSearchREPL()
 class GraphHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
+        route = parsed.path.rstrip("/")
 
-        if parsed.path == "/graph":
-            # Parse query params
-            params = parse_qs(parsed.query)
-            fuel = params.get("fuel", ["50"])[0]
-            style = params.get("style", ["tree"])[0]  # "tree", "tamarin", or "html"
-            # Path is like a directory structure (Tamarin-style): /b2Send/r1Receive
-            # The path determines how deep to show - no separate depth parameter needed
-            path = params.get("path", [""])[0]
-            lemma = params.get("lemma", ["secrecy"])[0]  # "secrecy", "running_fresh", "agreement_a", "agreement_b"
-
-            # Run Lean to generate DOT or HTML
-            cwd = os.path.dirname(os.path.abspath(__file__))
-            result = subprocess.run(
-                ["lake", "env", "lean", "--run", "TamaleanMinimal/GenDOT.lean", fuel, style, path, lemma],
-                capture_output=True,
-                text=True,
-                cwd=cwd
-            )
-
-            if result.returncode != 0:
-                self.send_response(500)
-                self.send_header("Content-Type", "text/plain")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(f"Error: {result.stderr}".encode())
-            else:
-                content_type = "text/html" if style == "html" else "text/plain"
-                self.send_response(200)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(result.stdout.encode())
-
-        elif parsed.path == "/":
-            # Interactive exploration: dynamic tree on left (grows as you explore), graph on right
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.end_headers()
-            html = """<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Tamalean Proof Explorer</title>
-    <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: monospace; margin: 0; padding: 10px; height: 100vh; font-size: 12px; }
-        h1 { margin: 0 0 10px 0; font-size: 16px; }
-        #container { display: flex; height: calc(100vh - 60px); gap: 10px; }
-        #tree-panel { width: 35%; overflow: auto; border: 1px solid #ccc; padding: 10px; background: #fff; }
-        #right-panel { width: 65%; display: flex; flex-direction: column; gap: 10px; }
-        #graph-panel { flex: 1; overflow: auto; border: 1px solid #ccc; background: #fff; }
-        #lean-panel { height: 220px; min-height: 100px; border: 1px solid #ccc; background: #1e1e1e; color: #d4d4d4; padding: 10px; overflow: auto; }
-        #lean-panel pre { margin: 0; white-space: pre-wrap; font-size: 11px; }
-        #lean-panel .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-        #lean-panel .panel-header span { color: #888; font-size: 10px; }
-        #lean-panel button { background: #333; color: #ccc; border: 1px solid #555; padding: 2px 8px; cursor: pointer; font-size: 10px; }
-        #lean-panel button:hover { background: #444; }
-        #controls { margin-bottom: 10px; }
-
-        /* Tamarin-style proof tree */
-        .proof-tree { font-family: monospace; font-size: 11px; line-height: 1.6; }
-        .solve { margin-left: 16px; }
-        .solve-keyword { color: #000; }
-        .goal-text { color: #666; }
-        .case { margin-left: 16px; }
-        .case-link { color: #0066cc; text-decoration: none; cursor: pointer; }
-        .case-link:hover { text-decoration: underline; }
-        .case-link.current { background: #FFD700; padding: 1px 4px; border-radius: 2px; }
-        .case-link.next-step { color: #0066cc; font-weight: bold; }
-        .sorry { color: #cc6600; font-style: italic; margin-left: 8px; }
-        .qed { color: #006600; font-weight: bold; }
-        .closed-reason { color: #006600; font-size: 10px; margin-left: 16px; }
-
-        /* Graph panel */
-        #graph-panel svg { max-width: 100%; height: auto; }
-
-        /* Controls */
-        #controls button { margin-right: 8px; padding: 4px 12px; cursor: pointer; }
-        #status { color: #666; }
-    </style>
-</head>
-<body>
-    <h1>Tamalean Proof Explorer</h1>
-    <div id="controls">
-        <select id="lemma-select" onchange="switchLemma()">
-            <option value="secrecy">Nonce Secrecy</option>
-            <option value="running_fresh">Running → Fresh</option>
-            <option value="agreement_a">Agreement A</option>
-            <option value="agreement_b">Agreement B</option>
-        </select>
-        <button onclick="reset()">Reset</button>
-        <button onclick="goBack()">Back</button>
-        <span id="status" style="margin-left: 20px;"></span>
-    </div>
-    <div id="container">
-        <div id="tree-panel"></div>
-        <div id="right-panel">
-            <div id="graph-panel">Loading...</div>
-            <div id="lean-panel">
-                <div class="panel-header">
-                    <span>BackwardProofTree (Lean)</span>
-                    <button onclick="copyLean()">Copy</button>
-                </div>
-                <pre id="lean-code">-- Loading...</pre>
-            </div>
-        </div>
-    </div>
-    <script>
-        let vizInstance = null;
-        let currentPath = '';
-        let explorationTree = {}; // Stores the explored tree structure
-
-        async function initViz() {
-            vizInstance = await Viz.instance();
-        }
-        initViz();
-
-        // Get path from URL query parameter
-        function getPathFromURL() {
-            const params = new URLSearchParams(window.location.search);
-            return params.get('path') || '';
-        }
-
-        // Update URL to reflect current path
-        function updateURL(path, pushState = true) {
-            const url = path ? '/?path=' + encodeURIComponent(path) : '/';
-            if (pushState) {
-                history.pushState({ path: path }, '', url);
-            } else {
-                history.replaceState({ path: path }, '', url);
-            }
-        }
-
-        // Handle browser back/forward buttons
-        window.addEventListener('popstate', async (event) => {
-            const path = event.state?.path || getPathFromURL();
-            await loadGraph(path, false); // false = don't push to history
-        });
-
-        function copyLean() {
-            const code = document.getElementById('lean-code').textContent;
-            navigator.clipboard.writeText(code).then(() => {
-                const btn = document.querySelector('#lean-panel button');
-                btn.textContent = 'Copied!';
-                setTimeout(() => btn.textContent = 'Copy', 1500);
-            });
-        }
-
-        function switchLemma() {
-            explorationTree = {};
-            loadGraph('');
-        }
-
-        function reset() {
-            explorationTree = {};
-            loadGraph('');
-        }
-
-        function goBack() {
-            history.back();
-        }
-
-        function renderTree() {
-            const container = document.getElementById('tree-panel');
-            container.innerHTML = '<div class="proof-tree">' + renderNode('', explorationTree, 0) + '</div>';
-        }
-
-        // Tamarin-style proof tree rendering
-        function renderNode(path, node, depth) {
-            if (!node || !node.goal) return '';
-
-            const isCurrent = path === currentPath;
-            let html = '';
-
-            // Show solve( goal ) - Tamarin style
-            html += '<div class="solve">';
-            html += '<span class="solve-keyword">solve</span>( ';
-            html += `<span class="goal-text">${escapeHtml(node.goal)}</span>`;
-            html += ' )';
-
-            // Show cases (rules) - each as a clickable link
-            if (node.rules && node.rules.length > 0) {
-                for (const rule of node.rules) {
-                    const rulePath = path ? path + '/' + rule : rule;
-                    const isExplored = node.children && node.children[rule];
-                    const isCurrentRule = currentPath === rulePath || currentPath.startsWith(rulePath + '/');
-
-                    html += '<div class="case">';
-                    const linkClass = isCurrentRule ? 'case-link current' : (isExplored ? 'case-link' : 'case-link next-step');
-                    html += `<a class="${linkClass}" onclick="selectRule('${rulePath}')">case ${rule}</a>`;
-
-                    if (isExplored && node.children[rule]) {
-                        // Recursively render the explored subtree
-                        html += renderNode(rulePath, node.children[rule], depth + 1);
-                    } else if (!isExplored) {
-                        // Not explored yet - show "by sorry"
-                        html += '<span class="sorry">by sorry</span>';
-                    }
-                    html += '</div>';
-                }
-            }
-
-            // Show closed status (qed or contradiction)
-            if (node.closed) {
-                if (node.closedType === 'forbidden-satisfied') {
-                    html += '<div class="qed">qed</div>';
-                } else {
-                    html += `<div class="closed-reason">(${escapeHtml(node.closed)})</div>`;
-                }
-            }
-
-            html += '</div>';
-            return html;
-        }
-
-        function escapeHtml(str) {
-            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        }
-
-        async function selectRule(path) {
-            await loadGraph(path);
-        }
-
-        async function loadGraph(path, updateBrowserHistory = true) {
-            currentPath = path;
-
-            // Update browser URL
-            if (updateBrowserHistory) {
-                updateURL(path, true);
-            }
-
-            document.getElementById('graph-panel').innerHTML = 'Loading...';
-            document.getElementById('status').textContent = path ? 'Path: ' + path : 'Initial state';
-
-            try {
-                // Use moderate fuel - path controls depth but we need enough for the search
-                const lemma = document.getElementById('lemma-select').value;
-                const url = '/graph?fuel=20&style=tamarin&path=' + encodeURIComponent(path) + '&lemma=' + lemma;
-                const response = await fetch(url);
-                const fullResponse = await response.text();
-
-                if (fullResponse.startsWith('Error:')) {
-                    document.getElementById('graph-panel').innerHTML = '<pre>' + fullResponse + '</pre>';
-                    return;
-                }
-
-                // Split response: DOT ===LEAN=== Lean expression
-                const parts = fullResponse.split('\\n===LEAN===\\n');
-                const dot = parts[0];
-                const leanCode = parts.length > 1 ? parts[1] : '-- No Lean expression';
-                document.getElementById('lean-code').textContent = leanCode;
-
-                // Extract info from DOT to update exploration tree
-                updateExplorationTree(path, dot);
-                renderTree();
-
-                // Render graph
-                if (!vizInstance) vizInstance = await Viz.instance();
-                const svg = vizInstance.renderSVGElement(dot);
-                document.getElementById('graph-panel').innerHTML = '';
-                document.getElementById('graph-panel').appendChild(svg);
-
-                // Make next step nodes clickable
-                svg.querySelectorAll('a').forEach(link => {
-                    const href = link.getAttribute('xlink:href') || link.getAttribute('href');
-                    if (href && href.startsWith('/graph')) {
-                        link.style.cursor = 'pointer';
-                        link.addEventListener('click', async (e) => {
-                            e.preventDefault();
-                            const linkUrl = new URL(href, window.location.origin);
-                            const newPath = linkUrl.searchParams.get('path') || '';
-                            await loadGraph(newPath);
-                        });
-                    }
-                });
-                // Lean expression is already extracted from the tamarin response above
-            } catch (e) {
-                document.getElementById('graph-panel').innerHTML = 'Error: ' + e;
-            }
-        }
-
-        function updateExplorationTree(path, dot) {
-            // Parse next steps from metadata comment in DOT
-            // Format: // META_NEXT_RULES: rule1, rule2, rule3
-            const nextSteps = [];
-            const metaMatch = dot.match(/META_NEXT_RULES: ([^\\n]+)/);
-            if (metaMatch) {
-                const rulesStr = metaMatch[1].trim();
-                if (rulesStr) {
-                    rulesStr.split(', ').forEach(r => nextSteps.push(r.trim()));
-                }
-            }
-
-            // Parse the current goal from metadata
-            let currentSubgoal = '';
-            const goalMetaMatch = dot.match(/META_CURRENT_GOAL: ([^\\n]*)/);
-            if (goalMetaMatch && goalMetaMatch[1].trim()) {
-                currentSubgoal = goalMetaMatch[1].trim();
-            }
-
-            // Fallback: for initial state, get the goal from initial_goal node
-            if (!currentSubgoal) {
-                const goalMatch = dot.match(/initial_goal.*?label="Goal: ([^"]+)"/);
-                if (goalMatch) {
-                    currentSubgoal = goalMatch[1];
-                }
-            }
-
-            // Check if closed
-            let closedReason = null;
-            let closedType = null;
-            const closedMatch = dot.match(/closed_\\d+.*?label="([^"]+)"/);
-            if (closedMatch) {
-                closedReason = closedMatch[1];
-                if (closedReason.includes('forbidden')) closedType = 'forbidden-satisfied';
-                else if (closedReason.includes('noSource')) closedType = 'no-source';
-                else if (closedReason.includes('constraint')) closedType = 'constraint-conflict';
-                else if (closedReason.includes('cycle')) closedType = 'cycle';
-                else if (closedReason.includes('FUEL')) closedType = 'fuel-exhausted';
-                currentSubgoal = '✓ Closed';
-            }
-
-            // Navigate to the correct node in the tree
-            const pathParts = path ? path.split('/') : [];
-            let node = explorationTree;
-
-            // Initialize root if needed
-            if (!node.goal) {
-                node.goal = currentSubgoal || 'Start';
-                node.rules = nextSteps;
-                node.children = {};
-            }
-
-            // Walk down the path, creating nodes as needed
-            for (let i = 0; i < pathParts.length; i++) {
-                const part = pathParts[i];
-                if (!node.children) node.children = {};
-                if (!node.children[part]) {
-                    node.children[part] = { goal: '...', rules: [], children: {} };
-                }
-                node = node.children[part];
-            }
-
-            // Update current node with fetched info
-            node.goal = currentSubgoal || (pathParts.length > 0 ? pathParts[pathParts.length - 1] : 'Start');
-            node.rules = nextSteps;
-            if (closedReason) {
-                node.closed = closedReason;
-                node.closedType = closedType;
-            }
-        }
-
-        // Load a path and all its prefixes to populate the tree correctly
-        async function loadPathWithPrefixes(path) {
-            if (!path) {
-                await loadGraph('', false);
-                return;
-            }
-
-            // Build list of prefixes: '', 'a', 'a/b', 'a/b/c', etc.
-            const parts = path.split('/');
-            const prefixes = [''];
-            for (let i = 0; i < parts.length; i++) {
-                prefixes.push(parts.slice(0, i + 1).join('/'));
-            }
-
-            // Load each prefix in order to populate the tree
-            for (const prefix of prefixes) {
-                await loadGraph(prefix, false);
-            }
-        }
-
-        // Start with path from URL (if any) or initial state
-        const initialPath = getPathFromURL();
-        loadPathWithPrefixes(initialPath).then(() => {
-            // Replace current history entry with proper state
-            history.replaceState({ path: initialPath }, '', window.location.href);
-        });
-    </script>
-</body>
-</html>"""
-            self.wfile.write(html.encode())
-
-        # === New BackwardSearch routes ===
-        elif parsed.path.startswith("/new/"):
-            self._handle_new_route(parsed)
-
-        elif parsed.path == "/new":
-            # Serve the new explorer UI
-            self._serve_new_explorer()
-
+        if route == "" or route == "/":
+            # Serve the proof explorer UI
+            self._serve_explorer()
         else:
-            self.send_error(404)
+            self._handle_route(parsed, route)
 
-    def _handle_new_route(self, parsed):
-        """Handle /new/* routes for the new BackwardSearch implementation."""
+    def _handle_route(self, parsed, route):
+        """Handle API routes for the backward search REPL."""
         params = parse_qs(parsed.query)
-        route = parsed.path[5:]  # Remove "/new/" prefix
+        # Strip leading slash
+        route = route.lstrip("/")
 
         if route == "init":
-            lemma = params.get("lemma", ["secrecy"])[0] or "secrecy"
-            if backward_search_repl.restart_with_lemma(lemma):
-                response = json.dumps({"status": "ok", "message": f"Initialized with {lemma}"})
-            else:
-                response = json.dumps({"status": "error", "message": f"Failed to restart REPL with {lemma}"})
+            response = backward_search_repl.send_command("init")
         elif route == "choices":
             response = backward_search_repl.send_command("choices")
-        elif route == "apply":
-            idx = params.get("idx", ["0"])[0]
-            response = backward_search_repl.send_command(f"apply {idx}")
-        elif route == "goal":
-            idx = params.get("idx", ["0"])[0]
-            response = backward_search_repl.send_command(f"goal {idx}")
+        elif route == "step":
+            goal = params.get("goal", ["0"])[0]
+            source = params.get("source", ["0"])[0]
+            response = backward_search_repl.send_command(f"step {goal} {source}")
+        elif route == "back":
+            response = backward_search_repl.send_command("back")
         elif route == "lean":
             response = backward_search_repl.send_command("lean")
-        elif route == "apply_name":
-            rule = params.get("rule", [""])[0]
-            response = backward_search_repl.send_command(f"apply_name {rule}")
         elif route == "path":
             path = params.get("p", [""])[0]
             response = backward_search_repl.send_command(f"path {path}")
-        elif route == "back":
-            response = backward_search_repl.send_command("back")
+        elif route == "goal":
+            idx = params.get("idx", ["0"])[0]
+            response = backward_search_repl.send_command(f"goal {idx}")
         elif route == "dot":
             response = backward_search_repl.send_command("dot")
-        elif route == "state":
-            response = backward_search_repl.send_command("state")
-        elif route == "subst":
-            response = backward_search_repl.send_command("subst")
         elif route == "reset":
-            lemma = params.get("lemma", [""])[0]
-            if lemma and lemma != backward_search_repl.current_lemma:
-                # Different lemma: restart the REPL
-                if backward_search_repl.restart_with_lemma(lemma):
-                    response = json.dumps({"status": "ok", "message": f"Reset with {lemma}"})
-                else:
-                    response = json.dumps({"status": "error", "message": f"Failed to restart REPL with {lemma}"})
-            else:
-                # Same lemma or no lemma: use REPL reset command
-                response = backward_search_repl.send_command("reset")
-        # === Intrinsic backward search routes ===
-        elif route == "intrinsic_init":
-            response = backward_search_repl.send_command("intrinsic_init")
-        elif route == "intrinsic_choices":
-            response = backward_search_repl.send_command("intrinsic_choices")
-        elif route == "intrinsic_step":
-            goal = params.get("goal", ["0"])[0]
-            source = params.get("source", ["0"])[0]
-            response = backward_search_repl.send_command(f"intrinsic_step {goal} {source}")
-        elif route == "intrinsic_back":
-            response = backward_search_repl.send_command("intrinsic_back")
-        elif route == "intrinsic_lean":
-            response = backward_search_repl.send_command("intrinsic_lean")
-        elif route == "intrinsic_path":
-            path = params.get("p", [""])[0]
-            response = backward_search_repl.send_command(f"intrinsic_path {path}")
-        elif route == "intrinsic_goal":
-            idx = params.get("idx", ["0"])[0]
-            response = backward_search_repl.send_command(f"intrinsic_goal {idx}")
-        elif route == "intrinsic_dot":
-            response = backward_search_repl.send_command("intrinsic_dot")
+            response = backward_search_repl.send_command("reset")
         else:
             self.send_error(404)
             return
@@ -746,8 +321,8 @@ class GraphHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(response.encode())
 
-    def _serve_new_explorer(self):
-        """Serve the intrinsic backward search explorer UI powered by performStep."""
+    def _serve_explorer(self):
+        """Serve the backward search proof explorer UI."""
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -755,7 +330,7 @@ class GraphHandler(BaseHTTPRequestHandler):
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Tamalean Proof Explorer (Intrinsic)</title>
+    <title>Tamalean Proof Explorer</title>
     <script src="https://unpkg.com/@viz-js/viz@3.12.0/lib/viz-standalone.js"></script>
     <style>
         * { box-sizing: border-box; }
@@ -811,7 +386,7 @@ class GraphHandler(BaseHTTPRequestHandler):
     </style>
 </head>
 <body>
-    <h1>Tamalean Proof Explorer <span style="color: #080; font-size: 12px;">(Intrinsic)</span></h1>
+    <h1>Tamalean Proof Explorer</h1>
     <div id="property-banner">Property: loading...</div>
     <div id="controls">
         <button onclick="reset()">Reset</button>
@@ -829,7 +404,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             <div id="constraints-panel">Constraints: (none)</div>
             <div id="lean-panel">
                 <div class="panel-header">
-                    <span>Intrinsic Proof Replay (Lean)</span>
+                    <span>Proof Replay (Lean)</span>
                     <button onclick="copyLean()">Copy</button>
                 </div>
                 <pre id="lean-code">-- Loading...</pre>
@@ -861,7 +436,7 @@ class GraphHandler(BaseHTTPRequestHandler):
 
         async function updateLeanPanel() {
             try {
-                const response = await fetch('/new/intrinsic_lean');
+                const response = await fetch('/lean');
                 const data = await response.json();
                 if (data.status === 'ok' && data.lean) {
                     document.getElementById('lean-code').textContent = data.lean;
@@ -906,7 +481,7 @@ class GraphHandler(BaseHTTPRequestHandler):
         async function selectGoal(idx) {
             currentGoalIdx = idx;
             try {
-                const response = await fetch('/new/intrinsic_goal?idx=' + idx);
+                const response = await fetch('/goal?idx=' + idx);
                 const data = await response.json();
                 if (data.status === 'ok' || data.status === 'complete') {
                     if (data.allGoals) allGoals = data.allGoals;
@@ -956,7 +531,7 @@ class GraphHandler(BaseHTTPRequestHandler):
         }
 
         function updateURL(path, pushState = true) {
-            let url = '/new';
+            let url = '/';
             if (path) url += '?path=' + encodeURIComponent(path);
             if (pushState) {
                 history.pushState({ path: path }, '', url);
@@ -1083,7 +658,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             document.getElementById('status').textContent = path ? 'Path: ' + path : 'Initial state';
 
             try {
-                const response = await fetch('/new/intrinsic_path?p=' + encodeURIComponent(path));
+                const response = await fetch('/path?p=' + encodeURIComponent(path));
                 const data = await response.json();
 
                 if (data.status === 'error') {
@@ -1270,10 +845,7 @@ def main():
     kill_existing_server(port)
 
     print(f"Starting server at http://localhost:{port}")
-    print(f"  - Open http://localhost:{port}/ for the original viewer")
-    print(f"  - Open http://localhost:{port}/new for the new BackwardSearch explorer")
-    print(f"  - GET http://localhost:{port}/graph?fuel=N for raw DOT")
-    print(f"  - /new/init, /new/choices, /new/apply?idx=N, /new/back, /new/dot, /new/state, /new/reset")
+    print(f"  Open http://localhost:{port}/ for the proof explorer")
 
     # Build the module first to avoid slow compilation when REPL starts
     print("\n[Server] Building BackwardSearchServer module (this may take a while the first time)...")

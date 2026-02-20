@@ -4,5 +4,5 @@ import TamaleanMinimal.Examples
 import TamaleanMinimal.Fact
 import TamaleanMinimal.Rule
 import TamaleanMinimal.Term
-import TamaleanMinimal.BackwardSolverAuto
-import TamaleanMinimal.BackwardSearch
+import TamaleanMinimal.BackwardSolverGeneric
+import TamaleanMinimal.BackwardSolver
