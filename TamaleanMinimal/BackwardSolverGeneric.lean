@@ -147,8 +147,6 @@ lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
 -- Fact Patterns (TamarinFact with TermVar instead of Term)
 -- ============================================================================
 
-namespace Intrinsic
-
 /-- A fact pattern mirrors TamarinFact but uses TermVar instead of Term,
     allowing term meta variables in fact arguments. -/
 inductive FactPattern where
@@ -356,9 +354,6 @@ def ActionFactPattern.termVars : ActionFactPattern → List TermVar
 /-- Extract all TermVars from an ActionExistenceConstraint -/
 def ActionExistenceConstraint.termVars : ActionExistenceConstraint → List TermVar
   | .exists afp | .notExists afp => afp.termVars
-
-end Intrinsic
-open Intrinsic
 
 -- ============================================================================
 -- Backward Search Goals

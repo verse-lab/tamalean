@@ -124,8 +124,8 @@ private def getStepRuleInfo (entry : StepEntry)
     | some fse =>
       match fse.sources[entry.sourceIdx]? with
       | some src =>
-        let premises := src.premises.map Intrinsic.FactPattern.describe
-        let actions := src.actionFacts.map Intrinsic.ActionFactPattern.describe
+        let premises := src.premises.map FactPattern.describe
+        let actions := src.actionFacts.map ActionFactPattern.describe
         (premises, actions, conclusion)
       | none => ([], [], conclusion)
     | none => ([], [], conclusion)
@@ -165,7 +165,7 @@ def searchToDot (ist : SearchReplState) (origin : OriginRuleInfo) : String :=
   -- Build origin rule box (the rule that generated the initial goals)
   -- Use "at i" instead of the concrete index (which is misleadingly 0)
   let describeGoalAtI : @BackwardSearchGoal MinimalProtocol → String
-    | .factGoal fp _ => s!"{Intrinsic.FactPattern.describe fp} at i"
+    | .factGoal fp _ => s!"{FactPattern.describe fp} at i"
     | .custom desc _ => desc
   let initialGoalDescs := match steps.head? with
     | some entry => entry.previousState.goals.map describeGoalAtI
@@ -252,7 +252,7 @@ private def mkRunningFreshOrigin : OriginRuleInfo :=
   { name := "i1Send"
     actions := [s!"Running({tvConstR.describe}, {tvConstI.describe}, ⟨⟨{tvI.describe}, {tvR.describe}⟩, {tvN.describe}⟩)"]
     conclusions := [
-      (Intrinsic.FactPattern.St_I_1 tvI tvSid tvR tvPsk tvN).describe,
+      (FactPattern.St_I_1 tvI tvSid tvR tvPsk tvN).describe,
       s!"Out(senc(⟨{tvConst1.describe}, {tvN.describe}⟩, {tvPsk.describe}))"
     ] }
 
@@ -292,7 +292,7 @@ def pathToJson (ist : SearchReplState) (path : String) : String :=
   let indexConstraintsJson := ist.currentState.indexConstraints.map fun ic =>
     s!"\"{escapeJson (IndexConstraint.describe ic)}\""
   let actionConstraintsJson := ist.currentState.actionConstraints.map fun ac =>
-    s!"\"{escapeJson (Intrinsic.ActionExistenceConstraint.describe ac)}\""
+    s!"\"{escapeJson (ActionExistenceConstraint.describe ac)}\""
   let constraintsStr := "[" ++ ", ".intercalate (indexConstraintsJson ++ actionConstraintsJson) ++ "]"
   -- Property description
   let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"

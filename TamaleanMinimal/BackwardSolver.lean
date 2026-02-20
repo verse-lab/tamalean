@@ -223,6 +223,10 @@ private lemma runningImpliesFresh_wf (I R n : Term) (i : Nat) : (runningImpliesF
 -- Proof Replay and Main Theorem
 -- ============================================================================
 
+def runningImpliesFreshReplay1 : ProofReplay :=
+  .step 1 <| -- Fr(n) at i → fr
+  .contradiction
+
 /-- The proof replay tree for Running → Fresh.
     Each `.step goalIdx` resolves the first open goal with its unique source:
     - Step 0: Setup_I(I, ?t0, R, ?t1) at i → initA (produces Fr(?t0) and Psk(I, R, ?t1) subgoals)
@@ -231,7 +235,7 @@ private lemma runningImpliesFresh_wf (I R n : Term) (i : Nat) : (runningImpliesF
     - Step 0: Fr(?t1) at ?i2 → fr
     - Step 0: Fr(n) at i → fr (produces Fresh(n) ∃-constraint, contradicting ¬∃ j, Fresh(n))
     - contradiction: hasActionContradiction detects Fresh(n) ∃ vs ¬∃ -/
-def runningImpliesFreshReplay : ProofReplay :=
+def runningImpliesFreshReplay2 : ProofReplay :=
   .step 0 <| -- Setup_I(I, ?t0, R, ?t1) at i → initA
   .step 0 <| -- Fr(?t0) at ?i0 → fr
   .step 0 <| -- Psk(I, R, ?t1) at ?i0 → registerPsk
@@ -240,9 +244,13 @@ def runningImpliesFreshReplay : ProofReplay :=
   .contradiction
 
 /-- The replay validates (checked by kernel reduction). -/
-theorem runningImpliesFresh_replay_valid (I R n : Term) (i : Nat) :
+theorem runningImpliesFresh_replay_valid1 (I R n : Term) (i : Nat) :
     validateReplay (runningImpliesFreshState I R n i) minimalPSKFseLookup
-      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay = true := by rfl
+      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay1 = true := by rfl
+
+theorem runningImpliesFresh_replay_valid2 (I R n : Term) (i : Nat) :
+    validateReplay (runningImpliesFreshState I R n i) minimalPSKFseLookup
+      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay2 = true := by rfl
 
 /-- Main theorem: Running(R, I, ⟨⟨I, R⟩, n⟩) at step i implies ∃ j, Fresh(n) at j.
     Proved by contradiction: the negation state `runningImpliesFreshState` contradicts
@@ -250,8 +258,8 @@ theorem runningImpliesFresh_replay_valid (I R n : Term) (i : Nat) :
 theorem runningImpliesFresh_contradicted (I R n : Term) (i : Nat) :
     ∀ dt, (runningImpliesFreshState I R n i).contradicts dt :=
   replayToProof (runningImpliesFreshState I R n i) minimalPSKFseLookup
-    (.step 0 <| .step 0 <| .step 0 <| .step 0 <| .step 0 <| .contradiction)
+    runningImpliesFreshReplay1
     (runningImpliesFresh_actionConstraintInvariant I R n i)
     (runningImpliesFresh_skolemConsistentAll I R n i)
     (runningImpliesFresh_wf I R n i)
-    (by native_decide)
+    (by rfl)
