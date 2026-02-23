@@ -19,6 +19,8 @@ Endpoints:
     GET /goal?idx=N           - Select goal by index
     GET /dot                  - Get DOT visualization
     GET /reset                - Reset to initial state
+    GET /list                 - List available lemmas
+    GET /select?lemma=NAME    - Switch to a different lemma
 
 Example:
     python server.py 8080
@@ -311,6 +313,14 @@ class GraphHandler(BaseHTTPRequestHandler):
             response = backward_search_repl.send_command("dot")
         elif route == "reset":
             response = backward_search_repl.send_command("reset")
+        elif route == "list":
+            response = backward_search_repl.send_command("list")
+        elif route == "select":
+            lemma_name = params.get("lemma", [""])[0]
+            if lemma_name:
+                response = backward_search_repl.send_command(f"init {lemma_name}")
+            else:
+                response = json.dumps({"status": "error", "message": "Missing lemma parameter"})
         else:
             self.send_error(404)
             return
@@ -366,8 +376,12 @@ class GraphHandler(BaseHTTPRequestHandler):
         #graph-panel svg { max-width: 100%; height: auto; }
 
         /* Controls */
+        #controls { display: flex; align-items: center; flex-wrap: wrap; }
         #controls button { margin-right: 8px; padding: 4px 12px; cursor: pointer; }
         #status { color: #666; margin-left: 20px; }
+        #lemma-selector { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+        #lemma-selector label { font-size: 11px; color: #333; }
+        #lemma-dropdown { font-family: monospace; font-size: 11px; padding: 3px 6px; }
 
         /* Goal picker */
         #goal-picker { margin-bottom: 10px; padding: 8px; background: #f5f5f5; border: 1px solid #ddd; border-radius: 4px; display: flex; gap: 20px; align-items: flex-start; }
@@ -392,6 +406,12 @@ class GraphHandler(BaseHTTPRequestHandler):
         <button onclick="reset()">Reset</button>
         <button onclick="goBack()">Back</button>
         <span id="status"></span>
+        <div id="lemma-selector">
+            <label>Lemma:</label>
+            <select id="lemma-dropdown" onchange="selectLemma(this.value)">
+                <option value="">Loading...</option>
+            </select>
+        </div>
     </div>
     <div id="goal-picker">
         <h3>Goals:</h3>
@@ -424,6 +444,48 @@ class GraphHandler(BaseHTTPRequestHandler):
             vizInstance = await Viz.instance();
         }
         initViz();
+
+        async function loadLemmas() {
+            try {
+                const response = await fetch('/list');
+                const data = await response.json();
+                if (data.status === 'ok' && data.lemmas) {
+                    const dropdown = document.getElementById('lemma-dropdown');
+                    dropdown.innerHTML = '';
+                    for (const lem of data.lemmas) {
+                        const opt = document.createElement('option');
+                        opt.value = lem.name;
+                        opt.textContent = lem.name;
+                        if (lem.name === data.current) opt.selected = true;
+                        dropdown.appendChild(opt);
+                    }
+                }
+            } catch (e) {
+                console.error('Error loading lemmas:', e);
+            }
+        }
+
+        async function selectLemma(name) {
+            if (!name) return;
+            document.getElementById('status').textContent = 'Switching lemma...';
+            try {
+                const response = await fetch('/select?lemma=' + encodeURIComponent(name));
+                const data = await response.json();
+                if (data.status === 'error') {
+                    document.getElementById('status').textContent = 'Error: ' + data.message;
+                    return;
+                }
+                // Reset exploration tree and navigate to root
+                explorationTree = {};
+                ruleDisplayNames = {};
+                currentPath = '';
+                await navigateToPath('');
+                // Reload lemma list to update current selection
+                await loadLemmas();
+            } catch (e) {
+                document.getElementById('status').textContent = 'Error: ' + e;
+            }
+        }
 
         function copyLean() {
             const code = document.getElementById('lean-code').textContent;
@@ -789,9 +851,12 @@ class GraphHandler(BaseHTTPRequestHandler):
             }
         }
 
-        // On load: navigate to path from URL (if any)
+        // On load: load lemmas and navigate to path from URL (if any)
         const initialPath = getPathFromURL();
-        loadPathWithPrefixes(initialPath).then(() => {
+        Promise.all([
+            loadLemmas(),
+            loadPathWithPrefixes(initialPath)
+        ]).then(() => {
             history.replaceState({ path: initialPath }, '', window.location.href);
         });
     </script>

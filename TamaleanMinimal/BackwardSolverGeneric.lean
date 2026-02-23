@@ -362,6 +362,7 @@ def ActionExistenceConstraint.termVars : ActionExistenceConstraint → List Term
 /-- Structured goal type: inspectable at runtime, derives proposition via toProp -/
 inductive BackwardSearchGoal {Proto : Protocol} where
   | factGoal : FactPattern → IndexVar → BackwardSearchGoal
+  | actionGoal : ActionFactPattern → IndexVar → BackwardSearchGoal
   | custom : String → (DetailedTrace Proto → TermValuation → Prop) → BackwardSearchGoal
 
 /-- Convert structured goal to its underlying proposition.
@@ -369,6 +370,7 @@ inductive BackwardSearchGoal {Proto : Protocol} where
 def BackwardSearchGoal.toProp {Proto : Protocol}
     : @BackwardSearchGoal Proto → DetailedTrace Proto → IndexValuation → TermValuation → Prop
   | .factGoal fp iv => fun dt v tv => factOccursAt dt (fp.eval tv) (iv.eval v)
+  | .actionGoal afp iv => fun dt v tv => @detailedAtIdx Proto dt (afp.eval tv) (iv.eval v)
   | .custom _ p => fun dt _ tv => p dt tv
 
 @[simp] lemma BackwardSearchGoal.toProp_factGoal {Proto : Protocol}
@@ -376,10 +378,16 @@ def BackwardSearchGoal.toProp {Proto : Protocol}
     (@BackwardSearchGoal.factGoal Proto fp iv).toProp dt v tv ↔ factOccursAt dt (fp.eval tv) (iv.eval v) :=
   Iff.rfl
 
+@[simp] lemma BackwardSearchGoal.toProp_actionGoal {Proto : Protocol}
+    (afp : ActionFactPattern) (iv : IndexVar) (dt : DetailedTrace Proto) (v : IndexValuation) (tv : TermValuation) :
+    (@BackwardSearchGoal.actionGoal Proto afp iv).toProp dt v tv ↔ @detailedAtIdx Proto dt (afp.eval tv) (iv.eval v) :=
+  Iff.rfl
+
 /-- Human-readable description of a structured goal -/
 def BackwardSearchGoal.describe {Proto : Protocol}
     : @BackwardSearchGoal Proto → String
   | .factGoal fp iv => s!"{fp.describe} at {iv.describe}"
+  | .actionGoal afp iv => s!"{afp.describe} at {iv.describe}"
   | .custom desc _ => desc
 
 -- ============================================================================
@@ -409,9 +417,11 @@ def BackwardSearchState.hasActionContradiction {Proto : Protocol}
 def BackwardSearchState.wf {Proto : Protocol} (s : @BackwardSearchState Proto) : Prop :=
   (∀ ic ∈ s.indexConstraints,
     ic.smaller.metaLt s.nextIndexMeta ∧ ic.larger.metaLt s.nextIndexMeta) ∧
-  (∀ g ∈ s.goals, ∀ fp iv,
-    g = @BackwardSearchGoal.factGoal Proto fp iv →
-      iv.metaLt s.nextIndexMeta ∧ fp.metaLt s.nextTermMeta)
+  (∀ g ∈ s.goals,
+    (∀ fp iv, g = @BackwardSearchGoal.factGoal Proto fp iv →
+      iv.metaLt s.nextIndexMeta ∧ fp.metaLt s.nextTermMeta) ∧
+    (∀ afp iv, g = @BackwardSearchGoal.actionGoal Proto afp iv →
+      iv.metaLt s.nextIndexMeta))
 
 def BackwardSearchState.proved {Proto : Protocol} (s : @BackwardSearchState Proto) : (DetailedTrace Proto) → Prop :=
   fun dt => DetailedTraces dt → DetailedValid dt →
@@ -457,6 +467,7 @@ def BackwardSearchState.skolemConsistentAC {Proto : Protocol}
 /-- Extract TermVars from a goal (only factGoals have TermVars) -/
 def BackwardSearchGoal.termVars {Proto : Protocol} : @BackwardSearchGoal Proto → List TermVar
   | .factGoal fp _ => fp.termVars
+  | .actionGoal afp _ => afp.termVars
   | .custom _ _ => []
 
 /-- Broader skolem consistency: all TermVars in action constraints AND goals
@@ -524,6 +535,118 @@ structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
   sourceTermVarsFromFP : ∀ src ∈ sources,
     (∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ fp.termVars) ∧
     (∀ tv ∈ src.premises.flatMap FactPattern.termVars, tv ∈ fp.termVars)
+
+/-- A source for an action fact: which rule produces it and what premises it requires.
+    Similar to FactSource but for action facts. May introduce new term meta variables
+    for unknowns in the premises (e.g., session IDs not mentioned in the action fact).
+    Premises use metaVar IDs 0..newTermMetaCount-1 for introduced variables. -/
+structure ActionFactSource {Proto : Protocol} where
+  name : String
+  newConstraints : (dt : DetailedTrace Proto) → TermValuation → Prop
+  premises : List FactPattern
+  /-- Number of new term meta variables introduced by this source -/
+  newTermMetaCount : Nat
+  actionFacts : List ActionFactPattern
+  actionFactsSound : ∀ afp ∈ actionFacts, ∀ dt tv,
+    newConstraints dt tv → (ActionExistenceConstraint.exists afp).semanticMeaning dt tv
+
+/-- Complete enumeration of rules producing an action fact matching pattern afp.
+    Similar to FactSourceEnumeration but for action facts.
+    Key difference: premises occur at the SAME step as the action (not j < i).
+    May introduce new term meta variables (offset by the state's nextTermMeta). -/
+structure ActionFactSourceEnumeration {Proto : Protocol} (afp : ActionFactPattern) where
+  sources : List (@ActionFactSource Proto)
+  /-- TermVars in action facts come from the action fact pattern -/
+  sourceActionTermVarsFromAFP : ∀ src ∈ sources,
+    ∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ afp.termVars
+  complete : ∀ dt (i : Nat) (tv : TermValuation),
+    DetailedTraces dt → DetailedValid dt →
+    @detailedAtIdx Proto dt (afp.eval tv) i →
+    ∃ src ∈ sources, ∃ tv' : TermValuation,
+      (∀ id : TermMetaId, ¬(id.val < src.newTermMetaCount) → tv' id = tv id) ∧
+      src.newConstraints dt tv' ∧
+      ∀ p ∈ src.premises, factOccursAt dt (p.eval tv') i
+
+/-- Helper: offset meta variable IDs in a TermVar by a constant -/
+def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
+  | .metaVar ⟨k⟩ => .metaVar ⟨k + offset⟩
+  | .concrete t => .concrete t
+  | .skolem s t => .skolem s t
+
+/-- Decompose a compound TermVar: extract first element of a pair. -/
+def TermVar.pairFst : TermVar → TermVar
+  | .concrete (Term.Pair a _) => .concrete a
+  | .skolem _ (Term.Pair a _) => .concrete a
+  | x => x
+
+/-- Decompose a compound TermVar: extract second element of a pair. -/
+def TermVar.pairSnd : TermVar → TermVar
+  | .concrete (Term.Pair _ b) => .concrete b
+  | .skolem _ (Term.Pair _ b) => .concrete b
+  | x => x
+
+/-- Check if two TermVars could potentially match. Returns false only when both
+    have known (concrete/skolem) underlying Terms that differ. MetaVars can match anything. -/
+def TermVar.canMatch : TermVar → TermVar → Bool
+  | .concrete t1, .concrete t2 => t1 == t2
+  | .skolem _ t1, .concrete t2 => t1 == t2
+  | .concrete t1, .skolem _ t2 => t1 == t2
+  | .skolem _ t1, .skolem _ t2 => t1 == t2
+  | _, _ => true  -- metaVar can match anything
+
+/-- Helper: offset meta variable IDs in a FactPattern by a constant -/
+def FactPattern.offsetMeta (offset : Nat) : FactPattern → FactPattern
+  | .In t => .In (t.offsetMeta offset)
+  | .Out t => .Out (t.offsetMeta offset)
+  | .Fr t => .Fr (t.offsetMeta offset)
+  | .Psk a b c => .Psk (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .KD t => .KD (t.offsetMeta offset)
+  | .KU t => .KU (t.offsetMeta offset)
+  | .Setup_I a b c d => .Setup_I (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
+  | .Setup_R a b c d => .Setup_R (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
+  | .St_I_1 a b c d e => .St_I_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_R_1 a b c d e => .St_R_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_I_2 a b c d e => .St_I_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_R_2 a b c d e => .St_R_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+
+/-- Helper: offset meta variable IDs in an ActionFactPattern by a constant -/
+def ActionFactPattern.offsetMeta (offset : Nat) : ActionFactPattern → ActionFactPattern
+  | .Fresh t => .Fresh (t.offsetMeta offset)
+  | .Register a b c => .Register (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .Reveal t => .Reveal (t.offsetMeta offset)
+  | .K t => .K (t.offsetMeta offset)
+  | .KU t => .KU (t.offsetMeta offset)
+  | .Running a b c => .Running (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .Commit a b c => .Commit (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .Secret a b c => .Secret (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .Honest t => .Honest (t.offsetMeta offset)
+  | .Finish => .Finish
+
+/-- Helper: describe an ActionFactPattern (for action goal display in REPL) -/
+def ActionFactSource.describe {Proto : Protocol} (src : @ActionFactSource Proto) : String :=
+  s!"→ {src.name}"
+
+/-- Helper: construct successor states from action goal resolution (runtime only, no soundness proof).
+    Used by the REPL to resolve actionGoals interactively. -/
+def performActionStep {Proto : Protocol}
+    (s : @BackwardSearchState Proto) (goalIdx : Nat)
+    (afseLookup : (afp : ActionFactPattern) → Option (@ActionFactSourceEnumeration Proto afp))
+    : Option (List (@BackwardSearchState Proto)) :=
+  match s.goals[goalIdx]? with
+  | some (.actionGoal afp iv) =>
+    match afseLookup afp with
+    | some afse =>
+      some (afse.sources.map fun src =>
+        @BackwardSearchState.mk Proto
+          (fun dt tv => s.constraints dt tv ∧ src.newConstraints dt tv)
+          (src.premises.map (fun p => @BackwardSearchGoal.factGoal Proto
+              (p.offsetMeta s.nextTermMeta.val) iv) ++ s.goals.eraseIdx goalIdx)
+          s.indexConstraints
+          (s.actionConstraints ++ src.actionFacts.map .exists)
+          s.nextIndexMeta
+          ⟨s.nextTermMeta.val + src.newTermMetaCount⟩)
+    | none => none
+  | _ => none
 
 /-- Helper: if l[n]? = some a then a ∈ l -/
 private lemma mem_of_getElem?_eq_some {α : Type*} {l : List α} {n : Nat} {a : α}
@@ -622,7 +745,7 @@ def factResolutionStep {Proto : Protocol}
         · -- New constraint: jMeta < iv
           show v' s.nextIndexMeta < iv.eval v'
           simp only [v', if_pos rfl]
-          rw [IndexVar.eval_eq_of_metaLt (hFreshGoals _ hGoalMem fp iv rfl).1 v' v hv'_agree]
+          rw [IndexVar.eval_eq_of_metaLt ((hFreshGoals _ hGoalMem).1 fp iv rfl).1 v' v hv'_agree]
           exact hj_lt
         · -- Old constraint: holds under v, transfer to v' via freshness
           have ⟨hsf, hlf⟩ := hFreshIC _ hic_old
@@ -643,9 +766,14 @@ def factResolutionStep {Proto : Protocol}
           cases sg with
           | factGoal fp' giv =>
             simp only [BackwardSearchGoal.toProp_factGoal]
-            have ⟨hiv_lt, hfp_lt⟩ := hFreshGoals _ hg_mem fp' giv rfl
+            have ⟨hiv_lt, hfp_lt⟩ := (hFreshGoals _ hg_mem).1 fp' giv rfl
             rw [IndexVar.eval_eq_of_metaLt hiv_lt v' v hv'_agree]
             exact (BackwardSearchGoal.toProp_factGoal fp' giv dt v tv).mp (hallgoals _ hg_mem)
+          | actionGoal afp' giv =>
+            simp only [BackwardSearchGoal.toProp_actionGoal]
+            have hiv_lt := (hFreshGoals _ hg_mem).2 afp' giv rfl
+            rw [IndexVar.eval_eq_of_metaLt hiv_lt v' v hv'_agree]
+            exact (BackwardSearchGoal.toProp_actionGoal afp' giv dt v tv).mp (hallgoals _ hg_mem)
           | custom desc p =>
             exact hallgoals _ hg_mem)
 
@@ -713,7 +841,7 @@ private lemma performStep_preserves_wf {Proto : Protocol}
       obtain ⟨src, hsrc_mem, rfl⟩ := List.mem_map.mp hSucc
       obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
       have hGoalMem := mem_of_getElem?_eq_some heq
-      have ⟨hiv_lt, hfp_lt⟩ := hFreshGoals _ hGoalMem fp iv rfl
+      have ⟨hiv_lt, hfp_lt⟩ := (hFreshGoals _ hGoalMem).1 fp iv rfl
       constructor
       · -- Index constraints: { smaller := jMeta, larger := iv } :: s.indexConstraints
         intro ic hic_mem
@@ -725,24 +853,30 @@ private lemma performStep_preserves_wf {Proto : Protocol}
           have ⟨hsf, hlf⟩ := hFreshIC _ hic_old
           exact ⟨IndexVar.metaLt_succ hsf, IndexVar.metaLt_succ hlf⟩
       · -- Goals: src.premises.map (.factGoal · jMeta) ++ s.goals.eraseIdx goalIdx
-        intro g hg_mem fp' iv' heq'
+        intro g hg_mem
         simp only [List.mem_append, List.mem_map] at hg_mem
         rcases hg_mem with ⟨p, hp_mem, rfl⟩ | hg_old
         · -- New premise goal: .factGoal p jMeta
-          obtain ⟨rfl, rfl⟩ := heq'
           constructor
-          · -- jMeta.metaLt (n+1)
-            exact Nat.lt_succ_self _
-          · -- p.metaLt s.nextTermMeta
-            have htvs := (fse.sourceTermVarsFromFP src hsrc_mem).2
-            apply FactPattern.metaLt_of_termVars
-            intro tv htv
-            exact FactPattern.metaLt_implies_termVars hfp_lt tv
-              (htvs tv (List.mem_flatMap.mpr ⟨fp', hp_mem, htv⟩))
+          · -- factGoal check
+            intro fp' iv' heq'
+            obtain ⟨rfl, rfl⟩ := heq'
+            exact ⟨Nat.lt_succ_self _, by
+              have htvs := (fse.sourceTermVarsFromFP src hsrc_mem).2
+              apply FactPattern.metaLt_of_termVars
+              intro tv htv
+              exact FactPattern.metaLt_implies_termVars hfp_lt tv
+                (htvs tv (List.mem_flatMap.mpr ⟨p, hp_mem, htv⟩))⟩
+          · -- actionGoal check (vacuous: new goal is factGoal)
+            intro afp' iv' heq'; simp at heq'
         · -- Surviving goal from eraseIdx
           have hg_orig := mem_of_mem_eraseIdx hg_old
-          have ⟨hiv_lt', hfp_lt'⟩ := hFreshGoals _ hg_orig fp' iv' heq'
-          exact ⟨IndexVar.metaLt_succ hiv_lt', hfp_lt'⟩
+          have ⟨hfact, haction⟩ := hFreshGoals _ hg_orig
+          exact ⟨fun fp' iv' heq' => by
+            have ⟨hiv_lt', hfp_lt'⟩ := hfact fp' iv' heq'
+            exact ⟨IndexVar.metaLt_succ hiv_lt', hfp_lt'⟩,
+            fun afp' iv' heq' =>
+              IndexVar.metaLt_succ (haction afp' iv' heq')⟩
     · contradiction
   · contradiction
 

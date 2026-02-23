@@ -62,16 +62,44 @@ structure SearchReplState where
   stepHistory : List StepEntry := []
   selectedGoalIdx : Nat := 0
 
-/-- Metadata about the rule that generated the initial backward search goals.
-    Rendered as a "zeroth" rule box in the DOT visualization. -/
-structure OriginRuleInfo where
+/-- A registered Tamarin-style lemma for interactive backward search. -/
+structure TamarinLemma where
   name : String
-  actions : List String
-  conclusions : List String
+  description : String
+  initState : @BackwardSearchState MinimalProtocol
+  varNames : List (Term × String) := []  -- display mapping: (Term.Fresh 0, "I"), ...
+
+/-- Display a TermVar using variable name mappings. -/
+def TermVar.describeWith (varNames : List (Term × String)) : TermVar → String
+  | .concrete t => (varNames.find? (·.1 == t)).map (·.2) |>.getD (toString t)
+  | .metaVar id => s!"?t{id.val}"
+  | .skolem name _ => name
 
 -- ============================================================================
 -- JSON Generation
 -- ============================================================================
+
+/-- Try to perform a step on the given goal, trying factGoal resolution first,
+    then actionGoal resolution. Returns the list of successor states. -/
+private def tryPerformStep (s : @BackwardSearchState MinimalProtocol) (goalIdx : Nat)
+    : Option (List (@BackwardSearchState MinimalProtocol)) :=
+  match performStep s goalIdx minimalPSKFseLookup (by sorry) with
+  | some step => some step.successors
+  | none => performActionStep s goalIdx minimalPSKAfseLookup
+
+/-- Get the source name for a step at the given goal and source index. -/
+private def getSourceNameAt (s : @BackwardSearchState MinimalProtocol) (goalIdx sourceIdx : Nat)
+    : String :=
+  match s.goals[goalIdx]? with
+  | some (.factGoal f _) =>
+    match minimalPSKFseLookup f with
+    | some fse => (fse.sources[sourceIdx]?.map (·.name)).getD "unknown"
+    | none => "unknown"
+  | some (.actionGoal afp _) =>
+    match minimalPSKAfseLookup afp with
+    | some afse => (afse.sources[sourceIdx]?.map (·.name)).getD "unknown"
+    | none => "unknown"
+  | _ => "unknown"
 
 /-- Describe a goal for JSON output -/
 def goalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat) : String :=
@@ -80,18 +108,28 @@ def goalToJson (goal : @BackwardSearchGoal MinimalProtocol) (idx : Nat) : String
     | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
     | BackwardSearchGoal.factGoal _ (.skolem _ _) => "factGoal"
     | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
+    | BackwardSearchGoal.actionGoal _ _ => "actionGoal"
     | BackwardSearchGoal.custom _ _ => "custom"
   let indexInfo := match goal with
     | BackwardSearchGoal.factGoal _ iv => s!", \"indexVar\": \"{escapeJson iv.describe}\""
+    | BackwardSearchGoal.actionGoal _ iv => s!", \"indexVar\": \"{escapeJson iv.describe}\""
     | _ => ""
   let hasFSE := match goal with
     | BackwardSearchGoal.factGoal f _ => (minimalPSKFseLookup f).isSome
+    | BackwardSearchGoal.actionGoal _ _ => true
     | BackwardSearchGoal.custom _ _ => false
   let sourcesJson := match goal with
     | BackwardSearchGoal.factGoal f _ =>
       match minimalPSKFseLookup f with
       | some fse =>
         let srcs := fse.sources.mapIdx fun i (src : @FactSource MinimalProtocol) =>
+          s!"\{\"index\": {i}, \"name\": \"{escapeJson src.name}\"}"
+        "[" ++ ", ".intercalate srcs ++ "]"
+      | none => "[]"
+    | BackwardSearchGoal.actionGoal afp _ =>
+      match minimalPSKAfseLookup afp with
+      | some afse =>
+        let srcs := afse.sources.mapIdx fun i (src : @ActionFactSource MinimalProtocol) =>
           s!"\{\"index\": {i}, \"name\": \"{escapeJson src.name}\"}"
         "[" ++ ", ".intercalate srcs ++ "]"
       | none => "[]"
@@ -129,6 +167,16 @@ private def getStepRuleInfo (entry : StepEntry)
         (premises, actions, conclusion)
       | none => ([], [], conclusion)
     | none => ([], [], conclusion)
+  | some (BackwardSearchGoal.actionGoal afp _) =>
+    match minimalPSKAfseLookup afp with
+    | some afse =>
+      match afse.sources[entry.sourceIdx]? with
+      | some src =>
+        let premises := src.premises.map FactPattern.describe
+        let actions := src.actionFacts.map ActionFactPattern.describe
+        (premises, actions, conclusion)
+      | none => ([], [], conclusion)
+    | none => ([], [], conclusion)
   | _ => ([], [], conclusion)
 
 /-- Get the number of premises for a step (used for provenance tracking). -/
@@ -141,13 +189,20 @@ private def getStepPremiseCount (entry : StepEntry) : Nat :=
       | some src => src.premises.length
       | none => 0
     | none => 0
+  | some (BackwardSearchGoal.actionGoal afp _) =>
+    match minimalPSKAfseLookup afp with
+    | some afse =>
+      match afse.sources[entry.sourceIdx]? with
+      | some src => src.premises.length
+      | none => 0
+    | none => 0
   | _ => 0
 
 /-- Generate DOT visualization for backward search state.
     Shows Tamarin-style rule boxes with premises/actions/conclusions and
     edges connecting conclusions to the premises they feed.
-    The origin rule box represents the rule that produced the initial goals. -/
-def searchToDot (ist : SearchReplState) (origin : OriginRuleInfo) : String :=
+    The origin box shows the lemma's initial goals. -/
+def searchToDot (ist : SearchReplState) (lemmaName : String) : String :=
   let header := String.join [
     "digraph IntrinsicSearch {\n",
     "  rankdir=TB;\n",
@@ -158,14 +213,14 @@ def searchToDot (ist : SearchReplState) (origin : OriginRuleInfo) : String :=
   ]
   -- Steps in chronological order
   let steps := ist.stepHistory.reverse
-  -- Initial goal count (premises of the origin rule)
+  -- Initial goal count
   let initialGoalCount := match steps.head? with
     | some entry => entry.previousState.goals.length
     | none => ist.currentState.goals.length
-  -- Build origin rule box (the rule that generated the initial goals)
-  -- Use "at i" instead of the concrete index (which is misleadingly 0)
+  -- Build origin box from initial goals
   let describeGoalAtI : @BackwardSearchGoal MinimalProtocol → String
     | .factGoal fp _ => s!"{FactPattern.describe fp} at i"
+    | .actionGoal afp _ => s!"{ActionFactPattern.describe afp} at i"
     | .custom desc _ => desc
   let initialGoalDescs := match steps.head? with
     | some entry => entry.previousState.goals.map describeGoalAtI
@@ -173,19 +228,12 @@ def searchToDot (ist : SearchReplState) (origin : OriginRuleInfo) : String :=
   let originPremCells := if initialGoalDescs.isEmpty then "<TD>&nbsp;</TD>"
     else initialGoalDescs.mapIdx (fun i desc =>
       s!"<TD PORT=\"p{i}\">{escapeHTML desc}</TD>") |> "".intercalate
-  let originMaxCols := max (max initialGoalDescs.length origin.conclusions.length) 1
-  let originActionsStr := if origin.actions.isEmpty then ""
-    else "[" ++ ", ".intercalate (origin.actions.map escapeHTML) ++ "]"
-  let originRuleCell := s!"<TD COLSPAN=\"{originMaxCols}\">#i: {escapeHTML origin.name}{originActionsStr}</TD>"
-  let originConcCells := if origin.conclusions.isEmpty then
-      s!"<TD PORT=\"c0\" COLSPAN=\"{originMaxCols}\">&nbsp;</TD>"
-    else origin.conclusions.mapIdx (fun i desc =>
-      s!"<TD PORT=\"c{i}\">{escapeHTML desc}</TD>") |> "".intercalate
+  let originMaxCols := max initialGoalDescs.length 1
+  let originRuleCell := s!"<TD COLSPAN=\"{originMaxCols}\">{escapeHTML lemmaName}</TD>"
   let originTable := String.join [
     "<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" BGCOLOR=\"#90EE90\">",
     "<TR>", originPremCells, "</TR>",
     "<TR>", originRuleCell, "</TR>",
-    "<TR>", originConcCells, "</TR>",
     "</TABLE>"
   ]
   let originNode := s!"  rule_origin [shape=none, label=<{originTable}>];\n\n"
@@ -238,28 +286,61 @@ def searchToDot (ist : SearchReplState) (origin : OriginRuleInfo) : String :=
 -- Path Navigation JSON
 -- ============================================================================
 
-/-- Build the i1Send origin rule info for the running_implies_fresh property.
-    This is the rule that produces the Running action referenced by the property. -/
-private def mkRunningFreshOrigin : OriginRuleInfo :=
-  let tvI : TermVar   := .skolem "I" (Term.Fresh 1)
-  let tvR : TermVar   := .skolem "R" (Term.Fresh 2)
-  let tvSid : TermVar := .metaVar ⟨0⟩
-  let tvPsk : TermVar := .metaVar ⟨1⟩
-  let tvN : TermVar   := .skolem "n" (Term.Fresh 0)
-  let tvConstR : TermVar := .concrete (Term.Const "R")
-  let tvConstI : TermVar := .concrete (Term.Const "I")
-  let tvConst1 : TermVar := .concrete (Term.Const "1")
-  { name := "i1Send"
-    actions := [s!"Running({tvConstR.describe}, {tvConstI.describe}, ⟨⟨{tvI.describe}, {tvR.describe}⟩, {tvN.describe}⟩)"]
-    conclusions := [
-      (FactPattern.St_I_1 tvI tvSid tvR tvPsk tvN).describe,
-      s!"Out(senc(⟨{tvConst1.describe}, {tvN.describe}⟩, {tvPsk.describe}))"
-    ] }
+def runningImpliesFreshSpecificLemma: TamarinLemma := {
+  name := "running_implies_fresh_specific",
+  description := "∀ I R n #i. Running('R','I',⟨⟨I,R⟩,n⟩) @ #i ==> ∃ #j. Fresh(n) @ #j",
+  initState := @BackwardSearchState.mk MinimalProtocol
+    (fun dt _tv =>
+      (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (Term.Fresh 2)) j) ∧
+        @detailedAtIdx MinimalProtocol dt
+        (ActionFact.Running (Term.Const "R") (Term.Const "I")
+        (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))) 0)
+    [.actionGoal
+      (.Running (.concrete (Term.Const "R")) (.concrete (Term.Const "I"))
+        (.concrete (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))))
+          (.concrete 0)]
+    []
+    [.notExists (.Fresh (.concrete (Term.Fresh 2)))] ⟨0⟩ ⟨0⟩,
+  varNames := [(Term.Fresh 0, "I"), (Term.Fresh 1, "R"), (Term.Fresh 2, "n")]
+}
+
+def runningImpliesFreshLemma: TamarinLemma := {
+  name := "running_implies_fresh",
+  description := "∀ S1 S2 I R n #i. Running(S1, S2, ⟨⟨I,R⟩,n⟩) @ #i ==> ∃ #j. Fresh(n) @ #j",
+  initState := @BackwardSearchState.mk MinimalProtocol
+    (fun dt tv =>
+      (¬∃ j, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (Term.Fresh 2)) j) ∧
+        @detailedAtIdx MinimalProtocol dt
+        (ActionFact.Running (tv ⟨0⟩) (tv ⟨1⟩)
+        (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))) 0)
+    [.actionGoal
+      (.Running (.metaVar ⟨0⟩) (.metaVar ⟨1⟩)
+        (.concrete (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))))
+          (.concrete 0)]
+    []
+    [.notExists (.Fresh (.concrete (Term.Fresh 2)))] ⟨0⟩ ⟨2⟩,
+  varNames := [(Term.Fresh 0, "I"), (Term.Fresh 1, "R"), (Term.Fresh 2, "n")]
+}
+
+/-- The default set of lemmas available for backward search exploration. -/
+def minimalPSKLemmaRegistry : List TamarinLemma :=
+  [runningImpliesFreshSpecificLemma, runningImpliesFreshLemma]
+
+/-- Find a lemma by name in the registry. -/
+def findLemma (name : String) : Option TamarinLemma :=
+  minimalPSKLemmaRegistry.find? (·.name == name)
+
+/-- The default lemma (first in the registry). -/
+def defaultLemma : TamarinLemma :=
+  match minimalPSKLemmaRegistry with
+  | l :: _ => l
+  | [] => { name := "none", description := ""
+            initState := @BackwardSearchState.mk MinimalProtocol (fun _ _ => True) [] [] [] ⟨0⟩ ⟨0⟩ }
 
 /-- Generate the enhanced JSON response for path navigation.
     Includes allGoals, choices, path, selectedGoalIdx, goal, indexConstraints,
     property description, and DOT visualization. -/
-def pathToJson (ist : SearchReplState) (path : String) : String :=
+def pathToJson (ist : SearchReplState) (path : String) (lem : TamarinLemma := defaultLemma) : String :=
   let selectedIdx := if ist.selectedGoalIdx < ist.currentState.goals.length
                      then ist.selectedGoalIdx else 0
   -- allGoals: all goals with selected flag
@@ -270,6 +351,7 @@ def pathToJson (ist : SearchReplState) (path : String) : String :=
       | BackwardSearchGoal.factGoal _ (.concrete _) => "factGoal"
       | BackwardSearchGoal.factGoal _ (.skolem _ _) => "factGoal"
       | BackwardSearchGoal.factGoal _ (.metaIdx _) => "factGoal_meta"
+      | BackwardSearchGoal.actionGoal _ _ => "actionGoal"
       | BackwardSearchGoal.custom _ _ => "custom"
     s!"\{\"index\": {i}, \"content\": \"{desc}\", \"selected\": {sel}, \"type\": \"{typ}\"}"
   let allGoalsStr := "[" ++ ", ".intercalate allGoalsJson ++ "]"
@@ -287,6 +369,13 @@ def pathToJson (ist : SearchReplState) (path : String) : String :=
           s!"\{\"index\": {i}, \"rule\": \"{selectedIdx}/{i}\", \"sourceName\": \"{escapeJson src.name}\"}"
         "[" ++ ", ".intercalate srcs ++ "]"
       | none => "[]"
+    | some (BackwardSearchGoal.actionGoal afp _) =>
+      match minimalPSKAfseLookup afp with
+      | some afse =>
+        let srcs := afse.sources.mapIdx fun i (src : @ActionFactSource MinimalProtocol) =>
+          s!"\{\"index\": {i}, \"rule\": \"{selectedIdx}/{i}\", \"sourceName\": \"{escapeJson src.name}\"}"
+        "[" ++ ", ".intercalate srcs ++ "]"
+      | none => "[]"
     | _ => "[]"
   -- Index constraints + action constraints
   let indexConstraintsJson := ist.currentState.indexConstraints.map fun ic =>
@@ -295,10 +384,9 @@ def pathToJson (ist : SearchReplState) (path : String) : String :=
     s!"\"{escapeJson (ActionExistenceConstraint.describe ac)}\""
   let constraintsStr := "[" ++ ", ".intercalate (indexConstraintsJson ++ actionConstraintsJson) ++ "]"
   -- Property description
-  let propertyDesc := "running_implies_fresh: ∀ I R n i, Running('R','I',⟨⟨I,R⟩,n⟩) @ i ⟹ ∃ j, Fresh(n) @ j"
-  let origin := mkRunningFreshOrigin
+  let propertyDesc := s!"{lem.name}: {lem.description}"
   -- DOT visualization
-  let dot := searchToDot ist origin
+  let dot := searchToDot ist lem.name
   -- Build response
   if ist.currentState.hasActionContradiction then
     s!"\{\"status\": \"contradicted\", \"path\": \"{escapeJson path}\", \"allGoals\": {allGoalsStr}, \"choices\": [], \"indexConstraints\": {constraintsStr}, \"property\": \"{escapeJson propertyDesc}\", \"dot\": \"{escapeJson dot}\", \"message\": \"Constraint contradiction detected\"}"
@@ -363,16 +451,11 @@ def replayPath (initState : @BackwardSearchState MinimalProtocol)
         -- Odd segment: just select the goal, don't enter a successor
         some { ist with selectedGoalIdx := goalIdx }
       | goalIdx :: successorIdx :: rest =>
-        match performStep ist.currentState goalIdx minimalPSKFseLookup (by sorry) with
-        | some step =>
-          match step.successors[successorIdx]? with
+        match tryPerformStep ist.currentState goalIdx with
+        | some succs =>
+          match succs[successorIdx]? with
           | some succ =>
-            let sourceName := match ist.currentState.goals[goalIdx]? with
-              | some (BackwardSearchGoal.factGoal f _) =>
-                match minimalPSKFseLookup f with
-                | some fse => (fse.sources[successorIdx]?.map (·.name)).getD "unknown"
-                | none => "unknown"
-              | _ => "unknown"
+            let sourceName := getSourceNameAt ist.currentState goalIdx successorIdx
             let entry : StepEntry := {
               goalIdx := goalIdx
               sourceIdx := successorIdx
@@ -395,7 +478,7 @@ def replayPath (initState : @BackwardSearchState MinimalProtocol)
 
 structure ReplState where
   searchState : Option SearchReplState := none
-  lemmaName : String := "running_fresh"
+  currentLemma : TamarinLemma := defaultLemma
 
 -- ============================================================================
 -- REPL Loop
@@ -417,18 +500,31 @@ partial def replLoop (state : ReplState) : IO Unit := do
   replLoop newState
 
 where
-  /-- The default initial state for the running_implies_fresh property. -/
-  defaultInitState : @BackwardSearchState MinimalProtocol :=
-    runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
-
   processCommand (state : ReplState) (cmd : String) : ReplState × String :=
     let words := cmd.splitOn " " |>.filter (· != "")
+    let lem := state.currentLemma
     match words with
+    | ["list"] =>
+      -- Return available lemmas as JSON
+      let lemmasJson := minimalPSKLemmaRegistry.map fun l =>
+        s!"\{\"name\": \"{escapeJson l.name}\", \"description\": \"{escapeJson l.description}\"}"
+      let currentName := escapeJson lem.name
+      (state, s!"\{\"status\": \"ok\", \"lemmas\": [{", ".intercalate lemmasJson}], \"current\": \"{currentName}\"}")
+
     | ["init"] =>
-      let initState := defaultInitState
-      let ist : SearchReplState := { currentState := initState }
+      let ist : SearchReplState := { currentState := lem.initState }
       let newState := { state with searchState := some ist }
       (newState, stateToJson ist)
+
+    | ["init", name] =>
+      match findLemma name with
+      | some l =>
+        let ist : SearchReplState := { currentState := l.initState }
+        let newState := { state with searchState := some ist, currentLemma := l }
+        (newState, stateToJson ist)
+      | none =>
+        let names := minimalPSKLemmaRegistry.map (·.name)
+        (state, s!"\{\"status\": \"error\", \"message\": \"Unknown lemma '{escapeJson name}'. Available: {names}\"}")
 
     | ["choices"] =>
       match state.searchState with
@@ -441,16 +537,11 @@ where
       | some ist =>
         match goalIdxStr.toNat?, sourceIdxStr.toNat? with
         | some goalIdx, some sourceIdx =>
-          match performStep ist.currentState goalIdx minimalPSKFseLookup (by sorry) with
-          | some step =>
-            match step.successors[sourceIdx]? with
+          match tryPerformStep ist.currentState goalIdx with
+          | some succs =>
+            match succs[sourceIdx]? with
             | some succ =>
-              let sourceName := match ist.currentState.goals[goalIdx]? with
-                | some (BackwardSearchGoal.factGoal f _) =>
-                  match minimalPSKFseLookup f with
-                  | some fse => (fse.sources[sourceIdx]?.map (·.name)).getD "unknown"
-                  | none => "unknown"
-                | _ => "unknown"
+              let sourceName := getSourceNameAt ist.currentState goalIdx sourceIdx
               let entry : StepEntry := {
                 goalIdx := goalIdx
                 sourceIdx := sourceIdx
@@ -466,7 +557,7 @@ where
             | none =>
               (state, s!"\{\"status\": \"error\", \"message\": \"Source index {sourceIdx} out of range\"}")
           | none =>
-            (state, s!"\{\"status\": \"error\", \"message\": \"No FSE available for goal {goalIdx}\"}")
+            (state, s!"\{\"status\": \"error\", \"message\": \"No sources available for goal {goalIdx}\"}")
         | _, _ =>
           (state, "{\"status\": \"error\", \"message\": \"Invalid arguments. Usage: step <goalIdx> <sourceIdx>\"}")
 
@@ -494,17 +585,17 @@ where
     | "path" :: pathParts =>
       -- Navigate to a path (alternating goalIdx/successorIdx segments)
       let pathStr := " ".intercalate pathParts
-      let initState := defaultInitState
+      let initState := lem.initState
       match replayPath initState pathStr with
       | some ist =>
         let newState := { state with searchState := some ist }
-        (newState, pathToJson ist pathStr)
+        (newState, pathToJson ist pathStr lem)
       | none =>
         -- Empty path: return initial state
         if pathStr.trim.isEmpty then
           let ist : SearchReplState := { currentState := initState }
           let newState := { state with searchState := some ist }
-          (newState, pathToJson ist "")
+          (newState, pathToJson ist "" lem)
         else
           (state, s!"\{\"status\": \"error\", \"message\": \"Cannot navigate to path: {escapeJson pathStr}\"}")
 
@@ -522,7 +613,7 @@ where
             let pathSegments := ist.stepHistory.reverse.map fun entry =>
               s!"{entry.goalIdx}/{entry.sourceIdx}"
             let pathStr := "/".intercalate pathSegments
-            (newState, pathToJson newIst pathStr)
+            (newState, pathToJson newIst pathStr lem)
           else
             (state, s!"\{\"status\": \"error\", \"message\": \"Invalid goal index: {idx}\"}")
         | none =>
@@ -533,13 +624,11 @@ where
       match state.searchState with
       | none => (state, "{\"status\": \"error\", \"message\": \"State not initialized.\"}")
       | some ist =>
-        let origin := mkRunningFreshOrigin
-        let dot := searchToDot ist origin
+        let dot := searchToDot ist lem.name
         (state, "{\"status\": \"ok\", \"dot\": \"" ++ escapeJson dot ++ "\"}")
 
     | ["reset"] =>
-      let initState := defaultInitState
-      let ist : SearchReplState := { currentState := initState }
+      let ist : SearchReplState := { currentState := lem.initState }
       let newState := { state with searchState := some ist }
       (newState, stateToJson ist)
 
@@ -551,6 +640,7 @@ where
 -- ============================================================================
 
 def main (_args : List String) : IO Unit := do
-  IO.println "BackwardSearch REPL (running_implies_fresh)"
-  IO.println "Commands: init, choices, step <goalIdx> <sourceIdx>, back, lean, path <g/s/...>, goal <idx>, dot, reset, quit"
+  let lem := defaultLemma
+  IO.println s!"BackwardSearch REPL ({lem.name})"
+  IO.println "Commands: list, init [name], choices, step <goalIdx> <sourceIdx>, back, lean, path <g/s/...>, goal <idx>, dot, reset, quit"
   replLoop {}

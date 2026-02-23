@@ -153,6 +153,128 @@ def pskSourceEnumeration (a b c : TermVar) :
       | b2Send => simp at hq
       | a2Receive _ => simp at hq
 
+/-- FSE for St_I_1: produced only by i1Send.
+    Premises: Setup_I(I, sid, R, psk) and Fr(n). -/
+def stI1SourceEnumeration (a b c d e : TermVar) :
+    @FactSourceEnumeration MinimalProtocol (.St_I_1 a b c d e) where
+  sources := [{ name := "i1Send"
+                newConstraints := fun _ _ => True
+                premises := [.Setup_I a b c d, .Fr e]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
+  complete := by
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir => cases bir <;> simp at hq
+    | protocol pr =>
+      cases pr with
+      | i1Send _ =>
+        simp at hq
+        obtain ⟨ha, hb, hc, hd, he⟩ := hq
+        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        cases hp with
+        | inl hsetup =>
+          subst hsetup; simp [FactPattern.eval]
+          rw [ha, hb, hc, hd]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        | inr hfr =>
+          subst hfr; simp [FactPattern.eval]
+          rw [he]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+      | registerPsk _ _ _ => simp at hq
+      | revealPsk => simp at hq
+      | initA _ _ _ => simp at hq
+      | initB _ _ _ => simp at hq
+      | r1Receive => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
+
+/-- FSE for St_R_1: produced only by r1Receive.
+    Premises: Setup_R(R, sid, I, psk). The In(senc(<"1",n>,psk)) premise is omitted
+    because compound term patterns cannot be expressed with the current TermVar type. -/
+def stR1SourceEnumeration (a b c d e : TermVar) :
+    @FactSourceEnumeration MinimalProtocol (.St_R_1 a b c d e) where
+  sources := [{ name := "r1Receive"
+                newConstraints := fun _ _ => True
+                premises := [.Setup_R a b c d]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
+  complete := by
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir => cases bir <;> simp at hq
+    | protocol pr =>
+      cases pr with
+      | r1Receive =>
+        simp at hq
+        obtain ⟨ha, hb, hc, hd, _he⟩ := hq
+        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        subst hp; simp [FactPattern.eval]
+        rw [ha, hb, hc, hd]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+      | registerPsk _ _ _ => simp at hq
+      | revealPsk => simp at hq
+      | initA _ _ _ => simp at hq
+      | initB _ _ _ => simp at hq
+      | i1Send _ => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
+
+/-- FSE for Setup_R: produced only by initB.
+    Premises: Fr(sid) and Psk(I, R, psk). -/
+def setupRSourceEnumeration (a b c d : TermVar) :
+    @FactSourceEnumeration MinimalProtocol (.Setup_R a b c d) where
+  sources := [{ name := "initB"
+                newConstraints := fun _ _ => True
+                premises := [.Fr b, .Psk c a d]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem; simp at hmem; subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
+  complete := by
+    intro dt i tv htraces _hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir => cases bir <;> simp at hq
+    | protocol pr =>
+      cases pr with
+      | initB _ _ _ =>
+        simp at hq
+        obtain ⟨ha, hb, hc, hd⟩ := hq
+        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        cases hp with
+        | inl hfr =>
+          subst hfr; simp [FactPattern.eval]
+          rw [hb]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        | inr hpsk =>
+          subst hpsk; simp [FactPattern.eval]
+          rw [hc, ha, hd]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+      | registerPsk _ _ _ => simp at hq
+      | revealPsk => simp at hq
+      | initA _ _ _ => simp at hq
+      | i1Send _ => simp at hq
+      | r1Receive => simp at hq
+      | b2Send => simp at hq
+      | a2Receive _ => simp at hq
+
 -- ============================================================================
 -- FSE Lookup
 -- ============================================================================
@@ -162,7 +284,166 @@ def pskSourceEnumeration (a b c : TermVar) :
 def minimalPSKFseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration MinimalProtocol fp)
   | .Fr t => some (frSourceEnumeration t)
   | .Setup_I a b c d => some (setupISourceEnumeration a b c d)
+  | .Setup_R a b c d => some (setupRSourceEnumeration a b c d)
   | .Psk a b c => some (pskSourceEnumeration a b c)
+  | .St_I_1 a b c d e => some (stI1SourceEnumeration a b c d e)
+  | .St_R_1 a b c d e => some (stR1SourceEnumeration a b c d e)
+  | _ => none
+
+-- ============================================================================
+-- MinimalPSK ActionFactSourceEnumeration Instances
+-- ============================================================================
+
+/-- AFSE for Running(a, b, c): produced by i1Send and b2Send.
+    Decomposes c = Pair(Pair(I,R),n) to reuse bound variables I, R, n in premises.
+    Only sid and psk get fresh metavars. -/
+def runningAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Running a b c) where
+  sources :=
+    let i1Send : @ActionFactSource MinimalProtocol :=
+      { name := "i1Send"
+        newConstraints := fun _dt _tv => True
+        premises := [.Setup_I (c.pairFst.pairFst) (.metaVar ⟨0⟩) (c.pairFst.pairSnd) (.metaVar ⟨1⟩),
+                     .Fr (c.pairSnd)]
+        newTermMetaCount := 2
+        actionFacts := []
+        actionFactsSound := by intro afp hmem; simp at hmem }
+    let b2Send : @ActionFactSource MinimalProtocol :=
+      { name := "b2Send"
+        newConstraints := fun _dt _tv => True
+        premises := [.St_R_1 (c.pairFst.pairSnd) (.metaVar ⟨0⟩) (c.pairFst.pairFst) (.metaVar ⟨1⟩) (c.pairSnd)]
+        newTermMetaCount := 2
+        actionFacts := []
+        actionFactsSound := by intro afp hmem; simp at hmem }
+    -- i1Send produces Running(Const "R", Const "I", ...), b2Send produces Running(Const "I", Const "R", ...)
+    (if a.canMatch (.concrete (Term.Const "R")) && b.canMatch (.concrete (Term.Const "I"))
+     then [i1Send] else []) ++
+    (if a.canMatch (.concrete (Term.Const "I")) && b.canMatch (.concrete (Term.Const "R"))
+     then [b2Send] else [])
+  sourceActionTermVarsFromAFP := by sorry
+  complete := by sorry
+
+/-- AFSE for Commit(a, b, c): produced by b2Send and a2Receive.
+    Decomposes c = Pair(Pair(I,R),n) to reuse bound variables. -/
+def commitAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Commit a b c) where
+  sources :=
+    let b2Send : @ActionFactSource MinimalProtocol :=
+      { name := "b2Send"
+        newConstraints := fun _dt _tv => True
+        premises := [.St_R_1 (c.pairFst.pairSnd) (.metaVar ⟨0⟩) (c.pairFst.pairFst) (.metaVar ⟨1⟩) (c.pairSnd)]
+        newTermMetaCount := 2
+        actionFacts := []
+        actionFactsSound := by intro afp hmem; simp at hmem }
+    let a2Receive : @ActionFactSource MinimalProtocol :=
+      { name := "a2Receive"
+        newConstraints := fun _dt _tv => True
+        premises := [.St_I_1 (c.pairFst.pairFst) (.metaVar ⟨0⟩) (c.pairFst.pairSnd) (.metaVar ⟨1⟩) (c.pairSnd),
+                     .In (.metaVar ⟨2⟩)]
+        newTermMetaCount := 3
+        actionFacts := []
+        actionFactsSound := by intro afp hmem; simp at hmem }
+    -- b2Send produces Commit(Const "R", Const "I", ...), a2Receive produces Commit(Const "I", Const "R", ...)
+    (if a.canMatch (.concrete (Term.Const "R")) && b.canMatch (.concrete (Term.Const "I"))
+     then [b2Send] else []) ++
+    (if a.canMatch (.concrete (Term.Const "I")) && b.canMatch (.concrete (Term.Const "R"))
+     then [a2Receive] else [])
+  sourceActionTermVarsFromAFP := by sorry
+  complete := by sorry
+
+/-- AFSE for Secret(a, b, c): produced by b2Send and a2Receive.
+    a, b, c are already the individual variables (R/I, I/R, n). -/
+def secretAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Secret a b c) where
+  sources := [
+    { name := "b2Send"
+      newConstraints := fun _dt _tv => True
+      premises := [.St_R_1 a (.metaVar ⟨0⟩) b (.metaVar ⟨1⟩) c]
+      newTermMetaCount := 2
+      actionFacts := []
+      actionFactsSound := by intro afp hmem; simp at hmem },
+    { name := "a2Receive"
+      newConstraints := fun _dt _tv => True
+      premises := [.St_I_1 a (.metaVar ⟨0⟩) b (.metaVar ⟨1⟩) c, .In (.metaVar ⟨2⟩)]
+      newTermMetaCount := 3
+      actionFacts := []
+      actionFactsSound := by intro afp hmem; simp at hmem }
+  ]
+  sourceActionTermVarsFromAFP := by
+    intro src hmem; simp at hmem
+    rcases hmem with rfl | rfl <;> intro tv htv <;> simp at htv
+  complete := by sorry
+
+/-- AFSE for Honest(t): produced by b2Send and a2Receive. -/
+def honestAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Honest t) where
+  sources := [
+    { name := "b2Send"
+      newConstraints := fun _dt _tv => True
+      premises := [.St_R_1 (.metaVar ⟨0⟩) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩) (.metaVar ⟨3⟩) (.metaVar ⟨4⟩)]
+      newTermMetaCount := 5
+      actionFacts := []
+      actionFactsSound := by intro afp hmem; simp at hmem },
+    { name := "a2Receive"
+      newConstraints := fun _dt _tv => True
+      premises := [.St_I_1 (.metaVar ⟨0⟩) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩) (.metaVar ⟨3⟩) (.metaVar ⟨4⟩),
+                   .In (.metaVar ⟨5⟩)]
+      newTermMetaCount := 6
+      actionFacts := []
+      actionFactsSound := by intro afp hmem; simp at hmem }
+  ]
+  sourceActionTermVarsFromAFP := by
+    intro src hmem; simp at hmem
+    rcases hmem with rfl | rfl <;> intro tv htv <;> simp at htv
+  complete := by sorry
+
+/-- AFSE for Fresh(t): produced by the built-in fr rule. -/
+def freshAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Fresh t) where
+  sources := [{ name := "fr"
+                newConstraints := fun _dt _tv => True
+                premises := [.Fr t]
+                newTermMetaCount := 0
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceActionTermVarsFromAFP := by
+    intro src hmem; simp at hmem; subst hmem; intro tv htv; simp at htv
+  complete := by sorry
+
+/-- AFSE for Register(a, b, c): produced by registerPsk. -/
+def registerAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Register a b c) where
+  sources := [{ name := "registerPsk"
+                newConstraints := fun _dt _tv => True
+                premises := [.Fr c]
+                newTermMetaCount := 0
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceActionTermVarsFromAFP := by
+    intro src hmem; simp at hmem; subst hmem; intro tv htv; simp at htv
+  complete := by sorry
+
+/-- AFSE for Reveal(t): produced by revealPsk.
+    Meta vars: 0=A, 1=B, 2=psk (t may be either A or B). -/
+def revealAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Reveal t) where
+  sources := [{ name := "revealPsk"
+                newConstraints := fun _dt _tv => True
+                premises := [.Psk (.metaVar ⟨0⟩) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩)]
+                newTermMetaCount := 3
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceActionTermVarsFromAFP := by
+    intro src hmem; simp at hmem; subst hmem; intro tv htv; simp at htv
+  complete := by sorry
+
+-- ============================================================================
+-- AFSE Lookup
+-- ============================================================================
+
+/-- AFSE lookup for MinimalPSK protocol.
+    Maps each action fact pattern to its ActionFactSourceEnumeration. -/
+def minimalPSKAfseLookup : (afp : ActionFactPattern) → Option (@ActionFactSourceEnumeration MinimalProtocol afp)
+  | .Running a b c => some (runningAFSE a b c)
+  | .Commit a b c => some (commitAFSE a b c)
+  | .Secret a b c => some (secretAFSE a b c)
+  | .Honest t => some (honestAFSE t)
+  | .Fresh t => some (freshAFSE t)
+  | .Register a b c => some (registerAFSE a b c)
+  | .Reveal t => some (revealAFSE t)
   | _ => none
 
 -- ============================================================================
@@ -209,15 +490,12 @@ private lemma runningImpliesFresh_wf (I R n : Term) (i : Nat) : (runningImpliesF
   constructor
   · -- indexConstraints = []
     simp [runningImpliesFreshState]
-  · -- goals
-    intro g hg fp iv heq
+  · -- goals (after simp resolves ∀/→, just metaLt checks remain)
+    intro g hg
     simp [runningImpliesFreshState] at hg
-    rcases hg with rfl | rfl
-    · obtain ⟨rfl, rfl⟩ := heq
-      simp only [IndexVar.metaLt, FactPattern.metaLt, TermVar.metaLt, runningImpliesFreshState]
+    rcases hg with rfl | rfl <;> simp <;>
+      simp only [IndexVar.metaLt, FactPattern.metaLt, TermVar.metaLt, runningImpliesFreshState] <;>
       decide
-    · obtain ⟨rfl, rfl⟩ := heq
-      exact ⟨trivial, trivial⟩
 
 -- ============================================================================
 -- Proof Replay and Main Theorem
