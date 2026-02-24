@@ -134,6 +134,17 @@ def TermVar.metaLt : TermVar → TermMetaId → Prop
   | .metaVar id, bound => id < bound
   | .skolem _ _, _ => True
 
+def TermVar.isConcrete : TermVar → Prop
+  | .concrete _ => True
+  | _ => False
+
+lemma TermVar.isConcrete_exists {tv : TermVar} (h : tv.isConcrete) :
+    ∃ t, tv = .concrete t := by
+  cases tv with
+  | concrete t => exact ⟨t, rfl⟩
+  | metaVar _ => simp [TermVar.isConcrete] at h
+  | skolem _ _ => simp [TermVar.isConcrete] at h
+
 lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
     (hlt : tv.metaLt bound) (val₁ val₂ : TermValuation)
     (heq : ∀ x : TermMetaId, x < bound → val₁ x = val₂ x) :
@@ -351,6 +362,25 @@ def ActionFactPattern.termVars : ActionFactPattern → List TermVar
   | .Register a b c | .Running a b c | .Commit a b c | .Secret a b c => [a, b, c]
   | .Finish => []
 
+/-- All term meta IDs in this action fact pattern are below the bound -/
+def ActionFactPattern.metaLt (afp : ActionFactPattern) (bound : TermMetaId) : Prop :=
+  match afp with
+  | .Fresh t | .Reveal t | .K t | .KU t | .Honest t => t.metaLt bound
+  | .Running a b c | .Commit a b c | .Secret a b c | .Register a b c =>
+    a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound
+  | .Finish => True
+
+lemma ActionFactPattern.eval_eq_of_metaLt {afp : ActionFactPattern} {bound : TermMetaId}
+    (hlt : afp.metaLt bound) (tv₁ tv₂ : TermValuation)
+    (heq : ∀ x : TermMetaId, x < bound → tv₁ x = tv₂ x) :
+    afp.eval tv₁ = afp.eval tv₂ := by
+  cases afp <;> simp [ActionFactPattern.eval, ActionFactPattern.metaLt] at hlt ⊢ <;>
+    (try exact TermVar.eval_eq_of_metaLt hlt tv₁ tv₂ heq) <;>
+    (try (obtain ⟨h1, h2, h3⟩ := hlt
+          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq⟩))
+
 /-- Extract all TermVars from an ActionExistenceConstraint -/
 def ActionExistenceConstraint.termVars : ActionExistenceConstraint → List TermVar
   | .exists afp | .notExists afp => afp.termVars
@@ -536,6 +566,27 @@ structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
     (∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ fp.termVars) ∧
     (∀ tv ∈ src.premises.flatMap FactPattern.termVars, tv ∈ fp.termVars)
 
+/-- Helper: offset meta variable IDs in a TermVar by a constant -/
+def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
+  | .metaVar ⟨k⟩ => .metaVar ⟨k + offset⟩
+  | .concrete t => .concrete t
+  | .skolem s t => .skolem s t
+
+/-- Helper: offset meta variable IDs in a FactPattern by a constant -/
+def FactPattern.offsetMeta (offset : Nat) : FactPattern → FactPattern
+  | .In t => .In (t.offsetMeta offset)
+  | .Out t => .Out (t.offsetMeta offset)
+  | .Fr t => .Fr (t.offsetMeta offset)
+  | .Psk a b c => .Psk (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
+  | .KD t => .KD (t.offsetMeta offset)
+  | .KU t => .KU (t.offsetMeta offset)
+  | .Setup_I a b c d => .Setup_I (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
+  | .Setup_R a b c d => .Setup_R (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
+  | .St_I_1 a b c d e => .St_I_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_R_1 a b c d e => .St_R_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_I_2 a b c d e => .St_I_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+  | .St_R_2 a b c d e => .St_R_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+
 /-- A source for an action fact: which rule produces it and what premises it requires.
     Similar to FactSource but for action facts. May introduce new term meta variables
     for unknowns in the premises (e.g., session IDs not mentioned in the action fact).
@@ -561,17 +612,12 @@ structure ActionFactSourceEnumeration {Proto : Protocol} (afp : ActionFactPatter
     ∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ afp.termVars
   complete : ∀ dt (i : Nat) (tv : TermValuation),
     DetailedTraces dt → DetailedValid dt →
+    (∀ x ∈ afp.termVars, x.isConcrete) →
     @detailedAtIdx Proto dt (afp.eval tv) i →
     ∃ src ∈ sources, ∃ tv' : TermValuation,
       (∀ id : TermMetaId, ¬(id.val < src.newTermMetaCount) → tv' id = tv id) ∧
       src.newConstraints dt tv' ∧
       ∀ p ∈ src.premises, factOccursAt dt (p.eval tv') i
-
-/-- Helper: offset meta variable IDs in a TermVar by a constant -/
-def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
-  | .metaVar ⟨k⟩ => .metaVar ⟨k + offset⟩
-  | .concrete t => .concrete t
-  | .skolem s t => .skolem s t
 
 /-- Decompose a compound TermVar: extract first element of a pair. -/
 def TermVar.pairFst : TermVar → TermVar
@@ -593,21 +639,6 @@ def TermVar.canMatch : TermVar → TermVar → Bool
   | .concrete t1, .skolem _ t2 => t1 == t2
   | .skolem _ t1, .skolem _ t2 => t1 == t2
   | _, _ => true  -- metaVar can match anything
-
-/-- Helper: offset meta variable IDs in a FactPattern by a constant -/
-def FactPattern.offsetMeta (offset : Nat) : FactPattern → FactPattern
-  | .In t => .In (t.offsetMeta offset)
-  | .Out t => .Out (t.offsetMeta offset)
-  | .Fr t => .Fr (t.offsetMeta offset)
-  | .Psk a b c => .Psk (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset)
-  | .KD t => .KD (t.offsetMeta offset)
-  | .KU t => .KU (t.offsetMeta offset)
-  | .Setup_I a b c d => .Setup_I (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
-  | .Setup_R a b c d => .Setup_R (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset)
-  | .St_I_1 a b c d e => .St_I_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
-  | .St_R_1 a b c d e => .St_R_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
-  | .St_I_2 a b c d e => .St_I_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
-  | .St_R_2 a b c d e => .St_R_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
 
 /-- Helper: offset meta variable IDs in an ActionFactPattern by a constant -/
 def ActionFactPattern.offsetMeta (offset : Nat) : ActionFactPattern → ActionFactPattern
