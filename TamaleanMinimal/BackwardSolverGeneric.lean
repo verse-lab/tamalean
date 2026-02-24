@@ -527,6 +527,7 @@ def ActionConstraintInvariant {Proto : Protocol} (s : @BackwardSearchState Proto
 structure StepResult {Proto : Protocol} (s : @BackwardSearchState Proto) where
   successors : List (@BackwardSearchState Proto)
   soundness :
+    s.wf →
     (∀ succ ∈ successors, ∀ dt, succ.contradicts dt) →
     ∀ dt, s.contradicts dt
 
@@ -706,7 +707,7 @@ private lemma mem_of_mem_eraseIdx {α : Type*} {l : List α} {i : Nat} {a : α}
 def goalResolution {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (successors : List (@BackwardSearchState Proto))
-    (hcomplete : ∀ dt v tv, DetailedTraces dt → DetailedValid dt → s.constraints dt tv →
+    (hcomplete : s.wf → ∀ dt v tv, DetailedTraces dt → DetailedValid dt → s.constraints dt tv →
       (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) →
       (∀ g ∈ s.goals, g.toProp dt v tv) →
       ∃ succ ∈ successors, ∃ v',
@@ -716,13 +717,13 @@ def goalResolution {Proto : Protocol}
     : StepResult s :=
   { successors := successors
     soundness := by
-      intro hAllContra dt
+      intro hwf hAllContra dt
       unfold BackwardSearchState.contradicts
       intro htraces hvalid tv hconst v hic
       by_contra hnotContra
       push_neg at hnotContra
       obtain ⟨succ, hsucc_mem, v', hsucc_const, hsucc_ic, hsucc_goals⟩ :=
-        hcomplete dt v tv htraces hvalid hconst hic hnotContra
+        hcomplete hwf dt v tv htraces hvalid hconst hic hnotContra
       have hcontra := hAllContra succ hsucc_mem dt
       unfold BackwardSearchState.contradicts at hcontra
       obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra htraces hvalid tv hsucc_const v' hsucc_ic
@@ -740,7 +741,6 @@ def factResolutionStep {Proto : Protocol}
     (fp : FactPattern) (iv : IndexVar)
     (hGoalIsFact : s.goals[goalIdx]? = some (.factGoal fp iv))
     (fse : @FactSourceEnumeration Proto fp)
-    (hwf : s.wf)
     : StepResult s :=
   let jMeta := IndexVar.metaIdx s.nextIndexMeta
   goalResolution s
@@ -753,6 +753,7 @@ def factResolutionStep {Proto : Protocol}
         ⟨s.nextIndexMeta.val + 1⟩
         s.nextTermMeta)
     (by
+      intro hwf
       obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
       intro dt v tv htraces hvalid hconst hic hallgoals
       -- The resolved goal holds under v, tv
@@ -814,7 +815,7 @@ def constraintContradiction {Proto : Protocol} (s : @BackwardSearchState Proto)
     (h : ∀ dt tv, DetailedValid dt → s.constraints dt tv → False) :
     StepResult s :=
   { successors := []
-    soundness := fun _ dt => by
+    soundness := fun _ _ dt => by
       unfold BackwardSearchState.contradicts
       intro _htraces hvalid tv hconst _v _hic
       exact False.elim (h dt tv hvalid hconst) }
@@ -825,7 +826,7 @@ def indexContradiction {Proto : Protocol} (s : @BackwardSearchState Proto)
     (h : ∀ v : IndexValuation, ¬(∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v))
     : StepResult s :=
   { successors := []
-    soundness := fun _ dt => by
+    soundness := fun _ _ dt => by
       unfold BackwardSearchState.contradicts
       intro _htraces _hvalid _tv _hconst v hic
       exact absurd hic (h v) }
@@ -842,13 +843,12 @@ def performStep {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (goalIdx : Nat)
     (fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp))
-    (hwf : s.wf)
     : Option (StepResult s) :=
   match h : s.goals[goalIdx]? with
   | some (.factGoal fp iv) =>
     match fseLookup fp with
     | some fse =>
-      some (factResolutionStep s goalIdx fp iv h fse hwf)
+      some (factResolutionStep s goalIdx fp iv h fse)
     | none => none
   | _ => none
 
@@ -857,8 +857,8 @@ private lemma performStep_preserves_wf {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {hwf : s.wf} {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
+    (hwf : s.wf) {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors) : succ.wf := by
   simp only [performStep] at hPerf
@@ -936,11 +936,11 @@ def validateReplay {Proto : Protocol}
     : ProofReplay → Bool
   | .contradiction => s.hasActionContradiction
   | .step goalIdx cont =>
-    match h : performStep s goalIdx fseLookup hwf with
+    match h : performStep s goalIdx fseLookup with
     | some sr => match hsucc : sr.successors with
       | [succ] =>
           have hmem : succ ∈ sr.successors := by rw [hsucc]; simp
-          validateReplay succ fseLookup (performStep_preserves_wf h hmem) cont
+          validateReplay succ fseLookup (performStep_preserves_wf hwf h hmem) cont
       | _ => false
     | none => false
 
@@ -1078,8 +1078,8 @@ private lemma performStep_preserves_actionInvariant {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {hwf : s.wf} {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
     (hInv : ActionConstraintInvariant s)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1125,8 +1125,8 @@ private lemma performStep_preserves_skolemConsistentAll {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {hwf : s.wf} {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
     (hSCA : s.skolemConsistentAll)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1181,8 +1181,8 @@ private lemma performStep_preserves_skolemConsistentAC {Proto : Protocol}
     {s : @BackwardSearchState Proto}
     {goalIdx : Nat}
     {fseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration Proto fp)}
-    {hwf : s.wf} {sr : StepResult s}
-    (hPerf : performStep s goalIdx fseLookup hwf = some sr)
+    {sr : StepResult s}
+    (hPerf : performStep s goalIdx fseLookup = some sr)
     (hSCA : s.skolemConsistentAll)
     {succ : @BackwardSearchState Proto}
     (hSucc : succ ∈ sr.successors)
@@ -1234,9 +1234,9 @@ theorem replayToProof {Proto : Protocol}
         have hSC' : succ.skolemConsistentAll :=
           performStep_preserves_skolemConsistentAll heq hSC hSuccMem
         have hwf' : succ.wf :=
-          performStep_preserves_wf heq hSuccMem
+          performStep_preserves_wf hwf heq hSuccMem
         have hSuccProof := ih succ hInv' hSC' hwf' hValid
-        exact sr.soundness (fun s' hs' dt => by
+        exact sr.soundness hwf (fun s' hs' dt => by
           simp [hsucc] at hs'
           subst hs'
           exact hSuccProof dt)

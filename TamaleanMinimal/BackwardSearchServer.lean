@@ -83,7 +83,7 @@ def TermVar.describeWith (varNames : List (Term × String)) : TermVar → String
     then actionGoal resolution. Returns the list of successor states. -/
 private def tryPerformStep (s : @BackwardSearchState MinimalProtocol) (goalIdx : Nat)
     : Option (List (@BackwardSearchState MinimalProtocol)) :=
-  match performStep s goalIdx minimalPSKFseLookup (by sorry) with
+  match performStep s goalIdx minimalPSKFseLookup with
   | some step => some step.successors
   | none => performActionStep s goalIdx minimalPSKAfseLookup
 
