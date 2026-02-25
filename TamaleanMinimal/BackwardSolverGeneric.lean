@@ -155,24 +155,187 @@ lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
   | skolem name t => rfl
 
 -- ============================================================================
--- Fact Patterns (TamarinFact with TermVar instead of Term)
+-- Term Patterns and Fact Patterns
 -- ============================================================================
 
-/-- A fact pattern mirrors TamarinFact but uses TermVar instead of Term,
-    allowing term meta variables in fact arguments. -/
+/-- Structured term patterns for facts/premises. -/
+inductive TermPattern where
+  | var : TermVar → TermPattern
+  | concrete : Term → TermPattern
+  | hash : TermPattern → TermPattern
+  | senc : TermPattern → TermPattern → TermPattern
+  | pair : TermPattern → TermPattern → TermPattern
+  deriving Repr
+
+instance : Coe TermVar TermPattern where
+  coe
+  | .concrete t => .concrete t
+  | tv => .var tv
+
+instance : Coe Term TermPattern where
+  coe := .concrete
+
+def TermPattern.metaVar (id : TermMetaId) : TermPattern := .var (.metaVar id)
+
+def TermPattern.skolem (name : String) (t : Term) : TermPattern := .var (.skolem name t)
+
+def TermPattern.eval : TermPattern → TermValuation → Term
+  | .var tv, val => tv.eval val
+  | .concrete t, _ => t
+  | .hash t, val => .Hash (t.eval val)
+  | .senc m k, val => .SEnc (m.eval val) (k.eval val)
+  | .pair a b, val => .Pair (a.eval val) (b.eval val)
+
+def TermPattern.describe : TermPattern → String
+  | .var tv => tv.describe
+  | .concrete t => toString t
+  | .hash t => s!"h({t.describe})"
+  | .senc m k => s!"senc({m.describe}, {k.describe})"
+  | .pair a b => s!"<{a.describe}, {b.describe}>"
+
+def TermPattern.termVars : TermPattern → List TermVar
+  | .var tv => [tv]
+  | .concrete _ => []
+  | .hash t => t.termVars
+  | .senc m k => m.termVars ++ k.termVars
+  | .pair a b => a.termVars ++ b.termVars
+
+@[simp] lemma TermPattern.eval_metaVar (id : TermMetaId) (val : TermValuation) :
+    (TermPattern.metaVar id).eval val = val id := by
+  rfl
+
+@[simp] lemma TermPattern.eval_skolem (name : String) (t : Term) (val : TermValuation) :
+    (TermPattern.skolem name t).eval val = t := by
+  rfl
+
+@[simp] lemma TermPattern.termVars_metaVar (id : TermMetaId) :
+    (TermPattern.metaVar id).termVars = [TermVar.metaVar id] := by
+  rfl
+
+@[simp] lemma TermPattern.termVars_skolem (name : String) (t : Term) :
+    (TermPattern.skolem name t).termVars = [TermVar.skolem name t] := by
+  rfl
+
+@[simp] lemma TermPattern.termVars_coe (tv : TermVar) :
+    (tv : TermPattern).termVars =
+      match tv with
+      | .concrete _ => []
+      | _ => [tv] := by
+  cases tv <;> rfl
+
+def TermPattern.metaLt : TermPattern → TermMetaId → Prop
+  | .var tv, bound => tv.metaLt bound
+  | .concrete _, _ => True
+  | .hash t, bound => t.metaLt bound
+  | .senc m k, bound => m.metaLt bound ∧ k.metaLt bound
+  | .pair a b, bound => a.metaLt bound ∧ b.metaLt bound
+
+@[simp] lemma TermPattern.metaLt_coe (tv : TermVar) (bound : TermMetaId) :
+    (tv : TermPattern).metaLt bound = tv.metaLt bound := by
+  cases tv <;> rfl
+
+lemma TermPattern.eval_eq_of_metaLt {tp : TermPattern} {bound : TermMetaId}
+    (hlt : tp.metaLt bound) (tv₁ tv₂ : TermValuation)
+    (heq : ∀ x : TermMetaId, x < bound → tv₁ x = tv₂ x) :
+    tp.eval tv₁ = tp.eval tv₂ := by
+  induction tp generalizing bound tv₁ tv₂ with
+  | var tv =>
+    exact TermVar.eval_eq_of_metaLt hlt tv₁ tv₂ heq
+  | concrete t =>
+    rfl
+  | hash t ih =>
+    simpa [TermPattern.eval] using congrArg Term.Hash (ih hlt tv₁ tv₂ heq)
+  | senc m k ihm ihk =>
+    calc
+      Term.SEnc (m.eval tv₁) (k.eval tv₁)
+          = Term.SEnc (m.eval tv₂) (k.eval tv₁) := by
+              simpa using congrArg (fun x => Term.SEnc x (k.eval tv₁)) (ihm hlt.1 tv₁ tv₂ heq)
+      _ = Term.SEnc (m.eval tv₂) (k.eval tv₂) := by
+              simpa using congrArg (fun x => Term.SEnc (m.eval tv₂) x) (ihk hlt.2 tv₁ tv₂ heq)
+  | pair a b iha ihb =>
+    calc
+      Term.Pair (a.eval tv₁) (b.eval tv₁)
+          = Term.Pair (a.eval tv₂) (b.eval tv₁) := by
+              simpa using congrArg (fun x => Term.Pair x (b.eval tv₁)) (iha hlt.1 tv₁ tv₂ heq)
+      _ = Term.Pair (a.eval tv₂) (b.eval tv₂) := by
+              simpa using congrArg (fun x => Term.Pair (a.eval tv₂) x) (ihb hlt.2 tv₁ tv₂ heq)
+
+@[simp] lemma TermPattern.eval_coe (tv : TermVar) (val : TermValuation) :
+    (tv : TermPattern).eval val = tv.eval val := by
+  cases tv <;> rfl
+
+def TermPattern.toTermVar? : TermPattern → Option TermVar
+  | .var tv => some tv
+  | .concrete t => some (.concrete t)
+  | .hash _ | .senc _ _ | .pair _ _ => none
+
+lemma TermPattern.metaLt_implies_termVars {tp : TermPattern} {bound : TermMetaId}
+    (h : tp.metaLt bound) : ∀ tv ∈ tp.termVars, tv.metaLt bound := by
+  induction tp with
+  | var tv =>
+    intro tv' hmem
+    simp [TermPattern.termVars] at hmem
+    subst hmem
+    simpa [TermPattern.metaLt] using h
+  | concrete t =>
+    intro tv hmem
+    simp [TermPattern.termVars] at hmem
+  | hash t ih =>
+    intro tv hmem
+    exact ih (by simpa [TermPattern.metaLt] using h) tv (by simpa [TermPattern.termVars] using hmem)
+  | senc m k ihm ihk =>
+    intro tv hmem
+    rcases List.mem_append.mp hmem with hmem | hmem
+    · exact ihm h.1 tv hmem
+    · exact ihk h.2 tv hmem
+  | pair a b iha ihb =>
+    intro tv hmem
+    rcases List.mem_append.mp hmem with hmem | hmem
+    · exact iha h.1 tv hmem
+    · exact ihb h.2 tv hmem
+
+lemma TermPattern.metaLt_of_termVars {tp : TermPattern} {bound : TermMetaId}
+    (h : ∀ tv ∈ tp.termVars, tv.metaLt bound) : tp.metaLt bound := by
+  induction tp with
+  | var tv =>
+    exact h tv (by simp [TermPattern.termVars])
+  | concrete t =>
+    simp [TermPattern.metaLt]
+  | hash t ih =>
+    exact ih (by
+      intro tv htv
+      exact h tv (by simpa [TermPattern.termVars] using htv))
+  | senc m k ihm ihk =>
+    constructor
+    · exact ihm (by
+        intro tv htv
+        exact h tv (by simp [TermPattern.termVars, htv]))
+    · exact ihk (by
+        intro tv htv
+        exact h tv (by simp [TermPattern.termVars, htv]))
+  | pair a b iha ihb =>
+    constructor
+    · exact iha (by
+        intro tv htv
+        exact h tv (by simp [TermPattern.termVars, htv]))
+    · exact ihb (by
+        intro tv htv
+        exact h tv (by simp [TermPattern.termVars, htv]))
+
+/-- A fact pattern mirrors TamarinFact but uses TermPattern arguments. -/
 inductive FactPattern where
-  | In : TermVar → FactPattern
-  | Out : TermVar → FactPattern
-  | Fr : TermVar → FactPattern
-  | Psk : TermVar → TermVar → TermVar → FactPattern
-  | KD : TermVar → FactPattern
-  | KU : TermVar → FactPattern
-  | Setup_I : TermVar → TermVar → TermVar → TermVar → FactPattern
-  | Setup_R : TermVar → TermVar → TermVar → TermVar → FactPattern
-  | St_I_1 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
-  | St_R_1 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
-  | St_I_2 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
-  | St_R_2 : TermVar → TermVar → TermVar → TermVar → TermVar → FactPattern
+  | In : TermPattern → FactPattern
+  | Out : TermPattern → FactPattern
+  | Fr : TermPattern → FactPattern
+  | Psk : TermPattern → TermPattern → TermPattern → FactPattern
+  | KD : TermPattern → FactPattern
+  | KU : TermPattern → FactPattern
+  | Setup_I : TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
+  | Setup_R : TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
+  | St_I_1 : TermPattern → TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
+  | St_R_1 : TermPattern → TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
+  | St_I_2 : TermPattern → TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
+  | St_R_2 : TermPattern → TermPattern → TermPattern → TermPattern → TermPattern → FactPattern
   deriving Repr
 
 def FactPattern.eval (fp : FactPattern) (tv : TermValuation) : TamarinFact :=
@@ -207,18 +370,18 @@ def FactPattern.describe (fp : FactPattern) : String :=
 
 /-- Wrap a concrete TamarinFact as a FactPattern with all-concrete TermVars -/
 def FactPattern.ofFact : TamarinFact → FactPattern
-  | .In t => .In (.concrete t)
-  | .Out t => .Out (.concrete t)
-  | .Fr t => .Fr (.concrete t)
-  | .Psk a b c => .Psk (.concrete a) (.concrete b) (.concrete c)
-  | .KD t => .KD (.concrete t)
-  | .KU t => .KU (.concrete t)
-  | .Setup_I a b c d => .Setup_I (.concrete a) (.concrete b) (.concrete c) (.concrete d)
-  | .Setup_R a b c d => .Setup_R (.concrete a) (.concrete b) (.concrete c) (.concrete d)
-  | .St_I_1 a b c d e => .St_I_1 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
-  | .St_R_1 a b c d e => .St_R_1 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
-  | .St_I_2 a b c d e => .St_I_2 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
-  | .St_R_2 a b c d e => .St_R_2 (.concrete a) (.concrete b) (.concrete c) (.concrete d) (.concrete e)
+  | .In t => .In t
+  | .Out t => .Out t
+  | .Fr t => .Fr t
+  | .Psk a b c => .Psk a b c
+  | .KD t => .KD t
+  | .KU t => .KU t
+  | .Setup_I a b c d => .Setup_I a b c d
+  | .Setup_R a b c d => .Setup_R a b c d
+  | .St_I_1 a b c d e => .St_I_1 a b c d e
+  | .St_R_1 a b c d e => .St_R_1 a b c d e
+  | .St_I_2 a b c d e => .St_I_2 a b c d e
+  | .St_R_2 a b c d e => .St_R_2 a b c d e
 
 @[simp] lemma FactPattern.eval_ofFact (f : TamarinFact) (tv : TermValuation) :
     (FactPattern.ofFact f).eval tv = f := by
@@ -236,43 +399,94 @@ def FactPattern.metaLt (fp : FactPattern) (bound : TermMetaId) : Prop :=
 
 /-- Extract all TermVars from a FactPattern -/
 def FactPattern.termVars : FactPattern → List TermVar
-  | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
-  | .Psk a b c => [a, b, c]
-  | .Setup_I a b c d | .Setup_R a b c d => [a, b, c, d]
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.termVars
+  | .Psk a b c => a.termVars ++ b.termVars ++ c.termVars
+  | .Setup_I a b c d | .Setup_R a b c d => a.termVars ++ b.termVars ++ c.termVars ++ d.termVars
   | .St_I_1 a b c d e | .St_R_1 a b c d e
-  | .St_I_2 a b c d e | .St_R_2 a b c d e => [a, b, c, d, e]
+  | .St_I_2 a b c d e | .St_R_2 a b c d e =>
+    a.termVars ++ b.termVars ++ c.termVars ++ d.termVars ++ e.termVars
 
 /-- fp.metaLt bound implies all termVars satisfy metaLt bound -/
 lemma FactPattern.metaLt_implies_termVars {fp : FactPattern} {bound : TermMetaId}
     (h : fp.metaLt bound) : ∀ tv ∈ fp.termVars, tv.metaLt bound := by
-  cases fp <;> simp_all [FactPattern.metaLt, FactPattern.termVars]
+  cases fp with
+  | In t | Out t | Fr t | KD t | KU t =>
+    intro tv htv
+    exact TermPattern.metaLt_implies_termVars h tv (by simpa [FactPattern.termVars] using htv)
+  | Psk a b c =>
+    intro tv htv
+    rcases h with ⟨ha, hb, hc⟩
+    simp [FactPattern.termVars] at htv
+    rcases htv with htv | htv | htv
+    · exact TermPattern.metaLt_implies_termVars ha tv htv
+    · exact TermPattern.metaLt_implies_termVars hb tv htv
+    · exact TermPattern.metaLt_implies_termVars hc tv htv
+  | Setup_I a b c d | Setup_R a b c d =>
+    intro tv htv
+    rcases h with ⟨ha, hb, hc, hd⟩
+    simp [FactPattern.termVars] at htv
+    rcases htv with htv | htv | htv | htv
+    · exact TermPattern.metaLt_implies_termVars ha tv htv
+    · exact TermPattern.metaLt_implies_termVars hb tv htv
+    · exact TermPattern.metaLt_implies_termVars hc tv htv
+    · exact TermPattern.metaLt_implies_termVars hd tv htv
+  | St_I_1 a b c d e | St_R_1 a b c d e | St_I_2 a b c d e | St_R_2 a b c d e =>
+    intro tv htv
+    rcases h with ⟨ha, hb, hc, hd, he⟩
+    simp [FactPattern.termVars] at htv
+    rcases htv with htv | htv | htv | htv | htv
+    · exact TermPattern.metaLt_implies_termVars ha tv htv
+    · exact TermPattern.metaLt_implies_termVars hb tv htv
+    · exact TermPattern.metaLt_implies_termVars hc tv htv
+    · exact TermPattern.metaLt_implies_termVars hd tv htv
+    · exact TermPattern.metaLt_implies_termVars he tv htv
 
 /-- All termVars satisfying metaLt bound implies fp.metaLt bound -/
 lemma FactPattern.metaLt_of_termVars {fp : FactPattern} {bound : TermMetaId}
     (h : ∀ tv ∈ fp.termVars, tv.metaLt bound) : fp.metaLt bound := by
-  cases fp <;> simp_all [FactPattern.metaLt, FactPattern.termVars]
+  cases fp with
+  | In t | Out t | Fr t | KD t | KU t =>
+    exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simpa [FactPattern.termVars] using htv))
+  | Psk a b c =>
+    refine ⟨?_, ?_, ?_⟩
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+  | Setup_I a b c d | Setup_R a b c d =>
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+  | St_I_1 a b c d e | St_R_1 a b c d e | St_I_2 a b c d e | St_R_2 a b c d e =>
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
+    · exact TermPattern.metaLt_of_termVars (fun tv htv => h tv (by simp [FactPattern.termVars, htv]))
 
 lemma FactPattern.eval_eq_of_metaLt {fp : FactPattern} {bound : TermMetaId}
     (hlt : fp.metaLt bound) (tv₁ tv₂ : TermValuation)
     (heq : ∀ x : TermMetaId, x < bound → tv₁ x = tv₂ x) :
     fp.eval tv₁ = fp.eval tv₂ := by
   cases fp <;> simp [FactPattern.eval, FactPattern.metaLt] at hlt ⊢ <;>
-    (try exact TermVar.eval_eq_of_metaLt hlt tv₁ tv₂ heq) <;>
+    (try exact TermPattern.eval_eq_of_metaLt hlt tv₁ tv₂ heq) <;>
     (try (obtain ⟨h1, h2, h3⟩ := hlt
-          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq⟩)) <;>
+          exact ⟨TermPattern.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h3 tv₁ tv₂ heq⟩)) <;>
     (try (obtain ⟨h1, h2, h3, h4⟩ := hlt
-          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h4 tv₁ tv₂ heq⟩)) <;>
+          exact ⟨TermPattern.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h4 tv₁ tv₂ heq⟩)) <;>
     (try (obtain ⟨h1, h2, h3, h4, h5⟩ := hlt
-          exact ⟨TermVar.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h4 tv₁ tv₂ heq,
-                 TermVar.eval_eq_of_metaLt h5 tv₁ tv₂ heq⟩))
+          exact ⟨TermPattern.eval_eq_of_metaLt h1 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h2 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h3 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h4 tv₁ tv₂ heq,
+                 TermPattern.eval_eq_of_metaLt h5 tv₁ tv₂ heq⟩))
 
 /-- An action fact pattern mirrors ActionFact but uses TermVar instead of Term,
     allowing term meta variables in action fact arguments. -/
@@ -572,6 +786,18 @@ def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
   | .metaVar ⟨k⟩ => .metaVar ⟨k + offset⟩
   | .concrete t => .concrete t
   | .skolem s t => .skolem s t
+
+/-- Helper: offset meta variable IDs in a TermPattern by a constant -/
+def TermPattern.offsetMeta (offset : Nat) : TermPattern → TermPattern
+  | .var tv => .var (tv.offsetMeta offset)
+  | .concrete t => .concrete t
+  | .hash t => .hash (t.offsetMeta offset)
+  | .senc m k => .senc (m.offsetMeta offset) (k.offsetMeta offset)
+  | .pair a b => .pair (a.offsetMeta offset) (b.offsetMeta offset)
+
+@[simp] lemma TermPattern.offsetMeta_coe (offset : Nat) (tv : TermVar) :
+    (tv : TermPattern).offsetMeta offset = (tv.offsetMeta offset : TermPattern) := by
+  cases tv <;> rfl
 
 /-- Helper: offset meta variable IDs in a FactPattern by a constant -/
 def FactPattern.offsetMeta (offset : Nat) : FactPattern → FactPattern

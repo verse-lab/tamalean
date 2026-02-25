@@ -322,9 +322,28 @@ def runningImpliesFreshLemma: TamarinLemma := {
   varNames := [(Term.Fresh 0, "I"), (Term.Fresh 1, "R"), (Term.Fresh 2, "n")]
 }
 
+def nonceSecrecyLemma : TamarinLemma := {
+  name := "nonce_secrecy",
+  description := "∀ A B s #i. Secret(A, B, s) @ #i ==> ((¬(∃ #j. K(s) @ #j)) ∨ (∃ X #r. Reveal(X) @ #r ∧ Honest(X) @ #i))",
+  initState := @BackwardSearchState.mk MinimalProtocol
+    (fun dt _tv =>
+      (¬∃ X r,
+        @detailedAtIdx MinimalProtocol dt (ActionFact.Reveal X) r ∧
+        @detailedAtIdx MinimalProtocol dt (ActionFact.Honest X) 0) ∧
+      @detailedAtIdx MinimalProtocol dt
+        (ActionFact.Secret (Term.Fresh 0) (Term.Fresh 1) (Term.Fresh 2)) 0)
+    [.actionGoal
+      (.Secret (.concrete (Term.Fresh 0)) (.concrete (Term.Fresh 1)) (.concrete (Term.Fresh 2)))
+      (.concrete 0)]
+    []
+    [.exists (.K (.concrete (Term.Fresh 2)))]
+    ⟨0⟩ ⟨0⟩,
+  varNames := [(Term.Fresh 0, "A"), (Term.Fresh 1, "B"), (Term.Fresh 2, "s")]
+}
+
 /-- The default set of lemmas available for backward search exploration. -/
 def minimalPSKLemmaRegistry : List TamarinLemma :=
-  [runningImpliesFreshSpecificLemma, runningImpliesFreshLemma]
+  [runningImpliesFreshSpecificLemma, runningImpliesFreshLemma, nonceSecrecyLemma]
 
 /-- Find a lemma by name in the registry. -/
 def findLemma (name : String) : Option TamarinLemma :=

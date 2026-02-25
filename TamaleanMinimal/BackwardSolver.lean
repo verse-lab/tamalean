@@ -19,19 +19,35 @@ Protocol-independent infrastructure is in `BackwardSolverGeneric.lean`.
 
 /-- FactSourceEnumeration for Fr(t): the only rule producing Fr is the built-in fr rule.
     When Fr(t.eval tv) is in the state, Fr_implies_creation gives us ∃ k, Fresh (t.eval tv) at k. -/
-def frSourceEnumeration (t : TermVar) : @FactSourceEnumeration MinimalProtocol (.Fr t) where
+def frSourceEnumeration (t : TermPattern) : @FactSourceEnumeration MinimalProtocol (.Fr t) where
   sources := [{ name := "fr"
                 newConstraints := fun dt tv => ∃ k, @detailedAtIdx MinimalProtocol dt (ActionFact.Fresh (t.eval tv)) k
                 premises := []
-                actionFacts := [.Fresh t]
+                actionFacts := match t with
+                  | .var tv => [.Fresh tv]
+                  | _ => []
                 actionFactsSound := by
                   intro afp hmem dt tv hnew
-                  simp at hmem; subst hmem
-                  simp [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval]
-                  exact hnew }]
+                  cases t with
+                  | var tv' =>
+                    simp at hmem
+                    subst hmem
+                    simpa [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval] using hnew
+                  | concrete _ => simp at hmem
+                  | hash _ => simp at hmem
+                  | senc _ _ => simp at hmem
+                  | pair _ _ => simp at hmem }]
   sourceTermVarsFromFP := by
     intro src hmem; simp at hmem; subst hmem
-    exact ⟨by simp [ActionFactPattern.termVars, FactPattern.termVars],
+    exact ⟨by
+            intro tv htv
+            cases t with
+            | var tv' =>
+              simpa [ActionFactPattern.termVars, FactPattern.termVars, TermPattern.termVars] using htv
+            | concrete _ => simp at htv
+            | hash _ => simp at htv
+            | senc _ _ => simp at htv
+            | pair _ _ => simp at htv,
            by intro tv htv; simp at htv⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
@@ -74,7 +90,7 @@ def frSourceEnumeration (t : TermVar) : @FactSourceEnumeration MinimalProtocol (
        - Protocol rules: `cases pr` to match the specific rule constructor
        - For the matching rule: provide `idx'` as the witness for `j`, `hidx` for
          `j < i`, and use `ruleAppliedAt_factOccursAt` to show premises occur at `idx'`. -/
-def setupISourceEnumeration (a b c d : TermVar) :
+def setupISourceEnumeration (a b c d : TermPattern) :
     @FactSourceEnumeration MinimalProtocol (.Setup_I a b c d) where
   sources := [{ name := "initA"
                 newConstraints := fun _ _ => True
@@ -84,7 +100,7 @@ def setupISourceEnumeration (a b c d : TermVar) :
   sourceTermVarsFromFP := by
     intro src hmem; simp at hmem; subst hmem
     exact ⟨by intro tv htv; simp at htv,
-           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
+           by intro tv htv; simp [FactPattern.termVars, TermPattern.termVars] at htv ⊢; tauto⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -118,7 +134,7 @@ def setupISourceEnumeration (a b c d : TermVar) :
 
 /-- FactSourceEnumeration for Psk(a, b, c): the only rule producing Psk is registerPsk.
     registerPsk consumes Fr(psk) and produces Psk(A, B, psk). -/
-def pskSourceEnumeration (a b c : TermVar) :
+def pskSourceEnumeration (a b c : TermPattern) :
     @FactSourceEnumeration MinimalProtocol (.Psk a b c) where
   sources := [{ name := "registerPsk"
                 newConstraints := fun _ _ => True
@@ -155,7 +171,7 @@ def pskSourceEnumeration (a b c : TermVar) :
 
 /-- FSE for St_I_1: produced only by i1Send.
     Premises: Setup_I(I, sid, R, psk) and Fr(n). -/
-def stI1SourceEnumeration (a b c d e : TermVar) :
+def stI1SourceEnumeration (a b c d e : TermPattern) :
     @FactSourceEnumeration MinimalProtocol (.St_I_1 a b c d e) where
   sources := [{ name := "i1Send"
                 newConstraints := fun _ _ => True
@@ -196,19 +212,30 @@ def stI1SourceEnumeration (a b c d e : TermVar) :
       | a2Receive _ => simp at hq
 
 /-- FSE for St_R_1: produced only by r1Receive.
-    Premises: Setup_R(R, sid, I, psk). The In(senc(<"1",n>,psk)) premise is omitted
-    because compound term patterns cannot be expressed with the current TermVar type. -/
-def stR1SourceEnumeration (a b c d e : TermVar) :
+    Premises: Setup_R(R, sid, I, psk) and In(senc(<"1",n>,psk)). -/
+def stR1SourceEnumeration (a b c d e : TermPattern) :
     @FactSourceEnumeration MinimalProtocol (.St_R_1 a b c d e) where
   sources := [{ name := "r1Receive"
                 newConstraints := fun _ _ => True
-                premises := [.Setup_R a b c d]
+                premises := [.Setup_R a b c d,
+                  .In (.senc (.pair (.concrete (Term.Const "1")) e) d)]
                 actionFacts := []
                 actionFactsSound := by intro afp hmem; simp at hmem }]
   sourceTermVarsFromFP := by
     intro src hmem; simp at hmem; subst hmem
     exact ⟨by intro tv htv; simp at htv,
-           by intro tv htv; simp [FactPattern.termVars] at htv ⊢; tauto⟩
+           by
+             intro tv htv
+             simp [FactPattern.termVars] at htv ⊢
+             rcases htv with htv | htv | htv | htv | htv
+             · exact Or.inl htv
+             · exact Or.inr (Or.inl htv)
+             · exact Or.inr (Or.inr (Or.inl htv))
+             · exact Or.inr (Or.inr (Or.inr (Or.inl htv)))
+             · simp [TermPattern.termVars] at htv
+               rcases htv with htv | htv
+               · exact Or.inr (Or.inr (Or.inr (Or.inr htv)))
+               · exact Or.inr (Or.inr (Or.inr (Or.inl htv)))⟩
   complete := by
     intro dt i tv htraces _hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -219,12 +246,20 @@ def stR1SourceEnumeration (a b c d e : TermVar) :
       cases pr with
       | r1Receive =>
         simp at hq
-        obtain ⟨ha, hb, hc, hd, _he⟩ := hq
+        obtain ⟨ha, hb, hc, hd, he⟩ := hq
         refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
         intro p hp
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
-        subst hp; simp [FactPattern.eval]
-        rw [ha, hb, hc, hd]; exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        cases hp with
+        | inl hsetup =>
+          subst hsetup
+          simp [FactPattern.eval]
+          rw [ha, hb, hc, hd]
+          exact ruleAppliedAt_factOccursAt _ (by simp) hraa
+        | inr hin =>
+          subst hin
+          simpa [FactPattern.eval, TermPattern.eval, he, hd] using
+            (ruleAppliedAt_factOccursAt _ (by simp) hraa)
       | registerPsk _ _ _ => simp at hq
       | revealPsk => simp at hq
       | initA _ _ _ => simp at hq
@@ -235,7 +270,7 @@ def stR1SourceEnumeration (a b c d e : TermVar) :
 
 /-- FSE for Setup_R: produced only by initB.
     Premises: Fr(sid) and Psk(I, R, psk). -/
-def setupRSourceEnumeration (a b c d : TermVar) :
+def setupRSourceEnumeration (a b c d : TermPattern) :
     @FactSourceEnumeration MinimalProtocol (.Setup_R a b c d) where
   sources := [{ name := "initB"
                 newConstraints := fun _ _ => True
@@ -354,9 +389,9 @@ def runningAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol
           split <;> first | rfl | omega
         · intro p hp; simp [src] at hp
           rcases hp with rfl | rfl
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | @b2Send R sid I psk n =>
         simp [ActionFactPattern.eval] at hL
@@ -378,7 +413,7 @@ def runningAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol
         · intro p hp
           simp [src] at hp
           subst hp
-          simp [FactPattern.eval, TermVar.eval, tv']
+          simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
           exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp [ActionFactPattern.eval] at hL
       | revealPsk => simp [ActionFactPattern.eval] at hL
@@ -402,8 +437,8 @@ def commitAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
       { name := "a2Receive"
         newConstraints := fun _dt _tv => True
         premises := [.St_I_1 (c.pairFst.pairFst) (.metaVar ⟨0⟩) (c.pairFst.pairSnd) (.metaVar ⟨1⟩) (c.pairSnd),
-                     .In (.metaVar ⟨2⟩)]
-        newTermMetaCount := 3
+                     .In (.senc (.pair (.concrete (Term.Const "2")) (.hash c.pairSnd)) (.metaVar ⟨1⟩))]
+        newTermMetaCount := 2
         actionFacts := []
         actionFactsSound := by intro afp hmem; simp at hmem }
     -- b2Send produces Commit(Const "R", Const "I", ...), a2Receive produces Commit(Const "I", Const "R", ...)
@@ -446,7 +481,7 @@ def commitAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
         · intro p hp
           simp [src] at hp
           subst hp
-          simp [FactPattern.eval, TermVar.eval, tv']
+          simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
           exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | @a2Receive n' I' sid' R' psk' _ =>
         simp [ActionFactPattern.eval] at hL
@@ -455,15 +490,14 @@ def commitAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
           { name := "a2Receive"
             newConstraints := fun _dt _tv => True
             premises := [.St_I_1 (.concrete I') (.metaVar ⟨0⟩) (.concrete R') (.metaVar ⟨1⟩) (.concrete n'),
-                         .In (.metaVar ⟨2⟩)]
-            newTermMetaCount := 3
+                         .In (.senc (.pair (.concrete (Term.Const "2")) (.hash (.concrete n'))) (.metaVar ⟨1⟩))]
+            newTermMetaCount := 2
             actionFacts := []
             actionFactsSound := by intro afp hmem; simp at hmem }
         let tv' : TermValuation := fun id =>
           match id.val with
           | 0 => sid'
           | 1 => psk'
-          | 2 => Term.SEnc (Term.Pair (Term.Const "2") (Term.Hash n')) psk'
           | _ => tv id
         refine ⟨src, ?_, tv', ?_, trivial, ?_⟩
         · simp [src, TermVar.canMatch, TermVar.pairFst, TermVar.pairSnd]
@@ -471,9 +505,9 @@ def commitAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
           split <;> first | rfl | omega
         · intro p hp; simp [src] at hp
           rcases hp with rfl | rfl
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp [ActionFactPattern.eval] at hL
       | revealPsk => simp [ActionFactPattern.eval] at hL
@@ -494,8 +528,9 @@ def secretAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
       actionFactsSound := by intro afp hmem; simp at hmem },
     { name := "a2Receive"
       newConstraints := fun _dt _tv => True
-      premises := [.St_I_1 a (.metaVar ⟨0⟩) b (.metaVar ⟨1⟩) c, .In (.metaVar ⟨2⟩)]
-      newTermMetaCount := 3
+      premises := [.St_I_1 a (.metaVar ⟨0⟩) b (.metaVar ⟨1⟩) c,
+                   .In (.senc (.pair (.concrete (Term.Const "2")) (.hash c)) (.metaVar ⟨1⟩))]
+      newTermMetaCount := 2
       actionFacts := []
       actionFactsSound := by intro afp hmem; simp at hmem }
   ]
@@ -524,7 +559,7 @@ def secretAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
           split <;> first | rfl | omega
         · intro p hp
           simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp; subst hp
-          simp [FactPattern.eval, TermVar.eval, tv']
+          simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
           exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | @a2Receive n' I' sid' R' psk' _ =>
         simp [ActionFactPattern.eval] at hL
@@ -533,16 +568,15 @@ def secretAFSE (a b c : TermVar) : @ActionFactSourceEnumeration MinimalProtocol 
           match id.val with
           | 0 => sid'
           | 1 => psk'
-          | 2 => Term.SEnc (Term.Pair (Term.Const "2") (Term.Hash tc)) psk'
           | _ => tv id
         refine ⟨_, List.Mem.tail _ (List.Mem.head _), tv', ?_, trivial, ?_⟩
         · intro id hid; simp [tv'] at hid ⊢
           split <;> first | rfl | omega
         · intro p hp; simp at hp
           rcases hp with rfl | rfl
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
-          · simp [FactPattern.eval, TermVar.eval, tv']
+          · simp [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp [ActionFactPattern.eval] at hL
       | revealPsk => simp [ActionFactPattern.eval] at hL
@@ -563,8 +597,8 @@ def honestAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Ho
     { name := "a2Receive"
       newConstraints := fun _dt _tv => True
       premises := [.St_I_1 (.metaVar ⟨0⟩) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩) (.metaVar ⟨3⟩) (.metaVar ⟨4⟩),
-                   .In (.metaVar ⟨5⟩)]
-      newTermMetaCount := 6
+                   .In (.senc (.pair (.concrete (Term.Const "2")) (.hash (.metaVar ⟨4⟩))) (.metaVar ⟨3⟩))]
+      newTermMetaCount := 5
       actionFacts := []
       actionFactsSound := by intro afp hmem; simp at hmem }
   ]
@@ -588,7 +622,7 @@ def honestAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Ho
           split <;> first | rfl | omega
         · intro p hp
           simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp; subst hp
-          simp only [FactPattern.eval, TermVar.eval, tv']
+          simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
           exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | @a2Receive n' I' sid' R' psk' _ =>
         -- a2Receive: implicits are {n, I, sid, R, psk}
@@ -596,16 +630,15 @@ def honestAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Ho
         let tv' : TermValuation := fun id =>
           match id.val with
           | 0 => I' | 1 => sid' | 2 => R' | 3 => psk' | 4 => n'
-          | 5 => Term.SEnc (Term.Pair (Term.Const "2") (Term.Hash n')) psk'
           | _ => tv id
         refine ⟨_, List.Mem.tail _ (List.Mem.head _), tv', ?_, trivial, ?_⟩
         · intro id hid; dsimp only at hid; simp only [tv']
           split <;> first | rfl | omega
         · intro p hp; simp at hp
           rcases hp with rfl | rfl
-          · simp only [FactPattern.eval, TermVar.eval, tv']
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
-          · simp only [FactPattern.eval, TermVar.eval, tv']
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
             exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp [ActionFactPattern.eval] at hL
       | revealPsk => simp [ActionFactPattern.eval] at hL
@@ -701,7 +734,7 @@ def revealAFSE (t : TermVar) : @ActionFactSourceEnumeration MinimalProtocol (.Re
           split <;> first | rfl | omega
         · intro p hp
           simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp; subst hp
-          simp only [FactPattern.eval, TermVar.eval, tv']
+          simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval, tv']
           exact ruleAppliedAt_factOccursAt _ (by simp) hraa
       | registerPsk _ _ _ => simp [ActionFactPattern.eval] at hL
       | initA _ _ _ => simp [ActionFactPattern.eval] at hL
@@ -757,15 +790,15 @@ private lemma runningImpliesFresh_actionConstraintInvariant (I R n : Term) (i : 
 private lemma runningImpliesFresh_skolemConsistentAll (I R n : Term) (i : Nat) :
     (runningImpliesFreshState I R n i).skolemConsistentAll := by
   unfold BackwardSearchState.skolemConsistentAll SkolemConsistent runningImpliesFreshState
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil,
-    ActionExistenceConstraint.termVars, ActionFactPattern.termVars,
-    BackwardSearchGoal.termVars, FactPattern.termVars,
-    List.mem_append, List.mem_cons, List.mem_nil_iff, or_false]
   intro name t1 t2 h1 h2
-  rcases h1 with h1 | h1 | h1 | h1 | h1 | h1 <;>
-    rcases h2 with h2 | h2 | h2 | h2 | h2 | h2 <;>
-    (try simp_all) <;>
-    (rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h2 with ⟨h, rfl⟩ | ⟨h, rfl⟩ <;> simp_all)
+  simp [ActionExistenceConstraint.termVars, ActionFactPattern.termVars,
+    BackwardSearchGoal.termVars, FactPattern.termVars, TermPattern.termVars]
+    at h1 h2 ⊢
+  rcases h1 with h1 | h1 | h1 | h1 <;>
+    rcases h2 with h2 | h2 | h2 | h2 <;>
+    rcases h1 with ⟨hn1, ht1⟩ <;>
+    rcases h2 with ⟨hn2, ht2⟩ <;>
+    subst hn1 <;> simp at hn2 <;> subst ht1 ht2 <;> rfl
 
 private lemma runningImpliesFresh_wf (I R n : Term) (i : Nat) : (runningImpliesFreshState I R n i).wf := by
   constructor
@@ -774,9 +807,12 @@ private lemma runningImpliesFresh_wf (I R n : Term) (i : Nat) : (runningImpliesF
   · -- goals (after simp resolves ∀/→, just metaLt checks remain)
     intro g hg
     simp [runningImpliesFreshState] at hg
-    rcases hg with rfl | rfl <;> simp <;>
-      simp only [IndexVar.metaLt, FactPattern.metaLt, TermVar.metaLt, runningImpliesFreshState] <;>
+    rcases hg with rfl | rfl
+    · simp [IndexVar.metaLt, FactPattern.metaLt, TermPattern.metaLt,
+        TermPattern.skolem, TermPattern.metaVar, TermVar.metaLt, runningImpliesFreshState]
       decide
+    · simp [IndexVar.metaLt, FactPattern.metaLt, TermPattern.metaLt,
+        TermPattern.skolem, TermPattern.metaVar, TermVar.metaLt, runningImpliesFreshState]
 
 -- ============================================================================
 -- Proof Replay and Main Theorem

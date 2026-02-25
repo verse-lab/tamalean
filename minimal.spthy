@@ -1,0 +1,158 @@
+theory MinimalExample
+begin
+
+/*
+A Tamarin theory consists of
+- uninterpreted functions & axioms (possibly imported from Tamarin's builtins)
+- rules
+- lemmas
+
+A rule has the following syntax:
+- rule <name>: [ <premise> ]          -->           [ <conclusion> ]
+- rule <name>: [ <premise> ] --[ <action facts> ]-> [ <conclusion> ]
+
+<premise> and <conclusion> are sets of facts that get removed from and
+added to, resp., to the current state. Action facts do not appear in the
+state but on the trace and are useful to state security properties, i.e.,
+lemmas.
+*/
+
+
+/* We formalize the following protocol:
+  {
+    1. A -> B: {'1',n}psk(A,B)
+    2. A <- B: {'2',h(n)}psk(A,B)
+  }
+*/
+
+builtins: symmetric-encryption, hashing
+
+
+// Environment rules
+// Symmetric key infrastructure
+rule Register_psk:
+  [ Fr(~psk) ]
+  -->
+  [ !Psk($A, $B, ~psk) ] 
+
+/* the following reveal rule models the corruption of A or B (since both know the PSK): */
+rule Reveal_psk:
+  [ !Psk(A, B, psk) ] --[ Reveal(A), Reveal(B) ]-> [ Out(psk) ]
+
+
+
+// Setup rules
+rule Init_A:
+  [ Fr(~id)
+  , !Psk(I, R, psk)
+  ]
+-->
+  [ Setup_I(I, ~id, R, psk)
+  ]
+
+rule Init_B:
+  [ Fr(~id)
+  , !Psk(I, R, psk)
+  ]
+-->
+  [ Setup_R(R, ~id, I, psk)
+  ]
+
+
+
+// Protocol rules 
+rule I_1_send:
+  let mI1 = senc(<'1', ~n>, psk)
+  in
+  [ Setup_I(I, ~id, R, psk) 
+  , Fr(~n)
+  ]
+--[ Running('R', 'I', <I, R, ~n>) ]->
+  [ St_I_1(I, ~id, R, psk, ~n) 
+  , Out(mI1)
+  ]
+
+rule R_1_receive:
+  let mR1 = senc(<'1', n>, psk)
+  in
+  [ Setup_R(R, ~id, I, psk)
+  , In(mR1)
+  ]
+-->
+  [ St_R_1(R, ~id, I, psk, n)
+  ]
+
+rule B_2_send:
+  let mR2 = senc(<'2', h(n)>, psk)
+  in
+  [ St_R_1(R, ~id, I, psk, n)
+  ]
+--[ Secret(R, I, n)
+  , Running('I', 'R', <I, R, n>)
+  , Commit('R', 'I', <I, R, n>)
+  , Honest(R)
+  , Honest(I)
+  ]->
+  [ St_R_2(R, ~id, I, psk, n)
+  , Out(mR2)
+  ]
+
+rule A_2_receive:
+  let mI2 = senc(<'2', h(~n)>, psk)
+  in
+  [ St_I_1(I, ~id, R, psk, ~n) 
+  , In(mI2)
+  ]
+--[ Finish()
+  , Secret(I, R, ~n)
+  , Commit('I', 'R', <I, R, ~n>)
+  , Honest(I)
+  , Honest(R)
+  ]->
+  [ St_I_2(I, ~id, R, psk, ~n) 
+  ]
+
+lemma executable:
+  exists-trace
+    "Ex #i. Finish() @i
+    "
+
+lemma runningImpliesFreshLemma:
+  "All S1 S2 I R n #i. Running(S1, S2, <<I,R>,n>) @ #i
+     ==> ∃ #j. Fresh(n) @ #j
+  "
+
+lemma nonce_secrecy:
+  "All A B s #i. Secret(A, B, s) @i
+     ==> not (Ex #j. K(s) @j) 
+         | (Ex X #r. Reveal(X) @ r & Honest(X) @i)
+  "
+
+lemma noninjective_agreement_A:
+  "All A B t #i.
+    Commit('I', 'R', <A, B, t>) @i
+    ==> (Ex #j. Running('I', 'R', <A, B, t>) @j)
+        | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)"
+
+lemma noninjective_agreement_B:
+  "All A B t #i.
+    Commit('R', 'I', <A, B, t>) @i
+    ==> (Ex #j. Running('R', 'I', <A, B, t>) @j)
+        | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)"
+
+lemma injective_agreement_A:
+  "All A B t #i. 
+    Commit('I', 'R', <A, B, t>)@i
+    ==> ((Ex #j. Running('I', 'R', <A, B, t>) @j)
+            & (All #ii. Commit('I', 'R', <A, B, t>)@ii ==> #i = #ii))
+        | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)"
+
+// the following lemma does not hold:
+// lemma injective_agreement_B:
+//   "All A B t #i. 
+//     Commit('R', 'I', <A, B, t>)@i
+//     ==> ((Ex #j. Running('R', 'I', <A, B, t>) @j)
+//             & (All #ii. Commit('R', 'I', <A, B, t>)@ii ==> #i = #ii))
+//         | (Ex C #r. Reveal(C) @ r & Honest(C) @ i)"
+
+end
