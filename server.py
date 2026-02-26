@@ -292,7 +292,11 @@ class GraphHandler(BaseHTTPRequestHandler):
         route = route.lstrip("/")
 
         if route == "init":
-            response = backward_search_repl.send_command("init")
+            lemma_name = params.get("lemma", [""])[0]
+            if lemma_name:
+                response = backward_search_repl.send_command(f"init {lemma_name}")
+            else:
+                response = backward_search_repl.send_command("init")
         elif route == "choices":
             response = backward_search_repl.send_command("choices")
         elif route == "step":
@@ -305,6 +309,10 @@ class GraphHandler(BaseHTTPRequestHandler):
             response = backward_search_repl.send_command("lean")
         elif route == "path":
             path = params.get("p", [""])[0]
+            lemma_name = params.get("lemma", [""])[0]
+            if lemma_name:
+                # Ensure path replay is interpreted under the requested lemma
+                _ = backward_search_repl.send_command(f"init {lemma_name}")
             response = backward_search_repl.send_command(f"path {path}")
         elif route == "goal":
             idx = params.get("idx", ["0"])[0]
@@ -465,7 +473,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             }
         }
 
-        async function selectLemma(name) {
+        async function selectLemma(name, pushHistory = true) {
             if (!name) return;
             document.getElementById('status').textContent = 'Switching lemma...';
             try {
@@ -479,9 +487,10 @@ class GraphHandler(BaseHTTPRequestHandler):
                 explorationTree = {};
                 ruleDisplayNames = {};
                 currentPath = '';
-                await navigateToPath('');
+                await navigateToPath('', false);
                 // Reload lemma list to update current selection
                 await loadLemmas();
+                updateURL('', pushHistory, name);
             } catch (e) {
                 document.getElementById('status').textContent = 'Error: ' + e;
             }
@@ -592,18 +601,36 @@ class GraphHandler(BaseHTTPRequestHandler):
             return params.get('path') || '';
         }
 
-        function updateURL(path, pushState = true) {
+        function getLemmaFromURL() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('lemma') || '';
+        }
+
+        function getCurrentLemma() {
+            const dd = document.getElementById('lemma-dropdown');
+            return dd ? (dd.value || '') : '';
+        }
+
+        function updateURL(path, pushState = true, lemma = null) {
             let url = '/';
-            if (path) url += '?path=' + encodeURIComponent(path);
+            const finalLemma = (lemma === null) ? getCurrentLemma() : lemma;
+            const q = [];
+            if (path) q.push('path=' + encodeURIComponent(path));
+            if (finalLemma) q.push('lemma=' + encodeURIComponent(finalLemma));
+            if (q.length > 0) url += '?' + q.join('&');
             if (pushState) {
-                history.pushState({ path: path }, '', url);
+                history.pushState({ path: path, lemma: finalLemma }, '', url);
             } else {
-                history.replaceState({ path: path }, '', url);
+                history.replaceState({ path: path, lemma: finalLemma }, '', url);
             }
         }
 
         window.addEventListener('popstate', async (event) => {
             const path = event.state?.path || getPathFromURL();
+            const lemma = event.state?.lemma || getLemmaFromURL();
+            if (lemma && lemma !== getCurrentLemma()) {
+                await selectLemma(lemma, false);
+            }
             await navigateToPath(path, false);
         });
 
@@ -720,7 +747,8 @@ class GraphHandler(BaseHTTPRequestHandler):
             document.getElementById('status').textContent = path ? 'Path: ' + path : 'Initial state';
 
             try {
-                const response = await fetch('/path?p=' + encodeURIComponent(path));
+                const lemma = getCurrentLemma();
+                const response = await fetch('/path?p=' + encodeURIComponent(path) + '&lemma=' + encodeURIComponent(lemma));
                 const data = await response.json();
 
                 if (data.status === 'error') {
@@ -851,13 +879,16 @@ class GraphHandler(BaseHTTPRequestHandler):
             }
         }
 
-        // On load: load lemmas and navigate to path from URL (if any)
+        // On load: load lemmas, select lemma from URL (if any), then navigate to path
         const initialPath = getPathFromURL();
-        Promise.all([
-            loadLemmas(),
-            loadPathWithPrefixes(initialPath)
-        ]).then(() => {
-            history.replaceState({ path: initialPath }, '', window.location.href);
+        const initialLemma = getLemmaFromURL();
+        loadLemmas().then(async () => {
+            if (initialLemma && initialLemma !== getCurrentLemma()) {
+                await selectLemma(initialLemma);
+            } else {
+                await loadPathWithPrefixes(initialPath);
+            }
+            history.replaceState({ path: initialPath, lemma: getCurrentLemma() }, '', window.location.href);
         });
     </script>
 </body>

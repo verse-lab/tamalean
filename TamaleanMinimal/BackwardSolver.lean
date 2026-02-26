@@ -310,6 +310,11 @@ def setupRSourceEnumeration (a b c d : TermPattern) :
       | b2Send => simp at hq
       | a2Receive _ => simp at hq
 
+private lemma minimalProtocol_no_In :
+    ∀ P L Q x, MinimalProtocol.ProtocolRule P L Q → TamarinFact.In x ∉ Q := by
+  intro P L Q x hRule
+  cases hRule <;> simp
+
 -- ============================================================================
 -- FSE Lookup
 -- ============================================================================
@@ -317,6 +322,7 @@ def setupRSourceEnumeration (a b c d : TermPattern) :
 /-- FSE lookup for MinimalPSK protocol.
     Maps each fact pattern to its FactSourceEnumeration (if available). -/
 def minimalPSKFseLookup : (fp : FactPattern) → Option (@FactSourceEnumeration MinimalProtocol fp)
+  | .In t => some (builtInInSourceEnumeration minimalProtocol_no_In t)
   | .Fr t => some (frSourceEnumeration t)
   | .Setup_I a b c d => some (setupISourceEnumeration a b c d)
   | .Setup_R a b c d => some (setupRSourceEnumeration a b c d)

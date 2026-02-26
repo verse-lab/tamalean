@@ -298,7 +298,7 @@ def runningImpliesFreshSpecificLemma: TamarinLemma := {
     [.actionGoal
       (.Running (.concrete (Term.Const "R")) (.concrete (Term.Const "I"))
         (.concrete (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))))
-          (.concrete 0)]
+          (.skolem "i" 0)]
     []
     [.notExists (.Fresh (.concrete (Term.Fresh 2)))] ⟨0⟩ ⟨0⟩,
   varNames := [(Term.Fresh 0, "I"), (Term.Fresh 1, "R"), (Term.Fresh 2, "n")]
@@ -316,7 +316,7 @@ def runningImpliesFreshLemma: TamarinLemma := {
     [.actionGoal
       (.Running (.metaVar ⟨0⟩) (.metaVar ⟨1⟩)
         (.concrete (Term.Pair (Term.Pair (Term.Fresh 0) (Term.Fresh 1)) (Term.Fresh 2))))
-          (.concrete 0)]
+          (.skolem "i" 0)]
     []
     [.notExists (.Fresh (.concrete (Term.Fresh 2)))] ⟨0⟩ ⟨2⟩,
   varNames := [(Term.Fresh 0, "I"), (Term.Fresh 1, "R"), (Term.Fresh 2, "n")]
@@ -334,7 +334,7 @@ def nonceSecrecyLemma : TamarinLemma := {
         (ActionFact.Secret (Term.Fresh 0) (Term.Fresh 1) (Term.Fresh 2)) 0)
     [.actionGoal
       (.Secret (.concrete (Term.Fresh 0)) (.concrete (Term.Fresh 1)) (.concrete (Term.Fresh 2)))
-      (.concrete 0)]
+      (.skolem "i" 0)]
     []
     [.exists (.K (.concrete (Term.Fresh 2)))]
     ⟨0⟩ ⟨0⟩,

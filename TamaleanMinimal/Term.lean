@@ -1,5 +1,17 @@
 import Mathlib.Tactic.Lemma
 
+  theorem modSubLemma {a b : Int} :
+      a % b = (a - b) % b := by
+    simp
+
+  theorem prodParityLemma {a b : Int} :
+      (a * b) % 2 = (a % 2) * (b % 2) := by
+    rw [Int.mul_emod]
+    have ha : a % 2 = 0 ∨ a % 2 = 1 := by omega
+    have hb : b % 2 = 0 ∨ b % 2 = 1 := by omega
+    grind
+
+
 /-!
 # Term
 

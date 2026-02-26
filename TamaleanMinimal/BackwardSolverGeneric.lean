@@ -781,6 +781,57 @@ structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
     (∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ fp.termVars) ∧
     (∀ tv ∈ src.premises.flatMap FactPattern.termVars, tv ∈ fp.termVars)
 
+/-- Built-in FSE for `In(t)`: produced by built-in `isend` from premise `KU(t)`.
+    This is protocol-agnostic, requiring only that protocol-specific rules do not
+    produce `In` facts. -/
+def builtInInSourceEnumeration {Proto : Protocol}
+    (protocol_no_In : ∀ P L Q x, Proto.ProtocolRule P L Q → TamarinFact.In x ∉ Q)
+    (t : TermPattern) : @FactSourceEnumeration Proto (.In t) where
+  sources := [{ name := BuiltInRule.isendName
+                newConstraints := fun _ _ => True
+                premises := [.KU t]
+                actionFacts := []
+                actionFactsSound := by intro afp hmem; simp at hmem }]
+  sourceTermVarsFromFP := by
+    intro src hmem
+    simp at hmem
+    subst hmem
+    exact ⟨by intro tv htv; simp at htv,
+           by intro tv htv; simpa [FactPattern.termVars] using htv⟩
+  complete := by
+    intro dt i tv htraces hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir =>
+      cases bir with
+      | @isend x =>
+        simp at hq
+        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        subst hp
+        have hku : factOccursAt dt (TamarinFact.KU x) idx' :=
+          ruleAppliedAt_factOccursAt
+            (r := Rule.builtIn (@BuiltInRule.isend x))
+            (p := TamarinFact.KU x)
+            (hp := by simp) hraa
+        simpa [FactPattern.eval, hq] using hku
+      | fr _ => simp at hq
+      | coerce => simp at hq
+      | pub _ => simp at hq
+      | gen_fresh => simp at hq
+      | irecv => simp at hq
+      | iequality => simp at hq
+      | ku_pair => simp at hq
+      | ku_senc => simp at hq
+      | ku_hash => simp at hq
+      | kd_fst => simp at hq
+      | kd_snd => simp at hq
+      | kd_sdec => simp at hq
+    | protocol pr =>
+      exact False.elim ((protocol_no_In P L Q (t.eval tv) pr) hq)
+
 /-- Helper: offset meta variable IDs in a TermVar by a constant -/
 def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
   | .metaVar ⟨k⟩ => .metaVar ⟨k + offset⟩
