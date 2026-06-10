@@ -145,6 +145,13 @@ lemma TermVar.isConcrete_exists {tv : TermVar} (h : tv.isConcrete) :
   | metaVar _ => simp [TermVar.isConcrete] at h
   | skolem _ _ => simp [TermVar.isConcrete] at h
 
+lemma TermVar.metaLt_mono {tv : TermVar} {b1 b2 : TermMetaId}
+    (h : tv.metaLt b1) (hle : b1.val ≤ b2.val) : tv.metaLt b2 := by
+  cases tv with
+  | concrete _ => trivial
+  | metaVar id => exact Nat.lt_of_lt_of_le h hle
+  | skolem _ _ => trivial
+
 lemma TermVar.eval_eq_of_metaLt {tv : TermVar} {bound : TermMetaId}
     (hlt : tv.metaLt bound) (val₁ val₂ : TermValuation)
     (heq : ∀ x : TermMetaId, x < bound → val₁ x = val₂ x) :
@@ -233,6 +240,47 @@ def TermPattern.metaLt : TermPattern → TermMetaId → Prop
 @[simp] lemma TermPattern.metaLt_coe (tv : TermVar) (bound : TermMetaId) :
     (tv : TermPattern).metaLt bound = tv.metaLt bound := by
   cases tv <;> rfl
+
+lemma TermPattern.metaLt_mono {tp : TermPattern} {b1 b2 : TermMetaId}
+    (h : tp.metaLt b1) (hle : b1.val ≤ b2.val) : tp.metaLt b2 := by
+  induction tp with
+  | var tv => exact TermVar.metaLt_mono h hle
+  | concrete _ => trivial
+  | hash _ ih => exact ih h
+  | senc _ _ ihm ihk => exact ⟨ihm h.1, ihk h.2⟩
+  | pair _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+
+/-- The smallest meta ID not used by this TermVar (exclusive upper bound). -/
+def TermVar.nextFreeMeta : TermVar → Nat
+  | .metaVar ⟨k⟩ => k + 1
+  | .concrete _ => 0
+  | .skolem _ _ => 0
+
+/-- The smallest meta ID not used by this TermPattern (exclusive upper bound). -/
+def TermPattern.nextFreeMeta : TermPattern → Nat
+  | .var tv => tv.nextFreeMeta
+  | .concrete _ => 0
+  | .hash t => t.nextFreeMeta
+  | .senc m k => max m.nextFreeMeta k.nextFreeMeta
+  | .pair a b => max a.nextFreeMeta b.nextFreeMeta
+
+lemma TermVar.metaLt_nextFreeMeta (tv : TermVar) : tv.metaLt ⟨tv.nextFreeMeta⟩ := by
+  cases tv with
+  | metaVar id => exact Nat.lt_succ_of_le (Nat.le_refl _)
+  | concrete _ => trivial
+  | skolem _ _ => trivial
+
+lemma TermPattern.metaLt_nextFreeMeta (tp : TermPattern) : tp.metaLt ⟨tp.nextFreeMeta⟩ := by
+  induction tp with
+  | var tv => exact TermVar.metaLt_nextFreeMeta tv
+  | concrete _ => trivial
+  | hash _ ih => exact ih
+  | senc _ _ ihm ihk =>
+    exact ⟨TermPattern.metaLt_mono ihm (Nat.le_max_left _ _),
+           TermPattern.metaLt_mono ihk (Nat.le_max_right _ _)⟩
+  | pair _ _ iha ihb =>
+    exact ⟨TermPattern.metaLt_mono iha (Nat.le_max_left _ _),
+           TermPattern.metaLt_mono ihb (Nat.le_max_right _ _)⟩
 
 lemma TermPattern.eval_eq_of_metaLt {tp : TermPattern} {bound : TermMetaId}
     (hlt : tp.metaLt bound) (tv₁ tv₂ : TermValuation)
@@ -396,6 +444,18 @@ def FactPattern.metaLt (fp : FactPattern) (bound : TermMetaId) : Prop :=
     a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound ∧ d.metaLt bound
   | .St_I_1 a b c d e | .St_R_1 a b c d e | .St_I_2 a b c d e | .St_R_2 a b c d e =>
     a.metaLt bound ∧ b.metaLt bound ∧ c.metaLt bound ∧ d.metaLt bound ∧ e.metaLt bound
+
+lemma FactPattern.metaLt_mono {fp : FactPattern} {b1 b2 : TermMetaId}
+    (h : fp.metaLt b1) (hle : b1.val ≤ b2.val) : fp.metaLt b2 := by
+  cases fp <;> simp only [FactPattern.metaLt] at h ⊢ <;>
+    (first | exact TermPattern.metaLt_mono h hle
+           | exact ⟨TermPattern.metaLt_mono h.1 hle, TermPattern.metaLt_mono h.2.1 hle,
+                     TermPattern.metaLt_mono h.2.2 hle⟩
+           | exact ⟨TermPattern.metaLt_mono h.1 hle, TermPattern.metaLt_mono h.2.1 hle,
+                     TermPattern.metaLt_mono h.2.2.1 hle, TermPattern.metaLt_mono h.2.2.2 hle⟩
+           | exact ⟨TermPattern.metaLt_mono h.1 hle, TermPattern.metaLt_mono h.2.1 hle,
+                     TermPattern.metaLt_mono h.2.2.1 hle, TermPattern.metaLt_mono h.2.2.2.1 hle,
+                     TermPattern.metaLt_mono h.2.2.2.2 hle⟩)
 
 /-- Extract all TermVars from a FactPattern -/
 def FactPattern.termVars : FactPattern → List TermVar
@@ -656,8 +716,8 @@ def BackwardSearchState.hasActionContradiction {Proto : Protocol}
       | .notExists afp1, .exists afp2 => afp1.nameEq afp2
       | _, _ => false
 
-/-- Well-formedness: all meta variable indices in the state are < nextIndexMeta/nextTermMeta.
-    This ensures that nextIndexMeta/nextTermMeta are fresh and can be safely allocated. -/
+/-- Well-formedness: all meta variable indices in the state are < nextIndexMeta/nextTermMeta,
+    and constraints only depend on term metas < nextTermMeta. -/
 def BackwardSearchState.wf {Proto : Protocol} (s : @BackwardSearchState Proto) : Prop :=
   (∀ ic ∈ s.indexConstraints,
     ic.smaller.metaLt s.nextIndexMeta ∧ ic.larger.metaLt s.nextIndexMeta) ∧
@@ -665,7 +725,11 @@ def BackwardSearchState.wf {Proto : Protocol} (s : @BackwardSearchState Proto) :
     (∀ fp iv, g = @BackwardSearchGoal.factGoal Proto fp iv →
       iv.metaLt s.nextIndexMeta ∧ fp.metaLt s.nextTermMeta) ∧
     (∀ afp iv, g = @BackwardSearchGoal.actionGoal Proto afp iv →
-      iv.metaLt s.nextIndexMeta))
+      iv.metaLt s.nextIndexMeta ∧ afp.metaLt s.nextTermMeta) ∧
+    (∀ desc p, g = @BackwardSearchGoal.custom Proto desc p →
+      ∀ dt tv₁ tv₂, (∀ id : TermMetaId, id < s.nextTermMeta → tv₁ id = tv₂ id) → p dt tv₁ → p dt tv₂)) ∧
+  (∀ dt tv tv', (∀ id : TermMetaId, id.val < s.nextTermMeta.val → tv id = tv' id) →
+    s.constraints dt tv → s.constraints dt tv')
 
 def BackwardSearchState.proved {Proto : Protocol} (s : @BackwardSearchState Proto) : (DetailedTrace Proto) → Prop :=
   fun dt => DetailedTraces dt → DetailedValid dt →
@@ -745,6 +809,9 @@ structure StepResult {Proto : Protocol} (s : @BackwardSearchState Proto) where
     (∀ succ ∈ successors, ∀ dt, succ.contradicts dt) →
     ∀ dt, s.contradicts dt
 
+-- TODO: make a separate function State.contradictory such that we can use it instead of
+-- of ∀ dt, succ.contradicts dt. Internally, this function should use IsValid dt (instead of succ.contradicts)
+
 /-- One source: a rule that can produce a fact.
     Specifies the rule name, any additional constraints learned,
     and the premises of the rule (as FactPatterns).
@@ -756,12 +823,17 @@ structure FactSource {Proto : Protocol} where
   newConstraints : (dt : DetailedTrace Proto) → TermValuation → Prop
   /-- Premises of the producing rule — become factGoal subgoals at the rule's step index -/
   premises : List FactPattern
+  /-- Number of new term meta variables introduced by this source (e.g., for KD decomposition).
+      Meta IDs 0..newTermMetaCount-1 in premises are fresh; they get offset by nextTermMeta at resolution. -/
+  newTermMetaCount : Nat := 0
   /-- Action facts emitted by this rule application -/
   actionFacts : List ActionFactPattern
   /-- Soundness: each action fact in actionFacts is semantically implied by newConstraints.
       This bridges structured actionConstraints with opaque constraints. -/
   actionFactsSound : ∀ afp ∈ actionFacts, ∀ dt tv,
     newConstraints dt tv → (ActionExistenceConstraint.exists afp).semanticMeaning dt tv
+  /-- Sources with new metas don't have action facts (avoids remapSource mismatch). -/
+  actionFactsCompat : newTermMetaCount > 0 → actionFacts = [] -- TODO: does this hold?
 
 /-- Complete enumeration of rules producing a fact matching pattern fp.
     The protocol must provide this for each fact type.
@@ -772,14 +844,24 @@ structure FactSourceEnumeration {Proto : Protocol} (fp : FactPattern) where
   complete : ∀ dt (i : Nat) (tv : TermValuation),
     DetailedTraces dt → DetailedValid dt →
     factOccursAt dt (fp.eval tv) i →
-    ∃ src ∈ sources, ∃ j, j < i ∧
-      src.newConstraints dt tv ∧
-      ∀ p ∈ src.premises, factOccursAt dt (p.eval tv) j
-  /-- All TermVars in sources (action facts and premises) come from the fact pattern.
-      This ensures resolving a goal preserves skolem consistency. -/
+    ∃ src ∈ sources, ∃ tv' : TermValuation,
+      (∀ id : TermMetaId, ¬(id.val < src.newTermMetaCount) → tv' id = tv id) ∧
+      ∃ j, j < i ∧
+        src.newConstraints dt tv' ∧
+        ∀ p ∈ src.premises, factOccursAt dt (p.eval tv') j
+  /-- All TermVars in sources' action facts come from the fact pattern.
+      TermVars in premises either come from the fact pattern or are fresh metas
+      (IDs < newTermMetaCount). This ensures resolving a goal preserves skolem consistency. -/
   sourceTermVarsFromFP : ∀ src ∈ sources,
     (∀ tv ∈ src.actionFacts.flatMap ActionFactPattern.termVars, tv ∈ fp.termVars) ∧
-    (∀ tv ∈ src.premises.flatMap FactPattern.termVars, tv ∈ fp.termVars)
+    (∀ tv ∈ src.premises.flatMap FactPattern.termVars,
+      tv ∈ fp.termVars ∨ ∃ id, id.val < src.newTermMetaCount ∧ tv = .metaVar id)
+  /-- newConstraints depends only on fp term vars and new metas (< newTermMetaCount).
+      If two valuations agree on these, newConstraints is preserved. -/
+  newConstraintsInvariance : ∀ src ∈ sources, ∀ dt tv tv',
+    (∀ id : TermMetaId, id.val < src.newTermMetaCount → tv id = tv' id) →
+    fp.eval tv = fp.eval tv' →
+    src.newConstraints dt tv → src.newConstraints dt tv'
 
 /-- Built-in FSE for `In(t)`: produced by built-in `isend` from premise `KU(t)`.
     This is protocol-agnostic, requiring only that protocol-specific rules do not
@@ -791,13 +873,17 @@ def builtInInSourceEnumeration {Proto : Protocol}
                 newConstraints := fun _ _ => True
                 premises := [.KU t]
                 actionFacts := []
-                actionFactsSound := by intro afp hmem; simp at hmem }]
+                actionFactsSound := by intro afp hmem; simp at hmem
+                actionFactsCompat := by intro; simp }]
   sourceTermVarsFromFP := by
     intro src hmem
     simp at hmem
     subst hmem
     exact ⟨by intro tv htv; simp at htv,
-           by intro tv htv; simpa [FactPattern.termVars] using htv⟩
+           by intro tv htv; left; simpa [FactPattern.termVars] using htv⟩
+  newConstraintsInvariance := by
+    intro src hmem; simp at hmem; subst hmem
+    intros; trivial
   complete := by
     intro dt i tv htraces hvalid hfact
     simp [FactPattern.eval] at hfact
@@ -807,7 +893,7 @@ def builtInInSourceEnumeration {Proto : Protocol}
       cases bir with
       | @isend x =>
         simp at hq
-        refine ⟨_, List.Mem.head _, idx', hidx, trivial, ?_⟩
+        refine ⟨_, List.Mem.head _, tv, fun _ _ => rfl, idx', hidx, trivial, ?_⟩
         intro p hp
         simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
         subst hp
@@ -831,6 +917,373 @@ def builtInInSourceEnumeration {Proto : Protocol}
       | kd_sdec => simp at hq
     | protocol pr =>
       exact False.elim ((protocol_no_In P L Q (t.eval tv) pr) hq)
+
+/-- Built-in FSE for `KD(t)`: KD facts are produced by irecv, kd_fst, kd_snd, kd_sdec.
+    New meta variables for decomposition unknowns are placed at ID `t.nextFreeMeta`
+    to avoid conflicts with existing metas in the fact pattern. -/
+def builtInKDSourceEnumeration {Proto : Protocol}
+    (protocol_no_KD : ∀ P L Q t, Proto.ProtocolRule P L Q → TamarinFact.KD t ∉ Q)
+    (t : TermPattern) : @FactSourceEnumeration Proto (.KD t) where
+  sources :=
+    [{ name := BuiltInRule.irecvName
+       newConstraints := fun _ _ => True
+       premises := [.Out t]
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kdFstName
+       newConstraints := fun _ _ => True
+       premises := [.KD (.pair t (TermPattern.metaVar ⟨t.nextFreeMeta⟩))]
+       newTermMetaCount := t.nextFreeMeta + 1
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kdSndName
+       newConstraints := fun _ _ => True
+       premises := [.KD (.pair (TermPattern.metaVar ⟨t.nextFreeMeta⟩) t)]
+       newTermMetaCount := t.nextFreeMeta + 1
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kdSdecName
+       newConstraints := fun _ _ => True
+       premises := [.KD (.senc t (TermPattern.metaVar ⟨t.nextFreeMeta⟩)),
+                     .KU (TermPattern.metaVar ⟨t.nextFreeMeta⟩)]
+       newTermMetaCount := t.nextFreeMeta + 1
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp }]
+  sourceTermVarsFromFP := by
+    intro src hmem
+    simp at hmem
+    rcases hmem with rfl | rfl | rfl | rfl
+    · -- irecv: premises = [.Out t], no new metas
+      exact ⟨by intro tv htv; simp at htv,
+             by intro tv htv; left; simpa [FactPattern.termVars] using htv⟩
+    all_goals refine ⟨by intro tv htv; simp at htv, ?_⟩
+    all_goals intro tv htv
+    all_goals simp [FactPattern.termVars, TermPattern.termVars, TermPattern.metaVar] at htv
+    all_goals rcases htv with h | h
+    all_goals first
+      | (left; simpa [FactPattern.termVars] using h)
+      | (right; exact ⟨⟨t.nextFreeMeta⟩, Nat.lt_succ_of_le (Nat.le_refl _), h⟩)
+  newConstraintsInvariance := by
+    intro src hmem; simp at hmem
+    rcases hmem with rfl | rfl | rfl | rfl <;> intros <;> trivial
+  complete := by
+    intro dt i tv htraces hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir =>
+      cases bir with
+      | @irecv x =>
+        simp at hq
+        refine ⟨_, List.Mem.head _, tv, fun _ _ => rfl, idx', hidx, trivial, ?_⟩
+        intro p hp; simp at hp; subst hp
+        simpa [FactPattern.eval, hq] using
+          ruleAppliedAt_factOccursAt (r := Rule.builtIn BuiltInRule.irecv) (by simp) hraa
+      | @kd_fst x y =>
+        simp at hq
+        refine ⟨_, List.Mem.tail _ (List.Mem.head _),
+          fun id => if id = ⟨t.nextFreeMeta⟩ then y else tv id,
+          fun id hid => by simp only; exact if_neg (fun h => by subst h; dsimp at hid; omega),
+          idx', hidx, trivial, ?_⟩
+        intro p hp; simp at hp; subst hp
+        simp only [FactPattern.eval, TermPattern.eval, TermPattern.metaVar, TermVar.eval, if_pos rfl]
+        rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+          (fun x hx => if_neg (fun h => by subst h; exact Nat.lt_irrefl _ hx)), hq]
+        exact ruleAppliedAt_factOccursAt (r := Rule.builtIn (@BuiltInRule.kd_fst x y)) (by simp) hraa
+      | @kd_snd x y =>
+        simp at hq
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)),
+          fun id => if id = ⟨t.nextFreeMeta⟩ then x else tv id,
+          fun id hid => by simp only; exact if_neg (fun h => by subst h; dsimp at hid; omega),
+          idx', hidx, trivial, ?_⟩
+        intro p hp; simp at hp; subst hp
+        simp only [FactPattern.eval, TermPattern.eval, TermPattern.metaVar, TermVar.eval, if_pos rfl]
+        rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+          (fun x hx => if_neg (fun h => by subst h; exact Nat.lt_irrefl _ hx)), hq]
+        exact ruleAppliedAt_factOccursAt (r := Rule.builtIn (@BuiltInRule.kd_snd x y)) (by simp) hraa
+      | @kd_sdec m k =>
+        simp at hq
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))),
+          fun id => if id = ⟨t.nextFreeMeta⟩ then k else tv id,
+          fun id hid => by simp only; exact if_neg (fun h => by subst h; dsimp at hid; omega),
+          idx', hidx, trivial, ?_⟩
+        intro p hp
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+        rcases hp with rfl | rfl
+        · simp only [FactPattern.eval, TermPattern.eval, TermPattern.metaVar, TermVar.eval, if_pos rfl]
+          rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+            (fun x hx => if_neg (fun h => by subst h; exact Nat.lt_irrefl _ hx)), hq]
+          exact ruleAppliedAt_factOccursAt (r := Rule.builtIn (@BuiltInRule.kd_sdec m k)) (by simp) hraa
+        · simp only [FactPattern.eval, TermPattern.eval, TermPattern.metaVar, TermVar.eval, if_pos rfl]
+          exact ruleAppliedAt_factOccursAt (r := Rule.builtIn (@BuiltInRule.kd_sdec m k)) (by simp) hraa
+      | fr _ => simp at hq
+      | coerce => simp at hq
+      | pub _ => simp at hq
+      | gen_fresh => simp at hq
+      | isend => simp at hq
+      | iequality => simp at hq
+      | ku_pair => simp at hq
+      | ku_senc => simp at hq
+      | ku_hash => simp at hq
+    | protocol pr =>
+      exact False.elim ((protocol_no_KD P L Q (t.eval tv) pr) hq)
+
+/-- Built-in FSE for `KU(t)`: KU facts are produced by coerce, ku_pair, ku_senc, ku_hash, pub, gen_fresh.
+    For composition rules (ku_pair, ku_senc, ku_hash), new meta variables are introduced
+    for sub-terms, with structural constraints relating them to the original term.
+    New metas start at `t.nextFreeMeta` to avoid conflicts. -/
+def builtInKUSourceEnumeration {Proto : Protocol}
+    (protocol_no_KU : ∀ P L Q t, Proto.ProtocolRule P L Q → TamarinFact.KU t ∉ Q)
+    (t : TermPattern) : @FactSourceEnumeration Proto (.KU t) where
+  sources :=
+    [{ name := BuiltInRule.coerceName
+       newConstraints := fun _ _ => True
+       premises := [.KD t]
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kuPairName
+       newConstraints := fun _ tv =>
+         t.eval tv = Term.Pair (tv ⟨t.nextFreeMeta⟩) (tv ⟨t.nextFreeMeta + 1⟩)
+       premises := [.KU (TermPattern.metaVar ⟨t.nextFreeMeta⟩),
+                     .KU (TermPattern.metaVar ⟨t.nextFreeMeta + 1⟩)]
+       newTermMetaCount := t.nextFreeMeta + 2
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kuSencName
+       newConstraints := fun _ tv =>
+         t.eval tv = Term.SEnc (tv ⟨t.nextFreeMeta⟩) (tv ⟨t.nextFreeMeta + 1⟩)
+       premises := [.KU (TermPattern.metaVar ⟨t.nextFreeMeta⟩),
+                     .KU (TermPattern.metaVar ⟨t.nextFreeMeta + 1⟩)]
+       newTermMetaCount := t.nextFreeMeta + 2
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.kuHashName
+       newConstraints := fun _ tv =>
+         t.eval tv = Term.Hash (tv ⟨t.nextFreeMeta⟩)
+       premises := [.KU (TermPattern.metaVar ⟨t.nextFreeMeta⟩)]
+       newTermMetaCount := t.nextFreeMeta + 1
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.pubName
+       newConstraints := fun _ tv => IsConst (t.eval tv)
+       premises := []
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp },
+     { name := BuiltInRule.genFreshName
+       newConstraints := fun _ _ => True
+       premises := [.Fr t]
+       actionFacts := []
+       actionFactsSound := by intro afp hmem; simp at hmem
+       actionFactsCompat := by intro; simp }]
+  sourceTermVarsFromFP := by
+    intro src hmem
+    simp at hmem
+    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl
+    · -- coerce
+      exact ⟨by intro tv htv; simp at htv,
+             by intro tv htv; left; simpa [FactPattern.termVars] using htv⟩
+    · -- ku_pair
+      exact ⟨by intro tv htv; simp at htv, by
+        intro tv htv
+        simp [FactPattern.termVars, TermPattern.termVars, TermPattern.metaVar] at htv
+        rcases htv with rfl | rfl
+        · right; exact ⟨⟨t.nextFreeMeta⟩, by dsimp; omega, rfl⟩
+        · right; exact ⟨⟨t.nextFreeMeta + 1⟩, by dsimp; omega, rfl⟩⟩
+    · -- ku_senc
+      exact ⟨by intro tv htv; simp at htv, by
+        intro tv htv
+        simp [FactPattern.termVars, TermPattern.termVars, TermPattern.metaVar] at htv
+        rcases htv with rfl | rfl
+        · right; exact ⟨⟨t.nextFreeMeta⟩, by dsimp; omega, rfl⟩
+        · right; exact ⟨⟨t.nextFreeMeta + 1⟩, by dsimp; omega, rfl⟩⟩
+    · -- ku_hash
+      exact ⟨by intro tv htv; simp at htv, by
+        intro tv htv
+        simp [FactPattern.termVars, TermPattern.termVars, TermPattern.metaVar] at htv
+        right; exact ⟨⟨t.nextFreeMeta⟩, by dsimp; omega, htv⟩⟩
+    · -- pub
+      exact ⟨by intro tv htv; simp at htv,
+             by intro tv htv; simp at htv⟩
+    · -- gen_fresh
+      exact ⟨by intro tv htv; simp at htv,
+             by intro tv htv; left; simpa [FactPattern.termVars] using htv⟩
+  newConstraintsInvariance := by
+    intro src hmem; simp at hmem
+    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl
+    · intros; trivial  -- coerce: True
+    · -- ku_pair: structural constraint
+      intro dt tv tv' hmetas hfp hnc
+      show t.eval tv' = Term.Pair (tv' ⟨t.nextFreeMeta⟩) (tv' ⟨t.nextFreeMeta + 1⟩)
+      have hfp' : t.eval tv = t.eval tv' := by simpa [FactPattern.eval] using hfp
+      rw [← hfp', hnc, hmetas ⟨t.nextFreeMeta⟩ (by dsimp; omega), hmetas ⟨t.nextFreeMeta + 1⟩ (by dsimp; omega)]
+    · -- ku_senc: structural constraint
+      intro dt tv tv' hmetas hfp hnc
+      show t.eval tv' = Term.SEnc (tv' ⟨t.nextFreeMeta⟩) (tv' ⟨t.nextFreeMeta + 1⟩)
+      have hfp' : t.eval tv = t.eval tv' := by simpa [FactPattern.eval] using hfp
+      rw [← hfp', hnc, hmetas ⟨t.nextFreeMeta⟩ (by dsimp; omega), hmetas ⟨t.nextFreeMeta + 1⟩ (by dsimp; omega)]
+    · -- ku_hash: structural constraint
+      intro dt tv tv' hmetas hfp hnc
+      show t.eval tv' = Term.Hash (tv' ⟨t.nextFreeMeta⟩)
+      have hfp' : t.eval tv = t.eval tv' := by simpa [FactPattern.eval] using hfp
+      rw [← hfp', hnc, hmetas ⟨t.nextFreeMeta⟩ (by dsimp; omega)]
+    · -- pub: IsConst
+      intro dt tv tv' _ hfp hnc
+      show IsConst (t.eval tv')
+      have hfp' : t.eval tv = t.eval tv' := by simpa [FactPattern.eval] using hfp
+      rwa [← hfp']
+    · intros; trivial  -- gen_fresh: True
+  complete := by
+    intro dt i tv htraces hvalid hfact
+    simp [FactPattern.eval] at hfact
+    obtain ⟨P, L, Q, r, idx', hraa, hq, hidx⟩ := factOccursAt_ruleAppliedAt hfact
+    cases r with
+    | builtIn bir =>
+      cases bir with
+      | @coerce x =>
+        simp at hq
+        refine ⟨_, List.Mem.head _, tv, fun _ _ => rfl, idx', hidx, trivial, ?_⟩
+        intro p hp; simp at hp; subst hp
+        simpa [FactPattern.eval, hq] using
+          ruleAppliedAt_factOccursAt (r := Rule.builtIn BuiltInRule.coerce) (by simp) hraa
+      | @ku_pair x y =>
+        simp at hq
+        have hne : (⟨t.nextFreeMeta + 1⟩ : TermMetaId) ≠ ⟨t.nextFreeMeta⟩ := by simp
+        let tv' : TermValuation := fun id =>
+          if id = ⟨t.nextFreeMeta⟩ then x
+          else if id = ⟨t.nextFreeMeta + 1⟩ then y
+          else tv id
+        refine ⟨_, List.Mem.tail _ (List.Mem.head _),
+          tv', ?_, idx', hidx, ?_, ?_⟩
+        · intro id hid
+          have h1 : id ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; dsimp at hid; omega
+          have h2 : id ≠ ⟨t.nextFreeMeta + 1⟩ := fun h => by subst h; dsimp at hid; omega
+          simp only [tv', if_neg h1, if_neg h2]
+        · show t.eval tv' = Term.Pair (tv' ⟨t.nextFreeMeta⟩) (tv' ⟨t.nextFreeMeta + 1⟩)
+          have htv1 : tv' ⟨t.nextFreeMeta⟩ = x := if_pos rfl
+          have htv2 : tv' ⟨t.nextFreeMeta + 1⟩ = y := by
+            show (if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta⟩ then x
+                  else if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta + 1⟩ then y
+                  else tv ⟨t.nextFreeMeta + 1⟩) = y
+            rw [if_neg hne, if_pos rfl]
+          rw [htv1, htv2]
+          rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+            (fun xid hx =>
+              have h1 : xid ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; exact Nat.lt_irrefl _ hx
+              have h2 : xid ≠ ⟨t.nextFreeMeta + 1⟩ := fun h => by
+                subst h; exact absurd (show t.nextFreeMeta + 1 < t.nextFreeMeta from hx) (by omega)
+              by simp only [tv', if_neg h1, if_neg h2]), hq]
+        · intro p hp; simp at hp
+          rcases hp with rfl | rfl
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval]
+            show factOccursAt dt (TamarinFact.KU (tv' ⟨t.nextFreeMeta⟩)) idx'
+            rw [show tv' ⟨t.nextFreeMeta⟩ = x from if_pos rfl]
+            exact ruleAppliedAt_factOccursAt
+              (r := Rule.builtIn (@BuiltInRule.ku_pair x y)) (by simp) hraa
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval]
+            show factOccursAt dt (TamarinFact.KU (tv' ⟨t.nextFreeMeta + 1⟩)) idx'
+            have : tv' ⟨t.nextFreeMeta + 1⟩ = y := by
+              show (if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta⟩ then x
+                    else if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta + 1⟩ then y
+                    else tv ⟨t.nextFreeMeta + 1⟩) = y
+              rw [if_neg hne, if_pos rfl]
+            rw [this]
+            exact ruleAppliedAt_factOccursAt
+              (r := Rule.builtIn (@BuiltInRule.ku_pair x y)) (by simp) hraa
+      | @ku_senc m k =>
+        simp at hq
+        have hne : (⟨t.nextFreeMeta + 1⟩ : TermMetaId) ≠ ⟨t.nextFreeMeta⟩ := by simp
+        let tv' : TermValuation := fun id =>
+          if id = ⟨t.nextFreeMeta⟩ then m
+          else if id = ⟨t.nextFreeMeta + 1⟩ then k
+          else tv id
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)),
+          tv', ?_, idx', hidx, ?_, ?_⟩
+        · intro id hid
+          have h1 : id ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; dsimp at hid; omega
+          have h2 : id ≠ ⟨t.nextFreeMeta + 1⟩ := fun h => by subst h; dsimp at hid; omega
+          simp only [tv', if_neg h1, if_neg h2]
+        · show t.eval tv' = Term.SEnc (tv' ⟨t.nextFreeMeta⟩) (tv' ⟨t.nextFreeMeta + 1⟩)
+          have htv1 : tv' ⟨t.nextFreeMeta⟩ = m := if_pos rfl
+          have htv2 : tv' ⟨t.nextFreeMeta + 1⟩ = k := by
+            show (if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta⟩ then m
+                  else if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta + 1⟩ then k
+                  else tv ⟨t.nextFreeMeta + 1⟩) = k
+            rw [if_neg hne, if_pos rfl]
+          rw [htv1, htv2]
+          rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+            (fun xid hx =>
+              have h1 : xid ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; exact Nat.lt_irrefl _ hx
+              have h2 : xid ≠ ⟨t.nextFreeMeta + 1⟩ := fun h => by
+                subst h; exact absurd (show t.nextFreeMeta + 1 < t.nextFreeMeta from hx) (by omega)
+              by simp only [tv', if_neg h1, if_neg h2]), hq]
+        · intro p hp; simp at hp
+          rcases hp with rfl | rfl
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval]
+            show factOccursAt dt (TamarinFact.KU (tv' ⟨t.nextFreeMeta⟩)) idx'
+            rw [show tv' ⟨t.nextFreeMeta⟩ = m from if_pos rfl]
+            exact ruleAppliedAt_factOccursAt
+              (r := Rule.builtIn (@BuiltInRule.ku_senc m k)) (by simp) hraa
+          · simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval]
+            show factOccursAt dt (TamarinFact.KU (tv' ⟨t.nextFreeMeta + 1⟩)) idx'
+            have : tv' ⟨t.nextFreeMeta + 1⟩ = k := by
+              show (if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta⟩ then m
+                    else if (⟨t.nextFreeMeta + 1⟩ : TermMetaId) = ⟨t.nextFreeMeta + 1⟩ then k
+                    else tv ⟨t.nextFreeMeta + 1⟩) = k
+              rw [if_neg hne, if_pos rfl]
+            rw [this]
+            exact ruleAppliedAt_factOccursAt
+              (r := Rule.builtIn (@BuiltInRule.ku_senc m k)) (by simp) hraa
+      | @ku_hash x =>
+        simp at hq
+        let tv' : TermValuation := fun id =>
+          if id = ⟨t.nextFreeMeta⟩ then x else tv id
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))),
+          tv', ?_, idx', hidx, ?_, ?_⟩
+        · intro id hid
+          have h1 : id ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; dsimp at hid; omega
+          simp only [tv', if_neg h1]
+        · show t.eval tv' = Term.Hash (tv' ⟨t.nextFreeMeta⟩)
+          simp only [tv', if_pos rfl]
+          rw [TermPattern.eval_eq_of_metaLt t.metaLt_nextFreeMeta _ tv
+            (fun xid hx =>
+              have h1 : xid ≠ ⟨t.nextFreeMeta⟩ := fun h => by subst h; exact Nat.lt_irrefl _ hx
+              by simp only [tv', if_neg h1]), hq]
+        · intro p hp; simp at hp; subst hp
+          simp only [FactPattern.eval, TermPattern.metaVar, TermPattern.eval, TermVar.eval,
+                      tv', if_pos rfl]
+          exact ruleAppliedAt_factOccursAt
+            (r := Rule.builtIn (@BuiltInRule.ku_hash x)) (by simp) hraa
+      | @pub x hconst =>
+        simp at hq
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
+          (List.Mem.head _)))), tv, fun _ _ => rfl, idx', hidx, ?_, ?_⟩
+        · show IsConst (t.eval tv); rw [hq]; exact hconst
+        · intro p hp; simp at hp
+      | @gen_fresh x =>
+        simp at hq
+        refine ⟨_, List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
+          (List.Mem.tail _ (List.Mem.head _))))), tv, fun _ _ => rfl, idx', hidx, trivial, ?_⟩
+        intro p hp; simp at hp; subst hp
+        simpa [FactPattern.eval, hq] using
+          ruleAppliedAt_factOccursAt (r := Rule.builtIn BuiltInRule.gen_fresh) (by simp) hraa
+      | fr _ => simp at hq
+      | isend => simp at hq
+      | irecv => simp at hq
+      | iequality => simp at hq
+      | kd_fst => simp at hq
+      | kd_snd => simp at hq
+      | kd_sdec => simp at hq
+    | protocol pr =>
+      exact False.elim ((protocol_no_KU P L Q (t.eval tv) pr) hq)
 
 /-- Helper: offset meta variable IDs in a TermVar by a constant -/
 def TermVar.offsetMeta (offset : Nat) : TermVar → TermVar
@@ -864,6 +1317,200 @@ def FactPattern.offsetMeta (offset : Nat) : FactPattern → FactPattern
   | .St_R_1 a b c d e => .St_R_1 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
   | .St_I_2 a b c d e => .St_I_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
   | .St_R_2 a b c d e => .St_R_2 (a.offsetMeta offset) (b.offsetMeta offset) (c.offsetMeta offset) (d.offsetMeta offset) (e.offsetMeta offset)
+
+/-- Remap only new metas (IDs < newCount) by adding offset, leaving others unchanged. -/
+def TermVar.remapNewMetas (offset newCount : Nat) : TermVar → TermVar
+  | .metaVar ⟨k⟩ => if k < newCount then .metaVar ⟨k + offset⟩ else .metaVar ⟨k⟩
+  | .concrete t => .concrete t
+  | .skolem s t => .skolem s t
+
+def TermPattern.remapNewMetas (offset newCount : Nat) : TermPattern → TermPattern
+  | .var tv => .var (tv.remapNewMetas offset newCount)
+  | .concrete t => .concrete t
+  | .hash t => .hash (t.remapNewMetas offset newCount)
+  | .senc m k => .senc (m.remapNewMetas offset newCount) (k.remapNewMetas offset newCount)
+  | .pair a b => .pair (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount)
+
+def FactPattern.remapNewMetas (offset newCount : Nat) : FactPattern → FactPattern
+  | .In t => .In (t.remapNewMetas offset newCount)
+  | .Out t => .Out (t.remapNewMetas offset newCount)
+  | .Fr t => .Fr (t.remapNewMetas offset newCount)
+  | .Psk a b c => .Psk (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount)
+  | .KD t => .KD (t.remapNewMetas offset newCount)
+  | .KU t => .KU (t.remapNewMetas offset newCount)
+  | .Setup_I a b c d => .Setup_I (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount)
+  | .Setup_R a b c d => .Setup_R (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount)
+  | .St_I_1 a b c d e => .St_I_1 (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount) (e.remapNewMetas offset newCount)
+  | .St_R_1 a b c d e => .St_R_1 (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount) (e.remapNewMetas offset newCount)
+  | .St_I_2 a b c d e => .St_I_2 (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount) (e.remapNewMetas offset newCount)
+  | .St_R_2 a b c d e => .St_R_2 (a.remapNewMetas offset newCount) (b.remapNewMetas offset newCount) (c.remapNewMetas offset newCount) (d.remapNewMetas offset newCount) (e.remapNewMetas offset newCount)
+
+/-- Remap a term valuation: redirect source-local new metas (< newCount) to offset positions. -/
+def TermValuation.remapSource (tv : TermValuation) (offset newCount : Nat) : TermValuation :=
+  fun id => if id.val < newCount then tv ⟨id.val + offset⟩ else tv id
+
+/-- Evaluating a remapped TermVar under tv_ext equals evaluating the original under tv',
+    provided tv_ext places tv' values at the offset positions and agrees with tv elsewhere,
+    and the var is either a new meta (< newCount) or an old meta (< offset, >= newCount). -/
+private lemma TermVar.remapNewMetas_eval
+    {tv_ext tv' tv : TermValuation} {offset newCount : Nat}
+    (hext_new : ∀ k, k < newCount → tv_ext ⟨k + offset⟩ = tv' ⟨k⟩)
+    (hext_old : ∀ id : TermMetaId, id.val < offset → ¬(id.val ≥ offset ∧ id.val < offset + newCount) →
+      tv_ext id = tv id)
+    (htv'_agree : ∀ id : TermMetaId, ¬(id.val < newCount) → tv' id = tv id)
+    (tvar : TermVar)
+    (hvar : tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tvar = .metaVar id))
+    : (tvar.remapNewMetas offset newCount).eval tv_ext = tvar.eval tv' := by
+  cases tvar with
+  | concrete t => rfl
+  | skolem s t => rfl
+  | metaVar id =>
+    simp [TermVar.remapNewMetas, TermVar.eval]
+    by_cases hlt : id.val < newCount
+    · simp [hlt]
+      exact hext_new id.val hlt
+    · simp [hlt]
+      rcases hvar with h | ⟨id', hid', heq⟩
+      · simp only [TermVar.metaLt, LT.lt] at h
+        have hid_lt : id.val < offset := h
+        rw [hext_old id hid_lt (by omega)]
+        rw [htv'_agree id hlt]
+      · cases heq; omega
+
+/-- Lift remapNewMetas_eval to TermPattern level. -/
+private lemma TermPattern.remapNewMetas_eval
+    {tv_ext tv' tv : TermValuation} {offset newCount : Nat}
+    (hext_new : ∀ k, k < newCount → tv_ext ⟨k + offset⟩ = tv' ⟨k⟩)
+    (hext_old : ∀ id : TermMetaId, id.val < offset → ¬(id.val ≥ offset ∧ id.val < offset + newCount) →
+      tv_ext id = tv id)
+    (htv'_agree : ∀ id : TermMetaId, ¬(id.val < newCount) → tv' id = tv id)
+    (tp : TermPattern)
+    (hvar : ∀ tvar ∈ tp.termVars,
+      tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tvar = .metaVar id))
+    : (tp.remapNewMetas offset newCount).eval tv_ext = tp.eval tv' := by
+  induction tp with
+  | var tvar =>
+    simp [TermPattern.remapNewMetas, TermPattern.eval]
+    exact TermVar.remapNewMetas_eval hext_new hext_old htv'_agree tvar
+      (hvar tvar (by simp [TermPattern.termVars]))
+  | concrete t => rfl
+  | hash t ih =>
+    simp [TermPattern.remapNewMetas, TermPattern.eval]
+    exact ih (fun v hv => hvar v (by simpa [TermPattern.termVars] using hv))
+  | senc m k ihm ihk =>
+    simp [TermPattern.remapNewMetas, TermPattern.eval]
+    exact ⟨ihm (fun v hv => hvar v (by simp [TermPattern.termVars, hv])),
+           ihk (fun v hv => hvar v (by simp [TermPattern.termVars, hv]))⟩
+  | pair a b iha ihb =>
+    simp [TermPattern.remapNewMetas, TermPattern.eval]
+    exact ⟨iha (fun v hv => hvar v (by simp [TermPattern.termVars, hv])),
+           ihb (fun v hv => hvar v (by simp [TermPattern.termVars, hv]))⟩
+
+/-- Lift remapNewMetas_eval to FactPattern level. -/
+private lemma FactPattern.remapNewMetas_eval
+    {tv_ext tv' tv : TermValuation} {offset newCount : Nat}
+    (hext_new : ∀ k, k < newCount → tv_ext ⟨k + offset⟩ = tv' ⟨k⟩)
+    (hext_old : ∀ id : TermMetaId, id.val < offset → ¬(id.val ≥ offset ∧ id.val < offset + newCount) →
+      tv_ext id = tv id)
+    (htv'_agree : ∀ id : TermMetaId, ¬(id.val < newCount) → tv' id = tv id)
+    (fp : FactPattern)
+    (hvar : ∀ tvar ∈ fp.termVars,
+      tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tvar = .metaVar id))
+    : (fp.remapNewMetas offset newCount).eval tv_ext = fp.eval tv' := by
+  cases fp with
+  | In t | Out t | Fr t | KD t | KU t =>
+    simp [FactPattern.remapNewMetas, FactPattern.eval]
+    exact TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _
+      (fun v hv => hvar v (by simpa [FactPattern.termVars] using hv))
+  | Psk a b c =>
+    simp [FactPattern.remapNewMetas, FactPattern.eval]
+    exact ⟨TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv]))⟩
+  | Setup_I a b c d | Setup_R a b c d =>
+    simp [FactPattern.remapNewMetas, FactPattern.eval]
+    exact ⟨TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv]))⟩
+  | St_I_1 a b c d e | St_R_1 a b c d e | St_I_2 a b c d e | St_R_2 a b c d e =>
+    simp [FactPattern.remapNewMetas, FactPattern.eval]
+    exact ⟨TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv])),
+           TermPattern.remapNewMetas_eval hext_new hext_old htv'_agree _ (fun v hv => hvar v (by simp [FactPattern.termVars, hv]))⟩
+
+/-- remapNewMetas preserves metaLt when the bound is large enough. -/
+private lemma TermVar.remapNewMetas_metaLt {tv : TermVar} {offset newCount : Nat} {bound : TermMetaId}
+    (hvar : tv.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tv = .metaVar id))
+    (hbound : offset + newCount ≤ bound.val) :
+    (tv.remapNewMetas offset newCount).metaLt bound := by
+  cases tv with
+  | concrete _ => trivial
+  | skolem _ _ => trivial
+  | metaVar id =>
+    simp only [TermVar.remapNewMetas, TermVar.metaLt, LT.lt]
+    by_cases hlt : id.val < newCount
+    · simp [hlt]; omega
+    · simp [hlt]
+      rcases hvar with h | ⟨id', hid', heq⟩
+      · have hid_lt : id.val < offset := h
+        omega
+      · cases heq; omega
+
+/-- Lift remapNewMetas_metaLt to TermPattern level. -/
+private lemma TermPattern.remapNewMetas_metaLt {tp : TermPattern} {offset newCount : Nat} {bound : TermMetaId}
+    (hvar : ∀ tvar ∈ tp.termVars,
+      tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tvar = .metaVar id))
+    (hbound : offset + newCount ≤ bound.val) :
+    (tp.remapNewMetas offset newCount).metaLt bound := by
+  induction tp with
+  | var tv =>
+    simp [TermPattern.remapNewMetas, TermPattern.metaLt]
+    exact TermVar.remapNewMetas_metaLt (hvar tv (by simp [TermPattern.termVars])) hbound
+  | concrete _ => simp [TermPattern.remapNewMetas, TermPattern.metaLt]
+  | hash t ih =>
+    simp [TermPattern.remapNewMetas, TermPattern.metaLt]
+    exact ih (fun v hv => hvar v (by simpa [TermPattern.termVars] using hv))
+  | senc m k ihm ihk =>
+    simp [TermPattern.remapNewMetas, TermPattern.metaLt]
+    exact ⟨ihm (fun v hv => hvar v (by simp [TermPattern.termVars, hv])),
+           ihk (fun v hv => hvar v (by simp [TermPattern.termVars, hv]))⟩
+  | pair a b iha ihb =>
+    simp [TermPattern.remapNewMetas, TermPattern.metaLt]
+    exact ⟨iha (fun v hv => hvar v (by simp [TermPattern.termVars, hv])),
+           ihb (fun v hv => hvar v (by simp [TermPattern.termVars, hv]))⟩
+
+/-- Lift remapNewMetas_metaLt to FactPattern level. -/
+private lemma FactPattern.remapNewMetas_metaLt {fp : FactPattern} {offset newCount : Nat} {bound : TermMetaId}
+    (hvar : ∀ tvar ∈ fp.termVars,
+      tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < newCount ∧ tvar = .metaVar id))
+    (hbound : offset + newCount ≤ bound.val) :
+    (fp.remapNewMetas offset newCount).metaLt bound := by
+  cases fp with
+  | In t | Out t | Fr t | KD t | KU t =>
+    simp [FactPattern.remapNewMetas, FactPattern.metaLt]
+    exact TermPattern.remapNewMetas_metaLt
+      (fun v hv => hvar v (by simpa [FactPattern.termVars] using hv)) hbound
+  | Psk a b c =>
+    simp [FactPattern.remapNewMetas, FactPattern.metaLt]
+    exact ⟨TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound⟩
+  | Setup_I a b c d | Setup_R a b c d =>
+    simp [FactPattern.remapNewMetas, FactPattern.metaLt]
+    exact ⟨TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound⟩
+  | St_I_1 a b c d e | St_R_1 a b c d e | St_I_2 a b c d e | St_R_2 a b c d e =>
+    simp [FactPattern.remapNewMetas, FactPattern.metaLt]
+    exact ⟨TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound,
+           TermPattern.remapNewMetas_metaLt (fun v hv => hvar v (by simp [FactPattern.termVars, hv])) hbound⟩
 
 /-- A source for an action fact: which rule produces it and what premises it requires.
     Similar to FactSource but for action facts. May introduce new term meta variables
@@ -980,17 +1627,17 @@ private lemma mem_of_mem_eraseIdx {α : Type*} {l : List α} {i : Nat} {a : α}
 
 /-- Internal: construct a StepResult from a completeness proof.
     If all goals hold under some valuations, some successor is fully satisfied
-    under an extended index valuation (same term valuation). -/
+    under an extended index valuation and (possibly extended) term valuation. -/
 def goalResolution {Proto : Protocol}
     (s : @BackwardSearchState Proto)
     (successors : List (@BackwardSearchState Proto))
     (hcomplete : s.wf → ∀ dt v tv, DetailedTraces dt → DetailedValid dt → s.constraints dt tv →
       (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) →
       (∀ g ∈ s.goals, g.toProp dt v tv) →
-      ∃ succ ∈ successors, ∃ v',
-        succ.constraints dt tv ∧
+      ∃ succ ∈ successors, ∃ v' tv',
+        succ.constraints dt tv' ∧
         (∀ ic ∈ succ.indexConstraints, ic.smaller.eval v' < ic.larger.eval v') ∧
-        (∀ sg ∈ succ.goals, sg.toProp dt v' tv))
+        (∀ sg ∈ succ.goals, sg.toProp dt v' tv'))
     : StepResult s :=
   { successors := successors
     soundness := by
@@ -999,11 +1646,11 @@ def goalResolution {Proto : Protocol}
       intro htraces hvalid tv hconst v hic
       by_contra hnotContra
       push_neg at hnotContra
-      obtain ⟨succ, hsucc_mem, v', hsucc_const, hsucc_ic, hsucc_goals⟩ :=
+      obtain ⟨succ, hsucc_mem, v', tv', hsucc_const, hsucc_ic, hsucc_goals⟩ :=
         hcomplete hwf dt v tv htraces hvalid hconst hic hnotContra
       have hcontra := hAllContra succ hsucc_mem dt
       unfold BackwardSearchState.contradicts at hcontra
-      obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra htraces hvalid tv hsucc_const v' hsucc_ic
+      obtain ⟨sg, hsg_mem, hsg_neg⟩ := hcontra htraces hvalid tv' hsucc_const v' hsucc_ic
       exact hsg_neg (hsucc_goals sg hsg_mem) }
 
 /-- One step of backward search for a factOccursAt goal.
@@ -1020,33 +1667,76 @@ def factResolutionStep {Proto : Protocol}
     (fse : @FactSourceEnumeration Proto fp)
     : StepResult s :=
   let jMeta := IndexVar.metaIdx s.nextIndexMeta
+  let offset := s.nextTermMeta.val
   goalResolution s
     (fse.sources.map fun src =>
       @BackwardSearchState.mk Proto
-        (fun dt tv => s.constraints dt tv ∧ src.newConstraints dt tv)
-        (src.premises.map (fun p => @BackwardSearchGoal.factGoal Proto p jMeta) ++ s.goals.eraseIdx goalIdx)
+        (fun dt tv => s.constraints dt tv ∧
+          src.newConstraints dt (tv.remapSource offset src.newTermMetaCount))
+        (src.premises.map (fun p => @BackwardSearchGoal.factGoal Proto
+            (p.remapNewMetas offset src.newTermMetaCount) jMeta)
+          ++ s.goals.eraseIdx goalIdx)
         ({ smaller := jMeta, larger := iv } :: s.indexConstraints)
         (s.actionConstraints ++ src.actionFacts.map .exists)
         ⟨s.nextIndexMeta.val + 1⟩
-        s.nextTermMeta)
+        ⟨s.nextTermMeta.val + src.newTermMetaCount⟩)
     (by
       intro hwf
-      obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
+      obtain ⟨hFreshIC, hFreshGoals, hConstInv⟩ := hwf
       intro dt v tv htraces hvalid hconst hic hallgoals
       -- The resolved goal holds under v, tv
       have hGoalMem := mem_of_getElem?_eq_some hGoalIsFact
       have hFactHolds : factOccursAt dt (fp.eval tv) (iv.eval v) :=
         (BackwardSearchGoal.toProp_factGoal fp iv dt v tv).mp (hallgoals _ hGoalMem)
-      -- FSE completeness gives a source and rule application step j
-      obtain ⟨src, hsrc_mem, j, hj_lt, hnew_const, hprems⟩ :=
+      -- FSE completeness gives a source, extended term valuation tv', and step j
+      obtain ⟨src, hsrc_mem, tv', htv'_agree, j, hj_lt, hnew_const, hprems⟩ :=
         fse.complete dt (iv.eval v) tv htraces hvalid hFactHolds
       -- The successor for this source is in the mapped list
       refine ⟨_, List.mem_map.mpr ⟨src, hsrc_mem, rfl⟩, ?_⟩
-      -- Extended valuation: maps nextIndexMeta to j, agrees with v elsewhere
+      -- Extended index valuation: maps nextIndexMeta to j, agrees with v elsewhere
       let v' : IndexValuation := fun (x : IndexMetaId) => if x = s.nextIndexMeta then j else v x
       have hv'_agree : ∀ x : IndexMetaId, x < s.nextIndexMeta → v' x = v x :=
         fun x hx => if_neg (by intro heq; subst heq; exact Nat.lt_irrefl _ hx)
-      refine ⟨v', ⟨hconst, hnew_const⟩, ?_, ?_⟩
+      -- Extended term valuation: maps offset new metas to tv' values, agrees with tv elsewhere
+      let tv_ext : TermValuation := fun id =>
+        if id.val ≥ offset ∧ id.val < offset + src.newTermMetaCount
+        then tv' ⟨id.val - offset⟩
+        else tv id
+      refine ⟨v', tv_ext, ?_, ?_, ?_⟩
+      -- Successor constraints: s.constraints dt tv_ext ∧ src.newConstraints dt (tv_ext.remapSource ...)
+      · exact ⟨by
+          apply hConstInv dt tv tv_ext
+          · intro id hid
+            simp only [tv_ext]
+            have : ¬(id.val ≥ offset ∧ id.val < offset + src.newTermMetaCount) := by omega
+            simp [this]
+          · exact hconst,
+          by
+          -- src.newConstraints dt (tv_ext.remapSource offset src.newTermMetaCount) from hnew_const
+          -- Key: tv_ext.remapSource agrees with tv' on new metas and fp metas
+          have hfp_lt := ((hFreshGoals _ hGoalMem).1 fp iv rfl).2
+          apply fse.newConstraintsInvariance src hsrc_mem dt tv' (tv_ext.remapSource offset src.newTermMetaCount)
+          · -- ∀ id, id.val < newTermMetaCount → tv' id = (tv_ext.remapSource offset newTermMetaCount) id
+            intro id hid
+            simp only [TermValuation.remapSource, hid, ↓reduceIte, tv_ext]
+            have : id.val + offset ≥ offset ∧ id.val + offset < offset + src.newTermMetaCount := by omega
+            simp [this]
+          · -- fp.eval tv' = fp.eval (tv_ext.remapSource offset newTermMetaCount)
+            symm; exact FactPattern.eval_eq_of_metaLt hfp_lt
+              (tv_ext.remapSource offset src.newTermMetaCount) tv' (fun x hx => by
+              have hx_nat : x.val < offset := hx
+              simp only [TermValuation.remapSource, tv_ext]
+              split
+              · -- x.val < newCount: remapSource uses tv_ext at offset position
+                rename_i hlt
+                have : x.val + offset ≥ offset ∧ x.val + offset < offset + src.newTermMetaCount := by omega
+                simp [this]
+              · -- x.val ≥ newCount: remapSource is identity, tv_ext is identity
+                rename_i hge
+                have : ¬(x.val ≥ offset ∧ x.val < offset + src.newTermMetaCount) := by omega
+                simp [this]
+                exact (htv'_agree x hge).symm)
+          · exact hnew_const⟩
       -- Index constraints (new + old)
       · intro ic hic_mem
         simp only [List.mem_cons] at hic_mem
@@ -1065,10 +1755,25 @@ def factResolutionStep {Proto : Protocol}
       · intro sg hsg_mem
         simp only [List.mem_append, List.mem_map] at hsg_mem
         rcases hsg_mem with ⟨p, hp_mem, rfl⟩ | hsg_old
-        · -- New premise goal: factOccursAt dt (p.eval tv) j
+        · -- New premise goal: factOccursAt dt ((p.remapNewMetas ...).eval tv_ext) j
           simp only [BackwardSearchGoal.toProp_factGoal, IndexVar.eval]
-          show factOccursAt dt (p.eval tv) (v' s.nextIndexMeta)
+          show factOccursAt dt ((p.remapNewMetas offset src.newTermMetaCount).eval tv_ext) (v' s.nextIndexMeta)
           simp only [v', if_pos rfl]
+          -- (p.remapNewMetas offset newTermMetaCount).eval tv_ext = p.eval tv'
+          -- because tv_ext maps offset new metas to tv' values
+          have htvs := fse.sourceTermVarsFromFP src hsrc_mem
+          have hpremVars : ∀ tvar ∈ p.termVars,
+              tvar.metaLt ⟨offset⟩ ∨ (∃ id, id.val < src.newTermMetaCount ∧ tvar = .metaVar id) := by
+            intro tvar htvar
+            have := htvs.2 tvar (List.mem_flatMap.mpr ⟨p, hp_mem, htvar⟩)
+            rcases this with h | h
+            · left; exact FactPattern.metaLt_implies_termVars
+                ((hFreshGoals _ hGoalMem).1 fp iv rfl).2 tvar h
+            · right; exact h
+          rw [FactPattern.remapNewMetas_eval
+            (fun k hk => by simp [tv_ext]; simp_all; congr 1; omega)
+            (fun id hid hne => by simp [tv_ext]; simp_all)
+            htv'_agree p hpremVars]
           exact hprems p hp_mem
         · -- Surviving goal from eraseIdx
           have hg_mem := mem_of_mem_eraseIdx hsg_old
@@ -1077,14 +1782,34 @@ def factResolutionStep {Proto : Protocol}
             simp only [BackwardSearchGoal.toProp_factGoal]
             have ⟨hiv_lt, hfp_lt⟩ := (hFreshGoals _ hg_mem).1 fp' giv rfl
             rw [IndexVar.eval_eq_of_metaLt hiv_lt v' v hv'_agree]
-            exact (BackwardSearchGoal.toProp_factGoal fp' giv dt v tv).mp (hallgoals _ hg_mem)
+            -- fp'.eval tv_ext = fp'.eval tv since fp' only uses metas < nextTermMeta
+            suffices h : fp'.eval tv_ext = fp'.eval tv by
+              rw [h]
+              exact (BackwardSearchGoal.toProp_factGoal fp' giv dt v tv).mp (hallgoals _ hg_mem)
+            exact FactPattern.eval_eq_of_metaLt hfp_lt tv_ext tv (fun x hx => by
+              simp only [tv_ext]
+              have hx_lt : x.val < offset := hx
+              have : ¬(x.val ≥ offset ∧ x.val < offset + src.newTermMetaCount) := by omega
+              simp [this])
           | actionGoal afp' giv =>
             simp only [BackwardSearchGoal.toProp_actionGoal]
-            have hiv_lt := (hFreshGoals _ hg_mem).2 afp' giv rfl
+            have ⟨hiv_lt, hafp_lt⟩ := (hFreshGoals _ hg_mem).2.1 afp' giv rfl
             rw [IndexVar.eval_eq_of_metaLt hiv_lt v' v hv'_agree]
-            exact (BackwardSearchGoal.toProp_actionGoal afp' giv dt v tv).mp (hallgoals _ hg_mem)
+            suffices h : afp'.eval tv_ext = afp'.eval tv by
+              rw [h]
+              exact (BackwardSearchGoal.toProp_actionGoal afp' giv dt v tv).mp (hallgoals _ hg_mem)
+            exact ActionFactPattern.eval_eq_of_metaLt hafp_lt tv_ext tv (fun x hx => by
+              simp only [tv_ext]
+              have hx_lt : x.val < offset := hx
+              have : ¬(x.val ≥ offset ∧ x.val < offset + src.newTermMetaCount) := by omega
+              simp [this])
           | custom desc p =>
-            exact hallgoals _ hg_mem)
+            have hcustom_inv := (hFreshGoals _ hg_mem).2.2 desc p rfl
+            exact hcustom_inv dt tv tv_ext (fun id hid => by
+              simp only [tv_ext]
+              have hid_nat : id.val < offset := hid
+              have : ¬(id.val ≥ offset ∧ id.val < offset + src.newTermMetaCount) := by omega
+              simp [this]) (hallgoals _ hg_mem))
 
 /-- Contradiction from unsatisfiable constraints.
     Returns StepResult with empty successors (vacuously sound). -/
@@ -1147,10 +1872,10 @@ private lemma performStep_preserves_wf {Proto : Protocol}
       subst this
       simp only [factResolutionStep, goalResolution] at hSucc
       obtain ⟨src, hsrc_mem, rfl⟩ := List.mem_map.mp hSucc
-      obtain ⟨hFreshIC, hFreshGoals⟩ := hwf
+      obtain ⟨hFreshIC, hFreshGoals, hConstInv⟩ := hwf
       have hGoalMem := mem_of_getElem?_eq_some heq
       have ⟨hiv_lt, hfp_lt⟩ := (hFreshGoals _ hGoalMem).1 fp iv rfl
-      constructor
+      refine ⟨?_, ?_, ?_⟩
       · -- Index constraints: { smaller := jMeta, larger := iv } :: s.indexConstraints
         intro ic hic_mem
         simp only [List.mem_cons] at hic_mem
@@ -1160,31 +1885,69 @@ private lemma performStep_preserves_wf {Proto : Protocol}
         · -- Old constraints
           have ⟨hsf, hlf⟩ := hFreshIC _ hic_old
           exact ⟨IndexVar.metaLt_succ hsf, IndexVar.metaLt_succ hlf⟩
-      · -- Goals: src.premises.map (.factGoal · jMeta) ++ s.goals.eraseIdx goalIdx
+      · -- Goals: premises (remapped) ++ surviving
         intro g hg_mem
         simp only [List.mem_append, List.mem_map] at hg_mem
         rcases hg_mem with ⟨p, hp_mem, rfl⟩ | hg_old
-        · -- New premise goal: .factGoal p jMeta
+        · -- New premise goal: .factGoal (p.remapNewMetas ...) jMeta
           constructor
-          · -- factGoal check
-            intro fp' iv' heq'
+          · intro fp' iv' heq'
             obtain ⟨rfl, rfl⟩ := heq'
             exact ⟨Nat.lt_succ_self _, by
-              have htvs := (fse.sourceTermVarsFromFP src hsrc_mem).2
-              apply FactPattern.metaLt_of_termVars
-              intro tv htv
-              exact FactPattern.metaLt_implies_termVars hfp_lt tv
-                (htvs tv (List.mem_flatMap.mpr ⟨p, hp_mem, htv⟩))⟩
-          · -- actionGoal check (vacuous: new goal is factGoal)
-            intro afp' iv' heq'; simp at heq'
+              have htvs := fse.sourceTermVarsFromFP src hsrc_mem
+              exact FactPattern.remapNewMetas_metaLt (fun tvar htvar => by
+                have := htvs.2 tvar (List.mem_flatMap.mpr ⟨p, hp_mem, htvar⟩)
+                rcases this with h | h
+                · left; exact FactPattern.metaLt_implies_termVars hfp_lt tvar h
+                · right; exact h) (by dsimp; omega)⟩
+          · constructor
+            · intro afp' iv' heq'; simp at heq'
+            · intro desc p heq'; simp at heq'
         · -- Surviving goal from eraseIdx
           have hg_orig := mem_of_mem_eraseIdx hg_old
-          have ⟨hfact, haction⟩ := hFreshGoals _ hg_orig
-          exact ⟨fun fp' iv' heq' => by
-            have ⟨hiv_lt', hfp_lt'⟩ := hfact fp' iv' heq'
-            exact ⟨IndexVar.metaLt_succ hiv_lt', hfp_lt'⟩,
-            fun afp' iv' heq' =>
-              IndexVar.metaLt_succ (haction afp' iv' heq')⟩
+          have ⟨hfact, haction, hcustom⟩ := hFreshGoals _ hg_orig
+          refine ⟨fun fp' iv' heq' => ?_, fun afp' iv' heq' => ?_, fun desc p heq' dt tv₁ tv₂ hagree hp => ?_⟩
+          · have ⟨hiv_lt', hfp_lt'⟩ := hfact fp' iv' heq'
+            exact ⟨IndexVar.metaLt_succ hiv_lt', FactPattern.metaLt_mono hfp_lt' (by dsimp; omega)⟩
+          · have ⟨hiv_lt', hafp_lt'⟩ := haction afp' iv' heq'
+            refine ⟨IndexVar.metaLt_succ hiv_lt', ?_⟩
+            cases afp' <;> simp only [ActionFactPattern.metaLt] at hafp_lt' ⊢ <;>
+              (first
+                | exact TermVar.metaLt_mono hafp_lt' (by dsimp; omega)
+                | exact ⟨TermVar.metaLt_mono hafp_lt'.1 (by dsimp; omega),
+                         TermVar.metaLt_mono hafp_lt'.2.1 (by dsimp; omega),
+                         TermVar.metaLt_mono hafp_lt'.2.2 (by dsimp; omega)⟩
+                | trivial)
+          · exact hcustom desc p heq' dt tv₁ tv₂ (fun id hid => hagree id (Nat.lt_of_lt_of_le hid (by dsimp; omega))) hp
+      · -- Constraints invariance: preserved by conjunction
+        intro dt tv_a tv_b hagree ⟨hconst_a, hnew_a⟩
+        constructor
+        · -- s.constraints: depends on metas < offset (= nextTermMeta)
+          apply hConstInv dt tv_a tv_b
+          · intro id hid; exact hagree id (by dsimp; omega)
+          · exact hconst_a
+        · -- src.newConstraints dt (tv_a.remapSource ...) → src.newConstraints dt (tv_b.remapSource ...)
+          apply fse.newConstraintsInvariance src hsrc_mem dt (tv_a.remapSource s.nextTermMeta.val src.newTermMetaCount) (tv_b.remapSource s.nextTermMeta.val src.newTermMetaCount)
+          · -- ∀ id, id.val < newTermMetaCount → (tv_a.remapSource ...) id = (tv_b.remapSource ...) id
+            intro id hid
+            simp only [TermValuation.remapSource, hid]
+            apply hagree
+            show id.val + s.nextTermMeta.val < s.nextTermMeta.val + src.newTermMetaCount
+            omega
+          · -- fp.eval (tv_a.remapSource ...) = fp.eval (tv_b.remapSource ...)
+            exact FactPattern.eval_eq_of_metaLt hfp_lt (tv_a.remapSource s.nextTermMeta.val src.newTermMetaCount) (tv_b.remapSource s.nextTermMeta.val src.newTermMetaCount) (fun x hx => by
+              simp only [TermValuation.remapSource]
+              have hx_lt : x.val < s.nextTermMeta.val := hx
+              split
+              · rename_i hlt
+                apply hagree
+                show x.val + s.nextTermMeta.val < s.nextTermMeta.val + src.newTermMetaCount
+                omega
+              · rename_i hge
+                apply hagree
+                show x.val < s.nextTermMeta.val + src.newTermMetaCount
+                omega)
+          · exact hnew_a
     · contradiction
   · contradiction
 
@@ -1369,8 +2132,26 @@ private lemma performStep_preserves_actionInvariant {Proto : Protocol}
       have := Option.some.inj hPerf
       subst this
       simp only [factResolutionStep, goalResolution] at hSucc
-      obtain ⟨src, _, rfl⟩ := List.mem_map.mp hSucc
-      exact actionConstraintInvariant_preserved_step hInv
+      obtain ⟨src, hsrc_mem, rfl⟩ := List.mem_map.mp hSucc
+      -- succ.actionConstraints = s.actionConstraints ++ src.actionFacts.map .exists
+      -- succ.constraints dt tv = s.constraints dt tv ∧ src.newConstraints dt (tv.remapSource ...)
+      intro ac hac dt tv htraces hvalid ⟨hconst, hnew⟩
+      simp only [List.mem_append] at hac
+      cases hac with
+      | inl hold => exact hInv ac hold dt tv htraces hvalid hconst
+      | inr hnew_ac =>
+        simp only [List.mem_map] at hnew_ac
+        obtain ⟨afp, hafp_mem, rfl⟩ := hnew_ac
+        by_cases h : src.newTermMetaCount > 0
+        · -- newTermMetaCount > 0: actionFacts = [] by actionFactsCompat
+          exact absurd hafp_mem (by simp [src.actionFactsCompat h])
+        · -- newTermMetaCount = 0: remapSource is identity
+          push_neg at h
+          have hzero : src.newTermMetaCount = 0 := Nat.le_zero.mp h
+          have : ∀ id, tv.remapSource s.nextTermMeta.val src.newTermMetaCount id = tv id := by
+            intro id; simp [TermValuation.remapSource, hzero]
+          simp only [ActionExistenceConstraint.semanticMeaning]
+          exact src.actionFactsSound afp hafp_mem dt tv (by rwa [show tv.remapSource s.nextTermMeta.val src.newTermMetaCount = tv from funext this] at hnew)
     · contradiction
   · contradiction
 
@@ -1395,6 +2176,28 @@ private lemma SkolemConsistent.of_sublist {l1 l2 : List TermVar}
     : SkolemConsistent l2 := by
   intro name t1 t2 h1 h2
   exact hsc name t1 t2 (hsub _ h1) (hsub _ h2)
+
+/-- SkolemConsistent is preserved if all skolem vars in the new list are in the old list. -/
+private lemma SkolemConsistent.of_skolem_sublist {l1 l2 : List TermVar}
+    (hsc : SkolemConsistent l1)
+    (hsub : ∀ name t, TermVar.skolem name t ∈ l2 → TermVar.skolem name t ∈ l1)
+    : SkolemConsistent l2 := by
+  intro name t1 t2 h1 h2
+  exact hsc name t1 t2 (hsub _ _ h1) (hsub _ _ h2)
+
+private lemma TermPattern.remapNewMetas_termVars (tp : TermPattern) (offset count : Nat) :
+    (tp.remapNewMetas offset count).termVars = tp.termVars.map (TermVar.remapNewMetas offset count) := by
+  induction tp with
+  | var tv => simp [TermPattern.remapNewMetas, TermPattern.termVars]
+  | concrete _ => simp [TermPattern.remapNewMetas, TermPattern.termVars]
+  | hash _ ih => simp [TermPattern.remapNewMetas, TermPattern.termVars, ih]
+  | senc _ _ ihm ihk => simp [TermPattern.remapNewMetas, TermPattern.termVars, ihm, ihk, List.map_append]
+  | pair _ _ iha ihb => simp [TermPattern.remapNewMetas, TermPattern.termVars, iha, ihb, List.map_append]
+
+private lemma FactPattern.remapNewMetas_termVars (fp : FactPattern) (offset count : Nat) :
+    (fp.remapNewMetas offset count).termVars = fp.termVars.map (TermVar.remapNewMetas offset count) := by
+  cases fp <;> simp [FactPattern.remapNewMetas, FactPattern.termVars,
+    TermPattern.remapNewMetas_termVars, List.map_append]
 
 /-- When performStep succeeds, each successor preserves skolemConsistentAll
     (the broad invariant covering both action constraints and goals). -/
@@ -1432,18 +2235,29 @@ private lemma performStep_preserves_skolemConsistentAll {Proto : Protocol}
           tv ∈ s.goals.flatMap BackwardSearchGoal.termVars :=
         fun tv htv => List.mem_flatMap.mpr
           ⟨.factGoal fp iv, hgoal_mem, by simp [BackwardSearchGoal.termVars]; exact htv⟩
-      apply SkolemConsistent.of_sublist hSCA
-      intro tv htv
+      apply SkolemConsistent.of_skolem_sublist hSCA
+      intro name t htv
       simp only [List.flatMap_append, List.flatMap_map, List.mem_append] at htv ⊢
-      -- htv decomposes as:
-      -- (old_ac ∨ new_af) ∨ (new_prem ∨ surviving_goals)
       rcases htv with (hold_ac | hnew_af) | (hnew_prem | hold_goal)
       · -- Old action constraint TermVars: directly in left part
         exact Or.inl hold_ac
       · -- New action facts' TermVars: subset of fp.termVars which is in goals
-        exact Or.inr (hfp_in_goals tv (htvs.1 tv hnew_af))
-      · -- New premise goals' TermVars: subset of fp.termVars
-        exact Or.inr (hfp_in_goals tv (htvs.2 tv hnew_prem))
+        exact Or.inr (hfp_in_goals _ (htvs.1 _ hnew_af))
+      · -- Skolem var in remapped premise: remapNewMetas preserves skolem vars
+        obtain ⟨p, hp_mem, htv_p⟩ := List.mem_flatMap.mp hnew_prem
+        simp only [BackwardSearchGoal.termVars, FactPattern.remapNewMetas_termVars,
+          List.mem_map] at htv_p
+        obtain ⟨tv', htv'_mem, htv'_eq⟩ := htv_p
+        have htv'_is_skolem : tv' = .skolem name t := by
+          cases tv' with
+          | skolem => simpa [TermVar.remapNewMetas] using htv'_eq
+          | metaVar => simp [TermVar.remapNewMetas] at htv'_eq; split at htv'_eq <;> simp at htv'_eq
+          | concrete => simp [TermVar.remapNewMetas] at htv'_eq
+        subst htv'_is_skolem
+        have := htvs.2 _ (List.mem_flatMap.mpr ⟨p, hp_mem, htv'_mem⟩)
+        rcases this with h | ⟨_, _, h⟩
+        · exact Or.inr (hfp_in_goals _ h)
+        · simp at h
       · -- Surviving goals' TermVars from eraseIdx
         apply Or.inr
         exact List.mem_flatMap.mpr (by
@@ -1521,3 +2335,80 @@ theorem replayToProof {Proto : Protocol}
         contradiction
     · -- performStep returned none
       contradiction
+
+-- ============================================================================
+-- Bridge: From `contradicts` to Constraint Unsatisfiability
+-- ============================================================================
+
+/-- If all goals of a backward search state are implied by its constraints
+    (under some valuation), and the state contradicts all valid detailed traces,
+    then the constraints are unsatisfiable on all valid detailed traces.
+
+    This is the key bridge lemma connecting backward search results back to
+    security properties: the backward search proves `∀ dt, s.contradicts dt`,
+    and this lemma converts that into `∀ dt, ¬(s.constraints dt tv)`,
+    which means the negation of the security property is unsatisfiable. -/
+theorem contradicts_implies_constraints_unsat {Proto : Protocol}
+    (s : @BackwardSearchState Proto)
+    (hcontradicts : ∀ dt, s.contradicts dt)
+    (h_goals_implied : ∀ dt (tv : TermValuation),
+      DetailedTraces (Proto := Proto) dt → DetailedValid dt → s.constraints dt tv →
+      ∃ v : IndexValuation,
+        (∀ ic ∈ s.indexConstraints, ic.smaller.eval v < ic.larger.eval v) ∧
+        ∀ g ∈ s.goals, g.toProp dt v tv) :
+    ∀ dt, DetailedTraces (Proto := Proto) dt → DetailedValid dt →
+      ∀ tv, ¬s.constraints dt tv := by
+  intro dt hdt hvalid tv hconst
+  obtain ⟨v, hic, hgoals⟩ := h_goals_implied dt tv hdt hvalid hconst
+  have hc := hcontradicts dt hdt hvalid tv hconst v hic
+  obtain ⟨g, hg_mem, hg_neg⟩ := hc
+  exact hg_neg (hgoals g hg_mem)
+
+/-- End-to-end soundness bridge for the standard lemma pattern:
+    a backward search state encoding `ante @ i → ∃ j, cons @ j` via its negation,
+    with a single actionGoal using concrete TermVars.
+
+    If the backward search proves `∀ dt, s.contradicts dt` for such a state,
+    then the security property holds on all valid traces.
+
+    This is the key theorem that closes the gap between:
+    - **Step 1**: The security property `forallTraces Proto (ante @ i → ∃ j, cons @ j)`
+    - **Step 2**: The backward search state encoding the negation
+
+    The proof works because:
+    1. The single actionGoal with concrete TermVars evaluates to `detailedAtIdx dt ante i`
+       regardless of the term valuation (concrete terms ignore the valuation).
+    2. The constraint also asserts `detailedAtIdx dt ante i`.
+    3. So `contradicts` gives: constraints hold → ¬(detailedAtIdx dt ante i),
+       which combined with the constraint yields `constraints → False`.
+    4. This means `¬(¬∃ j, cons @ j) ∧ ante @ i)`, i.e., `ante @ i → ∃ j, cons @ j`.
+    5. Lifting from `DetailedTrace` to `Trace` via conversion lemmas completes the proof. -/
+theorem standard_lemma_soundness {Proto : Protocol}
+    (ante cons : ActionFact) (i : Nat)
+    (afp : ActionFactPattern)
+    (h_afp : ∀ tv : TermValuation, afp.eval tv = ante)
+    (s : @BackwardSearchState Proto)
+    (h_constraints : s.constraints = fun dt _tv =>
+      (¬∃ j, @detailedAtIdx Proto dt cons j) ∧ @detailedAtIdx Proto dt ante i)
+    (h_goals : s.goals = [.actionGoal afp (.concrete i)])
+    (h_ic : s.indexConstraints = [])
+    (hcontradicts : ∀ dt, s.contradicts dt) :
+    ∀ tr, Traces (Proto := Proto) tr → Valid (Proto := Proto) tr →
+      atIdx Proto tr ante i → ∃ j, atIdx Proto tr cons j := by
+  apply detailed_implication_implies_traces_implication
+  intro dt hdt hvalid hante
+  by_contra hnocons
+  push_neg at hnocons
+  -- The constraints hold on the detailed trace
+  have hnocons_dt : ¬∃ j, @detailedAtIdx Proto dt cons j := by
+    intro ⟨j, hj⟩
+    exact hnocons j (by rw [← (Traces_has_DetailedTrace (DetailedTraces_to_Traces hdt)).choose_spec.2]; exact detailedAtIdx_to_atIdx hj)
+  -- Apply contradicts with any term/index valuation
+  have hc := hcontradicts dt hdt hvalid (fun _ => Term.Const "")
+  rw [h_constraints] at hc
+  specialize hc ⟨hnocons_dt, hante⟩ (fun _ => 0) (by simp [h_ic])
+  -- The single goal is an actionGoal that evaluates to detailedAtIdx dt ante i
+  rw [h_goals] at hc
+  simp only [List.mem_cons, List.mem_nil_iff, or_false, exists_eq_left] at hc
+  simp only [BackwardSearchGoal.toProp, IndexVar.eval, h_afp] at hc
+  exact hc hante

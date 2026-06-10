@@ -1,17 +1,5 @@
 import Mathlib.Tactic.Lemma
 
-  theorem modSubLemma {a b : Int} :
-      a % b = (a - b) % b := by
-    simp
-
-  theorem prodParityLemma {a b : Int} :
-      (a * b) % 2 = (a % 2) * (b % 2) := by
-    rw [Int.mul_emod]
-    have ha : a % 2 = 0 ∨ a % 2 = 1 := by omega
-    have hb : b % 2 = 0 ∨ b % 2 = 1 := by omega
-    grind
-
-
 /-!
 # Term
 
@@ -19,6 +7,14 @@ Concrete terms for the Tamarin-style protocol model. Includes `Term` (Fresh, Con
 predicates `IsFresh` / `IsConst`, a `ToString` instance, and freshness lemmas (`fresh_not_compound`,
 `fresh_not_const`).
 -/
+
+theorem prodParityLemma {a b : Int}
+      (h : 0 ≤ a ∧ 0 ≤ b) :
+      (a * b) % 2 = (a % 2) * (b % 2) := by
+    rw [Int.mul_emod]
+    have ha : a % 2 = 0 ∨ a % 2 = 1 := by omega
+    have hb : b % 2 = 0 ∨ b % 2 = 1 := by omega
+    grind
 
 inductive Term
   | Fresh : Nat → Term

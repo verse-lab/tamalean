@@ -1833,6 +1833,39 @@ lemma Fr_Action_requires_IsFresh
     | protocol pr =>
       exact absurd hget (Protocol.protocol_no_Fresh P L Q f pr)
 
+-- ============================================================================
+-- Bridge: From DetailedTrace Properties to Trace Properties
+-- ============================================================================
+
+/-- A property that holds on all valid detailed traces also holds on all valid traces.
+    This lifts results proved over `DetailedTrace` (used by backward search) to
+    results over `Trace` (used by `forallTraces` security properties). -/
+theorem forallDetailedTraces_implies_forallTraces {Proto : Protocol}
+    (P : Trace → Prop)
+    (h : ∀ dt, DetailedTraces (Proto := Proto) dt → DetailedValid dt → P dt.toTrace) :
+    ∀ tr, Traces (Proto := Proto) tr → Valid (Proto := Proto) tr → P tr := by
+  intro tr htraces hvalid
+  obtain ⟨dt, hdt, heq⟩ := Traces_has_DetailedTrace htraces
+  have hdvalid := Valid_to_DetailedValid hdt heq hvalid
+  rw [← heq]
+  exact h dt hdt hdvalid
+
+/-- Specialization: if `detailedAtIdx dt ante i → ∃ j, detailedAtIdx dt cons j` holds
+    on all valid detailed traces, then `atIdx tr ante i → ∃ j, atIdx tr cons j` holds
+    on all valid traces. -/
+theorem detailed_implication_implies_traces_implication {Proto : Protocol}
+    (ante cons : ActionFact) (i : Nat)
+    (h : ∀ dt, DetailedTraces (Proto := Proto) dt → DetailedValid dt →
+      detailedAtIdx dt ante i → ∃ j, detailedAtIdx dt cons j) :
+    ∀ tr, Traces (Proto := Proto) tr → Valid (Proto := Proto) tr →
+      atIdx Proto tr ante i → ∃ j, atIdx Proto tr cons j := by
+  intro tr htraces hvalid hatIdx
+  obtain ⟨dt, hdt, heq⟩ := Traces_has_DetailedTrace htraces
+  have hdvalid := Valid_to_DetailedValid hdt heq hvalid
+  have hdante := atIdx_to_detailedAtIdx hdt heq hatIdx
+  obtain ⟨j, hj⟩ := h dt hdt hdvalid hdante
+  exact ⟨j, by rw [← heq]; exact detailedAtIdx_to_atIdx hj⟩
+
 /-- No Fr(Pair _ _) can occur in a valid trace because IsFresh (Pair _ _) is false -/
 lemma no_Fr_compound :
     ¬ factOccursAt (Proto := Proto) dt (TamarinFact.Fr (Term.Pair a b)) j := by

@@ -3,7 +3,7 @@ import TamaleanMinimal.HelperLemmata
 import TamaleanMinimal.Rule
 import TamaleanMinimal.Solver
 import TamaleanMinimal.Term
-import TamaleanMinimal.LegacyBackwardSolver
+
 
 open MinimalPSK
 
