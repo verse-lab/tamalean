@@ -2402,7 +2402,7 @@ theorem standard_lemma_soundness {Proto : Protocol}
   -- The constraints hold on the detailed trace
   have hnocons_dt : ¬∃ j, @detailedAtIdx Proto dt cons j := by
     intro ⟨j, hj⟩
-    exact hnocons j (by rw [← (Traces_has_DetailedTrace (DetailedTraces_to_Traces hdt)).choose_spec.2]; exact detailedAtIdx_to_atIdx hj)
+    exact hnocons j hj
   -- Apply contradicts with any term/index valuation
   have hc := hcontradicts dt hdt hvalid (fun _ => Term.Const "")
   rw [h_constraints] at hc

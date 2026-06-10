@@ -77,6 +77,9 @@ def SearchState.initial (Proto : Protocol) : SearchState Proto where
   freshCounter := 0
   steps := Steps.rfl initialState
 
+def canonicalSearchState (ss : SearchState Proto) : List TamarinFact :=
+  canonicalState (ss.stateList ++ ss.persistentList)
+
 -- ============================================================================
 -- Section 4: Rule Application
 -- ============================================================================
@@ -176,11 +179,6 @@ lemma premisesSatisfied_spec {P : Premise} {s : TamarinState}
 -- ============================================================================
 -- Section 5b: Out(x) → In(x) attacker chain helper
 -- ============================================================================
-
--- For now, disable the complex Out→In chain until rule application is stabilized
--- TODO: Re-enable once basic rule application works
-def applyOutToIn {Proto : Protocol} (_ss : SearchState Proto) (_x : Term)
-    : Option (SearchState Proto) := none
 
 -- ============================================================================
 -- Section 6: Generic Attacker Rule Enumeration
@@ -305,6 +303,18 @@ private def applyPersToLin {Proto : Protocol} (ss : SearchState Proto)
     }
   else none
 
+def applyOutToIn {Proto : Protocol} (ss : SearchState Proto) (x : Term)
+    : Option (SearchState Proto) := do
+  let ss1 ← applyLinToPers ss (TamarinFact.Out x) (TamarinFact.KD x)
+    ∅ (Rule.builtIn (@BuiltInRule.irecv x)) [] rfl
+    rfl rfl BuiltInRule.irecvName
+  let ss2 ← applyPersToPers ss1 (TamarinFact.KD x) (TamarinFact.KU x)
+    {ActionFact.KU x} (Rule.builtIn BuiltInRule.coerce) [ActionFact.KU x] rfl
+    rfl rfl BuiltInRule.coerceName
+  applyPersToLin ss2 (TamarinFact.KU x) (TamarinFact.In x)
+    {ActionFact.K x} (Rule.builtIn BuiltInRule.isend) [ActionFact.K x] rfl
+    rfl rfl BuiltInRule.isendName
+
 -- Enumerate coerce: for each KD(x) in persistent state
 -- KD is persistent, KU is persistent
 private def enumerateCoerce {Proto : Protocol} (ss : SearchState Proto)
@@ -400,7 +410,7 @@ def dfs {Proto : Protocol} [ProtocolEnumerator Proto] (config : SearchConfig)
     | some result => (some result, visited)
     | none =>
       -- Then prune if state already expanded
-      let canon := canonicalState ss.stateList
+      let canon := canonicalSearchState ss
       if canon ∈ visited then (none, visited)
       else
         let visited := canon :: visited

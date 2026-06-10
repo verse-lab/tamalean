@@ -25,16 +25,30 @@ example : (minimalPSKFseLookup (.Setup_I (.skolem "I" (Term.Fresh 1)) (.metaVar 
 /-- minimalPSKFseLookup returns Some for Psk -/
 example : (minimalPSKFseLookup (.Psk (.skolem "I" (Term.Fresh 1)) (.skolem "R" (Term.Fresh 2)) (.metaVar ⟨0⟩))).isSome = true := by rfl
 
-/-- minimalPSKFseLookup returns None for St_I_1 (no FSE implemented) -/
-example : (minimalPSKFseLookup (.St_I_1 (.skolem "I" (Term.Fresh 1)) (.metaVar ⟨0⟩) (.skolem "R" (Term.Fresh 2)) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩))).isNone = true := by rfl
+/-- minimalPSKFseLookup returns Some for St_I_1 -/
+example : (minimalPSKFseLookup (.St_I_1 (.skolem "I" (Term.Fresh 1)) (.metaVar ⟨0⟩) (.skolem "R" (Term.Fresh 2)) (.metaVar ⟨1⟩) (.metaVar ⟨2⟩))).isSome = true := by rfl
 
 -- ============================================================================
 -- Well-formedness Tests
 -- ============================================================================
 
+private lemma runningImpliesFresh_wf_test (I R n : Term) (i : Nat) :
+    (runningImpliesFreshState I R n i).wf := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [runningImpliesFreshState]
+  · intro g hg
+    simp [runningImpliesFreshState] at hg
+    rcases hg with rfl | rfl
+    · simp [IndexVar.metaLt, FactPattern.metaLt, TermPattern.metaLt,
+        TermPattern.skolem, TermPattern.metaVar, TermVar.metaLt, runningImpliesFreshState]
+      decide
+    · simp [IndexVar.metaLt, FactPattern.metaLt, TermPattern.metaLt,
+        TermPattern.skolem, TermPattern.metaVar, TermVar.metaLt, runningImpliesFreshState]
+  · simp [runningImpliesFreshState]
+
 /-- The initial running_implies_fresh state is well-formed -/
 example : (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0).wf :=
-  runningImpliesFresh_wf (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
+  runningImpliesFresh_wf_test (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
 
 -- ============================================================================
 -- Proof Replay Tests
@@ -44,11 +58,20 @@ example : (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0)
 example : validateReplay
     (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
     minimalPSKFseLookup
-    (runningImpliesFresh_wf (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
-    runningImpliesFreshReplay = true := by rfl
+    (runningImpliesFresh_wf_test (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
+    runningImpliesFreshReplay1 = true := by rfl
+
+/-- The expanded running_implies_fresh replay validates to true (kernel reduction) -/
+example : validateReplay
+    (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
+    minimalPSKFseLookup
+    (runningImpliesFresh_wf_test (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
+    runningImpliesFreshReplay2 = true := by rfl
 
 /-- The main theorem: running_implies_fresh is proved for arbitrary terms -/
-#check @runningImpliesFresh_contradicted
+example :
+    ∀ dt, (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0).contradicts dt :=
+  runningImpliesFresh_contradicted (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0
 
 -- ============================================================================
 -- performStep Smoke Tests
@@ -57,14 +80,12 @@ example : validateReplay
 /-- performStep succeeds on goal 0 of the initial state -/
 example : (performStep
     (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
-    0 minimalPSKFseLookup
-    (runningImpliesFresh_wf (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)).isSome = true := by rfl
+    0 minimalPSKFseLookup).isSome = true := by rfl
 
 /-- performStep succeeds on goal 1 of the initial state -/
 example : (performStep
     (runningImpliesFreshState (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)
-    1 minimalPSKFseLookup
-    (runningImpliesFresh_wf (Term.Fresh 1) (Term.Fresh 2) (Term.Fresh 0) 0)).isSome = true := by rfl
+    1 minimalPSKFseLookup).isSome = true := by rfl
 
 -- ============================================================================
 -- Action Contradiction Detection Tests

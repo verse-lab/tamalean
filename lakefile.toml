@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean"]
+defaultTargets = ["Tamalean", "TamaleanMinimal"]
 
 [[require]]
 name = "mathlib"

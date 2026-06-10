@@ -6,4 +6,5 @@ import TamaleanMinimal.Rule
 import TamaleanMinimal.Term
 import TamaleanMinimal.BackwardSolverGeneric
 import TamaleanMinimal.BackwardSolver
+import TamaleanMinimal.BackwardSolverTests
 import TamaleanMinimal.TamarinDSL

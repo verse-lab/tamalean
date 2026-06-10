@@ -7,13 +7,15 @@ import TamaleanMinimal.SolverGeneric
 -- Enumerate revealPsk: for each Psk(A,B,psk) in state
 private def enumerateReveal (ss : SearchState MinimalProtocol)
     : List (SearchState MinimalProtocol) :=
-  (extractPsk ss.stateList).filterMap fun ⟨A, B, psk⟩ =>
+  (extractPsk ss.persistentList).filterMap fun ⟨A, B, psk⟩ =>
     let P : Premise := {TamarinFact.Psk A B psk}
     let r := Rule.protocol (@MinimalProtocolRule.revealPsk A B psk)
-    if h : P ≤ ss.state then
-      some (ss.applyRule' r h
-        [TamarinFact.Psk A B psk] [TamarinFact.Out psk]
-        [ActionFact.Reveal A, ActionFact.Reveal B] rfl rfl rfl
+    if h : premisesSatisfied P ss.state then
+      let hp := premisesSatisfied_spec h
+      some (ss.applyRule' r
+        hp.1 hp.2
+        [] [TamarinFact.Out psk] []
+        [ActionFact.Reveal A, ActionFact.Reveal B] rfl rfl rfl rfl
         MinimalProtocolRule.revealPskName)
     else none
 
@@ -30,10 +32,13 @@ private def enumerateRegister (ss : SearchState MinimalProtocol) (config : Searc
       let fromExisting := (extractFr ss.stateList).filterMap fun psk =>
         if hfr : IsFresh psk then
           let r := Rule.protocol (MinimalProtocolRule.registerPsk hfr hA hB)
-          if h : ({TamarinFact.Fr psk} : Premise) ≤ ss.state then
-            some (ss.applyRule' r h
-              [TamarinFact.Fr psk] [TamarinFact.Psk A B psk]
-              [ActionFact.Register A B psk] rfl rfl rfl
+          let P : Premise := {TamarinFact.Fr psk}
+          if h : premisesSatisfied P ss.state then
+            let hp := premisesSatisfied_spec h
+            some (ss.applyRule' r
+              hp.1 hp.2
+              [TamarinFact.Fr psk] [] [TamarinFact.Psk A B psk]
+              [ActionFact.Register A B psk] rfl rfl rfl rfl
               MinimalProtocolRule.registerPskName)
           else none
         else none
@@ -43,10 +48,13 @@ private def enumerateRegister (ss : SearchState MinimalProtocol) (config : Searc
       let ss1 := ss.applyFr psk hfr
       let r := Rule.protocol (MinimalProtocolRule.registerPsk hfr hA hB)
       let fromFresh :=
-        if h : ({TamarinFact.Fr psk} : Premise) ≤ ss1.state then
-          [ss1.applyRule' r h
-            [TamarinFact.Fr psk] [TamarinFact.Psk A B psk]
-            [ActionFact.Register A B psk] rfl rfl rfl
+        let P : Premise := {TamarinFact.Fr psk}
+        if h : premisesSatisfied P ss1.state then
+          let hp := premisesSatisfied_spec h
+          [ss1.applyRule' r
+            hp.1 hp.2
+            [TamarinFact.Fr psk] [] [TamarinFact.Psk A B psk]
+            [ActionFact.Register A B psk] rfl rfl rfl rfl
             MinimalProtocolRule.registerPskName]
         else []
       fromExisting ++ fromFresh
@@ -54,7 +62,7 @@ private def enumerateRegister (ss : SearchState MinimalProtocol) (config : Searc
 -- Enumerate initA: for each Psk(I,R,psk) where I,R are const, auto-generate fresh sid
 private def enumerateInitA (ss : SearchState MinimalProtocol)
     : List (SearchState MinimalProtocol) :=
-  (extractPsk ss.stateList).filterMap fun ⟨I, R, psk⟩ =>
+  (extractPsk ss.persistentList).filterMap fun ⟨I, R, psk⟩ =>
     if hI : IsConst I then
       if hR : IsConst R then
         let sid := Term.Fresh ss.freshCounter
@@ -62,11 +70,12 @@ private def enumerateInitA (ss : SearchState MinimalProtocol)
         let ss1 := ss.applyFr sid hid
         let r := Rule.protocol (MinimalProtocolRule.initA hid hI hR)
         let P : Premise := {TamarinFact.Fr sid, TamarinFact.Psk I R psk}
-        if h : P ≤ ss1.state then
-          some (ss1.applyRule' r h
-            [TamarinFact.Fr sid, TamarinFact.Psk I R psk]
-            [TamarinFact.Setup_I I sid R psk, TamarinFact.Psk I R psk]
-            [] rfl rfl rfl
+        if h : premisesSatisfied P ss1.state then
+          let hp := premisesSatisfied_spec h
+          some (ss1.applyRule' r
+            hp.1 hp.2
+            [TamarinFact.Fr sid] [TamarinFact.Setup_I I sid R psk] []
+            [] rfl rfl rfl rfl
             MinimalProtocolRule.initAName)
         else none
       else none
@@ -75,7 +84,7 @@ private def enumerateInitA (ss : SearchState MinimalProtocol)
 -- Enumerate initB: for each Psk(I,R,psk) where I,R are const, auto-generate fresh sid
 private def enumerateInitB (ss : SearchState MinimalProtocol)
     : List (SearchState MinimalProtocol) :=
-  (extractPsk ss.stateList).filterMap fun ⟨I, R, psk⟩ =>
+  (extractPsk ss.persistentList).filterMap fun ⟨I, R, psk⟩ =>
     if hI : IsConst I then
       if hR : IsConst R then
         let sid := Term.Fresh ss.freshCounter
@@ -83,11 +92,12 @@ private def enumerateInitB (ss : SearchState MinimalProtocol)
         let ss1 := ss.applyFr sid hid
         let r := Rule.protocol (MinimalProtocolRule.initB hid hI hR)
         let P : Premise := {TamarinFact.Fr sid, TamarinFact.Psk I R psk}
-        if h : P ≤ ss1.state then
-          some (ss1.applyRule' r h
-            [TamarinFact.Fr sid, TamarinFact.Psk I R psk]
-            [TamarinFact.Setup_R R sid I psk, TamarinFact.Psk I R psk]
-            [] rfl rfl rfl
+        if h : premisesSatisfied P ss1.state then
+          let hp := premisesSatisfied_spec h
+          some (ss1.applyRule' r
+            hp.1 hp.2
+            [TamarinFact.Fr sid] [TamarinFact.Setup_R R sid I psk] []
+            [] rfl rfl rfl rfl
             MinimalProtocolRule.initBName)
         else none
       else none
@@ -102,12 +112,15 @@ private def enumerateI1Send (ss : SearchState MinimalProtocol)
     let ss1 := ss.applyFr n hn
     let r := Rule.protocol (MinimalProtocolRule.i1Send hn)
     let P : Premise := {TamarinFact.Setup_I I sid R psk, TamarinFact.Fr n}
-    if h : P ≤ ss1.state then
-      some (ss1.applyRule' r h
+    if h : premisesSatisfied P ss1.state then
+      let hp := premisesSatisfied_spec h
+      some (ss1.applyRule' r
+        hp.1 hp.2
         [TamarinFact.Setup_I I sid R psk, TamarinFact.Fr n]
         [TamarinFact.St_I_1 I sid R psk n, TamarinFact.Out (Term.SEnc (Term.Pair (Term.Const "1") n) psk)]
+        []
         [ActionFact.Running (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n)]
-        rfl rfl rfl
+        rfl rfl rfl rfl
         MinimalProtocolRule.i1SendName)
     else none
 
@@ -125,11 +138,13 @@ private def enumerateR1Receive (ss : SearchState MinimalProtocol)
           | some ss1 =>
             let r := Rule.protocol (@MinimalProtocolRule.r1Receive R sid I psk n)
             let P : Premise := {TamarinFact.Setup_R R sid I psk, TamarinFact.In msg}
-            if h : P ≤ ss1.state then
-              some (ss1.applyRule' r h
+            if h : premisesSatisfied P ss1.state then
+              let hp := premisesSatisfied_spec h
+              some (ss1.applyRule' r
+                hp.1 hp.2
                 [TamarinFact.Setup_R R sid I psk, TamarinFact.In msg]
-                [TamarinFact.St_R_1 R sid I psk n]
-                [] rfl rfl rfl
+                [TamarinFact.St_R_1 R sid I psk n] []
+                [] rfl rfl rfl rfl
                 MinimalProtocolRule.r1ReceiveName)
             else none
           | none => none
@@ -142,15 +157,18 @@ private def enumerateB2Send (ss : SearchState MinimalProtocol)
   (extractStR1 ss.stateList).filterMap fun ⟨R, sid, I, psk, n⟩ =>
     let r := Rule.protocol (@MinimalProtocolRule.b2Send R sid I psk n)
     let P : Premise := {TamarinFact.St_R_1 R sid I psk n}
-    if h : P ≤ ss.state then
-      some (ss.applyRule' r h
+    if h : premisesSatisfied P ss.state then
+      let hp := premisesSatisfied_spec h
+      some (ss.applyRule' r
+        hp.1 hp.2
         [TamarinFact.St_R_1 R sid I psk n]
         [TamarinFact.St_R_2 R sid I psk n, TamarinFact.Out (Term.SEnc (Term.Pair (Term.Const "2") (Term.Hash n)) psk)]
+        []
         [ActionFact.Secret R I n,
          ActionFact.Running (Term.Const "I") (Term.Const "R") (Term.Pair (Term.Pair I R) n),
          ActionFact.Commit (Term.Const "R") (Term.Const "I") (Term.Pair (Term.Pair I R) n),
          ActionFact.Honest R, ActionFact.Honest I]
-        rfl rfl rfl
+        rfl rfl rfl rfl
         MinimalProtocolRule.b2SendName)
     else none
 
@@ -164,14 +182,16 @@ private def enumerateA2Receive (ss : SearchState MinimalProtocol)
       | some ss1 =>
         let r := Rule.protocol (MinimalProtocolRule.a2Receive hn)
         let P : Premise := {TamarinFact.St_I_1 I sid R psk n, TamarinFact.In msg}
-        if h : P ≤ ss1.state then
-          some (ss1.applyRule' r h
+        if h : premisesSatisfied P ss1.state then
+          let hp := premisesSatisfied_spec h
+          some (ss1.applyRule' r
+            hp.1 hp.2
             [TamarinFact.St_I_1 I sid R psk n, TamarinFact.In msg]
-            [TamarinFact.St_I_2 I sid R psk n]
+            [TamarinFact.St_I_2 I sid R psk n] []
             [ActionFact.Finish, ActionFact.Secret I R n,
              ActionFact.Commit (Term.Const "I") (Term.Const "R") (Term.Pair (Term.Pair I R) n),
              ActionFact.Honest I, ActionFact.Honest R]
-            rfl rfl rfl
+            rfl rfl rfl rfl
             MinimalProtocolRule.a2ReceiveName)
         else none
       | none => none
