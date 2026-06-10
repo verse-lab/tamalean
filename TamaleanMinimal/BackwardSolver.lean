@@ -1127,3 +1127,58 @@ def runningImpliesFreshState_ag (I R n : Term) (i : Nat) := @BackwardSearchState
       (.concrete (Term.Pair (Term.Pair I R) n)))
     (.concrete i)]
   [] [.notExists (.Fresh (.concrete n))] ⟨0⟩ ⟨0⟩
+
+/-- Bridge the initial action goal to the existing fact-goal replay proof.
+
+This is the proof-bearing counterpart of the first operational move made by
+`performActionStep` for the concrete `Running("R", "I", <<I, R>, n>)` goal:
+the only matching source is `i1Send`, whose premises are `Setup_I(I, sid, R, psk)`
+and `Fr(n)` at the same index. Once those fact goals are established, the
+existing replay proof closes the branch. -/
+theorem runningImpliesFresh_ag_contradicted (I R n : Term) (i : Nat) :
+    ∀ dt, (runningImpliesFreshState_ag I R n i).contradicts dt := by
+  intro dt htraces hvalid tv hconst v hic
+  by_contra hnotContra
+  push_neg at hnotContra
+  have haction :
+      @detailedAtIdx MinimalProtocol dt
+        (ActionFact.Running (Term.Const "R") (Term.Const "I")
+          (Term.Pair (Term.Pair I R) n)) i := hconst.2
+  let afp : ActionFactPattern :=
+    .Running (.concrete (Term.Const "R")) (.concrete (Term.Const "I"))
+      (.concrete (Term.Pair (Term.Pair I R) n))
+  have hconc : ∀ x ∈ afp.termVars, x.isConcrete := by
+    intro x hx
+    simp [afp, ActionFactPattern.termVars] at hx
+    rcases hx with rfl | rfl | rfl <;> simp [TermVar.isConcrete]
+  obtain ⟨src, hsrc, tv', _htv', _hnew, hprems⟩ :=
+    (runningAFSE (.concrete (Term.Const "R")) (.concrete (Term.Const "I"))
+      (.concrete (Term.Pair (Term.Pair I R) n))).complete
+      dt i tv htraces hvalid hconc haction
+  simp [runningAFSE, TermVar.canMatch, TermVar.pairFst, TermVar.pairSnd] at hsrc
+  subst src
+  have hSetup :
+      factOccursAt dt
+        ((FactPattern.Setup_I (.skolem "I" I) (.metaVar ⟨0⟩)
+          (.skolem "R" R) (.metaVar ⟨1⟩)).eval tv') i := by
+    have h :=
+      hprems
+        (.Setup_I (.concrete I) (.metaVar ⟨0⟩)
+          (.concrete R) (.metaVar ⟨1⟩))
+        (by simp)
+    simpa [FactPattern.eval, TermPattern.eval, TermVar.eval] using h
+  have hFr :
+      factOccursAt dt
+        ((FactPattern.Fr (.skolem "n" n)).eval tv') i := by
+    have h :=
+      hprems (.Fr (.concrete n))
+        (by simp)
+    simpa [FactPattern.eval, TermPattern.eval, TermVar.eval] using h
+  have hcontra :=
+    runningImpliesFresh_contradicted I R n i dt htraces hvalid tv'
+      ⟨hconst.1, haction⟩ (fun _ => 0) (by simp [runningImpliesFreshState])
+  obtain ⟨g, hg, hgneg⟩ := hcontra
+  simp [runningImpliesFreshState] at hg
+  rcases hg with rfl | rfl
+  · exact hgneg hSetup
+  · exact hgneg hFr

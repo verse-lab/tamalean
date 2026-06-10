@@ -3,8 +3,10 @@ import TamaleanMinimal.BackwardSearchServer
 /-!
 # Tamarin-Style DSL for Lemma Definitions
 
-Provides custom syntax for defining Tamarin-style security protocol lemmas.
-Generates `TamarinLemma` definitions with `actionGoal`-based initial states.
+Provides custom syntax for Tamarin-style security protocol lemmas.
+`tamarinLemma` generates `TamarinLemma` definitions with `actionGoal`-based
+initial states for the interactive backward-search server.
+`tamarinProperty` is a term-level DSL for ordinary Lean theorem statements.
 
 ## Usage
 
@@ -47,6 +49,12 @@ syntax (name := tamarinLemmaCmd)
   tamAction " @ " "#" ident " ==> "
   "Ex " "#" ident ". " tamAction " @ " "#" ident : command
 
+syntax (name := tamarinPropertyTerm)
+  "tamarinProperty "
+  "All " ident+ "#" ident ". "
+  tamAction " @ " "#" ident " ==> "
+  "Ex " "#" ident ". " tamAction " @ " "#" ident : term
+
 -- ============================================================================
 -- Elaboration Helpers
 -- ============================================================================
@@ -75,6 +83,33 @@ private partial def tamTermToSyntax (stx : Syntax) (varMap : List (Name × Nat))
   | `(tamTerm| senc($a, $b)) => do
     let ea ← tamTermToSyntax a varMap
     let eb ← tamTermToSyntax b varMap
+    `(Term.SEnc $ea $eb)
+  | _ => Macro.throwErrorAt stx "Unsupported term syntax"
+
+open Lean in
+/-- Convert a tamTerm syntax node to Lean term syntax using property binders.
+    This is theorem mode: `I` elaborates to the Lean variable `I`, not to a
+    concrete exploratory value such as `Term.Fresh 0`. -/
+private partial def tamTermToTheoremSyntax (stx : Syntax) (vars : List (Name × TSyntax `ident))
+    : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamTerm| $x:ident) =>
+    let name := x.getId
+    match vars.find? (·.1 == name) with
+    | some (_, y) => return ⟨y.raw⟩
+    | none => Macro.throwErrorAt stx s!"Unknown variable '{name}'"
+  | `(tamTerm| $s:str) =>
+    `(Term.Const $s)
+  | `(tamTerm| ⟨$a, $b⟩) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
+    `(Term.Pair $ea $eb)
+  | `(tamTerm| h($a)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    `(Term.Hash $ea)
+  | `(tamTerm| senc($a, $b)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
     `(Term.SEnc $ea $eb)
   | _ => Macro.throwErrorAt stx "Unsupported term syntax"
 
@@ -163,8 +198,47 @@ private def tamActionToAFSyntax (stx : Syntax) (varMap : List (Name × Nat))
     `(ActionFact.Register $ea $eb $ec)
   | _ => Macro.throwErrorAt stx "Unsupported action fact syntax"
 
+open Lean in
+/-- Convert a tamAction to property-mode `ActionFact` syntax. -/
+private def tamActionToTheoremAFSyntax (stx : Syntax) (vars : List (Name × TSyntax `ident))
+    : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamAction| Fresh($t)) => do
+    let et ← tamTermToTheoremSyntax t vars
+    `(ActionFact.Fresh $et)
+  | `(tamAction| Running($a, $b, $c)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
+    let ec ← tamTermToTheoremSyntax c vars
+    `(ActionFact.Running $ea $eb $ec)
+  | `(tamAction| Commit($a, $b, $c)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
+    let ec ← tamTermToTheoremSyntax c vars
+    `(ActionFact.Commit $ea $eb $ec)
+  | `(tamAction| Secret($a, $b, $c)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
+    let ec ← tamTermToTheoremSyntax c vars
+    `(ActionFact.Secret $ea $eb $ec)
+  | `(tamAction| Honest($t)) => do
+    let et ← tamTermToTheoremSyntax t vars
+    `(ActionFact.Honest $et)
+  | `(tamAction| K($t)) => do
+    let et ← tamTermToTheoremSyntax t vars
+    `(ActionFact.K $et)
+  | `(tamAction| Reveal($t)) => do
+    let et ← tamTermToTheoremSyntax t vars
+    `(ActionFact.Reveal $et)
+  | `(tamAction| Register($a, $b, $c)) => do
+    let ea ← tamTermToTheoremSyntax a vars
+    let eb ← tamTermToTheoremSyntax b vars
+    let ec ← tamTermToTheoremSyntax c vars
+    `(ActionFact.Register $ea $eb $ec)
+  | _ => Macro.throwErrorAt stx "Unsupported action fact syntax"
+
 -- ============================================================================
--- Command Elaborator
+-- Term and Command Elaborators
 -- ============================================================================
 
 private def enumerate (xs : List α) (start : Nat := 0) : List (α × Nat) :=
@@ -214,6 +288,20 @@ def elabTamarinLemma : CommandElab := fun stx => do
       })
     elabCommand cmd
   | _ => throwError "Invalid tamarinLemma syntax"
+
+open Lean in
+macro_rules (kind := tamarinPropertyTerm)
+  | `(tamarinProperty All $vars* #$idxAnte. $ante @ #$_idxAnteRef ==> Ex #$_idxCons. $cons @ #$_idxConsRef) => do
+    let varList := vars.toList.map fun v => (v.getId, v)
+    let anteAFStx ← tamActionToTheoremAFSyntax ante varList
+    let consAFStx ← tamActionToTheoremAFSyntax cons varList
+    let termBinders ← vars.toList.mapM fun v =>
+      `(bracketedBinder| ($v : _root_.Term))
+    let termBindersArr := termBinders.toArray
+    let idxBinder ← `(bracketedBinder| ($idxAnte : Nat))
+    `(∀ $[$termBindersArr]* $idxBinder,
+        forallTraces MinimalProtocol
+          (($anteAFStx @ $idxAnte) → ∃ j : Nat, ($consAFStx @ j)))
 
 -- ============================================================================
 -- Lemma Definitions

@@ -2386,8 +2386,8 @@ theorem contradicts_implies_constraints_unsat {Proto : Protocol}
 theorem standard_lemma_soundness {Proto : Protocol}
     (ante cons : ActionFact) (i : Nat)
     (afp : ActionFactPattern)
-    (h_afp : ∀ tv : TermValuation, afp.eval tv = ante)
     (s : @BackwardSearchState Proto)
+    (h_afp : ∀ tv : TermValuation, afp.eval tv = ante)
     (h_constraints : s.constraints = fun dt _tv =>
       (¬∃ j, @detailedAtIdx Proto dt cons j) ∧ @detailedAtIdx Proto dt ante i)
     (h_goals : s.goals = [.actionGoal afp (.concrete i)])
