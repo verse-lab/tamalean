@@ -1,0 +1,147 @@
+import TamaleanCore.Term
+
+/-!
+# Protocol signatures and generic facts
+
+A protocol declares its vocabulary by providing a `ProtocolSignature`:
+
+* **function symbols** (inherited from `GTermSignature`) — `hash`, `senc`,
+  `pair`, … are user-declared, not framework built-ins;
+* **state-fact symbols** — `Psk`, `Setup_I`, `St_I_1`, …;
+* **action-fact symbols** — `Running`, `Commit`, `Secret`, ….
+
+The framework contributes the built-in fact/action symbols, yielding the
+protocol's fact and action types `GFact Sig` and `GAction Sig`:
+
+* built-in facts `In`, `Out`, `Fr`, `KD`, `KU` and built-in actions `Fresh`,
+  `K`, `KU` are structural constructors — the built-in rules and the
+  framework's syntactic guarantees refer to them generically;
+* everything protocol-specific is a `proto` fact/action: a declared symbol
+  applied to a list of terms.
+
+Arities are a well-formedness check (`GFact.wellFormed`), not enforced by the
+types: facts with the wrong number of arguments simply never arise from
+well-formed schemas and never match anything.
+-/
+
+namespace TamaleanCore
+
+/-- A protocol's vocabulary: function symbols (via `GTermSignature`) plus
+state-fact and action-fact symbols.
+
+The symbol types are typically small enums defined by the protocol author.
+`persistent` classifies state facts as Tamarin's `!`-facts (checked, not
+consumed, by premises); built-in facts have fixed persistence (`KD`/`KU`
+persistent, `In`/`Out`/`Fr` linear). -/
+structure GProtocolSignature extends GTermSignature where
+  -- protocol-specific facts
+  FactSym : Type
+  -- protocol-specific actions
+  ActionSym : Type
+  factArity : FactSym → Nat
+  actionArity : ActionSym → Nat
+  persistent : FactSym → Bool
+  /-- Display name, also used by DSL/server layers later. -/
+  factName : FactSym → String
+  actionName : ActionSym → String
+  [deqFact : DecidableEq FactSym]
+  [deqAction : DecidableEq ActionSym]
+
+instance (Sig : GProtocolSignature) : DecidableEq Sig.FactSym := Sig.deqFact
+instance (Sig : GProtocolSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
+
+/-- The protocol's term type. -/
+abbrev GProtocolSignature.GTerm (Sig : GProtocolSignature) : Type :=
+  TamaleanCore.GTerm Sig.toGTermSignature
+
+-- ============================================================================
+-- Facts
+-- ============================================================================
+
+/-- A fact over a protocol signature: framework built-ins plus the protocol's
+state facts. -/
+inductive GFact (Sig : GProtocolSignature) where
+  | In : Sig.GTerm → GFact Sig
+  | Out : Sig.GTerm → GFact Sig
+  | Fr : Sig.GTerm → GFact Sig
+  | KD : Sig.GTerm → GFact Sig
+  | KU : Sig.GTerm → GFact Sig
+  | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
+  deriving DecidableEq
+
+namespace GFact
+
+variable {Sig : GProtocolSignature}
+
+/-- Persistent facts (Tamarin's `!` prefix) are only checked (not consumed) in
+premises and have multiplicity at most 1 in the state. -/
+def isPersistent : GFact Sig → Bool
+  | .KD _ => true
+  | .KU _ => true
+  | .ProtoFact s _ => Sig.persistent s
+  | _ => false
+
+@[simp] lemma KD_isPersistent (t : Sig.GTerm) : (KD t).isPersistent = true := rfl
+@[simp] lemma KU_isPersistent (t : Sig.GTerm) : (KU t).isPersistent = true := rfl
+@[simp] lemma In_isPersistent (t : Sig.GTerm) : (In t).isPersistent = false := rfl
+@[simp] lemma Out_isPersistent (t : Sig.GTerm) : (Out t).isPersistent = false := rfl
+@[simp] lemma Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
+@[simp] lemma ProtoFact_isPersistent (s : Sig.FactSym) (args : List Sig.GTerm) :
+    (ProtoFact s args).isPersistent = Sig.persistent s := rfl
+
+/-- Fact symbols applied to the declared number of arguments, with all argument
+terms themselves well-formed. -/
+def wellFormed : GFact Sig → Bool
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.wellFormed
+  | .ProtoFact s args =>
+    args.length == Sig.factArity s && args.all GTerm.wellFormed
+
+def toString : GFact Sig → String
+  | .In t => s!"In({t})"
+  | .Out t => s!"Out({t})"
+  | .Fr t => s!"Fr({t})"
+  | .KD t => s!"KD({t})"
+  | .KU t => s!"KU({t})"
+  | .ProtoFact s args =>
+    s!"{Sig.factName s}({String.intercalate ", " (args.map GTerm.toString)})"
+
+instance : ToString (GFact Sig) := ⟨toString⟩
+
+end GFact
+
+-- ============================================================================
+-- Action facts
+-- ============================================================================
+
+/-- An action fact (trace label) over a protocol signature: framework built-ins
+plus the protocol's action facts. -/
+inductive GAction (Sig : GProtocolSignature) where
+  | Fresh : Sig.GTerm → GAction Sig
+  | K : Sig.GTerm → GAction Sig
+  | KU : Sig.GTerm → GAction Sig
+  | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTerm) → GAction Sig
+  deriving DecidableEq
+
+namespace GAction
+
+variable {Sig : GProtocolSignature}
+
+/-- Action symbols applied to the declared number of arguments, with all
+argument terms themselves well-formed. -/
+def wellFormed : GAction Sig → Bool
+  | .Fresh t | .K t | .KU t => t.wellFormed
+  | .ProtoAction a args =>
+    args.length == Sig.actionArity a && args.all GTerm.wellFormed
+
+def toString : GAction Sig → String
+  | .Fresh t => s!"Fresh({t})"
+  | .K t => s!"K({t})"
+  | .KU t => s!"KU({t})"
+  | .ProtoAction a args =>
+    s!"{Sig.actionName a}({String.intercalate ", " (args.map GTerm.toString)})"
+
+instance : ToString (GAction Sig) := ⟨toString⟩
+
+end GAction
+
+end TamaleanCore

@@ -1,0 +1,151 @@
+import Mathlib.Tactic.Lemma
+
+/-!
+# Terms over a user-declared function signature
+
+Tamarin terms are fresh names, public constants, and applications of function
+symbols.  Function symbols are *not* built into the framework: a protocol
+declares them (with arities) in its `GTermSignature` — `hash`, `senc`, `pair`
+are ordinary user-declared symbols of arity 1, 2, 2.
+
+The term algebra here is free.  Interpretations of function symbols (intruder
+deduction capabilities, equations such as `sdec(senc(m,k),k) = m`) are provided
+separately at the semantics layer; the framework will ship standard reusable
+theories (pairing, symmetric encryption, hashing) a protocol can opt into.
+
+Arities are a well-formedness check (`GTerm.wellFormed`), not enforced by the
+types.
+-/
+
+namespace TamaleanCore
+
+/-- A protocol's function vocabulary: function symbols with arities.
+`FunSym` is typically a small enum defined by the protocol author. -/
+structure GTermSignature where
+  FunSym : Type
+  funArity : FunSym → Nat
+  /-- Display name, also used by DSL/server layers later. -/
+  funName : FunSym → String
+  [deqFun : DecidableEq FunSym]
+
+-- specifies that a DecidableEq instance is available for a GTermSignature by using
+-- the deqFun field, which will be derived for each GTermSignature instance.
+instance (TSig : GTermSignature) : DecidableEq TSig.FunSym := TSig.deqFun
+
+/-- Terms over a term signature: fresh names (`~n`), public constants (`$c`),
+and function applications. -/
+inductive GTerm (TSig : GTermSignature) where
+  | fresh : Nat → GTerm TSig
+  | const : String → GTerm TSig
+  | func : (f : TSig.FunSym) → (args : List (GTerm TSig)) → GTerm TSig
+
+namespace GTerm
+
+variable {TSig : GTermSignature}
+
+-- `deriving DecidableEq` does not support nested inductives; write it manually
+-- as mutual recursion with list equality.
+mutual
+
+def decEq : (a b : GTerm TSig) → Decidable (a = b)
+  | .fresh n, .fresh m =>
+    if h : n = m then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .const s, .const s' =>
+    if h : s = s' then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .func f args, .func g bs =>
+    if hf : f = g then
+      match decEqList args bs with
+      | isTrue hl => isTrue (by rw [hf, hl])
+      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .fresh _, .const _ => isFalse (fun h => nomatch h)
+  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
+  | .const _, .fresh _ => isFalse (fun h => nomatch h)
+  | .const _, .func _ _ => isFalse (fun h => nomatch h)
+  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
+  | .func _ _, .const _ => isFalse (fun h => nomatch h)
+
+def decEqList : (as bs : List (GTerm TSig)) → Decidable (as = bs)
+  | [], [] => isTrue rfl
+  | a :: as, b :: bs =>
+    match decEq a b, decEqList as bs with
+    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
+    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
+    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
+  | [], _ :: _ => isFalse (fun h => nomatch h)
+  | _ :: _, [] => isFalse (fun h => nomatch h)
+
+end
+
+instance : DecidableEq (GTerm TSig) := decEq
+
+def IsFresh : GTerm TSig → Prop
+  | .fresh _ => True
+  | _ => False
+
+def IsConst : GTerm TSig → Prop
+  | .const _ => True
+  | _ => False
+
+instance : DecidablePred (IsFresh (TSig := TSig)) := fun t =>
+  match t with
+  | .fresh _ => isTrue trivial
+  | .const _ => isFalse id
+  | .func _ _ => isFalse id
+
+instance : DecidablePred (IsConst (TSig := TSig)) := fun t =>
+  match t with
+  | .const _ => isTrue trivial
+  | .fresh _ => isFalse id
+  | .func _ _ => isFalse id
+
+mutual
+
+/-- Every function symbol is applied to the declared number of arguments. -/
+def wellFormed : GTerm TSig → Bool
+  | .fresh _ => true
+  | .const _ => true
+  | .func f args => args.length == TSig.funArity f && wellFormedList args
+
+def wellFormedList : List (GTerm TSig) → Bool
+  | [] => true
+  | t :: ts => wellFormed t && wellFormedList ts
+
+end
+
+mutual
+
+def toString : GTerm TSig → String
+  | .fresh n => s!"~{n}"
+  | .const s => s!"${s}"
+  | .func f args => s!"{TSig.funName f}({String.intercalate ", " (toStringList args)})"
+
+def toStringList : List (GTerm TSig) → List String
+  | [] => []
+  | t :: ts => toString t :: toStringList ts
+
+end
+
+instance : ToString (GTerm TSig) := ⟨toString⟩
+
+lemma fresh_const_distinct {t1 t2 : GTerm TSig} :
+    t1.IsFresh → t2.IsConst → t1 ≠ t2 := by
+  unfold IsFresh IsConst
+  grind
+
+/-- A fresh term is not a function application -/
+lemma IsFresh.not_func {t : GTerm TSig} (hfr : t.IsFresh) :
+    ∀ f args, t ≠ .func f args := by
+  unfold IsFresh at hfr
+  cases t <;> simp_all
+
+/-- A fresh term is not a constant -/
+lemma IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by
+  unfold IsFresh IsConst at *
+  cases t <;> simp_all
+
+end GTerm
+
+end TamaleanCore
