@@ -20,9 +20,14 @@ open TamaleanCore
 -- ============================================================================
 
 inductive Fun
+  -- constructors
   | hash   -- h(x)
   | senc   -- senc(message, key)
   | pair   -- <x, y>
+  -- destructors, interpreted by the rewrite rules in Registry.lean
+  | fst    -- fst(<x,y>) → x
+  | snd    -- snd(<x,y>) → y
+  | sdec   -- sdec(senc(m,k),k) → m
   deriving DecidableEq
 
 inductive Fact
@@ -51,8 +56,13 @@ inductive Action
 
 def protocolSig : GProtocolSignature where
   FunSym := Fun
-  funArity | .hash => 1 | .senc => 2 | .pair => 2
-  funName | .hash => "h" | .senc => "senc" | .pair => "pair"
+  funArity | .hash => 1 | .senc | .pair | .sdec => 2 | .fst | .snd => 1
+  funName
+    | .hash => "h" | .senc => "senc" | .pair => "pair"
+    | .fst => "fst" | .snd => "snd" | .sdec => "sdec"
+  funSymbols := [.hash, .senc, .pair, .fst, .snd, .sdec]
+  -- funSymbols_complete is discharged by the default tactic
+  isDestructor | .fst | .snd | .sdec => true | _ => false
   FactSym := Fact
   ActionSym := Action
   factArity

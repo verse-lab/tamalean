@@ -33,11 +33,16 @@ namespace TamaleanCore
 mix-ups with trace-step indices and their meta variables. -/
 structure TermMetaId where
   val : Nat
-  deriving DecidableEq, Repr, BEq, Hashable, Ord
+  deriving DecidableEq, Repr, Hashable, Ord
 
 instance : LT TermMetaId := ⟨fun a b => a.val < b.val⟩
 instance : DecidableRel (α := TermMetaId) (· < ·) :=
   fun a b => inferInstanceAs (Decidable (a.val < b.val))
+
+-- `==` on TermMetaId goes through `DecidableEq`, which is lawful.
+instance : LawfulBEq TermMetaId where
+  eq_of_beq h := of_decide_eq_true h
+  rfl := by simp
 
 /-- Assignment of term meta variables to concrete terms. -/
 abbrev TermValuation (TSig : GTermSignature) := TermMetaId → GTerm TSig
@@ -312,6 +317,72 @@ def wellFormedList : List (GTermPattern TSig) → Bool
 
 end
 
+@[simp] lemma wellFormedList_eq (ps : List (GTermPattern TSig)) :
+    wellFormedList ps = ps.all wellFormed := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [wellFormedList, ih]
+
+@[simp] lemma wellFormed_metaVar (id : TermMetaId) :
+    (metaVar (TSig := TSig) id).wellFormed = true := rfl
+
+@[simp] lemma wellFormed_concrete (t : GTerm TSig) :
+    (concrete t).wellFormed = t.wellFormed := rfl
+
+@[simp] lemma wellFormed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    (func f args).wellFormed = (args.length == TSig.funArity f && args.all wellFormed) := by
+  rw [show (func f args).wellFormed
+        = (args.length == TSig.funArity f && wellFormedList args) from rfl,
+      wellFormedList_eq]
+
+mutual
+
+/-- No destructor symbol occurs anywhere in the pattern (it cannot match or
+produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
+for the stage-1 no-stuck-terms limitation this enforces. -/
+def constructorOnly : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete t => t.constructorOnly
+  | .func f args => !TSig.isDestructor f && constructorOnlyList args
+
+def constructorOnlyList : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => constructorOnly p && constructorOnlyList ps
+
+end
+
+@[simp] lemma constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
+    constructorOnlyList ps = ps.all constructorOnly := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [constructorOnlyList, ih]
+
+@[simp] lemma constructorOnly_metaVar (id : TermMetaId) :
+    (metaVar (TSig := TSig) id).constructorOnly = true := rfl
+
+@[simp] lemma constructorOnly_concrete (t : GTerm TSig) :
+    (concrete t).constructorOnly = t.constructorOnly := rfl
+
+@[simp] lemma constructorOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    (func f args).constructorOnly = (!TSig.isDestructor f && args.all constructorOnly) := by
+  rw [show (func f args).constructorOnly
+        = (!TSig.isDestructor f && constructorOnlyList args) from rfl,
+      constructorOnlyList_eq]
+
+mutual
+
+/-- `occursIn sub p`: the pattern `sub` occurs (syntactically) as a subterm of
+`p`.  Used to check subterm convergence of rewrite rules. -/
+def occursIn (sub : GTermPattern TSig) : GTermPattern TSig → Bool
+  | .func f args => decide (sub = .func f args) || occursInList sub args
+  | p => decide (sub = p)
+
+def occursInList (sub : GTermPattern TSig) : List (GTermPattern TSig) → Bool
+  | [] => false
+  | p :: ps => occursIn sub p || occursInList sub ps
+
+end
+
 mutual
 
 def toString : GTermPattern TSig → String
@@ -381,6 +452,14 @@ def metas : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
+@[simp] lemma metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
+@[simp] lemma metas_Out (t : Sig.GTermPattern) : (Out t).metas = t.metas := rfl
+@[simp] lemma metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
+@[simp] lemma metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
+@[simp] lemma metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] lemma metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+    (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
+
 /-- All meta IDs in this pattern are below the (exclusive) bound. -/
 def metaLt (fp : GFactPattern Sig) (bound : TermMetaId) : Prop :=
   ∀ id ∈ fp.metas, id < bound
@@ -429,6 +508,33 @@ def wellFormed : GFactPattern Sig → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTermPattern.wellFormed
+
+@[simp] lemma wellFormed_In (t : Sig.GTermPattern) : (In t).wellFormed = t.wellFormed := rfl
+@[simp] lemma wellFormed_Out (t : Sig.GTermPattern) : (Out t).wellFormed = t.wellFormed := rfl
+@[simp] lemma wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
+@[simp] lemma wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
+@[simp] lemma wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
+@[simp] lemma wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+    (ProtoFact s args).wellFormed
+      = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
+
+/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
+def constructorOnly : GFactPattern Sig → Bool
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.constructorOnly
+  | .ProtoFact _ args => args.all GTermPattern.constructorOnly
+
+@[simp] lemma constructorOnly_In (t : Sig.GTermPattern) :
+    (In t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_Out (t : Sig.GTermPattern) :
+    (Out t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_Fr (t : Sig.GTermPattern) :
+    (Fr t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_KD (t : Sig.GTermPattern) :
+    (KD t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_KU (t : Sig.GTermPattern) :
+    (KU t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+    (ProtoFact s args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
 def toString : GFactPattern Sig → String
   | .In t => s!"In({t})"
@@ -481,6 +587,12 @@ def metas : GActionPattern Sig → List TermMetaId
   | .Fresh t | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTermPattern.metas
 
+@[simp] lemma metas_Fresh (t : Sig.GTermPattern) : (Fresh t).metas = t.metas := rfl
+@[simp] lemma metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
+@[simp] lemma metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] lemma metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+    (ProtoAction a args).metas = args.flatMap GTermPattern.metas := rfl
+
 /-- All meta IDs in this pattern are below the (exclusive) bound. -/
 def metaLt (ap : GActionPattern Sig) (bound : TermMetaId) : Prop :=
   ∀ id ∈ ap.metas, id < bound
@@ -525,6 +637,20 @@ def wellFormed : GActionPattern Sig → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTermPattern.wellFormed
+
+/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
+def constructorOnly : GActionPattern Sig → Bool
+  | .Fresh t | .K t | .KU t => t.constructorOnly
+  | .ProtoAction _ args => args.all GTermPattern.constructorOnly
+
+@[simp] lemma constructorOnly_Fresh (t : Sig.GTermPattern) :
+    (Fresh t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_K (t : Sig.GTermPattern) :
+    (K t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_KU (t : Sig.GTermPattern) :
+    (KU t).constructorOnly = t.constructorOnly := rfl
+@[simp] lemma constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+    (ProtoAction a args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
 def toString : GActionPattern Sig → String
   | .Fresh t => s!"Fresh({t})"

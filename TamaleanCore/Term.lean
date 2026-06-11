@@ -24,9 +24,29 @@ namespace TamaleanCore
 structure GTermSignature where
   FunSym : Type
   funArity : FunSym → Nat
-  /-- Display name, also used by DSL/server layers later. -/
+  /-- Display name, also used by DSL layers later. -/
   funName : FunSym → String
   [deqFun : DecidableEq FunSym]
+  /-- Enumeration of all function symbols, e.g. for generating the attacker's
+      construction rules (the attacker can apply any function). -/
+  funSymbols : List FunSym
+  /-- The enumeration is complete.  For enum-like symbol types the default
+      tactic discharges this automatically. -/
+  funSymbols_complete : ∀ f, f ∈ funSymbols := by (intro f; cases f <;> simp)
+  /-- Destructor symbols (`fst`, `snd`, `sdec`, …): interpreted by the
+      signature's subterm-convergent rewrite rules (`GRewriteRule`) rather than
+      free constructors.
+
+      **Stage-1 limitation (no stuck terms):** destructor symbols may not occur
+      in any premise/action/conclusion pattern of any step — they exist only
+      inside rewrite rules, from which the attacker's deduction steps are
+      generated.  A term like `fst(x)` with `x` not (known to be) a pair is
+      "stuck", and protocols cannot send stuck terms.  Under this restriction
+      the free term algebra is faithful to the equational semantics: every term
+      occurring in a trace is constructor-built, hence already in normal form.
+      Lifting this (terms modulo the rewrite system, variant-based matching) is
+      a planned later stage. -/
+  isDestructor : FunSym → Bool := fun _ => false
 
 -- specifies that a DecidableEq instance is available for a GTermSignature by using
 -- the deqFun field, which will be derived for each GTermSignature instance.
@@ -112,6 +132,21 @@ def wellFormed : GTerm TSig → Bool
 def wellFormedList : List (GTerm TSig) → Bool
   | [] => true
   | t :: ts => wellFormed t && wellFormedList ts
+
+end
+
+mutual
+
+/-- No destructor symbol occurs anywhere in the term (the term cannot be or
+contain a "stuck" destructor application). -/
+def constructorOnly : GTerm TSig → Bool
+  | .fresh _ => true
+  | .const _ => true
+  | .func f args => !TSig.isDestructor f && constructorOnlyList args
+
+def constructorOnlyList : List (GTerm TSig) → Bool
+  | [] => true
+  | t :: ts => constructorOnly t && constructorOnlyList ts
 
 end
 

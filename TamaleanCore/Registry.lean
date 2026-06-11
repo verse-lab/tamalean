@@ -107,6 +107,18 @@ structure GProtocolStep (Sig : GProtocolSignature) where
   conclusions : List (GFactPattern Sig)
   sideConditions : List (GTermCondition Sig.toGTermSignature) := []
 
+/-- The role of a step determines which validity checks it must pass.
+
+Protocol steps are subject to the full discipline.  Attacker/built-in steps
+(freshness generation, the Dolev-Yao intruder, and the generated
+construction/destruction steps) legitimately consume/produce
+`In`/`Fr`/`KD`/`KU` facts and emit `Fresh`/`K`/`KU` labels, so the
+protocol-only checks are skipped for them. -/
+inductive StepRole
+  | protocol
+  | attacker
+  deriving DecidableEq, Repr
+
 namespace GProtocolStep
 
 variable {Sig : GProtocolSignature}
@@ -154,38 +166,66 @@ def actionsProtocolOnly (schema : GProtocolStep Sig) : Bool :=
     | .ProtoAction _ _ => true
     | _ => false
 
-/-- Combined validity check a protocol step must pass (by `rfl`). -/
-def valid (schema : GProtocolStep Sig) : Bool :=
-  schema.wellScoped
-    && schema.wellFormed
-    && schema.premisesProtocolOnly
-    && schema.conclusionsProtocolOnly
-    && schema.actionsProtocolOnly
+/-- No destructor symbol occurs in any premise/action/conclusion pattern.
 
-lemma wellScoped_of_valid {schema : GProtocolStep Sig}
-    (h : schema.valid = true) : schema.wellScoped = true := by
-  simp [valid, Bool.and_eq_true] at h
-  exact h.1.1.1.1
+This is the **stage-1 no-stuck-terms restriction**: destructor symbols
+(`fst`, `sdec`, …) exist only inside rewrite rules, never in messages or
+facts, so a protocol cannot send a "stuck" term like `fst(x)`.  Under this
+restriction every term in a trace is constructor-built, and the free term
+algebra coincides with the equational (subterm-convergent) semantics.  See
+`GTermSignature.isDestructor`. -/
+def constructorOnly (schema : GProtocolStep Sig) : Bool :=
+  schema.premises.all GFactPattern.constructorOnly
+    && schema.actions.all GActionPattern.constructorOnly
+    && schema.conclusions.all GFactPattern.constructorOnly
 
-lemma wellFormed_of_valid {schema : GProtocolStep Sig}
-    (h : schema.valid = true) : schema.wellFormed = true := by
-  simp [valid, Bool.and_eq_true] at h
-  exact h.1.1.1.2
+/-- Combined validity check a step must pass (by `rfl`), depending on its
+role.  Scoping, arities, and the no-stuck-terms restriction
+(`constructorOnly`) apply to *every* step; the protocol-only discipline on
+premises/conclusions/actions is skipped for attacker steps. -/
+def valid (step : GProtocolStep Sig) (role : StepRole) : Bool :=
+  step.wellScoped
+    && step.wellFormed
+    && step.constructorOnly
+    && match role with
+       | .attacker => true
+       | .protocol =>
+         step.premisesProtocolOnly
+           && step.conclusionsProtocolOnly
+           && step.actionsProtocolOnly
 
-lemma premisesProtocolOnly_of_valid {schema : GProtocolStep Sig}
-    (h : schema.valid = true) : schema.premisesProtocolOnly = true := by
-  simp [valid, Bool.and_eq_true] at h
-  exact h.1.1.2
+lemma wellScoped_of_valid {step : GProtocolStep Sig} {role : StepRole}
+    (h : step.valid role = true) : step.wellScoped = true := by
+  cases role <;> simp [valid, Bool.and_eq_true] at h
+  · exact h.1.1.1
+  · exact h.1.1
 
-lemma conclusionsProtocolOnly_of_valid {schema : GProtocolStep Sig}
-    (h : schema.valid = true) : schema.conclusionsProtocolOnly = true := by
-  simp [valid, Bool.and_eq_true] at h
-  exact h.1.2
+lemma wellFormed_of_valid {step : GProtocolStep Sig} {role : StepRole}
+    (h : step.valid role = true) : step.wellFormed = true := by
+  cases role <;> simp [valid, Bool.and_eq_true] at h
+  · exact h.1.1.2
+  · exact h.1.2
 
-lemma actionsProtocolOnly_of_valid {schema : GProtocolStep Sig}
-    (h : schema.valid = true) : schema.actionsProtocolOnly = true := by
+lemma constructorOnly_of_valid {step : GProtocolStep Sig} {role : StepRole}
+    (h : step.valid role = true) : step.constructorOnly = true := by
+  cases role <;> simp [valid, Bool.and_eq_true] at h
+  · exact h.1.2
+  · exact h.2
+
+lemma premisesProtocolOnly_of_valid {step : GProtocolStep Sig}
+    (h : step.valid .protocol = true) : step.premisesProtocolOnly = true := by
   simp [valid, Bool.and_eq_true] at h
-  exact h.2
+  exact h.2.1.1
+
+lemma conclusionsProtocolOnly_of_valid {step : GProtocolStep Sig}
+    (h : step.valid .protocol = true) : step.conclusionsProtocolOnly = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.2.1.2
+
+lemma actionsProtocolOnly_of_valid {step : GProtocolStep Sig}
+    (h : step.valid .protocol = true) : step.actionsProtocolOnly = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.2.2
 
 def toString (schema : GProtocolStep Sig) : String :=
   let prems := String.intercalate ", " (schema.premises.map GFactPattern.toString)
@@ -201,16 +241,18 @@ end GProtocolStep
 -- Lawful protocol steps and the registry
 -- ============================================================================
 
-/-- A protocol step that passes the validity check.
+/-- A protocol step that passes the validity check for its role.
 
 The protocol author declares one of these per rule, e.g.
-`def i1Send : GLawfulProtocolStep Sig where step := …`; the validity proof is
-discharged by the default `rfl` at declaration time.  All backward-search data
-and lemmas are derived from the step data by the framework (plan Step 3) —
-users never implement source builders or completeness proofs by hand. -/
+`def i1Send : GLawfulProtocolStep Sig where step := …`; the role defaults to
+`.protocol` and the validity proof is discharged by the default `rfl` at
+declaration time.  All backward-search data and lemmas are derived from the
+step data by the framework (plan Step 3) — users never implement source
+builders or completeness proofs by hand. -/
 structure GLawfulProtocolStep (Sig : GProtocolSignature) where
   step : GProtocolStep Sig
-  valid : step.valid = true := by rfl
+  role : StepRole := .protocol
+  valid : step.valid role = true := by rfl
 
 namespace GLawfulProtocolStep
 
@@ -222,8 +264,9 @@ def name (lawfulStep : GLawfulProtocolStep Sig) : String :=
 end GLawfulProtocolStep
 
 /-- The protocol author supplies this registry explicitly: the value-level list
-of steps that constitute the protocol.  The forward rule relation and the
-backward-search lookups are both derived from it. -/
+of steps that constitute the protocol, typically the framework's
+`defaultAttackerSteps` prepended to the protocol-specific steps.  The forward
+rule relation and the backward-search lookups are both derived from it. -/
 structure GProtocolStepRegistry (Sig : GProtocolSignature) where
   steps : List (GLawfulProtocolStep Sig)
 
@@ -234,10 +277,10 @@ variable {Sig : GProtocolSignature}
 def names (registry : GProtocolStepRegistry Sig) : List String :=
   registry.steps.map (·.name)
 
-/-- Every registered step is valid — by construction, since each
-`GLawfulProtocolStep` carries the proof. -/
+/-- Every registered step passes its role's validity check — by construction,
+since each `GLawfulProtocolStep` carries the proof. -/
 lemma steps_valid (registry : GProtocolStepRegistry Sig) :
-    ∀ lawfulStep ∈ registry.steps, lawfulStep.step.valid = true :=
+    ∀ lawfulStep ∈ registry.steps, lawfulStep.step.valid lawfulStep.role = true :=
   fun lawfulStep _ => lawfulStep.valid
 
 end GProtocolStepRegistry
