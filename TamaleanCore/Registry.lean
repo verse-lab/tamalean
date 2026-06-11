@@ -1,0 +1,245 @@
+import TamaleanCore.Pattern
+
+/-!
+# Protocol step schemas and the registry
+
+A protocol step is described by a single piece of data, a
+`GProtocolStep`: rule parameters, premises, actions, conclusions, and
+side conditions, all as patterns over the protocol's signature.  This schema is
+the single source of truth for the step — the forward rule relation, the
+backward-search sources, and their completeness lemmas are all derived from it
+(plan Steps 1e and 3).
+
+A protocol author declares one `GLawfulProtocolStep` per step (containing only
+the step data; validity is checked by `rfl`) and lists the steps in a
+`GProtocolStepRegistry`.  The registry *is* the protocol.
+
+Validity is a decidable check `GProtocolStep.valid` combining:
+
+* `wellScoped` — every meta variable used by the schema is a declared rule
+  parameter;
+* `wellFormed` — all fact/action/function symbols are applied at their
+  declared arities;
+* `conclusionsProtocolOnly` — protocol rules produce only `Out` and protocol
+  facts (`In`/`Fr`/`KD`/`KU` are framework-managed, which is what makes
+  guarantees like "only the built-in `fr` rule produces freshness" provable
+  generically);
+* `actionsProtocolOnly` — protocol rules emit only protocol actions
+  (`Fresh`/`K`/`KU` labels belong to built-in rules).
+-/
+
+namespace TamaleanCore
+
+-- ============================================================================
+-- Side conditions
+-- ============================================================================
+
+/-- Structured side conditions on rule parameters, such as a freshness
+requirement or the circumstance that a parameter is a constant. These
+conditions appear in a classical Tamarin file as variable
+modifiers (~ or !). -/
+inductive GTermCondition (TSig : GTermSignature) where
+  | isFresh : GTermPattern TSig → GTermCondition TSig
+  | isConst : GTermPattern TSig → GTermCondition TSig
+  deriving DecidableEq
+
+namespace GTermCondition
+
+variable {TSig : GTermSignature}
+
+def eval (c : GTermCondition TSig) (tv : TermValuation TSig) : Prop :=
+  match c with
+  | .isFresh t => (t.eval tv).IsFresh
+  | .isConst t => (t.eval tv).IsConst
+
+instance (c : GTermCondition TSig) (tv : TermValuation TSig) : Decidable (c.eval tv) :=
+  match c with
+  | .isFresh t => inferInstanceAs (Decidable (t.eval tv).IsFresh)
+  | .isConst t => inferInstanceAs (Decidable (t.eval tv).IsConst)
+
+def metas : GTermCondition TSig → List TermMetaId
+  | .isFresh t | .isConst t => t.metas
+
+def subst (σ : TermMetaId → GTermPattern TSig) : GTermCondition TSig → GTermCondition TSig
+  | .isFresh t => .isFresh (t.subst σ)
+  | .isConst t => .isConst (t.subst σ)
+
+def wellFormed : GTermCondition TSig → Bool
+  | .isFresh t | .isConst t => t.wellFormed
+
+/-- The condition only depends on the valuation's values at its metas. -/
+lemma eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
+    (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.eval tv₁ ↔ c.eval tv₂ := by
+  cases c with
+  | isFresh t => rw [eval, eval, GTermPattern.eval_congr t h]
+  | isConst t => rw [eval, eval, GTermPattern.eval_congr t h]
+
+lemma eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
+    (tv : TermValuation TSig) :
+    (c.subst σ).eval tv ↔ c.eval (fun id => (σ id).eval tv) := by
+  cases c <;> rw [subst, eval, eval, GTermPattern.eval_subst]
+
+def toString : GTermCondition TSig → String
+  | .isFresh t => s!"isFresh({t})"
+  | .isConst t => s!"isConst({t})"
+
+instance : ToString (GTermCondition TSig) := ⟨toString⟩
+
+end GTermCondition
+
+-- ============================================================================
+-- Step schemas
+-- ============================================================================
+
+/-- Complete description of one protocol step.
+
+Meta variables occurring in `premises`, `actions`, `conclusions`, and
+`sideConditions` are the rule's local parameters and must be listed in
+`params`.  The order of `params` determines the numbering of fresh
+source-local metas during backward-source derivation. -/
+structure GProtocolStep (Sig : GProtocolSignature) where
+  name : String
+  /-- Rule parameters (local variables of the rule), e.g. `I`, `sid`, `R`,
+      `psk`, `n` for `i1Send`. -/
+  params : List TermMetaId
+  premises : List (GFactPattern Sig)
+  actions : List (GActionPattern Sig)
+  conclusions : List (GFactPattern Sig)
+  sideConditions : List (GTermCondition Sig.toGTermSignature) := []
+
+namespace GProtocolStep
+
+variable {Sig : GProtocolSignature}
+
+/-- All meta variables used anywhere in the schema. -/
+def metas (schema : GProtocolStep Sig) : List TermMetaId :=
+  schema.premises.flatMap GFactPattern.metas
+    ++ schema.actions.flatMap GActionPattern.metas
+    ++ schema.conclusions.flatMap GFactPattern.metas
+    ++ schema.sideConditions.flatMap GTermCondition.metas
+
+/-- Every meta variable used by the schema is a declared rule parameter. -/
+def wellScoped (schema : GProtocolStep Sig) : Bool :=
+  schema.metas.all (schema.params.contains ·)
+
+/-- All symbols are applied at their declared arities. -/
+def wellFormed (schema : GProtocolStep Sig) : Bool :=
+  schema.premises.all GFactPattern.wellFormed
+    && schema.actions.all GActionPattern.wellFormed
+    && schema.conclusions.all GFactPattern.wellFormed
+    && schema.sideConditions.all GTermCondition.wellFormed
+
+/-- Protocol rules consume only `In`, `Fr`, and protocol facts.  `Fr` premises
+are the freshness resource (Tamarin's `Fr(~n)`); `Out` is consumed exclusively
+by the intruder's `isend`, and `KD`/`KU` are intruder-internal. -/
+def premisesProtocolOnly (schema : GProtocolStep Sig) : Bool :=
+  schema.premises.all fun fp =>
+    match fp with
+    | .In _ | .Fr _ | .ProtoFact _ _ => true
+    | _ => false
+
+/-- Protocol rules produce only `Out` and protocol facts.  `In`, `Fr`, `KD`,
+`KU` are produced exclusively by built-in rules. -/
+def conclusionsProtocolOnly (schema : GProtocolStep Sig) : Bool :=
+  schema.conclusions.all fun fp =>
+    match fp with
+    | .Out _ | .ProtoFact _ _ => true
+    | _ => false
+
+/-- Protocol rules emit only protocol actions.  `Fresh`, `K`, `KU` labels are
+emitted exclusively by built-in rules. -/
+def actionsProtocolOnly (schema : GProtocolStep Sig) : Bool :=
+  schema.actions.all fun ap =>
+    match ap with
+    | .ProtoAction _ _ => true
+    | _ => false
+
+/-- Combined validity check a protocol step must pass (by `rfl`). -/
+def valid (schema : GProtocolStep Sig) : Bool :=
+  schema.wellScoped
+    && schema.wellFormed
+    && schema.premisesProtocolOnly
+    && schema.conclusionsProtocolOnly
+    && schema.actionsProtocolOnly
+
+lemma wellScoped_of_valid {schema : GProtocolStep Sig}
+    (h : schema.valid = true) : schema.wellScoped = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.1.1.1.1
+
+lemma wellFormed_of_valid {schema : GProtocolStep Sig}
+    (h : schema.valid = true) : schema.wellFormed = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.1.1.1.2
+
+lemma premisesProtocolOnly_of_valid {schema : GProtocolStep Sig}
+    (h : schema.valid = true) : schema.premisesProtocolOnly = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+lemma conclusionsProtocolOnly_of_valid {schema : GProtocolStep Sig}
+    (h : schema.valid = true) : schema.conclusionsProtocolOnly = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.1.2
+
+lemma actionsProtocolOnly_of_valid {schema : GProtocolStep Sig}
+    (h : schema.valid = true) : schema.actionsProtocolOnly = true := by
+  simp [valid, Bool.and_eq_true] at h
+  exact h.2
+
+def toString (schema : GProtocolStep Sig) : String :=
+  let prems := String.intercalate ", " (schema.premises.map GFactPattern.toString)
+  let acts := String.intercalate ", " (schema.actions.map GActionPattern.toString)
+  let concls := String.intercalate ", " (schema.conclusions.map GFactPattern.toString)
+  s!"{schema.name}: [{prems}] --[{acts}]-> [{concls}]"
+
+instance : ToString (GProtocolStep Sig) := ⟨toString⟩
+
+end GProtocolStep
+
+-- ============================================================================
+-- Lawful protocol steps and the registry
+-- ============================================================================
+
+/-- A protocol step that passes the validity check.
+
+The protocol author declares one of these per rule, e.g.
+`def i1Send : GLawfulProtocolStep Sig where step := …`; the validity proof is
+discharged by the default `rfl` at declaration time.  All backward-search data
+and lemmas are derived from the step data by the framework (plan Step 3) —
+users never implement source builders or completeness proofs by hand. -/
+structure GLawfulProtocolStep (Sig : GProtocolSignature) where
+  step : GProtocolStep Sig
+  valid : step.valid = true := by rfl
+
+namespace GLawfulProtocolStep
+
+variable {Sig : GProtocolSignature}
+
+def name (lawfulStep : GLawfulProtocolStep Sig) : String :=
+  lawfulStep.step.name
+
+end GLawfulProtocolStep
+
+/-- The protocol author supplies this registry explicitly: the value-level list
+of steps that constitute the protocol.  The forward rule relation and the
+backward-search lookups are both derived from it. -/
+structure GProtocolStepRegistry (Sig : GProtocolSignature) where
+  steps : List (GLawfulProtocolStep Sig)
+
+namespace GProtocolStepRegistry
+
+variable {Sig : GProtocolSignature}
+
+def names (registry : GProtocolStepRegistry Sig) : List String :=
+  registry.steps.map (·.name)
+
+/-- Every registered step is valid — by construction, since each
+`GLawfulProtocolStep` carries the proof. -/
+lemma steps_valid (registry : GProtocolStepRegistry Sig) :
+    ∀ lawfulStep ∈ registry.steps, lawfulStep.step.valid = true :=
+  fun lawfulStep _ => lawfulStep.valid
+
+end GProtocolStepRegistry
+
+end TamaleanCore

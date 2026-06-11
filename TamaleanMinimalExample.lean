@@ -1,1 +1,3 @@
-import TamaleanMinimalExample.Signature
+import TamaleanMinimalExample.Patterns
+import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Steps
