@@ -1,3 +1,3 @@
-import TamaleanMinimalExample.Patterns
+import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Steps

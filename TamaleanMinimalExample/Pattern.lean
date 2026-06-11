@@ -9,7 +9,7 @@ Exercises the framework's pattern layer against the MinimalPSK signature: the
 substitution, meta accounting, and fact/action patterns.
 -/
 
-namespace TamaleanMinimalExample.Patterns
+namespace TamaleanMinimalExample.Pattern
 
 open TamaleanCore TamaleanMinimalExample.Signature
 
@@ -76,4 +76,4 @@ example :
 example : msg1.toString = "senc(pair($1, ?0), ?1)" := rfl
 example : runningPat.toString = "Running($R, $I, pair(pair(?2, ?3), ?0))" := rfl
 
-end TamaleanMinimalExample.Patterns
+end TamaleanMinimalExample.Pattern
