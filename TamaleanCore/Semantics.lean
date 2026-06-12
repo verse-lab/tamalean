@@ -53,6 +53,13 @@ structure GState (Sig : GProtocolSignature) where
   linear : Multiset (GFact Sig)
   persistent : Finset (GFact Sig)
 
+-- The derived `DecidableEq` would use `Eq.rec`, which gets kernel-stuck on
+-- the quotient-backed fields; this formulation keeps `decide` usable on
+-- concrete states.
+instance : DecidableEq (GState Sig) := fun s s' =>
+  decidable_of_iff (s.linear = s'.linear ∧ s.persistent = s'.persistent)
+    (by cases s; cases s'; simp)
+
 instance : Membership (GFact Sig) (GState Sig) :=
   ⟨fun s f => f ∈ s.linear ∨ f ∈ s.persistent⟩
 
@@ -129,6 +136,23 @@ inductive GTransition (registry : GRuleRegistry Sig) :
         ⟨frame.linear + filterLinear ra.conclusion,
          frame.persistent ∪ filterPersistent ra.conclusion⟩
 
+/-- Transition constructor for explicitly given states: instead of requiring
+the states to be in the constructor's syntactic form, take (decidable) state
+equalities.  This is what concrete-trace proofs use, discharging the
+equalities by `decide`. -/
+lemma GTransition.mk' {registry : GRuleRegistry Sig}
+    (ra : GStep Sig) (frame : GState Sig)
+    (hmem : ra.lawfulRule ∈ registry.rules)
+    (hside : ra.sideConditionsHold)
+    (hpers : filterPersistent ra.premise ⊆ frame.persistent)
+    {s s' : GState Sig}
+    (hpre : s = ⟨frame.linear + filterLinear ra.premise, frame.persistent⟩)
+    (hpost : s' = ⟨frame.linear + filterLinear ra.conclusion,
+        frame.persistent ∪ filterPersistent ra.conclusion⟩) :
+    GTransition registry s ra s' := by
+  subst hpre hpost
+  exact .mk ra frame hmem hside hpers
+
 /-- Adequacy of the operational semantics: every trace step is a rule instance
 of the registry (`GRuleRegistry.Fires`).
 
@@ -191,6 +215,51 @@ same term must be the same trace event.  This is the global discipline the
 def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
     dt.actionAtIdx (.Fresh t) i → dt.actionAtIdx (.Fresh t) j → i = j
+
+/-- The `Fresh`-action occurrences of a trace, with their indices.  Computed
+from the rules' action patterns (lists), so it stays kernel-computable. -/
+def GDetailedTrace.freshOccurrences (dt : GDetailedTrace Sig) :
+    List (GTerm Sig.toGTermSignature × Nat) :=
+  dt.zipIdx.flatMap fun p =>
+    (p.1.lawfulRule.rule.actions.filterMap fun ap =>
+      match ap.eval p.1.valuation with
+      | .Fresh t => some t
+      | _ => none).map ((·, p.2))
+
+lemma GDetailedTrace.mem_freshOccurrences {dt : GDetailedTrace Sig}
+    {t : Sig.GTerm} {i : Nat} (hi : i < dt.length)
+    (hmem : GAction.Fresh t ∈ dt[i].label) :
+    (t, i) ∈ dt.freshOccurrences := by
+  rw [GDetailedTrace.freshOccurrences, List.mem_flatMap]
+  refine ⟨(dt[i], i), ?_, ?_⟩
+  · rw [List.mem_zipIdx_iff_getElem?]
+    simp [List.getElem?_eq_getElem hi]
+  · rw [GStep.label, Multiset.mem_coe, List.mem_map] at hmem
+    obtain ⟨ap, hap, heval⟩ := hmem
+    rw [List.mem_map]
+    exact ⟨t, List.mem_filterMap.mpr ⟨ap, hap, by rw [heval]⟩, rfl⟩
+
+/-- Freshness discipline from a decidable pairwise check on the (finitely
+many) `Fresh` occurrences — concrete traces discharge the hypothesis by
+`decide`. -/
+lemma GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
+    (h : dt.freshOccurrences.Pairwise fun a b => a.1 = b.1 → a.2 = b.2) :
+    dt.FreshUnique := by
+  intro t i j ⟨hi, hmi⟩ ⟨hj, hmj⟩
+  have h1 := GDetailedTrace.mem_freshOccurrences hi hmi
+  have h2 := GDetailedTrace.mem_freshOccurrences hj hmj
+  have key : ∀ (l : List (Sig.GTerm × Nat)),
+      l.Pairwise (fun a b => a.1 = b.1 → a.2 = b.2) →
+      ∀ a ∈ l, ∀ b ∈ l, a.1 = b.1 → a.2 = b.2 := by
+    intro l hl a ha b hb hab
+    rw [List.pairwise_iff_getElem] at hl
+    obtain ⟨k1, hk1, rfl⟩ := List.mem_iff_getElem.mp ha
+    obtain ⟨k2, hk2, rfl⟩ := List.mem_iff_getElem.mp hb
+    rcases Nat.lt_trichotomy k1 k2 with hlt | rfl | hgt
+    · exact hl k1 k2 hk1 hk2 hlt hab
+    · rfl
+    · exact (hl k2 k1 hk2 hk1 hgt hab.symm).symm
+  exact key _ h _ h1 _ h2 rfl
 
 /-- Properties over all traces are stated relative to validity. -/
 def GRuleRegistry.forallTraces (registry : GRuleRegistry Sig)
