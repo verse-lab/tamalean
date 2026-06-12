@@ -2,3 +2,4 @@ import TamaleanMinimalExample.Signature
 import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.ExampleTraces
+import TamaleanMinimalExample.Properties

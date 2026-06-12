@@ -16,7 +16,7 @@ namespace TamaleanMinimalExample.Registry
 
 open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
 
-private def constP (s : String) : Pattern := .concrete (.const s)
+def constP (s : String) : TermPattern := .concrete (.const s)
 
 -- ============================================================================
 -- Environment rules: PSK registration and compromise

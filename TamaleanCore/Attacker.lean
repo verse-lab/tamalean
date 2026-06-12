@@ -38,14 +38,16 @@ namespace AttackerRules
 
 variable (Sig : GProtocolSignature)
 
-private def x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar ⟨0⟩
+/-- The single shared parameter `?0` of the one-variable attacker rules. -/
+abbrev x_id : TermMetaId := ⟨0⟩
+abbrev x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar x_id
 
 /-- `[] --[Fresh ~x]-> [Fr ~x]` — freshness generation.  Uniqueness of
 generated names is enforced by trace validity, not by the rule itself. -/
 def fr : GLawfulProtocolRule Sig where
   rule :=
     { name := "fr"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := []
       actions := [.Fresh x]
       conclusions := [.Fr x]
@@ -56,7 +58,7 @@ def fr : GLawfulProtocolRule Sig where
 def coerce : GLawfulProtocolRule Sig where
   rule :=
     { name := "coerce"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := [.KD x]
       actions := [.KU x]
       conclusions := [.KU x] }
@@ -66,7 +68,7 @@ def coerce : GLawfulProtocolRule Sig where
 def pub : GLawfulProtocolRule Sig where
   rule :=
     { name := "pub"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := []
       actions := [.KU x]
       conclusions := [.KU x]
@@ -77,7 +79,7 @@ def pub : GLawfulProtocolRule Sig where
 def genFresh : GLawfulProtocolRule Sig where
   rule :=
     { name := "gen_fresh"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := [.Fr x]
       actions := [.KU x]
       conclusions := [.KU x] }
@@ -87,7 +89,7 @@ def genFresh : GLawfulProtocolRule Sig where
 def isend : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := [.KU x]
       actions := [.K x]
       conclusions := [.In x] }
@@ -97,7 +99,7 @@ def isend : GLawfulProtocolRule Sig where
 def irecv : GLawfulProtocolRule Sig where
   rule :=
     { name := "irecv"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := [.Out x]
       actions := []
       conclusions := [.KD x] }
@@ -108,7 +110,7 @@ deconstruction knowledge. -/
 def iequality : GLawfulProtocolRule Sig where
   rule :=
     { name := "iequality"
-      params := [⟨0⟩]
+      params := [x_id]
       premises := [.KU x, .KD x]
       actions := []
       conclusions := [] }

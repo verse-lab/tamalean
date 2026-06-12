@@ -14,20 +14,20 @@ namespace TamaleanMinimalExample.Pattern
 open TamaleanCore TamaleanMinimalExample.Signature
 
 /-- Protocol term patterns. -/
-abbrev Pattern : Type := protocolSig.GTermPattern
+abbrev TermPattern : Type := protocolSig.GTermPattern
 
 -- Pattern-building helpers
-def hashP (t : Pattern) : Pattern := .func .hash [t]
-def sencP (m k : Pattern) : Pattern := .func .senc [m, k]
-def pairP (x y : Pattern) : Pattern := .func .pair [x, y]
-def mv (n : Nat) : Pattern := .metaVar ⟨n⟩
+def hashP (t : TermPattern) : TermPattern := .func .hash [t]
+def sencP (m k : TermPattern) : TermPattern := .func .senc [m, k]
+def pairP (x y : TermPattern) : TermPattern := .func .pair [x, y]
+def mv (n : Nat) : TermPattern := .metaVar ⟨n⟩
 
 private def nT : Term := .fresh 42
 private def pskT : Term := .fresh 7
 
 /-- The `i1Send` output message with the nonce and key as metas:
 `senc(<$1, ?0>, ?1)`. -/
-def msg1 : Pattern := sencP (pairP (.concrete (.const "1")) (mv 0)) (mv 1)
+def msg1 : TermPattern := sencP (pairP (.concrete (.const "1")) (mv 0)) (mv 1)
 
 private def val : protocolSig.TermValuation := fun id =>
   if id = ⟨0⟩ then nT else pskT
