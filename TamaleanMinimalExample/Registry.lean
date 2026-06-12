@@ -3,10 +3,10 @@ import TamaleanCore.Attacker
 import TamaleanMinimalExample.Pattern
 
 /-!
-# MinimalPSK: protocol steps and registry
+# MinimalPSK: protocol rules and registry
 
-The complete protocol, as a protocol author writes it: one `GProtocolStep`
-datum plus a `GLawfulProtocolStep` declaration per rule (validity checked by
+The complete protocol, as a protocol author writes it: one `GProtocolRule`
+datum plus a `GLawfulProtocolRule` declaration per rule (validity checked by
 `rfl`), the attacker's deduction rules for the declared function symbols
 (`hash`, `senc`, `pair`), and the registry — the framework's default attacker
 steps prepended to the protocol-specific steps.
@@ -25,7 +25,7 @@ private def constP (s : String) : Pattern := .concrete (.const s)
 /-- `registerPsk`: register a pre-shared key between two agents.
 
 Parameters: `?0 = A`, `?1 = B`, `?2 = psk`. -/
-def registerPskSchema : GProtocolStep protocolSig where
+def registerPskRule : GProtocolRule protocolSig where
   name := "registerPsk"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩]
   premises := [.Fr (mv 2)]
@@ -33,21 +33,21 @@ def registerPskSchema : GProtocolStep protocolSig where
   conclusions := [.ProtoFact .psk [mv 0, mv 1, mv 2]]
   sideConditions := [.isFresh (mv 2), .isConst (mv 0), .isConst (mv 1)]
 
-def registerPsk : GLawfulProtocolStep protocolSig where
-  step := registerPskSchema
+def registerPsk : GLawfulProtocolRule protocolSig where
+  rule := registerPskRule
 
 /-- `revealPsk`: the attacker compromises a pre-shared key.
 
 Parameters: `?0 = A`, `?1 = B`, `?2 = psk`. -/
-def revealPskSchema : GProtocolStep protocolSig where
+def revealPskRule : GProtocolRule protocolSig where
   name := "revealPsk"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩]
   premises := [.ProtoFact .psk [mv 0, mv 1, mv 2]]
   actions := [.ProtoAction .reveal [mv 0], .ProtoAction .reveal [mv 1]]
   conclusions := [.Out (mv 2)]
 
-def revealPsk : GLawfulProtocolStep protocolSig where
-  step := revealPskSchema
+def revealPsk : GLawfulProtocolRule protocolSig where
+  rule := revealPskRule
 
 -- ============================================================================
 -- Setup rules
@@ -56,7 +56,7 @@ def revealPsk : GLawfulProtocolStep protocolSig where
 /-- `initA`: initiator session setup.
 
 Parameters: `?0 = I`, `?1 = sid`, `?2 = R`, `?3 = psk`. -/
-def initASchema : GProtocolStep protocolSig where
+def initARule : GProtocolRule protocolSig where
   name := "initA"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩]
   premises := [.Fr (mv 1), .ProtoFact .psk [mv 0, mv 2, mv 3]]
@@ -64,13 +64,13 @@ def initASchema : GProtocolStep protocolSig where
   conclusions := [.ProtoFact .setupI [mv 0, mv 1, mv 2, mv 3]]
   sideConditions := [.isFresh (mv 1), .isConst (mv 0), .isConst (mv 2)]
 
-def initA : GLawfulProtocolStep protocolSig where
-  step := initASchema
+def initA : GLawfulProtocolRule protocolSig where
+  rule := initARule
 
 /-- `initB`: responder session setup.
 
 Parameters: `?0 = I`, `?1 = sid`, `?2 = R`, `?3 = psk`. -/
-def initBSchema : GProtocolStep protocolSig where
+def initBRule : GProtocolRule protocolSig where
   name := "initB"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩]
   premises := [.Fr (mv 1), .ProtoFact .psk [mv 0, mv 2, mv 3]]
@@ -78,8 +78,8 @@ def initBSchema : GProtocolStep protocolSig where
   conclusions := [.ProtoFact .setupR [mv 2, mv 1, mv 0, mv 3]]
   sideConditions := [.isFresh (mv 1), .isConst (mv 0), .isConst (mv 2)]
 
-def initB : GLawfulProtocolStep protocolSig where
-  step := initBSchema
+def initB : GLawfulProtocolRule protocolSig where
+  rule := initBRule
 
 -- ============================================================================
 -- Protocol message rules
@@ -89,7 +89,7 @@ def initB : GLawfulProtocolStep protocolSig where
 `Running`, stores its state, and sends `senc(<$1, n>, psk)`.
 
 Parameters: `?0 = I`, `?1 = sid`, `?2 = R`, `?3 = psk`, `?4 = n`. -/
-def i1SendSchema : GProtocolStep protocolSig where
+def i1SendRule : GProtocolRule protocolSig where
   name := "i1Send"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
   premises :=
@@ -104,14 +104,14 @@ def i1SendSchema : GProtocolStep protocolSig where
   sideConditions := [.isFresh (mv 4)]
 
 /-- The lawful `i1Send` step: validity is discharged by the default `by rfl`. -/
-def i1Send : GLawfulProtocolStep protocolSig where
-  step := i1SendSchema
+def i1Send : GLawfulProtocolRule protocolSig where
+  rule := i1SendRule
 
 /-- `r1Receive`: the responder receives the first message.  The nonce `n` is
 msg-sorted — the responder cannot inspect what it decrypts.
 
 Parameters: `?0 = R`, `?1 = sid`, `?2 = I`, `?3 = psk`, `?4 = n`. -/
-def r1ReceiveSchema : GProtocolStep protocolSig where
+def r1ReceiveRule : GProtocolRule protocolSig where
   name := "r1Receive"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
   premises :=
@@ -120,13 +120,13 @@ def r1ReceiveSchema : GProtocolStep protocolSig where
   actions := []
   conclusions := [.ProtoFact .stR1 [mv 0, mv 1, mv 2, mv 3, mv 4]]
 
-def r1Receive : GLawfulProtocolStep protocolSig where
-  step := r1ReceiveSchema
+def r1Receive : GLawfulProtocolRule protocolSig where
+  rule := r1ReceiveRule
 
 /-- `b2Send`: the responder commits and replies with `senc(<$2, h(n)>, psk)`.
 
 Parameters: `?0 = R`, `?1 = sid`, `?2 = I`, `?3 = psk`, `?4 = n`. -/
-def b2SendSchema : GProtocolStep protocolSig where
+def b2SendRule : GProtocolRule protocolSig where
   name := "b2Send"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
   premises := [.ProtoFact .stR1 [mv 0, mv 1, mv 2, mv 3, mv 4]]
@@ -142,13 +142,13 @@ def b2SendSchema : GProtocolStep protocolSig where
     [.ProtoFact .stR2 [mv 0, mv 1, mv 2, mv 3, mv 4],
      .Out (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3))]
 
-def b2Send : GLawfulProtocolStep protocolSig where
-  step := b2SendSchema
+def b2Send : GLawfulProtocolRule protocolSig where
+  rule := b2SendRule
 
 /-- `a2Receive`: the initiator receives the confirmation and finishes.
 
 Parameters: `?0 = I`, `?1 = sid`, `?2 = R`, `?3 = psk`, `?4 = n`. -/
-def a2ReceiveSchema : GProtocolStep protocolSig where
+def a2ReceiveRule : GProtocolRule protocolSig where
   name := "a2Receive"
   params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
   premises :=
@@ -164,8 +164,8 @@ def a2ReceiveSchema : GProtocolStep protocolSig where
   conclusions := [.ProtoFact .stI2 [mv 0, mv 1, mv 2, mv 3, mv 4]]
   sideConditions := [.isFresh (mv 4)]
 
-def a2Receive : GLawfulProtocolStep protocolSig where
-  step := a2ReceiveSchema
+def a2Receive : GLawfulProtocolRule protocolSig where
+  rule := a2ReceiveRule
 
 -- ============================================================================
 -- Rewrite rules: interpretation of the destructor symbols
@@ -173,7 +173,7 @@ def a2Receive : GLawfulProtocolStep protocolSig where
 
 -- The subterm-convergent axioms interpreting the destructor symbols, stored in
 -- their canonical left-to-right orientation; the framework derives the
--- attacker's destruction steps (`kd_fst`, `kd_snd`, `kd_sdec`) from them.
+-- attacker's destruction rules (`kd_fst`, `kd_snd`, `kd_sdec`) from them.
 -- Validity (head is a destructor, constructor-only sides, rhs a subterm of an
 -- argument) is discharged by the default `rfl`.
 
@@ -198,14 +198,14 @@ def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) :=
 -- ============================================================================
 
 /-- The protocol-specific steps. -/
-def protocolSteps : List (GLawfulProtocolStep protocolSig) :=
+def protocolRules : List (GLawfulProtocolRule protocolSig) :=
   [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
 
 /-- The MinimalPSK protocol: the default attacker (including construction
-steps for the declared constructors and destruction steps derived from the
+steps for the declared constructors and destruction rules derived from the
 axioms) prepended to the protocol-specific steps. -/
-def registry : GProtocolStepRegistry protocolSig where
-  steps := defaultAttackerSteps protocolSig axioms ++ protocolSteps
+def registry : GRuleRegistry protocolSig where
+  rules := defaultAttackerRules protocolSig axioms ++ protocolRules
 
 -- ============================================================================
 -- Smoke tests
@@ -217,41 +217,41 @@ example : registry.names =
      "registerPsk", "revealPsk", "initA", "initB", "i1Send", "r1Receive",
      "b2Send", "a2Receive"] := rfl
 
-example : i1SendSchema.valid .protocol = true := rfl
-example : i1SendSchema.wellScoped = true := rfl
+example : i1SendRule.valid .protocol = true := rfl
+example : i1SendRule.wellScoped = true := rfl
 
 -- Negative: a meta not listed in params is caught
-private def badScopeSchema : GProtocolStep protocolSig :=
-  { i1SendSchema with params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩] }
-example : badScopeSchema.wellScoped = false := rfl
+private def badScopeRule : GProtocolRule protocolSig :=
+  { i1SendRule with params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩] }
+example : badScopeRule.wellScoped = false := rfl
 
 -- Positive: Fr premises are the freshness resource and are allowed
-example : i1SendSchema.premisesProtocolOnly = true := rfl
+example : i1SendRule.premisesProtocolOnly = true := rfl
 
 -- Negative: a protocol rule may not consume KD facts (intruder-internal)
-private def badKDPremiseSchema : GProtocolStep protocolSig :=
-  { i1SendSchema with premises := [.KD (mv 4)] }
-example : badKDPremiseSchema.premisesProtocolOnly = false := rfl
+private def badKDPremiseRule : GProtocolRule protocolSig :=
+  { i1SendRule with premises := [.KD (mv 4)] }
+example : badKDPremiseRule.premisesProtocolOnly = false := rfl
 
 -- Negative: a protocol rule may not produce Fr facts
-private def badFrSchema : GProtocolStep protocolSig :=
-  { i1SendSchema with conclusions := [.Fr (mv 4)] }
-example : badFrSchema.conclusionsProtocolOnly = false := rfl
+private def badFrRule : GProtocolRule protocolSig :=
+  { i1SendRule with conclusions := [.Fr (mv 4)] }
+example : badFrRule.conclusionsProtocolOnly = false := rfl
 
 -- Negative: a protocol rule may not emit Fresh actions
-private def badFreshSchema : GProtocolStep protocolSig :=
-  { i1SendSchema with actions := [.Fresh (mv 4)] }
-example : badFreshSchema.actionsProtocolOnly = false := rfl
+private def badFreshRule : GProtocolRule protocolSig :=
+  { i1SendRule with actions := [.Fresh (mv 4)] }
+example : badFreshRule.actionsProtocolOnly = false := rfl
 
 -- Negative: arity violations are caught
-private def badAritySchema : GProtocolStep protocolSig :=
-  { i1SendSchema with premises := [.ProtoFact .setupI [mv 0, mv 1]] }
-example : badAritySchema.wellFormed = false := rfl
+private def badArityRule : GProtocolRule protocolSig :=
+  { i1SendRule with premises := [.ProtoFact .setupI [mv 0, mv 1]] }
+example : badArityRule.wellFormed = false := rfl
 
--- Negative: protocol steps may not contain stuck terms (destructor symbols)
-private def badStuckSchema : GProtocolStep protocolSig :=
-  { i1SendSchema with conclusions := [.Out (.func .fst [mv 0])] }
-example : badStuckSchema.constructorOnly = false := rfl
+-- Negative: protocol rules may not contain stuck terms (destructor symbols)
+private def badStuckRule : GProtocolRule protocolSig :=
+  { i1SendRule with conclusions := [.Out (.func .fst [mv 0])] }
+example : badStuckRule.constructorOnly = false := rfl
 
 -- Negative: rewrite rules must be subterm convergent over a destructor head
 example : (GRewriteRule.mk (TSig := protocolSig.toGTermSignature)

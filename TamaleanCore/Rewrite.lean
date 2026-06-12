@@ -22,7 +22,7 @@ never intruder rules.
 
 **Stage-1 limitation (no stuck terms).**  The term algebra remains free: terms
 are never rewritten, and destructor symbols are banned from every step's
-premises/actions/conclusions (`GProtocolStep.constructorOnly`, checked for both
+premises/actions/conclusions (`GProtocolRule.constructorOnly`, checked for both
 protocol- and attacker-role steps).  A "stuck" term such as `fst(x)` for
 non-pair `x` therefore never occurs in a trace, every trace term is
 constructor-built (hence in normal form), and attacker deducibility over such

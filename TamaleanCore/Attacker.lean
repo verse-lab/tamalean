@@ -2,7 +2,7 @@ import TamaleanCore.Registry
 import TamaleanCore.Rewrite
 
 /-!
-# Default attacker steps
+# Default attacker rules
 
 The signature-independent Dolev-Yao rules, provided once by the framework and
 prepended by every protocol's registry:
@@ -34,7 +34,7 @@ The function-dependent capabilities are generic as well:
 
 namespace TamaleanCore
 
-namespace AttackerSteps
+namespace AttackerRules
 
 variable (Sig : GProtocolSignature)
 
@@ -42,8 +42,8 @@ private def x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar ⟨0⟩
 
 /-- `[] --[Fresh ~x]-> [Fr ~x]` — freshness generation.  Uniqueness of
 generated names is enforced by trace validity, not by the rule itself. -/
-def fr : GLawfulProtocolStep Sig where
-  step :=
+def fr : GLawfulProtocolRule Sig where
+  rule :=
     { name := "fr"
       params := [⟨0⟩]
       premises := []
@@ -53,8 +53,8 @@ def fr : GLawfulProtocolStep Sig where
   role := .attacker
 
 /-- `[KD x] --[KU x]-> [KU x]` — deconstructed knowledge can be used upwards. -/
-def coerce : GLawfulProtocolStep Sig where
-  step :=
+def coerce : GLawfulProtocolRule Sig where
+  rule :=
     { name := "coerce"
       params := [⟨0⟩]
       premises := [.KD x]
@@ -63,8 +63,8 @@ def coerce : GLawfulProtocolStep Sig where
   role := .attacker
 
 /-- `[] --[KU $x]-> [KU $x]` — the attacker knows all public constants. -/
-def pub : GLawfulProtocolStep Sig where
-  step :=
+def pub : GLawfulProtocolRule Sig where
+  rule :=
     { name := "pub"
       params := [⟨0⟩]
       premises := []
@@ -74,8 +74,8 @@ def pub : GLawfulProtocolStep Sig where
   role := .attacker
 
 /-- `[Fr x] --[KU x]-> [KU x]` — the attacker can generate fresh values. -/
-def genFresh : GLawfulProtocolStep Sig where
-  step :=
+def genFresh : GLawfulProtocolRule Sig where
+  rule :=
     { name := "gen_fresh"
       params := [⟨0⟩]
       premises := [.Fr x]
@@ -84,8 +84,8 @@ def genFresh : GLawfulProtocolStep Sig where
   role := .attacker
 
 /-- `[KU x] --[K x]-> [In x]` — the attacker produces every received message. -/
-def isend : GLawfulProtocolStep Sig where
-  step :=
+def isend : GLawfulProtocolRule Sig where
+  rule :=
     { name := "isend"
       params := [⟨0⟩]
       premises := [.KU x]
@@ -94,8 +94,8 @@ def isend : GLawfulProtocolStep Sig where
   role := .attacker
 
 /-- `[Out x] --> [KD x]` — every sent message enters attacker knowledge. -/
-def irecv : GLawfulProtocolStep Sig where
-  step :=
+def irecv : GLawfulProtocolRule Sig where
+  rule :=
     { name := "irecv"
       params := [⟨0⟩]
       premises := [.Out x]
@@ -105,8 +105,8 @@ def irecv : GLawfulProtocolStep Sig where
 
 /-- `[KU x, KD x] --> []` — equality check between construction and
 deconstruction knowledge. -/
-def iequality : GLawfulProtocolStep Sig where
-  step :=
+def iequality : GLawfulProtocolRule Sig where
+  rule :=
     { name := "iequality"
       params := [⟨0⟩]
       premises := [.KU x, .KD x]
@@ -117,7 +117,7 @@ def iequality : GLawfulProtocolStep Sig where
 /-- Attacker construction for one constructor symbol:
 `[KU x₁, …, KU xₙ] --> [KU f(x₁,…,xₙ)]` — the attacker can apply any function
 to known values. -/
-def kuApplyStep (f : Sig.FunSym) : GProtocolStep Sig :=
+def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
   { name := s!"ku_{Sig.funName f}"
@@ -127,32 +127,32 @@ def kuApplyStep (f : Sig.FunSym) : GProtocolStep Sig :=
     conclusions := [.KU (.func f args)]
     sideConditions := [] }
 
-lemma kuApplyStep_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
-    (kuApplyStep Sig f).valid .attacker = true := by
-  simp only [GProtocolStep.valid, Bool.and_true, Bool.and_eq_true]
+lemma kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+    (kuApplyRule Sig f).valid .attacker = true := by
+  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
   refine ⟨⟨?_, ?_⟩, ?_⟩
   · -- wellScoped: every meta ⟨i⟩ with i < arity f is a declared param
     apply List.all_eq_true.mpr
     intro id hid
     apply List.elem_eq_true_of_mem
-    simp only [kuApplyStep, GProtocolStep.metas, GFactPattern.metas_KU,
+    simp only [kuApplyRule, GProtocolRule.metas, GFactPattern.metas_KU,
       GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
-      List.append_nil, List.flatMap_cons, List.flatMap_map, Function.comp_def,
+      List.append_nil, List.flatMap_cons, List.flatMap_map,
       List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
       List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
     grind
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
-    simp [kuApplyStep, GProtocolStep.wellFormed, List.all_map, Function.comp_def]
+    simp [kuApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def]
   · -- constructorOnly: f is a constructor and all args are metas
-    simp [kuApplyStep, GProtocolStep.constructorOnly, List.all_map,
+    simp [kuApplyRule, GProtocolRule.constructorOnly, List.all_map,
       Function.comp_def, hf]
 
-/-- The construction steps for every declared constructor symbol. -/
-def kuApplySteps : List (GLawfulProtocolStep Sig) :=
+/-- The construction rules for every declared constructor symbol. -/
+def kuApplyRules : List (GLawfulProtocolRule Sig) :=
   (Sig.funSymbols.filter (fun f => !Sig.isDestructor f)).attach.map fun ⟨f, hf⟩ =>
-    { step := kuApplyStep Sig f
+    { rule := kuApplyRule Sig f
       role := .attacker
-      valid := kuApplyStep_valid Sig f (by simpa using (List.mem_filter.mp hf).2) }
+      valid := kuApplyRule_valid Sig f (by simpa using (List.mem_filter.mp hf).2) }
 
 /-- Attacker destruction for one rewrite rule `head(args) → rhs`: the
 argument containing `rhs` is deconstruction knowledge, the remaining
@@ -160,7 +160,7 @@ arguments construction knowledge —
 `[KD argᵢ, KU argⱼ (j ≠ i)] --> [KD rhs]`.
 Derived from the declared axiom; generalizes `kd_fst`/`kd_snd`/`kd_sdec`.
 Note the destructor symbol itself never occurs in the generated step. -/
-def kdApplyStep (rule : GRewriteRule Sig.toGTermSignature) : GProtocolStep Sig :=
+def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig :=
   { name := s!"kd_{Sig.funName rule.head}"
     params := rule.args.flatMap GTermPattern.metas ++ rule.rhs.metas
     premises := rule.args.map fun a => if rule.rhs.occursIn a then .KD a else .KU a
@@ -168,58 +168,58 @@ def kdApplyStep (rule : GRewriteRule Sig.toGTermSignature) : GProtocolStep Sig :
     conclusions := [.KD rule.rhs]
     sideConditions := [] }
 
-lemma kdApplyStep_valid (rule : GRewriteRule Sig.toGTermSignature)
+lemma kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
     (hv : rule.valid = true) :
-    (kdApplyStep Sig rule).valid .attacker = true := by
+    (kdApplyRule Sig rule).valid .attacker = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
   obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, hwf⟩, hrcons⟩, hrwf⟩, _hsub⟩ := hv
-  simp only [GProtocolStep.valid, Bool.and_true, Bool.and_eq_true]
+  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
   refine ⟨⟨?_, ?_⟩, ?_⟩
   · -- wellScoped: params is by construction the list of all used metas
     apply List.all_eq_true.mpr
     intro id hid
     apply List.elem_eq_true_of_mem
-    simp only [kdApplyStep, GProtocolStep.metas, List.flatMap_nil, List.append_nil,
-      List.flatMap_cons, List.flatMap_map, Function.comp_def,
+    simp only [kdApplyRule, GProtocolRule.metas, List.flatMap_nil, List.append_nil,
+      List.flatMap_cons, List.flatMap_map,
       apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
       ite_self, List.mem_append, List.mem_flatMap] at hid ⊢
     grind
   · -- wellFormed: from the rule's well-formedness
-    simp [kdApplyStep, GProtocolStep.wellFormed, List.all_map, Function.comp_def,
+    simp [kdApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
       apply_ite GFactPattern.wellFormed, ite_self, hwf, hrwf]
   · -- constructorOnly: from the rule's constructor-only arguments and rhs
-    simp [kdApplyStep, GProtocolStep.constructorOnly, List.all_map, Function.comp_def,
+    simp [kdApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def,
       apply_ite GFactPattern.constructorOnly, ite_self, hcons, hrcons]
 
 /-- The lawful attacker-destruction step for one declared rewrite rule. -/
 def kdApply (lawfulRule : GLawfulRewriteRule Sig.toGTermSignature) :
-    GLawfulProtocolStep Sig where
-  step := kdApplyStep Sig lawfulRule.rule
+    GLawfulProtocolRule Sig where
+  rule := kdApplyRule Sig lawfulRule.rule
   role := .attacker
-  valid := kdApplyStep_valid Sig lawfulRule.rule lawfulRule.valid
+  valid := kdApplyRule_valid Sig lawfulRule.rule lawfulRule.valid
 
-/-- The destruction steps for all declared rewrite rules — the destruction
-counterpart of `kuApplySteps`.  Note the iteration is over the *axioms*, not
+/-- The destruction rules for all declared rewrite rules — the destruction
+counterpart of `kuApplyRules`.  Note the iteration is over the *axioms*, not
 over destructor symbols: a destructor's deduction behaviour is determined
 entirely by its axioms (which argument carries the secret, what shape it must
 have, what comes out), and one destructor may have several axioms. -/
-def kdApplySteps (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
-    List (GLawfulProtocolStep Sig) :=
+def kdApplyRules (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
+    List (GLawfulProtocolRule Sig) :=
   axioms.map (kdApply Sig)
 
-end AttackerSteps
+end AttackerRules
 
 /-- The default attacker: the signature-independent Dolev-Yao steps, the
-construction steps for every declared constructor symbol, and the destruction
+construction rules for every declared constructor symbol, and the destruction
 steps derived from the protocol's rewrite rules — every protocol registry
 prepends these. -/
-def defaultAttackerSteps (Sig : GProtocolSignature)
+def defaultAttackerRules (Sig : GProtocolSignature)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
-    List (GLawfulProtocolStep Sig) :=
-  [AttackerSteps.fr Sig, AttackerSteps.coerce Sig, AttackerSteps.pub Sig,
-   AttackerSteps.genFresh Sig, AttackerSteps.isend Sig, AttackerSteps.irecv Sig,
-   AttackerSteps.iequality Sig]
-    ++ AttackerSteps.kuApplySteps Sig
-    ++ AttackerSteps.kdApplySteps Sig axioms
+    List (GLawfulProtocolRule Sig) :=
+  [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
+   AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
+   AttackerRules.iequality Sig]
+    ++ AttackerRules.kuApplyRules Sig
+    ++ AttackerRules.kdApplyRules Sig axioms
 
 end TamaleanCore
