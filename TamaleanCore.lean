@@ -7,3 +7,4 @@ import TamaleanCore.Attacker
 import TamaleanCore.Semantics
 import TamaleanCore.Origination
 import TamaleanCore.DSL
+import TamaleanCore.Tactic

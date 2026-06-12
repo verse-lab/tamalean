@@ -1,5 +1,6 @@
 import TamaleanCore.DSL
 import TamaleanCore.Origination
+import TamaleanCore.Tactic
 import TamaleanMinimalExample.Registry
 
 /-!
@@ -41,6 +42,18 @@ lemma registry_rules :
        AttackerRules.kdApply protocolSig sdecAxiom,
        registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send,
        a2Receive] := rfl
+
+/-- Registry scan with this protocol's rule definitions in the simp set. -/
+macro "psk_sources " hmem:ident hpat:ident : tactic =>
+  `(tactic| tamarin_sources registry_rules $hmem $hpat
+      [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
+       AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
+       AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
+       AttackerRules.kdApplyRule, AttackerRules.x, fstAxiom, sndAxiom, sdecAxiom,
+       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
+       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
+       b2Send, b2SendRule, a2Receive, a2ReceiveRule,
+       GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP, hashP, constP])
 
 /-- Backward source analysis for `Running($R, $I, ⟨⟨I,R⟩,n⟩)`: scanning the
 registry, only `i1Send` emits a matching action (in particular `b2Send`'s
@@ -95,9 +108,18 @@ lemma fr_only_concludes_Fr {step : GStep protocolSig}
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
 
 /-- **Running implies fresh**: whenever the responder observes the initiator's
-`Running` commitment, the nonce it carries was honestly generated.  Proved by
-manual backward search. -/
+`Running` commitment, the nonce it carries was honestly generated. -/
 theorem running_implies_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  tamarin_backward running_only_i1Send (GFactPattern.Fr (mv 4))
+    fr_only_concludes_Fr (GActionPattern.Fresh AttackerRules.x)
+    [i1Send, i1SendRule, AttackerRules.fr, AttackerRules.x, AttackerRules.x_id, mv]
+
+/-- The same property, proved by spelled-out manual backward search — kept as
+documentation of the proof shape the tactic automates. -/
+theorem running_implies_fresh_manual :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
