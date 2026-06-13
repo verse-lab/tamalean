@@ -3,4 +3,4 @@ import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Properties
-import TamaleanMinimalExample.SearchTests
+import TamaleanMinimalExample.BackwardSearchTests

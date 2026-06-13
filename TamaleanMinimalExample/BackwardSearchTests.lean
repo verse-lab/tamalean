@@ -1,4 +1,5 @@
 import TamaleanCore.Match
+import TamaleanCore.BackwardSearch
 import TamaleanMinimalExample.Registry
 
 /-!
@@ -9,7 +10,7 @@ The query carries the property's variables `I, R, n` as query metas `?10, ?11,
 backward search sees them.
 -/
 
-namespace TamaleanMinimalExample.SearchTests
+namespace TamaleanMinimalExample.BackwardSearchTests
 
 open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
   TamaleanMinimalExample.Registry
@@ -50,4 +51,29 @@ example : (registry.factSources frQuery).map (fun s => (s.rule.name, s.bindings)
 -- … and `fr` has no premises, so the branch closes
 example : (registry.factSources frQuery).map (·.subgoals) = [[]] := by rfl
 
-end TamaleanMinimalExample.SearchTests
+
+-- ============================================================================
+-- The full backward search
+-- ============================================================================
+
+/-- The consequent action `Fresh(n)`. -/
+def freshConsequent : GActionPattern protocolSig := .Fresh qN
+
+-- The search derives the `running_implies_fresh` certificate from the
+-- registry: trace `Running` to `i1Send`, chase its `Fr(n)` premise to `fr`,
+-- which emits `Fresh(n)`.
+#guard (registry.backwardSearch runningQuery freshConsequent).isSome
+
+-- The certificate's shape: `i1Send` then `fr`.
+#guard ((registry.backwardSearch runningQuery freshConsequent).map Certificate.ruleNames)
+  = some ["i1Send", "fr"]
+
+-- Show the certificate
+#eval (registry.backwardSearch runningQuery freshConsequent).map Certificate.render
+
+-- A consequent the protocol cannot establish from `Running` fails the search
+-- (no backward chain from `Running` reaches a `Secret` action)
+#guard (registry.backwardSearch runningQuery (.ProtoAction .secret [qI, qR, qN])).isNone
+
+
+end TamaleanMinimalExample.BackwardSearchTests
