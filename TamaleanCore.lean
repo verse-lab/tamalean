@@ -4,6 +4,7 @@ import TamaleanCore.Pattern
 import TamaleanCore.Registry
 import TamaleanCore.Rewrite
 import TamaleanCore.Attacker
+import TamaleanCore.Match
 import TamaleanCore.Semantics
 import TamaleanCore.Origination
 import TamaleanCore.DSL
