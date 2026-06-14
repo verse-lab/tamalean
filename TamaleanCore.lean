@@ -8,5 +8,6 @@ import TamaleanCore.Match
 import TamaleanCore.BackwardSearch
 import TamaleanCore.Semantics
 import TamaleanCore.Origination
+import TamaleanCore.TraceFormula
 import TamaleanCore.DSL
 import TamaleanCore.Tactic
