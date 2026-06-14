@@ -92,4 +92,69 @@ macro_rules
           $[$simpArgs],*],
          by simp_all [GFactPattern.eval, GActionPattern.eval, $[$simpArgs],*]⟩)⟩))
 
+/-- Automatic backward search + replay (Phase B).
+
+`tamarin rulesEq prem act [simp args]` proves a two-step `tamarinProperty`
+with **no hand-supplied source lemmas**: the registry scans (refuting every
+rule that cannot emit/conclude the queried fact) are performed automatically;
+only the chase premise `prem` and closing action `act` are supplied — exactly
+the data the Phase-A certificate computes.
+
+* trace the observed action to its emitting step (`actionAtIdx_origin`);
+* scan the registry (`rulesEq` + `exfalso; simp_all`): every rule that cannot
+  emit the observed action is refuted, leaving the genuine emitter;
+* chase its `prem` premise back (`fact_origin`), scan again, and close on the
+  producer that emits the consequent `act`.
+
+`rulesEq` is the registry's explicit-rule-list lemma (`registry.rules = […]`)
+and the simp args are the protocol's rule definitions.  Soundness is the
+emitted term, checked by the kernel; a wrong `prem`/`act` only makes that term
+fail to typecheck, never produces an unsound proof. -/
+syntax (name := tamarin)
+  "tamarin " ident term:max term:max " [" term,* "]" : tactic
+
+macro_rules
+  | `(tactic| tamarin $rulesEq $prem $act [$args,*]) => do
+    let simpArgs ← args.getElems.mapM fun t =>
+      `(Lean.Parser.Tactic.simpLemma| $t:term)
+    `(tactic| (
+      intros
+      intro dt htr hvalid hobs
+      -- trace the observed action to its emitting step
+      obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ :=
+        actionAtIdx_origin (by assumption) (by assumption)
+      -- scan the registry, refuting every non-emitter
+      rw [$rulesEq:ident] at hrule
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
+      repeat' rcases hrule with hrule | hrule
+      all_goals
+        first
+          -- this rule cannot emit the observed action: refute via `hL`
+          | (exfalso
+             simp_all [$[$simpArgs],*, GStep.mem_label, GStep.label,
+               GActionPattern.eval]
+             done)
+          -- the genuine emitter: chase `prem`, then close on the producer of
+          -- the consequent
+          | (have hav := hprem _ (GStep.mem_premise.mpr
+               ⟨$prem, by rw [hrule]; simp [$[$simpArgs],*], rfl⟩)
+             obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hav
+             rw [$rulesEq:ident] at hrulej
+             simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
+             repeat' rcases hrulej with hrulej | hrulej
+             all_goals
+               first
+                 -- this rule cannot conclude the freshness fact: refute
+                 | (exfalso
+                    simp_all [$[$simpArgs],*, GStep.mem_conclusion, GStep.conclusion,
+                      GFactPattern.eval]
+                    done)
+                 -- the producer emits the consequent: close (the binding chain
+                 -- is recovered from `hL`/`hCj` by unfolding their memberships)
+                 | (exact ⟨j, GDetailedTrace.actionAtIdx_intro hj (GStep.mem_label.mpr
+                      ⟨$act, by rw [hrulej]; simp [$[$simpArgs],*, GActionPattern.eval],
+                       by simp_all [$[$simpArgs],*, GActionPattern.eval, GFactPattern.eval,
+                         GStep.mem_label, GStep.label, GStep.mem_conclusion,
+                         GStep.conclusion]⟩)⟩))))
+
 end TamaleanCore

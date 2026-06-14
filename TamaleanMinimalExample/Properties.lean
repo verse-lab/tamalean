@@ -55,10 +55,33 @@ macro "psk_sources " hmem:ident hpat:ident : tactic =>
        b2Send, b2SendRule, a2Receive, a2ReceiveRule,
        GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP, hashP, constP])
 
+/-- Fully automatic backward search + replay with this protocol's rule
+definitions in the simp set: `psk_tamarin prem act` does the registry scans
+itself (no source lemmas), taking only the chase premise and closing action. -/
+macro "psk_tamarin " prem:term:max act:term:max : tactic =>
+  `(tactic| tamarin registry_rules $prem $act
+      [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
+       AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
+       AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
+       AttackerRules.kdApplyRule, AttackerRules.x, AttackerRules.x_id,
+       fstAxiom, sndAxiom, sdecAxiom,
+       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
+       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
+       b2Send, b2SendRule, a2Receive, a2ReceiveRule, mv, pairP, sencP, hashP, constP])
+
+/-- **Running implies fresh**, proved fully automatically: the `tamarin` tactic
+performs the registry scans, needing only the chase premise `Fr(n)` and closing
+action `Fresh(n)` — exactly the certificate the Phase-A search computes. -/
+theorem running_implies_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  psk_tamarin (GFactPattern.Fr (mv 4)) (GActionPattern.Fresh AttackerRules.x)
+
 /-- Backward source analysis for `Running($R, $I, ⟨⟨I,R⟩,n⟩)`: scanning the
 registry, only `i1Send` emits a matching action (in particular `b2Send`'s
 `Running` has the role constants swapped), and matching determines the rule's
-parameters `I`, `R`, `n`. -/
+parameters `I`, `R`, `n`.  Used by the `_via_sources` proof below. -/
 lemma running_only_i1Send {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {I R n : Term}
     (hL : GAction.ProtoAction Action.running
@@ -107,9 +130,10 @@ lemma fr_only_concludes_Fr {step : GStep protocolSig}
     first
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
 
-/-- **Running implies fresh**: whenever the responder observes the initiator's
-`Running` commitment, the nonce it carries was honestly generated. -/
-theorem running_implies_fresh :
+/-- The same property via the explicit source lemmas and `tamarin_backward`
+(scans factored out into `running_only_i1Send`/`fr_only_concludes_Fr`).  Kept to
+exercise that layer; the headline `running_implies_fresh` needs none of it. -/
+theorem running_implies_fresh_via_sources :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by

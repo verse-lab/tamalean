@@ -47,32 +47,65 @@ abbrev Certificate (Sig : GProtocolSignature) := List (SourceCert Sig)
 -- The search
 -- ============================================================================
 
+/-- Does this source's rule emit the consequent, consistently with the
+bindings the match already determined? -/
+def Source.emits (src : Source Sig) (consequent : GActionPattern Sig) :
+    Option (Bindings Sig) :=
+  src.rule.rule.actions.findSome? (fun ap => matchActionPat ap consequent src.bindings)
+
+-- The search is fuel-structural: every recursive call strictly decreases the
+-- lexicographic measure `(fuel, phase, listLength)`, where the per-function
+-- `phase` orders the same-fuel calls and the explicit list helpers
+-- (`chasePremises`, `reachAll`) recurse structurally on their list.  Hence it
+-- is *total* — it terminates, returning `none` when fuel is exhausted (which
+-- costs completeness, never soundness).
 mutual
 
-/-- Show that one source of the current query reaches the consequent. -/
-partial def reachSource (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig)
-    (fuel : Nat) (src : Source Sig) : Option (SourceCert Sig) :=
-  -- does this source's rule emit the consequent, consistently with its bindings?
-  match src.rule.rule.actions.findSome? (fun ap => matchActionPat ap consequent src.bindings) with
-  | some bnd => some (.emit src.rule bnd)
-  | none =>
-    match fuel with
-    | 0 => none
-    | fuel + 1 =>
-      -- otherwise chase some premise back to its producers
-      src.subgoals.findSome? fun p =>
-        (solveFact registry consequent fuel p).map (.chase src.rule src.bindings p)
+/-- Show that one source of the current query reaches the consequent: emit it
+directly, or chase one premise back to its producers. -/
+def reachSource (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig) :
+    Nat → Source Sig → Option (SourceCert Sig)
+  | fuel, src =>
+    match src.emits consequent with
+    | some bnd => some (.emit src.rule bnd)
+    | none =>
+      match fuel with
+      | 0 => none
+      | fuel + 1 => chasePremises registry consequent fuel src src.subgoals
+  termination_by fuel _ => (fuel, 0, 0)
+
+/-- Try each premise of `src` in turn; the first whose every producer closes
+yields a `chase` certificate. -/
+def chasePremises (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig) :
+    Nat → Source Sig → List (GFactPattern Sig) → Option (SourceCert Sig)
+  | _, _, [] => none
+  | fuel, src, p :: ps =>
+    match solveFact registry consequent fuel p with
+    | some sub => some (.chase src.rule src.bindings p sub)
+    | none => chasePremises registry consequent fuel src ps
+  termination_by fuel _ ps => (fuel, 3, ps.length)
 
 /-- Trace a queried fact to its producers — every source must close. -/
-partial def solveFact (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig)
-    (fuel : Nat) (query : GFactPattern Sig) : Option (Certificate Sig) :=
-  (registry.factSources query).mapM (reachSource registry consequent fuel)
+def solveFact (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig) :
+    Nat → GFactPattern Sig → Option (Certificate Sig)
+  | fuel, query => reachAll registry consequent fuel (registry.factSources query)
+  termination_by fuel _ => (fuel, 2, 0)
+
+/-- Every source in the list must reach the consequent. -/
+def reachAll (registry : GRuleRegistry Sig) (consequent : GActionPattern Sig) :
+    Nat → List (Source Sig) → Option (Certificate Sig)
+  | _, [] => some []
+  | fuel, src :: rest =>
+    match reachSource registry consequent fuel src with
+    | some c => (reachAll registry consequent fuel rest).map (c :: ·)
+    | none => none
+  termination_by fuel srcs => (fuel, 1, srcs.length)
 
 end
 
 /-- Trace the observed antecedent action to its emitters — every source must
 close — yielding the property's certificate. -/
-partial def GRuleRegistry.backwardSearch (registry : GRuleRegistry Sig)
+def GRuleRegistry.backwardSearch (registry : GRuleRegistry Sig)
     (antecedent : GActionPattern Sig) (consequent : GActionPattern Sig)
     (fuel : Nat := 10) : Option (Certificate Sig) :=
   (registry.actionSources antecedent).mapM (reachSource registry consequent fuel)
