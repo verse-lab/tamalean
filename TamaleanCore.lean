@@ -1,6 +1,7 @@
 import TamaleanCore.Term
 import TamaleanCore.Signature
 import TamaleanCore.Pattern
+import TamaleanCore.Clash
 import TamaleanCore.Registry
 import TamaleanCore.Rewrite
 import TamaleanCore.Attacker
