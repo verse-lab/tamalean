@@ -21,14 +21,18 @@ variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
--- Decidable, sound "these term patterns never evaluate equal".  Conservative:
--- `metaVar` (either side) and the mixed `concrete`/`func` case yield `false`.
+-- Decidable, sound "these term patterns never evaluate equal".  Conservative on
+-- `metaVar` (either side, → `false`) and on a `concrete` *function application*
+-- facing a `func` (→ `false`, they might coincide); but a `concrete` constant or
+-- fresh name facing a `func` is always distinct (→ `true`).
 mutual
 /-- Sound non-coincidence of term patterns (see module docstring). -/
 def clash : GTermPattern TSig → GTermPattern TSig → Bool
   | .concrete t, .concrete t' => decide (t ≠ t')
   | .func f xs, .func g ys =>
     decide (f ≠ g) || decide (xs.length ≠ ys.length) || clashList xs ys
+  | .concrete t, .func _ _ | .func _ _, .concrete t =>
+    match t with | .func _ _ => false | _ => true
   | _, _ => false
 
 def clashList : List (GTermPattern TSig) → List (GTermPattern TSig) → Bool
@@ -57,9 +61,17 @@ theorem clash_sound : ∀ {p q : GTermPattern TSig}, clash p q = true →
       exact clashList_sound hargs tv tv' he
   | .metaVar _, _, h, _, _ => by simp [clash] at h
   | .concrete _, .metaVar _, h, _, _ => by simp [clash] at h
-  | .concrete _, .func _ _, h, _, _ => by simp [clash] at h
   | .func _ _, .metaVar _, h, _, _ => by simp [clash] at h
-  | .func _ _, .concrete _, h, _, _ => by simp [clash] at h
+  | .concrete t, .func g ys, h, tv, tv' => by
+    intro he
+    simp only [eval_concrete, eval_func] at he
+    subst he
+    simp [clash] at h
+  | .func f xs, .concrete t, h, tv, tv' => by
+    intro he
+    simp only [eval_func, eval_concrete] at he
+    subst he
+    simp [clash] at h
 
 theorem clashList_sound : ∀ {xs ys : List (GTermPattern TSig)}, clashList xs ys = true →
     ∀ tv tv', xs.map (eval · tv) ≠ ys.map (eval · tv')

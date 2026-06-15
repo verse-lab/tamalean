@@ -1,0 +1,145 @@
+import TamaleanCore.CertChecker
+import TamaleanCore.DSL
+
+/-!
+# `tamarin_check`: a proof strategy for `tamarinProperty` goals
+
+A *tactic* (separate from the property statement) that proves a goal of the
+fragment
+
+```
+∀ vars #i, A(vars) @ i ⟹ ∃ #j, C(vars) @ j
+```
+
+by the verified decidable checker.  It reflects the goal — recovering the
+antecedent/consequent actions, turning the quantified variables into pattern
+`metaVar`s, and building the valuation `qv` — then closes the goal with
+`checkActionQuery_sound … (by decide) …`.  Unlike the `tamarin_property`
+command, the statement is written with the ordinary `tamarinProperty` DSL and
+the proof is supplied separately:
+
+```lean
+theorem foo : tamarinProperty All … ==> Ex … := by tamarin_check
+```
+-/
+
+namespace TamaleanCore
+
+open Lean Lean.Meta Lean.Elab.Tactic
+
+/-- Destructure a `List` literal `Expr` into its element `Expr`s. -/
+private partial def getListElems (e : Expr) : MetaM (Array Expr) := do
+  match e.getAppFnArgs with
+  | (``List.cons, #[_, a, tl]) => return #[a] ++ (← getListElems tl)
+  | (``List.nil, _) => return #[]
+  | _ => throwError "tamarin_check: expected a concrete list, got{indentExpr e}"
+
+/-- Reflect a concrete `GTerm` into a `GTermPattern`: a quantified variable
+(`fvar` in `univ`) becomes the corresponding `metaVar`; everything else is
+structural (`func`) or concrete. -/
+private partial def termToPat (univ : Array FVarId) (sig tsig : Expr) (e : Expr) :
+    MetaM Expr := do
+  match e with
+  | .fvar fid =>
+    match univ.findIdx? (· == fid) with
+    | some idx =>
+      let mid ← mkAppM ``TermMetaId.mk #[mkNatLit idx]
+      mkAppOptM ``GTermPattern.metaVar #[some tsig, some mid]
+    | none => mkAppM ``GTermPattern.concrete #[e]
+  | _ =>
+    match e.getAppFnArgs with
+    | (``GTerm.func, #[_, f, args]) =>
+      let elems ← getListElems args
+      let pats ← elems.mapM (termToPat univ sig tsig)
+      let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
+      mkAppOptM ``GTermPattern.func #[some tsig, some f, some patList]
+    | _ => mkAppM ``GTermPattern.concrete #[e]
+
+/-- Reflect a concrete `GAction` into a `GActionPattern`. -/
+private def actionToPat (univ : Array FVarId) (sig tsig : Expr) (e : Expr) :
+    MetaM Expr := do
+  match e.getAppFnArgs with
+  | (``GAction.Fresh, #[_, t]) =>
+    mkAppOptM ``GActionPattern.Fresh #[some sig, some (← termToPat univ sig tsig t)]
+  | (``GAction.K, #[_, t]) =>
+    mkAppOptM ``GActionPattern.K #[some sig, some (← termToPat univ sig tsig t)]
+  | (``GAction.KU, #[_, t]) =>
+    mkAppOptM ``GActionPattern.KU #[some sig, some (← termToPat univ sig tsig t)]
+  | (``GAction.ProtoAction, #[_, a, args]) =>
+    let elems ← getListElems args
+    let pats ← elems.mapM (termToPat univ sig tsig)
+    let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
+    mkAppOptM ``GActionPattern.ProtoAction #[some sig, some a, some patList]
+  | _ => throwError "tamarin_check: unsupported action{indentExpr e}"
+
+/-- Build `qv := fun id => [univ…].getD id.val (.const "")`. -/
+private def buildQv (tsig : Expr) (univ : Array FVarId) : MetaM Expr := do
+  let univList ← mkListLit (← mkAppM ``GTerm #[tsig]) (univ.toList.map Expr.fvar)
+  let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
+  withLocalDeclD `id (mkConst ``TermMetaId) fun idVar => do
+    let idVal ← mkAppM ``TermMetaId.val #[idVar]
+    mkLambdaFVars #[idVar] (← mkAppM ``List.getD #[univList, idVal, dflt])
+
+/-- Default search depth used by `tamarin_check` when no fuel is given. -/
+private def defaultFuel : Nat := 10
+
+/-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
+fragment by the verified decidable checker.  An optional natural number sets the
+search depth (fuel); it defaults to `defaultFuel`.  Larger fuel allows deeper
+chases at higher kernel `decide` cost. -/
+elab "tamarin_check" fuelStx:(num)? : tactic => do
+  let fuelN := match fuelStx with
+    | some s => s.getNat
+    | none => defaultFuel
+  let g ← getMainGoal
+  -- `intros` stops at `forallTraces` (a non-reducible def); unfold it, then
+  -- introduce the trace, its validity hypotheses, and the antecedent.
+  let (fvars1, g1) ← g.intros
+  let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
+  -- `dt`, the trace-validity hypotheses; the body is a beta-redex so the
+  -- antecedent is then introduced explicitly (`intro1` whnf-reduces).
+  let (fvars2, g2a) ← g1u.intros
+  let (hrunF, g2) ← g2a.intro1
+  let fvars := fvars1 ++ fvars2 ++ #[hrunF]
+  g2.withContext do
+    -- locate the antecedent hypothesis and the trace-validity hypothesis
+    let mut hrun? : Option FVarId := none
+    let mut htr? : Option FVarId := none
+    let mut univ : Array FVarId := #[]
+    for f in fvars do
+      let ty ← f.getType
+      match ty.getAppFnArgs with
+      | (``GDetailedTrace.actionAtIdx, _) => hrun? := some f
+      | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
+      | _ => if ty.isAppOf ``GTerm then univ := univ.push f
+    let some hrun := hrun?
+      | throwError "tamarin_check: no `actionAtIdx` antecedent hypothesis in scope"
+    let some htr := htr?
+      | throwError "tamarin_check: no `DetailedTraces` hypothesis in scope"
+    -- antecedent: actionAtIdx Sig dt ante i
+    let hrunArgs := (← hrun.getType).getAppArgs
+    let sig := hrunArgs[0]!
+    let ante := hrunArgs[2]!
+    -- registry: DetailedTraces Sig registry dt
+    let registry := (← htr.getType).getAppArgs[1]!
+    -- consequent from the goal `∃ j, actionAtIdx Sig dt cons j`
+    let g2ty ← g2.getType
+    let lam := g2ty.getAppArgs[1]!
+    let cons ← lambdaTelescope lam fun _ body => pure body.getAppArgs[2]!
+    -- reflect both actions and build the valuation
+    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let q ← actionToPat univ sig tsig ante
+    let c ← actionToPat univ sig tsig cons
+    let qv ← buildQv tsig univ
+    -- discharge the checker by `decide`, then apply soundness
+    let fuel := mkNatLit fuelN
+    let chkExpr ← mkAppM ``checkActionQuery #[registry, c, fuel, q]
+    let hchk ← mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
+    let proof ← mkAppM ``checkActionQuery_sound
+      #[registry, c, fuel, q, hchk, Expr.fvar htr, qv, Expr.fvar hrun]
+    unless ← isDefEq (← g2.getType) (← inferType proof) do
+      throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
+        does not match goal{indentExpr (← g2.getType)}"
+    g2.assign proof
+
+end TamaleanCore

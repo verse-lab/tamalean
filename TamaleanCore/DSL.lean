@@ -57,16 +57,16 @@ syntax (name := tamarinPropertyTerm)
   "Ex " "#" ident ". " tamAction " @ " "#" ident : term
 
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
-private def mkDotIdent (n : Name) : TSyntax `term :=
+def mkDotIdent (n : Name) : TSyntax `term :=
   ⟨mkNode ``Lean.Parser.Term.dotIdent #[mkAtom ".", mkIdent n]⟩
 
 /-- `Running` ↦ `running`, the symbol-constructor naming convention. -/
-private def lowerFirst (s : String) : Name :=
+def lowerFirst (s : String) : Name :=
   match s.toList with
   | [] => Name.anonymous
   | c :: rest => Name.mkSimple (String.ofList (c.toLower :: rest))
 
-private partial def elabTamTerm (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
+partial def elabTamTerm (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     MacroM (TSyntax `term) := do
   match stx with
   | `(tamTerm| $x:ident) =>
@@ -81,7 +81,7 @@ private partial def elabTamTerm (vars : List (Name × TSyntax `ident)) (stx : Sy
     `(GTerm.func $(mkDotIdent f.getId) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported term syntax"
 
-private def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
+def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     MacroM (TSyntax `term) := do
   match stx with
   | `(tamAction| $f:ident($args:tamTerm,*)) => do

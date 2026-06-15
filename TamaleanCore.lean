@@ -3,6 +3,7 @@ import TamaleanCore.BackwardSearch
 import TamaleanCore.Bridge
 import TamaleanCore.CertChecker
 import TamaleanCore.Checker
+import TamaleanCore.CheckerTactic
 import TamaleanCore.Clash
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL

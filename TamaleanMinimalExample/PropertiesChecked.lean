@@ -1,5 +1,6 @@
 import TamaleanCore.Checker
 import TamaleanCore.CertChecker
+import TamaleanCore.CheckerTactic
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
@@ -107,5 +108,15 @@ theorem running_implies_fresh_decide :
     checkActionQuery_sound registry (.Fresh (mv 2)) 1 runningQ (by decide) htr qv (i := i) hrun
   rw [hCeq] at hk
   exact ⟨k, hk⟩
+
+/-- **Running implies fresh**, via the `tamarin_check` tactic: the property is
+stated with the ordinary `tamarinProperty` DSL and the proof is supplied
+*separately* by the tactic, which reflects the goal, builds the patterns and
+valuation, and discharges the registry check by `decide`.  The optional argument
+is the search depth (fuel). -/
+theorem running_implies_fresh_auto :
+    tamarinProperty
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  tamarin_check
 
 end TamaleanMinimalExample.PropertiesChecked
