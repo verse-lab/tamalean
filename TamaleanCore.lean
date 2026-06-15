@@ -6,9 +6,11 @@ import TamaleanCore.Registry
 import TamaleanCore.Rewrite
 import TamaleanCore.Attacker
 import TamaleanCore.Match
+import TamaleanCore.MatchSound
 import TamaleanCore.BackwardSearch
 import TamaleanCore.Semantics
 import TamaleanCore.Origination
+import TamaleanCore.Checker
 import TamaleanCore.TraceFormula
 import TamaleanCore.DSL
 import TamaleanCore.Tactic
