@@ -1,4 +1,5 @@
-import TamaleanCore.CertChecker
+import TamaleanCore.CertName
+import TamaleanCore.CertCheckSound
 import TamaleanCore.DSL
 
 /-!
@@ -83,14 +84,15 @@ private def buildQv (tsig : Expr) (univ : Array FVarId) : MetaM Expr := do
 /-- Default search depth used by `tamarin_check` when no fuel is given. -/
 private def defaultFuel : Nat := 10
 
-/-- Evaluate a closed `Bool` expression with *compiled* code (fast, real stack)
-— used only for tactic control flow (deciding whether the search succeeded), so
-it is never part of any proof term and adds no axioms. -/
-private unsafe def evalCheckBoolImpl (e : Expr) : MetaM Bool :=
-  evalExpr Bool (mkConst ``Bool) e
+/-- Run the (untrusted, compiled) Phase-A search and reify its name-based
+certificate.  Compiled — fast, real stack, and *not* part of any proof term
+(the certificate is re-checked in the kernel), so it adds no axioms. -/
+private unsafe def evalNameCertImpl (e : Expr) : MetaM (Option NameActionCert) :=
+  evalExpr (Option NameActionCert)
+    (mkApp (.const ``Option [levelZero]) (.const ``NameActionCert [])) e
 
-@[implemented_by evalCheckBoolImpl]
-private def evalCheckBool (_e : Expr) : MetaM Bool := return true
+@[implemented_by evalNameCertImpl]
+private def evalNameCert (_e : Expr) : MetaM (Option NameActionCert) := return none
 
 /-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
 fragment by the verified decidable checker.  An optional natural number sets the
@@ -140,18 +142,23 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     let q ← actionToPat univ sig tsig ante
     let c ← actionToPat univ sig tsig cons
     let qv ← buildQv tsig univ
-    -- discharge the checker by `decide`, then apply soundness
+    -- Phase A: run the compiled search for a (storable, name-based) certificate.
     let fuel := mkNatLit fuelN
-    let chkExpr ← mkAppM ``checkActionQuery #[registry, c, fuel, q]
-    -- Run the search with compiled code first; report a readable failure rather
-    -- than a raw kernel type mismatch when no proof is found within the bound.
-    unless ← evalCheckBool chkExpr do
-      throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
-        Either the property does not hold on this protocol, or the search needs a \
-        larger bound — try `tamarin_check {2 * fuelN}`."
-    let hchk ← mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
-    let proof ← mkAppM ``checkActionQuery_sound
-      #[registry, c, fuel, q, hchk, Expr.fvar htr, qv, Expr.fvar hrun]
+    let searchExpr ← mkAppM ``GRuleRegistry.backwardNameCert #[registry, c, fuel, q]
+    let some nc ← evalNameCert searchExpr
+      | throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
+          Either the property does not hold on this protocol, or the search needs a \
+          larger bound — try `tamarin_check {2 * fuelN}`."
+    -- Phase B: embed the certificate and re-check it in the kernel, then apply
+    -- the verified soundness theorem.  `expandActionCert` resolves rule names to
+    -- the verified checker's certificate; the `decide` is linear in the
+    -- certificate (no re-search), so raising `maxRecDepth` for it is safe.
+    let certExpr ← mkAppM ``expandActionCert #[registry, Lean.toExpr nc]
+    let chkExpr ← mkAppM ``checkActionCert #[registry, c, q, certExpr]
+    let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
+      mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
+    let proof ← mkAppM ``checkActionCert_sound
+      #[registry, c, q, certExpr, hchk, Expr.fvar htr, qv, Expr.fvar hrun]
     unless ← isDefEq (← g2.getType) (← inferType proof) do
       throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
         does not match goal{indentExpr (← g2.getType)}"

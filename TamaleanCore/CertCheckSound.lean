@@ -1,5 +1,4 @@
 import TamaleanCore.CertCheck
-import TamaleanCore.CertChecker
 
 /-!
 # Soundness of the certificate checker

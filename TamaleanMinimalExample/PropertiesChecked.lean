@@ -1,5 +1,6 @@
 import TamaleanCore.Checker
-import TamaleanCore.CertChecker
+import TamaleanCore.CertName
+import TamaleanCore.CertCheckSound
 import TamaleanCore.CheckerTactic
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
@@ -86,13 +87,13 @@ theorem running_implies_fresh :
                 · rw [h']; simp [AttackerRules.fr]
                 · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
 
-/-- **Running implies fresh**, via the *generic* decidable checker: the registry
-case-split, clash-refutation, matching, and chase are all discharged by
-`checkActionQuery … = true` (`by decide`, kernel-checked), and the generic
-`checkActionQuery_sound` turns that into the property.  Nothing here is specific
-to this protocol beyond naming the antecedent/consequent patterns and the fuel —
-the same three lines prove any property in the fragment. -/
-theorem running_implies_fresh_decide :
+/-- **Running implies fresh**, via the verified *certificate* checker with an
+explicit, human-readable certificate: `i1Send` (action 0) chases its premise 1
+(`Fr`), whose producer `fr` (conclusion 0) emits the consequent.  `expand`
+resolves the rule names against the registry, `decide` re-checks the (tiny)
+certificate, and `checkActionCert_sound` turns that into the property.  This is
+the storable, name-based form the `tamarin_check` tactic builds automatically. -/
+theorem running_implies_fresh_checked :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
@@ -105,7 +106,9 @@ theorem running_implies_fresh_decide :
     simp [GActionPattern.eval, mv, qv]
   rw [← hAeq] at hrun
   obtain ⟨k, hk⟩ :=
-    checkActionQuery_sound registry (.Fresh (mv 2)) 1 runningQ (by decide) htr qv (i := i) hrun
+    checkActionCert_sound registry (.Fresh (mv 2)) runningQ
+      (expandActionCert registry [.chase "i1Send" 0 1 [.emit "fr" 0]])
+      (by decide) htr qv (i := i) hrun
   rw [hCeq] at hk
   exact ⟨k, hk⟩
 
