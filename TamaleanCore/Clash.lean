@@ -83,27 +83,32 @@ namespace GActionPattern
 
 variable {Sig : GProtocolSignature}
 
-/-- Sound non-coincidence of action patterns: different built-in constructor,
-different protocol symbol, or a clashing argument. -/
+/-- Sound non-coincidence of action patterns: **different constructor**,
+different protocol symbol, or a clashing argument.  Different constructors are
+always distinct, hence `true`. -/
 def clash : GActionPattern Sig → GActionPattern Sig → Bool
   | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => a.clash b
   | .ProtoAction s as, .ProtoAction s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
-  | _, _ => false
+  | _, _ => true
 
 theorem clash_sound {a b : GActionPattern Sig} (h : a.clash b = true) :
     ∀ tv tv', a.eval tv ≠ b.eval tv' := by
   intro tv tv' he
-  cases a <;> cases b <;> simp only [clash, eval] at h he <;>
+  cases a <;> cases b <;> simp only [eval] at he <;>
     first
-      | exact absurd h (by decide)
-      | exact GTermPattern.clash_sound h tv tv' (by injection he)
-      | (simp only [Bool.or_eq_true, decide_eq_true_eq] at h
-         injection he with hsym hargseq
-         rcases h with (hs | hlen) | hargs
+      -- different constructor: `he` is impossible
+      | exact GAction.noConfusion he
+      -- same single-argument constructor: the argument clashes
+      | (injection he with he'
+         exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
+      -- same protocol symbol: different symbol or a clashing argument
+      | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hsym hargs
+         rcases h with (hs | hlen) | hcl
          · exact hs hsym
-         · exact hlen (by simpa using congrArg List.length hargseq)
-         · exact GTermPattern.clashList_sound hargs tv tv' hargseq)
+         · exact hlen (by simpa using congrArg List.length hargs)
+         · exact GTermPattern.clashList_sound hcl tv tv' hargs)
 
 end GActionPattern
 
@@ -111,27 +116,29 @@ namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
 
-/-- Sound non-coincidence of fact patterns. -/
+/-- Sound non-coincidence of fact patterns: different constructor, different
+protocol symbol, or a clashing argument. -/
 def clash : GFactPattern Sig → GFactPattern Sig → Bool
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
   | .KD a, .KD b | .KU a, .KU b => a.clash b
   | .ProtoFact s as, .ProtoFact s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
-  | _, _ => false
+  | _, _ => true
 
 theorem clash_sound {a b : GFactPattern Sig} (h : a.clash b = true) :
     ∀ tv tv', a.eval tv ≠ b.eval tv' := by
   intro tv tv' he
-  cases a <;> cases b <;> simp only [clash, eval] at h he <;>
+  cases a <;> cases b <;> simp only [eval] at he <;>
     first
-      | exact absurd h (by decide)
-      | exact GTermPattern.clash_sound h tv tv' (by injection he)
-      | (simp only [Bool.or_eq_true, decide_eq_true_eq] at h
-         injection he with hsym hargseq
-         rcases h with (hs | hlen) | hargs
+      | exact GFact.noConfusion he
+      | (injection he with he'
+         exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
+      | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hsym hargs
+         rcases h with (hs | hlen) | hcl
          · exact hs hsym
-         · exact hlen (by simpa using congrArg List.length hargseq)
-         · exact GTermPattern.clashList_sound hargs tv tv' hargseq)
+         · exact hlen (by simpa using congrArg List.length hargs)
+         · exact GTermPattern.clashList_sound hcl tv tv' hargs)
 
 end GFactPattern
 

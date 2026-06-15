@@ -1,0 +1,87 @@
+import TamaleanCore.Checker
+import TamaleanCore.DSL
+import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Properties
+
+/-!
+# MinimalPSK: running_implies_fresh via the verified checker primitives
+
+Re-proves `running_implies_fresh` with the registry case-split discharged by the
+*verified* refutation lemma `not_emitter_of_clash`/`not_producer_of_clash`
+(`clash` + `decide`) rather than ad-hoc `simp` — the soundness pattern the
+general proof checker will follow.
+-/
+
+namespace TamaleanMinimalExample.PropertiesChecked
+
+open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.Registry
+
+/-- The antecedent `Running("R","I",⟨⟨I,R⟩,n⟩)` as a pattern with `I=?0,R=?1,n=?2`. -/
+def runningQ : GActionPattern protocolSig :=
+  .ProtoAction .running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+/-- The freshness fact `Fr(n)` as a pattern with `n=?2`. -/
+def frQ : GFactPattern protocolSig := .Fr (mv 2)
+
+theorem running_implies_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  intro I R n i dt htr _hvalid hrun
+  -- view the antecedent as `runningQ.eval qv`
+  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
+  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
+      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
+    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
+  rw [← hAeq] at hrun
+  -- origination of the observed action
+  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
+  rw [Properties.registry_rules] at hrule
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
+  rcases hrule with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
+  all_goals
+    first
+      -- every rule but `i1Send` clashes the Running query: refuted
+      | exact (not_emitter_of_clash hi hL (by rw [h]; decide)).elim
+      -- `i1Send` is the emitter: chase `Fr(n)`, trace it to `fr`, which emits Fresh(n)
+      | (have hn : dt[i].valuation ⟨4⟩ = n := by
+           rw [GStep.mem_label] at hL
+           obtain ⟨ap, hap, hev⟩ := hL
+           rw [h] at hap
+           simp only [i1Send, i1SendRule, List.mem_cons,
+             List.not_mem_nil, or_false] at hap
+           subst hap
+           rw [hAeq] at hev
+           simp_all [GActionPattern.eval, GTermPattern.eval, mv, pairP, constP]
+         have hFr : GFact.Fr n ∈ s₁ := by
+           apply hprem
+           rw [GStep.mem_premise]
+           refine ⟨.Fr (mv 4), ?_, ?_⟩
+           · rw [h]; simp [i1Send, i1SendRule]
+           · simp [GFactPattern.eval, mv, hn]
+         obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
+         have hFrQ : frQ.eval qv = GFact.Fr n := by simp [frQ, GFactPattern.eval, mv, qv]
+         rw [← hFrQ] at hCj
+         rw [Properties.registry_rules] at hrulej
+         simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
+         rcases hrulej with h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'
+         all_goals
+           first
+             | exact (not_producer_of_clash hj hCj (by rw [h']; decide)).elim
+             | (have hn0 : dt[j].valuation ⟨0⟩ = n := by
+                  rw [GStep.mem_conclusion] at hCj
+                  obtain ⟨fp, hfp, hcev⟩ := hCj
+                  rw [h'] at hfp
+                  simp only [AttackerRules.fr, List.mem_cons,
+                    List.not_mem_nil, or_false] at hfp
+                  subst hfp
+                  rw [hFrQ] at hcev
+                  simp_all [GFactPattern.eval, GTermPattern.eval, AttackerRules.x_id]
+                refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
+                rw [GStep.mem_label]
+                refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
+                · rw [h']; simp [AttackerRules.fr]
+                · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
+
+end TamaleanMinimalExample.PropertiesChecked
