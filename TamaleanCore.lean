@@ -1,6 +1,7 @@
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
 import TamaleanCore.Bridge
+import TamaleanCore.CertCheck
 import TamaleanCore.CertChecker
 import TamaleanCore.Checker
 import TamaleanCore.CheckerTactic
@@ -12,6 +13,7 @@ import TamaleanCore.MatchSound
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
 import TamaleanCore.Registry
+import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
 import TamaleanCore.Semantics
 import TamaleanCore.Signature

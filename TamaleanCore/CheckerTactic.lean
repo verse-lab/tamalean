@@ -83,6 +83,15 @@ private def buildQv (tsig : Expr) (univ : Array FVarId) : MetaM Expr := do
 /-- Default search depth used by `tamarin_check` when no fuel is given. -/
 private def defaultFuel : Nat := 10
 
+/-- Evaluate a closed `Bool` expression with *compiled* code (fast, real stack)
+— used only for tactic control flow (deciding whether the search succeeded), so
+it is never part of any proof term and adds no axioms. -/
+private unsafe def evalCheckBoolImpl (e : Expr) : MetaM Bool :=
+  evalExpr Bool (mkConst ``Bool) e
+
+@[implemented_by evalCheckBoolImpl]
+private def evalCheckBool (_e : Expr) : MetaM Bool := return true
+
 /-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
 fragment by the verified decidable checker.  An optional natural number sets the
 search depth (fuel); it defaults to `defaultFuel`.  Larger fuel allows deeper
@@ -134,6 +143,12 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     -- discharge the checker by `decide`, then apply soundness
     let fuel := mkNatLit fuelN
     let chkExpr ← mkAppM ``checkActionQuery #[registry, c, fuel, q]
+    -- Run the search with compiled code first; report a readable failure rather
+    -- than a raw kernel type mismatch when no proof is found within the bound.
+    unless ← evalCheckBool chkExpr do
+      throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
+        Either the property does not hold on this protocol, or the search needs a \
+        larger bound — try `tamarin_check {2 * fuelN}`."
     let hchk ← mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
     let proof ← mkAppM ``checkActionQuery_sound
       #[registry, c, fuel, q, hchk, Expr.fvar htr, qv, Expr.fvar hrun]
