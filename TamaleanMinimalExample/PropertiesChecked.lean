@@ -1,4 +1,5 @@
 import TamaleanCore.Checker
+import TamaleanCore.CertChecker
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
@@ -83,5 +84,28 @@ theorem running_implies_fresh :
                 refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
                 · rw [h']; simp [AttackerRules.fr]
                 · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
+
+/-- **Running implies fresh**, via the *generic* decidable checker: the registry
+case-split, clash-refutation, matching, and chase are all discharged by
+`checkActionQuery … = true` (`by decide`, kernel-checked), and the generic
+`checkActionQuery_sound` turns that into the property.  Nothing here is specific
+to this protocol beyond naming the antecedent/consequent patterns and the fuel —
+the same three lines prove any property in the fragment. -/
+theorem running_implies_fresh_decide :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  intro I R n i dt htr _hvalid hrun
+  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
+  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
+      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
+    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
+  have hCeq : (GActionPattern.Fresh (mv 2)).eval qv = GAction.Fresh n := by
+    simp [GActionPattern.eval, mv, qv]
+  rw [← hAeq] at hrun
+  obtain ⟨k, hk⟩ :=
+    checkActionQuery_sound registry (.Fresh (mv 2)) 1 runningQ (by decide) htr qv (i := i) hrun
+  rw [hCeq] at hk
+  exact ⟨k, hk⟩
 
 end TamaleanMinimalExample.PropertiesChecked
