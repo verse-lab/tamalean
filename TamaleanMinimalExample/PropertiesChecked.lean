@@ -154,4 +154,21 @@ theorem running_implies_running_and_fresh :
         ==> Ex #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #j & Ex #k. Fresh(n) @ #k := by
   tamarin_check
 
+/-!
+## Disjunctive antecedent (`|` on the LHS)
+
+`tamarin_check` now also accepts a disjunction *of observations* on the left.
+It is discharged purely by case analysis (`Or.elim` — no axioms): each disjunct
+is observed in turn and its consequent searched independently.  Here the two
+branches even close *different* consequent disjuncts (`Running` from `Running`,
+`Finish` from `Finish`), composing LHS-`∨`-elimination with RHS-`∨`-introduction.
+
+The disjuncts may sit at **independent timepoints** (`#i` vs `#j`); the timepoint
+is never assumed shared. -/
+theorem running_or_finish_self :
+    tamarinProperty
+      All I R n #i #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i | Finish() @ #j
+        ==> Ex #k. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #k | Ex #l. Finish() @ #l := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked

@@ -50,6 +50,14 @@ syntax ident "(" tamTerm,* ")" : tamTerm
 declare_syntax_cat tamAction
 syntax ident "(" tamTerm,* ")" : tamAction
 
+/-- Antecedent grammar: observed actions `A @ #i` combined with `|`
+(disjunction).  Each leaf's timepoint must be bound by the `All` prefix; distinct
+disjuncts may use distinct timepoints (`A @ #i | B @ #j`). -/
+declare_syntax_cat tamHyp
+syntax:max tamAction " @ " "#" ident : tamHyp
+syntax:max "(" tamHyp ")" : tamHyp
+syntax:30 tamHyp:31 " | " tamHyp:30 : tamHyp
+
 /-- Consequent grammar: existentially-quantified actions combined with `&`
 (conjunction, binds tighter) and `|` (disjunction), with parentheses.  Mirrors
 Tamarin's lemma consequents. -/
@@ -61,8 +69,8 @@ syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
 syntax (name := tamarinPropertyTerm)
   "tamarinProperty "
-  "All " ident+ "#" ident ". "
-  tamAction " @ " "#" ident " ==> "
+  "All " ident+ ("#" ident)+ ". "
+  tamHyp " ==> "
   tamConseq : term
 
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
@@ -111,6 +119,19 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     | other => `(GAction.ProtoAction $(mkDotIdent (lowerFirst other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
+/-- Elaborate an antecedent into a shallow `Prop` over the trace `dt`: each
+`A @ #i` leaf is an `actionAtIdx`, `|` maps to `∨`. -/
+partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
+    (stx : Syntax) : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamHyp| $act:tamAction @ #$idx:ident) => do
+    let actStx ← elabTamAction vars act
+    `(GDetailedTrace.actionAtIdx $dt $actStx $idx)
+  | `(tamHyp| ($h)) => elabTamHyp vars dt h
+  | `(tamHyp| $a | $b) => do
+    `($(← elabTamHyp vars dt a) ∨ $(← elabTamHyp vars dt b))
+  | _ => Macro.throwErrorAt stx "unsupported antecedent syntax"
+
 /-- Elaborate a consequent into a shallow `Prop` over the trace `dt`: each
 `Ex #j. A @ j` leaf is an `Exists`, `&`/`|` map to `∧`/`∨`. -/
 partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
@@ -128,15 +149,16 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
 
 macro_rules (kind := tamarinPropertyTerm)
   | `(tamarinProperty
-        All $vars* #$idxA. $ante @ #$_idxA2 ==> $conseq:tamConseq) => do
+        All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
     let varList := vars.toList.map fun v => (v.getId, v)
-    let anteStx ← elabTamAction varList ante
     let dt := mkIdent `dt
+    let hypStx ← elabTamHyp varList dt hyp
     let conseqStx ← elabTamConseq varList dt conseq
-    let binders ← vars.toList.mapM fun v => `(bracketedBinder| ($v : _))
-    let bindersArr := binders.toArray
-    `(∀ $[$bindersArr]* ($idxA : Nat),
+    let msgBinders ← vars.toList.mapM fun v => `(bracketedBinder| ($v : _))
+    let timeBinders ← times.toList.mapM fun t => `(bracketedBinder| ($t : Nat))
+    let bindersArr := (msgBinders ++ timeBinders).toArray
+    `(∀ $[$bindersArr]*,
         GRuleRegistry.forallTraces $(mkIdent `registry) fun $dt:ident =>
-          GDetailedTrace.actionAtIdx $dt $anteStx $idxA → $conseqStx)
+          $hypStx → $conseqStx)
 
 end TamaleanCore

@@ -138,6 +138,45 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
     | none => return (goal, none)
   | _ => throwError "tamarin_check: unsupported consequent shape{indentExpr e}"
 
+/-- Prove the consequent goal `g` from an antecedent hypothesis `h`, which may
+be a disjunction of observations (`A @ i ∨ B @ i`).  A disjunction is eliminated
+by case analysis (`Or.elim`, no axioms) and each branch handled recursively; a
+single observation `actionAtIdx … Q i` is closed by the verified consequent
+checker via `checkGoal_sound`.  All the search context (`univ`/`sig`/`tsig`/
+`registry`/`qv`/`htr`/`fuel`) is shared across branches. -/
+private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr fuel : Expr)
+    (fuelN : Nat) (g : MVarId) (h : FVarId) : MetaM Unit :=
+  g.withContext do
+    let hty ← whnfR (← h.getType)
+    match hty.getAppFnArgs with
+    | (``Or, _) =>
+      let sgs ← g.cases h
+      for sg in sgs do
+        proveImpl univ sig tsig registry qv htr fuel fuelN sg.mvarId sg.fields[0]!.fvarId!
+    | _ =>
+      -- leaf: `actionAtIdx Sig dt Q i`
+      let ante := hty.getAppArgs[2]!
+      let q ← actionToPat univ sig tsig ante
+      let (goal, cert?) ← reflectConseq univ sig tsig registry fuel q (← g.getType)
+      let some cert := cert?
+        | throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
+            Either the property does not hold on this protocol, or the search needs a \
+            larger bound — try `tamarin_check {2 * fuelN}`."
+      let chkExpr ← mkAppM ``checkGoal #[registry, q, goal, cert]
+      unless ← evalBool chkExpr do
+        throwError "tamarin_check: no valid certificate within fuel {fuelN}.\n\
+          The property may not hold on this protocol, or it may be outside the \
+          projection matcher's/fragment's reach (try a larger bound: \
+          `tamarin_check {2 * fuelN}`)."
+      let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
+        mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
+      let proof ← mkAppM ``checkGoal_sound
+        #[registry, q, htr, qv, Expr.fvar h, goal, cert, hchk]
+      unless ← isDefEq (← g.getType) (← inferType proof) do
+        throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
+          does not match goal{indentExpr (← g.getType)}"
+      g.assign proof
+
 /-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
 fragment by the verified decidable checker.  An optional natural number sets the
 search depth (fuel); it defaults to `defaultFuel`.  Larger fuel allows deeper
@@ -157,8 +196,8 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
   let (hrunF, g2) ← g2a.intro1
   let fvars := fvars1 ++ fvars2 ++ #[hrunF]
   g2.withContext do
-    -- locate the antecedent hypothesis and the trace-validity hypothesis
-    let mut hrun? : Option FVarId := none
+    -- locate the trace-validity hypothesis and the quantified message variables;
+    -- the antecedent (`hrunF`, possibly an `∨`) is the root to prove from.
     let mut htr? : Option FVarId := none
     let mut univ : Array FVarId := #[]
     for f in fvars do
@@ -166,49 +205,19 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
       -- `def`s `actionAtIdx`/`DetailedTraces` are not reducible, so they survive).
       let ty ← whnfR (← f.getType)
       match ty.getAppFnArgs with
-      | (``GDetailedTrace.actionAtIdx, _) => hrun? := some f
       | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
       | _ => if ty.isAppOf ``GTerm then univ := univ.push f
-    let some hrun := hrun?
-      | throwError "tamarin_check: no `actionAtIdx` antecedent hypothesis in scope"
     let some htr := htr?
       | throwError "tamarin_check: no `DetailedTraces` hypothesis in scope"
-    -- antecedent: actionAtIdx Sig dt ante i
-    let hrunArgs := (← hrun.getType).getAppArgs
-    let sig := hrunArgs[0]!
-    let ante := hrunArgs[2]!
-    -- registry: DetailedTraces Sig registry dt
-    let registry := (← htr.getType).getAppArgs[1]!
-    -- reflect the antecedent and build the valuation
+    -- `DetailedTraces Sig registry dt`
+    let htrArgs := (← htr.getType).getAppArgs
+    let sig := htrArgs[0]!
+    let registry := htrArgs[1]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
-    let q ← actionToPat univ sig tsig ante
     let qv ← buildQv tsig univ
     let fuel := mkNatLit fuelN
-    -- Phase A: walk the (possibly `∨`/`∧`) consequent, searching each
-    -- reachability leaf for a (storable, name-based) certificate.
-    let (goal, cert?) ← reflectConseq univ sig tsig registry fuel q (← g2.getType)
-    let some cert := cert?
-      | throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
-          Either the property does not hold on this protocol, or the search needs a \
-          larger bound — try `tamarin_check {2 * fuelN}`."
-    -- Phase B: re-check the certificate against the consequent tree in the
-    -- kernel, then apply the verified soundness theorem.  The `decide` is linear
-    -- in the certificate (no re-search), so raising `maxRecDepth` is safe.
-    let chkExpr ← mkAppM ``checkGoal #[registry, q, goal, cert]
-    -- Compiled pre-check that the certificate actually validates — report a
-    -- coverage failure cleanly rather than as a kernel error.
-    unless ← evalBool chkExpr do
-      throwError "tamarin_check: no valid certificate within fuel {fuelN}.\n\
-        The property may not hold on this protocol, or it may be outside the \
-        projection matcher's/fragment's reach (try a larger bound: \
-        `tamarin_check {2 * fuelN}`)."
-    let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
-      mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
-    let proof ← mkAppM ``checkGoal_sound
-      #[registry, q, Expr.fvar htr, qv, Expr.fvar hrun, goal, cert, hchk]
-    unless ← isDefEq (← g2.getType) (← inferType proof) do
-      throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
-        does not match goal{indentExpr (← g2.getType)}"
-    g2.assign proof
+    -- Eliminate any antecedent disjunction (`Or.elim`) and, per observation,
+    -- search/verify the consequent tree.
+    proveImpl univ sig tsig registry qv (Expr.fvar htr) fuel fuelN g2 hrunF
 
 end TamaleanCore
