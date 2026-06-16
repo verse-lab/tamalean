@@ -1,5 +1,6 @@
 import TamaleanCore.CertName
 import TamaleanCore.CertCheckSound
+import TamaleanCore.Consequent
 import TamaleanCore.DSL
 
 /-!
@@ -101,6 +102,42 @@ private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkCons
 @[implemented_by evalBoolImpl]
 private def evalBool (_e : Expr) : MetaM Bool := return true
 
+/-- Recursively reflect a shallow consequent (`∨`/`∧`/`∃ #j, _ @ j`) into a deep
+`Goal` expression together with an optional `GoalCert`: each reachability leaf
+runs the compiled Phase-A search; `∧` needs both branches; `∨` takes whichever
+branch the search closes (left preferred).  Returns the `Goal` unconditionally
+(its `eval` must match the shallow goal) and the cert when found. -/
+private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel q : Expr)
+    (e : Expr) : MetaM (Expr × Option Expr) := do
+  match e.getAppFnArgs with
+  | (``Or, #[a, b]) =>
+    let (ga, ca?) ← reflectConseq univ sig tsig registry fuel q a
+    let (gb, cb?) ← reflectConseq univ sig tsig registry fuel q b
+    let goal ← mkAppM ``Goal.or #[ga, gb]
+    match ca? with
+    | some ca => return (goal, some (← mkAppM ``GoalCert.orL #[ca]))
+    | none => match cb? with
+      | some cb => return (goal, some (← mkAppM ``GoalCert.orR #[cb]))
+      | none => return (goal, none)
+  | (``And, #[a, b]) =>
+    let (ga, ca?) ← reflectConseq univ sig tsig registry fuel q a
+    let (gb, cb?) ← reflectConseq univ sig tsig registry fuel q b
+    let goal ← mkAppM ``Goal.and #[ga, gb]
+    match ca?, cb? with
+    | some ca, some cb => return (goal, some (← mkAppM ``GoalCert.andC #[ca, cb]))
+    | _, _ => return (goal, none)
+  | (``Exists, #[_, lam]) =>
+    let cons ← lambdaTelescope lam fun _ body => pure body.getAppArgs[2]!
+    let c ← actionToPat univ sig tsig cons
+    let goal ← mkAppM ``Goal.reach #[c]
+    let searchExpr ← mkAppM ``GRuleRegistry.backwardNameCert #[registry, c, fuel, q]
+    match ← evalNameCert searchExpr with
+    | some nc =>
+      let certExpr ← mkAppM ``expandActionCert #[registry, Lean.toExpr nc]
+      return (goal, some (← mkAppM ``GoalCert.reach #[certExpr]))
+    | none => return (goal, none)
+  | _ => throwError "tamarin_check: unsupported consequent shape{indentExpr e}"
+
 /-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
 fragment by the verified decidable checker.  An optional natural number sets the
 search depth (fuel); it defaults to `defaultFuel`.  Larger fuel allows deeper
@@ -142,31 +179,24 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     let ante := hrunArgs[2]!
     -- registry: DetailedTraces Sig registry dt
     let registry := (← htr.getType).getAppArgs[1]!
-    -- consequent from the goal `∃ j, actionAtIdx Sig dt cons j`
-    let g2ty ← g2.getType
-    let lam := g2ty.getAppArgs[1]!
-    let cons ← lambdaTelescope lam fun _ body => pure body.getAppArgs[2]!
-    -- reflect both actions and build the valuation
+    -- reflect the antecedent and build the valuation
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
     let q ← actionToPat univ sig tsig ante
-    let c ← actionToPat univ sig tsig cons
     let qv ← buildQv tsig univ
-    -- Phase A: run the compiled search for a (storable, name-based) certificate.
     let fuel := mkNatLit fuelN
-    let searchExpr ← mkAppM ``GRuleRegistry.backwardNameCert #[registry, c, fuel, q]
-    let some nc ← evalNameCert searchExpr
+    -- Phase A: walk the (possibly `∨`/`∧`) consequent, searching each
+    -- reachability leaf for a (storable, name-based) certificate.
+    let (goal, cert?) ← reflectConseq univ sig tsig registry fuel q (← g2.getType)
+    let some cert := cert?
       | throwError "tamarin_check: backward search found no proof within fuel {fuelN}.\n\
           Either the property does not hold on this protocol, or the search needs a \
           larger bound — try `tamarin_check {2 * fuelN}`."
-    -- Phase B: embed the certificate and re-check it in the kernel, then apply
-    -- the verified soundness theorem.  `expandActionCert` resolves rule names to
-    -- the verified checker's certificate; the `decide` is linear in the
-    -- certificate (no re-search), so raising `maxRecDepth` for it is safe.
-    let certExpr ← mkAppM ``expandActionCert #[registry, Lean.toExpr nc]
-    let chkExpr ← mkAppM ``checkActionCert #[registry, c, q, certExpr]
-    -- Compiled pre-check that the certificate actually validates — the search may
-    -- return a certificate that fails coverage (e.g. the projection matcher can't
-    -- reach a needed source); report that cleanly rather than a kernel error.
+    -- Phase B: re-check the certificate against the consequent tree in the
+    -- kernel, then apply the verified soundness theorem.  The `decide` is linear
+    -- in the certificate (no re-search), so raising `maxRecDepth` is safe.
+    let chkExpr ← mkAppM ``checkGoal #[registry, q, goal, cert]
+    -- Compiled pre-check that the certificate actually validates — report a
+    -- coverage failure cleanly rather than as a kernel error.
     unless ← evalBool chkExpr do
       throwError "tamarin_check: no valid certificate within fuel {fuelN}.\n\
         The property may not hold on this protocol, or it may be outside the \
@@ -174,8 +204,8 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
         `tamarin_check {2 * fuelN}`)."
     let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
       mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
-    let proof ← mkAppM ``checkActionCert_sound
-      #[registry, c, q, certExpr, hchk, Expr.fvar htr, qv, Expr.fvar hrun]
+    let proof ← mkAppM ``checkGoal_sound
+      #[registry, q, Expr.fvar htr, qv, Expr.fvar hrun, goal, cert, hchk]
     unless ← isDefEq (← g2.getType) (← inferType proof) do
       throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
         does not match goal{indentExpr (← g2.getType)}"

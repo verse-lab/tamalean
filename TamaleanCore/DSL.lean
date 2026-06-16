@@ -50,11 +50,20 @@ syntax ident "(" tamTerm,* ")" : tamTerm
 declare_syntax_cat tamAction
 syntax ident "(" tamTerm,* ")" : tamAction
 
+/-- Consequent grammar: existentially-quantified actions combined with `&`
+(conjunction, binds tighter) and `|` (disjunction), with parentheses.  Mirrors
+Tamarin's lemma consequents. -/
+declare_syntax_cat tamConseq
+syntax:max "Ex " "#" ident ". " tamAction " @ " "#" ident : tamConseq
+syntax:max "(" tamConseq ")" : tamConseq
+syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
+syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
+
 syntax (name := tamarinPropertyTerm)
   "tamarinProperty "
   "All " ident+ "#" ident ". "
   tamAction " @ " "#" ident " ==> "
-  "Ex " "#" ident ". " tamAction " @ " "#" ident : term
+  tamConseq : term
 
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
 def mkDotIdent (n : Name) : TSyntax `term :=
@@ -102,17 +111,32 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     | other => `(GAction.ProtoAction $(mkDotIdent (lowerFirst other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
+/-- Elaborate a consequent into a shallow `Prop` over the trace `dt`: each
+`Ex #j. A @ j` leaf is an `Exists`, `&`/`|` map to `∧`/`∨`. -/
+partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
+    (stx : Syntax) : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamConseq| Ex #$idx. $act @ #$_idx2) => do
+    let actStx ← elabTamAction vars act
+    `(Exists fun ($idx : Nat) => GDetailedTrace.actionAtIdx $dt $actStx $idx)
+  | `(tamConseq| ($c)) => elabTamConseq vars dt c
+  | `(tamConseq| $a & $b) => do
+    `($(← elabTamConseq vars dt a) ∧ $(← elabTamConseq vars dt b))
+  | `(tamConseq| $a | $b) => do
+    `($(← elabTamConseq vars dt a) ∨ $(← elabTamConseq vars dt b))
+  | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
+
 macro_rules (kind := tamarinPropertyTerm)
   | `(tamarinProperty
-        All $vars* #$idxA. $ante @ #$_idxA2 ==> Ex #$idxC. $cons @ #$_idxC2) => do
+        All $vars* #$idxA. $ante @ #$_idxA2 ==> $conseq:tamConseq) => do
     let varList := vars.toList.map fun v => (v.getId, v)
     let anteStx ← elabTamAction varList ante
-    let consStx ← elabTamAction varList cons
+    let dt := mkIdent `dt
+    let conseqStx ← elabTamConseq varList dt conseq
     let binders ← vars.toList.mapM fun v => `(bracketedBinder| ($v : _))
     let bindersArr := binders.toArray
     `(∀ $[$bindersArr]* ($idxA : Nat),
-        GRuleRegistry.forallTraces $(mkIdent `registry) fun dt =>
-          dt.actionAtIdx $anteStx $idxA →
-            Exists fun ($idxC : Nat) => dt.actionAtIdx $consStx $idxC)
+        GRuleRegistry.forallTraces $(mkIdent `registry) fun $dt:ident =>
+          GDetailedTrace.actionAtIdx $dt $anteStx $idxA → $conseqStx)
 
 end TamaleanCore

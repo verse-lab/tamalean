@@ -122,4 +122,36 @@ theorem running_implies_fresh_auto :
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   tamarin_check
 
+/-!
+## Disjunctive / conjunctive consequents (`tamarin_check`)
+
+The same tactic now proves consequents built with `|` and `&`.  The reachable
+disjunct (`Fresh(n)`) carries the disjunction regardless of position — the
+search picks `orL`/`orR` automatically — and a conjunction is closed when *every*
+leaf is reachable (here the antecedent's own `Running`, trivially, and
+`Fresh(n)`).  Soundness flows through the verified `checkGoal_sound`. -/
+
+/-- Disjunction, reachable leaf on the **left** (`orL`). -/
+theorem running_implies_fresh_or_finishL :
+    tamarinProperty
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> Ex #j. Fresh(n) @ #j | Ex #k. Finish() @ #k := by
+  tamarin_check
+
+/-- Disjunction, reachable leaf on the **right** (`orR`): `Finish` is not
+reachable from `Running`, so the search closes the `Fresh(n)` disjunct. -/
+theorem running_implies_finish_or_freshR :
+    tamarinProperty
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> Ex #k. Finish() @ #k | Ex #j. Fresh(n) @ #j := by
+  tamarin_check
+
+/-- Conjunction (`andC`): both leaves reachable — the antecedent's own
+`Running` and the chased `Fresh(n)`. -/
+theorem running_implies_running_and_fresh :
+    tamarinProperty
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> Ex #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #j & Ex #k. Fresh(n) @ #k := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked

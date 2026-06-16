@@ -41,9 +41,16 @@ SKIPPED (do not hold as stated, or outside the current fragment)
   i.e. a secrecy / non-derivability argument, plus a disjunction and
   `Reveal`/`Honest`.  Beyond the current reachability prover.
 
-* **`noninjective_agreement_A` / `noninjective_agreement_B`** — need a
-  **disjunctive** consequent (honest correspondence ∨ `Reveal`).  The current
-  certificate checker proves a single conjunctive consequent only.
+* **`noninjective_agreement_A` / `noninjective_agreement_B`** — the consequent is
+  a **disjunction** (honest correspondence ∨ `Reveal`).  The `∧`/`∨` consequent
+  layer now exists and is verified (`checkGoal`/`checkGoal_sound`, with
+  `tamarin_check` reflecting `&`/`|`), so the *shape* is in fragment.  What is
+  still missing is the right disjunct's content: `∃ X #r. Reveal(X) @ r &
+  Honest(X) @ i` needs (a) an action-at-the-antecedent-timepoint leaf
+  (`Honest(X) @ i`), and (b) attacker-knowledge backward search so a producer
+  that can only be forged discharges via `Reveal`.  Neither disjunct of these
+  lemmas is individually backward-reachable, so the present `orL`/`orR` (prove
+  one disjunct) does not yet close them — that is the agreement tier.
 
 * **`injective_agreement_A`** — the above plus step **uniqueness**
   (`∀ #ii. Commit@ii ⟹ #i = #ii`), i.e. a universal-over-time / injectivity

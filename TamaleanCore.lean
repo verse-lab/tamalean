@@ -7,6 +7,7 @@ import TamaleanCore.CertCheckSound
 import TamaleanCore.CertName
 import TamaleanCore.Checker
 import TamaleanCore.CheckerTactic
+import TamaleanCore.Consequent
 import TamaleanCore.Clash
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
