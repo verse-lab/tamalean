@@ -123,8 +123,8 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
       cases hm : matchFactPat fp' F [] with
       | none => rw [hm] at hsvalid; simp at hsvalid
       | some σ =>
-        rw [hm, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hsvalid
-        obtain ⟨⟨⟨⟨_, hpremmem⟩, hpremmetas⟩, hsubcov⟩, hsublist⟩ := hsvalid
+        rw [hm, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hsvalid
+        obtain ⟨⟨⟨_, hpremmem⟩, hsubcov⟩, hsublist⟩ := hsvalid
         have hdsub : 1 + factCertDepth sub ≤ fuel :=
           le_trans (FactSource.depth_le_depthMax (cert := cert) hsmem) hd
         obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
@@ -133,19 +133,32 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
         rw [List.getElem_take] at htj
         have hmin : min j i = j := by omega
         rw [List.take_take, hmin] at hprej
-        have hagree := val_agree_of_matchFact hm hcev
-        have hcovm : ∀ id ∈ premise.metas, dt[j].valuation id = (σ.toSubst id).eval qv := by
-          intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp hpremmetas id hid))
-        have hpeval : premise.eval dt[j].valuation = (premise.subst σ.toSubst).eval qv :=
-          factTarget_eval hcovm
+        -- The extended valuation `qv'`: `qv` below the fresh offset, the
+        -- producing step's values at the renamed fresh metas above it.
+        -- The fact query is unchanged below the offset, so the producing
+        -- conclusion still matches it under `qv'`.
+        have hFqv : fp'.eval dt[j].valuation
+            = F.eval (freshVal (freshOffset F C) qv dt[j].valuation) := by
+          rw [hcev]; exact (GFactPattern.eval_freshVal (off := freshOffset F C)
+            (Nat.le_max_left _ _)).symm
+        have hagree := val_agree_of_matchFact hm hFqv
+        -- Bridge: the chased premise under `qv'` is the actual trace premise.
+        have hbridge : (chaseFactQuery C F σ premise).eval
+            (freshVal (freshOffset F C) qv dt[j].valuation) = premise.eval dt[j].valuation :=
+          toSubstOffset_eval σ (freshOffset F C) qv dt[j].valuation premise
+            (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
         have hmemprem : premise.eval dt[j].valuation ∈ dt[j].premise := by
           rw [GStep.mem_premise]; exact ⟨premise, of_decide_eq_true hpremmem, rfl⟩
-        have hmemt1 : (premise.subst σ.toSubst).eval qv ∈ t₁ := by
-          rw [← hpeval]; exact htj.premise_avail _ hmemprem
-        have hsubchk : checkFactCert registry C (premise.subst σ.toSubst) sub = true := by
+        have hmemt1 : (chaseFactQuery C F σ premise).eval
+            (freshVal (freshOffset F C) qv dt[j].valuation) ∈ t₁ := by
+          rw [hbridge]; exact htj.premise_avail _ hmemprem
+        have hsubchk : checkFactCert registry C (chaseFactQuery C F σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        exact checkFactCert_sound registry C n sub (premise.subst σ.toSubst)
-          (by omega) hsubchk htr qv hprej hmemt1
+        obtain ⟨k, hk⟩ := checkFactCert_sound registry C n sub (chaseFactQuery C F σ premise)
+          (by omega) hsubchk htr (freshVal (freshOffset F C) qv dt[j].valuation) hprej hmemt1
+        -- `C`'s metas lie below the offset, so the consequent value is the same.
+        exact ⟨k, by rwa [GActionPattern.eval_freshVal (off := freshOffset F C)
+          (Nat.le_max_right _ _)] at hk⟩
   termination_by fuel
 
 -- ============================================================================
@@ -205,20 +218,31 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
       cases hm : matchActionPat ap' Q [] with
       | none => rw [hm] at hsvalid; simp at hsvalid
       | some σ =>
-        rw [hm, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hsvalid
-        obtain ⟨⟨⟨⟨_, hpremmem⟩, hpremmetas⟩, hsubcov⟩, hsublist⟩ := hsvalid
-        have hagree := val_agree_of_matchAction hm haev
-        have hcovm : ∀ id ∈ premise.metas, dt[i].valuation id = (σ.toSubst id).eval qv := by
-          intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp hpremmetas id hid))
-        have hpeval : premise.eval dt[i].valuation = (premise.subst σ.toSubst).eval qv :=
-          factTarget_eval hcovm
+        rw [hm, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hsvalid
+        obtain ⟨⟨⟨_, hpremmem⟩, hsubcov⟩, hsublist⟩ := hsvalid
+        -- The extended valuation, with offset above the antecedent query `Q`
+        -- and the consequent `C` (the offset used by `chaseFactQueryA`).
+        have hQqv : ap'.eval dt[i].valuation
+            = Q.eval (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) := by
+          rw [haev]; exact (GActionPattern.eval_freshVal
+            (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_left _ _)).symm
+        have hagree := val_agree_of_matchAction hm hQqv
+        have hbridge : (chaseFactQueryA C Q σ premise).eval
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation)
+            = premise.eval dt[i].valuation :=
+          toSubstOffset_eval σ (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation premise
+            (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
         have hmemprem : premise.eval dt[i].valuation ∈ dt[i].premise := by
           rw [GStep.mem_premise]; exact ⟨premise, of_decide_eq_true hpremmem, rfl⟩
-        have hmems1 : (premise.subst σ.toSubst).eval qv ∈ s₁ := by
-          rw [← hpeval]; exact hprem _ hmemprem
-        have hsubchk : checkFactCert registry C (premise.subst σ.toSubst) sub = true := by
+        have hmems1 : (chaseFactQueryA C Q σ premise).eval
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) ∈ s₁ := by
+          rw [hbridge]; exact hprem _ hmemprem
+        have hsubchk : checkFactCert registry C (chaseFactQueryA C Q σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        exact checkFactCert_sound registry C (factCertDepth sub) sub (premise.subst σ.toSubst)
-          (le_refl _) hsubchk htr qv hpre hmems1
+        obtain ⟨k, hk⟩ := checkFactCert_sound registry C (factCertDepth sub) sub
+          (chaseFactQueryA C Q σ premise) (le_refl _) hsubchk htr
+          (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) hpre hmems1
+        exact ⟨k, by rwa [GActionPattern.eval_freshVal
+          (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_right _ _)] at hk⟩
 
 end TamaleanCore

@@ -2,6 +2,7 @@ import TamaleanCore.ReplayCert
 import TamaleanCore.Bridge
 import TamaleanCore.Clash
 import TamaleanCore.Origination
+import TamaleanCore.Unify
 
 /-!
 # Structural certificate checker (Phase B verifier)
@@ -92,9 +93,8 @@ def checkFactSource (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
       | none => false
       | some σ =>
         decide (src ∈ lr.rule.conclusions) && decide (premise ∈ lr.rule.premises)
-          && premise.metas.all (· ∈ src.metas)
-          && factCoverage registry (premise.subst σ.toSubst) sub
-          && checkFactSourceList registry C (premise.subst σ.toSubst) sub
+          && factCoverage registry (chaseFactQuery C F σ premise) sub
+          && checkFactSourceList registry C (chaseFactQuery C F σ premise) sub
 
 /-- Every source in a fact certificate is valid. -/
 def checkFactSourceList (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
@@ -127,9 +127,8 @@ def checkActionSource (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
       | none => false
       | some σ =>
         decide (src ∈ lr.rule.actions) && decide (premise ∈ lr.rule.premises)
-          && premise.metas.all (· ∈ src.metas)
-          && factCoverage registry (premise.subst σ.toSubst) sub
-          && checkFactSourceList registry C (premise.subst σ.toSubst) sub
+          && factCoverage registry (chaseFactQueryA C Q σ premise) sub
+          && checkFactSourceList registry C (chaseFactQueryA C Q σ premise) sub
 
 /-- The top-level certificate for `A(vars) @ i ⟹ ∃ #j, C(vars) @ j`. -/
 def checkActionCert (registry : GRuleRegistry Sig) (C : GActionPattern Sig)

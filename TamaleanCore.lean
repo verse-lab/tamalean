@@ -11,6 +11,7 @@ import TamaleanCore.Clash
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
 import TamaleanCore.Match
+import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
@@ -22,3 +23,4 @@ import TamaleanCore.Signature
 import TamaleanCore.Tactic
 import TamaleanCore.Term
 import TamaleanCore.TraceFormula
+import TamaleanCore.Unify

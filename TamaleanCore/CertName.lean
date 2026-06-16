@@ -132,6 +132,6 @@ def toNameActionCert (registry : GRuleRegistry Sig) (cert : ActionCert Sig) :
 def GRuleRegistry.backwardNameCert (registry : GRuleRegistry Sig)
     (C : GActionPattern Sig) (fuel : Nat) (Q : GActionPattern Sig) :
     Option NameActionCert :=
-  (registry.backwardCert C fuel Q).map (toNameActionCert registry)
+  (registry.backwardCertU C fuel Q).map (toNameActionCert registry)
 
 end TamaleanCore
