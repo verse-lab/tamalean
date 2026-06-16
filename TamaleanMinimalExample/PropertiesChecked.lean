@@ -183,4 +183,19 @@ theorem running_or_finish_self :
         ==> (Ex #k. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #k) | (Ex #l. Finish() @ #l) := by
   tamarin_check
 
+/-!
+## Freshness collision (`#i = #j` from a shared fresh term)
+
+A different reduction mode: not reachability, but the `NonInjectiveFactInstance`
+closing rule.  `Register(_,_,n)` is emitted only by `registerPsk`, which consumes
+`Fr n`; so two registrations of the *same* fresh `n` must be the same step — a
+given fresh value is registered at most once.  `tamarin_check` discharges it via
+the linear-consumption kernel + `FreshUnique` (`freshCollision_sound`), with no
+backward search. -/
+theorem register_fresh_unique :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked

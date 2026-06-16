@@ -39,6 +39,25 @@ def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) : Prop :=
     GFactPattern.Fr p ∈ lr.rule.conclusions →
       lr.rule.conclusions = [GFactPattern.Fr p] ∧ GActionPattern.Fresh p ∈ lr.rule.actions
 
+/-- Decidable form of `frFromFresh`, checkable by `decide` on a concrete
+registry (vacuous on protocol rules, holds for the attacker rules). -/
+def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr =>
+    lr.rule.conclusions.all fun fp =>
+      match fp with
+      | .Fr p =>
+        decide (lr.rule.conclusions = [GFactPattern.Fr p]) &&
+          decide (GActionPattern.Fresh p ∈ lr.rule.actions)
+      | _ => true
+
+theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
+    (h : registry.frFromFreshB = true) : registry.frFromFresh := by
+  intro lr hlr p hp
+  have h1 := (List.all_eq_true.mp h) lr hlr
+  have h2 := (List.all_eq_true.mp h1) (GFactPattern.Fr p) hp
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
+  exact h2
+
 /-- A step that produces `Fr t` does so exactly once and emits `Fresh t`. -/
 theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
     (hwf : registry.frFromFresh) {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)

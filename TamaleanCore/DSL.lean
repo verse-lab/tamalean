@@ -56,6 +56,7 @@ disjuncts may use distinct timepoints (`A @ #i | B @ #j`). -/
 declare_syntax_cat tamHyp
 syntax:max tamAction " @ " "#" ident : tamHyp
 syntax:max "(" tamHyp ")" : tamHyp
+syntax:35 tamHyp:36 " & " tamHyp:35 : tamHyp
 syntax:30 tamHyp:31 " | " tamHyp:30 : tamHyp
 
 /-- Consequent grammar.  Atoms are an action-at-a-timepoint `A @ #k` and
@@ -68,6 +69,7 @@ declare_syntax_cat tamConseq
 syntax:max tamAction " @ " "#" ident : tamConseq
 syntax:max "#" ident " < " "#" ident : tamConseq
 syntax:max "#" ident " <= " "#" ident : tamConseq
+syntax:max "#" ident " = " "#" ident : tamConseq
 syntax:max "(" tamConseq ")" : tamConseq
 syntax:10 "Ex " "#" ident ". " tamConseq:10 : tamConseq
 syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
@@ -134,6 +136,8 @@ partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ide
     let actStx ← elabTamAction vars act
     `(GDetailedTrace.actionAtIdx $dt $actStx $idx)
   | `(tamHyp| ($h)) => elabTamHyp vars dt h
+  | `(tamHyp| $a & $b) => do
+    `($(← elabTamHyp vars dt a) ∧ $(← elabTamHyp vars dt b))
   | `(tamHyp| $a | $b) => do
     `($(← elabTamHyp vars dt a) ∨ $(← elabTamHyp vars dt b))
   | _ => Macro.throwErrorAt stx "unsupported antecedent syntax"
@@ -150,6 +154,7 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
     `(GDetailedTrace.actionAtIdx $dt $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
   | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
+  | `(tamConseq| #$a:ident = #$b:ident) => `($a = $b)
   | `(tamConseq| ($c)) => elabTamConseq vars dt c
   | `(tamConseq| $a & $b) => do
     `($(← elabTamConseq vars dt a) ∧ $(← elabTamConseq vars dt b))

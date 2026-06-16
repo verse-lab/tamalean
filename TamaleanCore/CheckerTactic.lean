@@ -1,6 +1,7 @@
 import TamaleanCore.CertName
 import TamaleanCore.CertCheckSound
 import TamaleanCore.Consequent
+import TamaleanCore.FreshCollision
 import TamaleanCore.DSL
 
 /-!
@@ -155,15 +156,51 @@ by case analysis (`Or.elim`, no axioms) and each branch handled recursively; a
 single observation `actionAtIdx … Q i` is closed by the verified consequent
 checker via `checkGoal_sound`.  All the search context (`univ`/`sig`/`tsig`/
 `registry`/`qv`/`htr`/`fuel`) is shared across branches. -/
-private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr fuel : Expr)
-    (fuelN : Nat) (g : MVarId) (h : FVarId) : MetaM Unit :=
+private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : Expr)
+    (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (h : FVarId) : MetaM Unit :=
   g.withContext do
     let hty ← whnfR (← h.getType)
+    -- Freshness-collision mode: an equality consequent `#i = #j` from a
+    -- conjunctive antecedent `A(n) @ i & B(n) @ j`.
+    if let (``Eq, _) := (← whnfR (← g.getType)).getAppFnArgs then
+      let (``And, #[pA, pB]) := hty.getAppFnArgs
+        | throwError "tamarin_check: an equality consequent needs a conjunctive antecedent"
+      let some hfu := hfu?
+        | throwError "tamarin_check: no `FreshUnique` hypothesis for the freshness argument"
+      let qA ← actionToPat univ sig tsig pA.getAppArgs[2]!
+      let qB ← actionToPat univ sig tsig pB.getAppArgs[2]!
+      -- find a shared fresh term `n` that forces both observations to consume `Fr n`
+      let mut np? : Option Expr := none
+      for idx in [0:univ.size] do
+        let np ← mkAppOptM ``GTermPattern.metaVar
+          #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit idx])]
+        if (← evalBool (← mkAppM ``freshConsumeCheck #[registry, qA, np]))
+            && (← evalBool (← mkAppM ``freshConsumeCheck #[registry, qB, np])) then
+          np? := some np; break
+      let some np := np?
+        | throwError "tamarin_check: no shared fresh term forces both antecedents to \
+            consume the same `Fr` (freshness collision not established)"
+      withOptions (·.setNat `maxRecDepth 8000) do
+        let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
+          #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
+            (mkConst ``Bool.true))]
+        let hca ← mkDecideProof (← mkEq (← mkAppM ``freshConsumeCheck #[registry, qA, np])
+          (mkConst ``Bool.true))
+        let hcb ← mkDecideProof (← mkEq (← mkAppM ``freshConsumeCheck #[registry, qB, np])
+          (mkConst ``Bool.true))
+        let proof ← mkAppM ``freshCollision_sound
+          #[registry, hwf, hca, hcb, htr, hfu, qv,
+            ← mkAppM ``And.left #[Expr.fvar h], ← mkAppM ``And.right #[Expr.fvar h]]
+        unless ← isDefEq (← g.getType) (← inferType proof) do
+          throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
+            does not match goal{indentExpr (← g.getType)}"
+        g.assign proof
+      return
     match hty.getAppFnArgs with
     | (``Or, _) =>
       let sgs ← g.cases h
       for sg in sgs do
-        proveImpl univ sig tsig registry qv htr fuel fuelN sg.mvarId sg.fields[0]!.fvarId!
+        proveImpl univ sig tsig registry qv htr hfu? fuel fuelN sg.mvarId sg.fields[0]!.fvarId!
     | _ =>
       -- leaf: `actionAtIdx Sig dt Q i`
       let ante := hty.getAppArgs[2]!
@@ -210,6 +247,7 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     -- locate the trace-validity hypothesis and the quantified message variables;
     -- the antecedent (`hrunF`, possibly an `∨`) is the root to prove from.
     let mut htr? : Option FVarId := none
+    let mut hfu? : Option FVarId := none
     let mut univ : Array FVarId := #[]
     for f in fvars do
       -- reduce reducibly so the `Sig.GTerm` abbrev unfolds to `GTerm …` (the
@@ -217,6 +255,7 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
       let ty ← whnfR (← f.getType)
       match ty.getAppFnArgs with
       | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
+      | (``GDetailedTrace.FreshUnique, _) => hfu? := some f
       | _ => if ty.isAppOf ``GTerm then univ := univ.push f
     let some htr := htr?
       | throwError "tamarin_check: no `DetailedTraces` hypothesis in scope"
@@ -229,6 +268,6 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     let fuel := mkNatLit fuelN
     -- Eliminate any antecedent disjunction (`Or.elim`) and, per observation,
     -- search/verify the consequent tree.
-    proveImpl univ sig tsig registry qv (Expr.fvar htr) fuel fuelN g2 hrunF
+    proveImpl univ sig tsig registry qv (Expr.fvar htr) (hfu?.map Expr.fvar) fuel fuelN g2 hrunF
 
 end TamaleanCore
