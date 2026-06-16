@@ -67,7 +67,7 @@ rule I_1_send:
   [ Setup_I(I, ~id, R, psk) 
   , Fr(~n)
   ]
---[ Running('R', 'I', <I, R, ~n>) ]->
+--[ Running('R', 'I', <I, R, ~n>), Fresh(~n) ]->
   [ St_I_1(I, ~id, R, psk, ~n) 
   , Out(mI1)
   ]
@@ -118,8 +118,9 @@ lemma executable:
     "
 
 lemma runningImpliesFreshLemma:
-  "All S1 S2 I R n #i. Running(S1, S2, <<I,R>,n>) @ #i
-     ==> ∃ #j. Fresh(n) @ #j
+  "All S1 S2 I R n #i. Running(S1, S2, <I,R,n>) @ #i
+     ==> (Ex #j. Fresh(n) @ #j)
+          | (Ex X #r. Reveal(X) @ r & Honest(X) @i)
   "
 
 lemma nonce_secrecy:

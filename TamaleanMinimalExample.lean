@@ -6,3 +6,4 @@ import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.PropertiesChecked
 import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.SpthyLemmas

@@ -94,6 +94,13 @@ private unsafe def evalNameCertImpl (e : Expr) : MetaM (Option NameActionCert) :
 @[implemented_by evalNameCertImpl]
 private def evalNameCert (_e : Expr) : MetaM (Option NameActionCert) := return none
 
+/-- Evaluate a closed `Bool` (the checker on the expanded certificate) with
+compiled code — control flow only, not part of any proof, so no axioms. -/
+private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
+
+@[implemented_by evalBoolImpl]
+private def evalBool (_e : Expr) : MetaM Bool := return true
+
 /-- `tamarin_check` proves a `tamarinProperty` goal of the single-action
 fragment by the verified decidable checker.  An optional natural number sets the
 search depth (fuel); it defaults to `defaultFuel`.  Larger fuel allows deeper
@@ -118,7 +125,9 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     let mut htr? : Option FVarId := none
     let mut univ : Array FVarId := #[]
     for f in fvars do
-      let ty ← f.getType
+      -- reduce reducibly so the `Sig.GTerm` abbrev unfolds to `GTerm …` (the
+      -- `def`s `actionAtIdx`/`DetailedTraces` are not reducible, so they survive).
+      let ty ← whnfR (← f.getType)
       match ty.getAppFnArgs with
       | (``GDetailedTrace.actionAtIdx, _) => hrun? := some f
       | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
@@ -155,6 +164,14 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     -- certificate (no re-search), so raising `maxRecDepth` for it is safe.
     let certExpr ← mkAppM ``expandActionCert #[registry, Lean.toExpr nc]
     let chkExpr ← mkAppM ``checkActionCert #[registry, c, q, certExpr]
+    -- Compiled pre-check that the certificate actually validates — the search may
+    -- return a certificate that fails coverage (e.g. the projection matcher can't
+    -- reach a needed source); report that cleanly rather than a kernel error.
+    unless ← evalBool chkExpr do
+      throwError "tamarin_check: no valid certificate within fuel {fuelN}.\n\
+        The property may not hold on this protocol, or it may be outside the \
+        projection matcher's/fragment's reach (try a larger bound: \
+        `tamarin_check {2 * fuelN}`)."
     let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
       mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
     let proof ← mkAppM ``checkActionCert_sound

@@ -223,10 +223,10 @@ theorem happyPath_traces : registry.DetailedTraces happyPath :=
 theorem happyPath_freshUnique : GDetailedTrace.FreshUnique happyPath :=
   GDetailedTrace.freshUnique_of_occ (by decide)
 
-/-- The protocol completes: some valid trace reaches `Finish`. -/
-theorem protocol_completes :
-    registry.existsTrace
-      (fun dt => dt.actionAtIdx (GAction.ProtoAction .finish []) 16) :=
-  ⟨happyPath, happyPath_traces, happyPath_freshUnique, by decide, by decide⟩
+/-- `minimal.spthy`'s `executable` lemma: `exists-trace "Ex #i. Finish() @ i"`.
+The 17-step happy path is the witness (it reaches `Finish` at step 16). -/
+theorem executable :
+    registry.existsTrace (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .finish []) i) :=
+  ⟨happyPath, happyPath_traces, happyPath_freshUnique, 16, by decide, by decide⟩
 
 end TamaleanMinimalExample.ExampleTraces.HappyPath
