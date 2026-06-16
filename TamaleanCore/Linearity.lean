@@ -1,4 +1,5 @@
 import TamaleanCore.Semantics
+import Mathlib.Data.List.GetD
 
 /-!
 # Linear-fact accounting (the `NonInjectiveFactInstance` kernel)
@@ -99,5 +100,53 @@ theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig}
   obtain ⟨sf, hsteps⟩ := h
   have := GSteps.consumed_le hsteps f
   simpa using this
+
+-- ============================================================================
+-- Two distinct consumers force consumption ≥ 2
+-- ============================================================================
+
+private theorem natGetD_le_sum : ∀ (l : List ℕ) (j : ℕ), l.getD j 0 ≤ l.sum := by
+  intro l
+  induction l with
+  | nil => intro j; simp
+  | cons a t ih =>
+    intro j
+    cases j with
+    | zero => simp only [List.getD_cons_zero, List.sum_cons]; omega
+    | succ j => simp only [List.getD_cons_succ, List.sum_cons]; have := ih j; omega
+
+private theorem natGetD_add_le_sum : ∀ (l : List ℕ) {i j : ℕ}, i ≠ j →
+    l.getD i 0 + l.getD j 0 ≤ l.sum := by
+  intro l
+  induction l with
+  | nil => intro i j _; simp
+  | cons a t ih =>
+    intro i j hne
+    match i, j with
+    | 0, 0 => exact absurd rfl hne
+    | 0, j + 1 =>
+      simp only [List.getD_cons_zero, List.getD_cons_succ, List.sum_cons]
+      have := natGetD_le_sum t j; omega
+    | i + 1, 0 =>
+      simp only [List.getD_cons_zero, List.getD_cons_succ, List.sum_cons]
+      have := natGetD_le_sum t i; omega
+    | i + 1, j + 1 =>
+      simp only [List.getD_cons_succ, List.sum_cons]
+      have := ih (i := i) (j := j) (by omega); omega
+
+/-- Two distinct steps that each consume `f` force total consumption `≥ 2` — the
+`NonInjectiveFactInstance` hypothesis: combined with `consumed_le_produced`, a
+fact produced `≤ 1` time cannot have two consumers. -/
+theorem GDetailedTrace.two_le_consumed {dt : GDetailedTrace Sig} {f : GFact Sig}
+    {i j : Nat} (hi : i < dt.length) (hj : j < dt.length) (hne : i ≠ j)
+    (hci : 1 ≤ dt[i].linConsumes f) (hcj : 1 ≤ dt[j].linConsumes f) :
+    2 ≤ dt.consumed f := by
+  have key := natGetD_add_le_sum (dt.map (·.linConsumes f)) (i := i) (j := j) hne
+  have hmi : (dt.map (·.linConsumes f)).getD i 0 = dt[i].linConsumes f := by
+    rw [List.getD_eq_getElem (dt.map (·.linConsumes f)) 0 (by simpa using hi), List.getElem_map]
+  have hmj : (dt.map (·.linConsumes f)).getD j 0 = dt[j].linConsumes f := by
+    rw [List.getD_eq_getElem (dt.map (·.linConsumes f)) 0 (by simpa using hj), List.getElem_map]
+  rw [hmi, hmj] at key
+  simp only [GDetailedTrace.consumed]; omega
 
 end TamaleanCore
