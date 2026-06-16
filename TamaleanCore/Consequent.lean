@@ -72,7 +72,9 @@ theorem checkGoal_sound (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
   | reach C =>
     intro cert h
     cases cert with
-    | reach c => exact checkActionCert_sound registry C Q c h htr qv hobs
+    | reach c =>
+      obtain ⟨k, _, hk, _⟩ := checkActionCert_sound registry C Q c h htr qv hobs
+      exact ⟨k, hk⟩
     | andC _ _ => simp [checkGoal] at h
     | orL _ => simp [checkGoal] at h
     | orR _ => simp [checkGoal] at h

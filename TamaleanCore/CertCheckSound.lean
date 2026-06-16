@@ -74,7 +74,7 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
       ∀ {dt : GDetailedTrace Sig} (_htr : registry.DetailedTraces dt)
         (qv : Sig.TermValuation) {i : Nat} {s₁ : GState Sig},
         GSteps registry initialState (dt.take i) s₁ → F.eval qv ∈ s₁ →
-        ∃ k, dt.actionAtIdx (C.eval qv) k := by
+        ∃ k, k < i ∧ dt.actionAtIdx (C.eval qv) k := by
   intro cert F hd hchk dt htr qv i s₁ hpre hf
   obtain ⟨j, hjlen, hji, hc, hrule, _hside⟩ := fact_origin hpre hf
   rw [GStep.mem_conclusion] at hc
@@ -112,7 +112,7 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
         have hagree := val_agree_of_matchFact hm hcev
         have hcovm : ∀ id ∈ a2.metas, dt[j].valuation id = (σ.toSubst id).eval qv := by
           intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp ha2metas id hid))
-        refine ⟨j, GDetailedTrace.actionAtIdx_intro hjlen ?_⟩
+        refine ⟨j, hji, GDetailedTrace.actionAtIdx_intro hjlen ?_⟩
         rw [GStep.mem_label]
         exact ⟨a2, ha2mem, by rw [actionTarget_eval hcovm, hsubstEq]⟩
     | chase ix src premise sub =>
@@ -154,11 +154,11 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
           rw [hbridge]; exact htj.premise_avail _ hmemprem
         have hsubchk : checkFactCert registry C (chaseFactQuery C F σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        obtain ⟨k, hk⟩ := checkFactCert_sound registry C n sub (chaseFactQuery C F σ premise)
+        obtain ⟨k, hki, hk⟩ := checkFactCert_sound registry C n sub (chaseFactQuery C F σ premise)
           (by omega) hsubchk htr (freshVal (freshOffset F C) qv dt[j].valuation) hprej hmemt1
-        -- `C`'s metas lie below the offset, so the consequent value is the same.
-        exact ⟨k, by rwa [GActionPattern.eval_freshVal (off := freshOffset F C)
-          (Nat.le_max_right _ _)] at hk⟩
+        -- the witness `k < j < i`; `C`'s metas lie below the offset, so its value is the same.
+        exact ⟨k, Nat.lt_trans hki hji, by rwa [GActionPattern.eval_freshVal
+          (off := freshOffset F C) (Nat.le_max_right _ _)] at hk⟩
   termination_by fuel
 
 -- ============================================================================
@@ -170,7 +170,8 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
     (hchk : checkActionCert registry C Q cert = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
     {i : Nat} (hobs : dt.actionAtIdx (Q.eval qv) i) :
-    ∃ k, dt.actionAtIdx (C.eval qv) k := by
+    ∃ k, k ≤ i ∧ dt.actionAtIdx (C.eval qv) k ∧
+      (cert.all ActionSource.isChase = true → k < i) := by
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
@@ -207,7 +208,8 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
         have hagree := val_agree_of_matchAction hm haev
         have hcovm : ∀ id ∈ a2.metas, dt[i].valuation id = (σ.toSubst id).eval qv := by
           intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp ha2metas id hid))
-        refine ⟨i, GDetailedTrace.actionAtIdx_intro hi ?_⟩
+        refine ⟨i, le_refl i, GDetailedTrace.actionAtIdx_intro hi ?_,
+          fun h => absurd (List.all_eq_true.mp h _ hsmem) (by simp [ActionSource.isChase])⟩
         rw [GStep.mem_label]
         exact ⟨a2, ha2mem, by rw [actionTarget_eval hcovm, hsubstEq]⟩
     | chase ix src premise sub =>
@@ -239,10 +241,11 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
           rw [hbridge]; exact hprem _ hmemprem
         have hsubchk : checkFactCert registry C (chaseFactQueryA C Q σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        obtain ⟨k, hk⟩ := checkFactCert_sound registry C (factCertDepth sub) sub
+        obtain ⟨k, hki, hk⟩ := checkFactCert_sound registry C (factCertDepth sub) sub
           (chaseFactQueryA C Q σ premise) (le_refl _) hsubchk htr
           (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) hpre hmems1
-        exact ⟨k, by rwa [GActionPattern.eval_freshVal
-          (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_right _ _)] at hk⟩
+        exact ⟨k, Nat.le_of_lt hki, by rwa [GActionPattern.eval_freshVal
+          (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_right _ _)] at hk,
+          fun _ => hki⟩
 
 end TamaleanCore

@@ -105,12 +105,11 @@ theorem running_implies_fresh_checked :
   have hCeq : (GActionPattern.Fresh (mv 2)).eval qv = GAction.Fresh n := by
     simp [GActionPattern.eval, mv, qv]
   rw [← hAeq] at hrun
-  obtain ⟨k, hk⟩ :=
+  obtain ⟨k, _, hk, _⟩ :=
     checkActionCert_sound registry (.Fresh (mv 2)) runningQ
       (expandActionCert registry [.chase "i1Send" 0 1 [.emit "fr" 0]])
       (by decide) htr qv (i := i) hrun
-  rw [hCeq] at hk
-  exact ⟨k, hk⟩
+  exact ⟨k, hCeq ▸ hk⟩
 
 /-- **Running implies fresh**, via the `tamarin_check` tactic: the property is
 stated with the ordinary `tamarinProperty` DSL and the proof is supplied

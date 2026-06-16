@@ -69,6 +69,13 @@ inductive ActionSource (Sig : GProtocolSignature) where
 
 abbrev ActionCert (Sig : GProtocolSignature) := List (ActionSource Sig)
 
+/-- An action source is a `chase` (vs an `emit` at the antecedent step).  A
+certificate all of whose sources are chases produces its consequent *strictly
+before* the antecedent timepoint. -/
+def ActionSource.isChase : ActionSource Sig → Bool
+  | .chase .. => true
+  | .emit .. => false
+
 -- ============================================================================
 -- The (untrusted) search producing a certificate
 -- ============================================================================
