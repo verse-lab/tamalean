@@ -134,6 +134,39 @@ private theorem natGetD_add_le_sum : ∀ (l : List ℕ) {i j : ℕ}, i ≠ j →
       simp only [List.getD_cons_succ, List.sum_cons]
       have := ih (i := i) (j := j) (by omega); omega
 
+/-- A positive total sum has a positive entry. -/
+private theorem exists_pos {l : List ℕ} (h : 1 ≤ l.sum) :
+    ∃ i, ∃ _ : i < l.length, 1 ≤ l[i] := by
+  induction l with
+  | nil => simp at h
+  | cons a t ih =>
+    rw [List.sum_cons] at h
+    rcases Nat.eq_zero_or_pos a with ha | ha
+    · subst ha
+      obtain ⟨i, hi, hpi⟩ := ih (by omega)
+      exact ⟨i + 1, by simpa using hi, by simpa using hpi⟩
+    · exact ⟨0, by simp, by simpa using ha⟩
+
+/-- A sum `≥ 2` of a list whose entries are each `≤ 1` has two distinct positive
+entries (the converse of the forward bound: the support cannot fit in one slot). -/
+private theorem exists_two_pos {l : List ℕ}
+    (hle : ∀ i, ∀ _ : i < l.length, l[i] ≤ 1) (h : 2 ≤ l.sum) :
+    ∃ i j, ∃ (_ : i < l.length) (_ : j < l.length), i ≠ j ∧ 1 ≤ l[i] ∧ 1 ≤ l[j] := by
+  induction l with
+  | nil => simp at h
+  | cons a t ih =>
+    rw [List.sum_cons] at h
+    have ha : a ≤ 1 := hle 0 (by simp)
+    rcases Nat.eq_zero_or_pos a with ha0 | ha0
+    · subst ha0
+      obtain ⟨i, j, hi, hj, hij, hpi, hpj⟩ :=
+        ih (fun k hk => by simpa using hle (k + 1) (by simpa using hk)) (by omega)
+      exact ⟨i + 1, j + 1, by simpa using hi, by simpa using hj, by omega,
+        by simpa using hpi, by simpa using hpj⟩
+    · obtain ⟨j, hj, hpj⟩ := exists_pos (l := t) (by omega)
+      exact ⟨0, j + 1, by simp, by simpa using hj, by omega, by simpa using ha0,
+        by simpa using hpj⟩
+
 /-- Two distinct steps that each consume `f` force total consumption `≥ 2` — the
 `NonInjectiveFactInstance` hypothesis: combined with `consumed_le_produced`, a
 fact produced `≤ 1` time cannot have two consumers. -/
@@ -148,5 +181,19 @@ theorem GDetailedTrace.two_le_consumed {dt : GDetailedTrace Sig} {f : GFact Sig}
     rw [List.getD_eq_getElem (dt.map (·.linConsumes f)) 0 (by simpa using hj), List.getElem_map]
   rw [hmi, hmj] at key
   simp only [GDetailedTrace.consumed]; omega
+
+/-- Dual: a total production `≥ 2` of a fact each step produces `≤ 1` of comes
+from two *distinct* producing steps. -/
+theorem GDetailedTrace.exists_two_producers {dt : GDetailedTrace Sig} {f : GFact Sig}
+    (hle : ∀ k, ∀ _ : k < dt.length, dt[k].linProduces f ≤ 1) (h : 2 ≤ dt.produced f) :
+    ∃ i j, ∃ (_ : i < dt.length) (_ : j < dt.length),
+      i ≠ j ∧ 1 ≤ dt[i].linProduces f ∧ 1 ≤ dt[j].linProduces f := by
+  have hle' : ∀ i, ∀ _ : i < (dt.map (·.linProduces f)).length,
+      (dt.map (·.linProduces f))[i] ≤ 1 := by
+    intro i hi; rw [List.getElem_map]; exact hle i (by simpa using hi)
+  obtain ⟨i, j, hi, hj, hij, hpi, hpj⟩ :=
+    exists_two_pos hle' (by simpa [GDetailedTrace.produced] using h)
+  rw [List.getElem_map] at hpi hpj
+  exact ⟨i, j, by simpa using hi, by simpa using hj, hij, hpi, hpj⟩
 
 end TamaleanCore

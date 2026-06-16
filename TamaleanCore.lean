@@ -11,6 +11,7 @@ import TamaleanCore.Consequent
 import TamaleanCore.Clash
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
+import TamaleanCore.Freshness
 import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom

@@ -1,0 +1,90 @@
+import TamaleanCore.Linearity
+import TamaleanCore.Origination
+
+/-!
+# Freshness bridge: a fresh fact is consumed at most once
+
+The linear-consumption kernel (`Linearity.lean`) says a fact is consumed no more
+often than produced.  Freshness closes the loop: a `Fr t` fact is *produced* at
+most once, because the only rule concluding `Fr` is the built-in `fr` rule, which
+emits a `Fresh t` action, and `FreshUnique` makes that action's timepoint unique.
+
+The "only `fr` concludes `Fr`" discipline is **not a new obligation on protocol
+authors**: a `.protocol`-role rule fails `valid` if it concludes `Fr`
+(`conclusionsProtocolOnly`), so this is captured by a registry predicate that is
+*vacuous* on protocol rules and a fixed fact about the attacker rules.
+
+Result (`fresh_consumed_unique`): two steps consuming the same `Fr t` are the
+same step — Tamarin's `NonInjectiveFactInstance` closing rule for fresh facts,
+the kernel for injective-uniqueness (`#i = #ii`).
+-/
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-- Every step of a valid trace fired a registered rule. -/
+theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) {k : Nat} (hk : k < dt.length) :
+    dt[k].lawfulRule ∈ registry.rules := by
+  obtain ⟨sf, hsteps⟩ := h
+  obtain ⟨s₁, s₂, _, ht⟩ := hsteps.decompose hk
+  exact ht.rule_mem
+
+/-- A registry produces `Fr` facts only via a `Fresh`-emitting rule with that
+sole conclusion.  Vacuous for protocol rules (they cannot conclude `Fr`); a fixed
+fact about the attacker rules (only `fr` concludes `Fr`, emitting `Fresh`). -/
+def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) : Prop :=
+  ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
+    GFactPattern.Fr p ∈ lr.rule.conclusions →
+      lr.rule.conclusions = [GFactPattern.Fr p] ∧ GActionPattern.Fresh p ∈ lr.rule.actions
+
+/-- A step that produces `Fr t` does so exactly once and emits `Fresh t`. -/
+theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
+    (hwf : registry.frFromFresh) {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)
+    {t : Sig.GTerm} (h : 1 ≤ ra.linProduces (GFact.Fr t)) :
+    GAction.Fresh t ∈ ra.label ∧ ra.linProduces (GFact.Fr t) = 1 := by
+  have hmemc : GFact.Fr t ∈ filterLinear ra.conclusion := by
+    rw [GStep.linProduces] at h; exact Multiset.count_pos.mp h
+  have hmemc' : GFact.Fr t ∈ ra.conclusion := Multiset.mem_of_mem_filter hmemc
+  rw [GStep.conclusion, Multiset.mem_coe, List.mem_map] at hmemc'
+  obtain ⟨fp, hfp, hev⟩ := hmemc'
+  cases fp with
+  | Fr p =>
+    simp only [GFactPattern.eval] at hev
+    injection hev with hpt
+    obtain ⟨hcncl, hfresh⟩ := hwf ra.lawfulRule hmem p hfp
+    refine ⟨?_, ?_⟩
+    · rw [GStep.label, Multiset.mem_coe, List.mem_map]
+      exact ⟨GActionPattern.Fresh p, hfresh, by simp only [GActionPattern.eval, hpt]⟩
+    · rw [GStep.linProduces, GStep.conclusion, hcncl]
+      simp [GFactPattern.eval, hpt, filterLinear]
+  | In p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+  | Out p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+  | KD p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+  | KU p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+  | ProtoFact s args => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+
+/-- **Fresh-collision closing rule.**  In a valid trace, two steps that consume
+the same fresh fact `Fr t` are the same step. -/
+theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {t : Sig.GTerm} {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
+    (hci : GFact.Fr t ∈ filterLinear dt[i].premise)
+    (hcj : GFact.Fr t ∈ filterLinear dt[j].premise) : i = j := by
+  by_contra hne
+  have hc2 : 2 ≤ dt.consumed (GFact.Fr t) :=
+    dt.two_le_consumed hi hj hne (Multiset.count_pos.mpr hci) (Multiset.count_pos.mpr hcj)
+  have hp2 : 2 ≤ dt.produced (GFact.Fr t) :=
+    le_trans hc2 (registry.consumed_le_produced htr _)
+  have hle : ∀ k, ∀ _ : k < dt.length, dt[k].linProduces (GFact.Fr t) ≤ 1 := by
+    intro k hk
+    rcases Nat.lt_or_ge (dt[k].linProduces (GFact.Fr t)) 1 with hh | hh
+    · omega
+    · exact le_of_eq (GStep.fresh_of_linProduces hwf (registry.rule_mem_of_traces htr hk) hh).2
+  obtain ⟨a, b, ha, hb, hab, hpa, hpb⟩ := dt.exists_two_producers hle hp2
+  have hfa := (GStep.fresh_of_linProduces hwf (registry.rule_mem_of_traces htr ha) hpa).1
+  have hfb := (GStep.fresh_of_linProduces hwf (registry.rule_mem_of_traces htr hb) hpb).1
+  exact hab (hfu t a b ⟨ha, hfa⟩ ⟨hb, hfb⟩)
+
+end TamaleanCore
