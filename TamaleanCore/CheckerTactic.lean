@@ -127,9 +127,20 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
     | some ca, some cb => return (goal, some (← mkAppM ``GoalCert.andC #[ca, cb]))
     | _, _ => return (goal, none)
   | (``Exists, #[_, lam]) =>
-    let cons ← lambdaTelescope lam fun _ body => pure body.getAppArgs[2]!
+    -- the `Ex #k.` body is either `actionAtIdx … C k` or, with a timepoint
+    -- constraint, `actionAtIdx … C k ∧ (k < i)` / `… ∧ (k ≤ i)`.
+    let (cons, boundName) ← lambdaTelescope lam fun _ body => do
+      match body.getAppFnArgs with
+      | (``And, #[a, b]) =>
+        let bnd ← match b.getAppFnArgs with
+          | (``LT.lt, _) => pure ``TimeBound.lt
+          | (``LE.le, _) => pure ``TimeBound.le
+          | _ => throwError "tamarin_check: unsupported consequent constraint{indentExpr b}"
+        pure (a.getAppArgs[2]!, bnd)
+      | (``GDetailedTrace.actionAtIdx, _) => pure (body.getAppArgs[2]!, ``TimeBound.free)
+      | _ => throwError "tamarin_check: unsupported consequent leaf{indentExpr body}"
     let c ← actionToPat univ sig tsig cons
-    let goal ← mkAppM ``Goal.reach #[c]
+    let goal ← mkAppM ``Goal.reach #[mkConst boundName, c]
     let searchExpr ← mkAppM ``GRuleRegistry.backwardNameCert #[registry, c, fuel, q]
     match ← evalNameCert searchExpr with
     | some nc =>

@@ -134,7 +134,7 @@ leaf is reachable (here the antecedent's own `Running`, trivially, and
 theorem running_implies_fresh_or_finishL :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-        ==> Ex #j. Fresh(n) @ #j | Ex #k. Finish() @ #k := by
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
   tamarin_check
 
 /-- Disjunction, reachable leaf on the **right** (`orR`): `Finish` is not
@@ -142,7 +142,7 @@ reachable from `Running`, so the search closes the `Fresh(n)` disjunct. -/
 theorem running_implies_finish_or_freshR :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-        ==> Ex #k. Finish() @ #k | Ex #j. Fresh(n) @ #j := by
+        ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
   tamarin_check
 
 /-- Conjunction (`andC`): both leaves reachable — the antecedent's own
@@ -150,7 +150,20 @@ theorem running_implies_finish_or_freshR :
 theorem running_implies_running_and_fresh :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-        ==> Ex #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #j & Ex #k. Fresh(n) @ #k := by
+        ==> (Ex #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #j) & (Ex #k. Fresh(n) @ #k) := by
+  tamarin_check
+
+/-!
+## Timepoint ordering in the consequent (`#j < #i`)
+
+The backward search reaches `Fresh(n)` by *chasing* `Running`'s premise, so the
+witness is provably **before** the antecedent timepoint.  Step 1 exposed that
+ordering (`chase`-rooted ⟹ `k < i`); the constrained `reach` leaf hands it back,
+and the `& #j < #i` conjunct is discharged from it — no custom solver. -/
+theorem running_implies_fresh_before :
+    tamarinProperty
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> Ex #j. Fresh(n) @ #j & #j < #i := by
   tamarin_check
 
 /-!
@@ -167,7 +180,7 @@ is never assumed shared. -/
 theorem running_or_finish_self :
     tamarinProperty
       All I R n #i #j. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i | Finish() @ #j
-        ==> Ex #k. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #k | Ex #l. Finish() @ #l := by
+        ==> (Ex #k. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #k) | (Ex #l. Finish() @ #l) := by
   tamarin_check
 
 end TamaleanMinimalExample.PropertiesChecked

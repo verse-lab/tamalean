@@ -25,10 +25,26 @@ variable {Sig : GProtocolSignature}
 -- The consequent tree and its certificate
 -- ============================================================================
 
+/-- A reachability leaf's relation between its witness timepoint `k` and the
+antecedent timepoint `i`.  `free` is unconstrained (`∃ k, C@k`); `le`/`lt` add
+`k ≤ i` / `k < i`.  These are discharged from the ordering the certificate
+checker exposes (`k ≤ i` always, `k < i` for a chase-rooted certificate). -/
+inductive TimeBound where
+  | free | le | lt
+  deriving DecidableEq, Repr
+
+/-- The certificate condition a bound demands: a strict `lt` requires the
+certificate to be chase-rooted (so the consequent is produced *before* `i`); the
+others impose nothing. -/
+def TimeBound.certOk {Sig : GProtocolSignature} : TimeBound → ActionCert Sig → Bool
+  | .lt, cert => cert.all ActionSource.isChase
+  | _, _ => true
+
 /-- A consequent to establish about a trace (given the antecedent observed at
-`i`).  `reach C` is `∃ #j, C @ j`; `and`/`or` are the obvious connectives. -/
+`i`).  `reach b C` is `∃ #j, C @ j` optionally constrained by `b` to `j ≤ i` /
+`j < i`; `and`/`or` are the obvious connectives. -/
 inductive Goal (Sig : GProtocolSignature) where
-  | reach : GActionPattern Sig → Goal Sig
+  | reach : TimeBound → GActionPattern Sig → Goal Sig
   | and : Goal Sig → Goal Sig → Goal Sig
   | or : Goal Sig → Goal Sig → Goal Sig
 
@@ -40,18 +56,22 @@ inductive GoalCert (Sig : GProtocolSignature) where
   | orL : GoalCert Sig → GoalCert Sig
   | orR : GoalCert Sig → GoalCert Sig
 
-/-- The proposition a `Goal` denotes on a trace under valuation `qv`. -/
-def Goal.eval (dt : GDetailedTrace Sig) (qv : Sig.TermValuation) : Goal Sig → Prop
-  | .reach C => ∃ k, dt.actionAtIdx (C.eval qv) k
-  | .and g₁ g₂ => g₁.eval dt qv ∧ g₂.eval dt qv
-  | .or g₁ g₂ => g₁.eval dt qv ∨ g₂.eval dt qv
+/-- The proposition a `Goal` denotes on a trace under valuation `qv` and
+antecedent timepoint `i`. -/
+def Goal.eval (dt : GDetailedTrace Sig) (qv : Sig.TermValuation) (i : Nat) :
+    Goal Sig → Prop
+  | .reach .free C => ∃ k, dt.actionAtIdx (C.eval qv) k
+  | .reach .le C => ∃ k, dt.actionAtIdx (C.eval qv) k ∧ k ≤ i
+  | .reach .lt C => ∃ k, dt.actionAtIdx (C.eval qv) k ∧ k < i
+  | .and g₁ g₂ => g₁.eval dt qv i ∧ g₂.eval dt qv i
+  | .or g₁ g₂ => g₁.eval dt qv i ∨ g₂.eval dt qv i
 
 /-- Verify a `GoalCert` against a `Goal` and antecedent query `Q`: a leaf is the
-existing reachability check; `and` needs both branches; `or` needs the chosen
-branch. -/
+existing reachability check, plus the bound's certificate condition; `and` needs
+both branches; `or` needs the chosen branch. -/
 def checkGoal (registry : GRuleRegistry Sig) (Q : GActionPattern Sig) :
     Goal Sig → GoalCert Sig → Bool
-  | .reach C, .reach cert => checkActionCert registry C Q cert
+  | .reach b C, .reach cert => checkActionCert registry C Q cert && b.certOk cert
   | .and g₁ g₂, .andC c₁ c₂ => checkGoal registry Q g₁ c₁ && checkGoal registry Q g₂ c₂
   | .or g₁ _, .orL c => checkGoal registry Q g₁ c
   | .or _ g₂, .orR c => checkGoal registry Q g₂ c
@@ -62,19 +82,26 @@ def checkGoal (registry : GRuleRegistry Sig) (Q : GActionPattern Sig) :
 -- ============================================================================
 
 /-- A validated `GoalCert` discharges the consequent: once the antecedent
-`Q @ i` is observed on a valid trace, the `Goal` holds. -/
+`Q @ i` is observed on a valid trace, the `Goal` holds (with the witness's
+timepoint ordering for a constrained leaf). -/
 theorem checkGoal_sound (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
     {i : Nat} (hobs : dt.actionAtIdx (Q.eval qv) i) :
-    ∀ (g : Goal Sig) (cert : GoalCert Sig), checkGoal registry Q g cert = true → g.eval dt qv := by
+    ∀ (g : Goal Sig) (cert : GoalCert Sig),
+      checkGoal registry Q g cert = true → g.eval dt qv i := by
   intro g
   induction g with
-  | reach C =>
+  | reach b C =>
     intro cert h
     cases cert with
     | reach c =>
-      obtain ⟨k, _, hk, _⟩ := checkActionCert_sound registry C Q c h htr qv hobs
-      exact ⟨k, hk⟩
+      simp only [checkGoal, Bool.and_eq_true] at h
+      obtain ⟨hca, hok⟩ := h
+      obtain ⟨k, hle, hact, hlt⟩ := checkActionCert_sound registry C Q c hca htr qv hobs
+      cases b with
+      | free => exact ⟨k, hact⟩
+      | le => exact ⟨k, hact, hle⟩
+      | lt => exact ⟨k, hact, hlt hok⟩
     | andC _ _ => simp [checkGoal] at h
     | orL _ => simp [checkGoal] at h
     | orR _ => simp [checkGoal] at h
