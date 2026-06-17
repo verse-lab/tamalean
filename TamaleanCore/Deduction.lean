@@ -1,5 +1,6 @@
 import TamaleanCore.Sources
 import TamaleanCore.ConsumeBridge
+import TamaleanCore.Freshness
 import TamaleanCore.Attacker
 
 /-!
@@ -39,5 +40,50 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
   rw [GStep.sideConditionsHold, hpub] at this
   have hsc := this (.isConst AttackerRules.x) (by simp [AttackerRules.pub])
   rw [hs]; simpa [GTermCondition.eval] using hsc
+
+/-- **`pub` rule-out.**  A `pub` step cannot produce `KU(s)` for a **fresh** `s`:
+it would force `IsConst s`, contradicting `IsFresh s`.  Directly `False` — the
+covering branch is discharged by supplying `s`'s freshness. -/
+theorem AttackerRules.pub_not_producer {dt : GDetailedTrace Sig} {p : Nat} (hp : p < dt.length)
+    (hpub : (dt[p]'hp).lawfulRule = AttackerRules.pub Sig) {s : Sig.GTerm}
+    (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hside : (dt[p]'hp).sideConditionsHold)
+    (hfresh : s.IsFresh) : False :=
+  hfresh.not_const (AttackerRules.pub_concludes_const hp hpub hconcl hside)
+
+/-- A `gen_fresh` step that concludes `KU s` **consumes** `Fr s` (its premise is
+`Fr x`, its conclusion `KU x`).  Since `Fr s` is linear and consumed once, it
+cannot also be the `Fr s` the protocol consumed to make `s` — the contradiction
+that rules `gen_fresh` out, drawn (in the assembly) via `fresh_consumed_unique`. -/
+theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat}
+    (hp : p < dt.length) (hgf : (dt[p]'hp).lawfulRule = AttackerRules.genFresh Sig) {s : Sig.GTerm}
+    (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) :
+    GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
+  have hs : s = AttackerRules.x.eval (dt[p]'hp).valuation := by
+    rw [GStep.conclusion, hgf] at hconcl
+    simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
+      List.mem_singleton, GFactPattern.eval] at hconcl
+    exact (GFact.KU.injEq .. ▸ hconcl)
+  rw [hs]
+  refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
+  rw [GStep.premise, hgf]
+  simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton, GFactPattern.eval]
+
+/-- **`gen_fresh` rule-out.**  A `gen_fresh` step concluding `KU(s)` consumes
+`Fr s`; if any *other* (non-`gen_fresh`) step also consumes `Fr s`, that violates
+freshness (`fresh_consumed_unique` makes the two consumers the same step, yet they
+fire different rules).  Directly `False` — the covering branch is discharged by
+supplying the protocol's `Fr(s)`-consumption. -/
+theorem AttackerRules.genFresh_not_producer {registry : GRuleRegistry Sig}
+    (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (hfu : dt.FreshUnique) {p q : Nat} (hp : p < dt.length) (hq : q < dt.length)
+    (hgf : (dt[p]'hp).lawfulRule = AttackerRules.genFresh Sig) {s : Sig.GTerm}
+    (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion)
+    (hqcons : GFact.Fr s ∈ filterLinear (dt[q]'hq).premise)
+    (hqrule : (dt[q]'hq).lawfulRule ≠ AttackerRules.genFresh Sig) : False := by
+  have hpq : q = p := fresh_consumed_unique hwf htr hfu hq hp hqcons
+    (AttackerRules.genFresh_consumes_fresh hp hgf hconcl)
+  subst hpq
+  exact hqrule hgf
 
 end TamaleanCore
