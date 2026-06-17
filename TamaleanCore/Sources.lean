@@ -107,6 +107,53 @@ def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
   | r :: rest, F => if h : r.pattern = F then h ▸ r.sources else registry.resolveSources rest F
 
 -- ============================================================================
+-- Recursive covering (the message-deduction backward analysis)
+-- ============================================================================
+
+/-- **Covering** a fact pattern `F` to a terminal predicate `P` on rules, within
+`fuel` recursion depth: every covering source of `F` is either a **terminal** rule
+satisfying `P`, or **recurses** onto one of that rule's premises (covered with one
+less fuel).  `P` is the acceptable endpoint — e.g. "fires `Reveal`" — left to the
+property side, so the framework stays action-agnostic. -/
+def GRuleRegistry.Covered (registry : GRuleRegistry Sig) (P : GLawfulProtocolRule Sig → Prop)
+    (refs : List (SourceRefinement registry)) : Nat → GFactPattern Sig → Prop
+  | 0, F => ∀ R ∈ (registry.resolveSources refs F).rules, P R
+  | n + 1, F => ∀ R ∈ (registry.resolveSources refs F).rules,
+      P R ∨ ∃ G ∈ R.rule.premises, registry.Covered P refs n G
+
+/-- **Covering soundness.**  If `F` is covered to terminal predicate `P`, then in
+any valid trace where `F`'s instance is reachable, some step fired a `P`-rule.  By
+induction on fuel: `Sources.producer` gives the (earlier) producer firing a
+covering rule; a terminal rule witnesses `P` directly, a recursing rule had its
+premise available, so the IH applies one step down.  No fuel needed for
+termination of the *proof* — the producer index strictly decreases. -/
+theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
+    (P : GLawfulProtocolRule Sig → Prop) (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (n : Nat) (F : GFactPattern Sig), registry.Covered P refs n F →
+    ∀ {i : Nat} {s₁ : GState Sig}, GSteps registry initialState (dt.take i) s₁ →
+    ∀ {qv : Sig.TermValuation}, F.eval qv ∈ s₁ →
+    ∃ p, ∃ hp : p < dt.length, p < i ∧ P (dt[p]'hp).lawfulRule := by
+  intro n
+  induction n with
+  | zero =>
+    intro F hcov i s₁ hpre qv hmem
+    simp only [GRuleRegistry.Covered] at hcov
+    obtain ⟨p, hp, hpi, hrule, _⟩ := (registry.resolveSources refs F).producer htr hpre hmem
+    exact ⟨p, hp, hpi, hcov _ hrule⟩
+  | succ n ih =>
+    intro F hcov i s₁ hpre qv hmem
+    simp only [GRuleRegistry.Covered] at hcov
+    obtain ⟨p, hp, hpi, hrule, _, s₀, hpre₀, hprem⟩ :=
+      (registry.resolveSources refs F).producer htr hpre hmem
+    rcases hcov _ hrule with hP | ⟨G, hGmem, hGcov⟩
+    · exact ⟨p, hp, hpi, hP⟩
+    · have hGs₀ : G.eval (dt[p]'hp).valuation ∈ s₀ :=
+        hprem _ (GStep.mem_premise.mpr ⟨G, hGmem, rfl⟩)
+      obtain ⟨p', hp', hp'i, hP'⟩ := ih G hGcov hpre₀ hGs₀
+      exact ⟨p', hp', Nat.lt_trans hp'i hpi, hP'⟩
+
+-- ============================================================================
 -- Thin term-facing layer (message deduction, à la Tamarin)
 -- ============================================================================
 
