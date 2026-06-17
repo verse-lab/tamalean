@@ -86,4 +86,17 @@ theorem AttackerRules.genFresh_not_producer {registry : GRuleRegistry Sig}
   subst hpq
   exact hqrule hgf
 
+/-- **`kuApply` rule-out.**  A construction step `kuApply[f]` concludes
+`KU(func f …)`, so the term it produces is a function application — never a fresh
+`s` (`IsFresh.not_func`).  This is the generic "function-application conclusion
+cannot produce a fresh fact" rule-out (the same shape rules out the protocol's
+`Out(senc …)` for `Out(s)`). -/
+theorem AttackerRules.kuApply_not_producer {f : Sig.FunSym} {dt : GDetailedTrace Sig} {p : Nat}
+    (hp : p < dt.length) (hku : (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule Sig f)
+    {s : Sig.GTerm} (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hfresh : s.IsFresh) : False := by
+  rw [GStep.conclusion, hku] at hconcl
+  simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func] at hconcl
+  exact hfresh.not_func _ _ (GFact.KU.injEq .. ▸ hconcl)
+
 end TamaleanCore
