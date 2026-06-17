@@ -2,6 +2,7 @@ import TamaleanCore.CertName
 import TamaleanCore.CertCheckSound
 import TamaleanCore.Consequent
 import TamaleanCore.FreshCollision
+import TamaleanCore.IndirectCollision
 import TamaleanCore.DSL
 
 /-!
@@ -103,6 +104,17 @@ private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkCons
 @[implemented_by evalBoolImpl]
 private def evalBool (_e : Expr) : MetaM Bool := return true
 
+/-- Evaluate the depth-`k` chain search (`findChainCollision`), reifying its
+`(nonceMetaVal, chaseIndices)` result.  Compiled — not part of any proof (the
+chain is re-checked by `decide`), so no axioms. -/
+private unsafe def evalChainImpl (e : Expr) : MetaM (Option (Nat × List (Nat × Nat))) := do
+  let nat := mkConst ``Nat
+  let listPair ← mkAppM ``List #[← mkAppM ``Prod #[nat, nat]]
+  evalExpr (Option (Nat × List (Nat × Nat))) (← mkAppM ``Option #[← mkAppM ``Prod #[nat, listPair]]) e
+
+@[implemented_by evalChainImpl]
+private def evalChain (_e : Expr) : MetaM (Option (Nat × List (Nat × Nat))) := return none
+
 /-- Recursively reflect a shallow consequent (`∨`/`∧`/`∃ #j, _ @ j`) into a deep
 `Goal` expression together with an optional `GoalCert`: each reachability leaf
 runs the compiled Phase-A search; `∧` needs both branches; `∨` takes whichever
@@ -160,8 +172,10 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
     (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (h : FVarId) : MetaM Unit :=
   g.withContext do
     let hty ← whnfR (← h.getType)
-    -- Freshness-collision mode: an equality consequent `#i = #j` from a
-    -- conjunctive antecedent `A(n) @ i & B(n) @ j`.
+    -- Collision mode: an equality consequent `#i = #j` from a conjunctive
+    -- antecedent `A(n) @ i & B(n) @ j`.  One unified depth-`k` lineage search:
+    -- the empty chain is the direct case (`A`, `B` consume `Fr n`); deeper
+    -- chains route both actions through `St ← … ← Fr n`.
     if let (``Eq, _) := (← whnfR (← g.getType)).getAppFnArgs then
       let (``And, #[pA, pB]) := hty.getAppFnArgs
         | throwError "tamarin_check: an equality consequent needs a conjunctive antecedent"
@@ -169,27 +183,39 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
         | throwError "tamarin_check: no `FreshUnique` hypothesis for the freshness argument"
       let qA ← actionToPat univ sig tsig pA.getAppArgs[2]!
       let qB ← actionToPat univ sig tsig pB.getAppArgs[2]!
-      -- find a shared fresh term `n` that forces both observations to consume `Fr n`
-      let mut np? : Option Expr := none
-      for idx in [0:univ.size] do
-        let np ← mkAppOptM ``GTermPattern.metaVar
-          #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit idx])]
-        if (← evalBool (← mkAppM ``actionConsumesFreshCheck #[registry, qA, np]))
-            && (← evalBool (← mkAppM ``actionConsumesFreshCheck #[registry, qB, np])) then
-          np? := some np; break
-      let some np := np?
-        | throwError "tamarin_check: no shared fresh term forces both antecedents to \
-            consume the same `Fr` (freshness collision not established)"
+      let qAm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qA]]
+      let qBm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qB]]
+      let off ← mkAppM ``max #[qAm, qBm]
+      let some (mval, steps) ←
+          evalChain (← mkAppM ``findChainCollision #[registry, qA, qB, off, fuel])
+        | throwError "tamarin_check: no lineage chain (any depth, within fuel {fuelN}) bottoming \
+            at a shared fresh fact forces both antecedents to coincide — collision not \
+            established (try a larger bound: `tamarin_check {2 * fuelN}`)"
+      -- reconstruct the chain `Expr` from the chase indices (re-checked by `decide`)
+      let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Nat]
+      let stepsExpr ← mkListLit pairTy
+        (← steps.mapM fun (a, b) => mkAppM ``Prod.mk #[mkNatLit a, mkNatLit b])
+      let chain ← mkAppM ``buildChain #[registry, qA, off, stepsExpr]
+      let nPat ← mkAppOptM ``GTermPattern.metaVar
+        #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit mval])]
+      let ctop ← mkAppM ``chainTop #[nPat, chain]
+      let frNPat ← mkAppOptM ``GFactPattern.Fr #[some sig, some nPat]
       withOptions (·.setNat `maxRecDepth 8000) do
         let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
           #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
             (mkConst ``Bool.true))]
-        let hca ← mkDecideProof (← mkEq (← mkAppM ``actionConsumesFreshCheck #[registry, qA, np])
-          (mkConst ``Bool.true))
-        let hcb ← mkDecideProof (← mkEq (← mkAppM ``actionConsumesFreshCheck #[registry, qB, np])
-          (mkConst ``Bool.true))
-        let proof ← mkAppM ``freshCollision_sound
-          #[registry, hwf, hca, hcb, htr, hfu, qv,
+        let hoffA ← mkDecideProof (← mkAppM ``LE.le #[qAm, off])
+        let hoffB ← mkDecideProof (← mkAppM ``LE.le #[qBm, off])
+        let hnoff ← mkDecideProof (← mkAppM ``LE.le
+          #[← mkAppM ``metaCeil #[← mkAppM ``GFactPattern.metas #[frNPat]], off])
+        let hlinks ← mkDecideProof (← mkEq
+          (← mkAppM ``chainLinks #[registry, nPat, chain]) (mkConst ``Bool.true))
+        let hca ← mkDecideProof (← mkEq
+          (← mkAppM ``actionConsumesFactCheckU #[registry, qA, ctop, off]) (mkConst ``Bool.true))
+        let hcb ← mkDecideProof (← mkEq
+          (← mkAppM ``actionConsumesFactCheckU #[registry, qB, ctop, off]) (mkConst ``Bool.true))
+        let proof ← mkAppM ``chainCollision_sound
+          #[registry, hwf, hoffA, hoffB, hnoff, hlinks, hca, hcb, htr, hfu, qv,
             ← mkAppM ``And.left #[Expr.fvar h], ← mkAppM ``And.right #[Expr.fvar h]]
         unless ← isDefEq (← g.getType) (← inferType proof) do
           throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\

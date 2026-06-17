@@ -15,6 +15,7 @@ import TamaleanCore.FreshCollision
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
+import TamaleanCore.IndirectCollision
 import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom

@@ -210,4 +210,19 @@ theorem running_nonce_unique :
           ==> #i = #j := by
   tamarin_check
 
+/-- **Injective agreement** (`injective_agreement_A`, the *indirect* case).
+`Commit("I","R",…)` is emitted only by `a2Receive` (the responder's
+`Commit("R","I",…)` has clashing tags), which consumes the linear state fact
+`St_I_1` — *not* `Fr` directly.  But `St_I_1`'s producer `i1Send` consumes the
+nonce `Fr n`, so the lineage bottoms at a fresh fact and two `Commit`s with the
+same nonce coincide.  `tamarin_check` finds the lineage (`St_I_1 ← Fr n`, with
+hidden `sid`/`psk` renamed fresh) and discharges it via `indirectCollision_sound`
+(producer-uniqueness through `fresh_consumed_unique`). -/
+theorem commit_injective :
+    tamarinProperty
+      All I R n #i #j.
+        Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #j
+          ==> #i = #j := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked
