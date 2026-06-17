@@ -225,4 +225,16 @@ theorem commit_injective :
           ==> #i = #j := by
   tamarin_check
 
+/-- The same uniqueness in Tamarin's native injective shape — the **nested-`∀`
+consequent** `All #ii. Commit @ ii ==> #i = #ii` (the uniqueness conjunct of
+`injective_agreement_A`).  `tamarin_check` introduces the `∀ #ii` and its guard,
+leaving `#i = #ii` from the two `Commit` observations — the same depth-`k`
+collision as the `&` form above. -/
+theorem commit_injective_forall :
+    tamarinProperty
+      All I R n #i.
+        Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i
+          ==> All #ii. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #ii ==> #i = #ii := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked

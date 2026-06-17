@@ -72,6 +72,7 @@ syntax:max "#" ident " <= " "#" ident : tamConseq
 syntax:max "#" ident " = " "#" ident : tamConseq
 syntax:max "(" tamConseq ")" : tamConseq
 syntax:10 "Ex " "#" ident ". " tamConseq:10 : tamConseq
+syntax:10 "All " "#" ident ". " tamConseq:11 " ==> " tamConseq:10 : tamConseq
 syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
 syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
@@ -150,6 +151,8 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
   match stx with
   | `(tamConseq| Ex #$idx. $body) => do
     `(Exists fun ($idx : Nat) => $(← elabTamConseq vars dt body))
+  | `(tamConseq| All #$idx. $hyp ==> $body) => do
+    `(∀ ($idx : Nat), $(← elabTamConseq vars dt hyp) → $(← elabTamConseq vars dt body))
   | `(tamConseq| $act:tamAction @ #$idx:ident) => do
     `(GDetailedTrace.actionAtIdx $dt $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)

@@ -161,73 +161,92 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
     | none => return (goal, none)
   | _ => throwError "tamarin_check: unsupported consequent shape{indentExpr e}"
 
-/-- Prove the consequent goal `g` from an antecedent hypothesis `h`, which may
-be a disjunction of observations (`A @ i ∨ B @ i`).  A disjunction is eliminated
-by case analysis (`Or.elim`, no axioms) and each branch handled recursively; a
-single observation `actionAtIdx … Q i` is closed by the verified consequent
-checker via `checkGoal_sound`.  All the search context (`univ`/`sig`/`tsig`/
-`registry`/`qv`/`htr`/`fuel`) is shared across branches. -/
+/-- Close an equality goal `#i = #j` from two observations `hoaExpr : A @ i`,
+`hobExpr : B @ j` by the unified depth-`k` lineage collision: search a chain
+(empty = direct `Fr n`, deeper = `St ← … ← Fr n`) bottoming at a shared fresh
+fact, reconstruct it, re-check by `decide`, and apply `chainCollision_sound`.
+Both the `&` antecedent and the nested-`∀` consequent feed through here. -/
+private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Expr)
+    (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (hoaExpr hobExpr : Expr) :
+    MetaM Unit :=
+  g.withContext do
+    let some hfu := hfu?
+      | throwError "tamarin_check: no `FreshUnique` hypothesis for the freshness argument"
+    let qA ← actionToPat univ sig tsig (← whnfR (← inferType hoaExpr)).getAppArgs[2]!
+    let qB ← actionToPat univ sig tsig (← whnfR (← inferType hobExpr)).getAppArgs[2]!
+    let qAm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qA]]
+    let qBm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qB]]
+    let off ← mkAppM ``max #[qAm, qBm]
+    let some (mval, steps) ←
+        evalChain (← mkAppM ``findChainCollision #[registry, qA, qB, off, fuel])
+      | throwError "tamarin_check: no lineage chain (any depth, within fuel {fuelN}) bottoming \
+          at a shared fresh fact forces both observations to coincide — collision not \
+          established (try a larger bound: `tamarin_check {2 * fuelN}`)"
+    -- reconstruct the chain `Expr` from the chase indices (re-checked by `decide`)
+    let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Nat]
+    let stepsExpr ← mkListLit pairTy
+      (← steps.mapM fun (a, b) => mkAppM ``Prod.mk #[mkNatLit a, mkNatLit b])
+    let chain ← mkAppM ``buildChain #[registry, qA, off, stepsExpr]
+    let nPat ← mkAppOptM ``GTermPattern.metaVar
+      #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit mval])]
+    let ctop ← mkAppM ``chainTop #[nPat, chain]
+    let frNPat ← mkAppOptM ``GFactPattern.Fr #[some sig, some nPat]
+    withOptions (·.setNat `maxRecDepth 8000) do
+      let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
+        #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
+          (mkConst ``Bool.true))]
+      let hoffA ← mkDecideProof (← mkAppM ``LE.le #[qAm, off])
+      let hoffB ← mkDecideProof (← mkAppM ``LE.le #[qBm, off])
+      let hnoff ← mkDecideProof (← mkAppM ``LE.le
+        #[← mkAppM ``metaCeil #[← mkAppM ``GFactPattern.metas #[frNPat]], off])
+      let hlinks ← mkDecideProof (← mkEq
+        (← mkAppM ``chainLinks #[registry, nPat, chain]) (mkConst ``Bool.true))
+      let hca ← mkDecideProof (← mkEq
+        (← mkAppM ``actionConsumesFactCheckU #[registry, qA, ctop, off]) (mkConst ``Bool.true))
+      let hcb ← mkDecideProof (← mkEq
+        (← mkAppM ``actionConsumesFactCheckU #[registry, qB, ctop, off]) (mkConst ``Bool.true))
+      let proof ← mkAppM ``chainCollision_sound
+        #[registry, hwf, hoffA, hoffB, hnoff, hlinks, hca, hcb, htr, hfu, qv, hoaExpr, hobExpr]
+      unless ← isDefEq (← g.getType) (← inferType proof) do
+        throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
+          does not match goal{indentExpr (← g.getType)}"
+      g.assign proof
+
+/-- Prove the consequent goal `g` from an antecedent hypothesis `h`.  A
+disjunctive antecedent (`A @ i ∨ B @ i`) is case-split (no axioms) and each branch
+handled recursively.  An equality consequent `#i = #j` is closed by the
+collision (`proveCollision`): the `&` form (`A @ i & B @ j ⟹ #i = #j`) takes the
+two conjuncts, the nested-`∀` form (`C @ i ⟹ All #ii. C @ ii ⟹ #i = #ii`)
+introduces the binder and guard.  A reachability consequent is closed by the
+verified checker via `checkGoal_sound`. -/
 private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : Expr)
     (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (h : FVarId) : MetaM Unit :=
   g.withContext do
     let hty ← whnfR (← h.getType)
-    -- Collision mode: an equality consequent `#i = #j` from a conjunctive
-    -- antecedent `A(n) @ i & B(n) @ j`.  One unified depth-`k` lineage search:
-    -- the empty chain is the direct case (`A`, `B` consume `Fr n`); deeper
-    -- chains route both actions through `St ← … ← Fr n`.
-    if let (``Eq, _) := (← whnfR (← g.getType)).getAppFnArgs then
-      let (``And, #[pA, pB]) := hty.getAppFnArgs
-        | throwError "tamarin_check: an equality consequent needs a conjunctive antecedent"
-      let some hfu := hfu?
-        | throwError "tamarin_check: no `FreshUnique` hypothesis for the freshness argument"
-      let qA ← actionToPat univ sig tsig pA.getAppArgs[2]!
-      let qB ← actionToPat univ sig tsig pB.getAppArgs[2]!
-      let qAm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qA]]
-      let qBm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qB]]
-      let off ← mkAppM ``max #[qAm, qBm]
-      let some (mval, steps) ←
-          evalChain (← mkAppM ``findChainCollision #[registry, qA, qB, off, fuel])
-        | throwError "tamarin_check: no lineage chain (any depth, within fuel {fuelN}) bottoming \
-            at a shared fresh fact forces both antecedents to coincide — collision not \
-            established (try a larger bound: `tamarin_check {2 * fuelN}`)"
-      -- reconstruct the chain `Expr` from the chase indices (re-checked by `decide`)
-      let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Nat]
-      let stepsExpr ← mkListLit pairTy
-        (← steps.mapM fun (a, b) => mkAppM ``Prod.mk #[mkNatLit a, mkNatLit b])
-      let chain ← mkAppM ``buildChain #[registry, qA, off, stepsExpr]
-      let nPat ← mkAppOptM ``GTermPattern.metaVar
-        #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit mval])]
-      let ctop ← mkAppM ``chainTop #[nPat, chain]
-      let frNPat ← mkAppOptM ``GFactPattern.Fr #[some sig, some nPat]
-      withOptions (·.setNat `maxRecDepth 8000) do
-        let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
-          #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
-            (mkConst ``Bool.true))]
-        let hoffA ← mkDecideProof (← mkAppM ``LE.le #[qAm, off])
-        let hoffB ← mkDecideProof (← mkAppM ``LE.le #[qBm, off])
-        let hnoff ← mkDecideProof (← mkAppM ``LE.le
-          #[← mkAppM ``metaCeil #[← mkAppM ``GFactPattern.metas #[frNPat]], off])
-        let hlinks ← mkDecideProof (← mkEq
-          (← mkAppM ``chainLinks #[registry, nPat, chain]) (mkConst ``Bool.true))
-        let hca ← mkDecideProof (← mkEq
-          (← mkAppM ``actionConsumesFactCheckU #[registry, qA, ctop, off]) (mkConst ``Bool.true))
-        let hcb ← mkDecideProof (← mkEq
-          (← mkAppM ``actionConsumesFactCheckU #[registry, qB, ctop, off]) (mkConst ``Bool.true))
-        let proof ← mkAppM ``chainCollision_sound
-          #[registry, hwf, hoffA, hoffB, hnoff, hlinks, hca, hcb, htr, hfu, qv,
-            ← mkAppM ``And.left #[Expr.fvar h], ← mkAppM ``And.right #[Expr.fvar h]]
-        unless ← isDefEq (← g.getType) (← inferType proof) do
-          throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
-            does not match goal{indentExpr (← g.getType)}"
-        g.assign proof
-      return
-    match hty.getAppFnArgs with
-    | (``Or, _) =>
+    -- disjunctive antecedent: case-split, same consequent in each branch
+    if let (``Or, _) := hty.getAppFnArgs then
       let sgs ← g.cases h
       for sg in sgs do
         proveImpl univ sig tsig registry qv htr hfu? fuel fuelN sg.mvarId sg.fields[0]!.fvarId!
-    | _ =>
-      -- leaf: `actionAtIdx Sig dt Q i`
+      return
+    let goalTy ← whnfR (← g.getType)
+    -- collision `#i = #j` from a conjunctive antecedent (`A @ i & B @ j`)
+    if let (``Eq, _) := goalTy.getAppFnArgs then
+      let (``And, _) := hty.getAppFnArgs
+        | throwError "tamarin_check: an equality consequent needs a conjunctive antecedent (`&`) \
+            or the `All #ii. … ==> #i = #ii` form"
+      proveCollision univ sig tsig registry qv htr hfu? fuel fuelN g
+        (← mkAppM ``And.left #[Expr.fvar h]) (← mkAppM ``And.right #[Expr.fvar h])
+      return
+    -- nested-∀ injective uniqueness: `C @ i ⟹ All #ii. C @ ii ⟹ #i = #ii`
+    if goalTy.isForall then
+      let (_, g1) ← g.intro1
+      let (hGuard, g2) ← g1.intro1
+      proveCollision univ sig tsig registry qv htr hfu? fuel fuelN g2
+        (Expr.fvar h) (Expr.fvar hGuard)
+      return
+    -- reachability leaf: `actionAtIdx Sig dt Q i`
+    do
       let ante := hty.getAppArgs[2]!
       let q ← actionToPat univ sig tsig ante
       let (goal, cert?) ← reflectConseq univ sig tsig registry fuel q (← g.getType)
