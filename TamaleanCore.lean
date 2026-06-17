@@ -1,12 +1,12 @@
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
-import TamaleanCore.Bridge
 import TamaleanCore.CertCheck
 import TamaleanCore.CertChecker
 import TamaleanCore.CertCheckSound
 import TamaleanCore.CertName
 import TamaleanCore.Checker
 import TamaleanCore.CheckerTactic
+import TamaleanCore.ConsumeBridge
 import TamaleanCore.Consequent
 import TamaleanCore.Clash
 import TamaleanCore.Determinacy
@@ -31,3 +31,4 @@ import TamaleanCore.Tactic
 import TamaleanCore.Term
 import TamaleanCore.TraceFormula
 import TamaleanCore.Unify
+import TamaleanCore.ValuationsBridge

@@ -1,5 +1,5 @@
 import TamaleanCore.ReplayCert
-import TamaleanCore.Bridge
+import TamaleanCore.ValuationsBridge
 import TamaleanCore.Clash
 import TamaleanCore.Origination
 import TamaleanCore.Unify

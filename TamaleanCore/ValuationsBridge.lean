@@ -2,7 +2,7 @@ import TamaleanCore.Determinacy
 import TamaleanCore.MatchSound
 
 /-!
-# Binding bridge: from a producing step to the property valuation
+# Valuations bridge: from a producing step's valuation to the property valuation
 
 The reusable core of backward-search soundness, combining matcher soundness
 (`matchActionPat_sound`/`matchFactPat_sound`) with determinacy

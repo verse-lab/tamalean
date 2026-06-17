@@ -1,4 +1,4 @@
-import TamaleanCore.CertCheck
+import TamaleanCore.ConsumeBridge
 import TamaleanCore.LineageCheck
 
 /-!
@@ -7,86 +7,23 @@ import TamaleanCore.LineageCheck
 The unified `#i = #j` argument from two observations, for a lineage chain of **any
 depth `k`** — direct (`k = 0`, the action consumes `Fr n`) and indirect (`k ≥ 1`,
 the action consumes a state fact whose lineage bottoms at `Fr n`) are two points
-on one induction.
+on one induction.  Two actions consuming the top of a well-formed chain coincide
+(`chainCollision_sound`): by induction on the chain, the base (`Fr n`) is
+`fresh_consumed_unique`; the step routes each consumed instance to its producer
+(`fact_origin`), uses the lineage cover to show those producers consume the next
+fact down, applies the **IH to the producers** to collapse them to one step, whose
+single non-`clash`ing conclusion forces the two instances equal, then
+`linearCollision`.
 
-* **Action→premise bridge** (`actionConsumesFactCheckU` / `…U_sound`): observing
-  `A @ i` forces step `i` to consume a linear fact `L`.  `L` need not be fully
-  determined by `A` — a premise's hidden parameters (session keys/ids) are renamed
-  to fresh metas at offset `off` and threaded by `freshVal`.
-* **Chain collision** (`chainCollision_sound`): two actions consuming the top of a
-  well-formed chain coincide.  By induction on the chain: the base (`Fr n`) is
-  `fresh_consumed_unique`; the step routes each consumed instance to its producer
-  (`fact_origin`), uses the lineage cover to show those producers consume the next
-  fact down, applies the **IH to the producers** to collapse them to one step,
-  whose single non-`clash`ing conclusion forces the two instances equal, then
-  `linearCollision`.
-
-Even with hidden parameters at every level, the per-observation consumed facts
-(`Cⁱ`, `Cʲ`, distinct ground terms) are reconciled through the *producer*, not the
-consumer.
+The action→premise bridge it builds on (`actionConsumesFactCheckU` /
+`actionConsumesFactU_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
+at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct ground
+terms) are reconciled through the *producer*, not the consumer.
 -/
 
 namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
-
-/-- **Action→premise bridge** (unification check).  Every rule action that can
-emit `A` (does not `clash`) must match `A` and the rule must have `L` as a
-premise.  `L` need *not* be fully determined by `A`: a premise's undetermined
-parameters are renamed to fresh metas at offset `off` (above `A`'s metas — see
-`hoff`), so `L = fp.subst (σ.toSubstOffset off)` may carry fresh metas `≥ off`,
-threaded by `freshVal` in the soundness statement. -/
-def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (L : GFactPattern Sig) (off : Nat) : Bool :=
-  (List.range registry.rules.length).all fun k =>
-    match registry.rules[k]? with
-    | none => true
-    | some lr => lr.rule.actions.all fun ap =>
-        ap.clash A ||
-        (match matchActionPat ap A [] with
-         | none => false
-         | some σ =>
-           lr.rule.premises.any fun fp => decide (fp.subst (σ.toSubstOffset off) = L))
-
-/-- Soundness of the bridge: observing `A @ i` means step `i` consumes `L`
-evaluated under the **extended** valuation `freshVal off qv val_i`, which fills
-the renamed fresh metas with step `i`'s own values (the hidden parameters).  The
-proof mirrors the reachability chase (`checkFactCert_sound`): bake `freshVal` into
-the match-eval equation via `eval_freshVal`, so `val_agree` yields the agreement
-directly in `freshVal` terms for `toSubstOffset_eval`. -/
-theorem actionConsumesFactU_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
-    {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off) (hlin : L.isLinear = true)
-    (hchk : actionConsumesFactCheckU registry A L off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
-    {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
-    L.eval (freshVal off qv (dt[i]'hobs.1).valuation)
-      ∈ filterLinear (dt[i]'hobs.1).premise := by
-  obtain ⟨hi, hL, hrule, _, _, _, _⟩ := actionAtIdx_origin htr hobs
-  rw [GStep.mem_label] at hL
-  obtain ⟨ap', hap', haev⟩ := hL
-  obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
-  have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
-  simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
-  have hcap := (List.all_eq_true.mp hcj) ap' hap'
-  rw [Bool.or_eq_true] at hcap
-  rcases hcap with hclash | hmatch
-  · exact absurd haev (GActionPattern.clash_sound hclash dt[i].valuation qv)
-  · cases hm : matchActionPat ap' A [] with
-    | none => rw [hm] at hmatch; simp at hmatch
-    | some σ =>
-      rw [hm, List.any_eq_true] at hmatch
-      obtain ⟨fp, hfpmem, hfpcond⟩ := hmatch
-      have hfpsubst : fp.subst (σ.toSubstOffset off) = L := of_decide_eq_true hfpcond
-      have hAqv : ap'.eval dt[i].valuation = A.eval (freshVal off qv dt[i].valuation) := by
-        rw [haev]; exact (GActionPattern.eval_freshVal (off := off) hoff).symm
-      have hagree := val_agree_of_matchAction hm hAqv
-      have hbridge : (fp.subst (σ.toSubstOffset off)).eval (freshVal off qv dt[i].valuation)
-          = fp.eval dt[i].valuation :=
-        toSubstOffset_eval σ off qv dt[i].valuation fp
-          (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
-      refine Multiset.mem_filter.mpr ⟨?_, GFactPattern.isPersistent_eval_eq_false hlin _⟩
-      rw [GStep.mem_premise]
-      exact ⟨fp, hfpmem, by rw [← hbridge, hfpsubst]⟩
 
 /-- Two elements of a list of length `≤ 1` are equal. -/
 private theorem eq_of_mem_length_le_one {α : Type*} {l : List α} (h : l.length ≤ 1)

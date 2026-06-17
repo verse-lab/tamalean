@@ -1,6 +1,6 @@
 import TamaleanCore.ReplayCert
 import TamaleanCore.MatchDom
-import TamaleanCore.Bridge
+import TamaleanCore.ValuationsBridge
 
 /-!
 # Unification chasing: introducing fresh metas for unmatched parameters
