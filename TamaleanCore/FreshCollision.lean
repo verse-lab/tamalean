@@ -36,15 +36,19 @@ theorem GFactPattern.isPersistent_eval_eq_false {L : GFactPattern Sig}
     have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
     simpa [GFactPattern.eval] using hs
 
-/-- Structural check: every rule action that can emit `A` (does not `clash`)
-matches `A` and the rule has `L` as a premise, with `L` determined by the action
-(`metas ⊆ ap.metas`).  This is purely about rule shape — it does **not** check
-that `L` is linear; that is a separate hypothesis (`isLinear`) of
-`actionConsumes_sound`, needed only to land the consumption in the *linear* part
-of the premise.  Generalises `freshConsumeCheck` from `Fr nPat` to any `L` — the
-**top bridge** of a lineage chase (`L = L_k`). -/
-def actionConsumesFactCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (L : GFactPattern Sig) : Bool :=
+/-- **Action→premise bridge** (unification form, the primitive).  Every rule
+action that can emit `A` (does not `clash`) must match `A` and the rule must have
+`L` as a premise.  The consumed fact `L` need *not* be fully determined by `A`: a
+rule premise's undetermined parameters (hidden session keys/ids) are renamed to
+fresh metas at offset `off` (above `A`'s metas — see `hoff` in the soundness), so
+`L = fp.subst (σ.toSubstOffset off)` may legitimately carry fresh metas `≥ off`.
+The renamed metas are threaded by `freshVal` in the soundness statement.
+
+The projection form `actionConsumesFactCheck` is the special case where `off` is
+pushed above `L`'s metas, so any unbound premise meta renames *outside* `L` and
+the match is forced to determine every parameter. -/
+def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (L : GFactPattern Sig) (off : Nat) : Bool :=
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
     | none => true
@@ -53,18 +57,25 @@ def actionConsumesFactCheck (registry : GRuleRegistry Sig) (A : GActionPattern S
         (match matchActionPat ap A [] with
          | none => false
          | some σ =>
-           lr.rule.premises.any fun fp =>
-             fp.metas.all (· ∈ ap.metas) && decide (fp.subst σ.toSubst = L))
+           lr.rule.premises.any fun fp => decide (fp.subst (σ.toSubstOffset off) = L))
 
-/-- The generalised bridge: if every emitter of `A` consumes the linear fact `L`,
-observing `A @ i` means step `i` consumes `L`. -/
-theorem actionConsumesFact_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
-    {L : GFactPattern Sig} (hlin : L.isLinear = true)
-    (hchk : actionConsumesFactCheck registry A L = true)
+/-- Soundness of the unification bridge: observing `A @ i` means step `i`
+consumes `L` evaluated under the **extended** valuation `freshVal off qv val_i`,
+which fills the renamed fresh metas with step `i`'s own values (the hidden
+parameters).  The proof mirrors the reachability chase (`checkFactCert_sound`):
+bake `freshVal` into the match-eval equation via `eval_freshVal`, so `val_agree`
+yields the agreement directly in `freshVal` terms for `toSubstOffset_eval`.
+
+This is strictly more general than `actionConsumesFact_sound`: when `L` has no
+fresh metas (`metas < off`), `freshVal off qv val_i` agrees with `qv` on it. -/
+theorem actionConsumesFactU_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
+    {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off) (hlin : L.isLinear = true)
+    (hchk : actionConsumesFactCheckU registry A L off = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
     {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
-    L.eval qv ∈ filterLinear (dt[i]'hobs.1).premise := by
-  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
+    L.eval (freshVal off qv (dt[i]'hobs.1).valuation)
+      ∈ filterLinear (dt[i]'hobs.1).premise := by
+  obtain ⟨hi, hL, hrule, _, _, _, _⟩ := actionAtIdx_origin htr hobs
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
@@ -79,16 +90,39 @@ theorem actionConsumesFact_sound (registry : GRuleRegistry Sig) {A : GActionPatt
     | some σ =>
       rw [hm, List.any_eq_true] at hmatch
       obtain ⟨fp, hfpmem, hfpcond⟩ := hmatch
-      rw [Bool.and_eq_true, decide_eq_true_eq] at hfpcond
-      obtain ⟨hfpmetas, hfpsubst⟩ := hfpcond
-      have hagree := val_agree_of_matchAction hm haev
-      have hcovm : ∀ id ∈ fp.metas, dt[i].valuation id = (σ.toSubst id).eval qv := by
-        intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp hfpmetas id hid))
-      have heval : fp.eval dt[i].valuation = L.eval qv := by
-        rw [factTarget_eval hcovm, hfpsubst]
-      refine Multiset.mem_filter.mpr ⟨?_, ?_⟩
-      · rw [GStep.mem_premise]; exact ⟨fp, hfpmem, heval⟩
-      · exact GFactPattern.isPersistent_eval_eq_false hlin qv
+      have hfpsubst : fp.subst (σ.toSubstOffset off) = L := of_decide_eq_true hfpcond
+      have hAqv : ap'.eval dt[i].valuation = A.eval (freshVal off qv dt[i].valuation) := by
+        rw [haev]; exact (GActionPattern.eval_freshVal (off := off) hoff).symm
+      have hagree := val_agree_of_matchAction hm hAqv
+      have hbridge : (fp.subst (σ.toSubstOffset off)).eval (freshVal off qv dt[i].valuation)
+          = fp.eval dt[i].valuation :=
+        toSubstOffset_eval σ off qv dt[i].valuation fp
+          (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
+      refine Multiset.mem_filter.mpr ⟨?_, GFactPattern.isPersistent_eval_eq_false hlin _⟩
+      rw [GStep.mem_premise]
+      exact ⟨fp, hfpmem, by rw [← hbridge, hfpsubst]⟩
+
+/-- **Action→premise bridge** (projection form).  The unification check with the
+offset pushed above both `A`'s and `L`'s metas: an unbound premise meta would
+rename to a value `≥ metaCeil L.metas`, outside `L`, so the match is forced to
+determine every premise parameter — recovering the original `metas ⊆ ap.metas`
+projection.  The **top bridge** of a lineage chase when `L = L_k` has no hidden
+parameters; otherwise use `actionConsumesFactCheckU` directly. -/
+def actionConsumesFactCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (L : GFactPattern Sig) : Bool :=
+  actionConsumesFactCheckU registry A L (max (metaCeil A.metas) (metaCeil L.metas))
+
+/-- The projection bridge as a corollary of `actionConsumesFactU_sound`: with the
+offset above `L`'s metas, `freshVal` agrees with `qv` on `L` (`eval_freshVal`), so
+the consumption lands at `L.eval qv`. -/
+theorem actionConsumesFact_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
+    {L : GFactPattern Sig} (hlin : L.isLinear = true)
+    (hchk : actionConsumesFactCheck registry A L = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
+    L.eval qv ∈ filterLinear (dt[i]'hobs.1).premise := by
+  have h := actionConsumesFactU_sound registry (Nat.le_max_left _ _) hlin hchk htr qv hobs
+  rwa [GFactPattern.eval_freshVal (Nat.le_max_right _ _)] at h
 
 /-- Every rule action that can emit `A` matches it and the rule consumes
 `Fr nPat`, the fresh term being determined by the action (`metas ⊆ ap.metas`). -/
