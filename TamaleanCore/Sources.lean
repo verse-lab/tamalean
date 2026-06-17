@@ -65,20 +65,23 @@ def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Si
 
 /-- **One covering step** (the atom of the covering induction).  A fact `F` present
 in a reachable state was produced by an *earlier* step `p` that fired one of the
-covering `rules`, and `p`'s own premises were available before it — the recursion
-target for the next covering step.  Combines `fact_origin`, `Sources.complete`, and
-`GTransition.premise_avail`. -/
+covering `rules`, `p`'s side conditions held, and `p`'s own premises were
+available before it — the recursion target for the next covering step.  Combines
+`fact_origin`, `Sources.complete`, and `GTransition.premise_avail`.  The side
+conditions are what let an *impossible* source be ruled out (e.g. `pub`'s
+`isConst` cannot hold for a fresh secret). -/
 theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (S : Sources registry F) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
     {qv : Sig.TermValuation} (hmem : F.eval qv ∈ s₁) :
     ∃ p, ∃ hp : p < dt.length, p < i ∧ (dt[p]'hp).lawfulRule ∈ S.rules ∧
-      F.eval qv ∈ (dt[p]'hp).conclusion ∧
+      F.eval qv ∈ (dt[p]'hp).conclusion ∧ (dt[p]'hp).sideConditionsHold ∧
       ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧ ∀ f ∈ (dt[p]'hp).premise, f ∈ s₀ := by
-  obtain ⟨p, hp, hpi, hconcl, _, _⟩ := fact_origin hpre hmem
+  obtain ⟨p, hp, hpi, hconcl, _, hside⟩ := fact_origin hpre hmem
   obtain ⟨sf, hsteps⟩ := htr
   obtain ⟨s₀, _, hpre₀, htrans⟩ := hsteps.decompose hp
-  exact ⟨p, hp, hpi, S.complete ⟨sf, hsteps⟩ hp hconcl, hconcl, s₀, hpre₀, htrans.premise_avail⟩
+  exact ⟨p, hp, hpi, S.complete ⟨sf, hsteps⟩ hp hconcl, hconcl, hside, s₀, hpre₀,
+    htrans.premise_avail⟩
 
 /-- A fact whose covering sources are **empty** is never produced — hence never in
 any reachable state.  (The base/impossible leaf of a covering search; e.g. a `KU`
@@ -144,7 +147,7 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
   | succ n ih =>
     intro F hcov i s₁ hpre qv hmem
     simp only [GRuleRegistry.Covered] at hcov
-    obtain ⟨p, hp, hpi, hrule, _, s₀, hpre₀, hprem⟩ :=
+    obtain ⟨p, hp, hpi, hrule, _, _, s₀, hpre₀, hprem⟩ :=
       (registry.resolveSources refs F).producer htr hpre hmem
     rcases hcov _ hrule with hP | ⟨G, hGmem, hGcov⟩
     · exact ⟨p, hp, hpi, hP⟩
