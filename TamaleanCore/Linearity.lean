@@ -182,6 +182,24 @@ theorem GDetailedTrace.two_le_consumed {dt : GDetailedTrace Sig} {f : GFact Sig}
   rw [hmi, hmj] at key
   simp only [GDetailedTrace.consumed]; omega
 
+private theorem map_sum_le_map_sum {α : Type*} (f g : α → ℕ) :
+    ∀ (l : List α), (∀ x ∈ l, f x ≤ g x) → (l.map f).sum ≤ (l.map g).sum
+  | [], _ => by simp
+  | a :: t, h => by
+    simp only [List.map_cons, List.sum_cons]
+    have h0 : f a ≤ g a := h a (by simp)
+    have ht := map_sum_le_map_sum f g t (fun x hx => h x (by simp [hx]))
+    omega
+
+/-- **Lineage step.**  If every step produces `Lₘ` no more often than it consumes
+`Lₚᵣₑᵥ`, then so do the totals — the inequality that propagates uniqueness up a
+linear-fact chain (`produced Lₘ ≤ consumed Lₚᵣₑᵥ`). -/
+theorem GDetailedTrace.produced_le_consumed_of_cover {dt : GDetailedTrace Sig}
+    {Lm Lprev : GFact Sig}
+    (h : ∀ ra ∈ dt, ra.linProduces Lm ≤ ra.linConsumes Lprev) :
+    dt.produced Lm ≤ dt.consumed Lprev :=
+  map_sum_le_map_sum _ _ dt h
+
 /-- Dual: a total production `≥ 2` of a fact each step produces `≤ 1` of comes
 from two *distinct* producing steps. -/
 theorem GDetailedTrace.exists_two_producers {dt : GDetailedTrace Sig} {f : GFact Sig}
@@ -195,5 +213,20 @@ theorem GDetailedTrace.exists_two_producers {dt : GDetailedTrace Sig} {f : GFact
     exists_two_pos hle' (by simpa [GDetailedTrace.produced] using h)
   rw [List.getElem_map] at hpi hpj
   exact ⟨i, j, by simpa using hi, by simpa using hj, hij, hpi, hpj⟩
+
+/-- **Linear-fact collision** (general `NonInjectiveFactInstance`).  A *uniquely
+produced* linear fact (`produced ≤ 1`) consumed by two steps forces them equal —
+independent of *how* uniqueness was established (`Fr` directly, or via a lineage
+chain).  `2 ≤ consumed ≤ produced ≤ 1` is the contradiction. -/
+theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {L : GFact Sig} (huniq : dt.produced L ≤ 1)
+    {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
+    (hci : L ∈ filterLinear dt[i].premise) (hcj : L ∈ filterLinear dt[j].premise) :
+    i = j := by
+  by_contra hne
+  have hc2 := dt.two_le_consumed hi hj hne
+    (Multiset.count_pos.mpr hci) (Multiset.count_pos.mpr hcj)
+  have := registry.consumed_le_produced htr L
+  omega
 
 end TamaleanCore

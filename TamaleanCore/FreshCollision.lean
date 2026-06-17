@@ -17,10 +17,34 @@ namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-- Every rule action that can emit `A` matches it and the rule consumes
-`Fr nPat`, the fresh term being determined by the action (`metas ⊆ ap.metas`). -/
-def freshConsumeCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (nPat : Sig.GTermPattern) : Bool :=
+/-- A fact pattern whose head is a linear fact (`In`/`Out`/`Fr`, or a
+non-persistent `ProtoFact`).  Decided structurally; persistence is head-only. -/
+def GFactPattern.isLinear : GFactPattern Sig → Bool
+  | .In _ | .Out _ | .Fr _ => true
+  | .KD _ | .KU _ => false
+  | .ProtoFact s _ => ! Sig.persistent s
+
+theorem GFactPattern.isPersistent_eval_eq_false {L : GFactPattern Sig}
+    (h : L.isLinear = true) (qv : Sig.TermValuation) : (L.eval qv).isPersistent = false := by
+  cases L with
+  | In t => rfl
+  | Out t => rfl
+  | Fr t => rfl
+  | KD t => simp [GFactPattern.isLinear] at h
+  | KU t => simp [GFactPattern.isLinear] at h
+  | ProtoFact s args =>
+    have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
+    simpa [GFactPattern.eval] using hs
+
+/-- Structural check: every rule action that can emit `A` (does not `clash`)
+matches `A` and the rule has `L` as a premise, with `L` determined by the action
+(`metas ⊆ ap.metas`).  This is purely about rule shape — it does **not** check
+that `L` is linear; that is a separate hypothesis (`isLinear`) of
+`actionConsumes_sound`, needed only to land the consumption in the *linear* part
+of the premise.  Generalises `freshConsumeCheck` from `Fr nPat` to any `L` — the
+**top bridge** of a lineage chase (`L = L_k`). -/
+def actionConsumesFactCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (L : GFactPattern Sig) : Bool :=
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
     | none => true
@@ -30,20 +54,16 @@ def freshConsumeCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
          | none => false
          | some σ =>
            lr.rule.premises.any fun fp =>
-             fp.metas.all (· ∈ ap.metas) && decide (fp.subst σ.toSubst = .Fr nPat))
+             fp.metas.all (· ∈ ap.metas) && decide (fp.subst σ.toSubst = L))
 
-/-- A `Fr` fact in a step's premise is in its linear part. -/
-theorem mem_filterLinear_Fr {s : Multiset (GFact Sig)} {t : Sig.GTerm}
-    (h : GFact.Fr t ∈ s) : GFact.Fr t ∈ filterLinear s :=
-  Multiset.mem_filter.mpr ⟨h, by simp⟩
-
-/-- **The bridge.**  If every emitter of `A` is checked to consume `Fr nPat`,
-then observing `A(n) @ i` means step `i` consumes `Fr n`. -/
-theorem freshConsume_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
-    {nPat : Sig.GTermPattern} (hchk : freshConsumeCheck registry A nPat = true)
+/-- The generalised bridge: if every emitter of `A` consumes the linear fact `L`,
+observing `A @ i` means step `i` consumes `L`. -/
+theorem actionConsumesFact_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
+    {L : GFactPattern Sig} (hlin : L.isLinear = true)
+    (hchk : actionConsumesFactCheck registry A L = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
     {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
-    GFact.Fr (nPat.eval qv) ∈ filterLinear (dt[i]'hobs.1).premise := by
+    L.eval qv ∈ filterLinear (dt[i]'hobs.1).premise := by
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
@@ -64,24 +84,59 @@ theorem freshConsume_sound (registry : GRuleRegistry Sig) {A : GActionPattern Si
       have hagree := val_agree_of_matchAction hm haev
       have hcovm : ∀ id ∈ fp.metas, dt[i].valuation id = (σ.toSubst id).eval qv := by
         intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp hfpmetas id hid))
-      have heval : fp.eval dt[i].valuation = (GFactPattern.Fr nPat).eval qv := by
+      have heval : fp.eval dt[i].valuation = L.eval qv := by
         rw [factTarget_eval hcovm, hfpsubst]
-      apply mem_filterLinear_Fr
-      rw [GStep.mem_premise]
-      exact ⟨fp, hfpmem, by rw [heval]; rfl⟩
+      refine Multiset.mem_filter.mpr ⟨?_, ?_⟩
+      · rw [GStep.mem_premise]; exact ⟨fp, hfpmem, heval⟩
+      · exact GFactPattern.isPersistent_eval_eq_false hlin qv
 
-/-- **Freshness collision.**  If two observed actions both carry the fresh term
-`n` and each forces its step to consume `Fr n`, the two steps coincide. -/
+/-- Every rule action that can emit `A` matches it and the rule consumes
+`Fr nPat`, the fresh term being determined by the action (`metas ⊆ ap.metas`). -/
+def actionConsumesFreshCheck (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (nPat : Sig.GTermPattern) : Bool :=
+  actionConsumesFactCheck registry A (.Fr nPat)
+
+/-- **The bridge.**  If every emitter of `A` is checked to consume `Fr nPat`,
+then observing `A(n) @ i` means step `i` consumes `Fr n`. -/
+theorem freshConsume_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
+    {nPat : Sig.GTermPattern} (hchk : actionConsumesFreshCheck registry A nPat = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
+    GFact.Fr (nPat.eval qv) ∈ filterLinear (dt[i]'hobs.1).premise := by
+  have hlin : GFactPattern.isLinear (.Fr nPat) = true := rfl
+  apply actionConsumesFact_sound registry hlin hchk htr qv hobs
+
+/-- **Collision via a shared uniquely-produced linear fact** (the two-chain
+generalisation).  If two observed actions `A`, `B` each force their step to
+consume the *same* linear fact `L` (the top of a lineage), and `L` is uniquely
+produced (`huniq`, established by walking the lineage chain down to a fresh fact
+with `uniquelyProduced_link`/`produced_Fr_le_one`), then the two steps coincide.
+
+Both chains feed in via `huniq`: `A`'s chain and `B`'s chain meet at `L`, whose
+unique production is the lineage result. -/
+theorem actionsCollision_sound (registry : GRuleRegistry Sig) {A B : GActionPattern Sig}
+    {L : GFactPattern Sig} (hlin : L.isLinear = true)
+    (hca : actionConsumesFactCheck registry A L = true)
+    (hcb : actionConsumesFactCheck registry B L = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    (huniq : dt.produced (L.eval qv) ≤ 1) {i j : Nat}
+    (hoa : dt.actionAtIdx (A.eval qv) i) (hob : dt.actionAtIdx (B.eval qv) j) :
+    i = j :=
+  registry.linearCollision htr huniq hoa.1 hob.1
+    (actionConsumesFact_sound registry hlin hca htr qv hoa)
+    (actionConsumesFact_sound registry hlin hcb htr qv hob)
+
+/-- **Freshness collision** (depth-0 case).  Both actions consume `Fr n`
+directly, whose unique production is `produced_Fr_le_one`. -/
 theorem freshCollision_sound (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
     {A B : GActionPattern Sig} {nPat : Sig.GTermPattern}
-    (hca : freshConsumeCheck registry A nPat = true)
-    (hcb : freshConsumeCheck registry B nPat = true)
+    (hca : actionConsumesFreshCheck registry A nPat = true)
+    (hcb : actionConsumesFreshCheck registry B nPat = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (qv : Sig.TermValuation) {i j : Nat}
     (hoa : dt.actionAtIdx (A.eval qv) i) (hob : dt.actionAtIdx (B.eval qv) j) :
     i = j :=
-  fresh_consumed_unique hwf htr hfu hoa.1 hob.1
-    (freshConsume_sound registry hca htr qv hoa)
-    (freshConsume_sound registry hcb htr qv hob)
+  actionsCollision_sound registry (L := .Fr nPat) rfl hca hcb htr qv
+    (produced_Fr_le_one hwf htr hfu (nPat.eval qv)) hoa hob
 
 end TamaleanCore

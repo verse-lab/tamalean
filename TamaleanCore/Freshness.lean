@@ -84,18 +84,14 @@ theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
   | KU p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
   | ProtoFact s args => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
 
-/-- **Fresh-collision closing rule.**  In a valid trace, two steps that consume
-the same fresh fact `Fr t` are the same step. -/
-theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+/-- **Freshness base case.**  A fresh fact is produced at most once: two
+producers would be two `Fresh t` actions at distinct timepoints, contradicting
+`FreshUnique`.  This is `L₀` of a lineage chain (`uniquelyProduced (Fr t)`). -/
+theorem produced_Fr_le_one {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {t : Sig.GTerm} {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
-    (hci : GFact.Fr t ∈ filterLinear dt[i].premise)
-    (hcj : GFact.Fr t ∈ filterLinear dt[j].premise) : i = j := by
-  by_contra hne
-  have hc2 : 2 ≤ dt.consumed (GFact.Fr t) :=
-    dt.two_le_consumed hi hj hne (Multiset.count_pos.mpr hci) (Multiset.count_pos.mpr hcj)
-  have hp2 : 2 ≤ dt.produced (GFact.Fr t) :=
-    le_trans hc2 (registry.consumed_le_produced htr _)
+    (t : Sig.GTerm) : dt.produced (GFact.Fr t) ≤ 1 := by
+  by_contra h
+  have hp2 : 2 ≤ dt.produced (GFact.Fr t) := by omega
   have hle : ∀ k, ∀ _ : k < dt.length, dt[k].linProduces (GFact.Fr t) ≤ 1 := by
     intro k hk
     rcases Nat.lt_or_ge (dt[k].linProduces (GFact.Fr t)) 1 with hh | hh
@@ -105,5 +101,15 @@ theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frF
   have hfa := (GStep.fresh_of_linProduces hwf (registry.rule_mem_of_traces htr ha) hpa).1
   have hfb := (GStep.fresh_of_linProduces hwf (registry.rule_mem_of_traces htr hb) hpb).1
   exact hab (hfu t a b ⟨ha, hfa⟩ ⟨hb, hfb⟩)
+
+/-- **Fresh-collision closing rule.**  In a valid trace, two steps that consume
+the same fresh fact `Fr t` are the same step.  The `Fr` (depth-0) instance of the
+general linear-fact collision, with uniqueness from `produced_Fr_le_one`. -/
+theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {t : Sig.GTerm} {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
+    (hci : GFact.Fr t ∈ filterLinear dt[i].premise)
+    (hcj : GFact.Fr t ∈ filterLinear dt[j].premise) : i = j :=
+  registry.linearCollision htr (produced_Fr_le_one hwf htr hfu t) hi hj hci hcj
 
 end TamaleanCore

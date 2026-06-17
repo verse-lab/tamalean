@@ -13,6 +13,7 @@ import TamaleanCore.Determinacy
 import TamaleanCore.DSL
 import TamaleanCore.FreshCollision
 import TamaleanCore.Freshness
+import TamaleanCore.Lineage
 import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom

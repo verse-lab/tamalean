@@ -174,8 +174,8 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
       for idx in [0:univ.size] do
         let np ← mkAppOptM ``GTermPattern.metaVar
           #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit idx])]
-        if (← evalBool (← mkAppM ``freshConsumeCheck #[registry, qA, np]))
-            && (← evalBool (← mkAppM ``freshConsumeCheck #[registry, qB, np])) then
+        if (← evalBool (← mkAppM ``actionConsumesFreshCheck #[registry, qA, np]))
+            && (← evalBool (← mkAppM ``actionConsumesFreshCheck #[registry, qB, np])) then
           np? := some np; break
       let some np := np?
         | throwError "tamarin_check: no shared fresh term forces both antecedents to \
@@ -184,9 +184,9 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
         let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
           #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
             (mkConst ``Bool.true))]
-        let hca ← mkDecideProof (← mkEq (← mkAppM ``freshConsumeCheck #[registry, qA, np])
+        let hca ← mkDecideProof (← mkEq (← mkAppM ``actionConsumesFreshCheck #[registry, qA, np])
           (mkConst ``Bool.true))
-        let hcb ← mkDecideProof (← mkEq (← mkAppM ``freshConsumeCheck #[registry, qB, np])
+        let hcb ← mkDecideProof (← mkEq (← mkAppM ``actionConsumesFreshCheck #[registry, qB, np])
           (mkConst ``Bool.true))
         let proof ← mkAppM ``freshCollision_sound
           #[registry, hwf, hca, hcb, htr, hfu, qv,
