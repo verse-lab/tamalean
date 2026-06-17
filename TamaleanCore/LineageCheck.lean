@@ -1,4 +1,4 @@
-import TamaleanCore.FreshCollision
+import TamaleanCore.CertCheck
 import TamaleanCore.Lineage
 
 /-!
@@ -36,7 +36,7 @@ private theorem count_map_le_countP {α β : Type*} [DecidableEq β] (f : α →
 /-- One lineage link, as a registry check: at most one conclusion can produce
 `Lm` (`prod≤1`), and any such conclusion matches `Lm` while the rule consumes the
 lineage premise `Lprev` (`cover`/`cons≥1`).  Decidable; `Lprev`'s linearity is a
-separate hypothesis of the soundness lemma (as for `actionConsumesFactCheck`). -/
+separate hypothesis of the soundness lemma (as for `actionConsumesFactCheckU`). -/
 def lineageCoverCheck (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) : Bool :=
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
@@ -116,8 +116,8 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
 /-- **One lineage link, decidably.**  If `Lprev` is uniquely produced and the
 `lineageCoverCheck` for `(Lm, Lprev)` holds, then `Lm` is uniquely produced.
 Chained from `produced_Fr_le_one`, a list of these checks establishes
-`uniquelyProduced L_k` for the fact an action consumes — `huniq` for
-`actionsCollision_sound`, no hand-supplied covers. -/
+`uniquelyProduced L_k` for the fact an action consumes — the uniqueness
+`chainUniquelyProduced` folds along a chain, no hand-supplied covers. -/
 theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {Lm Lprev : GFactPattern Sig} (qv : Sig.TermValuation) (hlinPrev : Lprev.isLinear = true)

@@ -229,4 +229,23 @@ theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} {dt : GDeta
   have := registry.consumed_le_produced htr L
   omega
 
+/-- A fact pattern whose head is a linear fact (`In`/`Out`/`Fr`, or a
+non-persistent `ProtoFact`).  Decided structurally; persistence is head-only. -/
+def GFactPattern.isLinear : GFactPattern Sig → Bool
+  | .In _ | .Out _ | .Fr _ => true
+  | .KD _ | .KU _ => false
+  | .ProtoFact s _ => ! Sig.persistent s
+
+theorem GFactPattern.isPersistent_eval_eq_false {L : GFactPattern Sig}
+    (h : L.isLinear = true) (qv : Sig.TermValuation) : (L.eval qv).isPersistent = false := by
+  cases L with
+  | In t => rfl
+  | Out t => rfl
+  | Fr t => rfl
+  | KD t => simp [GFactPattern.isLinear] at h
+  | KU t => simp [GFactPattern.isLinear] at h
+  | ProtoFact s args =>
+    have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
+    simpa [GFactPattern.eval] using hs
+
 end TamaleanCore

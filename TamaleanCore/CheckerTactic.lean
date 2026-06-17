@@ -1,8 +1,7 @@
 import TamaleanCore.CertName
 import TamaleanCore.CertCheckSound
 import TamaleanCore.Consequent
-import TamaleanCore.FreshCollision
-import TamaleanCore.IndirectCollision
+import TamaleanCore.LinearCollision
 import TamaleanCore.DSL
 
 /-!

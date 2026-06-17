@@ -184,14 +184,14 @@ theorem running_or_finish_self :
   tamarin_check
 
 /-!
-## Freshness collision (`#i = #j` from a shared fresh term)
+## Linear-fact collision (`#i = #j` from a shared fresh term)
 
 A different reduction mode: not reachability, but the `NonInjectiveFactInstance`
 closing rule.  `Register(_,_,n)` is emitted only by `registerPsk`, which consumes
 `Fr n`; so two registrations of the *same* fresh `n` must be the same step — a
 given fresh value is registered at most once.  `tamarin_check` discharges it via
-the linear-consumption kernel + `FreshUnique` (`freshCollision_sound`), with no
-backward search. -/
+the linear-consumption kernel + `FreshUnique` (`chainCollision_sound`, with the
+empty chain — the `k = 0` direct case), with no backward search. -/
 theorem register_fresh_unique :
     tamarinProperty
       All a b c d n #i #j.
@@ -216,8 +216,8 @@ theorem running_nonce_unique :
 `St_I_1` — *not* `Fr` directly.  But `St_I_1`'s producer `i1Send` consumes the
 nonce `Fr n`, so the lineage bottoms at a fresh fact and two `Commit`s with the
 same nonce coincide.  `tamarin_check` finds the lineage (`St_I_1 ← Fr n`, with
-hidden `sid`/`psk` renamed fresh) and discharges it via `indirectCollision_sound`
-(producer-uniqueness through `fresh_consumed_unique`). -/
+hidden `sid`/`psk` renamed fresh) and discharges it via `chainCollision_sound`
+(the `k = 1` chain; producer-uniqueness through `fresh_consumed_unique`). -/
 theorem commit_injective :
     tamarinProperty
       All I R n #i #j.
