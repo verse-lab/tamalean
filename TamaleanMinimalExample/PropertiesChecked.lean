@@ -198,4 +198,16 @@ theorem register_fresh_unique :
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   tamarin_check
 
+/-- **Running uniqueness** (direct; an agreement event).  `Running("R","I",…)` is
+emitted only by `i1Send` — the responder's `Running("I","R",…)` has clashing
+constant tags — and `i1Send` consumes the nonce `Fr n` *directly*.  So two
+`Running`s carrying the same nonce coincide: the same depth-0 collision as
+`register`, on the initiator's agreement event. -/
+theorem running_nonce_unique :
+    tamarinProperty
+      All I R n #i #j.
+        Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i & Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #j
+          ==> #i = #j := by
+  tamarin_check
+
 end TamaleanMinimalExample.PropertiesChecked
