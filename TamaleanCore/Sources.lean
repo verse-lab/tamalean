@@ -63,6 +63,34 @@ def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Si
     exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
       List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
 
+/-- **One covering step** (the atom of the covering induction).  A fact `F` present
+in a reachable state was produced by an *earlier* step `p` that fired one of the
+covering `rules`, and `p`'s own premises were available before it — the recursion
+target for the next covering step.  Combines `fact_origin`, `Sources.complete`, and
+`GTransition.premise_avail`. -/
+theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (S : Sources registry F) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
+    {qv : Sig.TermValuation} (hmem : F.eval qv ∈ s₁) :
+    ∃ p, ∃ hp : p < dt.length, p < i ∧ (dt[p]'hp).lawfulRule ∈ S.rules ∧
+      F.eval qv ∈ (dt[p]'hp).conclusion ∧
+      ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧ ∀ f ∈ (dt[p]'hp).premise, f ∈ s₀ := by
+  obtain ⟨p, hp, hpi, hconcl, _, _⟩ := fact_origin hpre hmem
+  obtain ⟨sf, hsteps⟩ := htr
+  obtain ⟨s₀, _, hpre₀, htrans⟩ := hsteps.decompose hp
+  exact ⟨p, hp, hpi, S.complete ⟨sf, hsteps⟩ hp hconcl, hconcl, s₀, hpre₀, htrans.premise_avail⟩
+
+/-- A fact whose covering sources are **empty** is never produced — hence never in
+any reachable state.  (The base/impossible leaf of a covering search; e.g. a `KU`
+goal all of whose sources `clash`.) -/
+theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (S : Sources registry F) (hempty : S.rules = []) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {i : Nat} {s₁ : GState Sig}
+    (hpre : GSteps registry initialState (dt.take i) s₁) {qv : Sig.TermValuation}
+    (hmem : F.eval qv ∈ s₁) : False := by
+  obtain ⟨_, _, _, hrule, _⟩ := S.producer htr hpre hmem
+  simp [hempty] at hrule
+
 /-- A user-provable **source refinement** (Tamarin's "sources lemma"): a sharper
 `Sources` for facts matching `pattern`.  Injecting one tightens / terminates a
 covering search; `frFromFresh` is the spirit of it for `Fr`. -/
