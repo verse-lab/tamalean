@@ -26,6 +26,7 @@ import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
 import TamaleanCore.Semantics
 import TamaleanCore.Signature
+import TamaleanCore.Sources
 import TamaleanCore.Tactic
 import TamaleanCore.Term
 import TamaleanCore.TraceFormula

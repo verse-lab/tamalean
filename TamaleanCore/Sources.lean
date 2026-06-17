@@ -1,0 +1,112 @@
+import TamaleanCore.CertCheck
+
+/-!
+# Raw sources for the covering (message-deduction) direction
+
+For reachability we ask *"is fact `F` producible?"* and exhibit **one** source
+chain (`factSourcesIdx`, match-based).  For secrecy / message deduction we ask the
+dual: *"`F` is producible **only** these ways"* — we must **cover every** producer
+of `F` (each branch then leads to some action on the property side, or is
+impossible).
+
+A `Sources registry F` *is* that covering set: a list of rules, proven to be a
+**subset of the registry** and **complete** (every producer of an `F`-match fired
+one of them).  `rawSources F` is the auto-computed over-approximation — every rule
+whose conclusion does not `clash` `F` (the registry already contains the
+materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers them).
+
+A future **source-refinement** layer (Tamarin's "sources lemmas") lets a user
+inject a *smaller* `Sources` for a pattern, carrying its own completeness proof.
+We account for it via `SourceRefinement` / `resolveSources`, but pass the **empty**
+list for now (so `resolveSources` is exactly `rawSources`).
+-/
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
+valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
+the completeness contract a covering search relies on — and the soundness
+obligation a refinement must discharge. -/
+def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+    (rules : List (GLawfulProtocolRule Sig)) : Prop :=
+  ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+    ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
+      F.eval qv ∈ (dt[k]'hk).conclusion → (dt[k]'hk).lawfulRule ∈ rules
+
+/-- A **covering set of sources** for a fact pattern `F`: a list of rules that is a
+subset of the registry and `SourcesCovered`, bundled with its own proof. -/
+structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
+  /-- The covering rules. -/
+  rules : List (GLawfulProtocolRule Sig)
+  /-- They are genuine registry rules. -/
+  subset : rules ⊆ registry.rules
+  /-- They cover every producer of an `F`-match in a valid trace. -/
+  complete : registry.SourcesCovered F rules
+
+/-- **Auto-computed raw sources** (over-approximation): every registry rule with a
+conclusion that does not `clash` `F`.  A step concluding an `F`-match has a
+non-`clash`ing conclusion (`clash_sound`) and fires a registered rule
+(`rule_mem_of_mem`), so it lands in the filter — hence `complete`. -/
+def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+    Sources registry F where
+  rules := registry.rules.filter fun lr => lr.rule.conclusions.any fun fp => ! fp.clash F
+  subset := fun _ ha => (List.mem_filter.mp ha).1
+  complete := by
+    intro dt htr k hk qv hg
+    obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp hg
+    have hncl : (! fp.clash F) = true := by
+      cases hc : fp.clash F with
+      | false => rfl
+      | true => exact absurd hfpev (GFactPattern.clash_sound hc (dt[k]'hk).valuation qv)
+    exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
+      List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
+
+/-- A user-provable **source refinement** (Tamarin's "sources lemma"): a sharper
+`Sources` for facts matching `pattern`.  Injecting one tightens / terminates a
+covering search; `frFromFresh` is the spirit of it for `Fr`. -/
+structure SourceRefinement (registry : GRuleRegistry Sig) where
+  pattern : GFactPattern Sig
+  sources : Sources registry pattern
+
+/-- The covering sources for `F`: the first registered refinement whose pattern is
+`F`, else the auto-computed raw sources.  Returns a `Sources registry F` — so its
+completeness travels with it.  With no refinements this is exactly `rawSources`. -/
+def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
+    List (SourceRefinement registry) → (F : GFactPattern Sig) → Sources registry F
+  | [], F => registry.rawSources F
+  | r :: rest, F => if h : r.pattern = F then h ▸ r.sources else registry.resolveSources rest F
+
+-- ============================================================================
+-- Thin term-facing layer (message deduction, à la Tamarin)
+-- ============================================================================
+
+/-!
+Refinements are most natural to *state* over **terms** — "the intruder can
+construct a term matching `t` only via these ingredients" — even though the engine
+reasons over facts.  A user provides a `TermSourceRefinement` instance: the term
+pattern (the class index), its **ingredients** (the covering rules the search
+branches over), and a **soundness** proof; it expands to a fact-level
+`SourceRefinement` for `KU t`.  Since `KU` is just a fact constructor, this adds no
+power and no soundness surface — only the Tamarin-style term-first phrasing.
+-/
+
+/-- A user-stated **term source refinement** (a Tamarin "sources lemma") for the
+intruder *constructing* a term matching `t`: the `ingredients` are the only rules
+that can produce `KU t` (so the covering search branches over just these),
+justified by `sound`.  A class so the search can resolve it by the term pattern. -/
+class TermSourceRefinement (registry : GRuleRegistry Sig) (t : Sig.GTermPattern) where
+  /-- The covering rules — what the intruder needs to construct `t`. -/
+  ingredients : List (GLawfulProtocolRule Sig)
+  /-- They are genuine registry rules. -/
+  subset : ingredients ⊆ registry.rules
+  /-- They cover every producer of `KU t`. -/
+  sound : registry.SourcesCovered (.KU t) ingredients
+
+/-- Expand a term refinement into the fact-level `SourceRefinement` for `KU t`. -/
+def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GTermPattern)
+    [inst : TermSourceRefinement registry t] : SourceRefinement registry :=
+  ⟨.KU t, ⟨inst.ingredients, inst.subset, inst.sound⟩⟩
+
+end TamaleanCore
