@@ -23,14 +23,6 @@ namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-- Every step of a valid trace fired a registered rule. -/
-theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig}
-    {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) {k : Nat} (hk : k < dt.length) :
-    dt[k].lawfulRule ∈ registry.rules := by
-  obtain ⟨sf, hsteps⟩ := h
-  obtain ⟨s₁, s₂, _, ht⟩ := hsteps.decompose hk
-  exact ht.rule_mem
-
 /-- A registry produces `Fr` facts only via a `Fresh`-emitting rule with that
 sole conclusion.  Vacuous for protocol rules (they cannot conclude `Fr`); a fixed
 fact about the attacker rules (only `fr` concludes `Fr`, emitting `Fresh`). -/

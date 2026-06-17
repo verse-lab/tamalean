@@ -222,4 +222,19 @@ lemma actionAtIdx_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   obtain ⟨s₁, s₂, hpre, ht⟩ := hsteps.decompose hi
   exact ⟨hi, hmem, ht.rule_mem, ht.side, s₁, hpre, ht.premise_avail⟩
 
+/-- Every step (by index) of a valid trace fired a registered rule. -/
+theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) {k : Nat} (hk : k < dt.length) :
+    dt[k].lawfulRule ∈ registry.rules := by
+  obtain ⟨sf, hsteps⟩ := h
+  obtain ⟨s₁, s₂, _, ht⟩ := hsteps.decompose hk
+  exact ht.rule_mem
+
+/-- Every step occurring in a valid trace fired a registered rule. -/
+theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {ra : GStep Sig} (hra : ra ∈ dt) :
+    ra.lawfulRule ∈ registry.rules := by
+  obtain ⟨k, hk, hke⟩ := List.mem_iff_getElem.mp hra
+  exact hke ▸ registry.rule_mem_of_traces htr hk
+
 end TamaleanCore

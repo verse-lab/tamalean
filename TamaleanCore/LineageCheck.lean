@@ -113,13 +113,6 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
           rw [GStep.linConsumes]; exact Multiset.count_pos.mpr hmemp
         omega
 
-/-- Every step occurring in a valid trace fired a registered rule. -/
-theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {ra : GStep Sig} (hra : ra ∈ dt) :
-    ra.lawfulRule ∈ registry.rules := by
-  obtain ⟨k, hk, hke⟩ := List.mem_iff_getElem.mp hra
-  exact hke ▸ registry.rule_mem_of_traces htr hk
-
 /-- **One lineage link, decidably.**  If `Lprev` is uniquely produced and the
 `lineageCoverCheck` for `(Lm, Lprev)` holds, then `Lm` is uniquely produced.
 Chained from `produced_Fr_le_one`, a list of these checks establishes
