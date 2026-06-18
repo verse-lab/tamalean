@@ -22,6 +22,7 @@ import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
+import TamaleanCore.Refutation
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
