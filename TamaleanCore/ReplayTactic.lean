@@ -45,8 +45,9 @@ sub-plans, or replay errors with a count mismatch.
 Truly unsupported reductions/closers still `throwError` (no `sorry`).
 -/
 
-namespace TamaleanCore
+namespace TamaleanCore.Refutation.Checker
 
+open TamaleanCore
 open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
 
 /-- The threaded environment for a replay: the fixed signature/registry/valuation
@@ -700,4 +701,4 @@ elab "replay" planStx:term : tactic => do
       { registry, tsig, qv, htr := .fvar htr, hfu := .fvar hfu, obs, consumed := #[] }
     replayPlan ctx g2 planExpr
 
-end TamaleanCore
+end TamaleanCore.Refutation.Checker

@@ -23,6 +23,8 @@ import TamaleanCore.MatchSound
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
 import TamaleanCore.Refutation
+import TamaleanCore.RefutationChecker
+import TamaleanCore.RefutationSearch
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.ReplayTactic

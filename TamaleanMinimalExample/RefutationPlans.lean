@@ -1,5 +1,6 @@
 import TamaleanCore.Refutation
 import TamaleanCore.ReplayTactic
+import TamaleanCore.RefutationChecker
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Freshness
 import TamaleanCore.Checker
@@ -27,8 +28,8 @@ then `contra` (`#i = #j` vs `#i ≠ #j`).
 
 namespace TamaleanMinimalExample.RefutationPlans
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signature
+  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
 def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
@@ -85,6 +86,41 @@ theorem register_fresh_unique_replay :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   replay registerPlan
+
+/-!
+The **same** collision lemma, this time via the **structural** `checkPlan` /
+`checkPlan_sound` (recursion on the `Plan` datatype) replaying the *existing*
+`registerPlan` value unchanged.  We negate the goal (`by_contra`), seed the
+constraint context with the two observations and the index disequality, realise it
+with a single `env` mapping slot `0 ↦ i`, `1 ↦ j`, and let `checkPlan_sound` —
+fed `registerPlan` and the `by decide`-rechecked acceptance — derive `False`.
+-/
+set_option maxRecDepth 8000 in
+theorem register_fresh_unique_check :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  intro a b c d n i j dt htr hfu hAnd
+  obtain ⟨hi, hj⟩ := hAnd
+  by_contra hne
+  set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
+  have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.register [a, b, n] := by
+    simp [regQ_ab, GActionPattern.eval, GTermPattern.eval, mv, qv]
+  have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.register [c, d, n] := by
+    simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
+  rw [← hAi] at hi
+  rw [← hAj] at hj
+  -- seed: the two observations (slots 0/1) and `#i ≠ #j`
+  refine checkPlan_sound registry htr hfu registerPlan
+    [.observed regQ_ab ⟨0⟩, .observed regQ_cd ⟨1⟩, .neIdx ⟨0⟩ ⟨1⟩] (by decide) ?_
+  -- realise the context: term valuation `qv`, time valuation `⟨0⟩ ↦ i`, `⟨1⟩ ↦ j`
+  refine ⟨qv, fun s => if s = ⟨0⟩ then i else j, ?_⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with h | h | h <;> subst h
+  · simpa [Constraint.holds] using hi
+  · simpa [Constraint.holds] using hj
+  · simpa [Constraint.holds] using hne
 
 /-!
 ## A reachability plan: `running_implies_fresh`
