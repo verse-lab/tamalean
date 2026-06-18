@@ -3,106 +3,142 @@ import TamaleanCore.ConsumeBridge
 import TamaleanCore.Freshness
 import TamaleanCore.DSL
 import TamaleanCore.CheckerTactic
+import TamaleanCore.Checker
+import TamaleanCore.Origination
 
 /-!
 # `replay`: a Plan-value-driven refutation checker (Phase B)
 
-`replay planTerm` proves a `tamarinProperty` collision goal of the **linear
-collision** class by *interpreting* a refutation `Plan` value (the one a solver
-would emit) and mechanically reproducing the hand proof in
-`TamaleanMinimalExample.RefutationPlans.register_fresh_unique_refute`.
+`replay planTerm` proves a `tamarinProperty` goal by *interpreting* a refutation
+`Plan` value (the one a solver would emit) into a kernel-checked proof.  The plan
+term is untrusted scaffolding; soundness comes entirely from the verified
+reduction/closer lemmas it dispatches to.
 
-The plan it interprets is *linear*:
+## General structure
 
-```
-reduce (consumes A₁ L₁ off₁)
-  [reduce (consumes A₂ L₂ off₂)
-    [reduce (freshUnique nPat)
-      [close contra]]]
-```
+The interpreter is **recursive over the `Plan` tree** and supports arbitrary
+(including non-linear / branching) shapes:
 
-`replay` reads the action/fact patterns and offsets **directly from the plan
-term** (no reflection from the goal needed — the plan already contains them),
-then for each `consumes` applies the verified `actionConsumesFactU_sound`
-bridge, for the `freshUnique` applies `fresh_consumed_unique`, and for the
-`contra` leaf discharges the `#i = #j` equality.
+* `replayPlan` walks the tree: a `reduce r cases` node applies reduction `r`
+  (`applyReduction`), which returns one *branch* `(subgoal, context)` per case it
+  produces; the branches are zipped against the plan's `cases` list and recursed.
+  A `close c` leaf dispatches to `closeWith`.
+* `applyReduction` dispatches per reduction kind; `closeWith` per closer.
 
-Only the linear collision class (`consumes` / `freshUnique` / `contra`) is
-supported; `producer` / `actionOrigin` / branching raise `unsupported`.
+A reduction that case-splits (e.g. `producer`/`actionOrigin` over the source
+rules) returns one branch per case — the plan must carry exactly that many
+sub-plans, or replay errors with a count mismatch.
 
-The produced proof is kernel-checked: the plan term is untrusted scaffolding.
+## What is implemented
+
+* The **linear collision class** — `consumes` (the `actionConsumesFactU_sound`
+  bridge), `freshUnique` (`fresh_consumed_unique`), and the `contra` closer over a
+  surfaced `#i = #j`.
+* The **reachability class** — `actionOrigin` (`actionAtIdx_origin`, then a
+  registry case-split discharging clashing rules via `not_emitter_of_clash`) and
+  `producer` (`fact_origin`, with clashes discharged via `not_producer_of_clash`),
+  bottoming at a `contra` leaf that exhibits the existential witness the surviving
+  producer branch emitted.  The registry case-split is protocol-agnostic: the rules
+  list is reduced to a literal and split with `List.mem_cons`, and each rule's clash
+  is `decide`d on the concrete literal.
+
+Truly unsupported reductions/closers still `throwError` (no `sorry`).
 -/
 
 namespace TamaleanCore
 
 open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
 
-/-- The structured data we extract from a *linear* refutation `Plan` term:
-a list of `consumes` reductions `(A, L, off)` followed by a single
-`freshUnique nPat` reduction, capped by `close contra`. -/
-private structure LinearPlan where
-  consumes : Array (Expr × Expr × Expr)
-  freshPat : Expr
+/-- The threaded environment for a replay: the fixed signature/registry/valuation
+and trace-validity hypotheses, the antecedent observation hypotheses, and the
+facts surfaced so far by reductions.
 
-/-- A linear plan node has exactly one case; extract it. -/
-private def singleCase (cases : Expr) : MetaM Expr := do
-  let cases ← whnf cases
-  match cases.getAppFnArgs with
-  | (``List.cons, #[_, hd, tl]) =>
-    let tl ← whnf tl
-    match tl.getAppFnArgs with
-    | (``List.nil, _) => return hd
-    | _ => throwError "replay: branching plans are unsupported (a node has \
-        more than one case)"
-  | _ => throwError "replay: a reduction node must have exactly one case"
+## Why a side-channel struct rather than the proof context
 
-/-- Reduce a `Plan` `Expr` to weak-head normal form and read off the linear
-chain of `consumes` reductions followed by a `freshUnique`/`close contra`. -/
-private partial def parseLinearPlan (e : Expr)
-    (acc : Array (Expr × Expr × Expr) := #[]) : MetaM LinearPlan := do
-  let e ← whnf e
-  match e.getAppFnArgs with
-  | (``Refutation.Plan.close, _) =>
-    throwError "replay: a bare `close` is not a linear collision plan (needs a \
-      `freshUnique` reduction first)"
-  | (``Refutation.Plan.reduce, args) =>
-    -- `reduce (r : Reduction Sig) (cases : List (Plan Sig))`
-    let r ← whnf args[args.size - 2]!
-    let cases := args[args.size - 1]!
-    match r.getAppFnArgs with
-    | (``Refutation.Reduction.consumes, rargs) =>
-      let n := rargs.size
-      -- Fully normalise the action/fact pattern defs (e.g. `regQ_ab`, `mv k`) to
-      -- their underlying constructor form, so the downstream `simp` only needs the
-      -- generic `eval` lemmas (no example-specific `def`s to name).
-      let a ← reduce rargs[n - 3]! (skipTypes := false) (skipProofs := false)
-      let l ← reduce rargs[n - 2]! (skipTypes := false) (skipProofs := false)
-      let off := rargs[n - 1]!
-      let sub ← singleCase cases
-      parseLinearPlan sub (acc.push (a, l, off))
-    | (``Refutation.Reduction.freshUnique, rargs) =>
-      let nPat := rargs[rargs.size - 1]!
-      let sub ← whnf (← singleCase cases)
-      match sub.getAppFnArgs with
-      | (``Refutation.Plan.close, cargs) =>
-        let c ← whnf cargs[cargs.size - 1]!
-        match c.getAppFnArgs with
-        | (``Refutation.Closer.contra, _) =>
-          if acc.isEmpty then
-            throwError "replay: `freshUnique` needs at least one preceding \
-              `consumes` reduction"
-          return { consumes := acc, freshPat := nPat }
-        | _ => throwError "replay: unsupported closer{indentExpr c}"
-      | _ => throwError "replay: `freshUnique` must be followed by `close contra`\
-          , got{indentExpr sub}"
-    | (``Refutation.Reduction.producer, _) =>
-      throwError "replay: unsupported reduction `producer` (only the linear \
-        collision class is supported)"
-    | (``Refutation.Reduction.actionOrigin, _) =>
-      throwError "replay: unsupported reduction `actionOrigin` (only the linear \
-        collision class is supported)"
-    | _ => throwError "replay: unsupported reduction{indentExpr r}"
-  | _ => throwError "replay: expected a concrete `Plan` value{indentExpr e}"
+A surfaced fact could either be `assert`ed as a real hypothesis in the goal
+context (matching the framework's "constraints = Lean hypotheses" view) or
+threaded here as an `Expr`.  The two have a genuine trade-off, and this checker
+deliberately uses **both**, keyed on *who consumes the fact*:
+
+* **Consumed by the generic `contra` closer** (`simp_all`/`omega`/`assumption`,
+  which read the local context) ⟹ the fact **must** be a real hypothesis, so it
+  is `note`d into the goal (e.g. `freshUnique`'s surfaced `#i = #j`).
+* **Consumed by a specific downstream reduction** ⟹ thread it here as an `Expr`
+  (e.g. a `consumes` membership, read by `freshUnique` via `consumed`).  This is
+  **deterministic** and avoids the drawbacks of context-only storage: name-based
+  retrieval fights tactic hygiene (cf. the `hReplay*` `mkIdent` names used for the
+  reachability reductions), type-based retrieval is ambiguous when several
+  hypotheses match (e.g. *which* two `Fr _` facts feed `freshUnique`?), and every
+  `assert` churns a new goal `MVarId` even for reductions that otherwise leave the
+  goal untouched.
+
+### How each field relates to the proof context
+
+* **Cached context hypotheses** — `htr` and `hfu` *are* local hypotheses; the
+  struct just holds `.fvar` references to them, to avoid re-scanning the context
+  at every reduction.
+* **Derived-from-context cache** — `registry` and `tsig` are not hypotheses but
+  are read off `htr`'s type; cached for the same reason.
+* **Synthesised, in no context** — `qv` is built by the tactic and lives only
+  here (never asserted).
+* **Threaded surfaced facts** — `obs`, `consumed`, `witness` hold `Expr`s the
+  tactic constructed (antecedent projections / reduction outputs) that are *not*
+  asserted as hypotheses.
+
+So this struct is not "duplicated context": only `htr`/`hfu` (and the `registry`/
+`tsig` derived from them) mirror the context, as a deliberate cache.
+
+### Which fields *could* be pushed to the context
+
+The threaded surfaced facts are the candidates — `obs` (leave the antecedent
+conjunction unsplit / `note` each conjunct), `consumed` (`note` each membership),
+and `witness` (`note` the producer's emitted action).  Doing so would shrink this
+struct toward just `{registry, tsig, qv, htr, hfu}` and match the framework's
+"constraints = hypotheses" view — at the cost of the drawbacks above (hygiene-
+fragile name retrieval, ambiguous type retrieval, goal churn).  `qv` cannot
+meaningfully move (it is a synthesised term, not a fact); `htr`/`hfu` are already
+in the context.  We keep `consumed`/`witness` threaded precisely *because* their
+consumers are specific reductions, not the context-reading closer. -/
+private structure ReplayCtx where
+  /-- *Derived-from-context cache.*  The protocol's `GRuleRegistry` term, read off
+  the `DetailedTraces` hypothesis's type.  Cached so every reduction lemma can be
+  applied without re-deriving it from the goal. -/
+  registry : Expr
+  /-- *Derived-from-context cache.*  The term signature
+  (`GProtocolSignature.toGTermSignature sig`), needed to quote patterns and build
+  `qv`. -/
+  tsig : Expr
+  /-- *Synthesised, in no context.*  The recovered term valuation — a synthesised
+  `fun id => [..].getD id.val _` lambda under which each plan pattern evaluates to
+  its observed action/fact.  The tactic constructs it from the pattern↔observation
+  matches and threads it as a closed term; it is never asserted. -/
+  qv : Expr
+  /-- *Cached context hypothesis.*  The `registry.DetailedTraces dt` hypothesis (an
+  `.fvar` reference into the local context), threaded as the trace-validity premise
+  of every reduction. -/
+  htr : Expr
+  /-- *Cached context hypothesis.*  The `dt.FreshUnique` hypothesis (an `.fvar`
+  reference), required by `fresh_consumed_unique`. -/
+  hfu : Expr
+  /-- *Threaded surfaced fact.*  Antecedent observation
+  hypotheses (the conjuncts of the antecedent), materialised as
+  `And.left`/`And.right` projection terms of the single introduced antecedent
+  hypothesis. -/
+  obs : Array Expr
+  /-- *Threaded surfaced fact.*  Facts surfaced by `consumes`
+  reductions: `(membership proof, originating observation)`, read by `freshUnique`.
+  Threaded rather than asserted because its consumer is a specific reduction, not
+  the context-reading `contra` closer. -/
+  consumed : Array (Expr × Expr)
+  /-- *Threaded surfaced fact.*  An existential witness
+  `dt.actionAtIdx (C.eval _) j` surfaced by a surviving `producer` branch (its
+  producing step also *emitted* the consequent action); the `contra` closer
+  exhibits it for a reachability `∃ j, …@j` goal. -/
+  witness : Option Expr := none
+
+-- ----------------------------------------------------------------------------
+-- Plan-term reading helpers
+-- ----------------------------------------------------------------------------
 
 /-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
 private partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
@@ -111,20 +147,54 @@ private partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
   | (``List.nil, _) => return #[]
   | _ => throwError "replay: expected a concrete list{indentExpr e}"
 
-/-- Match a (reduced) `GTermPattern` `Expr` against a concrete `GTerm` `Expr`,
-collecting the bindings `metaId ↦ term` it induces.  A `metaVar ⟨k⟩` binds
-`k ↦ term`; `func`/`concrete` carry no metas to bind here.  This recovers the
-valuation the plan's meta numbering intends (which need *not* match the goal's
-binder order). -/
-private def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Expr)) := do
+/-- Pre-order collect the *observation* action patterns of a plan — the `A` of
+each `consumes` and `actionOrigin` reduction.  These are matched against the
+antecedent conjuncts to recover the valuation `qv`. -/
+private partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
+    MetaM (Array Expr) := do
+  match (← whnf e).getAppFnArgs with
+  | (``Refutation.Plan.reduce, args) =>
+    let r ← whnf args[args.size - 2]!
+    let cases := args[args.size - 1]!
+    let acc ← match r.getAppFnArgs with
+      | (``Refutation.Reduction.consumes, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 3]!))
+      | (``Refutation.Reduction.actionOrigin, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 1]!))
+      | _ => pure acc
+    let mut acc := acc
+    for s in ← getListExprs cases do
+      acc ← collectObsPatterns s acc
+    return acc
+  | _ => return acc
+
+-- ----------------------------------------------------------------------------
+-- Valuation recovery (match plan patterns against the observed actions)
+-- ----------------------------------------------------------------------------
+
+/-- Match a (reduced) `GTermPattern` `Expr` against a concrete `GTerm`, collecting
+the bindings `metaId ↦ term` it induces.  Recurses through `func` patterns (e.g.
+the nested `⟨⟨I,R⟩,n⟩` pairs of the `Running` query) so the metas buried inside
+structured arguments are recovered. -/
+private partial def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Expr)) := do
   match (← whnf pat).getAppFnArgs with
   | (``GTermPattern.metaVar, args) =>
     let idExpr ← whnf args[args.size - 1]!
-    -- `idExpr` is `TermMetaId.mk k`; read off the literal `k`.
     let valExpr := idExpr.getAppArgs.back!
     match ← Lean.Meta.getNatValue? (← whnf valExpr) with
     | some k => return #[(k, term)]
     | none => throwError "replay: non-literal meta index{indentExpr idExpr}"
+  | (``GTermPattern.func, pargs) =>
+    -- `func f argPats` against `GTerm.func f args`: recurse element-wise
+    let argPats ← getListExprs pargs.back!
+    match (← whnf term).getAppFnArgs with
+    | (``GTerm.func, targs) =>
+      let args ← getListExprs targs.back!
+      let mut acc : Array (Nat × Expr) := #[]
+      for p in argPats, t in args do
+        acc := acc ++ (← collectTermBinds p t)
+      return acc
+    | _ => return #[]
   | _ => return #[]
 
 /-- Match a (reduced) `GActionPattern` `Expr` against a concrete `GAction`,
@@ -137,9 +207,7 @@ private def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr
     acc := acc ++ (← collectTermBinds p t)
   return acc
 
-/-- Build the valuation `qv := fun id => [t₀, t₁, …].getD id.val (.const "")`
-from the binding map (`metaId ↦ term`), where the list places each term at its
-meta index (gaps filled with the default `.const ""`). -/
+/-- Build `qv := fun id => [t₀, t₁, …].getD id.val (.const "")` from a binding map. -/
 private def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
   let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
   let size := binds.foldl (fun m (k, _) => max m (k + 1)) 0
@@ -151,6 +219,10 @@ private def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Ex
     let idVal ← mkAppM ``TermMetaId.val #[idVar]
     mkLambdaFVars #[idVar] (← mkAppM ``List.getD #[valList, idVal, dflt])
 
+-- ----------------------------------------------------------------------------
+-- Context / hypothesis plumbing
+-- ----------------------------------------------------------------------------
+
 /-- Split a (right-nested) conjunction `h` into its `n` leaf conjuncts. -/
 private def splitAnd (g : MVarId) (h : Expr) : Nat → MetaM (Array Expr)
   | 0 => return #[]
@@ -160,19 +232,14 @@ private def splitAnd (g : MVarId) (h : Expr) : Nat → MetaM (Array Expr)
     let r ← mkAppM ``And.right #[h]
     return #[l] ++ (← splitAnd g r n)
 
-/-- Rewrite the type of `h` along equation `heq : lhs = rhs`, returning a proof
-of the rewritten type (used to massage hypothesis types). -/
+/-- Rewrite the type of `h` along `heq : lhs = rhs`, returning a proof of the
+rewritten type. -/
 private def rewriteWith (g : MVarId) (h heq : Expr) : MetaM Expr := g.withContext do
-  let hty ← inferType h
-  let r ← g.rewrite hty heq
-  -- `r.eqProof : hty = r.eNew`; cast `h : hty` to `r.eNew`.
+  let r ← g.rewrite (← inferType h) heq
   mkAppM ``Eq.mp #[r.eqProof, h]
 
-/-- Build the (open) rewrite equation `GFactPattern.eval_freshVal hfresh`,
-leaving `qv`/`val` as metavariables — `rewrite` instantiates them by unifying
-the equation's LHS against the hypothesis.  We assemble the application by hand
-(rather than `mkAppM`/`mkAppOptM`) because those reject results with leftover
-metavariables, which is exactly what an open rewrite term needs. -/
+/-- Build the (open) rewrite equation `GFactPattern.eval_freshVal hfresh`, leaving
+`qv`/`val` as metavariables for `rewrite` to unify against the hypothesis. -/
 private partial def mkEvalFreshValEq (hfresh : Expr) : MetaM Expr := do
   let lemmaConst ← mkConstWithFreshMVarLevels ``GFactPattern.eval_freshVal
   go lemmaConst (← inferType lemmaConst)
@@ -180,83 +247,424 @@ where
   go (applied ty : Expr) : MetaM Expr := do
     match ← whnf ty with
     | .forallE _ dom body bi =>
-      if bi.isExplicit then
-        -- the explicit hypothesis slot: supply `hfresh`
-        return mkApp applied hfresh
+      if bi.isExplicit then return mkApp applied hfresh
       else
         let mvar ← mkFreshExprMVar dom
         go (mkApp applied mvar) (body.instantiate1 mvar)
     | _ => return applied
 
-/-- Replay one `consumes a l off` reduction on observation `hObs : A' @ idx`
-(where `A'` is the concrete observed action).  Produces a proof of
-`l.eval qv ∈ filterLinear dt[idx].premise`, with the `Fr` lowered to
-`l.eval qv` by `eval_freshVal` (matching the hand proof). -/
-private def buildConsume (g : MVarId) (registry qv htr a l off hObs : Expr) :
+/-- Elaborate the `.1` projection of `e` (for `e : ∃ h : i < n, …`, the bound). -/
+private def elabProj1 (e : Expr) : TermElabM Expr := do
+  let stx ← Lean.PrettyPrinter.delab e
+  Lean.Elab.Term.elabTermAndSynthesize (← `($stx |>.1)) none
+
+-- ----------------------------------------------------------------------------
+-- Origin reductions (`actionOrigin` / `producer`): registry case-split helpers
+-- ----------------------------------------------------------------------------
+
+/-- Add `hRulesEq : registry.rules = <concrete literal list>` (a `rfl`, since the
+registry reduces to a literal) to `g`, returning the new goal, the equation's
+`FVarId`, and the number of registry rules.  Rewriting a membership along this
+equation exposes the cons-structure to `simp only [List.mem_cons, …]` without any
+protocol-specific `registry`/`protocolRules` unfolding. -/
+private def injectRulesEq (g : MVarId) (registry : Expr) :
+    MetaM (MVarId × FVarId × Nat) := g.withContext do
+  let rulesE ← mkAppM ``GRuleRegistry.rules #[registry]
+  let lit ← withTransparency .all <| reduce rulesE
+  let n := (← getListExprs lit).size
+  let pf ← mkExpectedTypeHint (← mkEqRefl rulesE) (← mkEq rulesE lit)
+  let (fv, g') ← g.note `hRulesEq pf
+  return (g', fv, n)
+
+/-- Fully split an `Or`-chain hypothesis `hOr` (here the registry membership turned
+into `lawfulRule = r₀ ∨ lawfulRule = r₁ ∨ …`) into one goal per disjunct, each with
+the corresponding equality hypothesis (named `hRuleEq`) in scope. -/
+private partial def splitOrHyp (g : MVarId) (hOr : FVarId) :
+    MetaM (Array (MVarId × FVarId)) := g.withContext do
+  let ty ← whnf (← hOr.getType)
+  if ty.isAppOfArity ``Or 2 then
+    let subgoals ← g.cases hOr
+    let mut acc : Array (MVarId × FVarId) := #[]
+    for sg in subgoals do
+      -- each branch reintroduced the disjunct under a fresh fvar
+      let fv := sg.fields[0]!.fvarId!
+      acc := acc ++ (← splitOrHyp sg.mvarId fv)
+    return acc
+  else
+    return #[(g, hOr)]
+
+-- ----------------------------------------------------------------------------
+-- Reduction implementations
+-- ----------------------------------------------------------------------------
+
+/-- `consumes a l off`: find the antecedent observation whose action is `a.eval qv`,
+apply the `actionConsumesFactU_sound` bridge, and lower the result to `l.eval qv`
+via `eval_freshVal`.  Returns `(membership proof, the matched observation)`. -/
+private def buildConsume (ctx : ReplayCtx) (g : MVarId) (a l off hObs : Expr) :
     MetaM Expr := g.withContext do
-  -- Build `hAeq : a.eval qv = observed`, proved by `simp`, then rewrite `hObs`.
-  let aEval ← mkAppM ``GActionPattern.eval #[a, qv]
+  let aEval ← mkAppM ``GActionPattern.eval #[a, ctx.qv]
   let observed := (← whnfR (← inferType hObs)).getAppArgs[2]!
-  let aEqGoalTy ← mkEq aEval observed
-  let aEqGoal ← mkFreshExprMVar aEqGoalTy
+  let aEqGoal ← mkFreshExprMVar (← mkEq aEval observed)
   let (aEqRemaining, _) ← Lean.Elab.runTactic aEqGoal.mvarId!
     (← `(tactic| simp [GActionPattern.eval, GTermPattern.eval, List.getD]))
   unless aEqRemaining.isEmpty do
-    throwError "replay: could not establish `A.eval qv = observed action` for a \
-      `consumes` reduction (remaining goal{indentD (← aEqRemaining[0]!.getType)})"
-  let hAeq := aEqGoal
-  -- Rewrite `hObs : actionAtIdx observed idx` to `actionAtIdx (a.eval qv) idx`.
-  let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[hAeq])
-  -- Apply the consume bridge with three `by decide` side conditions.
+    throwError "replay: `consumes` action pattern does not match this observation"
+  let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
   withOptions (·.setNat ``maxRecDepth 8000) do
     let hoff ← mkDecideProof (← mkAppM ``LE.le
       #[← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[a]], off])
     let hlin ← mkDecideProof (← mkEq (← mkAppM ``GFactPattern.isLinear #[l])
       (mkConst ``Bool.true))
     let hchk ← mkDecideProof (← mkEq
-      (← mkAppM ``actionConsumesFactCheckU #[registry, a, l, off]) (mkConst ``Bool.true))
+      (← mkAppM ``actionConsumesFactCheckU #[ctx.registry, a, l, off]) (mkConst ``Bool.true))
     let consumed ← mkAppM ``actionConsumesFactU_sound
-      #[registry, hoff, hlin, hchk, htr, qv, rewritten]
-    -- Lower `l.eval (freshVal off qv …)` to `l.eval qv` via `eval_freshVal`.
-    -- The lemma's `{qv}`/`{val}` implicits stay as metavariables here; `rewrite`
-    -- instantiates them by unifying against the hypothesis type.
+      #[ctx.registry, hoff, hlin, hchk, ctx.htr, ctx.qv, rewritten]
     let hfresh ← mkDecideProof (← mkAppM ``LE.le
       #[← mkAppM ``metaCeil #[← mkAppM ``GFactPattern.metas #[l]], off])
-    let evalEq ← mkEvalFreshValEq hfresh
-    rewriteWith g consumed evalEq
+    rewriteWith g consumed (← mkEvalFreshValEq hfresh)
 
-/-- Elaborate the `.1` projection of `e`.  For `e : ∃ h : i < n, …` (the shape
-of `actionAtIdx`), this is the index bound `i < n`, matching the hand proof's
-`hi.1`. -/
-private def elabProj1 (e : Expr) : TermElabM Expr := do
-  let stx ← Lean.PrettyPrinter.delab e
-  Lean.Elab.Term.elabTermAndSynthesize (← `($stx |>.1)) none
+/-- Apply a `consumes a l off` reduction: locate the matching observation and
+surface the membership into the context.  One branch (no goal change). -/
+private def applyConsumes (ctx : ReplayCtx) (g : MVarId) (a l off : Expr) :
+    TacticM (MVarId × ReplayCtx) := do
+  for hObs in ctx.obs do
+    match ← (try pure (some (← buildConsume ctx g a l off hObs)) catch _ => pure none) with
+    -- THREADED, not asserted: this membership's consumer is a specific reduction
+    -- (`freshUnique`, via `consumed`), not the context-reading closer — see `ReplayCtx`.
+    | some mem => return (g, { ctx with consumed := ctx.consumed.push (mem, hObs) })
+    | none => pure ()
+  throwError "replay: no antecedent observation matches the `consumes` action pattern"
 
-/-- The `freshUnique` reduction + `contra` leaf: the two consumers of the shared
-fresh fact coincide, giving `#i = #j` directly. -/
-private def closeFreshUnique (g : MVarId) (registry htr hfu hObsI hObsJ hci hcj : Expr) :
-    TermElabM Unit := g.withContext do
+/-- Apply a `freshUnique` reduction: the two surfaced `consumes` facts share the
+fresh term, so `fresh_consumed_unique` makes their steps coincide; surface the
+resulting `#i = #j` equality into the goal context.  One branch. -/
+private def applyFreshUnique (ctx : ReplayCtx) (g : MVarId) :
+    TacticM (MVarId × ReplayCtx) := g.withContext do
+  unless ctx.consumed.size == 2 do
+    throwError "replay: `freshUnique` expects exactly two surfaced `consumes` facts \
+      (got {ctx.consumed.size})"
+  let (hci, hObsI) := ctx.consumed[0]!
+  let (hcj, hObsJ) := ctx.consumed[1]!
   withOptions (·.setNat ``maxRecDepth 8000) do
     let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
-      #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
+      #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[ctx.registry])
         (mkConst ``Bool.true))]
-    -- `actionAtIdx … i = ∃ h : i < dt.length, …`; the hand proof's `hi.1`
-    -- extracts the index bound.  Mirror it by elaborating the `.1` projection.
     let hiLt ← elabProj1 hObsI
     let hjLt ← elabProj1 hObsJ
-    let proof ← mkAppM ``fresh_consumed_unique #[hwf, htr, hfu, hiLt, hjLt, hci, hcj]
-    let goalTy ← g.getType
-    unless ← isDefEq goalTy (← inferType proof) do
-      throwError "replay: produced proof of{indentExpr (← inferType proof)}\n\
-        does not match goal{indentExpr goalTy}"
-    g.assign proof
+    let eqProof ← mkAppM ``fresh_consumed_unique #[hwf, ctx.htr, ctx.hfu, hiLt, hjLt, hci, hcj]
+    -- ASSERTED, not threaded: this `#i = #j` is consumed by the generic `contra`
+    -- closer (`omega`/`simp_all`), which reads the local context — see `ReplayCtx`.
+    let (_, g') ← g.note `heq eqProof
+    return (g', ctx)
 
-/-- The `replay` tactic.  Takes a refutation `Plan` term for the linear
-collision class and reproduces the verified hand proof. -/
+/-- Build `hAeq : A.eval qv = observed` for the observation `hObs`, returning the
+matched observation hypothesis rewritten to `dt.actionAtIdx (A.eval qv) i`. -/
+private def matchObs (ctx : ReplayCtx) (g : MVarId) (a hObs : Expr) :
+    MetaM (Expr × Expr) := g.withContext do
+  let aEval ← mkAppM ``GActionPattern.eval #[a, ctx.qv]
+  let observed := (← whnfR (← inferType hObs)).getAppArgs[2]!
+  let aEqGoal ← mkFreshExprMVar (← mkEq aEval observed)
+  let (rem, _) ← Lean.Elab.runTactic aEqGoal.mvarId!
+    (← `(tactic| simp [GActionPattern.eval, GTermPattern.eval, List.getD]))
+  unless rem.isEmpty do
+    throwError "replay: `actionOrigin` action pattern does not match this observation"
+  -- `hObs : dt.actionAtIdx observed i`  ↦  `dt.actionAtIdx (A.eval qv) i`
+  let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
+  return (rewritten, aEqGoal)
+
+/-- Find the named local hypothesis `n` in goal `g`. -/
+private def findHyp (g : MVarId) (n : Name) : MetaM FVarId := g.withContext do
+  let some d := (← getLCtx).findFromUserName? n
+    | throwError "replay: expected a hypothesis named `{n}`"
+  return d.fvarId
+
+/-- Run a single-tactic syntax on `g`, returning the (unique) resulting goal. -/
+private def run1 (g : MVarId) (t : TSyntax `tactic) : TacticM MVarId := do
+  let (gs, _) ← Lean.Elab.runTactic g t
+  let some g' := gs[0]?
+    | throwError "replay: a setup tactic closed the goal unexpectedly{indentD t}"
+  return g'
+
+/-- Try to discharge goal `g` by a clash rule-out.  `hIdx`/`hMem` name the index
+bound and the membership (`Q.eval qv ∈ dt[i].label` or `F.eval qv ∈ dt[k].concl`),
+`hEq` the rule-equality `dt[i].lawfulRule = rₖ`, `q` the query pattern, `field` the
+rule projection (`actions`/`conclusions`) and `lemma_` the rule-out lemma
+(`not_emitter_of_clash`/`not_producer_of_clash`).  Returns whether it succeeded
+(the rule clashes, so this branch is impossible). -/
+private def dischargeClash (g : MVarId) (hIdx hMem hEq : Name) (q : Expr)
+    (field lemma_ : Name) : TacticM Bool := g.withContext do
+  try
+    let hEqFv ← findHyp g hEq
+    let clashFn ← match field with
+      | ``GProtocolRule.actions => pure ``GActionPattern.clash
+      | _ => pure ``GFactPattern.clash
+    -- the clash hypothesis the rule-out lemma needs:
+    -- `dt[i].lawfulRule.rule.<field>.all (· clash q) = true`
+    let qTy ← inferType q
+    let pred ← withLocalDeclD `p qTy fun p => do
+      mkLambdaFVars #[p] (← mkAppM clashFn #[p, q])
+    let rK := (← whnf (← hEqFv.getType)).getAppArgs[2]!         -- the rule literal
+    let dtRule := (← whnf (← hEqFv.getType)).getAppArgs[1]!     -- `dt[i].lawfulRule`
+    -- decide the clash on the concrete literal first; only discharge if it holds
+    let litPats ← mkAppM field #[← mkAppM ``GLawfulProtocolRule.rule #[rK]]
+    let litClash ← whnf (← mkAppM ``List.all #[litPats, pred])
+    unless litClash.isConstOf ``Bool.true do return false
+    let pats ← mkAppM field #[← mkAppM ``GLawfulProtocolRule.rule #[dtRule]]
+    let clashTy ← mkEq (← mkAppM ``List.all #[pats, pred]) (mkConst ``Bool.true)
+    let hclashMv ← mkFreshExprMVar clashTy
+    let (rem, _) ← Lean.Elab.runTactic hclashMv.mvarId!
+      (← `(tactic| rw [$(mkIdent hEq):ident]; decide))
+    unless rem.isEmpty do return false
+    let falsePf ← mkAppM lemma_ #[.fvar (← findHyp g hIdx), .fvar (← findHyp g hMem), hclashMv]
+    g.assign (← mkAppOptM ``False.elim #[some (← g.getType), some falsePf])
+    pure true
+  catch _ => pure false
+
+/-- Apply an `actionOrigin A` reduction.  Locate the observation matching `A`,
+invert it with `actionAtIdx_origin`, then case-split the emitting rule over the
+registry: rules whose every action clashes `A` are discharged by
+`not_emitter_of_clash`; each surviving rule becomes one branch, surfacing the
+emitting step's data (`hi`/`hL`/`hpre`/`hprem`, the rule-equality `hRuleEq`, the
+matched query `A` and the action equality `hAeqReplay`) into the goal context for
+a subsequent `producer`. -/
+private def applyActionOrigin (ctx : ReplayCtx) (g : MVarId) (a : Expr) :
+    TacticM (Array (MVarId × ReplayCtx)) := g.withContext do
+  -- find the matching observation
+  let mut found? : Option (Expr × Expr) := none
+  for hObs in ctx.obs do
+    if found?.isNone then
+      found? ← (try pure (some (← matchObs ctx g a hObs)) catch _ => pure none)
+  let some (hrunE, hAeq) := found?
+    | throwError "replay: no antecedent observation matches the `actionOrigin` pattern"
+  -- inject the surfaced facts and invert (`hAeqReplay` is used later by `producer`)
+  let (_, g) ← g.note `hAeqReplay hAeq
+  let (_, g) ← g.note `hReplayOrigin
+    (← g.withContext (mkAppM ``actionAtIdx_origin #[ctx.htr, hrunE]))
+  let oI := mkIdent `hReplayOrigin
+  let hi := mkIdent `hReplayHi; let hL := mkIdent `hReplayHL
+  let hrule := mkIdent `hReplayMem; let hpre := mkIdent `hReplayHpre
+  let hprem := mkIdent `hReplayHprem; let s1 := mkIdent `hReplayS1
+  let g ← run1 g (← `(tactic|
+    obtain ⟨$hi:ident, $hL:ident, $hrule:ident, _hsideReplay, $s1:ident,
+      $hpre:ident, $hprem:ident⟩ := $oI:ident))
+  -- expose the membership cons-structure and split per rule
+  let (g, _, _) ← injectRulesEq g ctx.registry
+  let hRulesEq := mkIdent `hRulesEq
+  let g ← run1 g (← `(tactic|
+    rw [$hRulesEq:ident] at $hrule:ident <;>
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at $hrule:ident))
+  let cases ← splitOrHyp g (← findHyp g `hReplayMem)
+  -- classify each rule: discharge clashes via `not_emitter_of_clash`, keep survivors
+  let mut survivors : Array (MVarId × ReplayCtx) := #[]
+  for (gc, hEq) in cases do
+    let gc ← gc.withContext (gc.rename hEq `hReplayRuleEq)
+    let discharged ← dischargeClash gc `hReplayHi `hReplayHL `hReplayRuleEq a
+      ``GProtocolRule.actions ``not_emitter_of_clash
+    unless discharged do
+      survivors := survivors.push (gc, ctx)
+  return survivors
+
+/-- The list of element `Expr`s of a (reduced) literal list field, e.g. the
+premises / conclusions / actions of a rule literal. -/
+private def litList (e : Expr) : MetaM (Array Expr) := do getListExprs (← whnf e)
+
+/-- Delaborate `e` into a term `Syntax` (for splicing a concrete pattern literal
+into a constructed tactic). -/
+private def delabTerm (e : Expr) : MetaM (TSyntax `term) :=
+  Lean.PrettyPrinter.delab e
+
+/-- In a surviving `producer` branch (rule eq `hReplayProdEq`, producing step
+`jReplay`/`hjReplay`, concluded fact `hCjReplay`), build the existential witness
+`hReplayWitness : dt.actionAtIdx C jReplay`: the producing rule also *emitted* the
+consequent action `C` (the goal is `∃ j, dt.actionAtIdx C j`), realising the
+reachability consequent.  Surfaces `hReplayWitness` for the `contra` closer. -/
+private def buildWitness (ctx : ReplayCtx) (g : MVarId) :
+    TacticM (MVarId × ReplayCtx) := g.withContext do
+  -- the consequent action `C` from the goal `∃ j, dt.actionAtIdx C j`
+  let tgt ← whnfR (← g.getType)
+  let body := tgt.getAppArgs[1]!          -- `fun j => dt.actionAtIdx C j`
+  let atIdx ← whnfR (body.beta #[mkNatLit 0])     -- `dt.actionAtIdx C 0`
+  let dtExpr := atIdx.getAppArgs[1]!
+  let cAction := atIdx.getAppArgs[2]!
+  -- the producing rule literal and the (single) action pattern that emits `C`
+  let hProdEq ← findHyp g `hReplayProdEq
+  let ruleLit := (← whnf (← hProdEq.getType)).getAppArgs[2]!
+  let ruleActions ← mkAppM ``GProtocolRule.actions
+    #[← mkAppM ``GLawfulProtocolRule.rule #[ruleLit]]
+  let actPats ← litList ruleActions
+  let some actPat := actPats[0]?
+    | throwError "replay: the producing rule emits no action to witness the consequent"
+  let actPatStx ← g.withContext (delabTerm actPat)
+  let cActionStx ← g.withContext (delabTerm cAction)
+  let dtT ← g.withContext (delabTerm dtExpr)
+  let hCj := mkIdent `hReplayHCj; let prodEq := mkIdent `hReplayProdEq
+  let jIdx := mkIdent `hReplayHj; let jLt := mkIdent `hReplayHj'
+  let frQ := mkIdent `hReplayFrQ
+  let hfp := mkIdent `hReplayFp; let wit := mkIdent `hReplayWitness
+  let hcev := mkIdent `hReplayCev
+  let g ← run1 g (← `(tactic| rw [GStep.mem_conclusion] at $hCj:ident))
+  let g ← run1 g (← `(tactic|
+    obtain ⟨fpReplay, $hfp:ident, $hcev:ident⟩ := $hCj:ident))
+  let g ← run1 g (← `(tactic| rw [$prodEq:ident] at $hfp:ident))
+  let g ← run1 g (← `(tactic|
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at $hfp:ident))
+  let g ← run1 g (← `(tactic| subst $hfp:ident))
+  let g ← run1 g (← `(tactic| rw [$frQ:ident] at $hcev:ident))
+  let g ← run1 g (← `(tactic|
+    have $wit:ident :
+        GDetailedTrace.actionAtIdx $dtT ($cActionStx) $jIdx:ident := by
+      apply GDetailedTrace.actionAtIdx_intro $jLt:ident
+      rw [GStep.mem_label, $prodEq:ident]
+      refine ⟨$actPatStx, by simp, ?_⟩
+      simp_all [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD]))
+  let witness ← g.withContext do pure (Expr.fvar (← findHyp g `hReplayWitness))
+  return (g, { ctx with witness := some witness })
+
+/-- Apply a `producer F` reduction inside a surviving `actionOrigin` branch.  The
+emitting step's premise `F.eval qv` was available beforehand (`hReplayHprem`); trace
+it to its origin (`fact_origin`) and case-split the producing rule over the registry,
+discharging clashes via `not_producer_of_clash`.  Each surviving rule becomes one
+branch surfacing `hReplayWitness : dt.actionAtIdx C j` — the producing step also
+emitted the consequent action `C`, the existential witness the `contra` leaf
+exhibits. -/
+private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
+    TacticM (Array (MVarId × ReplayCtx)) := g.withContext do
+  -- the surviving emitter's rule literal (from `hReplayRuleEq`)
+  let hRuleEq ← findHyp g `hReplayRuleEq
+  let ruleLit := (← whnf (← hRuleEq.getType)).getAppArgs[2]!
+  let rulePremises ← mkAppM ``GProtocolRule.premises
+    #[← mkAppM ``GLawfulProtocolRule.rule #[ruleLit]]
+  -- pick the emitter premise pattern that does NOT clash `F` (it evals to `F.eval qv`)
+  let mut premPat? : Option Expr := none
+  for p in ← litList rulePremises do
+    if premPat?.isNone then
+      let cl ← whnf (← mkAppM ``GFactPattern.clash #[p, f])
+      if cl.isConstOf ``Bool.false then premPat? := some p
+  let some premPat := premPat?
+    | throwError "replay: no premise of the emitter matches the `producer` fact pattern"
+  let premPatStx ← g.withContext (delabTerm premPat)
+  let fStx ← g.withContext (delabTerm f)
+  let qvStx ← g.withContext (delabTerm ctx.qv)
+  let fEval ← mkAppM ``GFactPattern.eval #[f, ctx.qv]
+  -- `hReplayFrQ : F.eval qv = <concrete fact>` (so memberships read concretely)
+  let fConcrete ← withTransparency .all <| reduce fEval
+  let (_, g) ← g.note `hReplayFrQ
+    (← mkExpectedTypeHint (← mkEqRefl fEval) (← mkEq fEval fConcrete))
+  -- the local names surfaced by `actionOrigin`
+  let hL := mkIdent `hReplayHL; let hpre := mkIdent `hReplayHpre
+  let hprem := mkIdent `hReplayHprem; let s1 := mkIdent `hReplayS1
+  let ruleEq := mkIdent `hReplayRuleEq; let aeq := mkIdent `hAeqReplay
+  let frQ := mkIdent `hReplayFrQ; let hRulesEq := mkIdent `hRulesEq
+  let hap := mkIdent `hReplayAp; let hev := mkIdent `hReplayEv
+  let hFr := mkIdent `hReplayFr
+  -- invert the emitter's action to fix the valuation, build `F.eval qv ∈ s₁`, chase it
+  let g ← run1 g (← `(tactic| rw [GStep.mem_label] at $hL:ident))
+  let g ← run1 g (← `(tactic|
+    obtain ⟨apReplay, $hap:ident, $hev:ident⟩ := $hL:ident))
+  let g ← run1 g (← `(tactic| rw [$ruleEq:ident] at $hap:ident))
+  let g ← run1 g (← `(tactic|
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at $hap:ident))
+  let g ← run1 g (← `(tactic| subst $hap:ident))
+  let g ← run1 g (← `(tactic| rw [$aeq:ident] at $hev:ident))
+  let g ← run1 g (← `(tactic|
+    have $hFr:ident : GFactPattern.eval ($fStx) ($qvStx) ∈ $s1:ident := by
+      apply $hprem:ident
+      rw [GStep.mem_premise, $ruleEq:ident]
+      refine ⟨$premPatStx, by simp, ?_⟩
+      rw [$frQ:ident]
+      simp_all [GFactPattern.eval, GActionPattern.eval, GTermPattern.eval, List.getD]))
+  let jIdx := mkIdent `hReplayHj; let jLt := mkIdent `hReplayHj'
+  let cclMem := mkIdent `hReplayHCj; let memj := mkIdent `hReplayMemj
+  let g ← run1 g (← `(tactic|
+    obtain ⟨$jIdx:ident, $jLt:ident, _hjiReplay, $cclMem:ident, $memj:ident, -⟩ :=
+      fact_origin $hpre:ident $hFr:ident))
+  -- expose the producing rule's membership and split
+  let (g, _, _) ← injectRulesEq g ctx.registry
+  let g ← run1 g (← `(tactic|
+    rw [$hRulesEq:ident] at $memj:ident <;>
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at $memj:ident))
+  let cases ← splitOrHyp g (← findHyp g `hReplayMemj)
+  let mut survivors : Array (MVarId × ReplayCtx) := #[]
+  for (gc, hEq) in cases do
+    let gc ← gc.withContext (gc.rename hEq `hReplayProdEq)
+    let discharged ← dischargeClash gc `hReplayHj' `hReplayHCj `hReplayProdEq f
+      ``GProtocolRule.conclusions ``not_producer_of_clash
+    unless discharged do
+      survivors := survivors.push (← buildWitness ctx gc)
+  return survivors
+
+-- ----------------------------------------------------------------------------
+-- The recursive interpreter
+-- ----------------------------------------------------------------------------
+
+/-- Dispatch a single reduction, returning one `(subgoal, context)` branch per
+case it produces (to be zipped against the plan node's sub-plans). -/
+private def applyReduction (ctx : ReplayCtx) (g : MVarId) (r : Expr) :
+    TacticM (Array (MVarId × ReplayCtx)) := do
+  match (← whnf r).getAppFnArgs with
+  | (``Refutation.Reduction.consumes, ra) =>
+    let a ← reduce ra[ra.size - 3]!
+    let l ← reduce ra[ra.size - 2]!
+    let off := ra[ra.size - 1]!
+    return #[← applyConsumes ctx g a l off]
+  | (``Refutation.Reduction.freshUnique, _) =>
+    return #[← applyFreshUnique ctx g]
+  | (``Refutation.Reduction.producer, ra) =>
+    let f ← reduce ra[ra.size - 1]!
+    applyProducer ctx g f
+  | (``Refutation.Reduction.actionOrigin, ra) =>
+    let a ← reduce ra[ra.size - 1]!
+    applyActionOrigin ctx g a
+  | _ => throwError "replay: unsupported reduction{indentExpr r}"
+
+/-- Discharge a `close` leaf by its closer.  `contra` closes BOTH the collision
+shape (a surfaced `#i = #j` contradicting `#i ≠ #j`, via `omega`/`simp_all`) and
+the reachability shape: if a `producer` branch surfaced a `witness`
+(`dt.actionAtIdx C j`) for the existential consequent `∃ j, dt.actionAtIdx C j`,
+exhibit it. -/
+private def applyCloser (ctx : ReplayCtx) (g : MVarId) (c : Expr) : TacticM Unit := do
+  match (← whnf c).getAppFnArgs with
+  | (``Refutation.Closer.contra, _) =>
+    -- reachability: exhibit the surfaced existential witness, if any
+    if ctx.witness.isSome then
+      if ← (try
+              let (rem, _) ← Lean.Elab.runTactic g
+                (← `(tactic| exact ⟨_, $(mkIdent `hReplayWitness):ident⟩))
+              pure rem.isEmpty
+            catch _ => pure false) then
+        return
+    let (remaining, _) ← Lean.Elab.runTactic g
+      (← `(tactic| first | omega | assumption | simp_all))
+    unless remaining.isEmpty do
+      throwError "replay: the `contra` closer could not derive a contradiction \
+        from the accumulated hypotheses"
+  | _ => throwError "replay: unsupported closer{indentExpr c}"
+
+/-- Replay a `Plan` value against goal `g`, recursing structurally on the tree. -/
+private partial def replayPlan (ctx : ReplayCtx) (g : MVarId) (plan : Expr) :
+    TacticM Unit := do
+  match (← whnf plan).getAppFnArgs with
+  | (``Refutation.Plan.close, args) =>
+    applyCloser ctx g args[args.size - 1]!
+  | (``Refutation.Plan.reduce, args) =>
+    let r := args[args.size - 2]!
+    let subPlans ← getListExprs args[args.size - 1]!
+    let branches ← applyReduction ctx g r
+    unless branches.size == subPlans.size do
+      throwError "replay: reduction produced {branches.size} case(s) but the plan \
+        node carries {subPlans.size} sub-plan(s)"
+    for (gc, p) in branches.zip subPlans do
+      replayPlan gc.2 gc.1 p
+  | _ => throwError "replay: expected a concrete `Plan` value{indentExpr plan}"
+
+-- ----------------------------------------------------------------------------
+-- The `replay` tactic: setup + interpret
+-- ----------------------------------------------------------------------------
+
+/-- `replay planTerm` proves a `tamarinProperty` goal by interpreting the
+refutation `Plan` value `planTerm`. -/
 elab "replay" planStx:term : tactic => do
-  -- Parse the plan value first (its type also fixes the signature).
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  let lin ← parseLinearPlan planExpr
   -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent
   -- exactly as `tamarin_check` does.
   let g ← getMainGoal
@@ -266,54 +674,30 @@ elab "replay" planStx:term : tactic => do
   let (hAnd, g2) ← g2a.intro1
   let fvars := fvars1 ++ fvars2
   g2.withContext do
-    -- find the trace-validity / fresh-uniqueness hypotheses
     let mut htr? : Option FVarId := none
     let mut hfu? : Option FVarId := none
     for f in fvars do
-      let ty ← whnfR (← f.getType)
-      match ty.getAppFnArgs with
+      match (← whnfR (← f.getType)).getAppFnArgs with
       | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
       | (``GDetailedTrace.FreshUnique, _) => hfu? := some f
       | _ => pure ()
-    let some htr := htr?
-      | throwError "replay: no `DetailedTraces` hypothesis in scope"
-    let some hfu := hfu?
-      | throwError "replay: no `FreshUnique` hypothesis in scope"
+    let some htr := htr? | throwError "replay: no `DetailedTraces` hypothesis in scope"
+    let some hfu := hfu? | throwError "replay: no `FreshUnique` hypothesis in scope"
     let htrArgs := (← htr.getType).getAppArgs
     let sig := htrArgs[0]!
     let registry := htrArgs[1]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
-    -- The antecedent is `A₁.eval ?? @ i  ∧  A₂.eval ?? @ j`.  Split it and obtain
-    -- one observation hypothesis per `consumes` reduction.
-    let andHyps ← splitAnd g2 (Expr.fvar hAnd) lin.consumes.size
-    -- Recover the valuation `qv` from the plan's meta numbering: match each
-    -- `consumes` action pattern against its observed action.  (The plan's meta
-    -- indices need *not* coincide with the goal's binder order, so we cannot read
-    -- `qv` off the binders — we read it off the matches, as the hand proof's
-    -- `[a, b, n, c, d]` does.)
+    -- The antecedent has one observation per `consumes`/`actionOrigin` in the plan.
+    let obsPats ← collectObsPatterns planExpr
+    let obs ← splitAnd g2 (Expr.fvar hAnd) obsPats.size
+    -- Recover `qv` by matching each observation pattern against its conjunct.
     let mut binds : Array (Nat × Expr) := #[]
-    for k in [0:lin.consumes.size] do
-      let (a, _, _) := lin.consumes[k]!
-      let observed := (← whnfR (← inferType andHyps[k]!)).getAppArgs[2]!
-      binds := binds ++ (← collectActionBinds a observed)
+    for pat in obsPats, h in obs do
+      let observed := (← whnfR (← inferType h)).getAppArgs[2]!
+      binds := binds ++ (← collectActionBinds pat observed)
     let qv ← buildReplayQv tsig binds
-    -- For each `consumes (A,L,off)` produce a linear-membership hypothesis
-    -- `Fr (nPat.eval qv) ∈ filterLinear dt[idx].premise`, plus the index bound.
-    let mut consumeHyps : Array Expr := #[]
-    for k in [0:lin.consumes.size] do
-      let (a, l, off) := lin.consumes[k]!
-      let hObs := andHyps[k]!
-      consumeHyps := consumeHyps.push
-        (← buildConsume g2 registry qv (Expr.fvar htr) a l off hObs)
-    -- `freshUnique`: the two observed steps consume the same `Fr n`, so coincide.
-    -- We support exactly two `consumes` (the collision pair).
-    unless lin.consumes.size == 2 do
-      throwError "replay: the linear collision class expects exactly two \
-        `consumes` reductions (got {lin.consumes.size})"
-    let hci := consumeHyps[0]!
-    let hcj := consumeHyps[1]!
-    let hObsI := andHyps[0]!
-    let hObsJ := andHyps[1]!
-    closeFreshUnique g2 registry (Expr.fvar htr) (Expr.fvar hfu) hObsI hObsJ hci hcj
+    let ctx : ReplayCtx :=
+      { registry, tsig, qv, htr := .fvar htr, hfu := .fvar hfu, obs, consumed := #[] }
+    replayPlan ctx g2 planExpr
 
 end TamaleanCore

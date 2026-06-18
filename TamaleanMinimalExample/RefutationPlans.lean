@@ -190,4 +190,15 @@ theorem running_implies_fresh_refute :
                 · rw [h']; simp [AttackerRules.fr]
                 · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
 
+/-- The reachability lemma, proved by replaying the `runningPlan` value: the
+interpreter mechanises `running_implies_fresh_refute` — `actionOrigin runningQ`
+(with the per-rule clash rule-outs auto-discharged via `not_emitter_of_clash`),
+`producer frQ` (rule-outs via `not_producer_of_clash`), then the `contra` leaf
+exhibiting the `Fresh(n)@j` witness the surviving `fr` branch emitted. -/
+theorem running_implies_fresh_replay :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  replay runningPlan
+
 end TamaleanMinimalExample.RefutationPlans
