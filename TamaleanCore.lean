@@ -25,6 +25,7 @@ import TamaleanCore.Pattern
 import TamaleanCore.Refutation
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
+import TamaleanCore.ReplayTactic
 import TamaleanCore.Rewrite
 import TamaleanCore.Semantics
 import TamaleanCore.Signature

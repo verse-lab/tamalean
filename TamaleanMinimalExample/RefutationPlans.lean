@@ -1,6 +1,9 @@
 import TamaleanCore.Refutation
+import TamaleanCore.ReplayTactic
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Freshness
+import TamaleanCore.Checker
+import TamaleanCore.Sources
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
@@ -75,5 +78,116 @@ theorem register_fresh_unique_refute :
   -- (`contra` would refute `#i ≠ #j`; here the goal is the equality directly)
   have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
   exact fresh_consumed_unique hwf htr hfu hi.1 hj.1 hci hcj
+
+/-- The collision lemma, proved by replaying the `registerPlan` value. -/
+theorem register_fresh_unique_replay :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  replay registerPlan
+
+/-!
+## A reachability plan: `running_implies_fresh`
+
+Where `registerPlan` was a *collision* (linear `consumes` ×2 + `freshUnique` +
+`contra`), this is the other supported shape — **reachability** `A@i ⟹ Ex #j. C@j`.
+Negated, the seed is `Running(…)@i ∧ ∀j ¬Fresh(n)@j`; the chase reduces the
+antecedent backward until a step *emits* `Fresh(n)`, contradicting `∀j ¬Fresh(n)@j`.
+
+The reduction sequence mirrors the manual `running_implies_fresh` exactly:
+`actionOrigin` of the `Running` query (only `i1Send` emits it; the other rules
+clash), then a `producer` of its consumed `Fr n` premise (only the attacker `fr`
+rule produces it; the others clash), bottoming at `close contra` — at that leaf
+`fr` has *emitted* `Fresh(n)@j`, the contradiction against the negated consequent.
+The per-rule clash rule-outs need no reduction of their own (`contra` closes them,
+via `not_emitter_of_clash` / `not_producer_of_clash`), so the plan records only the
+two surviving backward steps. -/
+
+/-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
+def runningQ : GActionPattern protocolSig :=
+  .ProtoAction .running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+/-- The chased freshness premise `Fr(n)`, sharing `n=?2`. -/
+def frQ : GFactPattern protocolSig := .Fr (mv 2)
+
+/-- The refutation **plan** for the reachability lemma `running_implies_fresh`.
+`actionOrigin` the observed `Running`, `producer` its consumed `Fr n`, `close
+contra` (the producer `fr` emits the witnessed `Fresh(n)@j`, refuting `∀j ¬Fresh`). -/
+def runningPlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin runningQ)
+    [.reduce (.producer frQ)
+      [.close .contra]]
+
+/-- **Replaying `runningPlan` by hand** through the framework's reduction
+primitives — `actionAtIdx_origin` (the `actionOrigin` reduction surfacing the
+emitting step + its premises), the per-rule clash rule-outs via
+`not_emitter_of_clash`, then `fact_origin` (the `producer` reduction on the
+consumed `Fr n`) with `not_producer_of_clash` for its rule-outs.  The surviving
+branch (`i1Send ← fr`) realises the existential consequent *positively*: `fr`
+emits `Fresh(n)@j`, which is the `Fresh` witness (and the contradiction the plan's
+`contra` would derive against the negated `∀j ¬Fresh(n)@j`).  This is the
+reachability counterpart of `register_fresh_unique_refute`; the proof body is the
+same backward chase as the manual `running_implies_fresh`, no checker tactic. -/
+theorem running_implies_fresh_refute :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  intro I R n i dt htr _hvalid hrun
+  -- view the antecedent as `runningQ.eval qv`
+  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
+  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
+      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
+    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
+  rw [← hAeq] at hrun
+  -- `actionOrigin` reduction: the observed action was emitted by step `i`
+  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
+  rw [Properties.registry_rules] at hrule
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
+  rcases hrule with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
+  all_goals
+    first
+      -- every rule but `i1Send` clashes the Running query: refuted (the `contra` leaf)
+      | exact (not_emitter_of_clash hi hL (by rw [h]; decide)).elim
+      -- `i1Send` is the emitter: chase `Fr(n)`, `producer` it to `fr`, which emits Fresh(n)
+      | (have hn : dt[i].valuation ⟨4⟩ = n := by
+           rw [GStep.mem_label] at hL
+           obtain ⟨ap, hap, hev⟩ := hL
+           rw [h] at hap
+           simp only [i1Send, i1SendRule, List.mem_cons,
+             List.not_mem_nil, or_false] at hap
+           subst hap
+           rw [hAeq] at hev
+           simp_all [GActionPattern.eval, GTermPattern.eval, mv, pairP, constP]
+         have hFr : GFact.Fr n ∈ s₁ := by
+           apply hprem
+           rw [GStep.mem_premise]
+           refine ⟨.Fr (mv 4), ?_, ?_⟩
+           · rw [h]; simp [i1Send, i1SendRule]
+           · simp [GFactPattern.eval, mv, hn]
+         -- `producer` reduction on `Fr n`: it was concluded by an earlier step
+         obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
+         have hFrQ : frQ.eval qv = GFact.Fr n := by simp [frQ, GFactPattern.eval, mv, qv]
+         rw [← hFrQ] at hCj
+         rw [Properties.registry_rules] at hrulej
+         simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
+         rcases hrulej with h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'
+         all_goals
+           first
+             | exact (not_producer_of_clash hj hCj (by rw [h']; decide)).elim
+             -- surviving branch: `fr` emits `Fresh(n)@j` — the existential witness (contra leaf)
+             | (have hn0 : dt[j].valuation ⟨0⟩ = n := by
+                  rw [GStep.mem_conclusion] at hCj
+                  obtain ⟨fp, hfp, hcev⟩ := hCj
+                  rw [h'] at hfp
+                  simp only [AttackerRules.fr, List.mem_cons,
+                    List.not_mem_nil, or_false] at hfp
+                  subst hfp
+                  rw [hFrQ] at hcev
+                  simp_all [GFactPattern.eval, GTermPattern.eval, AttackerRules.x_id]
+                refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
+                rw [GStep.mem_label]
+                refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
+                · rw [h']; simp [AttackerRules.fr]
+                · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
 
 end TamaleanMinimalExample.RefutationPlans
