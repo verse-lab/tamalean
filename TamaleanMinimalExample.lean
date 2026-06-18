@@ -1,9 +1,10 @@
-import TamaleanMinimalExample.Signature
-import TamaleanMinimalExample.Pattern
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.ExampleTraces
+import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.PropertiesChecked
-import TamaleanMinimalExample.BackwardSearchTests
-import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Signature
 import TamaleanMinimalExample.SpthyLemmas
