@@ -142,7 +142,7 @@ private structure ReplayCtx where
 -- ----------------------------------------------------------------------------
 
 /-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
-private partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
+partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
   match (← whnf e).getAppFnArgs with
   | (``List.cons, #[_, a, tl]) => return #[a] ++ (← getListExprs tl)
   | (``List.nil, _) => return #[]
@@ -151,7 +151,7 @@ private partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
 /-- Pre-order collect the *observation* action patterns of a plan — the `A` of
 each `consumes` and `actionOrigin` reduction.  These are matched against the
 antecedent conjuncts to recover the valuation `qv`. -/
-private partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
+partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     MetaM (Array Expr) := do
   match (← whnf e).getAppFnArgs with
   | (``Refutation.Plan.reduce, args) =>
@@ -200,7 +200,7 @@ private partial def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Ex
 
 /-- Match a (reduced) `GActionPattern` `Expr` against a concrete `GAction`,
 collecting the `metaId ↦ term` bindings from the argument lists. -/
-private def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr)) := do
+def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr)) := do
   let pats ← getListExprs (← whnf pat).getAppArgs.back!
   let terms ← getListExprs (← whnfR observed).getAppArgs.back!
   let mut acc : Array (Nat × Expr) := #[]
@@ -209,7 +209,7 @@ private def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr
   return acc
 
 /-- Build `qv := fun id => [t₀, t₁, …].getD id.val (.const "")` from a binding map. -/
-private def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
+def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
   let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
   let size := binds.foldl (fun m (k, _) => max m (k + 1)) 0
   let mut elems : Array Expr := Array.replicate size dflt
@@ -225,7 +225,7 @@ private def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Ex
 -- ----------------------------------------------------------------------------
 
 /-- Split a (right-nested) conjunction `h` into its `n` leaf conjuncts. -/
-private def splitAnd (g : MVarId) (h : Expr) : Nat → MetaM (Array Expr)
+def splitAnd (g : MVarId) (h : Expr) : Nat → MetaM (Array Expr)
   | 0 => return #[]
   | 1 => return #[h]
   | n + 1 => g.withContext do
@@ -235,7 +235,7 @@ private def splitAnd (g : MVarId) (h : Expr) : Nat → MetaM (Array Expr)
 
 /-- Rewrite the type of `h` along `heq : lhs = rhs`, returning a proof of the
 rewritten type. -/
-private def rewriteWith (g : MVarId) (h heq : Expr) : MetaM Expr := g.withContext do
+def rewriteWith (g : MVarId) (h heq : Expr) : MetaM Expr := g.withContext do
   let r ← g.rewrite (← inferType h) heq
   mkAppM ``Eq.mp #[r.eqProof, h]
 

@@ -1,5 +1,5 @@
 import TamaleanCore.Refutation
-import TamaleanCore.ReplayTactic
+import TamaleanCore.RefutationTactic
 import TamaleanCore.RefutationChecker
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Freshness
@@ -100,27 +100,7 @@ theorem register_fresh_unique_check :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
-  intro a b c d n i j dt htr hfu hAnd
-  obtain ⟨hi, hj⟩ := hAnd
-  by_contra hne
-  set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
-  have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.register [a, b, n] := by
-    simp [regQ_ab, GActionPattern.eval, GTermPattern.eval, mv, qv]
-  have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.register [c, d, n] := by
-    simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
-  rw [← hAi] at hi
-  rw [← hAj] at hj
-  -- seed: the two observations (slots 0/1) and `#i ≠ #j`
-  refine checkPlan_sound registry htr hfu registerPlan
-    [.observed regQ_ab ⟨0⟩, .observed regQ_cd ⟨1⟩, .neIdx ⟨0⟩ ⟨1⟩] (by decide) ?_
-  -- realise the context: term valuation `qv`, time valuation `⟨0⟩ ↦ i`, `⟨1⟩ ↦ j`
-  refine ⟨qv, fun s => if s = ⟨0⟩ then i else j, ?_⟩
-  intro c hc
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with h | h | h <;> subst h
-  · simpa [Constraint.holds] using hi
-  · simpa [Constraint.holds] using hj
-  · simpa [Constraint.holds] using hne
+  check registerPlan
 
 /-!
 ## A reachability plan: `running_implies_fresh`
@@ -255,27 +235,6 @@ theorem running_implies_fresh_check :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  intro I R n i dt htr _hvalid hrun
-  by_contra hne
-  -- `hne : ¬ ∃ j, dt.actionAtIdx (.Fresh n) j`  ↦  `∀ j, ¬ …`
-  rw [not_exists] at hne
-  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
-  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
-      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
-    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
-  rw [← hAeq] at hrun
-  have hCeq : freshC.eval qv = GAction.Fresh n := by
-    simp [freshC, GActionPattern.eval, GTermPattern.eval, mv, qv]
-  -- seed: the observed `Running` (slot 0) and the negated `Fresh(n)` consequent
-  refine checkPlan_sound registry htr _hvalid runningPlan
-    [.observed runningQ ⟨0⟩, .noAction freshC] (by decide) ?_
-  refine ⟨qv, fun _ => i, ?_⟩
-  intro c hc
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with h | h <;> subst h
-  · simpa [Constraint.holds] using hrun
-  · -- `noAction freshC` holds: no index carries `Fresh(n)`
-    show ∀ idx, ¬ dt.actionAtIdx (freshC.eval qv) idx
-    rw [hCeq]; exact hne
+  check runningPlan
 
 end TamaleanMinimalExample.RefutationPlans

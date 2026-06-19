@@ -25,6 +25,7 @@ import TamaleanCore.Pattern
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
 import TamaleanCore.RefutationSearch
+import TamaleanCore.RefutationTactic
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.ReplayTactic
