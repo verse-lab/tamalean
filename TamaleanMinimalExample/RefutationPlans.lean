@@ -237,4 +237,45 @@ theorem running_implies_fresh_replay :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   replay runningPlan
 
+/-!
+The **same** reachability lemma, this time via the **structural** `checkPlan` /
+`checkPlan_sound` replaying the *existing* `runningPlan` value unchanged.  We negate
+the goal (`by_contra` → `∀ j, ¬ Fresh(n)@j`), seed the constraint context with the
+observed `Running` antecedent (slot `0`) and the negated consequent as a `noAction`
+(the `Fresh(n)` pattern), realise it with a single `qv` and `iv ⟨0⟩ ↦ i`, and let
+`checkPlan_sound` — fed `runningPlan` and the `by decide`-rechecked acceptance —
+derive `False`.  The `actionOrigin`/`producer` arms surface the emitter (`i1Send`)
+and producer (`fr`) branches; the `contra` leaf closes via the reached `Fresh(n)`
+action contradicting the seeded `noAction`. -/
+/-- The negated reachability consequent as a pattern: `Fresh(n)`, sharing `n=?2`. -/
+def freshC : GActionPattern protocolSig := .Fresh (mv 2)
+
+set_option maxRecDepth 8000 in
+theorem running_implies_fresh_check :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  intro I R n i dt htr _hvalid hrun
+  by_contra hne
+  -- `hne : ¬ ∃ j, dt.actionAtIdx (.Fresh n) j`  ↦  `∀ j, ¬ …`
+  rw [not_exists] at hne
+  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
+  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
+      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
+    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
+  rw [← hAeq] at hrun
+  have hCeq : freshC.eval qv = GAction.Fresh n := by
+    simp [freshC, GActionPattern.eval, GTermPattern.eval, mv, qv]
+  -- seed: the observed `Running` (slot 0) and the negated `Fresh(n)` consequent
+  refine checkPlan_sound registry htr _hvalid runningPlan
+    [.observed runningQ ⟨0⟩, .noAction freshC] (by decide) ?_
+  refine ⟨qv, fun _ => i, ?_⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with h | h <;> subst h
+  · simpa [Constraint.holds] using hrun
+  · -- `noAction freshC` holds: no index carries `Fresh(n)`
+    show ∀ idx, ¬ dt.actionAtIdx (freshC.eval qv) idx
+    rw [hCeq]; exact hne
+
 end TamaleanMinimalExample.RefutationPlans
