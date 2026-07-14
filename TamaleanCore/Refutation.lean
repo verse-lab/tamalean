@@ -1,4 +1,5 @@
 import TamaleanCore.Deduction
+import TamaleanCore.TraceFormula
 
 /-!
 # Refutation plans: a generic constraint-refutation framework
@@ -128,6 +129,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`. -/
   | freshUnique (nPat : Sig.GTermPattern)
+  /-- Decompose one NNF conjunction/disjunction.  The checker determines from
+  the formula shape whether this yields one conjunctive case or two branches. -/
+  | decomposeFormula (formula : NNFFormula Sig)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

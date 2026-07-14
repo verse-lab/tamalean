@@ -268,4 +268,43 @@ theorem running_implies_finish_or_fresh_check :
         ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
   check runningPlan
 
+/-!
+## Formula constraints and checked propositional reductions
+
+These small kernel-reduction tests exercise the general logical layer used by
+negated consequents.  They deliberately call `checkPlan` directly: acceptance
+comes from the verified structural checker, not from the interactive replay
+tactic or from proof-search automation.
+-/
+
+private def atomA : FormulaAtom protocolSig := .action runningQ ⟨0⟩
+private def atomB : FormulaAtom protocolSig := .action freshC ⟨1⟩
+private def formulaA : NNFFormula protocolSig := .atom true atomA
+private def formulaB : NNFFormula protocolSig := .atom true atomB
+private def notFormulaA : NNFFormula protocolSig := .atom false atomA
+
+example : checkPlan registry
+    [.formula formulaA, .formula notFormulaA] (.close .contra) = true := by
+  rfl
+
+example : checkPlan registry
+    [.observed runningQ ⟨0⟩, .formula notFormulaA] (.close .contra) = true := by
+  rfl
+
+example : checkPlan registry
+    [.formula (.and formulaA formulaB), .formula notFormulaA]
+    (.reduce (.decomposeFormula (.and formulaA formulaB)) [.close .contra]) = true := by
+  rfl
+
+example : checkPlan registry
+    [.formula (.or formulaA formulaB), .formula notFormulaA,
+      .formula (.atom false atomB)]
+    (.reduce (.decomposeFormula (.or formulaA formulaB))
+      [.close .contra, .close .contra]) = true := by
+  rfl
+
+example :
+    (TraceFormula.neg (.or (.action runningQ ⟨0⟩) (.action freshC ⟨1⟩))).toNNF true =
+      NNFFormula.and (.atom false atomA) (.atom false atomB) := by rfl
+
 end TamaleanMinimalExample.RefutationPlans

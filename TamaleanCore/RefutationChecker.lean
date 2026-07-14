@@ -50,8 +50,9 @@ A slot is a `TimeMetaId` (the framework's timepoint-variable id), resolved to a
 concrete trace index by a `TimeValuation`; the term content is resolved by a
 `TermValuation`. -/
 inductive Constraint (Sig : GProtocolSignature) where
-  /-- `dt.actionAtIdx (A.eval tv) (iv slot)`. -/
-  | observed   (A : GActionPattern Sig) (slot : TimeMetaId)
+  /-- An arbitrary reified trace proposition.  This is the general logical
+  layer used for negated consequents; protocol reductions may coexist with it. -/
+  | formula (phi : NNFFormula Sig)
   /-- `Fr (nPat.eval tv) ∈ filterLinear dt[iv slot].premise`. -/
   | frPremise  (nPat : Sig.GTermPattern) (slot : TimeMetaId)
   /-- The fact `F.eval tv` was available in the state reached by the first
@@ -59,19 +60,28 @@ inductive Constraint (Sig : GProtocolSignature) where
   F.eval tv ∈ s`).  Surfaced by `actionOrigin` (the emitter's premises were
   available beforehand) and consumed by `producer`. -/
   | factInState (F : GFactPattern Sig) (slot : TimeMetaId)
-  /-- The negated reachability consequent `∀ idx, ¬ dt.actionAtIdx (C.eval tv) idx`
-  (the `Ex #j. C@j` goal, negated).  Contradicted, in `contra`, by an `observed C p`
-  that *reaches* the action `C`. -/
-  | noAction (C : GActionPattern Sig)
-  /-- `iv s = iv t`. -/
-  | eqIdx (s t : TimeMetaId)
-  /-- `iv s ≠ iv t`. -/
-  | neIdx (s t : TimeMetaId)
   deriving DecidableEq
 
 namespace Constraint
 
 variable {Sig : GProtocolSignature}
+
+/-- Smart constructors for the common trace-level constraints.  They are
+abbreviations only: all four share the single `formula` representation. -/
+def observed (A : GActionPattern Sig) (slot : TimeMetaId) : Constraint Sig :=
+  .formula (.atom true (.action A slot))
+
+def noAction (A : GActionPattern Sig) : Constraint Sig :=
+  let bound : TimeMetaId := ⟨0⟩
+  .formula (.allT bound (.atom false (.action A bound)))
+
+def eqIdx (s t : TimeMetaId) : Constraint Sig :=
+  if s.val ≤ t.val then .formula (.atom true (.tEq s t))
+  else .formula (.atom true (.tEq t s))
+
+def neIdx (s t : TimeMetaId) : Constraint Sig :=
+  if s.val ≤ t.val then .formula (.atom false (.tEq s t))
+  else .formula (.atom false (.tEq t s))
 
 /-- The `Prop` a constraint denotes, under a `TermValuation` (terms) and a
 `TimeValuation` (slots → trace indices) — the framework's two valuations, exactly
@@ -80,29 +90,23 @@ the pair `TraceFormula.holds` uses.  `factInState` additionally needs the
 def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     Constraint Sig → Prop
-  | .observed A slot   => dt.actionAtIdx (A.eval tv) (iv slot)
+  | .formula phi => phi.eval dt tv iv
   | .frPremise n slot  =>
       ∃ h : iv slot < dt.length, GFact.Fr (n.eval tv) ∈ filterLinear (dt[iv slot]'h).premise
   | .factInState F slot =>
       ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧ F.eval tv ∈ s
-  | .noAction C => ∀ idx, ¬ dt.actionAtIdx (C.eval tv) idx
-  | .eqIdx s t => iv s = iv t
-  | .neIdx s t => iv s ≠ iv t
 
 /-- The term meta variables a constraint mentions (slots are *time* metas, a
 disjoint namespace, so they are not collected here). -/
 def termMetas : Constraint Sig → List TermMetaId
-  | .observed A _ => A.metas
+  | .formula phi => phi.termMetas
   | .frPremise n _ => n.metas
   | .factInState F _ => F.metas
-  | .noAction C => C.metas
-  | .eqIdx _ _ | .neIdx _ _ => []
 
 /-- The *time* meta variables a constraint mentions. -/
 def timeMetas : Constraint Sig → List TimeMetaId
-  | .observed _ s | .frPremise _ s | .factInState _ s => [s]
-  | .eqIdx s t | .neIdx s t => [s, t]
-  | .noAction _ => []
+  | .formula phi => phi.timeMetas
+  | .frPremise _ s | .factInState _ s => [s]
 
 /-- A constraint's meaning depends on the time valuation only at its slots: two
 time valuations agreeing on `c.timeMetas` make `c` hold equivalently.  Lets a freshly
@@ -112,12 +116,9 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
     c.holds registry dt tv iv₁ ↔ c.holds registry dt tv iv₂ := by
   cases c with
-  | observed A slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
+  | formula phi => exact phi.eval_congr_iv dt tv h
   | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-  | noAction C => simp only [holds]
-  | eqIdx s t => simp only [holds]; rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
-  | neIdx s t => simp only [holds]; rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
 
 /-- A constraint's meaning depends only on the valuation's values at its term
 metas: two valuations agreeing on `c.termMetas` make `c` hold equivalently.  Hence a
@@ -128,12 +129,9 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
     c.holds registry dt tv₁ iv ↔ c.holds registry dt tv₂ iv := by
   cases c with
-  | observed A slot => simp only [holds]; rw [GActionPattern.eval_congr A h]
+  | formula phi => exact phi.eval_congr_tv dt iv h
   | frPremise n slot => simp only [holds]; rw [GTermPattern.eval_congr n h]
   | factInState F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
-  | noAction C => simp only [holds]; rw [GActionPattern.eval_congr C h]
-  | eqIdx s t => simp only [holds]
-  | neIdx s t => simp only [holds]
 
 end Constraint
 
@@ -194,7 +192,8 @@ def checkConsumesReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   | .Fr nPat =>
       -- find an `observed A slot` in `ctx`, reuse its slot
       match (ctx.filterMap fun c => match c with
-              | .observed A' slot => if A' = A then some slot else none
+              | .formula (.atom true (.action A' slot)) =>
+                  if A' = A then some slot else none
               | _ => none).head? with
       | none => none
       | some slot =>
@@ -247,7 +246,8 @@ emitter rules (`actionOriginBranches`). -/
 def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) : Option (List (Ctx Sig)) :=
   match (ctx.filterMap fun c => match c with
-          | .observed A' slot => if A' = A then some slot else none
+          | .formula (.atom true (.action A' slot)) =>
+              if A' = A then some slot else none
           | _ => none).head? with
   | none => none
   | some slot => some (actionOriginBranches registry ctx A slot)
@@ -283,6 +283,18 @@ def checkProducerReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     some (producerBranches registry ctx F)
   else none
 
+/-- Decompose one NNF connective.  Conjunction adds both children to one case;
+disjunction creates one case per child.  Atoms and quantifiers require different
+reductions and are rejected here. -/
+def checkDecomposeFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula phi) then
+    match phi with
+    | .and left right => some [[.formula left, .formula right] ++ ctx]
+    | .or left right => some [[.formula left] ++ ctx, [.formula right] ++ ctx]
+    | _ => none
+  else none
+
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**.  Each
 arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
@@ -294,20 +306,23 @@ def checkReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   | .freshUnique nPat => checkFreshUniqueReduction registry ctx nPat
   | .actionOrigin A => checkActionOriginReduction registry ctx A
   | .producer F => checkProducerReduction registry ctx F
+  | .decomposeFormula phi => checkDecomposeFormula ctx phi
 
-/-- Reify the **closer**: `contra` succeeds iff the context exhibits a syntactic
-contradiction: either both `eqIdx s t` and a contradicting `neIdx` (in either
-order), or a *reached* action `observed C p` together with a `noAction C` (the
-negated reachability consequent) — the reached action witnesses the existential
-the goal denies. -/
+/-- Reify the sole closer over the single NNF representation: complementary
+signed atoms close directly; a positive action atom also closes against the
+universally quantified negative action produced by `noAction`. -/
 def checkCloser (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       (ctx.any fun c => match c with
-        | .eqIdx s t =>
-            ctx.contains (Constraint.neIdx s t) || ctx.contains (Constraint.neIdx t s)
+        | .formula (.atom polarity atom) =>
+            ctx.contains (.formula (.atom (!polarity) atom))
         | _ => false)
       || (ctx.any fun c => match c with
-        | .observed C _ => ctx.contains (Constraint.noAction C)
+        | .formula (.atom true (.action A _)) =>
+            ctx.any fun d => match d with
+            | .formula (.allT bound (.atom false (.action A' bodySlot))) =>
+                decide (A' = A ∧ bodySlot = bound)
+            | _ => false
         | _ => false)
 
 /-!
@@ -342,22 +357,30 @@ end
 private theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
     {slot : TimeMetaId}
     (hhd : (ctx.filterMap fun c => match c with
-        | .observed A' s => if A' = A then some s else none
+        | .formula (.atom true (.action A' s)) => if A' = A then some s else none
         | _ => none).head? = some slot) :
     Constraint.observed A slot ∈ ctx := by
   have hmem := List.mem_of_mem_head? hhd
   rw [List.mem_filterMap] at hmem
   obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
   cases c0 with
-  | observed A' s' =>
-    by_cases hA : A' = A
-    · subst hA; simp only [if_true, Option.some.injEq] at hc0eq; subst hc0eq; exact hc0mem
-    · simp only [if_neg hA] at hc0eq; exact absurd hc0eq (by simp)
+  | formula phi =>
+    cases phi with
+    | atom polarity atom =>
+      cases polarity with
+      | false => simp at hc0eq
+      | true =>
+        cases atom with
+        | action A' s' =>
+          by_cases hA : A' = A
+          · subst hA; simp only [if_true, Option.some.injEq] at hc0eq
+            subst hc0eq; exact hc0mem
+          · simp only [if_neg hA] at hc0eq; exact absurd hc0eq (by simp)
+        | tLt _ _ | tEq _ _ | mEq _ _ => simp at hc0eq
+    | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+        simp at hc0eq
   | frPremise _ _ => simp at hc0eq
   | factInState _ _ => simp at hc0eq
-  | noAction _ => simp at hc0eq
-  | eqIdx _ _ => simp at hc0eq
-  | neIdx _ _ => simp at hc0eq
 
 /-- **`actionOrigin` soundness.**  In a realised context with an `observed A slot`,
 `actionAtIdx_origin` exposes the actual emitting rule `R₀ ∈ registry` (it did not
@@ -378,7 +401,7 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
   -- recover the chosen slot
   simp only [checkReduction, checkActionOriginReduction] at hred
   cases hhd : (ctx.filterMap fun c => match c with
-      | .observed A' s => if A' = A then some s else none
+      | .formula (.atom true (.action A' s)) => if A' = A then some s else none
       | _ => none).head? with
   | none => rw [hhd] at hred; simp at hred
   | some slot =>
@@ -492,13 +515,10 @@ theorem producer_sound (registry : GRuleRegistry Sig)
     obtain ⟨c0, hc0mem, hc0⟩ := hany
     obtain ⟨slot, hfismem, hFeq⟩ : ∃ slot, Constraint.factInState F slot ∈ ctx ∧ True := by
       cases c0 with
+      | formula _ => simp at hc0
       | factInState F' s' =>
         simp only [decide_eq_true_eq] at hc0; subst hc0; exact ⟨s', hc0mem, trivial⟩
-      | observed _ _ => simp at hc0
       | frPremise _ _ => simp at hc0
-      | noAction _ => simp at hc0
-      | eqIdx _ _ => simp at hc0
-      | neIdx _ _ => simp at hc0
     clear hFeq
     -- realise it: `F.eval tv` available before `iv slot`
     obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
@@ -541,7 +561,8 @@ theorem producer_sound (registry : GRuleRegistry Sig)
         rw [hm] at hc
         rw [List.mem_map] at hc
         obtain ⟨ap, hapmem, rfl⟩ := hc
-        simp only [Constraint.holds]
+        simp only [Constraint.observed, Constraint.holds, NNFFormula.eval,
+          FormulaAtom.eval]
         -- the surfaced action value = `ap.eval dt[j].valuation`, emitted at `j`
         have hFqv : fp.eval dt[j].valuation
             = F.eval (freshVal off tv dt[j].valuation) := by rw [hcev, hFfreshEq]
@@ -583,6 +604,41 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
   cases r with
+  | decomposeFormula phi =>
+    simp only [checkReduction, checkDecomposeFormula] at hred
+    by_cases hm : Constraint.formula phi ∈ ctx
+    · rw [if_pos (by simpa using hm)] at hred
+      cases phi with
+      | and left right =>
+        simp only [Option.some.injEq] at hred
+        subst hred
+        have hab : left.eval dt tv iv ∧ right.eval dt tv iv := henv _ hm
+        refine ⟨[.formula left, .formula right] ++ ctx, by simp, tv, iv, ?_⟩
+        intro c hc
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with (h | h) | hc
+        · subst c; exact hab.1
+        · subst c; exact hab.2
+        · exact henv _ hc
+      | or left right =>
+        simp only [Option.some.injEq] at hred
+        subst hred
+        have hab : left.eval dt tv iv ∨ right.eval dt tv iv := henv _ hm
+        rcases hab with hl | hr
+        · refine ⟨[.formula left] ++ ctx, by simp, tv, iv, ?_⟩
+          intro c hc
+          simp only [List.mem_append, List.mem_singleton] at hc
+          rcases hc with rfl | hc
+          · exact hl
+          · exact henv _ hc
+        · refine ⟨[.formula right] ++ ctx, by simp, tv, iv, ?_⟩
+          intro c hc
+          simp only [List.mem_append, List.mem_singleton] at hc
+          rcases hc with rfl | hc
+          · exact hr
+          · exact henv _ hc
+      | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
+    · rw [if_neg (by simpa using hm)] at hred; simp at hred
   | producer F => exact producer_sound registry htr ctx F ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry htr ctx A ctxs hred tv iv henv
   | consumes A L off =>
@@ -598,7 +654,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       simp only [checkReduction, checkConsumesReduction] at hred
       -- the matched slot comes from a `filterMap … |>.head?`
       set slots := (ctx.filterMap fun c => match c with
-        | .observed A' slot => if A' = A then some slot else none
+        | .formula (.atom true (.action A' slot)) =>
+            if A' = A then some slot else none
         | _ => none) with hslots
       cases hhd : slots.head? with
       | none => rw [hhd] at hred; simp at hred
@@ -614,25 +671,13 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           -- extract the conditions
           simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
           obtain ⟨⟨⟨hoff, hfrm⟩, hlin⟩, hchk⟩ := hcond
-          -- the slot picked is from an `observed A slot ∈ ctx`
-          have hslotmem : slot ∈ slots := List.mem_of_mem_head? hhd
-          rw [hslots, List.mem_filterMap] at hslotmem
-          obtain ⟨c0, hc0mem, hc0eq⟩ := hslotmem
-          -- decode: `c0 = observed A slot`
-          have hc0 : c0 = Constraint.observed A slot := by
-            cases c0 with
-            | observed A' s' =>
-              by_cases hA : A' = A
-              · subst hA
-                simp only [if_true, Option.some.injEq] at hc0eq
-                subst hc0eq; rfl
-              · simp only [if_neg hA] at hc0eq; exact absurd hc0eq (by simp)
-            | frPremise _ _ => simp at hc0eq
-            | factInState _ _ => simp at hc0eq
-            | noAction _ => simp at hc0eq
-            | eqIdx _ _ => simp at hc0eq
-            | neIdx _ _ => simp at hc0eq
-          subst hc0
+          have hhd' : (ctx.filterMap fun c => match c with
+              | .formula (.atom true (.action A' slot)) =>
+                  if A' = A then some slot else none
+              | _ => none).head? = some slot := by
+            rw [← hslots]
+            exact hhd
+          have hc0mem : Constraint.observed A slot ∈ ctx := observed_slot_mem hhd'
           -- the realised observation at slot
           have hobs : dt.actionAtIdx (A.eval tv) (iv slot) :=
             henv _ hc0mem
@@ -661,16 +706,13 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         rw [List.mem_filterMap] at hu
         obtain ⟨c0, hc0mem, hc0eq⟩ := hu
         cases c0 with
-        | observed _ _ => simp at hc0eq
+        | formula _ => simp at hc0eq
         | frPremise n' s' =>
           by_cases hn : n' = nPat
           · subst hn; simp only [if_true, Option.some.injEq] at hc0eq
             subst hc0eq; exact hc0mem
           · simp only [if_neg hn] at hc0eq; exact absurd hc0eq (by simp)
         | factInState _ _ => simp at hc0eq
-        | noAction _ => simp at hc0eq
-        | eqIdx _ _ => simp at hc0eq
-        | neIdx _ _ => simp at hc0eq
       -- decode the two chosen slots
       generalize hfs : (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if n' = nPat then some slot else none
@@ -701,7 +743,12 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
           intro c hc'
           rcases List.mem_cons.mp hc' with h | h
-          · subst h; exact heq
+          · subst h
+            by_cases hst : s.val ≤ t.val
+            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+                FormulaAtom.eval] using heq
+            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+                FormulaAtom.eval] using heq.symm
           · exact henv c h
     · simp only [Bool.not_eq_true] at hwfB
       rw [if_neg (by simp [hwfB])] at hred; simp at hred
@@ -723,34 +770,92 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
     cases c with
     | contra =>
       obtain ⟨tv, iv, henv⟩ := hreal
-      -- `checkCloser ctx contra = true` ⟹ EITHER a clashing `eqIdx`/`neIdx` pair,
-      -- OR a reached action (`observed C _`) contradicting a `noAction C`.
-      simp only [checkPlan, checkCloser, Bool.or_eq_true, List.any_eq_true] at hchk
-      rcases hchk with ⟨c0, hc0mem, hc0⟩ | ⟨c0, hc0mem, hc0⟩
-      · cases c0 with
-        | observed _ _ => simp at hc0
+      simp only [checkPlan, checkCloser, Bool.or_eq_true] at hchk
+      rcases hchk with hcomp | hforall
+      · rw [List.any_eq_true] at hcomp
+        obtain ⟨c0, hc0mem, hc0⟩ := hcomp
+        cases c0 with
         | frPremise _ _ => simp at hc0
         | factInState _ _ => simp at hc0
-        | noAction _ => simp at hc0
-        | neIdx _ _ => simp at hc0
-        | eqIdx s t =>
-          simp only [Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq] at hc0
-          have heq : iv s = iv t := henv _ hc0mem
-          rcases hc0 with hne | hne
-          · exact (henv _ hne) heq
-          · exact (henv _ hne) heq.symm
-      · cases c0 with
+        | formula phi =>
+          cases phi with
+          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+              simp at hc0
+          | atom polarity atom =>
+              simp only [List.contains_eq_mem, decide_eq_true_eq] at hc0
+              have hp := henv _ hc0mem
+              have hn := henv _ hc0
+              cases polarity <;> simp only [Bool.not_false, Bool.not_true] at hp hn
+              · exact hp hn
+              · exact hn hp
+      · rw [List.any_eq_true] at hforall
+        obtain ⟨c0, hc0mem, hc0⟩ := hforall
+        cases c0 with
         | frPremise _ _ => simp at hc0
         | factInState _ _ => simp at hc0
-        | noAction _ => simp at hc0
-        | eqIdx _ _ => simp at hc0
-        | neIdx _ _ => simp at hc0
-        | observed C p =>
-          simp only [List.contains_eq_mem, decide_eq_true_eq] at hc0
-          -- `observed C p` reaches `C.eval tv`; `noAction C` denies any such index.
-          have hobs : dt.actionAtIdx (C.eval tv) (iv p) := henv _ hc0mem
-          have hno : ∀ idx, ¬ dt.actionAtIdx (C.eval tv) idx := henv _ hc0
-          exact hno _ hobs
+        | formula phi =>
+          cases phi with
+          | atom polarity atom =>
+            cases polarity with
+            | false => simp at hc0
+            | true =>
+              cases atom with
+              | action A slot =>
+                rw [List.any_eq_true] at hc0
+                obtain ⟨d, hdmem, hd⟩ := hc0
+                cases d with
+                | frPremise _ _ => simp at hd
+                | factInState _ _ => simp at hd
+                | formula psi =>
+                  cases psi with
+                  | allT bound body =>
+                    cases body with
+                    | atom bodyPolarity bodyAtom =>
+                      cases bodyPolarity with
+                      | true => simp at hd
+                      | false =>
+                        cases bodyAtom with
+                        | action A' bodySlot =>
+                          simp only [decide_eq_true_eq] at hd
+                          obtain ⟨hAA, hslot⟩ := hd
+                          subst A'
+                          subst bodySlot
+                          have hobs : dt.actionAtIdx (GActionPattern.eval A tv) (iv slot) :=
+                            henv _ hc0mem
+                          have hno : ∀ k, ¬ dt.actionAtIdx (GActionPattern.eval A tv) k := by
+                            simpa [Constraint.holds, NNFFormula.eval, FormulaAtom.eval,
+                              TimeValuation.set] using henv _ hdmem
+                          exact hno _ hobs
+                        | tLt _ _ => simp at hd
+                        | tEq _ _ => simp at hd
+                        | mEq _ _ => simp at hd
+                    | tt => simp at hd
+                    | ff => simp at hd
+                    | and _ _ => simp at hd
+                    | or _ _ => simp at hd
+                    | allM _ _ _ => simp at hd
+                    | exM _ _ _ => simp at hd
+                    | allT _ _ => simp at hd
+                    | exT _ _ => simp at hd
+                  | tt => simp at hd
+                  | ff => simp at hd
+                  | atom _ _ => simp at hd
+                  | and _ _ => simp at hd
+                  | or _ _ => simp at hd
+                  | allM _ _ _ => simp at hd
+                  | exM _ _ _ => simp at hd
+                  | exT _ _ => simp at hd
+              | tLt _ _ => simp at hc0
+              | tEq _ _ => simp at hc0
+              | mEq _ _ => simp at hc0
+          | tt => simp at hc0
+          | ff => simp at hc0
+          | and _ _ => simp at hc0
+          | or _ _ => simp at hc0
+          | allM _ _ _ => simp at hc0
+          | exM _ _ _ => simp at hc0
+          | allT _ _ => simp at hc0
+          | exT _ _ => simp at hc0
   | .reduce r cases, ctx, hchk, hreal => by
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).
