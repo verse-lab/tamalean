@@ -253,17 +253,19 @@ def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   | some slot => some (actionOriginBranches registry ctx A slot)
 
 /-- The candidate **producer** branches for `producer F` consuming a `factInState
-F slot`.  Each registry rule with a conclusion `fp` matching `F` (bindings `σ`)
+F slot`. Each rule in the resolved proof-carrying source set with a conclusion
+`fp` matching `F` (bindings `σ`)
 becomes one branch: a fresh slot `p` (`ctxSlotCeil ctx`) names the producing step,
 and the rule's actions `ap` are surfaced as `observed (ap.subst (σ shifted by off))
 p` (the producer step `p` fired the rule, *emitting* its actions — this is what the
 `contra` closer matches against the negated `Ex #j. C@j` goal).  The producer's own
 premises are **not** surfaced (sufficient for `fr`, which has none). -/
-def producerBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def producerBranches (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : List (Ctx Sig) :=
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  registry.rules.flatMap fun lr =>
+  (registry.resolveSources refs F).rules.flatMap fun lr =>
     lr.rule.conclusions.filterMap fun fp =>
       if fp.clash F then none
       else some <|
@@ -274,13 +276,14 @@ def producerBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
         ++ ctx
 
 /-- The `producer F` reduction: needs a `factInState F slot`; branches over the
-producer rules (`producerBranches`). -/
-def checkProducerReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+rules selected by `resolveSources refs F` (`producerBranches`). -/
+def checkProducerReduction (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
   if ctx.any fun c => match c with
         | .factInState F' _ => F' = F
         | _ => false then
-    some (producerBranches registry ctx F)
+    some (producerBranches registry refs ctx F)
   else none
 
 /-- Decompose one NNF connective.  Conjunction adds both children to one case;
@@ -300,12 +303,13 @@ arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
 (`checkConsumes…`/`actionOrigin_sound`/`producer_sound` and the inline
 `freshUnique`) mirror this split. -/
-def checkReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def checkReduction (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Ctx Sig))
   | .consumes A L off => checkConsumesReduction registry ctx A L off
   | .freshUnique nPat => checkFreshUniqueReduction registry ctx nPat
   | .actionOrigin A => checkActionOriginReduction registry ctx A
-  | .producer F => checkProducerReduction registry ctx F
+  | .producer F => checkProducerReduction registry refs ctx F
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
 
 /-- Reify the sole closer over the single NNF representation: complementary
@@ -334,22 +338,25 @@ through `cases : List (Plan Sig)` is made structural by the companion list
 function, which recurses on `cases` directly (so each sub-`plan` is a subterm).
 -/
 mutual
-/-- The structural plan checker (see the note above). -/
-def checkPlan (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Plan Sig → Bool
+/-- The structural plan checker (see the note above). `refs` supplies optional
+source-refinement schemas; an empty list uses conservative raw sources. -/
+def checkPlan (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close c => checkCloser ctx c
   | .reduce r cases =>
-      match checkReduction registry ctx r with
+      match checkReduction registry refs ctx r with
       | none => false
       | some ctxs =>
-          ctxs.length == cases.length && checkPlanList registry ctxs cases
+          ctxs.length == cases.length && checkPlanList registry refs ctxs cases
 /-- Companion of `checkPlan`: zip the per-case contexts `ctxs` against the
 sub-plans `cases` (recursing structurally on `cases`) and check each pair. -/
-def checkPlanList (registry : GRuleRegistry Sig) :
+def checkPlanList (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
     List (Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | ctx :: ctxs, plan :: plans =>
-      checkPlan registry ctx plan && checkPlanList registry ctxs plans
+      checkPlan registry refs ctx plan && checkPlanList registry refs ctxs plans
 end
 
 /-- Decode the slot chosen by the `observed A ·` scan: it comes from an
@@ -392,9 +399,10 @@ metas read the emitting step's valuation, recovering each premise's actual value
 placed in the pre-state `s₁`; the original constraints survive because the offset is
 fresh for the whole context (`holds_congr`). -/
 theorem actionOrigin_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (A : GActionPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx (.actionOrigin A) = some ctxs)
+    (hred : checkReduction registry refs ctx (.actionOrigin A) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
@@ -498,9 +506,10 @@ fact `F.eval tv` was available before step `iv slot`; `fact_origin` exposes the 
 emitted at `j` (`dt[j].label`), recovered by the action bridge.  Original constraints
 survive: the offset is fresh (`holds_congr`) and `p` is a fresh slot (`holds_congr_iv`). -/
 theorem producer_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx (.producer F) = some ctxs)
+    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
@@ -524,6 +533,8 @@ theorem producer_sound (registry : GRuleRegistry Sig)
     obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
     obtain ⟨j, hjlen, hji, hCj, hrulej, _hsidej⟩ := fact_origin hsteps hFmem
     set R₀ := dt[j].lawfulRule with hR₀
+    have hsource : R₀ ∈ (registry.resolveSources refs F).rules :=
+      (registry.resolveSources refs F).complete htr hjlen hCj
     rw [GStep.mem_conclusion] at hCj
     obtain ⟨fp, hfpmem, hcev⟩ := hCj
     let off := max (metaCeil F.metas) (ctxTermCeil ctx)
@@ -540,10 +551,10 @@ theorem producer_sound (registry : GRuleRegistry Sig)
         | some σ => R₀.rule.actions.map
             (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
         | none => [])
-    have hbranch : (body ++ ctx) ∈ producerBranches registry ctx F := by
+    have hbranch : (body ++ ctx) ∈ producerBranches registry refs ctx F := by
       rw [producerBranches]
       simp only [List.mem_flatMap]
-      refine ⟨R₀, registry.rule_mem_of_traces htr hjlen, ?_⟩
+      refine ⟨R₀, hsource, ?_⟩
       rw [List.mem_filterMap]
       refine ⟨fp, hfpmem, ?_⟩
       rw [hnoclash]
@@ -597,9 +608,10 @@ case-context is again realised — the branch matching the step that actually fi
 realisation extends the original with what the verified primitive supplies.  This
 is the heart of the structural soundness. -/
 theorem checkReduction_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx r = some ctxs)
+    (hred : checkReduction registry refs ctx r = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
@@ -639,8 +651,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · exact henv _ hc
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
     · rw [if_neg (by simpa using hm)] at hred; simp at hred
-  | producer F => exact producer_sound registry htr ctx F ctxs hred tv iv henv
-  | actionOrigin A => exact actionOrigin_sound registry htr ctx A ctxs hred tv iv henv
+  | producer F => exact producer_sound registry refs htr ctx F ctxs hred tv iv henv
+  | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
   | consumes A L off =>
     -- only `L = .Fr nPat` is accepted
     cases L with
@@ -763,9 +775,10 @@ a plan in a *realised* context, that context is inconsistent (`False`).
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/
 theorem checkPlan_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ∀ (plan : Plan Sig) (ctx : Ctx Sig),
-      checkPlan registry ctx plan = true → CtxRealized registry dt ctx → False
+      checkPlan registry refs ctx plan = true → CtxRealized registry dt ctx → False
   | .close c, ctx, hchk, hreal => by
     cases c with
     | contra =>
@@ -860,15 +873,15 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).
     simp only [checkPlan] at hchk
-    cases hred : checkReduction registry ctx r with
+    cases hred : checkReduction registry refs ctx r with
     | none => rw [hred] at hchk; simp at hchk
     | some ctxs =>
       rw [hred] at hchk
       simp only [Bool.and_eq_true, beq_iff_eq] at hchk
       obtain ⟨hlen, hlist⟩ := hchk
       -- the actual firing branch is realised (∃, not ∀ — sound for branching too)
-      exact checkPlanList_sound registry htr hfu ctxs cases hlist hlen
-        (checkReduction_sound registry htr hfu ctx r ctxs hred hreal)
+      exact checkPlanList_sound registry refs htr hfu ctxs cases hlist hlen
+        (checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal)
 /-- Companion induction for `checkPlan_sound`: `checkPlanList` accepts *every*
 `(ctx, plan)` pair, and *some* context is realised (`∃` — for a branching reduction,
 the branch of the rule that actually fired); the realised context's paired plan is
@@ -876,17 +889,18 @@ accepted, so `checkPlan_sound` on it derives `False`.  Recurses structurally thr
 the lists to locate the realised branch; the length match keeps `ctxs`/`cases`
 aligned so the realised context always has a paired plan. -/
 theorem checkPlanList_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)),
-      checkPlanList registry ctxs cases = true →
+      checkPlanList registry refs ctxs cases = true →
       ctxs.length = cases.length →
       (∃ ctx' ∈ ctxs, CtxRealized registry dt ctx') → False
   | ctx :: rest, plan :: plans, hchk, hlen, hex => by
     simp only [checkPlanList, Bool.and_eq_true] at hchk
     obtain ⟨ctx', hmem, hreal'⟩ := hex
     rcases List.mem_cons.mp hmem with h | h
-    · exact checkPlan_sound registry htr hfu plan ctx hchk.1 (h ▸ hreal')
-    · exact checkPlanList_sound registry htr hfu rest plans hchk.2
+    · exact checkPlan_sound registry refs htr hfu plan ctx hchk.1 (h ▸ hreal')
+    · exact checkPlanList_sound registry refs htr hfu rest plans hchk.2
         (by simpa using hlen) ⟨ctx', h, hreal'⟩
   | [], [], _, _, hex => by obtain ⟨_, hmem, _⟩ := hex; exact absurd hmem (by simp)
   | [], _ :: _, _, hlen, _ => by simp at hlen

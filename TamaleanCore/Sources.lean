@@ -1,4 +1,5 @@
 import TamaleanCore.CertCheck
+import TamaleanCore.MatchSound
 
 /-!
 # Raw sources for the covering (message-deduction) direction
@@ -15,10 +16,10 @@ one of them).  `rawSources F` is the auto-computed over-approximation — every 
 whose conclusion does not `clash` `F` (the registry already contains the
 materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers them).
 
-A future **source-refinement** layer (Tamarin's "sources lemmas") lets a user
-inject a *smaller* `Sources` for a pattern, carrying its own completeness proof.
-We account for it via `SourceRefinement` / `resolveSources`, but pass the **empty**
-list for now (so `resolveSources` is exactly `rawSources`).
+A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
+*smaller* `Sources` schema, carrying its own completeness proof for every
+instantiation. `resolveSources` matches schemas against the requested pattern and
+falls back to `rawSources` when none applies.
 -/
 
 namespace TamaleanCore
@@ -94,20 +95,36 @@ theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} {F : GFactPa
   obtain ⟨_, _, _, hrule, _⟩ := S.producer htr hpre hmem
   simp [hempty] at hrule
 
-/-- A user-provable **source refinement** (Tamarin's "sources lemma"): a sharper
-`Sources` for facts matching `pattern`.  Injecting one tightens / terminates a
-covering search; `frFromFresh` is the spirit of it for `Fr`. -/
+/-- A user-provable **source-refinement schema** (Tamarin's "sources lemma").
+`pattern` is matched against a producer query. For every matcher substitution,
+the user supplies a complete, possibly sharper source set for the instantiated
+pattern. Thus one refinement applies uniformly to queries that differ in
+metavariable names or instantiate a schema variable with a structured term. -/
 structure SourceRefinement (registry : GRuleRegistry Sig) where
   pattern : GFactPattern Sig
-  sources : Sources registry pattern
+  sourcesFor : (σ : Bindings Sig) → Sources registry (pattern.subst σ.toSubst)
 
-/-- The covering sources for `F`: the first registered refinement whose pattern is
-`F`, else the auto-computed raw sources.  Returns a `Sources registry F` — so its
-completeness travels with it.  With no refinements this is exactly `rawSources`. -/
+/-- Try one source-refinement schema against `F`. Matcher soundness transports
+the schema's instantiated source set to the exact dependent type
+`Sources registry F`. -/
+def SourceRefinement.resolve? {registry : GRuleRegistry Sig}
+    (r : SourceRefinement registry) (F : GFactPattern Sig) : Option (Sources registry F) :=
+  match h : matchFactPat r.pattern F [] with
+  | none => none
+  | some σ =>
+      have heq : r.pattern.subst σ.toSubst = F := GFactPattern.matchFactPat_sound h
+      some (heq ▸ r.sourcesFor σ)
+
+/-- The covering sources for `F`: the first schema that matches `F`, otherwise the
+auto-computed raw sources. The returned completeness proof always concerns the
+exact query `F`; with no refinements this reduces to `rawSources`. -/
 def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
     List (SourceRefinement registry) → (F : GFactPattern Sig) → Sources registry F
   | [], F => registry.rawSources F
-  | r :: rest, F => if h : r.pattern = F then h ▸ r.sources else registry.resolveSources rest F
+  | r :: rest, F =>
+      match r.resolve? F with
+      | some sources => sources
+      | none => registry.resolveSources rest F
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)
@@ -174,29 +191,26 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
 
 /-!
 Refinements are most natural to *state* over **terms** — "the intruder can
-construct a term matching `t` only via these ingredients" — even though the engine
-reasons over facts.  A user provides a `TermSourceRefinement` instance: the term
-pattern (the class index), its **ingredients** (the covering rules the search
-branches over), and a **soundness** proof; it expands to a fact-level
-`SourceRefinement` for `KU t`.  Since `KU` is just a fact constructor, this adds no
-power and no soundness surface — only the Tamarin-style term-first phrasing.
+construct an instance of `t` only via these ingredients" — even though the engine
+reasons over facts. A user provides a `TermSourceRefinement` instance whose proof
+is uniform over matcher substitutions; it expands to a fact-level schema for
+`KU t`.
 -/
 
-/-- A user-stated **term source refinement** (a Tamarin "sources lemma") for the
-intruder *constructing* a term matching `t`: the `ingredients` are the only rules
-that can produce `KU t` (so the covering search branches over just these),
-justified by `sound`.  A class so the search can resolve it by the term pattern. -/
+/-- A term-facing source-refinement schema. `ingredients σ` may specialize the
+covering rule set to an instantiation, while `sound σ` proves that it still covers
+every producer of that instantiated `KU` fact. -/
 class TermSourceRefinement (registry : GRuleRegistry Sig) (t : Sig.GTermPattern) where
-  /-- The covering rules — what the intruder needs to construct `t`. -/
-  ingredients : List (GLawfulProtocolRule Sig)
+  ingredients : Bindings Sig → List (GLawfulProtocolRule Sig)
   /-- They are genuine registry rules. -/
-  subset : ingredients ⊆ registry.rules
-  /-- They cover every producer of `KU t`. -/
-  sound : registry.SourcesCovered (.KU t) ingredients
+  subset : ∀ σ, ingredients σ ⊆ registry.rules
+  /-- They cover every producer of every matcher-instantiated `KU t`. -/
+  sound : ∀ σ, registry.SourcesCovered (.KU (t.subst σ.toSubst)) (ingredients σ)
 
 /-- Expand a term refinement into the fact-level `SourceRefinement` for `KU t`. -/
 def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GTermPattern)
     [inst : TermSourceRefinement registry t] : SourceRefinement registry :=
-  ⟨.KU t, ⟨inst.ingredients, inst.subset, inst.sound⟩⟩
+  { pattern := .KU t
+    sourcesFor := fun σ => ⟨inst.ingredients σ, inst.subset σ, inst.sound σ⟩ }
 
 end TamaleanCore

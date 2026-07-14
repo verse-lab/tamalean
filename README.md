@@ -3,6 +3,10 @@
 A Lean 4 formalization of Tamarin-style protocol verification with **certified backward search**.
 The backward solver generates Lean proof terms directly: when the search closes all branches, the Lean kernel has verified that the security property holds for all valid protocol traces.
 
+See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` /
+`TamaleanMinimalExample` stack and the boundary between representability,
+plan checking, and plan search.
+
 Built on Lean 4 (v4.26.0) with Mathlib.
 
 ## Building

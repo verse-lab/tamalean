@@ -24,34 +24,31 @@ Each reduction is one of the **already-verified primitives**, read as: given som
 hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
   earlier step firing one of `(resolveSources … F).rules`; case-split over them,
-  each case adding the rule, its conclusion, side-conditions, and premises.
+  currently surfacing the producing rule's actions. Premises, conclusion
+  equations, side conditions, and rule identity are the next deduction extension.
 * `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
-  prior state (e.g. `K(s) ⇒ KU(s)`).
+  prior state. The generic theorem supports persistent facts (e.g.
+  `K(s) ⇒ KU(s)`), while the structural checker currently accepts only `Fr`.
 * `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
-The message-deduction *rule-outs* need **no new reduction**: `producer` already
-surfaces the producer rule's conclusion and `sideConditionsHold`, so `contra` —
-with `pub_concludes_const`, a `kuApply_concludes_func`, and
-`IsFresh.not_const`/`not_func` tagged — closes the `pub`/`kuApply` cases directly;
-`gen_fresh` additionally uses `freshUnique` (its `Fr s` premise vs the antecedent's
-`Fr s` consumer).
+The generic message-deduction rule-out lemmas already exist, but the structural
+checker does not yet surface the producer evidence they require. Connecting that
+evidence is the next reduction-layer extension after proof-carrying source
+selection.
 
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
-There is exactly **one** closer: `contra`.  It is a single generic contradiction
-tactic run over the proof context — `simp_all` with the framework's structural
-lemmas tagged (`IsFresh.not_const`, `IsFresh.not_func`, `clash_sound`, …), `omega`
-for ℕ ordering, `grind` as a fallback.  Those are *facets of the one tactic*, not
-separate closers: an ordering clash (`#i = #j` vs `#i ≠ #j`), a `clash`-derived
-`≠` against an `=`, and the freshness contradictions all fall to the same call.
+There is exactly **one** closer: `contra`. The verified Boolean checker currently
+recognizes exact complementary signed NNF atoms and an observed action against a
+universal negative action. The interactive replay tactic additionally tries
+`omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
 
 The message-deduction *rule-outs* (`pub`/`gen_fresh`/`kuApply` cannot produce a
-fresh `KU(s)`) are not closers either — they are fact-surfacing *reductions* (see
-above) that add `IsConst s` / `s = func …` / `Fr s ∈ premise@p`, after which
-`contra` finds the inconsistency against `IsFresh s`.
+fresh `KU(s)`) should be exposed by fact-surfacing *reductions* that add
+`IsConst s` / `s = func …` / `Fr s ∈ premise@p`; they are not separate closers.
 
 The rule: a verified lemma concluding `False` directly is the only thing that
 would be a closer — and in practice every such lemma decomposes into a

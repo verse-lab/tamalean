@@ -17,6 +17,10 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
 constructed as `Expr`s and `assign`ed.  The only localized tactic is `proveEvalEq`,
 a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
+By default the checker uses `[]` source refinements, hence conservative
+`rawSources`. `check planTerm using refs` supplies proof-carrying refinements and
+retains that default for producer queries not matched by a schema.
+
 It reuses `ReplayTactic`'s reflection helpers (`collectObsPatterns`/`buildReplayQv`/
 `collectActionBinds`/`splitAnd`/`rewriteWith`/`getListExprs`).  The complete
 consequent is reflected to a `TraceFormula`, negated by `TraceFormula.toNNF false`,
@@ -237,9 +241,9 @@ private def proveFormulaEvalIff (formula dt qv iv shallow : Expr) : MetaM Expr :
       remaining:{indentExpr (← rem[0]!.getType)}"
   instantiateMVars mv
 
-/-- `check planTerm` proves a `tamarinProperty` goal by reflecting it into a seed
-constraint context and applying the verified `checkPlan_sound`. -/
-elab "check" planStx:term : tactic => do
+/-- Internal elaborator shared by the default and refinement-aware `check`
+surface syntaxes below. -/
+elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
   -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent
   -- exactly as `replay` does.
@@ -344,13 +348,24 @@ elab "check" planStx:term : tactic => do
         mkLambdaFVars #[tv'] innerExTy
       let real ← mkAppOptM ``Exists.intro
         #[some (← inferType qv), some outerPred, some qv, some inner]
+      let refTy ← mkAppM ``SourceRefinement #[registry]
+      let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
       -- Re-check the supplied plan against this exact normalized seed in the kernel.
       let hchk ← withOptions (·.setNat ``maxRecDepth 8000) do
-        mkDecideProof (← mkEq (← mkAppM ``checkPlan #[registry, seed, planExpr])
+        mkDecideProof (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr])
           (mkConst ``Bool.true))
       let falsePf ← mkAppM ``checkPlan_sound
-        #[registry, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
+        #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
+
+/-- Prove with conservative raw sources. -/
+macro "check " planStx:term : tactic =>
+  `(tactic| check_with_sources [] in $planStx)
+
+/-- Prove with proof-carrying source refinements, retaining raw fallback for
+unmatched producer queries. -/
+macro "check " planStx:term " using " refsStx:term : tactic =>
+  `(tactic| check_with_sources $refsStx in $planStx)
 
 end TamaleanCore.Refutation.Checker
