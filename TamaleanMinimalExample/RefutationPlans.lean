@@ -238,35 +238,46 @@ theorem running_implies_fresh_check :
   check runningPlan
 
 /-!
-## Disjunctive consequent (`check` peels `∨`)
+## Disjunctive consequent (the plan decomposes its negated NNF)
 
-The `minimal.spthy` lemmas carry a `… | (Ex X #r. Reveal(X)@r & Honest(X)@i)` escape
-disjunct.  `check` handles a top-level `∨` by proving the **left** disjunct (the
-security claim) via the plan and discarding the right (it never parses it — it only
-needs its type for the `Or.inl` injection, via `¬(A ∨ B) ⟹ ¬A`).  Here the left
-disjunct is the same `Fresh(n)` reachability `runningPlan` already discharges; the
-right is an unrelated `Finish()` existential. -/
+`check` reflects the whole disjunction and seeds its negated NNF, a conjunction of
+the two negated reachability claims.  The plan must therefore record the logical
+decomposition before reusing the reachability chase. -/
+
+private def noFreshFormula : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.atom false (.action freshC ⟨1⟩))
+
+private def finishC : GActionPattern protocolSig := .ProtoAction .finish []
+
+private def noFinishFormula : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.atom false (.action finishC ⟨1⟩))
+
+def runningFreshOrFinishPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noFreshFormula noFinishFormula)) [runningPlan]
+
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_or_check :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
-  check runningPlan
+  check runningFreshOrFinishPlan
 
 /-!
-The **swapped** disjuncts: `Fresh(n)` is now the *right* disjunct.  `check` reflects
-both candidates and the **plan selects**: the `Finish` seed is rejected by `decide`
-(`runningPlan` reaches `Fresh`, not `Finish`), the `Fresh` seed is accepted — so the
-right disjunct is chosen (`Or.inr`).  Disjunct order is irrelevant; the same
-`runningPlan` proves both this and `running_implies_fresh_or_check`. -/
+The **swapped** disjuncts produce a syntactically different NNF conjunction, so
+the plan records that structure as well.  Its child is still the same generic
+freshness chase after both conjuncts have been exposed. -/
+
+def runningFinishOrFreshPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noFinishFormula noFreshFormula)) [runningPlan]
+
 set_option maxRecDepth 8000 in
 theorem running_implies_finish_or_fresh_check :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
-  check runningPlan
+  check runningFinishOrFreshPlan
 
 /-!
 ## Formula constraints and checked propositional reductions
