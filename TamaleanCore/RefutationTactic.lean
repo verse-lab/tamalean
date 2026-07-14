@@ -83,9 +83,9 @@ private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
 
 /-- Build the seed `Ctx` (constraint `List`) Expr from the `observed` constraints
 (slots `⟨0⟩ … ⟨n-1⟩`) and the consequent `tail` constraint. -/
-private def mkSeedCtx (sig : Expr) (obsCons : Array Expr) (tail : Expr) : MetaM Expr := do
+private def mkSeedCtx (sig : Expr) (obsCons : Array Expr) (tails : Array Expr) : MetaM Expr := do
   let cTy ← mkAppM ``Constraint #[sig]
-  mkListLit cTy (obsCons.toList ++ [tail])
+  mkListLit cTy (obsCons.toList ++ tails.toList)
 
 /-- Build `iv : TimeValuation = fun s => [tp₀, …].getD s.val 0`, a `TimeMetaId → Nat`
 mapping slot `k` to the `k`-th recorded antecedent timepoint. -/
@@ -129,6 +129,78 @@ private def mkRealFn (registry dt qv iv seed : Expr) (cons : Array Expr) (pfs : 
   unless ← isDefEq tailList seed do
     throwError "check: rebuilt seed list does not match the constructed seed"
   return acc
+
+/-- Process the consequent (the goal after intros) into **all candidate tail seed
+constraints** — one per reachable disjunct — each paired with a thunk producing its
+realisation proof from the original by-contra hypothesis `hne : ¬ <whole consequent>`.
+The caller lets the *plan* select which candidate it proves (the one whose seed
+`checkPlan` accepts), so the disjunct choice is a-priori and deterministic — no blind
+retry.  Recurses on the consequent's *shape*:
+
+* `A ∨ B`: collect candidates from **both** disjuncts (a disjunct whose shape we can't
+  reflect — e.g. the `Reveal & Honest` escape — contributes none).  `¬(A ∨ B)` yields
+  `¬A`/`¬B` via `fun h => hne (Or.inl/​inr h)`, threaded into each side's `negThunk`.
+* `Eq lhs rhs` (collision): tail `neIdx ⟨kl⟩ ⟨kr⟩` of the two timepoints' slots;
+  realisation = the (negated) hypothesis `¬(lhs = rhs)`.
+* `∃ j, dt.actionAtIdx C j` (reachability): tail `noAction Cpat`; realisation =
+  `¬∃ …` transported through `not_exists` and `Cpat.eval qv = C`.
+
+`negThunk` maps the original `hne` to `¬ conseqTy` for the current level (identity at
+the top; composed with the `Or.inl`/`Or.inr` trick when descending into a disjunct). -/
+private partial def processConseq (sig tsig qv : Expr) (g2 : MVarId)
+    (binds : Array (Nat × Expr)) (timepoints : Array Expr)
+    (conseqTy : Expr) (negThunk : Expr → MetaM Expr) :
+    MetaM (Array (Expr × (Expr → MetaM Expr))) := do
+  match (← whnfR conseqTy).getAppFnArgs with
+  | (``Or, #[a, b]) =>
+    -- `¬(a ∨ b)` ⟹ `¬a := fun ha => nab (Or.inl ha)` (and `Or.inr` for the right)
+    let negLeft := fun (hne : Expr) => do
+      let nab ← negThunk hne
+      withLocalDeclD `ha a fun ha => do
+        mkLambdaFVars #[ha] (.app nab (← mkAppOptM ``Or.inl #[some a, some b, some ha]))
+    let negRight := fun (hne : Expr) => do
+      let nab ← negThunk hne
+      withLocalDeclD `hb b fun hb => do
+        mkLambdaFVars #[hb] (.app nab (← mkAppOptM ``Or.inr #[some a, some b, some hb]))
+    -- a disjunct whose shape we cannot reflect contributes no candidate
+    let la ← (try processConseq sig tsig qv g2 binds timepoints a negLeft catch _ => pure #[])
+    let lb ← (try processConseq sig tsig qv g2 binds timepoints b negRight catch _ => pure #[])
+    return la ++ lb
+  | (``Eq, #[_, lhs, rhs]) =>
+    -- collision: `tp_kl = tp_kr`; tail = `neIdx ⟨kl⟩ ⟨kr⟩`, proof = `¬(lhs = rhs)`.
+    let findTp := fun (x : Expr) => do
+      let mut idx? : Option Nat := none
+      for tp in timepoints, k in [0:timepoints.size] do
+        if idx?.isNone && (← isDefEq x tp) then idx? := some k
+      match idx? with
+      | some k => pure k
+      | none => throwError "check: an `Eq` consequent timepoint is not an antecedent \
+          observation's timepoint{indentExpr x}"
+    let kl ← findTp lhs
+    let kr ← findTp rhs
+    let sl ← mkAppM ``TimeMetaId.mk #[mkNatLit kl]
+    let sr ← mkAppM ``TimeMetaId.mk #[mkNatLit kr]
+    let tail ← mkAppOptM ``Constraint.neIdx #[some sig, some sl, some sr]
+    return #[(tail, negThunk)]
+  | (``Exists, #[exDom, lam]) =>
+    -- reachability: `∃ j, dt.actionAtIdx C j`; tail = `noAction Cpat`.
+    let cAction ← lambdaTelescope lam fun _ body => do
+      let b ← whnfR body
+      match b.getAppFnArgs with
+      | (``GDetailedTrace.actionAtIdx, _) => pure b.getAppArgs[2]!
+      | _ => throwError "check: unsupported reachability consequent leaf{indentExpr body}"
+    let cpat ← reflectActionPat sig tsig binds cAction
+    let cEval ← mkAppM ``GActionPattern.eval #[cpat, qv]
+    let hCeq ← proveEvalEq cEval cAction
+    let tail ← mkAppOptM ``Constraint.noAction #[some sig, some cpat]
+    -- transport `¬ ∃ j, dt.actionAtIdx C j` to `∀ idx, ¬ dt.actionAtIdx (Cpat.eval qv) idx`
+    let thunk := fun (hne : Expr) => do
+      let nex ← negThunk hne
+      let iff ← mkAppOptM ``not_exists #[some exDom, some lam]
+      let allNot ← mkAppM ``Iff.mp #[iff, nex]
+      rewriteWith g2 allNot (← mkAppM ``Eq.symm #[hCeq])
+    return #[(tail, thunk)]
+  | _ => throwError "check: unsupported consequent shape{indentExpr conseqTy}"
 
 /-- `check planTerm` proves a `tamarinProperty` goal by reflecting it into a seed
 constraint context and applying the verified `checkPlan_sound`. -/
@@ -185,56 +257,24 @@ elab "check" planStx:term : tactic => do
       obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
       let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit k]
       obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
-    -- Build the tail constraint + its realisation proof from the consequent goal.
+    -- Seed the negation of **every** reachable consequent disjunct (peeling `∨`):
+    -- `¬(A ∨ B)` gives both `¬A` and `¬B`, so every disjunct's tail constraint is
+    -- available at once.  The **plan's own `contra`** then closes against whichever
+    -- tail its chase reaches — no external selection, no `Or.inl`/`inr`; the plan
+    -- decides which disjunct matters (extra, unreached tails are inert).
     let goalTy ← whnfR (← g2.getType)
-    let (tailCon, tailPfThunk) ← match goalTy.getAppFnArgs with
-      | (``Eq, #[_, lhs, rhs]) =>
-        -- collision: `tp_kl = tp_kr`; tail = `neIdx ⟨kl⟩ ⟨kr⟩`, proof = `hne`.
-        let findTp := fun (x : Expr) => do
-          let mut idx? : Option Nat := none
-          for tp in timepoints, k in [0:timepoints.size] do
-            if idx?.isNone && (← isDefEq x tp) then idx? := some k
-          match idx? with
-          | some k => pure k
-          | none => throwError "check: an `Eq` consequent timepoint is not an antecedent \
-              observation's timepoint{indentExpr x}"
-        let kl ← findTp lhs
-        let kr ← findTp rhs
-        let sl ← mkAppM ``TimeMetaId.mk #[mkNatLit kl]
-        let sr ← mkAppM ``TimeMetaId.mk #[mkNatLit kr]
-        let tail ← mkAppOptM ``Constraint.neIdx #[some sig, some sl, some sr]
-        -- the by_contra hypothesis `hne : ¬ (lhs = rhs)` *is* the realisation
-        pure (tail, (fun (hne : Expr) => pure hne : Expr → MetaM Expr))
-      | (``Exists, #[exDom, lam]) =>
-        -- reachability: `∃ j, dt.actionAtIdx C j`; tail = `noAction Cpat`.
-        let cAction ← lambdaTelescope lam fun _ body => do
-          let b ← whnfR body
-          match b.getAppFnArgs with
-          | (``GDetailedTrace.actionAtIdx, _) => pure b.getAppArgs[2]!
-          | _ => throwError "check: unsupported reachability consequent leaf{indentExpr body}"
-        let cpat ← reflectActionPat sig tsig binds cAction
-        let cEval ← mkAppM ``GActionPattern.eval #[cpat, qv]
-        let hCeq ← proveEvalEq cEval cAction
-        let tail ← mkAppOptM ``Constraint.noAction #[some sig, some cpat]
-        -- transport `hne : ¬ ∃ j, dt.actionAtIdx C j` to
-        -- `∀ idx, ¬ dt.actionAtIdx (Cpat.eval qv) idx`.
-        let thunk := fun (hne : Expr) => do
-          -- `not_exists.mp hne : ∀ j, ¬ dt.actionAtIdx C j`
-          let iff ← mkAppOptM ``not_exists #[some exDom, some lam]
-          let allNot ← mkAppM ``Iff.mp #[iff, hne]
-          -- rewrite `C` to `Cpat.eval qv` (along `hCeq.symm`) inside the ∀-type
-          rewriteWith g2 allNot (← mkAppM ``Eq.symm #[hCeq])
-        pure (tail, thunk)
-      | _ => throwError "check: unsupported consequent shape{indentExpr goalTy}"
-    -- Seed `Ctx` and `by decide` re-check of acceptance.
-    let seed ← mkSeedCtx sig obsCons tailCon
+    let leaves ← processConseq sig tsig qv g2 binds timepoints goalTy pure
+    if leaves.isEmpty then
+      throwError "check: no reflectable disjunct in the consequent{indentExpr goalTy}"
+    let tailCons := leaves.map (·.1)
+    let seed ← mkSeedCtx sig obsCons tailCons
     -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
     -- `Classical.byContradiction`.
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
-      let tailPf ← tailPfThunk hne
-      let cons := obsCons ++ #[tailCon]
-      let pfs := obsRw ++ #[tailPf]
+      let tailPfs ← leaves.mapM (fun (_, thunk) => thunk hne)
+      let cons := obsCons ++ tailCons
+      let pfs := obsRw ++ tailPfs
       let realFn ← mkRealFn registry dt qv iv seed cons pfs
       -- `⟨qv, iv, realFn⟩ : CtxRealized registry dt seed`.  Both existential motives
       -- are supplied *explicitly* (`mkAppOptM`); inferring them from the witness is
@@ -261,11 +301,13 @@ elab "check" planStx:term : tactic => do
         mkLambdaFVars #[tv'] innerExTy
       let real ← mkAppOptM ``Exists.intro
         #[some (← inferType qv), some outerPred, some qv, some inner]
-      let falsePf ← withOptions (·.setNat ``maxRecDepth 8000) do
-        let chkEq ← mkEq (← mkAppM ``checkPlan #[registry, seed, planExpr]) (mkConst ``Bool.true)
-        let hchk ← mkDecideProof chkEq
-        mkAppM ``checkPlan_sound
-          #[registry, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
+      -- the plan accepts the seed (its `contra` closes against the reached disjunct's
+      -- tail); re-check by kernel `decide`
+      let hchk ← withOptions (·.setNat ``maxRecDepth 8000) do
+        mkDecideProof (← mkEq (← mkAppM ``checkPlan #[registry, seed, planExpr])
+          (mkConst ``Bool.true))
+      let falsePf ← mkAppM ``checkPlan_sound
+        #[registry, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
 

@@ -237,4 +237,35 @@ theorem running_implies_fresh_check :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   check runningPlan
 
+/-!
+## Disjunctive consequent (`check` peels `∨`)
+
+The `minimal.spthy` lemmas carry a `… | (Ex X #r. Reveal(X)@r & Honest(X)@i)` escape
+disjunct.  `check` handles a top-level `∨` by proving the **left** disjunct (the
+security claim) via the plan and discarding the right (it never parses it — it only
+needs its type for the `Or.inl` injection, via `¬(A ∨ B) ⟹ ¬A`).  Here the left
+disjunct is the same `Fresh(n)` reachability `runningPlan` already discharges; the
+right is an unrelated `Finish()` existential. -/
+set_option maxRecDepth 8000 in
+theorem running_implies_fresh_or_check :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
+  check runningPlan
+
+/-!
+The **swapped** disjuncts: `Fresh(n)` is now the *right* disjunct.  `check` reflects
+both candidates and the **plan selects**: the `Finish` seed is rejected by `decide`
+(`runningPlan` reaches `Fresh`, not `Finish`), the `Fresh` seed is accepted — so the
+right disjunct is chosen (`Or.inr`).  Disjunct order is irrelevant; the same
+`runningPlan` proves both this and `running_implies_fresh_or_check`. -/
+set_option maxRecDepth 8000 in
+theorem running_implies_finish_or_fresh_check :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
+  check runningPlan
+
 end TamaleanMinimalExample.RefutationPlans
