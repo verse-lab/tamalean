@@ -280,6 +280,62 @@ theorem running_implies_finish_or_fresh_check :
   check runningFinishOrFreshPlan
 
 /-!
+## Message-quantified escape and the `nonce_secrecy` formula shape
+
+This exercises the full front-end path for the escape used by the security
+lemmas: `Ex X #r. Reveal(X)@r & Honest(X)@i`.  Negating it changes both
+existentials to universals and its conjunction to a disjunction of negative
+atoms.  The freshness chase only needs the first outer conjunct, but the plan
+must expose that conjunct explicitly.
+-/
+
+private def revealAtEscape : NNFFormula protocolSig :=
+  .atom false (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+
+private def honestAtAntecedent : NNFFormula protocolSig :=
+  .atom false (.action (.ProtoAction .honest [mv 3]) ⟨0⟩)
+
+private def noRevealHonestEscape : NNFFormula protocolSig :=
+  .allM .msg ⟨3⟩ (.allT ⟨1⟩ (.or revealAtEscape honestAtAntecedent))
+
+def runningFreshOrRevealPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noFreshFormula noRevealHonestEscape)) [runningPlan]
+
+set_option maxRecDepth 8000 in
+theorem running_implies_fresh_or_reveal_check :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #j. Fresh(n) @ #j)
+          | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  check runningFreshOrRevealPlan
+
+/-- The exact shallow statement whose deduction proof is the next checker
+extension.  Defining it here verifies that the property DSL now accepts
+negation and mixed message/timepoint existential binders. -/
+def nonceSecrecyProperty : Prop :=
+  tamarinProperty
+    All A B s #i.
+    Secret(A, B, s) @ #i
+      ==> not (Ex #j. K(s) @ #j)
+        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)
+
+private def nonceKnowledge : NNFFormula protocolSig :=
+  .exT ⟨1⟩ (.atom true (.action (.K (mv 2)) ⟨1⟩))
+
+private def nonceSecrecyConsequent : TraceFormula protocolSig :=
+  .or
+    (.neg (.exT ⟨1⟩ (.action (.K (mv 2)) ⟨1⟩)))
+    (.exM .msg ⟨3⟩ (.exT ⟨1⟩
+      (.and
+        (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+
+example : nonceSecrecyConsequent.toNNF false =
+    .and nonceKnowledge noRevealHonestEscape := by
+  rfl
+
+/-!
 ## Formula constraints and checked propositional reductions
 
 These small kernel-reduction tests exercise the general logical layer used by

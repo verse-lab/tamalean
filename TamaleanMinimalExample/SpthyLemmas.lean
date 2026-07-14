@@ -37,9 +37,11 @@ SKIPPED (do not hold as stated, or outside the current fragment)
   search (stage-2).  The *constant-role sender* fragment of it
   (`Running("R","I",…) ⟹ ∃ Fresh(n)`, the left disjunct alone) is proved above.
 
-* **`nonce_secrecy`** — needs negation of attacker knowledge (`¬∃#j. K(s)@j`),
-  i.e. a secrecy / non-derivability argument, plus a disjunction and
-  `Reveal`/`Honest`.  Beyond the current reachability prover.
+* **`nonce_secrecy`** — its full shallow statement, message-quantified escape,
+  and negated NNF seed are now representable (see `RefutationPlans`).  What is
+  still missing is the secrecy argument itself: generic attacker-knowledge
+  reductions that chase `K` through `KU`/`KD` producer cases to either an
+  impossible fresh/public shape or a `Reveal` contradiction.
 
 * **`noninjective_agreement_A` / `noninjective_agreement_B`** — the consequent is
   a **disjunction** (honest correspondence ∨ `Reveal`).  The `∧`/`∨` consequent

@@ -142,22 +142,22 @@ private def findTimeSlot (times : Array (Expr × Expr)) (e : Expr) : MetaM Expr 
 language.  Bound timepoints receive fresh `TimeMetaId`s; action terms are
 reflected through the same term valuation as the antecedent observations. -/
 private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × Expr))
-    (times : Array (Expr × Expr)) (nextTime : Nat) (e : Expr) : MetaM Expr := do
+    (times : Array (Expr × Expr)) (nextTerm nextTime : Nat) (e : Expr) : MetaM Expr := do
   let e ← whnfR e
   match e.getAppFnArgs with
   | (``True, _) => mkAppOptM ``TraceFormula.tt #[some sig]
   | (``False, _) => mkAppOptM ``TraceFormula.ff #[some sig]
   | (``Not, #[p]) =>
       mkAppOptM ``TraceFormula.neg
-        #[some sig, some (← reflectFormula sig tsig dt binds times nextTime p)]
+        #[some sig, some (← reflectFormula sig tsig dt binds times nextTerm nextTime p)]
   | (``And, #[a, b]) =>
       mkAppOptM ``TraceFormula.and #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTime b)]
+        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
   | (``Or, #[a, b]) =>
       mkAppOptM ``TraceFormula.or #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTime b)]
+        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
   | (``GDetailedTrace.actionAtIdx, args) =>
       unless ← isDefEq args[1]! dt do
         throwError "check: action belongs to an unexpected trace{indentExpr e}"
@@ -179,28 +179,47 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
       else
         throwError "check: unsupported equality domain in trace formula{indentExpr ty}"
   | (``Exists, #[dom, lam]) =>
-      unless ← isDefEq dom (mkConst ``Nat) do
-        throwError "check: only timepoint existential quantifiers are currently reflectable"
-      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
-      lambdaTelescope lam fun xs body => do
-        let bodyF ← reflectFormula sig tsig dt binds
-          (times.push (xs[0]!, slot)) (nextTime + 1) body
-        mkAppOptM ``TraceFormula.exT #[some sig, some slot, some bodyF]
+      if ← isDefEq dom (mkConst ``Nat) then
+        let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
+        lambdaTelescope lam fun xs body => do
+          let bodyF ← reflectFormula sig tsig dt binds
+            (times.push (xs[0]!, slot)) nextTerm (nextTime + 1) body
+          mkAppOptM ``TraceFormula.exT #[some sig, some slot, some bodyF]
+      else
+        let termTy ← mkAppM ``GTerm #[tsig]
+        unless ← isDefEq dom termTy do
+          throwError "check: unsupported existential quantifier domain{indentExpr dom}"
+        let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
+        lambdaTelescope lam fun xs body => do
+          let bodyF ← reflectFormula sig tsig dt
+            (binds.push (nextTerm, xs[0]!)) times (nextTerm + 1) nextTime body
+          mkAppOptM ``TraceFormula.exM
+            #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
   | _ =>
       match e with
       | .forallE _ dom body bi =>
           if body.hasLooseBVar 0 then
-            unless ← isDefEq dom (mkConst ``Nat) do
-              throwError "check: only timepoint universal quantifiers are currently reflectable"
-            let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
-            withLocalDecl `i bi dom fun i => do
-              let bodyF ← reflectFormula sig tsig dt binds
-                (times.push (i, slot)) (nextTime + 1) (body.instantiate1 i)
-              mkAppOptM ``TraceFormula.allT #[some sig, some slot, some bodyF]
+            if ← isDefEq dom (mkConst ``Nat) then
+              let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
+              withLocalDecl `i bi dom fun i => do
+                let bodyF ← reflectFormula sig tsig dt binds
+                  (times.push (i, slot)) nextTerm (nextTime + 1) (body.instantiate1 i)
+                mkAppOptM ``TraceFormula.allT #[some sig, some slot, some bodyF]
+            else
+              let termTy ← mkAppM ``GTerm #[tsig]
+              unless ← isDefEq dom termTy do
+                throwError "check: unsupported universal quantifier domain{indentExpr dom}"
+              let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
+              withLocalDecl `x bi dom fun x => do
+                let bodyF ← reflectFormula sig tsig dt
+                  (binds.push (nextTerm, x)) times (nextTerm + 1) nextTime
+                  (body.instantiate1 x)
+                mkAppOptM ``TraceFormula.allM
+                  #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
           else
             -- A non-dependent `forallE` is implication.
-            let lhs ← reflectFormula sig tsig dt binds times nextTime dom
-            let rhs ← reflectFormula sig tsig dt binds times nextTime body
+            let lhs ← reflectFormula sig tsig dt binds times nextTerm nextTime dom
+            let rhs ← reflectFormula sig tsig dt binds times nextTerm nextTime body
             mkAppOptM ``TraceFormula.imp #[some sig, some lhs, some rhs]
       | _ => throwError "check: unsupported proposition in trace formula{indentExpr e}"
 
@@ -211,9 +230,11 @@ private def proveFormulaEvalIff (formula dt qv iv shallow : Expr) : MetaM Expr :
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
     (← `(tactic| simp [TraceFormula.eval, FormulaAtom.eval, GActionPattern.eval,
-      GTermPattern.eval, TimeValuation.set, List.getD, Nat.not_lt]))
+      GTermPattern.eval, VarSort.ok, TimeValuation.set, TermValuation.set, List.getD,
+      Nat.not_lt]))
   unless rem.isEmpty do
-    throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}"
+    throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}\n\
+      remaining:{indentExpr (← rem[0]!.getType)}"
   instantiateMVars mv
 
 /-- `check planTerm` proves a `tamarinProperty` goal by reflecting it into a seed
@@ -277,7 +298,8 @@ elab "check" planStx:term : tactic => do
     let mut timeEnv : Array (Expr × Expr) := #[]
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
-    let formula ← reflectFormula sig tsig dt binds timeEnv timepoints.size goalTy
+    let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
+    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
     let seed ← mkSeedCtx sig obsCons tail

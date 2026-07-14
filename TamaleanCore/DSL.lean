@@ -61,7 +61,8 @@ syntax:30 tamHyp:31 " | " tamHyp:30 : tamHyp
 
 /-- Consequent grammar.  Atoms are an action-at-a-timepoint `A @ #k` and
 timepoint-ordering constraints `#k < #i` / `#k <= #i` (relating a witness to an
-antecedent timepoint).  `Ex #k.` is a quantifier binder that scopes *rightward*
+antecedent timepoint).  `Ex X #k.` binds message and timepoint variables and
+`not` is logical negation. Quantifiers scope *rightward*
 (Tamarin-style: `Ex #j. A@j & #j < #i` is `Ex #j. (A@j & #j < #i)`); `&`
 (tighter) and `|` combine.  Use parentheses to bound a quantifier:
 `(Ex #j. A@j) | (Ex #k. B@k)`. -/
@@ -72,7 +73,10 @@ syntax:max "#" ident " <= " "#" ident : tamConseq
 syntax:max "#" ident " = " "#" ident : tamConseq
 syntax:max "(" tamConseq ")" : tamConseq
 syntax:10 "Ex " "#" ident ". " tamConseq:10 : tamConseq
+syntax:10 "Ex " ident+ ("#" ident)+ ". " tamConseq:10 : tamConseq
+syntax:10 "Ex " ident+ ". " tamConseq:10 : tamConseq
 syntax:10 "All " "#" ident ". " tamConseq:11 " ==> " tamConseq:10 : tamConseq
+syntax:40 "not " tamConseq:40 : tamConseq
 syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
 syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
@@ -143,16 +147,24 @@ partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ide
     `($(← elabTamHyp vars dt a) ∨ $(← elabTamHyp vars dt b))
   | _ => Macro.throwErrorAt stx "unsupported antecedent syntax"
 
-/-- Elaborate a consequent into a shallow `Prop` over the trace `dt`: `Ex #k.` is
-`Exists`, `A @ #k` an `actionAtIdx`, `#k < #i` / `#k <= #i` `Nat` orderings, and
-`&`/`|` map to `∧`/`∨`. -/
+/-- Elaborate a consequent into a shallow `Prop` over the trace `dt`. -/
 partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
     (stx : Syntax) : MacroM (TSyntax `term) := do
   match stx with
   | `(tamConseq| Ex #$idx. $body) => do
     `(Exists fun ($idx : Nat) => $(← elabTamConseq vars dt body))
+  | `(tamConseq| Ex $xs:ident* $[#$times:ident]*. $body) => do
+    let boundVars := xs.toList.map fun x => (x.getId, x)
+    let mut result ← elabTamConseq (boundVars ++ vars) dt body
+    for t in times.toList.reverse do
+      result ← `(Exists fun ($t : Nat) => $result)
+    for x in xs.toList.reverse do
+      result ← `(Exists fun ($x : _) => $result)
+    pure result
   | `(tamConseq| All #$idx. $hyp ==> $body) => do
     `(∀ ($idx : Nat), $(← elabTamConseq vars dt hyp) → $(← elabTamConseq vars dt body))
+  | `(tamConseq| not $body) => do
+    `(¬ $(← elabTamConseq vars dt body))
   | `(tamConseq| $act:tamAction @ #$idx:ident) => do
     `(GDetailedTrace.actionAtIdx $dt $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
