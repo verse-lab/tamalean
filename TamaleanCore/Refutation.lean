@@ -10,13 +10,14 @@ property, seeds a *constraint system* with the resulting hypotheses, applies sou
 by contradiction**.  This module is the verified-checker side of that, generic
 over the property — not specialised to secrecy.
 
-## Constraints = hypotheses
+## Constraints = reified hypotheses
 
-We do **not** deeply embed a constraint algebra.  A "constraint" is just a Lean
-`Prop` about the trace, living as a hypothesis in the proof context:
-`dt.actionAtIdx A i`, `f ∈ s` (a fact in a reachable state), `dt[p].lawfulRule = R`,
-`i < j`, `IsFresh t`, `Fr t ∈ filterLinear dt[p].premise`, …  The goal, after the
-negated property is introduced, is `False`; a refutation derives it.
+The structural checker uses one `Constraint` datatype. Arbitrary trace logic is
+stored solely as an `NNFFormula`; `observed`, `noAction`, `eqIdx`, and `neIdx` are
+abbreviations for that constructor. Additional constructors expose semantic
+facts needed by proof search: reachable facts, fresh premises, rule identity,
+and side conditions. `Constraint.holds` gives every token its Lean proposition,
+and a single term/time valuation realises an entire branch context.
 
 ## Reductions (verified) — "hypotheses ⟹ finite case-split"
 
@@ -24,27 +25,32 @@ Each reduction is one of the **already-verified primitives**, read as: given som
 hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
   earlier step firing one of `(resolveSources … F).rules`; case-split over them,
-  currently surfacing the producing rule's actions. Premises, conclusion
-  equations, side conditions, and rule identity are the next deduction extension.
+  surfacing rule identity, substituted side conditions, actions, and prior-state
+  premises. `Fr` premises additionally receive their linear `frPremise` view.
+  A selected `Sources` value may instead provide a verified normalized branch.
+  Conditional conclusion equations and producer ordering remain extensions.
 * `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
-  prior state. The generic theorem supports persistent facts (e.g.
-  `K(s) ⇒ KU(s)`), while the structural checker currently accepts only `Fr`.
+  prior state. The structural checker records ordinary facts there as
+  `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
+  linear `frPremise` representation for freshness uniqueness.
 * `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
-The generic message-deduction rule-out lemmas already exist, but the structural
-checker does not yet surface the producer evidence they require. Connecting that
-evidence is the next reduction-layer extension after proof-carrying source
-selection.
+The generic message-deduction rule-out lemmas already exist. Producer evidence
+supports ordinary backward recursion; the remaining local gaps are conditional
+conclusion equations and ordering. Arbitrary KD destructor wrapping uses the
+well-founded kernel in `CyclicCover`; a protocol may package a proved transitive
+analysis as a `Sources.normalizer` instead of emitting an unbounded plan tree.
 
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
 There is exactly **one** closer: `contra`. The verified Boolean checker currently
-recognizes exact complementary signed NNF atoms and an observed action against a
-universal negative action. The interactive replay tactic additionally tries
-`omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
+recognizes exact complementary signed NNF atoms, an observed action against a
+universal negative action, and incompatible rule identities at one slot. The
+interactive replay tactic additionally tries `omega`/`simp_all`, but that does
+not enlarge `checkPlan` acceptance.
 
 The message-deduction *rule-outs* (`pub`/`gen_fresh`/`kuApply` cannot produce a
 fresh `KU(s)`) should be exposed by fact-surfacing *reductions* that add
@@ -60,7 +66,7 @@ it where it has already found the inconsistency.
 ## Plan = a tree; replay = the checker
 
 A `Plan` is a tree: internal nodes apply a `Reduction` (with one sub-plan per
-case), leaves apply a `Closer`.  The **replay** tactic (Phase B, to come)
+case), leaves apply a `Closer`.  The **replay** tactic
 interprets a plan against the `False` goal: at each node it applies the reduction
 lemma and case-splits, recursing on the sub-plans; at each leaf it discharges with
 the closer.  Replaying a plan yields a **kernel-checked** proof — the plan itself
@@ -89,11 +95,10 @@ entirely Phase B's.
   and `B` (shared `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
   against `#i ≠ #j`.  The depth-`k` lineage is iterated `producer` reductions
   before the `freshUnique`.
-* **Secrecy** (later) `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate; `consumes` `K(s)`
-  into `KU(s)`; iterate `producer` on `KU`/`KD`; the `pub`/`gen_fresh`/`kuApply`
-  branches surface `IsConst s` / `Fr s ∈ premise` / `s = func …` (reductions) and
-  `contra` closes them against `IsFresh s`; `coerce`/`sdec`/`fst`/`snd` recurse;
-  the branch bottoms at the `revealPsk` terminal, where `contra` refutes `¬Reveal`.
+* **Secrecy** `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate, open the positive
+  knowledge witness, and use `consumes` to obtain reachable `KU(s)`. A verified
+  normalized source can collapse the transitive KU/KD chase into a finite branch
+  that surfaces `Reveal`; `contra` then refutes the negated escape.
 
 The framework is unchanged across these; only the plans (and the solver's search)
 differ.  This file fixes the **datatypes** (the Phase-A→B contract); the replay
@@ -104,11 +109,9 @@ namespace TamaleanCore.Refutation
 
 variable {Sig : GProtocolSignature}
 
-/-- The sole leaf closer: the accumulated hypotheses are inconsistent, discharged
-by a generic contradiction tactic (`simp_all` with the framework's structural
-lemmas tagged, `omega` for ℕ ordering, `grind` fallback).  Every former bespoke
-closer — ordering, `clash`, the rule-outs — is subsumed; a new impossibility is
-always a new *reduction* that surfaces facts, never a new closer. -/
+/-- The sole leaf closer. The verified Boolean checker recognizes a deliberately
+small collection of generic contradictory constraint shapes; new semantic
+information is surfaced by reductions rather than encoded as bespoke closers. -/
 inductive Closer where
   | contra
 
@@ -126,6 +129,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`. -/
   | freshUnique (nPat : Sig.GTermPattern)
+  /-- Open a positive existential action formula
+  `∃ #i. A @ #i`.  The checker verifies this exact shape and introduces the
+  witnessed observation at a fresh time slot. -/
+  | openExistsAction (formula : NNFFormula Sig)
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)

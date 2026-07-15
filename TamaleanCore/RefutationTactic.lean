@@ -273,16 +273,40 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let obs ← splitAnd g2 (Expr.fvar hAnd) obsPats.size
     -- Recover `qv` by matching each observation pattern against its conjunct, and
     -- record each observation's timepoint (arg 3 of its `actionAtIdx` type).
+    --
+    -- A later reduction may consume an observation introduced by the plan itself
+    -- (for example `openExistsAction K(s)` followed by `consumes K(s) KU(s)`).
+    -- Such a pattern need not match the antecedent action.  If direct recovery
+    -- fails, use the shallow property's universally quantified message variables
+    -- in their source order, and reflect the actual antecedent actions under that
+    -- valuation.  Existing directly-matched plans keep their explicit meta layout.
     let mut binds : Array (Nat × Expr) := #[]
     let mut timepoints : Array Expr := #[]
     let mut observeds : Array Expr := #[]
+    let mut directMatch := true
     for pat in obsPats, h in obs do
       let hty ← whnfR (← inferType h)
       let observed := hty.getAppArgs[2]!
       let tp := hty.getAppArgs[3]!
-      binds := binds ++ (← collectActionBinds pat observed)
+      let matched? ←
+        (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
+      match matched? with
+      | some newBinds => binds := binds ++ newBinds
+      | none => directMatch := false
       timepoints := timepoints.push tp
       observeds := observeds.push observed
+    let mut seedPats := obsPats
+    if !directMatch then
+      binds := #[]
+      let termTy ← mkAppM ``GTerm #[tsig]
+      let mut nextId := 0
+      for f in fvars1 do
+        if ← isDefEq (← whnfR (← f.getType)) termTy then
+          binds := binds.push (nextId, .fvar f)
+          nextId := nextId + 1
+      seedPats := #[]
+      for observed in observeds do
+        seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
     let qv ← buildReplayQv tsig binds
     let iv ← mkIv timepoints
     -- For each observation, prove `pat.eval qv = observed`, then rewrite the
@@ -290,7 +314,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     -- constraint's `holds` once `iv ⟨k⟩` reduces to `tp`).
     let mut obsRw : Array Expr := #[]
     let mut obsCons : Array Expr := #[]
-    for pat in obsPats, h in obs, k in [0:obsPats.size] do
+    for pat in seedPats, h in obs, k in [0:seedPats.size] do
       let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
       let hAeq ← proveEvalEq aEval observeds[k]!
       obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))

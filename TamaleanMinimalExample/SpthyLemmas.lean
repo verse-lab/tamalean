@@ -20,6 +20,11 @@ PROVED
   `Properties.running_implies_fresh` (manual) and
   `PropertiesChecked.running_implies_fresh_auto` (`by tamarin_check`).
 
+* **First nonce-secrecy target** —
+  `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X r. Reveal(X)@r)` —
+  `RefutationPlans.nonce_secrecy_check`, checked from the finite
+  `nonceSecrecyPlan` using the proof-carrying `nonceKUSources` normalization.
+
 SKIPPED (do not hold as stated, or outside the current fragment)
 ----------------------------------------------------------------
 * **`runningImpliesFreshLemma`, full disjunctive form** (the current
@@ -37,11 +42,10 @@ SKIPPED (do not hold as stated, or outside the current fragment)
   search (stage-2).  The *constant-role sender* fragment of it
   (`Running("R","I",…) ⟹ ∃ Fresh(n)`, the left disjunct alone) is proved above.
 
-* **`nonce_secrecy`** — its full shallow statement, message-quantified escape,
-  and negated NNF seed are now representable (see `RefutationPlans`).  What is
-  still missing is the secrecy argument itself: generic attacker-knowledge
-  reductions that chase `K` through `KU`/`KD` producer cases to either an
-  impossible fresh/public shape or a `Reveal` contradiction.
+* **`nonce_secrecy`, stronger `minimal.spthy` form** — the core secrecy argument
+  is now proved for the first target above. The original escape additionally
+  requires `Honest(X)@i` for the revealed principal; connecting the existential
+  `Reveal(X)` witness to that action at the antecedent timepoint is still missing.
 
 * **`noninjective_agreement_A` / `noninjective_agreement_B`** — the consequent is
   a **disjunction** (honest correspondence ∨ `Reveal`).  The `∧`/`∨` consequent

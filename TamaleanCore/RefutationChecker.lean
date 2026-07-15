@@ -1,4 +1,5 @@
 import TamaleanCore.ConsumeBridge
+import TamaleanCore.Constraint
 import TamaleanCore.Freshness
 import TamaleanCore.Refutation
 import TamaleanCore.TraceFormula
@@ -44,148 +45,31 @@ exactly mirroring how the hand proof reuses `i`/`j` (and the terms) across
 `consumes`/`freshUnique`/`contra`.
 -/
 
-open TamaleanCore.Refutation in
-/-- A reified hypothesis about the trace, parameterised over abstract step *slots*.
-A slot is a `TimeMetaId` (the framework's timepoint-variable id), resolved to a
-concrete trace index by a `TimeValuation`; the term content is resolved by a
-`TermValuation`. -/
-inductive Constraint (Sig : GProtocolSignature) where
-  /-- An arbitrary reified trace proposition.  This is the general logical
-  layer used for negated consequents; protocol reductions may coexist with it. -/
-  | formula (phi : NNFFormula Sig)
-  /-- `Fr (nPat.eval tv) ∈ filterLinear dt[iv slot].premise`. -/
-  | frPremise  (nPat : Sig.GTermPattern) (slot : TimeMetaId)
-  /-- The fact `F.eval tv` was available in the state reached by the first
-  `iv slot` steps (`∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧
-  F.eval tv ∈ s`).  Surfaced by `actionOrigin` (the emitter's premises were
-  available beforehand) and consumed by `producer`. -/
-  | factInState (F : GFactPattern Sig) (slot : TimeMetaId)
-  deriving DecidableEq
+/-- The state-facing branch of `consumes`: for a non-`Fr` premise `L`, find an
+`observed A slot`, check the generic action-to-premise bridge, and add
+`factInState L slot`.  The offset bounds the existing context as well as `A` and
+`L`, so the soundness proof may extend the term valuation with the emitting
+step's hidden parameters while preserving every old constraint. -/
+def checkConsumesStateReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) : Option (List (Ctx Sig)) :=
+  match (ctx.filterMap fun c => match c with
+          | .formula (.atom true (.action A' slot)) =>
+              if A' = A then some slot else none
+          | _ => none).head? with
+  | none => none
+  | some slot =>
+    if decide (metaCeil A.metas ≤ off)
+        && decide (metaCeil L.metas ≤ off)
+        && decide (ctxTermCeil ctx ≤ off)
+        && actionConsumesFactCheckU registry A L off then
+      some [Constraint.factInState L slot :: ctx]
+    else none
 
-namespace Constraint
-
-variable {Sig : GProtocolSignature}
-
-/-- Smart constructors for the common trace-level constraints.  They are
-abbreviations only: all four share the single `formula` representation. -/
-def observed (A : GActionPattern Sig) (slot : TimeMetaId) : Constraint Sig :=
-  .formula (.atom true (.action A slot))
-
-def noAction (A : GActionPattern Sig) : Constraint Sig :=
-  let bound : TimeMetaId := ⟨0⟩
-  .formula (.allT bound (.atom false (.action A bound)))
-
-def eqIdx (s t : TimeMetaId) : Constraint Sig :=
-  if s.val ≤ t.val then .formula (.atom true (.tEq s t))
-  else .formula (.atom true (.tEq t s))
-
-def neIdx (s t : TimeMetaId) : Constraint Sig :=
-  if s.val ≤ t.val then .formula (.atom false (.tEq s t))
-  else .formula (.atom false (.tEq t s))
-
-/-- The `Prop` a constraint denotes, under a `TermValuation` (terms) and a
-`TimeValuation` (slots → trace indices) — the framework's two valuations, exactly
-the pair `TraceFormula.holds` uses.  `factInState` additionally needs the
-`registry` (it speaks of a `GSteps` run), so it is threaded in. -/
-def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) (iv : TimeValuation) :
-    Constraint Sig → Prop
-  | .formula phi => phi.eval dt tv iv
-  | .frPremise n slot  =>
-      ∃ h : iv slot < dt.length, GFact.Fr (n.eval tv) ∈ filterLinear (dt[iv slot]'h).premise
-  | .factInState F slot =>
-      ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧ F.eval tv ∈ s
-
-/-- The term meta variables a constraint mentions (slots are *time* metas, a
-disjoint namespace, so they are not collected here). -/
-def termMetas : Constraint Sig → List TermMetaId
-  | .formula phi => phi.termMetas
-  | .frPremise n _ => n.metas
-  | .factInState F _ => F.metas
-
-/-- The *time* meta variables a constraint mentions. -/
-def timeMetas : Constraint Sig → List TimeMetaId
-  | .formula phi => phi.timeMetas
-  | .frPremise _ s | .factInState _ s => [s]
-
-/-- A constraint's meaning depends on the time valuation only at its slots: two
-time valuations agreeing on `c.timeMetas` make `c` hold equivalently.  Lets a freshly
-*set* slot `p` (above every existing slot) leave all existing constraints intact. -/
-theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (c : Constraint Sig)
-    (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
-    c.holds registry dt tv iv₁ ↔ c.holds registry dt tv iv₂ := by
-  cases c with
-  | formula phi => exact phi.eval_congr_iv dt tv h
-  | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-  | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-
-/-- A constraint's meaning depends only on the valuation's values at its term
-metas: two valuations agreeing on `c.termMetas` make `c` hold equivalently.  Hence a
-constraint whose metas all lie below a fresh `off` is invariant under
-`freshVal off · ·` (which only differs from `qv` at/above `off`). -/
-theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (c : Constraint Sig)
-    (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
-    c.holds registry dt tv₁ iv ↔ c.holds registry dt tv₂ iv := by
-  cases c with
-  | formula phi => exact phi.eval_congr_tv dt iv h
-  | frPremise n slot => simp only [holds]; rw [GTermPattern.eval_congr n h]
-  | factInState F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
-
-end Constraint
-
-/-- A constraint **context** — the accumulated hypotheses on one plan branch. -/
-abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
-
-/-- A context is **realised** when a *single* pair of valuations satisfies every
-constraint in it.  Both are existential: the `TermValuation` resolves term metas
-(the property's, *and* the hidden parameters the chase introduces), the
-`TimeValuation` resolves slots to trace indices (the property's timepoints *and*
-the producing steps' indices).  Sharing one pair across the context is what lets a
-`freshUnique` over slots `s`/`t` conclude `iv s = iv t` against an `neIdx s t`
-seeded earlier — and, for the producer chase, lets a surfaced fact match the
-negated goal under the same `tv`. -/
-def CtxRealized (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (ctx : Ctx Sig) : Prop :=
-  ∃ (tv : Sig.TermValuation) (iv : TimeValuation), ∀ c ∈ ctx, c.holds registry dt tv iv
-
-open TamaleanCore.Refutation
-
-/-- One past the largest slot value used anywhere in `ctx` (`0` if none) — a slot
-that is provably distinct from every slot already in scope, used by `producer` to
-name the (existentially-chosen) producing step. -/
-def ctxSlotCeil (ctx : Ctx Sig) : Nat :=
-  (ctx.flatMap (fun c => c.timeMetas.map TimeMetaId.val)).foldr (fun v acc => max (v + 1) acc) 0
-
-theorem foldr_max_gt {l : List Nat} {v : Nat} (h : v ∈ l) :
-    v < l.foldr (fun v acc => max (v + 1) acc) 0 := by
-  induction l with
-  | nil => simp at h
-  | cons a as ih =>
-    simp only [List.foldr_cons]
-    rcases List.mem_cons.mp h with rfl | h'
-    · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_left _ _)
-    · exact Nat.lt_of_lt_of_le (ih h') (Nat.le_max_right _ _)
-
-theorem slot_lt_ctxSlotCeil {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx)
-    {s : TimeMetaId} (hs : s ∈ c.timeMetas) : s.val < ctxSlotCeil ctx :=
-  foldr_max_gt (List.mem_flatMap.mpr ⟨c, hc, List.mem_map.mpr ⟨s, hs, rfl⟩⟩)
-
-/-- One past the largest *term* meta used anywhere in `ctx`.  An offset chosen
-above this (and above the query's metas) is fresh for the entire branch, so
-`freshVal off …` leaves every existing constraint unchanged (`Constraint.holds_congr`)
-while the renamed rule metas land above it. -/
-def ctxTermCeil (ctx : Ctx Sig) : Nat :=
-  metaCeil (ctx.flatMap Constraint.termMetas)
-
-theorem le_ctxTermCeil_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx)
-    {id : TermMetaId} (hid : id ∈ c.termMetas) : id.val < ctxTermCeil ctx :=
-  metaCeil_gt (List.mem_flatMap.mpr ⟨c, hc, hid⟩)
-
-/-- The `consumes A (.Fr nPat) off` reduction: needs an `observed A slot` already in
-`ctx` (reusing its slot) plus the static side-conditions of
-`actionConsumesFactU_sound`; adds `frPremise nPat slot`.  A non-`Fr` `L` is rejected. -/
+/-- The `consumes A L off` reduction needs an `observed A slot` already in
+`ctx`.  The established `Fr` behavior remains linear: it adds
+`frPremise nPat slot` via `actionConsumesFactU_sound`.  Every other fact uses
+the persistent/full-state bridge `actionConsumes_state` and adds
+`factInState L slot`. -/
 def checkConsumesReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) : Option (List (Ctx Sig)) :=
   match L with
@@ -203,7 +87,20 @@ def checkConsumesReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
             && actionConsumesFactCheckU registry A (.Fr nPat) off then
           some [Constraint.frPremise nPat slot :: ctx]
         else none
-  | _ => none
+  | _ => checkConsumesStateReduction registry ctx A L off
+
+/-! A focused computation: the built-in `isend` rule consumes `KU(m)` when it
+emits `K(m)`, so non-linear `consumes` adds the corresponding reachable-state
+constraint. -/
+
+example :
+    let t : Sig.GTerm := .const "m"
+    let A : GActionPattern Sig := .K (.concrete t)
+    let L : GFactPattern Sig := .KU (.concrete t)
+    let registry : GRuleRegistry Sig := ⟨[AttackerRules.isend Sig]⟩
+    checkConsumesReduction registry [.observed A ⟨0⟩] A L 0 =
+      some [[.factInState L ⟨0⟩, .observed A ⟨0⟩]] := by
+  rfl
 
 /-- The `freshUnique nPat` reduction: needs two distinct slots with `frPremise nPat ·`
 and `frFromFreshB`; adds their `eqIdx` (`fresh_consumed_unique`). -/
@@ -220,14 +117,21 @@ def checkFreshUniqueReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     | [] => none
   else none
 
+/-- Rule identity and substituted side conditions shared by action-origin and
+producer branches.  Their order is deterministic: identity first, then side
+conditions in rule order. -/
+private def ruleEvidenceConstraints (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
+    (off : Nat) (slot : TimeMetaId) : Ctx Sig :=
+  .ruleAt lr slot :: lr.rule.sideConditions.map
+    (fun c => .termCondition (c.subst (σ.toSubstOffset off)))
+
 /-- The candidate **emitter** branches for `actionOrigin A` reusing the observed
 `slot`.  Each registry rule that has an action `ap` matching `A` (bindings `σ`)
 becomes one branch: the emitter step is the observed step (`slot`), and its
-premises `fp` were available there, surfaced as `factInState (fp.subst (σ shifted
-by off)) slot` (the `off`-shift renames the rule's *undetermined* metas fresh, so
-the determined ones land in the query namespace).  Rules with no matching action
-contribute no branch (the actual emitter does not clash `A`, so it is among the
-candidates; the clashing rules are simply not enumerated). -/
+identity, side conditions, and premises are surfaced under the same substituted
+valuation.  Rules with no matching action contribute no branch (the actual
+emitter does not clash `A`, so it is among the candidates; the clashing rules are
+simply not enumerated). -/
 def actionOriginBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   let off := max (metaCeil A.metas) (ctxTermCeil ctx)
@@ -236,8 +140,10 @@ def actionOriginBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
       if ap.clash A then none
       else some <|
         (match matchActionPat ap A [] with
-          | some σ => lr.rule.premises.map
-              (fun fp => Constraint.factInState (fp.subst (σ.toSubstOffset off)) slot)
+          | some σ =>
+              ruleEvidenceConstraints lr σ off slot ++
+                lr.rule.premises.map
+                  (fun fp => Constraint.factInState (fp.subst (σ.toSubstOffset off)) slot)
           | none => [])
         ++ ctx
 
@@ -252,14 +158,45 @@ def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   | none => none
   | some slot => some (actionOriginBranches registry ctx A slot)
 
+example :
+    let t : Sig.GTermPattern := .concrete (.const "m")
+    let A : GActionPattern Sig := .KU t
+    let ctx : Ctx Sig := [.observed A ⟨0⟩]
+    let registry : GRuleRegistry Sig := ⟨[AttackerRules.pub Sig]⟩
+    actionOriginBranches registry ctx A ⟨0⟩ =
+      [[.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+        .termCondition (.isConst t), .observed A ⟨0⟩]] := by
+  rfl
+
+/-- Constraints surfaced for the matched producer's premises.  Every premise is
+available in the state before the producer.  A `Fr n` premise additionally gets
+the linear `frPremise n p` view needed by `freshUnique`. -/
+private def producerPremiseConstraints (premises : List (GFactPattern Sig))
+    (σ : Bindings Sig) (off : Nat) (p : TimeMetaId) : Ctx Sig :=
+  premises.flatMap fun fp =>
+    match fp with
+    | .Fr n =>
+        let n' := n.subst (σ.toSubstOffset off)
+        [.factInState (.Fr n') p, .frPremise n' p]
+    | _ => [.factInState (fp.subst (σ.toSubstOffset off)) p]
+
+/-- The evidence exposed by one successfully matched producer: rule identity,
+side conditions, actions, then premises, preserving rule order within each group. -/
+private def producerMatchedBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
+    (off : Nat) (p : TimeMetaId) : Ctx Sig :=
+  ruleEvidenceConstraints lr σ off p ++
+    lr.rule.actions.map
+        (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
+      ++ producerPremiseConstraints lr.rule.premises σ off p
+
 /-- The candidate **producer** branches for `producer F` consuming a `factInState
 F slot`. Each rule in the resolved proof-carrying source set with a conclusion
-`fp` matching `F` (bindings `σ`)
-becomes one branch: a fresh slot `p` (`ctxSlotCeil ctx`) names the producing step,
-and the rule's actions `ap` are surfaced as `observed (ap.subst (σ shifted by off))
-p` (the producer step `p` fired the rule, *emitting* its actions — this is what the
-`contra` closer matches against the negated `Ex #j. C@j` goal).  The producer's own
-premises are **not** surfaced (sufficient for `fr`, which has none). -/
+`fp` matching `F` (bindings `σ`) becomes one branch: a fresh slot `p`
+(`ctxSlotCeil ctx`) names the producing step.  The rule's substituted actions are
+surfaced as observations, and its substituted premises as facts available before
+`p`, following the rule identity and side conditions (with an additional linear
+view for `Fr`).  A projection-matcher failure retains the existing safe
+unchanged-context branch. -/
 def producerBranches (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : List (Ctx Sig) :=
@@ -270,20 +207,78 @@ def producerBranches (registry : GRuleRegistry Sig)
       if fp.clash F then none
       else some <|
         (match matchFactPat fp F [] with
-          | some σ => lr.rule.actions.map
-              (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
+          | some σ => producerMatchedBody lr σ off p
           | none => [])
         ++ ctx
 
-/-- The `producer F` reduction: needs a `factInState F slot`; branches over the
-rules selected by `resolveSources refs F` (`producerBranches`). -/
+/-! Focused producer computations: ordinary premises become `factInState`, and
+fresh premises additionally retain their linear view. -/
+
+example :
+    let t : Sig.GTermPattern := .concrete (.const "m")
+    let F : GFactPattern Sig := .In t
+    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let registry : GRuleRegistry Sig := ⟨[AttackerRules.isend Sig]⟩
+    producerBranches registry [] ctx F =
+      [[.ruleAt (AttackerRules.isend Sig) ⟨1⟩,
+        .observed (.K t) ⟨1⟩, .factInState (.KU t) ⟨1⟩,
+        .factInState F ⟨0⟩]] := by
+  rfl
+
+example :
+    let t : Sig.GTermPattern := .concrete (.const "m")
+    let F : GFactPattern Sig := .KU t
+    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let registry : GRuleRegistry Sig := ⟨[AttackerRules.pub Sig]⟩
+    producerBranches registry [] ctx F =
+      [[.ruleAt (AttackerRules.pub Sig) ⟨1⟩,
+        .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
+        .factInState F ⟨0⟩]] := by
+  rfl
+
+example :
+    let t : Sig.GTermPattern := .concrete (.const "m")
+    let F : GFactPattern Sig := .KU t
+    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let registry : GRuleRegistry Sig := ⟨[AttackerRules.genFresh Sig]⟩
+    producerBranches registry [] ctx F =
+      [[.ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
+        .observed (.KU t) ⟨1⟩, .factInState (.Fr t) ⟨1⟩,
+        .frPremise t ⟨1⟩, .factInState F ⟨0⟩]] := by
+  rfl
+
+/-- The `producer F` reduction needs an exact `factInState F slot`.  A resolved
+source normalizer gets the first chance to return its finite branches; an absent
+normalizer, or one that declines this context with `none`, falls back to the
+immediate rules selected by `resolveSources refs F` (`producerBranches`). -/
 def checkProducerReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
   if ctx.any fun c => match c with
         | .factInState F' _ => F' = F
         | _ => false then
-    some (producerBranches registry refs ctx F)
+    match (registry.resolveSources refs F).normalizer with
+    | some normalizer =>
+        match normalizer.reduce ctx with
+        | some ctxs => some ctxs
+        | none => some (producerBranches registry refs ctx F)
+    | none => some (producerBranches registry refs ctx F)
+  else none
+
+/-- Open a positive existential action at a fresh time slot.  Only the canonical
+NNF shape `exT bound (atom true (action A bound))` is accepted.  The original
+formula remains in the context; the new observation records its witness in the
+same single formula representation used by every trace-level constraint. -/
+def checkOpenExistsAction (ctx : Ctx Sig) (phi : NNFFormula Sig) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula phi) then
+    match phi with
+    | .exT bound (.atom true (.action A bodySlot)) =>
+        if bodySlot = bound then
+          let witnessSlot : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+          some [Constraint.observed A witnessSlot :: ctx]
+        else none
+    | _ => none
   else none
 
 /-- Decompose one NNF connective.  Conjunction adds both children to one case;
@@ -310,11 +305,133 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .freshUnique nPat => checkFreshUniqueReduction registry ctx nPat
   | .actionOrigin A => checkActionOriginReduction registry ctx A
   | .producer F => checkProducerReduction registry refs ctx F
+  | .openExistsAction phi => checkOpenExistsAction ctx phi
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
 
+/-- A message-universal negative action can refute an observed action when the
+negative pattern uses no term meta other than its bound message variable and
+matching that variable against the observed pattern succeeds. -/
+private def allMActionMatches (x : TermMetaId)
+    (Aneg A : GActionPattern Sig) : Bool :=
+  Aneg.metas.all (fun id => decide (id = x)) &&
+    (matchActionPat Aneg A []).isSome
+
+/-- A successful `allMActionMatches` supplies the ground message with which to
+instantiate the universal formula. -/
+private theorem allMActionMatches_sound (x : TermMetaId)
+    (Aneg A : GActionPattern Sig) (h : allMActionMatches x Aneg A = true)
+    (tv : Sig.TermValuation) :
+    ∃ t, Aneg.eval (tv.set x t) = A.eval tv := by
+  simp only [allMActionMatches, Bool.and_eq_true] at h
+  obtain ⟨hmetas, hsome⟩ := h
+  cases hm : matchActionPat Aneg A [] with
+  | none => simp [hm] at hsome
+  | some σ =>
+      refine ⟨(σ.toSubst x).eval tv, ?_⟩
+      have hpat : Aneg.subst σ.toSubst = A :=
+        GActionPattern.matchActionPat_sound hm
+      calc
+        Aneg.eval (tv.set x ((σ.toSubst x).eval tv)) =
+            Aneg.eval (fun id => (σ.toSubst id).eval tv) := by
+          apply GActionPattern.eval_congr
+          intro id hid
+          have hidEq : id = x :=
+            of_decide_eq_true ((List.all_eq_true.mp hmetas) id hid)
+          subst id
+          simp [TermValuation.set]
+        _ = (Aneg.subst σ.toSubst).eval tv :=
+          (GActionPattern.eval_subst σ.toSubst Aneg tv).symm
+        _ = A.eval tv := by rw [hpat]
+
+/-- Check whether one constraint universally forbids the observed action `A`.
+Besides the existing time-universal form, this recognizes the message/time
+universal form generated by negating `∃ X #i. A(X) @ #i`. -/
+private def checkUniversalNegativeAction (A : GActionPattern Sig) :
+    Constraint Sig → Bool
+  | .formula (.allT bound (.atom false (.action Aneg bodySlot))) =>
+      decide (Aneg = A ∧ bodySlot = bound)
+  | .formula (.allM .msg x
+      (.allT bound (.atom false (.action Aneg bodySlot)))) =>
+      decide (bodySlot = bound) && allMActionMatches x Aneg A
+  | _ => false
+
+/-- Soundness of the two universal-negative action shapes recognized above. -/
+private theorem checkUniversalNegativeAction_sound
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (A : GActionPattern Sig) (slot : TimeMetaId) (d : Constraint Sig)
+    (hobs : dt.actionAtIdx (A.eval tv) (iv slot))
+    (hd : d.holds registry dt tv iv)
+    (hchk : checkUniversalNegativeAction A d = true) : False := by
+  cases d with
+  | frPremise _ _ => simp [checkUniversalNegativeAction] at hchk
+  | factInState _ _ => simp [checkUniversalNegativeAction] at hchk
+  | termCondition _ => simp [checkUniversalNegativeAction] at hchk
+  | ruleAt _ _ => simp [checkUniversalNegativeAction] at hchk
+  | formula psi =>
+      cases psi with
+      | allT bound body =>
+          cases body with
+          | atom polarity atom =>
+              cases polarity with
+              | true => simp [checkUniversalNegativeAction] at hchk
+              | false =>
+                  cases atom with
+                  | action Aneg bodySlot =>
+                      simp only [checkUniversalNegativeAction,
+                        decide_eq_true_eq] at hchk
+                      obtain ⟨hA, hslot⟩ := hchk
+                      subst Aneg
+                      subst bodySlot
+                      have hno : ∀ k, ¬ dt.actionAtIdx (A.eval tv) k := by
+                        simpa [Constraint.holds, NNFFormula.eval, FormulaAtom.eval,
+                          TimeValuation.set] using hd
+                      exact hno _ hobs
+                  | tLt _ _ | tEq _ _ | mEq _ _ =>
+                      simp [checkUniversalNegativeAction] at hchk
+          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+              simp [checkUniversalNegativeAction] at hchk
+      | allM sort x body =>
+          cases sort with
+          | fresh => simp [checkUniversalNegativeAction] at hchk
+          | pub => simp [checkUniversalNegativeAction] at hchk
+          | msg =>
+              cases body with
+              | allT bound inner =>
+                  cases inner with
+                  | atom polarity atom =>
+                      cases polarity with
+                      | true => simp [checkUniversalNegativeAction] at hchk
+                      | false =>
+                          cases atom with
+                          | action Aneg bodySlot =>
+                              simp only [checkUniversalNegativeAction,
+                                Bool.and_eq_true, decide_eq_true_eq] at hchk
+                              obtain ⟨hslot, hmatch⟩ := hchk
+                              subst bodySlot
+                              obtain ⟨t, heval⟩ :=
+                                allMActionMatches_sound x Aneg A hmatch tv
+                              have hno := hd t (by trivial) (iv slot)
+                              have hno' :
+                                  ¬ dt.actionAtIdx (Aneg.eval (tv.set x t)) (iv slot) := by
+                                simpa [NNFFormula.eval, FormulaAtom.eval,
+                                  TimeValuation.set] using hno
+                              apply hno'
+                              rw [heval]
+                              exact hobs
+                          | tLt _ _ | tEq _ _ | mEq _ _ =>
+                              simp [checkUniversalNegativeAction] at hchk
+                  | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+                      simp [checkUniversalNegativeAction] at hchk
+              | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | exT _ _ =>
+                  simp [checkUniversalNegativeAction] at hchk
+      | tt | ff | atom _ _ | and _ _ | or _ _ | exM _ _ _ | exT _ _ =>
+          simp [checkUniversalNegativeAction] at hchk
+
 /-- Reify the sole closer over the single NNF representation: complementary
-signed atoms close directly; a positive action atom also closes against the
-universally quantified negative action produced by `noAction`. -/
+signed atoms close directly; a positive action atom also closes against a
+universally quantified negative action, optionally underneath one message
+universal whose bound variable accounts for every meta in the negative action;
+and two distinct rules cannot both have fired at the same trace slot. -/
 def checkCloser (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       (ctx.any fun c => match c with
@@ -323,11 +440,45 @@ def checkCloser (ctx : Ctx Sig) : Closer → Bool
         | _ => false)
       || (ctx.any fun c => match c with
         | .formula (.atom true (.action A _)) =>
-            ctx.any fun d => match d with
-            | .formula (.allT bound (.atom false (.action A' bodySlot))) =>
-                decide (A' = A ∧ bodySlot = bound)
-            | _ => false
+            ctx.any (checkUniversalNegativeAction A)
         | _ => false)
+      || (ctx.any fun c => match c with
+        | .ruleAt rule slot =>
+            ctx.any fun d => match d with
+              | .ruleAt other otherSlot =>
+                  decide (otherSlot = slot ∧ other ≠ rule)
+              | _ => false
+        | _ => false)
+
+/-! Focused computation checks for the two logical forms above. -/
+
+example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
+    let phi : NNFFormula Sig :=
+      .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
+    checkReduction registry [] [.formula phi] (.openExistsAction phi) =
+      some [[.observed A ⟨1⟩, .formula phi]] := by
+  simp [checkReduction, checkOpenExistsAction, ctxSlotCeil,
+    Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+    FormulaAtom.toTrace, TraceFormula.timeMetas]
+
+example (t : Sig.GTerm) :
+    let x : TermMetaId := ⟨0⟩
+    let bound : TimeMetaId := ⟨0⟩
+    let observed : GActionPattern Sig := .K (.concrete t)
+    let negative : GActionPattern Sig := .K (.metaVar x)
+    checkCloser
+      [.observed observed ⟨1⟩,
+       .formula (.allM .msg x
+         (.allT bound (.atom false (.action negative bound))))]
+      .contra = true := by
+  rfl
+
+example :
+    checkCloser
+      [.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+       .ruleAt (AttackerRules.genFresh Sig) ⟨0⟩]
+      .contra = true := by
+  rfl
 
 /-!
 The **structural** plan checker recurses on the `Plan` tree, dispatching per
@@ -388,6 +539,97 @@ private theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
         simp at hc0eq
   | frPremise _ _ => simp at hc0eq
   | factInState _ _ => simp at hc0eq
+  | termCondition _ => simp at hc0eq
+  | ruleAt _ _ => simp at hc0eq
+
+/-- Soundness of the state-facing `consumes` branch.  The generic bridge places
+`L` in the state before the observed action's step under `freshVal`; the checked
+context bound makes that valuation extension invisible to all old constraints. -/
+private theorem checkConsumesStateReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (ctx : Ctx Sig) (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat)
+    (ctxs : List (Ctx Sig))
+    (hred : checkConsumesStateReduction registry ctx A L off = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkConsumesStateReduction] at hred
+  set slots := (ctx.filterMap fun c => match c with
+    | .formula (.atom true (.action A' slot)) =>
+        if A' = A then some slot else none
+    | _ => none) with hslots
+  cases hhd : slots.head? with
+  | none => rw [hhd] at hred; simp at hred
+  | some slot =>
+    rw [hhd] at hred
+    by_cases hcond : (decide (metaCeil A.metas ≤ off)
+        && decide (metaCeil L.metas ≤ off)
+        && decide (ctxTermCeil ctx ≤ off)
+        && actionConsumesFactCheckU registry A L off) = true
+    · simp only [if_pos hcond, Option.some.injEq] at hred
+      subst hred
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+      obtain ⟨⟨⟨hoff, _hLoff⟩, hctxoff⟩, hchk⟩ := hcond
+      have hhd' : (ctx.filterMap fun c => match c with
+          | .formula (.atom true (.action A' slot)) =>
+              if A' = A then some slot else none
+          | _ => none).head? = some slot := by
+        rw [← hslots]
+        exact hhd
+      have hobsmem : Constraint.observed A slot ∈ ctx := observed_slot_mem hhd'
+      have hobs : dt.actionAtIdx (A.eval tv) (iv slot) := henv _ hobsmem
+      obtain ⟨s₀, hpre, hLmem⟩ :=
+        actionConsumes_state registry hoff hchk htr tv hobs
+      let tv' : Sig.TermValuation :=
+        freshVal off tv (dt[iv slot]'hobs.1).valuation
+      refine ⟨_, List.mem_singleton.mpr rfl, tv', iv, ?_⟩
+      intro c hc
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact ⟨s₀, hpre, hLmem⟩
+      · rw [Constraint.holds_congr registry dt iv c
+          (fun id hid => freshVal_lt (Nat.lt_of_lt_of_le
+            (le_ctxTermCeil_of_mem hc hid) hctxoff))]
+        exact henv _ hc
+    · simp only [if_neg hcond] at hred
+      exact absurd hred (by simp)
+
+/-- The term analogue of `toSubstOffset_eval`: determined rule parameters use
+the matcher substitution and undetermined parameters read the producing step's
+valuation through `freshVal`. -/
+private theorem toSubstOffset_eval_term (σ : Bindings Sig) (off : Nat)
+    (qv val : Sig.TermValuation) (t : Sig.GTermPattern)
+    (hagree : ∀ id ∈ t.metas, (σ.lookup id).isSome →
+      val id = (σ.toSubst id).eval (freshVal off qv val)) :
+    (t.subst (σ.toSubstOffset off)).eval (freshVal off qv val) = t.eval val := by
+  rw [GTermPattern.eval_subst]
+  refine GTermPattern.eval_congr t ?_
+  intro id hid
+  show (σ.toSubstOffset off id).eval (freshVal off qv val) = val id
+  cases hl : σ.lookup id with
+  | some value =>
+    have h1 : σ.toSubstOffset off id = value := by
+      simp [Bindings.toSubstOffset, hl]
+    have h2 : σ.toSubst id = value := by simp [Bindings.toSubst, hl]
+    rw [h1]
+    exact (h2 ▸ hagree id hid (by simp [hl])).symm
+  | none =>
+    have h1 : σ.toSubstOffset off id = .metaVar ⟨id.val + off⟩ := by
+      simp [Bindings.toSubstOffset, hl]
+    rw [h1, GTermPattern.eval_metaVar]
+    exact freshVal_offset id
+
+/-- Substituted source-rule side conditions hold under the same extended
+valuation as their matched actions/facts. -/
+private theorem toSubstOffset_eval_condition (σ : Bindings Sig) (off : Nat)
+    (qv val : Sig.TermValuation) (condition : GTermCondition Sig.toGTermSignature)
+    (hagree : ∀ id ∈ condition.metas, (σ.lookup id).isSome →
+      val id = (σ.toSubst id).eval (freshVal off qv val)) :
+    (condition.subst (σ.toSubstOffset off)).eval (freshVal off qv val) ↔
+      condition.eval val := by
+  cases condition with
+  | isFresh t | isConst t =>
+      simp only [GTermCondition.subst, GTermCondition.eval]
+      rw [toSubstOffset_eval_term σ off qv val t hagree]
 
 /-- **`actionOrigin` soundness.**  In a realised context with an `observed A slot`,
 `actionAtIdx_origin` exposes the actual emitting rule `R₀ ∈ registry` (it did not
@@ -419,7 +661,7 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
     have hobsmem : Constraint.observed A slot ∈ ctx := observed_slot_mem hhd
     have hobs : dt.actionAtIdx (A.eval tv) (iv slot) := henv _ hobsmem
     -- the actual emitting step at `iv slot`
-    obtain ⟨hi, hL, _hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
+    obtain ⟨hi, hL, _hrule, hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
     set R₀ := dt[iv slot].lawfulRule with hR₀
     rw [GStep.mem_label] at hL
     obtain ⟨ap, hapmem, haev⟩ := hL
@@ -435,8 +677,10 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
     -- the branch body: premises substituted when the emitter matches, else `[]`.
     let body : Ctx Sig :=
       (match matchActionPat ap A [] with
-        | some σ => R₀.rule.premises.map
-            (fun fp => Constraint.factInState (fp.subst (σ.toSubstOffset off)) slot)
+        | some σ =>
+            ruleEvidenceConstraints R₀ σ off slot ++
+              R₀.rule.premises.map
+                (fun fp => Constraint.factInState (fp.subst (σ.toSubstOffset off)) slot)
         | none => [])
     have hbranch : (body ++ ctx) ∈ actionOriginBranches registry ctx A slot := by
       rw [actionOriginBranches]
@@ -449,26 +693,40 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
     refine ⟨_, hbranch, freshVal off tv dt[iv slot].valuation, iv, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
-    · -- a surfaced premise constraint (only present when the emitter matched)
+    · -- surfaced rule identity, side conditions, and premises
       show Constraint.holds _ _ _ _ c
       simp only [body] at hc
       cases hm : matchActionPat ap A [] with
       | none => rw [hm] at hc; simp at hc
       | some σ =>
         rw [hm] at hc
-        rw [List.mem_map] at hc
-        obtain ⟨fp, hfpmem, rfl⟩ := hc
-        simp only [Constraint.holds]
-        refine ⟨s₁, hpre, ?_⟩
         have hAqv : ap.eval dt[iv slot].valuation
             = A.eval (freshVal off tv dt[iv slot].valuation) := by rw [haev, hAfreshEq]
         have hagree := val_agree_of_matchAction hm hAqv
-        have hbridge : (fp.subst (σ.toSubstOffset off)).eval
-            (freshVal off tv dt[iv slot].valuation) = fp.eval dt[iv slot].valuation :=
-          toSubstOffset_eval σ off tv dt[iv slot].valuation fp
-            (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
-        rw [hbridge]
-        exact hprem _ (GStep.mem_premise.mpr ⟨fp, hfpmem, rfl⟩)
+        rw [List.mem_append] at hc
+        rcases hc with hc | hc
+        · -- the exact rule fired at this slot, or one of its side conditions
+          simp only [ruleEvidenceConstraints, List.mem_cons] at hc
+          rcases hc with rfl | hc
+          · simp only [Constraint.holds]
+            exact ⟨hi, by simp [R₀]⟩
+          · rw [List.mem_map] at hc
+            obtain ⟨condition, hcondition, rfl⟩ := hc
+            apply (toSubstOffset_eval_condition σ off tv dt[iv slot].valuation
+              condition (fun id _ hsome =>
+                hagree id (matchActionPat_dom hm id hsome))).mpr
+            exact hside condition (by simpa [R₀] using hcondition)
+        · -- a premise available in the emitter's pre-state
+          rw [List.mem_map] at hc
+          obtain ⟨fp, hfpmem, rfl⟩ := hc
+          simp only [Constraint.holds]
+          refine ⟨s₁, hpre, ?_⟩
+          have hbridge : (fp.subst (σ.toSubstOffset off)).eval
+              (freshVal off tv dt[iv slot].valuation) = fp.eval dt[iv slot].valuation :=
+            toSubstOffset_eval σ off tv dt[iv slot].valuation fp
+              (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
+          rw [hbridge]
+          exact hprem _ (GStep.mem_premise.mpr ⟨fp, hfpmem, rfl⟩)
     · -- an original constraint: the offset is fresh for it
       rw [Constraint.holds_congr registry dt iv c
         (fun id hid => freshVal_lt (Nat.lt_of_lt_of_le
@@ -497,44 +755,28 @@ theorem toSubstOffset_eval_action (σ : Bindings Sig) (off : Nat)
       simp [Bindings.toSubstOffset, hl]
     rw [h1, GTermPattern.eval_metaVar]; exact freshVal_offset id
 
-/-- **`producer` soundness.**  In a realised context with a `factInState F slot`, the
-fact `F.eval tv` was available before step `iv slot`; `fact_origin` exposes the actual
-*producing* step `j < iv slot` whose rule `R₀ ∈ registry` concluded it (a conclusion
-`fp` matched `F`, bindings `σ`).  `R₀`'s branch — surfacing `R₀`'s *actions* as
-`observed`s at the fresh slot `p` — is realised by `freshVal off tv dt[j].valuation`
-(term metas) and `iv` with `p ↦ j` (the producing step): each action of `R₀` was
-emitted at `j` (`dt[j].label`), recovered by the action bridge.  Original constraints
-survive: the offset is fresh (`holds_congr`) and `p` is a fresh slot (`holds_congr_iv`). -/
-theorem producer_sound (registry : GRuleRegistry Sig)
+/-- **Immediate `producerBranches` soundness.**  In a realised context with a
+`factInState F slot`,
+`Sources.producer` exposes an earlier producing step `j`, its pre-state, and the
+availability of every premise.  The matched source branch surfaces the producer's
+actions, state premises, and linear view of each `Fr` premise at a fresh slot `p`.
+They are jointly realised by `freshVal off tv dt[j].valuation` and `iv` with
+`p ↦ j`; original constraints survive because both extensions are fresh. -/
+private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
+    (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (hF : ∃ slot, Constraint.factInState F slot ∈ ctx)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  -- the `factInState F slot` in `ctx`
-  simp only [checkReduction, checkProducerReduction] at hred
-  by_cases hany : (ctx.any fun c => match c with
-      | .factInState F' _ => F' = F | _ => false) = true
-  · rw [if_pos hany] at hred
-    simp only [Option.some.injEq] at hred
-    subst hred
-    rw [List.any_eq_true] at hany
-    obtain ⟨c0, hc0mem, hc0⟩ := hany
-    obtain ⟨slot, hfismem, hFeq⟩ : ∃ slot, Constraint.factInState F slot ∈ ctx ∧ True := by
-      cases c0 with
-      | formula _ => simp at hc0
-      | factInState F' s' =>
-        simp only [decide_eq_true_eq] at hc0; subst hc0; exact ⟨s', hc0mem, trivial⟩
-      | frPremise _ _ => simp at hc0
-    clear hFeq
+    ∃ ctx' ∈ producerBranches registry refs ctx F,
+      CtxRealized registry dt ctx' := by
+    obtain ⟨slot, hfismem⟩ := hF
     -- realise it: `F.eval tv` available before `iv slot`
     obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
-    obtain ⟨j, hjlen, hji, hCj, hrulej, _hsidej⟩ := fact_origin hsteps hFmem
+    obtain ⟨j, hjlen, _hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
+      (registry.resolveSources refs F).producer htr hsteps hFmem
     set R₀ := dt[j].lawfulRule with hR₀
-    have hsource : R₀ ∈ (registry.resolveSources refs F).rules :=
-      (registry.resolveSources refs F).complete htr hjlen hCj
     rw [GStep.mem_conclusion] at hCj
     obtain ⟨fp, hfpmem, hcev⟩ := hCj
     let off := max (metaCeil F.metas) (ctxTermCeil ctx)
@@ -548,8 +790,7 @@ theorem producer_sound (registry : GRuleRegistry Sig)
       exact GFactPattern.clash_sound hcl dt[j].valuation tv hcev
     let body : Ctx Sig :=
       (match matchFactPat fp F [] with
-        | some σ => R₀.rule.actions.map
-            (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
+        | some σ => producerMatchedBody R₀ σ off p
         | none => [])
     have hbranch : (body ++ ctx) ∈ producerBranches registry refs ctx F := by
       rw [producerBranches]
@@ -563,30 +804,84 @@ theorem producer_sound (registry : GRuleRegistry Sig)
       fun s => if s = p then j else iv s, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
-    · -- a surfaced `observed` (only present when the conclusion matched)
+    · -- surfaced producer actions and premises (only when the conclusion matched)
       show Constraint.holds _ _ _ _ c
       simp only [body] at hc
       cases hm : matchFactPat fp F [] with
       | none => rw [hm] at hc; simp at hc
       | some σ =>
         rw [hm] at hc
-        rw [List.mem_map] at hc
-        obtain ⟨ap, hapmem, rfl⟩ := hc
-        simp only [Constraint.observed, Constraint.holds, NNFFormula.eval,
-          FormulaAtom.eval]
-        -- the surfaced action value = `ap.eval dt[j].valuation`, emitted at `j`
         have hFqv : fp.eval dt[j].valuation
             = F.eval (freshVal off tv dt[j].valuation) := by rw [hcev, hFfreshEq]
         have hagree := val_agree_of_matchFact hm hFqv
-        have hbridge : (ap.subst (σ.toSubstOffset off)).eval
-            (freshVal off tv dt[j].valuation) = ap.eval dt[j].valuation :=
-          toSubstOffset_eval_action σ off tv dt[j].valuation ap
-            (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
-        rw [hbridge]
-        show dt.actionAtIdx (ap.eval dt[j].valuation) (if True then j else iv p)
-        rw [if_true]
-        exact GDetailedTrace.actionAtIdx_intro hjlen
-          (GStep.mem_label.mpr ⟨ap, hapmem, rfl⟩)
+        simp only [producerMatchedBody] at hc
+        rw [List.mem_append] at hc
+        rcases hc with hc | hc
+        · -- rule identity/side conditions, followed by surfaced actions
+          rw [List.mem_append] at hc
+          rcases hc with hc | hc
+          · simp only [ruleEvidenceConstraints, List.mem_cons] at hc
+            rcases hc with rfl | hc
+            · simp only [Constraint.holds]
+              exact ⟨by simpa [p] using hjlen, by simp [R₀]⟩
+            · rw [List.mem_map] at hc
+              obtain ⟨condition, hcondition, rfl⟩ := hc
+              apply (toSubstOffset_eval_condition σ off tv dt[j].valuation
+                condition (fun id _ hsome =>
+                  hagree id (matchFactPat_dom hm id hsome))).mpr
+              exact hsidej condition (by simpa [R₀] using hcondition)
+          · rw [List.mem_map] at hc
+            obtain ⟨ap, hapmem, rfl⟩ := hc
+            simp only [Constraint.observed, Constraint.holds, NNFFormula.eval,
+              FormulaAtom.eval]
+            have hbridge : (ap.subst (σ.toSubstOffset off)).eval
+                (freshVal off tv dt[j].valuation) = ap.eval dt[j].valuation :=
+              toSubstOffset_eval_action σ off tv dt[j].valuation ap
+                (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
+            rw [hbridge]
+            show dt.actionAtIdx (ap.eval dt[j].valuation) (if True then j else iv p)
+            rw [if_true]
+            exact GDetailedTrace.actionAtIdx_intro hjlen
+              (GStep.mem_label.mpr ⟨ap, hapmem, rfl⟩)
+        · -- a surfaced premise (and, for `Fr`, its linear view)
+          rw [producerPremiseConstraints, List.mem_flatMap] at hc
+          obtain ⟨prem, hpremRule, hc⟩ := hc
+          have hpstate : Constraint.holds registry dt
+              (freshVal off tv dt[j].valuation)
+              (fun s => if s = p then j else iv s)
+              (.factInState (prem.subst (σ.toSubstOffset off)) p) := by
+            simp only [Constraint.holds]
+            refine ⟨s₀, ?_, ?_⟩
+            · simpa only [if_pos] using hpre₀
+            · have hbridge : (prem.subst (σ.toSubstOffset off)).eval
+                  (freshVal off tv dt[j].valuation) = prem.eval dt[j].valuation :=
+                toSubstOffset_eval σ off tv dt[j].valuation prem
+                  (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
+              rw [hbridge]
+              exact hprem _ (GStep.mem_premise.mpr ⟨prem, hpremRule, rfl⟩)
+          cases prem with
+          | Fr n =>
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+              rcases hc with rfl | rfl
+              · exact hpstate
+              · simp only [Constraint.holds]
+                have hraw : GFact.Fr (n.eval dt[j].valuation) ∈
+                    filterLinear (dt[j]'hjlen).premise := by
+                  refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
+                  exact GStep.mem_premise.mpr ⟨GFactPattern.Fr n, hpremRule, rfl⟩
+                have hbridge :
+                    (GFactPattern.Fr (n.subst (σ.toSubstOffset off))).eval
+                        (freshVal off tv dt[j].valuation) =
+                      (GFactPattern.Fr n).eval dt[j].valuation :=
+                  toSubstOffset_eval σ off tv dt[j].valuation (.Fr n)
+                    (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
+                simp only [GFactPattern.eval] at hbridge
+                refine ⟨by simpa [p] using hjlen, ?_⟩
+                simpa [p, hbridge] using hraw
+          | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+              simp only [List.mem_singleton] at hc
+              subst c
+              exact hpstate
     · -- an original constraint: the offset and the slot `p` are both fresh
       rw [Constraint.holds_congr registry dt (fun s => if s = p then j else iv s) c
         (fun id hid => freshVal_lt (Nat.lt_of_lt_of_le
@@ -596,8 +891,57 @@ theorem producer_sound (registry : GRuleRegistry Sig)
           have : s.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hs
           rw [if_neg (by intro h; rw [h] at this; exact absurd this (Nat.lt_irrefl _))])]
       exact henv _ hc
+
+/-- **`producer` dispatch soundness.**  A successful verified normalizer supplies
+the realised branch directly.  If no normalizer is attached, or its reducer
+declines this context, soundness falls back to `producerBranches_sound`. -/
+theorem producer_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkReduction, checkProducerReduction] at hred
+  by_cases hany : (ctx.any fun c => match c with
+      | .factInState F' _ => F' = F | _ => false) = true
+  · rw [if_pos hany] at hred
+    have hF : ∃ slot, Constraint.factInState F slot ∈ ctx := by
+      rw [List.any_eq_true] at hany
+      obtain ⟨c0, hc0mem, hc0⟩ := hany
+      cases c0 with
+      | formula _ => simp at hc0
+      | factInState F' slot =>
+        simp only [decide_eq_true_eq] at hc0
+        subst F'
+        exact ⟨slot, hc0mem⟩
+      | frPremise _ _ => simp at hc0
+      | termCondition _ => simp at hc0
+      | ruleAt _ _ => simp at hc0
+    cases hnormalizer : (registry.resolveSources refs F).normalizer with
+    | none =>
+        rw [hnormalizer] at hred
+        simp only [Option.some.injEq] at hred
+        subst ctxs
+        exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+    | some normalizer =>
+        rw [hnormalizer] at hred
+        simp only at hred
+        cases hnormalize : normalizer.reduce ctx with
+        | none =>
+            rw [hnormalize] at hred
+            simp only [Option.some.injEq] at hred
+            subst ctxs
+            exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+        | some normalizedCtxs =>
+            rw [hnormalize] at hred
+            simp only [Option.some.injEq] at hred
+            subst ctxs
+            exact normalizer.sound htr hfu hnormalize hF ⟨tv, iv, henv⟩
   · simp only [Bool.not_eq_true] at hany
-    rw [if_neg (by simp [hany])] at hred; simp at hred
+    rw [if_neg (by simp [hany])] at hred
+    simp at hred
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced
@@ -616,6 +960,57 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
   cases r with
+  | openExistsAction phi =>
+    simp only [checkReduction, checkOpenExistsAction] at hred
+    by_cases hm : Constraint.formula phi ∈ ctx
+    · rw [if_pos (by simpa using hm)] at hred
+      cases phi with
+      | exT bound body =>
+          cases body with
+          | atom polarity atom =>
+              cases polarity with
+              | false => simp at hred
+              | true =>
+                  cases atom with
+                  | action A bodySlot =>
+                      simp only at hred
+                      by_cases hslot : bodySlot = bound
+                      · rw [if_pos hslot] at hred
+                        simp only [Option.some.injEq] at hred
+                        subst hred
+                        subst bodySlot
+                        have hex : ∃ k, dt.actionAtIdx (A.eval tv) k := by
+                          simpa [Constraint.holds, NNFFormula.eval, FormulaAtom.eval,
+                            TimeValuation.set] using henv _ hm
+                        obtain ⟨k, hk⟩ := hex
+                        let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+                        let iv' : TimeValuation := fun s => if s = p then k else iv s
+                        refine ⟨Constraint.observed A p :: ctx, by simp [p],
+                          tv, iv', ?_⟩
+                        intro c hc
+                        rcases List.mem_cons.mp hc with rfl | hc
+                        · simpa [Constraint.observed, Constraint.holds,
+                            NNFFormula.eval, FormulaAtom.eval, iv', p] using hk
+                        · have hagree : ∀ s ∈ c.timeMetas, iv' s = iv s := by
+                            intro s hs
+                            have hlt : s.val < ctxSlotCeil ctx :=
+                              slot_lt_ctxSlotCeil hc hs
+                            simp only [iv']
+                            rw [if_neg (by
+                              intro heq
+                              rw [heq] at hlt
+                              exact Nat.lt_irrefl _ hlt)]
+                          rw [Constraint.holds_congr_iv registry dt tv c hagree]
+                          exact henv _ hc
+                      · rw [if_neg hslot] at hred
+                        simp at hred
+                  | tLt _ _ | tEq _ _ | mEq _ _ => simp at hred
+          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+              simp at hred
+      | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ =>
+          simp at hred
+    · rw [if_neg (by simpa using hm)] at hred
+      simp at hred
   | decomposeFormula phi =>
     simp only [checkReduction, checkDecomposeFormula] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
@@ -651,16 +1046,25 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · exact henv _ hc
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
     · rw [if_neg (by simpa using hm)] at hred; simp at hred
-  | producer F => exact producer_sound registry refs htr ctx F ctxs hred tv iv henv
+  | producer F => exact producer_sound registry refs htr hfu ctx F ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
   | consumes A L off =>
-    -- only `L = .Fr nPat` is accepted
     cases L with
-    | In _ => simp [checkReduction, checkConsumesReduction] at hred
-    | Out _ => simp [checkReduction, checkConsumesReduction] at hred
-    | KD _ => simp [checkReduction, checkConsumesReduction] at hred
-    | KU _ => simp [checkReduction, checkConsumesReduction] at hred
-    | ProtoFact _ _ => simp [checkReduction, checkConsumesReduction] at hred
+    | In t =>
+      exact checkConsumesStateReduction_sound registry htr ctx A (.In t) off ctxs
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv
+    | Out t =>
+      exact checkConsumesStateReduction_sound registry htr ctx A (.Out t) off ctxs
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv
+    | KD t =>
+      exact checkConsumesStateReduction_sound registry htr ctx A (.KD t) off ctxs
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv
+    | KU t =>
+      exact checkConsumesStateReduction_sound registry htr ctx A (.KU t) off ctxs
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv
+    | ProtoFact f ts =>
+      exact checkConsumesStateReduction_sound registry htr ctx A (.ProtoFact f ts) off ctxs
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv
     | Fr nPat =>
       -- recover the chosen slot and the side conditions
       simp only [checkReduction, checkConsumesReduction] at hred
@@ -725,6 +1129,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
             subst hc0eq; exact hc0mem
           · simp only [if_neg hn] at hc0eq; exact absurd hc0eq (by simp)
         | factInState _ _ => simp at hc0eq
+        | termCondition _ => simp at hc0eq
+        | ruleAt _ _ => simp at hc0eq
       -- decode the two chosen slots
       generalize hfs : (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if n' = nPat then some slot else none
@@ -769,8 +1175,9 @@ mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts
 a plan in a *realised* context, that context is inconsistent (`False`).
-* `close contra`: `checkCloser` exhibits `eqIdx s t` and `neIdx s t` in `ctx`; their
-  realisations `iv s = iv t` and `iv s ≠ iv t` clash.
+* `close contra`: `checkCloser` exhibits either complementary formula atoms,
+  an observed action forbidden by a universal negative, or two distinct rules
+  assigned to the same slot; their realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/
@@ -784,12 +1191,14 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
     | contra =>
       obtain ⟨tv, iv, henv⟩ := hreal
       simp only [checkPlan, checkCloser, Bool.or_eq_true] at hchk
-      rcases hchk with hcomp | hforall
+      rcases hchk with (hcomp | hforall) | hrules
       · rw [List.any_eq_true] at hcomp
         obtain ⟨c0, hc0mem, hc0⟩ := hcomp
         cases c0 with
         | frPremise _ _ => simp at hc0
         | factInState _ _ => simp at hc0
+        | termCondition _ => simp at hc0
+        | ruleAt _ _ => simp at hc0
         | formula phi =>
           cases phi with
           | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
@@ -806,6 +1215,8 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
         cases c0 with
         | frPremise _ _ => simp at hc0
         | factInState _ _ => simp at hc0
+        | termCondition _ => simp at hc0
+        | ruleAt _ _ => simp at hc0
         | formula phi =>
           cases phi with
           | atom polarity atom =>
@@ -816,48 +1227,8 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
               | action A slot =>
                 rw [List.any_eq_true] at hc0
                 obtain ⟨d, hdmem, hd⟩ := hc0
-                cases d with
-                | frPremise _ _ => simp at hd
-                | factInState _ _ => simp at hd
-                | formula psi =>
-                  cases psi with
-                  | allT bound body =>
-                    cases body with
-                    | atom bodyPolarity bodyAtom =>
-                      cases bodyPolarity with
-                      | true => simp at hd
-                      | false =>
-                        cases bodyAtom with
-                        | action A' bodySlot =>
-                          simp only [decide_eq_true_eq] at hd
-                          obtain ⟨hAA, hslot⟩ := hd
-                          subst A'
-                          subst bodySlot
-                          have hobs : dt.actionAtIdx (GActionPattern.eval A tv) (iv slot) :=
-                            henv _ hc0mem
-                          have hno : ∀ k, ¬ dt.actionAtIdx (GActionPattern.eval A tv) k := by
-                            simpa [Constraint.holds, NNFFormula.eval, FormulaAtom.eval,
-                              TimeValuation.set] using henv _ hdmem
-                          exact hno _ hobs
-                        | tLt _ _ => simp at hd
-                        | tEq _ _ => simp at hd
-                        | mEq _ _ => simp at hd
-                    | tt => simp at hd
-                    | ff => simp at hd
-                    | and _ _ => simp at hd
-                    | or _ _ => simp at hd
-                    | allM _ _ _ => simp at hd
-                    | exM _ _ _ => simp at hd
-                    | allT _ _ => simp at hd
-                    | exT _ _ => simp at hd
-                  | tt => simp at hd
-                  | ff => simp at hd
-                  | atom _ _ => simp at hd
-                  | and _ _ => simp at hd
-                  | or _ _ => simp at hd
-                  | allM _ _ _ => simp at hd
-                  | exM _ _ _ => simp at hd
-                  | exT _ _ => simp at hd
+                exact checkUniversalNegativeAction_sound dt tv iv A slot d
+                  (henv _ hc0mem) (henv _ hdmem) hd
               | tLt _ _ => simp at hc0
               | tEq _ _ => simp at hc0
               | mEq _ _ => simp at hc0
@@ -869,6 +1240,27 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
           | exM _ _ _ => simp at hc0
           | allT _ _ => simp at hc0
           | exT _ _ => simp at hc0
+      · rw [List.any_eq_true] at hrules
+        obtain ⟨c0, hc0mem, hc0⟩ := hrules
+        cases c0 with
+        | formula _ => simp at hc0
+        | frPremise _ _ => simp at hc0
+        | factInState _ _ => simp at hc0
+        | termCondition _ => simp at hc0
+        | ruleAt rule slot =>
+          rw [List.any_eq_true] at hc0
+          obtain ⟨d, hdmem, hd⟩ := hc0
+          cases d with
+          | formula _ => simp at hd
+          | frPremise _ _ => simp at hd
+          | factInState _ _ => simp at hd
+          | termCondition _ => simp at hd
+          | ruleAt other otherSlot =>
+            simp only [decide_eq_true_eq] at hd
+            obtain ⟨rfl, hne⟩ := hd
+            obtain ⟨hrlen, hrule⟩ := henv _ hc0mem
+            obtain ⟨holen, hother⟩ := henv _ hdmem
+            exact hne (hother.symm.trans hrule)
   | .reduce r cases, ctx, hchk, hreal => by
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).

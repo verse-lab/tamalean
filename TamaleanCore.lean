@@ -6,9 +6,11 @@ import TamaleanCore.CertCheckSound
 import TamaleanCore.CertName
 import TamaleanCore.Checker
 import TamaleanCore.CheckerTactic
-import TamaleanCore.ConsumeBridge
-import TamaleanCore.Consequent
 import TamaleanCore.Clash
+import TamaleanCore.Consequent
+import TamaleanCore.ConsumeBridge
+import TamaleanCore.Constraint
+import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL

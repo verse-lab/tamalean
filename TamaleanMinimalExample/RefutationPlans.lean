@@ -8,6 +8,7 @@ import TamaleanCore.Sources
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
+import TamaleanMinimalExample.NonceSources
 
 /-!
 # Hand-written refutation plans, replayed against the existing Tamarin lemmas
@@ -30,6 +31,7 @@ namespace TamaleanMinimalExample.RefutationPlans
 
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signature
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
+  TamaleanMinimalExample.NonceSources
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
 def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
@@ -310,9 +312,19 @@ theorem running_implies_fresh_or_reveal_check :
           | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   check runningFreshOrRevealPlan
 
-/-- The exact shallow statement whose deduction proof is the next checker
-extension.  Defining it here verifies that the property DSL now accepts
-negation and mixed message/timepoint existential binders. -/
+/-- The first secrecy target for the refutation checker.  It deliberately uses
+the protocol's actual compromise signal: learning a secret nonce is permitted
+only when some `Reveal(X)` occurred. -/
+def nonceSecrecyWoHonestyProperty : Prop :=
+  tamarinProperty
+    All A B s #i.
+    Secret(A, B, s) @ #i
+      ==> not (Ex #j. K(s) @ #j)
+        | (Ex X #r. Reveal(X) @ #r)
+
+/-- The stronger original `minimal.spthy` escape remains representable; after
+the simple secrecy theorem it additionally needs to connect the revealed agent
+to an `Honest` action at the secret event. -/
 def nonceSecrecyProperty : Prop :=
   tamarinProperty
     All A B s #i.
@@ -323,17 +335,63 @@ def nonceSecrecyProperty : Prop :=
 private def nonceKnowledge : NNFFormula protocolSig :=
   .exT ⟨1⟩ (.atom true (.action (.K (mv 2)) ⟨1⟩))
 
+private def noRevealEscape : NNFFormula protocolSig :=
+  .allM .msg ⟨3⟩
+    (.allT ⟨1⟩ (.atom false
+      (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)))
+
 private def nonceSecrecyConsequent : TraceFormula protocolSig :=
   .or
     (.neg (.exT ⟨1⟩ (.action (.K (mv 2)) ⟨1⟩)))
     (.exM .msg ⟨3⟩ (.exT ⟨1⟩
-      (.and
-        (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
-        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+      (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)))
 
 example : nonceSecrecyConsequent.toNNF false =
-    .and nonceKnowledge noRevealHonestEscape := by
+    .and nonceKnowledge noRevealEscape := by
   rfl
+
+/-!
+## Checked nonce secrecy via normalized sources
+
+The plan stays finite even though raw `KD` sources are cyclic.  Its `producer`
+node consults `nonceKUSources`; the proof-carrying normalizer turns the matching
+`Secret` plus reachable `KU(s)` context into an observed `Reveal(X)`, and the
+ordinary universal-negative-action closer finishes the branch.
+-/
+
+/-- The antecedent action, sharing the secret nonce `?2` with the knowledge query. -/
+def secretQ : GActionPattern protocolSig :=
+  .ProtoAction .secret [mv 0, mv 1, mv 2]
+
+private def nonceKQ : GActionPattern protocolSig := .K (mv 2)
+private def nonceKUQ : GFactPattern protocolSig := .KU (mv 2)
+
+/-- Refutation of the negated exact property:
+decompose `K(s) ∧ no-Reveal`, open the knowledge witness, convert its `K`
+observation to reachable `KU`, then invoke the normalized KU source certificate. -/
+def nonceSecrecyWoHonestyPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and nonceKnowledge noRevealEscape))
+    [.reduce (.openExistsAction nonceKnowledge)
+      [.reduce (.consumes nonceKQ nonceKUQ 4)
+        [.reduce (.producer nonceKUQ)
+          [.close .contra]]]]
+
+private def nonceSecrecySeed : Ctx protocolSig :=
+  [.observed secretQ ⟨0⟩,
+   .formula (.and nonceKnowledge noRevealEscape)]
+
+/-- Kernel computation also checks that the normalizer survives schema matching
+and the dependent transport performed by `SourceRefinement.resolve?`. -/
+example :
+    checkPlan registry [nonceKUSources] nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- The requested first secrecy theorem, proved by the supplied finite plan and
+the proof-carrying normalized KU sources. -/
+theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
+  unfold nonceSecrecyWoHonestyProperty
+  check nonceSecrecyWoHonestyPlan using [nonceKUSources]
 
 /-!
 ## Formula constraints and checked propositional reductions

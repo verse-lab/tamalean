@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active `TamaleanCore` and
-`TamaleanMinimalExample` stack as of 2026-07-14. It does not describe the legacy
+`TamaleanMinimalExample` stack as of 2026-07-15. It does not describe the legacy
 `TamaleanMinimal` implementation.
 
 The distinction between the following statuses matters:
@@ -105,21 +105,31 @@ than only substitutions actually returned by the matcher. This keeps the first
 interface simple but can make user proofs stronger and less ergonomic than
 necessary.
 
-Source refinements are also unconditional: `SourcesCovered` cannot assume facts
-from the current refutation context, such as freshness, `Secret` observations, or
-term-shape equations. Context-sensitive Tamarin-style source lemmas will require
-a conditional coverage contract or explicit checked reduction cases.
+The immediate rule-list contract `SourcesCovered` remains unconditional. A
+`Sources` value may now additionally carry a `SourceNormalizer`: a computable,
+context-aware reduction with a semantic proof that at least one returned branch
+is realised. This is how the MinimalPSK nonce analysis uses `Secret(A,B,s)` and
+reachable `KU(s)` to surface `Reveal(X)` without introducing a separate
+`SourceAnalysis` wrapper. If the normalizer declines a context with `none`, the
+checker conservatively falls back to the immediate covering rules.
 
-The convenience `TermSourceRefinement` wrapper currently creates refinements
-only for `KU`; fact-level refinements can still be written directly for `KD` or
-other fact constructors.
+Normalizer selection still happens only after the directional schema matcher.
+Consequently, a broad schema such as `KU(?x)` is needed when the producer query
+is open; the normalizer can then inspect the context. A structured schema such
+as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
+normalizer per selected `Sources` value, with no composition/overlap diagnostics.
 
-### 1.4 Refinements are used only for fact-producer selection
+The convenience `TermSourceRefinement` wrapper creates refinements only for `KU`
+but can carry an optional normalizer. Fact-level refinements for `KD` or other
+constructors can be written directly with `SourceRefinement`.
+
+### 1.4 Refinements are used only by fact-producer reductions
 
 Refinement lists are threaded through `checkReduction`, `checkPlan`, their
 soundness theorems, and the `check plan using refs` tactic syntax. A `producer F`
-reduction branches over `(registry.resolveSources refs F).rules`; `check plan`
-passes `[]` and therefore retains conservative raw-source behavior.
+reduction first tries the selected proof-carrying normalizer and otherwise
+branches over `(registry.resolveSources refs F).rules`; `check plan` passes `[]`
+and therefore retains conservative raw-source behavior.
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -156,16 +166,29 @@ secret. The recursive `Covered` abstraction exists separately.
 The structural refutation checker nevertheless cannot yet perform a complete
 attacker-deduction chase:
 
-- its `consumes` reduction currently accepts only linear `Fr` premises, even
-  though the generic `actionConsumes_state` theorem supports persistent facts
-  such as `KU` and `KD`;
-- `producer` exposes producer actions but not producer premises, side
-  conditions, conclusion equations, rule identity, or the producer-before-
-  consumer ordering fact;
-- consequently a plan cannot recursively chase `KU`/`KD` premises or use the
-  generic rule-out lemmas from the reified context;
-- source selection is proof-carrying, but its branches do not yet expose enough
-  evidence for deduction recursion.
+- `consumes` now supports ordinary persistent facts through `factInState`
+  (`K(s) -> KU(s)`), while retaining the specialised `frPremise` result for
+  linear `Fr` facts;
+- matched `producer` branches now expose their actions and substituted premises;
+  `Fr` premises additionally receive a `frPremise` view, so ordinary producer
+  recursion and freshness collisions are expressible;
+- matched producer and action-origin branches expose rule identity and
+  substituted side conditions, in addition to actions and premises;
+- producer branches still do not expose conditional conclusion equations or the
+  producer-before-consumer ordering fact, so some generic deductions remain
+  unavailable from the reified context;
+- a projection-matcher failure still creates an unchanged-context branch.
+
+More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
+produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
+No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
+now proves the well-founded kernel for a finite cyclic cover (back-edges are
+sound because every followed premise lies before its producer), and
+`TamaleanMinimalExample/NonceSecrecy.lean` constructs a path-sensitive KD
+extraction boundary with explicit decryption-key obligations. MinimalPSK packages
+that semantic result as a proof-carrying `SourceNormalizer`, which is sufficient
+for the first checked secrecy theorem. A protocol-independent decidable cover
+graph integrated as a plan reduction is still missing.
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. A non-clashing conclusion that the projection matcher cannot match is
@@ -176,8 +199,9 @@ also create duplicate branches.
 `freshUnique` chooses the first two syntactically matching fresh-premise slots;
 a plan cannot explicitly select a different pair when several are present.
 
-This is the principal blocker for `nonce_secrecy` and the reveal branches of the
-agreement lemmas.
+These gaps still matter for automatically generated attacker-deduction plans and
+the reveal branches of the remaining agreement lemmas, but no longer block the
+first nonce-secrecy theorem.
 
 ## 4. Formula reductions and contradiction checking
 
@@ -190,13 +214,19 @@ Currently supported:
 - disjunction decomposition into two branches;
 - exact complementary signed atoms;
 - a special, sound instantiation of `∀ #i. ¬A@i` against an observed `A@j`;
+- opening the positive action shape `∃ #i. A@i` at a fresh time slot;
+- contradiction between an observed action and
+  `∀ X : msg. ∀ #i. ¬A(X)@i` when the negative action's metas are exactly the
+  bound message variable;
+- contradiction between two distinct `ruleAt` constraints at the same slot;
 - equality introduced by the fresh-uniqueness reduction.
 
 Currently missing:
 
-- general existential witness introduction;
+- general existential witness introduction beyond the positive action/time
+  shape;
 - general universal instantiation for message and time variables;
-- quantifier-aware formula reductions beyond the special negative-action case;
+- quantifier-aware formula reductions beyond the two checked action shapes;
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker;
 - congruence or rewriting for message equalities;
@@ -220,11 +250,12 @@ and `check` reflector expose a smaller fragment.
 Known limitations include:
 
 - the DSL antecedent contains only observed actions combined with `&` and `|`;
-- `check` reconstructs antecedent observations from the supplied plan and is
-  primarily exercised on right-nested conjunctions aligned with those plan
-  observations; antecedent disjunction, different association, repeated use of
-  one observation, and reductions duplicated across plan branches are brittle or
-  unsupported;
+- `check` reconstructs antecedent observations from the supplied plan. If a
+  reduction consumes an action introduced later by the plan, direct matching may
+  fail and the tactic falls back to reflecting the actual antecedent under the
+  source-order universal message variables. More complicated antecedent
+  disjunctions, associations, repeated observations, and reductions duplicated
+  across branches remain brittle or unsupported;
 - message equality exists in `TraceFormula`, but shallow equality reflection
   currently accepts only `Nat` timepoint equality;
 - reflected message quantifiers use sort `.msg`; the DSL does not expose
@@ -336,8 +367,9 @@ In `TamaleanMinimalExample`:
 - executable traces are constructed;
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
-- the full `nonce_secrecy` statement and its negated NNF seed are representable,
-  but the secrecy theorem is not proved;
+- the first target `Secret(A,B,s) -> not (Ex #j. K(s)@#j) |
+  (Ex X #r. Reveal(X)@#r)` is proved by the accepted finite
+  `nonceSecrecyPlan`, using the proof-carrying `nonceKUSources` normalizer;
 - the full running/fresh-or-reveal statement is not proved;
 - noninjective agreement is not proved;
 - injective agreement is not proved.
@@ -366,18 +398,18 @@ There are three materially different targets:
    normalization or finite variants and theory-specific completeness arguments;
    the current free-term matcher is not close to providing it accidentally.
 
-For the immediate secrecy work, it is reasonable to retain conservative fallback
-for an open `KU(?x)` and apply structured refinements only once other constraints
-have exposed the term's shape. Conditional refinement cases can then be added as
-a separate, explicit checker extension rather than weakening the existing
-unconditional `Sources` contract.
+For the completed first secrecy theorem, the broad `KU(?x)` refinement retains
+conservative immediate rules and lets its verified normalizer inspect the
+`Secret` context. Conditional query equations are still required before a
+structured refinement itself can be selected for an open query.
 
-As a rough engineering estimate rather than a schedule: surfacing producer
-equalities, premises, and side conditions is a several-day-sized vertical slice;
-first-class conditional refinements with query-side substitution are closer to a
-one-to-two-week focused change because the substitution must be threaded through
-the context and its soundness proof. Equational or variant unification is a
-separate, substantially larger research stage.
+Producer premises, rule identity, and side conditions now form a completed
+vertical slice. Surfacing conditional conclusion equalities and ordering remains
+a moderate extension;
+first-class conditional refinements with query-side substitution are larger
+because the substitution must be threaded through the context and its soundness
+proof. Equational or variant unification is a separate, substantially larger
+research stage.
 
 ## 11. Status of older design documents
 
@@ -396,7 +428,6 @@ their milestone tables are stale. In particular:
 Use this file and executable definitions/tests in `TamaleanCore` and
 `TamaleanMinimalExample` for current status.
 
-Some prose in `TamaleanCore/Refutation.lean` is also aspirational: it says that
-`producer` already surfaces premises/side conditions and that `contra` runs
-general `simp_all`/`omega`/`grind`. The current verified Boolean checker instead
-has the narrower behavior documented in Sections 3 and 4.
+Some prose in older design documents is aspirational about general
+`simp_all`/`omega`/`grind` closure. The verified Boolean checker instead has the
+narrower behavior documented in Sections 3 and 4.

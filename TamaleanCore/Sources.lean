@@ -1,4 +1,5 @@
 import TamaleanCore.CertCheck
+import TamaleanCore.Constraint
 import TamaleanCore.MatchSound
 
 /-!
@@ -18,13 +19,18 @@ materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers th
 
 A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
 *smaller* `Sources` schema, carrying its own completeness proof for every
-instantiation. `resolveSources` matches schemas against the requested pattern and
-falls back to `rawSources` when none applies.
+instantiation. It may also attach a proof-carrying, context-aware normalizer that
+collapses a transitive/cyclic source chase into finite constraint branches.
+`resolveSources` matches schemas against the requested pattern and falls back to
+`rawSources` when none applies; a normalizer that returns `none` falls back to the
+selected immediate rules.
 -/
 
 namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
+
+open Refutation.Checker
 
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
@@ -36,8 +42,26 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
     ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
       F.eval qv ∈ (dt[k]'hk).conclusion → (dt[k]'hk).lawfulRule ∈ rules
 
+/-- A proof-carrying, context-aware normalization of a source query.  Its
+computable reducer may replace an unbounded immediate producer chase by finitely
+many constraint branches.  Soundness is semantic: whenever the input context is
+realised in a valid fresh-unique trace, at least one returned branch is realised.
+
+The result contexts use the same `Constraint` representation as the checker, so
+a normalization may surface arbitrary reusable consequences (actions, facts,
+equalities, rule identities, or side conditions). -/
+structure SourceNormalizer (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
+  reduce : Ctx Sig → Option (List (Ctx Sig))
+  sound : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+    ∀ {ctx : Ctx Sig} {ctxs : List (Ctx Sig)}, reduce ctx = some ctxs →
+      (∃ slot, Constraint.factInState F slot ∈ ctx) →
+      CtxRealized registry dt ctx →
+      ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx'
+
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules that is a
-subset of the registry and `SourcesCovered`, bundled with its own proof. -/
+subset of the registry and `SourcesCovered`, bundled with its own proof.  A user
+refinement may additionally attach a verified transitive normalization; raw
+sources leave that field empty and retain the immediate producer behaviour. -/
 structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   /-- The covering rules. -/
   rules : List (GLawfulProtocolRule Sig)
@@ -45,6 +69,8 @@ structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   subset : rules ⊆ registry.rules
   /-- They cover every producer of an `F`-match in a valid trace. -/
   complete : registry.SourcesCovered F rules
+  /-- Optional proof-carrying transitive/cyclic source normalization. -/
+  normalizer : Option (SourceNormalizer registry F) := none
 
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
 conclusion that does not `clash` `F`.  A step concluding an `F`-match has a
@@ -206,11 +232,18 @@ class TermSourceRefinement (registry : GRuleRegistry Sig) (t : Sig.GTermPattern)
   subset : ∀ σ, ingredients σ ⊆ registry.rules
   /-- They cover every producer of every matcher-instantiated `KU t`. -/
   sound : ∀ σ, registry.SourcesCovered (.KU (t.subst σ.toSubst)) (ingredients σ)
+  /-- Optional verified transitive normalization for each matcher instance. -/
+  normalizer : ∀ (σ : Bindings Sig), Option
+    (SourceNormalizer registry (.KU (t.subst σ.toSubst))) := fun _ => none
 
 /-- Expand a term refinement into the fact-level `SourceRefinement` for `KU t`. -/
 def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GTermPattern)
     [inst : TermSourceRefinement registry t] : SourceRefinement registry :=
   { pattern := .KU t
-    sourcesFor := fun σ => ⟨inst.ingredients σ, inst.subset σ, inst.sound σ⟩ }
+    sourcesFor := fun σ =>
+      { rules := inst.ingredients σ
+        subset := inst.subset σ
+        complete := inst.sound σ
+        normalizer := inst.normalizer σ } }
 
 end TamaleanCore
