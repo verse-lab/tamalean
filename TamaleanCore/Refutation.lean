@@ -1,5 +1,6 @@
 import TamaleanCore.Deduction
 import TamaleanCore.TraceFormula
+import TamaleanCore.TriggerSecrecyCert
 
 /-!
 # Refutation plans: a generic constraint-refutation framework
@@ -24,11 +25,11 @@ and a single term/time valuation realises an entire branch context.
 Each reduction is one of the **already-verified primitives**, read as: given some
 hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
-  earlier step firing one of `(resolveSources … F).rules`; case-split over them,
-  surfacing rule identity, substituted side conditions, actions, and prior-state
-  premises. `Fr` premises additionally receive their linear `frPremise` view.
-  A selected `Sources` value may instead provide a verified normalized branch.
-  Conditional conclusion equations and producer ordering remain extensions.
+  earlier step. With no refinement, checked raw-source saturation recursively
+  case-splits over all registry origins, surfacing rule identity, conditional
+  message equations, side conditions, actions, all prior-state premises, and
+  producer ordering. Cyclic/bounded stops remain explicit partial leaves. A
+  proved `SourceRefinement` may sharpen an unresolved query.
 * `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
   prior state. The structural checker records ordinary facts there as
   `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
@@ -36,6 +37,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
+* `triggerSecrecy` — validates generic finite secrecy certificates carried by
+  the supplied plan and surfaces an existential escape action; it is separate
+  from property-independent raw-source computation.
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
 The generic message-deduction rule-out lemmas already exist. Producer evidence
@@ -136,6 +140,17 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)
+  /-- Apply a fully checked, protocol-independent trigger-secrecy certificate.
+  This is downstream proof data in the supplied plan, not part of raw-source
+  preprocessing: from an observed `trigger` and reachable `KU(protectedTerm)`
+  it introduces an existential instance of `escape`. -/
+  | triggerSecrecy
+      (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+      (trigger : GActionPattern Sig)
+      (protectedTerm : Sig.GTermPattern)
+      (escape : GActionPattern Sig)
+      (outputGuard : OutputGuardCert.PC.Cert Sig)
+      (certificate : TriggerSecrecyCert.Cert Sig)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

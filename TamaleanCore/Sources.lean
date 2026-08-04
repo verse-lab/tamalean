@@ -11,7 +11,7 @@ dual: *"`F` is producible **only** these ways"* — we must **cover every** prod
 of `F` (each branch then leads to some action on the property side, or is
 impossible).
 
-A `Sources registry F` *is* that covering set: a list of rules, proven to be a
+A `Sources registry F` is the one-step semantic covering set: a list of rules, proven to be a
 **subset of the registry** and **complete** (every producer of an `F`-match fired
 one of them).  `rawSources F` is the auto-computed over-approximation — every rule
 whose conclusion does not `clash` `F` (the registry already contains the
@@ -22,8 +22,9 @@ A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
 instantiation. It may also attach a proof-carrying, context-aware normalizer that
 collapses a transitive/cyclic source chase into finite constraint branches.
 `resolveSources` matches schemas against the requested pattern and falls back to
-`rawSources` when none applies; a normalizer that returns `none` falls back to the
-selected immediate rules.
+this immediate cover. `RawSources` and `RefutationChecker` build and check the
+recursive protocol-derived case database above it; the distinction prevents a
+user source lemma from being mistaken for the automatic raw phase.
 -/
 
 namespace TamaleanCore
@@ -141,16 +142,27 @@ def SourceRefinement.resolve? {registry : GRuleRegistry Sig}
       have heq : r.pattern.subst σ.toSubst = F := GFactPattern.matchFactPat_sound h
       some (heq ▸ r.sourcesFor σ)
 
-/-- The covering sources for `F`: the first schema that matches `F`, otherwise the
-auto-computed raw sources. The returned completeness proof always concerns the
-exact query `F`; with no refinements this reduces to `rawSources`. -/
-def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
-    List (SourceRefinement registry) → (F : GFactPattern Sig) → Sources registry F
-  | [], F => registry.rawSources F
+/-- Resolve only the user-proved layer.  Keeping this separate from
+`rawSources` lets the raw preprocessor run first and makes an empty refinement
+list unambiguously mean "use the protocol-derived analysis". -/
+def GRuleRegistry.resolveRefinement? (registry : GRuleRegistry Sig) :
+    List (SourceRefinement registry) → (F : GFactPattern Sig) →
+      Option (Sources registry F)
+  | [], _ => none
   | r :: rest, F =>
       match r.resolve? F with
-      | some sources => sources
-      | none => registry.resolveSources rest F
+      | some sources => some sources
+      | none => registry.resolveRefinement? rest F
+
+/-- The covering sources for `F`: the first user schema that matches `F`, or
+the conservative immediate raw cover if no schema applies.  Recursive raw
+preprocessing is intentionally dispatched by `RefutationChecker`; this
+function remains the one-step semantic coverage primitive shared by both
+layers. -/
+def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) :
+    Sources registry F :=
+  (registry.resolveRefinement? refs F).getD (registry.rawSources F)
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)

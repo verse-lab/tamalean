@@ -23,7 +23,8 @@ PROVED
 * **First nonce-secrecy target** —
   `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X r. Reveal(X)@r)` —
   `RefutationPlans.nonce_secrecy_check`, checked from the finite
-  `nonceSecrecyPlan` using the proof-carrying `nonceKUSources` normalization.
+  `nonceSecrecyWoHonestyPlan` using an automatically synthesized and checked
+  `triggerSecrecy` certificate, with no source refinements.
 
 SKIPPED (do not hold as stated, or outside the current fragment)
 ----------------------------------------------------------------

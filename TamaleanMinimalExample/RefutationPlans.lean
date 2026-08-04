@@ -8,7 +8,7 @@ import TamaleanCore.Sources
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
-import TamaleanMinimalExample.NonceSources
+import TamaleanMinimalExample.AutoNonceSources
 
 /-!
 # Hand-written refutation plans, replayed against the existing Tamarin lemmas
@@ -31,7 +31,7 @@ namespace TamaleanMinimalExample.RefutationPlans
 
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signature
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
-  TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.AutoNonceSources
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
 def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
@@ -351,12 +351,15 @@ example : nonceSecrecyConsequent.toNNF false =
   rfl
 
 /-!
-## Checked nonce secrecy via normalized sources
+## Checked nonce secrecy via an automatically synthesized certificate
 
-The plan stays finite even though raw `KD` sources are cyclic.  Its `producer`
-node consults `nonceKUSources`; the proof-carrying normalizer turns the matching
-`Secret` plus reachable `KU(s)` context into an observed `Reveal(X)`, and the
-ordinary universal-negative-action closer finishes the branch.
+The raw-source database is property-independent and may retain partial cyclic
+`KD` leaves.  This supplied plan does not need to unfold them: its generic
+`triggerSecrecy` step checks the automatically synthesized trigger, provenance,
+extraction, and output certificates, turns the matching `Secret` plus reachable
+`KU(s)` context into an observed `Reveal(X)`, and lets the ordinary
+universal-negative-action closer finish the branch.  No `SourceRefinement` is
+supplied.
 -/
 
 /-- The antecedent action, sharing the secret nonce `?2` with the knowledge query. -/
@@ -366,6 +369,12 @@ def secretQ : GActionPattern protocolSig :=
 private def nonceKQ : GActionPattern protocolSig := .K (mv 2)
 private def nonceKUQ : GFactPattern protocolSig := .KU (mv 2)
 
+private def nonceSecrecyCertificateReduction : Refutation.Reduction protocolSig :=
+  .triggerSecrecy axioms
+    AutoNonceAnalysis.nonceProblem.trigger
+    AutoNonceAnalysis.nonceProblem.secretTerm
+    revealPattern AutoNonceCertificates.outputGuardCert triggerCert
+
 /-- Refutation of the negated exact property:
 decompose `K(s) ∧ no-Reveal`, open the knowledge witness, convert its `K`
 observation to reachable `KU`, then invoke the normalized KU source certificate. -/
@@ -373,25 +382,24 @@ def nonceSecrecyWoHonestyPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and nonceKnowledge noRevealEscape))
     [.reduce (.openExistsAction nonceKnowledge)
       [.reduce (.consumes nonceKQ nonceKUQ 4)
-        [.reduce (.producer nonceKUQ)
+        [.reduce nonceSecrecyCertificateReduction
           [.close .contra]]]]
 
 private def nonceSecrecySeed : Ctx protocolSig :=
   [.observed secretQ ⟨0⟩,
    .formula (.and nonceKnowledge noRevealEscape)]
 
-/-- Kernel computation also checks that the normalizer survives schema matching
-and the dependent transport performed by `SourceRefinement.resolve?`. -/
+/-- Kernel computation checks the zero-refinement acceptance path. -/
 example :
-    checkPlan registry [nonceKUSources] nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
-  native_decide
+    checkPlan registry [] nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
+  decide
 
 set_option maxRecDepth 8000 in
 /-- The requested first secrecy theorem, proved by the supplied finite plan and
-the proof-carrying normalized KU sources. -/
+automatically synthesized checked certificates, with no source refinements. -/
 theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
-  check nonceSecrecyWoHonestyPlan using [nonceKUSources]
+  check nonceSecrecyWoHonestyPlan
 
 /-!
 ## Formula constraints and checked propositional reductions
