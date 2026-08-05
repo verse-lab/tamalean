@@ -1,6 +1,5 @@
 import TamaleanCore.Deduction
 import TamaleanCore.TraceFormula
-import TamaleanCore.TriggerSecrecyCert
 
 /-!
 # Refutation plans: a generic constraint-refutation framework
@@ -25,11 +24,12 @@ and a single term/time valuation realises an entire branch context.
 Each reduction is one of the **already-verified primitives**, read as: given some
 hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
-  earlier step. With no refinement, checked raw-source saturation recursively
-  case-splits over all registry origins, surfacing rule identity, conditional
-  message equations, side conditions, actions, all prior-state premises, and
-  producer ordering. Cyclic/bounded stops remain explicit partial leaves. A
-  proved `SourceRefinement` may sharpen an unresolved query.
+  earlier step firing one of `(resolveSources … F).rules`; case-split over them,
+  surfacing rule identity, substituted side conditions, actions, and prior-state
+  premises. `Fr` premises additionally receive their linear `frPremise` view.
+  A selected `Sources` value may instead provide checked AND-OR source cases.
+  Non-projectable conclusions retain conditional argument equations; producer
+  ordering remains an extension.
 * `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
   prior state. The structural checker records ordinary facts there as
   `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
@@ -37,28 +37,26 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
-* `triggerSecrecy` — validates generic finite secrecy certificates carried by
-  the supplied plan and surfaces an existential escape action; it is separate
-  from property-independent raw-source computation.
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
 The generic message-deduction rule-out lemmas already exist. Producer evidence
-supports ordinary backward recursion; the remaining local gaps are conditional
-conclusion equations and ordering. Arbitrary KD destructor wrapping uses the
+supports ordinary backward recursion; the remaining local gap is ordering.
+Arbitrary KD destructor wrapping uses the
 well-founded kernel in `CyclicCover`; a protocol may package a proved transitive
-analysis as a `Sources.normalizer` instead of emitting an unbounded plan tree.
+analysis as a `Sources.refined` AND-OR case split instead of emitting an
+unbounded plan tree.
 
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
-There is exactly **one** closer: `contra`. The verified Boolean checker currently
-recognizes exact complementary signed NNF atoms, an observed action against a
-universal negative action, and incompatible rule identities at one slot. The
-interactive replay tactic additionally tries `omega`/`simp_all`, but that does
-not enlarge `checkPlan` acceptance.
+There is exactly **one** closer: `contra`. The verified Boolean checker recognizes
+complementary signed NNF atoms, an observed action against a universal negative
+action, incompatible rule identities at equal slots, and a fresh term equated
+with a function application. The interactive replay tactic additionally tries
+`omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
 
-The message-deduction *rule-outs* (`pub`/`gen_fresh`/`kuApply` cannot produce a
-fresh `KU(s)`) should be exposed by fact-surfacing *reductions* that add
-`IsConst s` / `s = func …` / `Fr s ∈ premise@p`; they are not separate closers.
+Message-deduction rule-outs are exposed by fact-surfacing reductions that add
+side conditions, equations, or fresh-premise facts; `contra` only recognizes
+the resulting inconsistency.
 
 The rule: a verified lemma concluding `False` directly is the only thing that
 would be a closer — and in practice every such lemma decomposes into a
@@ -100,9 +98,10 @@ entirely Phase B's.
   against `#i ≠ #j`.  The depth-`k` lineage is iterated `producer` reductions
   before the `freshUnique`.
 * **Secrecy** `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate, open the positive
-  knowledge witness, and use `consumes` to obtain reachable `KU(s)`. A verified
-  normalized source can collapse the transitive KU/KD chase into a finite branch
-  that surfaces `Reveal`; `contra` then refutes the negated escape.
+  knowledge witness, and use `consumes` to obtain reachable `KU(s)`. A checked
+  refined source can collapse the transitive KU/KD chase into finite fact cases;
+  the remaining ordinary plan reductions then establish and contradict the
+  negated escape.
 
 The framework is unchanged across these; only the plans (and the solver's search)
 differ.  This file fixes the **datatypes** (the Phase-A→B contract); the replay
@@ -140,17 +139,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)
-  /-- Apply a fully checked, protocol-independent trigger-secrecy certificate.
-  This is downstream proof data in the supplied plan, not part of raw-source
-  preprocessing: from an observed `trigger` and reachable `KU(protectedTerm)`
-  it introduces an existential instance of `escape`. -/
-  | triggerSecrecy
-      (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-      (trigger : GActionPattern Sig)
-      (protectedTerm : Sig.GTermPattern)
-      (escape : GActionPattern Sig)
-      (outputGuard : OutputGuardCert.PC.Cert Sig)
-      (certificate : TriggerSecrecyCert.Cert Sig)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

@@ -1,13 +1,11 @@
-import TamaleanMinimalExample.AutoNonceAnalysis
-import TamaleanMinimalExample.AutoNonceCertificates
-import TamaleanMinimalExample.AutoNonceSources
 import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.NonceSecrecy
+import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.PropertiesChecked
-import TamaleanMinimalExample.RawSourceTests
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Signature

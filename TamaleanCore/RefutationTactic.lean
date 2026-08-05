@@ -101,6 +101,19 @@ private def mkIv (timepoints : Array Expr) : MetaM Expr := do
     let sVal ← mkAppM ``TimeMetaId.val #[sVar]
     mkLambdaFVars #[sVar] (← mkAppM ``List.getD #[tpList, sVal, mkNatLit 0])
 
+/-- Split an actual antecedent hypothesis into its conjunction leaves.  The
+number of leaves comes from the shallow property, not from the plan: a plan may
+legitimately contain `consumes`/`actionOrigin` reductions for observations that
+were introduced by earlier reductions rather than supplied by the antecedent. -/
+private partial def splitAntecedent (g : MVarId) (h : Expr) : MetaM (Array Expr) :=
+  g.withContext do
+    match (← whnfR (← inferType h)).getAppFnArgs with
+    | (``And, _) =>
+      let l ← mkAppM ``And.left #[h]
+      let r ← mkAppM ``And.right #[h]
+      return (← splitAntecedent g l) ++ (← splitAntecedent g r)
+    | _ => return #[h]
+
 /-- Build the realisation function `∀ c ∈ seed, c.holds registry dt qv iv` from the
 per-constraint proofs `pfs` (aligned with `seed`'s elements), nesting
 `List.forall_mem_cons.mpr ⟨pf₀, … List.forall_mem_nil⟩`.  Each `pfₖ` is checked to
@@ -268,9 +281,11 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let registry := htrArgs[1]!
     let dt := htrArgs[2]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
-    -- The antecedent has one observation per `consumes`/`actionOrigin` in the plan.
+    -- Split the observations from the actual antecedent.  Some observation-
+    -- consuming plan nodes can refer to actions introduced by earlier reductions,
+    -- so their number is not in general the number of antecedent conjuncts.
     let obsPats ← collectObsPatterns planExpr
-    let obs ← splitAnd g2 (Expr.fvar hAnd) obsPats.size
+    let obs ← splitAntecedent g2 (Expr.fvar hAnd)
     -- Recover `qv` by matching each observation pattern against its conjunct, and
     -- record each observation's timepoint (arg 3 of its `actionAtIdx` type).
     --
@@ -283,18 +298,20 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let mut binds : Array (Nat × Expr) := #[]
     let mut timepoints : Array Expr := #[]
     let mut observeds : Array Expr := #[]
-    let mut directMatch := true
-    for pat in obsPats, h in obs do
+    let mut directMatch := obsPats.size == obs.size
+    for h in obs do
       let hty ← whnfR (← inferType h)
       let observed := hty.getAppArgs[2]!
       let tp := hty.getAppArgs[3]!
-      let matched? ←
-        (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
-      match matched? with
-      | some newBinds => binds := binds ++ newBinds
-      | none => directMatch := false
       timepoints := timepoints.push tp
       observeds := observeds.push observed
+    if directMatch then
+      for pat in obsPats, observed in observeds do
+        let matched? ←
+          (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
+        match matched? with
+        | some newBinds => binds := binds ++ newBinds
+        | none => directMatch := false
     let mut seedPats := obsPats
     if !directMatch then
       binds := #[]

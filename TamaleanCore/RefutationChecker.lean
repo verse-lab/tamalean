@@ -1,7 +1,6 @@
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Constraint
 import TamaleanCore.Freshness
-import TamaleanCore.RawSources
 import TamaleanCore.Refutation
 import TamaleanCore.TraceFormula
 
@@ -190,27 +189,16 @@ private def producerMatchedBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Si
         (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
       ++ producerPremiseConstraints lr.rule.premises σ off p
 
-/-- Select the concrete state bound whose reachable fact is being explained.
-The first occurrence makes producer ordering deterministic when a context
-contains the same fact at several slots. -/
-private def firstFactSlot? (ctx : Ctx Sig) (F : GFactPattern Sig) :
-    Option TimeMetaId :=
-  (ctx.filterMap fun c => match c with
-    | .factInState F' slot => if F' = F then some slot else none
-    | _ => none).head?
-
-/-- Conditional evidence for a non-projectable producer.  Every rule parameter
-is shifted to a fresh source namespace; equality of the freshened conclusion
-and the open query is retained argument-by-argument. -/
+/-- Conditional evidence for a non-projectable producer.  Every source-rule
+parameter is shifted into a fresh namespace, and equalities retain the relation
+between its structured conclusion and the open query. -/
 private def producerConditionalBody (lr : GLawfulProtocolRule Sig)
-    (source query : GFactPattern Sig) (off : Nat)
-    (producer consumer : TimeMetaId) : Ctx Sig :=
+    (source query : GFactPattern Sig) (off : Nat) (p : TimeMetaId) : Ctx Sig :=
   let empty : Bindings Sig := []
   let shiftedSource := source.subst (empty.toSubstOffset off)
-  let equations := (RawSources.factEquations shiftedSource query).getD []
-  producerMatchedBody lr empty off producer ++
-    equations.map (fun equation => Constraint.eqTerm equation.1 equation.2) ++
-    [Constraint.ltIdx producer consumer]
+  let equations := (sourceFactEquations shiftedSource query).getD []
+  producerMatchedBody lr empty off p ++
+    equations.map (fun equation => Constraint.eqTerm equation.1 equation.2)
 
 /-- The candidate **producer** branches for `producer F` consuming a `factInState
 F slot`. Each rule in the resolved proof-carrying source set with a conclusion
@@ -218,27 +206,22 @@ F slot`. Each rule in the resolved proof-carrying source set with a conclusion
 (`ctxSlotCeil ctx`) names the producing step.  The rule's substituted actions are
 surfaced as observations, and its substituted premises as facts available before
 `p`, following the rule identity and side conditions (with an additional linear
-view for `Fr`).  When directional projection matching fails, the producer is
-freshened and retained with argument-wise message equations instead of losing
-the case or returning an unchanged context. -/
+view for `Fr`).  If directional projection matching fails, the rule parameters
+are freshened and argument equations relate the structured conclusion to the
+open query. -/
 def producerBranches (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : List (Ctx Sig) :=
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  match firstFactSlot? ctx F with
-  | none => []
-  | some consumer =>
-      (registry.resolveSources refs F).rules.flatMap fun lr =>
-        lr.rule.conclusions.filterMap fun fp =>
-          if fp.clash F then none
-          else some <|
-            (match matchFactPat fp F [] with
-              | some σ =>
-                  producerMatchedBody lr σ off p ++
-                    [Constraint.ltIdx p consumer]
-              | none => producerConditionalBody lr fp F off p consumer)
-            ++ ctx
+  (registry.resolveSources refs F).rules.flatMap fun lr =>
+    lr.rule.conclusions.filterMap fun fp =>
+      if fp.clash F then none
+      else some <|
+        (match matchFactPat fp F [] with
+          | some σ => producerMatchedBody lr σ off p
+          | none => producerConditionalBody lr fp F off p)
+        ++ ctx
 
 /-! Focused producer computations: ordinary premises become `factInState`, and
 fresh premises additionally retain their linear view. -/
@@ -251,7 +234,6 @@ example :
     producerBranches registry [] ctx F =
       [[.ruleAt (AttackerRules.isend Sig) ⟨1⟩,
         .observed (.K t) ⟨1⟩, .factInState (.KU t) ⟨1⟩,
-        .ltIdx ⟨1⟩ ⟨0⟩,
         .factInState F ⟨0⟩]] := by
   rfl
 
@@ -263,7 +245,6 @@ example :
     producerBranches registry [] ctx F =
       [[.ruleAt (AttackerRules.pub Sig) ⟨1⟩,
         .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
-        .ltIdx ⟨1⟩ ⟨0⟩,
         .factInState F ⟨0⟩]] := by
   rfl
 
@@ -275,129 +256,32 @@ example :
     producerBranches registry [] ctx F =
       [[.ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
         .observed (.KU t) ⟨1⟩, .factInState (.Fr t) ⟨1⟩,
-        .frPremise t ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
-        .factInState F ⟨0⟩]] := by
+        .frPremise t ⟨1⟩, .factInState F ⟨0⟩]] := by
   rfl
 
-/-!
-## Property-independent raw-source saturation
+/-- Materialize the OR of refined source cases.  `SourceCase.materialize` owns
+the constraint construction, so a refinement can contribute only conjunctive
+reachable-fact obligations. -/
+def refinedSourceBranches (ctx : Ctx Sig) (cases : List (SourceCase Sig)) :
+    List (Ctx Sig) :=
+  cases.map (fun sourceCase => sourceCase.materialize ctx)
 
-The one-step branches above are the materialisation of `RawSources.Cert` cases.
-The following bounded preprocessor repeatedly plugs every newly surfaced
-premise into that same split.  Alternatives are represented by the result list;
-all premises of one producer are queued together, so conjunction is preserved.
-
-Stopping never discards a constraint.  A partial leaf records why expansion
-stopped while its `factInState` remains in `context`, allowing a subsequent
-user-proved `SourceRefinement` or an explicit plan step to handle it.
--/
-
-/-- One saturated raw-source case and its still-open deconstructions. -/
-structure RawSourceBranch (Sig : GProtocolSignature) where
-  context : Ctx Sig
-  partials : List (RawSources.PartialLeaf Sig)
-  deriving DecidableEq
-
-private structure RawOpen (Sig : GProtocolSignature) where
-  query : GFactPattern Sig
-  slot : TimeMetaId
-  deriving DecidableEq
-
-private def rawOpensAt (slot : TimeMetaId) (ctx : Ctx Sig) : List (RawOpen Sig) :=
-  ctx.filterMap fun constraint =>
-    match constraint with
-    | .factInState query querySlot =>
-        if querySlot = slot then some ⟨query, querySlot⟩ else none
-    | _ => none
-
-private def partialAtBound (query : GFactPattern Sig) : RawSources.PartialReason :=
-  match query with
-  | .KD _ | .KU _ => .openKnowledge
-  | _ => .depthBound
-
-private def addPartial (leaf : RawSources.PartialLeaf Sig)
-    (branch : RawSourceBranch Sig) : RawSourceBranch Sig :=
-  { branch with partials := leaf :: branch.partials }
-
-/-- Recursive case composition.  `fuel` bounds the number of open obligations
-processed on a path; it is not a trace bound.  Every recursive expansion first
-checks the exhaustive immediate certificate generated from the registry. -/
-def saturateRawSources (registry : GRuleRegistry Sig)
-    (database : RawSources.Database Sig) :
-    Nat → List (GFactPattern Sig) → Ctx Sig → List (RawOpen Sig) →
-      List (RawSourceBranch Sig)
-  | 0, _, ctx, pendingFacts =>
-      [{ context := ctx
-         partials := pendingFacts.map fun entry =>
-           ⟨entry.query, partialAtBound entry.query⟩ }]
-  | _ + 1, _, ctx, [] => [⟨ctx, []⟩]
-  | fuel + 1, visited, ctx, entry :: rest =>
-      let pending := Constraint.factInState entry.query entry.slot
-      if !ctx.contains pending then
-        (saturateRawSources registry database fuel visited ctx rest).map
-          (addPartial ⟨entry.query, .unsupported⟩)
-      else
-        let shape := RawSources.canonicalPattern entry.query
-        if database.loopBreakers.contains (RawSources.FactClass.ofPattern entry.query) &&
-            visited.contains shape then
-          (saturateRawSources registry database fuel visited ctx rest).map
-            (addPartial ⟨entry.query, .loopBreaker⟩)
-        else
-          let cert := database.certificate registry entry.query
-          if !RawSources.check registry cert then
-            (saturateRawSources registry database fuel visited ctx rest).map
-              (addPartial ⟨entry.query, .unsupported⟩)
-          else
-            (producerBranches registry [] ctx entry.query).flatMap fun child =>
-              let producer : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-              let newOpens := rawOpensAt producer child
-              saturateRawSources registry database fuel (shape :: visited) child
-                (newOpens ++ rest)
-
-/-- Generate checked raw-source cases from a reusable precomputed database. -/
-def rawSourcePreprocessWith (registry : GRuleRegistry Sig)
-    (database : RawSources.Database Sig) (fuel : Nat)
-    (ctx : Ctx Sig) (query : GFactPattern Sig) : List (RawSourceBranch Sig) :=
-  match firstFactSlot? ctx query with
-  | none => []
-  | some slot => saturateRawSources registry database fuel [] ctx [⟨query, slot⟩]
-
-/-- Generate the checked, reusable raw-source cases for one reachable query.
-The computation depends only on the registry, query, and generic bounds; it
-does not inspect a theorem, trigger action, protected term, or escape formula. -/
-def rawSourcePreprocess (registry : GRuleRegistry Sig) (fuel : Nat)
-    (ctx : Ctx Sig) (query : GFactPattern Sig) : List (RawSourceBranch Sig) :=
-  rawSourcePreprocessWith registry (RawSources.precompute registry) fuel ctx query
-
-def rawSourceContexts (registry : GRuleRegistry Sig) (fuel : Nat)
-    (ctx : Ctx Sig) (query : GFactPattern Sig) : List (Ctx Sig) :=
-  (rawSourcePreprocess registry fuel ctx query).map RawSourceBranch.context
-
-/-- The `producer F` reduction needs an exact `factInState F slot`.  It first
-validates the registry-derived immediate certificate.  A matching user
-`SourceRefinement` may then provide its proved normalizer or sharper immediate
-cover.  With no matching refinement, the property-independent raw analysis
-performs bounded recursive saturation and retains explicit partial leaves. -/
+/-- The `producer F` reduction needs an exact `factInState F slot`.  A resolved
+AND-OR refinement gets the first chance to return its finite source cases; an
+absent refinement, or one that declines this context with `none`, falls back to
+the immediate rules selected by `resolveSources refs F` (`producerBranches`). -/
 def checkProducerReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
   if ctx.any fun c => match c with
         | .factInState F' _ => F' = F
         | _ => false then
-    let rawDatabase := RawSources.precompute registry
-    let rawCert := rawDatabase.certificate registry F
-    if rawDatabase.check registry && RawSources.check registry rawCert then
-      match registry.resolveRefinement? refs F with
-      | some refined =>
-          match refined.normalizer with
-          | some normalizer =>
-              match normalizer.reduce ctx with
-              | some ctxs => some ctxs
-              | none => some (producerBranches registry refs ctx F)
-          | none => some (producerBranches registry refs ctx F)
-      | none =>
-          some (rawSourceContexts registry RawSources.defaultFuel ctx F)
-    else none
+    match (registry.resolveSources refs F).refined with
+    | some refined =>
+        match refined.alternatives ctx with
+        | some cases => some (refinedSourceBranches ctx cases)
+        | none => some (producerBranches registry refs ctx F)
+    | none => some (producerBranches registry refs ctx F)
   else none
 
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
@@ -428,88 +312,6 @@ def checkDecomposeFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
     | _ => none
   else none
 
-private def hasObservedTrigger (ctx : Ctx Sig) (trigger : GActionPattern Sig) : Bool :=
-  ctx.any fun constraint =>
-    match constraint with
-    | .formula (.atom true (.action action _)) => decide (action = trigger)
-    | _ => false
-
-private def hasConstructibleFact (ctx : Ctx Sig) (protectedTerm : Sig.GTermPattern) : Bool :=
-  ctx.any fun constraint =>
-    match constraint with
-    | .factInState (.KU term) _ => decide (term = protectedTerm)
-    | _ => false
-
-private theorem hasObservedTrigger_exists {ctx : Ctx Sig}
-    {trigger : GActionPattern Sig} (h : hasObservedTrigger ctx trigger = true) :
-    ∃ slot, Constraint.observed trigger slot ∈ ctx := by
-  rw [hasObservedTrigger, List.any_eq_true] at h
-  obtain ⟨constraint, hmem, hmatch⟩ := h
-  cases constraint with
-  | formula phi =>
-      cases phi with
-      | atom polarity atom =>
-          cases polarity with
-          | false => simp at hmatch
-          | true =>
-              cases atom with
-              | action action slot =>
-                  simp only [decide_eq_true_eq] at hmatch
-                  subst action
-                  exact ⟨slot, by simpa [Constraint.observed] using hmem⟩
-              | tLt _ _ | tEq _ _ | mEq _ _ => simp at hmatch
-      | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
-          simp at hmatch
-  | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ => simp at hmatch
-
-private theorem hasConstructibleFact_exists {ctx : Ctx Sig}
-    {protectedTerm : Sig.GTermPattern}
-    (h : hasConstructibleFact ctx protectedTerm = true) :
-    ∃ slot, Constraint.factInState (.KU protectedTerm) slot ∈ ctx := by
-  rw [hasConstructibleFact, List.any_eq_true] at h
-  obtain ⟨constraint, hmem, hmatch⟩ := h
-  cases constraint with
-  | factInState fact slot =>
-      cases fact with
-      | KU term =>
-          simp only [decide_eq_true_eq] at hmatch
-          subst term
-          exact ⟨slot, hmem⟩
-      | In _ | Out _ | Fr _ | KD _ | ProtoFact _ _ => simp at hmatch
-  | formula _ | frPremise _ _ | termCondition _ | ruleAt _ _ => simp at hmatch
-
-/-- Recheck every generic premise used by `TriggerSecrecyCert` before a plan may
-apply the certificate.  All inputs are finite registry/certificate data. -/
-def triggerSecrecyCertificateCheck (registry : GRuleRegistry Sig)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (trigger : GActionPattern Sig) (protectedTerm : Sig.GTermPattern)
-    (escape : GActionPattern Sig) (outputGuard : OutputGuardCert.PC.Cert Sig)
-    (certificate : TriggerSecrecyCert.Cert Sig) : Bool :=
-  DeductionBoundary.kdSourceCoverCheck registry axioms &&
-    FreshSecrecy.kuSourceCoverCheck registry &&
-    FreshSecrecy.freshPayloadCheck registry &&
-    registry.frFromFreshB &&
-    InputKnowledge.inputSourceCoverCheck registry &&
-    OutputGuardCert.PC.check registry axioms escape outputGuard &&
-    TriggerSecrecyCert.check registry axioms trigger protectedTerm escape certificate
-
-/-- Checked downstream secrecy consequence.  The escape schema is shifted into
-a fresh metavariable namespace and observed at a fresh abstract time slot. -/
-def checkTriggerSecrecyReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (trigger : GActionPattern Sig) (protectedTerm : Sig.GTermPattern)
-    (escape : GActionPattern Sig) (outputGuard : OutputGuardCert.PC.Cert Sig)
-    (certificate : TriggerSecrecyCert.Cert Sig) : Option (List (Ctx Sig)) :=
-  if triggerSecrecyCertificateCheck registry axioms trigger protectedTerm
-      escape outputGuard certificate &&
-      hasObservedTrigger ctx trigger && hasConstructibleFact ctx protectedTerm then
-    let empty : Bindings Sig := []
-    let off := ctxTermCeil ctx
-    let escaped := escape.subst (empty.toSubstOffset off)
-    let witness : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    some [Constraint.observed escaped witness :: ctx]
-  else none
-
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**.  Each
 arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
@@ -524,9 +326,6 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .producer F => checkProducerReduction registry refs ctx F
   | .openExistsAction phi => checkOpenExistsAction ctx phi
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
-  | .triggerSecrecy axioms trigger protectedTerm escape outputGuard certificate =>
-      checkTriggerSecrecyReduction registry ctx axioms trigger protectedTerm
-        escape outputGuard certificate
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and
@@ -647,11 +446,133 @@ private theorem checkUniversalNegativeAction_sound
       | tt | ff | atom _ _ | and _ _ | or _ _ | exM _ _ _ | exT _ _ =>
           simp [checkUniversalNegativeAction] at hchk
 
+/-- Whether a term pattern is visibly a function application. -/
+private def isFunctionPattern : Sig.GTermPattern → Bool
+  | .func _ _ => true
+  | .metaVar _ | .concrete _ => false
+
+private theorem isFunctionPattern_not_fresh (t : Sig.GTermPattern)
+    (tv : Sig.TermValuation) (h : isFunctionPattern t = true) :
+    ¬ (t.eval tv).IsFresh := by
+  cases t <;> simp [isFunctionPattern, GTermPattern.eval, GTerm.IsFresh] at h ⊢
+
+/-- A positive message equation contradicts `isFresh fresh` when its other side
+is visibly a function application.  Both equality orientations are accepted. -/
+private def checkFreshFunctionEquality (fresh : Sig.GTermPattern) :
+    Constraint Sig → Bool
+  | .formula (.atom true (.mEq lhs rhs)) =>
+      (decide (lhs = fresh) && isFunctionPattern rhs) ||
+        (decide (rhs = fresh) && isFunctionPattern lhs)
+  | _ => false
+
+private theorem checkFreshFunctionEquality_sound
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (fresh : Sig.GTermPattern) (d : Constraint Sig)
+    (hfresh : (GTermCondition.isFresh fresh).eval tv)
+    (hd : d.holds registry dt tv iv)
+    (hchk : checkFreshFunctionEquality fresh d = true) : False := by
+  cases d with
+  | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ =>
+      simp [checkFreshFunctionEquality] at hchk
+  | formula phi =>
+      cases phi with
+      | atom polarity atom =>
+          cases polarity with
+          | false => simp [checkFreshFunctionEquality] at hchk
+          | true =>
+              cases atom with
+              | mEq lhs rhs =>
+                  simp only [checkFreshFunctionEquality, Bool.or_eq_true,
+                    Bool.and_eq_true, decide_eq_true_eq] at hchk
+                  simp only [Constraint.holds, NNFFormula.eval, FormulaAtom.eval] at hd
+                  simp only [GTermCondition.eval] at hfresh
+                  rcases hchk with ⟨hlhs, hrhs⟩ | ⟨hrhs, hlhs⟩
+                  · subst lhs
+                    exact isFunctionPattern_not_fresh rhs tv hrhs (hd ▸ hfresh)
+                  · subst rhs
+                    exact isFunctionPattern_not_fresh lhs tv hlhs (hd.symm ▸ hfresh)
+              | action _ _ | tLt _ _ | tEq _ _ =>
+                  simp [checkFreshFunctionEquality] at hchk
+      | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+          simp [checkFreshFunctionEquality] at hchk
+
+/-- Two different rule identities assigned to time slots known equal are
+inconsistent.  Both orientations of the equality endpoints are accepted. -/
+private def checkRuleMismatchAtEqualSlots (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom true (.tEq left right)) =>
+        ctx.any fun d => match d with
+          | .ruleAt rule ruleSlot =>
+              ctx.any fun e => match e with
+                | .ruleAt other otherSlot =>
+                    decide
+                      (((ruleSlot = left ∧ otherSlot = right) ∨
+                        (ruleSlot = right ∧ otherSlot = left)) ∧
+                        other ≠ rule)
+                | _ => false
+          | _ => false
+    | _ => false
+
+private theorem lawfulRule_eq_of_idx_eq (dt : GDetailedTrace Sig)
+    {i j : Nat} (hi : i < dt.length) (hj : j < dt.length) (hij : i = j) :
+    (dt[i]'hi).lawfulRule = (dt[j]'hj).lawfulRule := by
+  subst j
+  rfl
+
+private theorem checkRuleMismatchAtEqualSlots_sound
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (ctx : Ctx Sig) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hchk : checkRuleMismatchAtEqualSlots ctx = true) : False := by
+  rw [checkRuleMismatchAtEqualSlots, List.any_eq_true] at hchk
+  obtain ⟨c, hcmem, hc⟩ := hchk
+  cases c with
+  | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ => simp at hc
+  | formula phi =>
+      cases phi with
+      | atom polarity atom =>
+          cases polarity with
+          | false => simp at hc
+          | true =>
+              cases atom with
+              | tEq left right =>
+                  rw [List.any_eq_true] at hc
+                  obtain ⟨d, hdmem, hd⟩ := hc
+                  cases d with
+                  | formula _ | frPremise _ _ | factInState _ _ | termCondition _ =>
+                      simp at hd
+                  | ruleAt rule ruleSlot =>
+                      rw [List.any_eq_true] at hd
+                      obtain ⟨e, hemel, he⟩ := hd
+                      cases e with
+                      | formula _ | frPremise _ _ | factInState _ _ | termCondition _ =>
+                          simp at he
+                      | ruleAt other otherSlot =>
+                          simp only [decide_eq_true_eq] at he
+                          obtain ⟨halign, hne⟩ := he
+                          have htime : iv left = iv right := by
+                            simpa [Constraint.holds, NNFFormula.eval,
+                              FormulaAtom.eval] using henv _ hcmem
+                          obtain ⟨hruleLen, hrule⟩ := henv _ hdmem
+                          obtain ⟨hotherLen, hother⟩ := henv _ hemel
+                          apply hne
+                          rcases halign with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+                          · exact hother.symm.trans
+                              ((lawfulRule_eq_of_idx_eq dt hruleLen hotherLen htime).symm.trans
+                                hrule)
+                          · exact hother.symm.trans
+                              ((lawfulRule_eq_of_idx_eq dt hotherLen hruleLen htime).trans
+                                hrule)
+              | action _ _ | tLt _ _ | mEq _ _ => simp at hc
+      | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+          simp at hc
+
 /-- Reify the sole closer over the single NNF representation: complementary
 signed atoms close directly; a positive action atom also closes against a
 universally quantified negative action, optionally underneath one message
 universal whose bound variable accounts for every meta in the negative action;
-and two distinct rules cannot both have fired at the same trace slot. -/
+two distinct rules cannot both have fired at the same trace slot; and a fresh
+term cannot equal a function application.  Rule mismatch also closes when the
+two symbolic slots are related by a positive time equality. -/
 def checkCloser (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       (ctx.any fun c => match c with
@@ -669,6 +590,11 @@ def checkCloser (ctx : Ctx Sig) : Closer → Bool
                   decide (otherSlot = slot ∧ other ≠ rule)
               | _ => false
         | _ => false)
+      || (ctx.any fun c => match c with
+        | .termCondition (.isFresh fresh) =>
+            ctx.any (checkFreshFunctionEquality fresh)
+        | _ => false)
+      || checkRuleMismatchAtEqualSlots ctx
 
 /-! Focused computation checks for the two logical forms above. -/
 
@@ -697,6 +623,22 @@ example :
     checkCloser
       [.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
        .ruleAt (AttackerRules.genFresh Sig) ⟨0⟩]
+      .contra = true := by
+  rfl
+
+example (f : Sig.FunSym) :
+    let fresh : Sig.GTermPattern := .metaVar ⟨0⟩
+    let structured : Sig.GTermPattern := .func f []
+    checkCloser
+      [.termCondition (.isFresh fresh), Constraint.eqTerm structured fresh]
+      .contra = true := by
+  rfl
+
+example :
+    checkCloser
+      [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
+       .ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+       .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩]
       .contra = true := by
   rfl
 
@@ -975,44 +917,11 @@ theorem toSubstOffset_eval_action (σ : Bindings Sig) (off : Nat)
       simp [Bindings.toSubstOffset, hl]
     rw [h1, GTermPattern.eval_metaVar]; exact freshVal_offset id
 
-private theorem firstFactSlot_mem {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {slot : TimeMetaId} (hslot : firstFactSlot? ctx F = some slot) :
-    Constraint.factInState F slot ∈ ctx := by
-  unfold firstFactSlot? at hslot
-  have hmem := List.mem_of_mem_head? hslot
-  rw [List.mem_filterMap] at hmem
-  obtain ⟨c, hc, heq⟩ := hmem
-  cases c with
-  | factInState F' slot' =>
-      by_cases hF : F' = F
-      · subst F'
-        simp only [if_true, Option.some.injEq] at heq
-        subst slot'
-        exact hc
-      · simp [hF] at heq
-  | formula _ | frPremise _ _ | termCondition _ | ruleAt _ _ => simp at heq
-
-private theorem firstFactSlot_exists {ctx : Ctx Sig} {F : GFactPattern Sig}
-    (hF : ∃ slot, Constraint.factInState F slot ∈ ctx) :
-    ∃ slot, firstFactSlot? ctx F = some slot := by
-  obtain ⟨slot, hmem⟩ := hF
-  have hlisted : slot ∈ (ctx.filterMap fun c => match c with
-      | .factInState F' slot' => if F' = F then some slot' else none
-      | _ => none) := by
-    rw [List.mem_filterMap]
-    exact ⟨_, hmem, by simp⟩
-  cases hslots : (ctx.filterMap fun c => match c with
-      | .factInState F' slot' => if F' = F then some slot' else none
-      | _ => none) with
-  | nil => rw [hslots] at hlisted; simp at hlisted
-  | cons first rest =>
-      exact ⟨first, by simp [firstFactSlot?, hslots]⟩
-
-/-- **Immediate conditional producer soundness.**  Every possible source is a
-branch.  Projection matches retain the compact substituted branch; otherwise
-all source parameters are freshened and argument equations relate the source
-conclusion to the open query.  In both cases the branch contains all rule
-evidence and the strict producer-before-consumer ordering. -/
+/-- **Immediate `producerBranches` soundness.**  In a realised context with a
+`factInState F slot`, `Sources.producer` exposes an earlier producing step `j`,
+its pre-state, and the availability of every premise.  Projection matches retain
+the compact substituted branch.  Otherwise all source parameters are freshened
+and argument equations relate the source conclusion to the open query. -/
 private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -1022,10 +931,9 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
     ∃ ctx' ∈ producerBranches registry refs ctx F,
       CtxRealized registry dt ctx' := by
-  obtain ⟨consumer, hconsumer⟩ := firstFactSlot_exists hF
-  have hfismem := firstFactSlot_mem hconsumer
+  obtain ⟨slot, hfismem⟩ := hF
   obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
-  obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
+  obtain ⟨j, hjlen, _hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
     (registry.resolveSources refs F).producer htr hsteps hFmem
   set R₀ := dt[j].lawfulRule with hR₀
   rw [GStep.mem_conclusion] at hCj
@@ -1033,17 +941,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
   let tv' := freshVal off tv dt[j].valuation
-  let iv' : TimeValuation := fun slot => if slot = p then j else iv slot
-  have hivp : iv' p = j := by simp [iv']
-  have hconsumerLt : consumer.val < ctxSlotCeil ctx :=
-    slot_lt_ctxSlotCeil hfismem (by simp [Constraint.timeMetas])
-  have hconsumerNe : consumer ≠ p := by
-    intro hEq
-    rw [hEq] at hconsumerLt
-    change ctxSlotCeil ctx < ctxSlotCeil ctx at hconsumerLt
-    exact Nat.lt_irrefl _ hconsumerLt
-  have hivconsumer : iv' consumer = iv consumer := by
-    simp [iv', hconsumerNe]
+  let iv' : TimeValuation := fun sourceSlot => if sourceSlot = p then j else iv sourceSlot
   have hFfreshEq : F.eval tv' = F.eval tv :=
     GFactPattern.eval_freshVal (Nat.le_max_left _ _)
   have hnoclash : fp.clash F = false := by
@@ -1052,11 +950,11 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     exact GFactPattern.clash_sound hcl dt[j].valuation tv hcev
   let body : Ctx Sig :=
     match matchFactPat fp F [] with
-    | some σ => producerMatchedBody R₀ σ off p ++ [Constraint.ltIdx p consumer]
-    | none => producerConditionalBody R₀ fp F off p consumer
+    | some σ => producerMatchedBody R₀ σ off p
+    | none => producerConditionalBody R₀ fp F off p
   have hbranch : (body ++ ctx) ∈ producerBranches registry refs ctx F := by
     rw [producerBranches]
-    simp only [hconsumer, List.mem_flatMap]
+    simp only [List.mem_flatMap]
     refine ⟨R₀, hsource, ?_⟩
     rw [List.mem_filterMap]
     refine ⟨fp, hfpmem, ?_⟩
@@ -1076,7 +974,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
       · simp only [ruleEvidenceConstraints, List.mem_cons] at hc
         rcases hc with rfl | hc
         · simp only [Constraint.holds]
-          exact ⟨by simpa [hivp] using hjlen, by simp [hivp, R₀]⟩
+          exact ⟨by simpa [iv', p] using hjlen, by simp [iv', p, R₀]⟩
         · rw [List.mem_map] at hc
           obtain ⟨condition, hcondition, rfl⟩ := hc
           apply (toSubstOffset_eval_condition σ off tv dt[j].valuation
@@ -1135,16 +1033,11 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     cases hm : matchFactPat fp F [] with
     | some σ =>
         rw [hm] at hc
-        rcases List.mem_append.mp hc with hc | hc
-        · have hFqv : fp.eval dt[j].valuation = F.eval tv' := by
-            rw [hcev, hFfreshEq]
-          have hagree := val_agree_of_matchFact hm hFqv
-          exact matchedBodyHolds σ
-            (fun id hsome => hagree id (matchFactPat_dom hm id hsome)) c hc
-        · simp only [List.mem_singleton] at hc
-          subst c
-          simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.eval,
-            FormulaAtom.eval, hivp, hivconsumer] using hji
+        have hFqv : fp.eval dt[j].valuation = F.eval tv' := by
+          rw [hcev, hFfreshEq]
+        have hagree := val_agree_of_matchFact hm hFqv
+        exact matchedBodyHolds σ
+          (fun id hsome => hagree id (matchFactPat_dom hm id hsome)) c hc
     | none =>
         rw [hm] at hc
         simp only [producerConditionalBody] at hc
@@ -1156,26 +1049,23 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
         have hground : shifted.eval tv' = F.eval tv' := by
           rw [hshift, hcev, hFfreshEq]
         obtain ⟨equations, hequations⟩ :=
-          RawSources.factEquations_complete_of_eval_eq hground
+          sourceFactEquations_complete_of_eval_eq hground
         simp only [empty, shifted] at hequations
         simp [hequations] at hc
-        rcases hc with hc | hc | hc
+        rcases hc with hc | hc
         · exact matchedBodyHolds empty
             (fun _ hsome => by simp [empty, Bindings.lookup] at hsome) c hc
         · obtain ⟨lhs, rhs, heqmem, hcEq⟩ := hc
           subst c
           simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.eval,
             FormulaAtom.eval]
-          exact RawSources.factEquations_sound hequations hground (lhs, rhs) heqmem
-        · subst c
-          simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.eval,
-            FormulaAtom.eval, hivp, hivconsumer] using hji
+          exact sourceFactEquations_sound hequations hground (lhs, rhs) heqmem
   · rw [Constraint.holds_congr registry dt iv' c
       (fun id hid => freshVal_lt (Nat.lt_of_lt_of_le
         (le_ctxTermCeil_of_mem hc hid) (Nat.le_max_right _ _)))]
     rw [Constraint.holds_congr_iv registry dt tv c
-      (fun slot hslot => by
-        have hlt : slot.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hslot
+      (fun sourceSlot hslot => by
+        have hlt : sourceSlot.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hslot
         simp only [iv']
         rw [if_neg (by
           intro heq
@@ -1183,95 +1073,10 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
           exact Nat.lt_irrefl _ hlt)])]
     exact henv _ hc
 
-/-- Bounded raw-source saturation is conservative.  A realised input reaches a
-realised saturated or partial branch; fuel exhaustion and loop breaking cannot
-create a contradiction because they retain the input context unchanged. -/
-theorem saturateRawSources_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    ∀ (database : RawSources.Database Sig)
-      (fuel : Nat) (visited : List (GFactPattern Sig))
-      (ctx : Ctx Sig) (opens : List (RawOpen Sig)),
-      CtxRealized registry dt ctx →
-      ∃ branch ∈ saturateRawSources registry database fuel visited ctx opens,
-        CtxRealized registry dt branch.context := by
-  intro database fuel
-  induction fuel with
-  | zero =>
-      intro visited ctx opens hreal
-      let branch : RawSourceBranch Sig :=
-        { context := ctx
-          partials := opens.map fun entry =>
-            ⟨entry.query, partialAtBound entry.query⟩ }
-      exact ⟨branch, by simp [branch, saturateRawSources], hreal⟩
-  | succ fuel ih =>
-      intro visited ctx opens hreal
-      cases opens with
-      | nil =>
-          exact ⟨⟨ctx, []⟩, by simp [saturateRawSources], hreal⟩
-      | cons entry rest =>
-          simp only [saturateRawSources]
-          split
-          next _hmissing =>
-            obtain ⟨branch, hbranch, hbranchReal⟩ := ih visited ctx rest hreal
-            refine ⟨addPartial ⟨entry.query, .unsupported⟩ branch,
-              List.mem_map.mpr ⟨branch, hbranch, rfl⟩, ?_⟩
-            simpa [addPartial] using hbranchReal
-          next hpresent =>
-            split
-            next _hloop =>
-              obtain ⟨branch, hbranch, hbranchReal⟩ := ih visited ctx rest hreal
-              refine ⟨addPartial ⟨entry.query, .loopBreaker⟩ branch,
-                List.mem_map.mpr ⟨branch, hbranch, rfl⟩, ?_⟩
-              simpa [addPartial] using hbranchReal
-            next _hnloop =>
-              split
-              next _hbadCert =>
-                obtain ⟨branch, hbranch, hbranchReal⟩ := ih visited ctx rest hreal
-                refine ⟨addPartial ⟨entry.query, .unsupported⟩ branch,
-                  List.mem_map.mpr ⟨branch, hbranch, rfl⟩, ?_⟩
-                simpa [addPartial] using hbranchReal
-              next _hgoodCert =>
-                have hmem : Constraint.factInState entry.query entry.slot ∈ ctx := by
-                  simpa using hpresent
-                obtain ⟨tv, iv, henv⟩ := hreal
-                obtain ⟨child, hchild, hchildReal⟩ :=
-                  producerBranches_sound registry [] htr ctx entry.query
-                    ⟨entry.slot, hmem⟩ tv iv henv
-                let producer : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-                obtain ⟨branch, hbranch, hbranchReal⟩ :=
-                  ih (RawSources.canonicalPattern entry.query :: visited) child
-                    (rawOpensAt producer child ++ rest) hchildReal
-                refine ⟨branch, List.mem_flatMap.mpr ⟨child, hchild, ?_⟩,
-                  hbranchReal⟩
-                simpa [producer] using hbranch
-
-theorem rawSourcePreprocess_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (fuel : Nat) (ctx : Ctx Sig) (query : GFactPattern Sig)
-    (hquery : ∃ slot, Constraint.factInState query slot ∈ ctx)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ branch ∈ rawSourcePreprocess registry fuel ctx query,
-      CtxRealized registry dt branch.context := by
-  obtain ⟨slot, hslot⟩ := firstFactSlot_exists hquery
-  simp only [rawSourcePreprocess, rawSourcePreprocessWith, hslot]
-  exact saturateRawSources_sound registry htr
-    (RawSources.precompute registry) fuel [] ctx [⟨query, slot⟩] hreal
-
-theorem rawSourceContexts_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (fuel : Nat) (ctx : Ctx Sig) (query : GFactPattern Sig)
-    (hquery : ∃ slot, Constraint.factInState query slot ∈ ctx)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ rawSourceContexts registry fuel ctx query,
-      CtxRealized registry dt ctx' := by
-  obtain ⟨branch, hbranch, hbranchReal⟩ :=
-    rawSourcePreprocess_sound registry htr fuel ctx query hquery hreal
-  exact ⟨branch.context, List.mem_map.mpr ⟨branch, hbranch, rfl⟩, hbranchReal⟩
-
-/-- **`producer` dispatch soundness.**  Automatic raw saturation is justified by
-`rawSourceContexts_sound`.  A matching user refinement remains proof carrying:
-its normalizer supplies the realised branch directly, or its immediate cover is
-handled by `producerBranches_sound`. -/
+/-- **`producer` dispatch soundness.**  A successful checked AND-OR refinement
+supplies one realised materialized source case.  If no refinement is attached,
+or its reducer declines this context, soundness falls back to
+`producerBranches_sound`. -/
 theorem producer_sound (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -1296,121 +1101,31 @@ theorem producer_sound (registry : GRuleRegistry Sig)
       | frPremise _ _ => simp at hc0
       | termCondition _ => simp at hc0
       | ruleAt _ _ => simp at hc0
-    by_cases hcert :
-        (let rawDatabase := RawSources.precompute registry
-         rawDatabase.check registry &&
-           RawSources.check registry (rawDatabase.certificate registry F)) = true
-    · rw [if_pos hcert] at hred
-      cases hrefined : registry.resolveRefinement? refs F with
-      | none =>
-          rw [hrefined] at hred
-          simp only [Option.some.injEq] at hred
-          subst ctxs
-          exact rawSourceContexts_sound registry htr RawSources.defaultFuel
-            ctx F hF ⟨tv, iv, henv⟩
-      | some refined =>
-          rw [hrefined] at hred
-          simp only at hred
-          cases hnormalizer : refined.normalizer with
-          | none =>
-              rw [hnormalizer] at hred
-              simp only [Option.some.injEq] at hred
-              subst ctxs
-              exact producerBranches_sound registry refs htr ctx F hF tv iv henv
-          | some normalizer =>
-              rw [hnormalizer] at hred
-              simp only at hred
-              cases hnormalize : normalizer.reduce ctx with
-              | none =>
-                  rw [hnormalize] at hred
-                  simp only [Option.some.injEq] at hred
-                  subst ctxs
-                  exact producerBranches_sound registry refs htr ctx F hF tv iv henv
-              | some normalizedCtxs =>
-                  rw [hnormalize] at hred
-                  simp only [Option.some.injEq] at hred
-                  subst ctxs
-                  exact normalizer.sound htr hfu hnormalize hF ⟨tv, iv, henv⟩
-    · rw [if_neg hcert] at hred
-      simp at hred
+    cases hrefined : (registry.resolveSources refs F).refined with
+    | none =>
+        rw [hrefined] at hred
+        simp only [Option.some.injEq] at hred
+        subst ctxs
+        exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+    | some refined =>
+        rw [hrefined] at hred
+        simp only at hred
+        cases halternatives : refined.alternatives ctx with
+        | none =>
+            rw [halternatives] at hred
+            simp only [Option.some.injEq] at hred
+            subst ctxs
+            exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+        | some cases =>
+            rw [halternatives] at hred
+            simp only [Option.some.injEq] at hred
+            subst ctxs
+            obtain ⟨sourceCase, hcase, hreal⟩ :=
+              refined.sound htr hfu halternatives hF ⟨tv, iv, henv⟩
+            refine ⟨sourceCase.materialize ctx, ?_, hreal⟩
+            exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
   · simp only [Bool.not_eq_true] at hany
     rw [if_neg (by simp [hany])] at hred
-    simp at hred
-
-/-- Soundness of the checked trigger-secrecy plan step.  The certificate theorem
-provides an existential escape valuation and time; both are installed in fresh
-checker namespaces, preserving every old constraint. -/
-theorem triggerSecrecy_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry))
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (hfu : dt.FreshUnique) (ctx : Ctx Sig)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (trigger : GActionPattern Sig) (protectedTerm : Sig.GTermPattern)
-    (escape : GActionPattern Sig) (outputGuard : OutputGuardCert.PC.Cert Sig)
-    (certificate : TriggerSecrecyCert.Cert Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx
-      (.triggerSecrecy axioms trigger protectedTerm escape outputGuard certificate) =
-        some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  simp only [checkReduction, checkTriggerSecrecyReduction] at hred
-  let checks := triggerSecrecyCertificateCheck registry axioms trigger
-    protectedTerm escape outputGuard certificate
-  let applicable := checks && hasObservedTrigger ctx trigger &&
-    hasConstructibleFact ctx protectedTerm
-  by_cases happlicable : applicable = true
-  · rw [if_pos happlicable] at hred
-    simp only [Option.some.injEq] at hred
-    subst ctxs
-    simp only [applicable, Bool.and_eq_true] at happlicable
-    obtain ⟨⟨hchecks, htriggerB⟩, hconstructibleB⟩ := happlicable
-    simp only [checks, triggerSecrecyCertificateCheck, Bool.and_eq_true] at hchecks
-    obtain ⟨⟨⟨⟨⟨⟨hKD, hKU⟩, hPayload⟩, hFr⟩, hInput⟩, hOutput⟩,
-      hcertificate⟩ := hchecks
-    obtain ⟨triggerSlot, htriggerMem⟩ := hasObservedTrigger_exists htriggerB
-    obtain ⟨knowledgeSlot, hknowledgeMem⟩ :=
-      hasConstructibleFact_exists hconstructibleB
-    have htrigger : dt.actionAtIdx (trigger.eval tv) (iv triggerSlot) := by
-      simpa [Constraint.observed, Constraint.holds, NNFFormula.eval,
-        FormulaAtom.eval] using henv _ htriggerMem
-    obtain ⟨knowledgeState, hknowledgePrefix, hconstructible⟩ :=
-      henv _ hknowledgeMem
-    obtain ⟨escapeValuation, escapeAt, hescape⟩ :=
-      TriggerSecrecyCert.trigger_and_KU_implies_actionEscape
-        registry axioms hKD hKU hPayload hFr hInput trigger protectedTerm
-        escape outputGuard hOutput certificate hcertificate htr hfu tv
-        htrigger hknowledgePrefix hconstructible
-    let empty : Bindings Sig := []
-    let off := ctxTermCeil ctx
-    let escaped := escape.subst (empty.toSubstOffset off)
-    let witness : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    let tv' := freshVal off tv escapeValuation
-    let iv' : TimeValuation := fun slot => if slot = witness then escapeAt else iv slot
-    have hbridge : escaped.eval tv' = escape.eval escapeValuation :=
-      toSubstOffset_eval_action empty off tv escapeValuation escape
-        (fun _ _ hsome => by simp [empty, Bindings.lookup] at hsome)
-    refine ⟨Constraint.observed escaped witness :: ctx, List.mem_singleton.mpr rfl,
-      tv', iv', ?_⟩
-    intro c hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · simp only [Constraint.observed, Constraint.holds, NNFFormula.eval,
-        FormulaAtom.eval]
-      rw [hbridge]
-      simpa [iv', witness] using hescape
-    · rw [Constraint.holds_congr registry dt iv' c
-        (fun id hid => freshVal_lt (by
-          simpa [off] using le_ctxTermCeil_of_mem hc hid))]
-      rw [Constraint.holds_congr_iv registry dt tv c
-        (fun slot hslot => by
-          have hlt := slot_lt_ctxSlotCeil hc hslot
-          simp only [iv']
-          rw [if_neg (by
-            intro heq
-            rw [heq] at hlt
-            exact Nat.lt_irrefl _ hlt)])]
-      exact henv _ hc
-  · rw [if_neg happlicable] at hred
     simp at hred
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
@@ -1430,9 +1145,6 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
   cases r with
-  | triggerSecrecy axioms trigger protectedTerm escape outputGuard certificate =>
-    exact triggerSecrecy_sound registry refs htr hfu ctx axioms trigger protectedTerm
-      escape outputGuard certificate ctxs hred tv iv henv
   | openExistsAction phi =>
     simp only [checkReduction, checkOpenExistsAction] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
@@ -1649,8 +1361,9 @@ mutual
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts
 a plan in a *realised* context, that context is inconsistent (`False`).
 * `close contra`: `checkCloser` exhibits either complementary formula atoms,
-  an observed action forbidden by a universal negative, or two distinct rules
-  assigned to the same slot; their realisations clash.
+  an observed action forbidden by a universal negative, two distinct rules
+  assigned to the same or provably equal slots, or a fresh term equated with a
+  function application; their realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/
@@ -1664,7 +1377,8 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
     | contra =>
       obtain ⟨tv, iv, henv⟩ := hreal
       simp only [checkPlan, checkCloser, Bool.or_eq_true] at hchk
-      rcases hchk with (hcomp | hforall) | hrules
+      rcases hchk with (((hcomp | hforall) | hrules) | hfreshFunction) |
+        hequalSlotRules
       · rw [List.any_eq_true] at hcomp
         obtain ⟨c0, hc0mem, hc0⟩ := hcomp
         cases c0 with
@@ -1734,6 +1448,22 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
             obtain ⟨hrlen, hrule⟩ := henv _ hc0mem
             obtain ⟨holen, hother⟩ := henv _ hdmem
             exact hne (hother.symm.trans hrule)
+      · rw [List.any_eq_true] at hfreshFunction
+        obtain ⟨c0, hc0mem, hc0⟩ := hfreshFunction
+        cases c0 with
+        | formula _ => simp at hc0
+        | frPremise _ _ => simp at hc0
+        | factInState _ _ => simp at hc0
+        | ruleAt _ _ => simp at hc0
+        | termCondition condition =>
+          cases condition with
+          | isConst _ => simp at hc0
+          | isFresh fresh =>
+            rw [List.any_eq_true] at hc0
+            obtain ⟨d, hdmem, hd⟩ := hc0
+            exact checkFreshFunctionEquality_sound dt tv iv fresh d
+              (henv _ hc0mem) (henv _ hdmem) hd
+      · exact checkRuleMismatchAtEqualSlots_sound dt tv iv ctx henv hequalSlotRules
   | .reduce r cases, ctx, hchk, hreal => by
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).

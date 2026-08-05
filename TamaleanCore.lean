@@ -1,5 +1,3 @@
-import TamaleanCore.AcceptedCipher
-import TamaleanCore.AcceptedOutputCert
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
 import TamaleanCore.CertCheck
@@ -11,17 +9,12 @@ import TamaleanCore.CheckerTactic
 import TamaleanCore.Clash
 import TamaleanCore.Consequent
 import TamaleanCore.Constraint
-import TamaleanCore.ConstructorGuard
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
-import TamaleanCore.DeductionBoundary
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
-import TamaleanCore.ExtractionProtection
 import TamaleanCore.Freshness
-import TamaleanCore.FreshSecrecy
-import TamaleanCore.InputKnowledge
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
 import TamaleanCore.LinearCollision
@@ -29,12 +22,8 @@ import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
-import TamaleanCore.NormalizerCert
 import TamaleanCore.Origination
-import TamaleanCore.OutputGuardCert
 import TamaleanCore.Pattern
-import TamaleanCore.ProvenanceCert
-import TamaleanCore.RawSources
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
 import TamaleanCore.RefutationSearch
@@ -49,6 +38,5 @@ import TamaleanCore.Sources
 import TamaleanCore.Tactic
 import TamaleanCore.Term
 import TamaleanCore.TraceFormula
-import TamaleanCore.TriggerSecrecyCert
 import TamaleanCore.Unify
 import TamaleanCore.ValuationsBridge

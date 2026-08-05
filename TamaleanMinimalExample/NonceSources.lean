@@ -1,0 +1,298 @@
+import TamaleanCore.Sources
+import TamaleanMinimalExample.NonceSecrecy
+
+/-!
+# MinimalPSK nonce sources
+
+The four refinements expose the protocol-independent attacker decomposition
+used by the nonce-secrecy plan:
+
+* an honestly consumed fresh atom can reach `KU(t)` only through `KD(t)`;
+* `KD(t)` then comes either directly from `Out(t)`, or from decrypting the
+  honest first ciphertext, which also requires `KU(k)`;
+* `KU(firstCipher(s,k))` comes either through `KD(cipher)`, or by construction
+  from the already-known `s` and `KU(k)`;
+* `KD(firstCipher(s,k))` comes from `Out(firstCipher(s,k))`.
+
+In particular, `Out(t)` remains an explicit source case.  The secrecy plan --
+not the source lemma -- connects that fact to a possible `Reveal` action.
+-/
+
+namespace TamaleanMinimalExample.NonceSources
+
+open TamaleanCore TamaleanCore.Refutation.Checker
+  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSecrecy
+
+/-- The first protocol ciphertext, at pattern level. -/
+def firstCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
+  sencP (pairP (constP "1") t) k
+
+/-! ## Context observations used by the refinements -/
+
+private def hasFactInState (F : GFactPattern protocolSig)
+    (ctx : Ctx protocolSig) : Bool :=
+  ctx.any fun c => match c with
+    | .factInState F' _ => decide (F' = F)
+    | _ => false
+
+/-- Find a freshness consumption whose step is known to be either the honest
+nonce sender or PSK registration.  These are exactly the two fresh uses reached
+by the hand-written MinimalPSK plan. -/
+private def honestFreshSlot? (t : protocolSig.GTermPattern)
+    (ctx : Ctx protocolSig) : Option TimeMetaId :=
+  (ctx.filterMap fun c => match c with
+    | .frPremise t' slot =>
+        if t' = t &&
+            (ctx.contains (.ruleAt i1Send slot) ||
+              ctx.contains (.ruleAt registerPsk slot)) then
+          some slot
+        else none
+    | _ => none).head?
+
+private theorem honestFreshSlot_mem
+    {t : protocolSig.GTermPattern} {ctx : Ctx protocolSig} {slot : TimeMetaId}
+    (h : honestFreshSlot? t ctx = some slot) :
+    Constraint.frPremise t slot ∈ ctx ∧
+      (Constraint.ruleAt i1Send slot ∈ ctx ∨
+        Constraint.ruleAt registerPsk slot ∈ ctx) := by
+  have hmem := List.mem_of_mem_head? h
+  rw [List.mem_filterMap] at hmem
+  obtain ⟨c, hc, heq⟩ := hmem
+  cases c with
+  | frPremise t' slot' =>
+      simp only [honestFreshSlot?] at h
+      simp only at heq
+      split at heq
+      next hcond =>
+        simp only [Option.some.injEq] at heq
+        subst slot'
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] at hcond
+        obtain ⟨rfl, howner⟩ := hcond
+        refine ⟨hc, ?_⟩
+        rcases howner with hi1 | hregister
+        · exact .inl (List.contains_iff_mem.mp hi1)
+        · exact .inr (List.contains_iff_mem.mp hregister)
+      next _ => simp at heq
+  | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ =>
+      simp at heq
+
+private theorem honestFreshUse_of_realized
+    {dt : GDetailedTrace protocolSig} {ctx : Ctx protocolSig}
+    {tv : protocolSig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {t : protocolSig.GTermPattern} {slot : TimeMetaId}
+    (hslot : honestFreshSlot? t ctx = some slot) :
+    HonestFreshUse dt (t.eval tv) := by
+  obtain ⟨hfrMem, hi1Mem | hregisterMem⟩ := honestFreshSlot_mem hslot
+  · obtain ⟨hp, hfr⟩ := henv _ hfrMem
+    obtain ⟨hp', hi1⟩ := henv _ hi1Mem
+    have hi1' : (dt[iv slot]'hp).lawfulRule = i1Send := by
+      simpa using hi1
+    exact i1Send_freshUse hp hi1' hfr
+  · obtain ⟨hp, hfr⟩ := henv _ hfrMem
+    obtain ⟨hp', hregister⟩ := henv _ hregisterMem
+    have hregister' : (dt[iv slot]'hp).lawfulRule = registerPsk := by
+      simpa using hregister
+    exact registerPsk_freshUse hp hregister' hfr
+
+private theorem realizeSingleton
+    {dt : GDetailedTrace protocolSig} {ctx : Ctx protocolSig}
+    (tv : protocolSig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (F : GFactPattern protocolSig)
+    (hreach : ReachableFact registry dt (F.eval tv)) :
+    CtxRealized registry dt ((SourceCase.mk [F]).materialize ctx) := by
+  apply SourceCase.realized_of_reachable_sameValuation _ tv iv henv
+  intro G hG
+  change G ∈ [F] at hG
+  simp only [List.mem_singleton] at hG
+  subst G
+  exact hreach
+
+/-! ## Structured first-ciphertext sources -/
+
+def firstCipherKUAlternatives (s k : protocolSig.GTermPattern)
+    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+  if hasFactInState (.KU s) ctx then
+    let cipher := firstCipherP s k
+    some [{ obligations := [.KD cipher] }, { obligations := [.KU k] }]
+  else none
+
+def firstCipherKURefined (s k : protocolSig.GTermPattern) :
+    RefinedSources registry (.KU (firstCipherP s k)) where
+  alternatives := firstCipherKUAlternatives s k
+  sound := by
+    intro dt htr _hfu ctx cases hcases hfact hreal
+    simp only [firstCipherKUAlternatives] at hcases
+    by_cases hknown : hasFactInState (.KU s) ctx = true
+    · rw [if_pos hknown] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+      obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+      rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
+      · refine ⟨{ obligations := [.KD (firstCipherP s k)] }, by simp, ?_⟩
+        apply realizeSingleton tv iv henv
+        simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
+          sencP, pairP, constP] using hKD
+      · refine ⟨{ obligations := [.KU k] }, by simp,
+          realizeSingleton tv iv henv _ ?_⟩
+        simpa [GFactPattern.eval] using hkey
+    · rw [if_neg hknown] at hcases
+      simp at hcases
+
+def firstCipherKUSources : SourceRefinement registry where
+  pattern := .KU (firstCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let query := GFactPattern.KU (firstCipherP s k)
+    let raw := registry.rawSources query
+    { raw with refined := some (firstCipherKURefined s k) }
+
+def firstCipherKDAlternatives (s k : protocolSig.GTermPattern)
+    (_ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+  some [{ obligations := [.Out (firstCipherP s k)] }]
+
+def firstCipherKDRefined (s k : protocolSig.GTermPattern) :
+    RefinedSources registry (.KD (firstCipherP s k)) where
+  alternatives := firstCipherKDAlternatives s k
+  sound := by
+    intro dt htr _hfu ctx cases hcases hfact hreal
+    simp only [firstCipherKDAlternatives, Option.some.injEq] at hcases
+    subst cases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+    obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+    have hout := firstCiphertext_KD_source_Out htr hpre hKD
+    refine ⟨{ obligations := [.Out (firstCipherP s k)] }, by simp, ?_⟩
+    apply realizeSingleton tv iv henv
+    simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
+      sencP, pairP, constP] using hout
+
+def firstCipherKDSources : SourceRefinement registry where
+  pattern := .KD (firstCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let query := GFactPattern.KD (firstCipherP s k)
+    let raw := registry.rawSources query
+    { raw with refined := some (firstCipherKDRefined s k) }
+
+/-! ## Honestly consumed fresh atoms -/
+
+def honestFreshKUAlternatives (t : protocolSig.GTermPattern)
+    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+  match honestFreshSlot? t ctx with
+  | none => none
+  | some _ => some [{ obligations := [.KD t] }]
+
+def honestFreshKURefined (t : protocolSig.GTermPattern) :
+    RefinedSources registry (.KU t) where
+  alternatives := honestFreshKUAlternatives t
+  sound := by
+    intro dt htr hfu ctx cases hcases hfact hreal
+    simp only [honestFreshKUAlternatives] at hcases
+    cases hslot : honestFreshSlot? t ctx with
+    | none => rw [hslot] at hcases; simp at hcases
+    | some freshSlot =>
+        rw [hslot] at hcases
+        simp only [Option.some.injEq] at hcases
+        subst cases
+        obtain ⟨tv, iv, henv⟩ := hreal
+        obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+        obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+        have huse := honestFreshUse_of_realized henv hslot
+        have hKD := honestFreshUse_KU_source_KD htr hfu hpre huse hKU
+        refine ⟨{ obligations := [.KD t] }, by simp, ?_⟩
+        apply realizeSingleton tv iv henv
+        simpa [GFactPattern.eval] using hKD
+
+def honestFreshKUSources : SourceRefinement registry where
+  pattern := .KU (mv 0)
+  sourcesFor := fun σ =>
+    let t := (mv 0).subst σ.toSubst
+    let raw := registry.rawSources (.KU t)
+    { raw with refined := some (honestFreshKURefined t) }
+
+def honestFreshKDAlternatives (t : protocolSig.GTermPattern)
+    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+  match honestFreshSlot? t ctx with
+  | none => none
+  | some _ =>
+      let key : protocolSig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
+      some [{ obligations := [.Out t] },
+        { obligations := [.Out (firstCipherP t key), .KU key] }]
+
+def honestFreshKDRefined (t : protocolSig.GTermPattern) :
+    RefinedSources registry (.KD t) where
+  alternatives := honestFreshKDAlternatives t
+  sound := by
+    intro dt htr _hfu ctx cases hcases hfact hreal
+    simp only [honestFreshKDAlternatives] at hcases
+    cases hslot : honestFreshSlot? t ctx with
+    | none => rw [hslot] at hcases; simp at hcases
+    | some freshSlot =>
+        rw [hslot] at hcases
+        simp only [Option.some.injEq] at hcases
+        subst cases
+        obtain ⟨tv, iv, henv⟩ := hreal
+        obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+        obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+        have huse := honestFreshUse_of_realized henv hslot
+        rcases fresh_KD_sources_firstCipher htr hpre
+            (HonestFreshUse.isFresh htr huse) hKD with hout | ⟨key, hout, hkey⟩
+        · refine ⟨{ obligations := [.Out t] }, by simp, ?_⟩
+          apply realizeSingleton tv iv henv
+          simpa [GFactPattern.eval] using hout
+        · let keyId : TermMetaId := ⟨ctxTermCeil ctx⟩
+          let keyPat : protocolSig.GTermPattern := .metaVar keyId
+          let outPat : GFactPattern protocolSig := .Out (firstCipherP t keyPat)
+          let kuPat : GFactPattern protocolSig := .KU keyPat
+          let tv' : protocolSig.TermValuation := tv.set keyId key
+          have hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas,
+              tv' id = tv id := by
+            intro c hc id hid
+            simp only [tv', TermValuation.set]
+            rw [if_neg]
+            intro heq
+            have hlt := le_ctxTermCeil_of_mem hc hid
+            have hidEq : id.val = ctxTermCeil ctx :=
+              congrArg TermMetaId.val heq
+            omega
+          have htEval : t.eval tv' = t.eval tv := by
+            apply GTermPattern.eval_congr
+            intro id hid
+            exact hagree _ hknowledge id (by
+              simpa [Constraint.termMetas, GFactPattern.metas] using hid)
+          have hout' : ReachableFact registry dt (outPat.eval tv') := by
+            simpa [outPat, firstCipherP, keyPat, keyId, tv',
+              GFactPattern.eval, GTermPattern.eval, TermValuation.set,
+              sencP, pairP, constP, htEval] using hout
+          have hkey' : ReachableFact registry dt (kuPat.eval tv') := by
+            simpa [kuPat, keyPat, keyId, tv', GFactPattern.eval,
+              GTermPattern.eval, TermValuation.set] using hkey
+          refine ⟨{ obligations := [outPat, kuPat] },
+            by simp [outPat, kuPat, keyPat, keyId], ?_⟩
+          apply SourceCase.realized_of_reachable _ tv iv henv tv' hagree
+          intro F hF
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
+          rcases hF with rfl | rfl
+          · exact hout'
+          · exact hkey'
+
+def honestFreshKDSources : SourceRefinement registry where
+  pattern := .KD (mv 0)
+  sourcesFor := fun σ =>
+    let t := (mv 0).subst σ.toSubst
+    let raw := registry.rawSources (.KD t)
+    { raw with refined := some (honestFreshKDRefined t) }
+
+/-- Structured schemas precede their broad honest-fresh fallbacks. -/
+def nonceSources : List (SourceRefinement registry) :=
+  [firstCipherKUSources, firstCipherKDSources,
+    honestFreshKUSources, honestFreshKDSources]
+
+end TamaleanMinimalExample.NonceSources

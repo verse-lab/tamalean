@@ -11,7 +11,7 @@ dual: *"`F` is producible **only** these ways"* — we must **cover every** prod
 of `F` (each branch then leads to some action on the property side, or is
 impossible).
 
-A `Sources registry F` is the one-step semantic covering set: a list of rules, proven to be a
+A `Sources registry F` *is* that covering set: a list of rules, proven to be a
 **subset of the registry** and **complete** (every producer of an `F`-match fired
 one of them).  `rawSources F` is the auto-computed over-approximation — every rule
 whose conclusion does not `clash` `F` (the registry already contains the
@@ -19,12 +19,15 @@ materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers th
 
 A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
 *smaller* `Sources` schema, carrying its own completeness proof for every
-instantiation. It may also attach a proof-carrying, context-aware normalizer that
-collapses a transitive/cyclic source chase into finite constraint branches.
+instantiation.  It may also attach a proof-carrying AND-OR refinement.  The outer
+list is a disjunction of source cases; the facts within one case are conjunctive
+obligations.  The checker, rather than the refinement, turns those facts into
+constraints.  Consequently a refinement can expose only source facts -- it
+cannot inject an arbitrary property-specific consequence into a plan context.
+
 `resolveSources` matches schemas against the requested pattern and falls back to
-this immediate cover. `RawSources` and `RefutationChecker` build and check the
-recursive protocol-derived case database above it; the distinction prevents a
-user source lemma from being mistaken for the automatic raw phase.
+`rawSources` when none applies; a refinement that declines a context with `none`
+falls back to the selected immediate rules.
 -/
 
 namespace TamaleanCore
@@ -32,6 +35,15 @@ namespace TamaleanCore
 variable {Sig : GProtocolSignature}
 
 open Refutation.Checker
+
+/-- A ground fact is available in some reachable prefix of `dt`.
+
+This is the semantic witness expected by one fact obligation in a refined
+source case; the checker chooses the fresh symbolic time slot used to name that
+prefix. -/
+def ReachableFact (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (fact : GFact Sig) : Prop :=
+  ∃ i state, GSteps registry initialState (dt.take i) state ∧ fact ∈ state
 
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
@@ -43,25 +55,146 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
     ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
       F.eval qv ∈ (dt[k]'hk).conclusion → (dt[k]'hk).lawfulRule ∈ rules
 
-/-- A proof-carrying, context-aware normalization of a source query.  Its
-computable reducer may replace an unbounded immediate producer chase by finitely
-many constraint branches.  Soundness is semantic: whenever the input context is
-realised in a valid fresh-unique trace, at least one returned branch is realised.
+/-- One conjunctive source case.  A list of `SourceCase`s is interpreted as an
+OR, while `obligations` is interpreted as an AND.  Facts in the same case may
+share term metavariables (for example `Out (senc ⟨1,s⟩ k)` and `KU k`). -/
+structure SourceCase (Sig : GProtocolSignature) where
+  obligations : List (GFactPattern Sig)
+  deriving DecidableEq
 
-The result contexts use the same `Constraint` representation as the checker, so
-a normalization may surface arbitrary reusable consequences (actions, facts,
-equalities, rule identities, or side conditions). -/
-structure SourceNormalizer (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
-  reduce : Ctx Sig → Option (List (Ctx Sig))
+namespace SourceCase
+
+/-- Turn conjunctive fact obligations into checker constraints.  Each obligation
+gets its own fresh time slot because the facts need not coexist in one state.
+The old context is retained unchanged, so shared term metavariables also remain
+shared with the query and with other facts in the case. -/
+def materializeFrom (nextSlot : Nat) : List (GFactPattern Sig) → Ctx Sig
+  | [] => []
+  | F :: rest =>
+      Constraint.factInState F ⟨nextSlot⟩ :: materializeFrom (nextSlot + 1) rest
+
+def materialize (sourceCase : SourceCase Sig) (ctx : Ctx Sig) : Ctx Sig :=
+  materializeFrom (ctxSlotCeil ctx) sourceCase.obligations ++ ctx
+
+private theorem slot_ge_of_mem_materializeFrom
+    {nextSlot : Nat} {obligations : List (GFactPattern Sig)}
+    {c : Constraint Sig} (hc : c ∈ materializeFrom nextSlot obligations)
+    {slot : TimeMetaId} (hslot : slot ∈ c.timeMetas) :
+    nextSlot ≤ slot.val := by
+  induction obligations generalizing nextSlot with
+  | nil => simp [materializeFrom] at hc
+  | cons F rest ih =>
+      simp only [materializeFrom, List.mem_cons] at hc
+      rcases hc with rfl | hc
+      · simp [Constraint.timeMetas] at hslot
+        subst slot
+        exact Nat.le_refl _
+      · exact Nat.le_trans (Nat.le_succ nextSlot)
+          (ih (nextSlot := nextSlot + 1) hc)
+
+private theorem materializeFrom_realized_of_reachable
+    {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {nextSlot : Nat} (hnext : ctxSlotCeil ctx ≤ nextSlot)
+    (obligations : List (GFactPattern Sig))
+    (hreachable : ∀ F ∈ obligations,
+      ReachableFact registry dt (F.eval tv)) :
+    ∃ iv', ∀ c ∈ materializeFrom nextSlot obligations ++ ctx,
+      c.holds registry dt tv iv' := by
+  induction obligations generalizing nextSlot iv with
+  | nil =>
+      refine ⟨iv, ?_⟩
+      simpa [materializeFrom] using hctx
+  | cons F rest ih =>
+      obtain ⟨atIdx, state, hpre, hfact⟩ :=
+        hreachable F (by simp)
+      obtain ⟨ivTail, htail⟩ := ih iv hctx
+        (Nat.le_trans hnext (Nat.le_succ nextSlot))
+        (fun G hG => hreachable G (by simp [hG]))
+      let slot : TimeMetaId := ⟨nextSlot⟩
+      let iv' : TimeValuation := ivTail.set slot atIdx
+      refine ⟨iv', ?_⟩
+      intro c hc
+      simp only [materializeFrom, List.cons_append, List.mem_cons] at hc
+      rcases hc with rfl | hc
+      · refine ⟨state, ?_, hfact⟩
+        simpa [iv', slot, TimeValuation.set] using hpre
+      · rw [Constraint.holds_congr_iv registry dt tv c
+            (fun old hold => by
+              simp only [iv', TimeValuation.set]
+              rw [if_neg]
+              intro heq
+              have holdNe : old.val ≠ nextSlot := by
+                rcases List.mem_append.mp hc with hmaterialized | hctxMem
+                · have hge := slot_ge_of_mem_materializeFrom hmaterialized hold
+                  omega
+                · have hlt := slot_lt_ctxSlotCeil hctxMem hold
+                  omega
+              exact holdNe (congrArg TimeMetaId.val heq))]
+        exact htail c hc
+
+/-- Realize an AND source case from one reachable-fact witness per obligation.
+
+`tv'` may assign case-local existential term metavariables.  `hagree` ensures
+that this extension does not change the old context.  The theorem allocates and
+assigns every fresh time slot introduced by `materialize`, so protocol source
+proofs only have to provide the semantic reachable facts. -/
+theorem realized_of_reachable (sourceCase : SourceCase Sig)
+    {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (tv' : Sig.TermValuation)
+    (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
+    (hreachable : ∀ F ∈ sourceCase.obligations,
+      ReachableFact registry dt (F.eval tv')) :
+    CtxRealized registry dt (sourceCase.materialize ctx) := by
+  have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv := by
+    intro c hc
+    rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
+    exact hctx c hc
+  obtain ⟨iv', hreal⟩ := materializeFrom_realized_of_reachable
+    tv' iv hctx' (Nat.le_refl _) sourceCase.obligations hreachable
+  exact ⟨tv', iv', hreal⟩
+
+/-- Specialization of `realized_of_reachable` when a source case introduces no
+new term valuation. -/
+theorem realized_of_reachable_sameValuation (sourceCase : SourceCase Sig)
+    {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hreachable : ∀ F ∈ sourceCase.obligations,
+      ReachableFact registry dt (F.eval tv)) :
+    CtxRealized registry dt (sourceCase.materialize ctx) :=
+  sourceCase.realized_of_reachable tv iv hctx tv
+    (by simp) hreachable
+
+end SourceCase
+
+/-- A checked AND-OR refinement of one source query.
+
+`alternatives` is allowed to inspect the current context, so a protocol lemma
+may apply only when its provenance hypotheses are present.  Its output is
+nevertheless restricted to `SourceCase`: the checker itself materializes only
+reachable-fact obligations at independent fresh slots.  Case-local existential
+term metavariables are conventionally allocated from `ctxTermCeil ctx` onward.
+
+The semantic proof is also the integration point for cyclic source reasoning:
+one normally discharges it with `CyclicFactCover.sound`, whose strong induction
+collapses recursive KD producer edges to the finite alternatives returned here. -/
+structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
+  alternatives : Ctx Sig → Option (List (SourceCase Sig))
   sound : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {ctxs : List (Ctx Sig)}, reduce ctx = some ctxs →
+    ∀ {ctx : Ctx Sig} {cases : List (SourceCase Sig)},
+      alternatives ctx = some cases →
       (∃ slot, Constraint.factInState F slot ∈ ctx) →
       CtxRealized registry dt ctx →
-      ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx'
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize ctx)
 
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules that is a
 subset of the registry and `SourcesCovered`, bundled with its own proof.  A user
-refinement may additionally attach a verified transitive normalization; raw
+refinement may additionally attach a verified transitive AND-OR refinement; raw
 sources leave that field empty and retain the immediate producer behaviour. -/
 structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   /-- The covering rules. -/
@@ -70,8 +203,8 @@ structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   subset : rules ⊆ registry.rules
   /-- They cover every producer of an `F`-match in a valid trace. -/
   complete : registry.SourcesCovered F rules
-  /-- Optional proof-carrying transitive/cyclic source normalization. -/
-  normalizer : Option (SourceNormalizer registry F) := none
+  /-- Optional proof-carrying transitive/cyclic AND-OR source refinement. -/
+  refined : Option (RefinedSources registry F) := none
 
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
 conclusion that does not `clash` `F`.  A step concluding an `F`-match has a
@@ -90,6 +223,99 @@ def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Si
       | true => exact absurd hfpev (GFactPattern.clash_sound hc (dt[k]'hk).valuation qv)
     exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
       List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
+
+/-! ## Conditional producer equations
+
+Directional projection matching cannot instantiate an open query such as
+`Out ?m` from a structured producer conclusion such as `Out (senc psk body)`.
+The source is still possible.  In that case the checker freshens the producer
+parameters and retains the equality between the source and query arguments.
+-/
+
+/-- The argument equalities imposed when two fact patterns denote the same
+ground fact.  Callers keep source and query metavariables in disjoint namespaces
+before invoking this function. -/
+def sourceFactEquations : GFactPattern Sig → GFactPattern Sig →
+    Option (List (Sig.GTermPattern × Sig.GTermPattern))
+  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
+  | .KD a, .KD b | .KU a, .KU b => some [(a, b)]
+  | .ProtoFact s as, .ProtoFact t bs =>
+      if s = t && as.length = bs.length then some (as.zip bs) else none
+  | _, _ => none
+
+private theorem zip_eval_eq_of_map_eval_eq
+    {as bs : List Sig.GTermPattern} {sourceVal queryVal : Sig.TermValuation}
+    (heq : as.map (GTermPattern.eval · sourceVal) =
+      bs.map (GTermPattern.eval · queryVal)) :
+    ∀ {a b}, (a, b) ∈ as.zip bs → a.eval sourceVal = b.eval queryVal := by
+  induction as generalizing bs with
+  | nil => simp
+  | cons a as ih =>
+      cases bs with
+      | nil => simp at heq
+      | cons b bs =>
+          simp only [List.map_cons] at heq
+          injection heq with hab htail
+          intro x y hmem
+          simp only [List.zip_cons_cons, List.mem_cons] at hmem
+          rcases hmem with hhead | htailMem
+          · injection hhead with hxa hyb
+            subst x; subst y
+            exact hab
+          · exact ih htail htailMem
+
+/-- Argument equations are a sound decomposition of equality between two
+ground fact instances. -/
+theorem sourceFactEquations_sound
+    {source query : GFactPattern Sig}
+    {equations : List (Sig.GTermPattern × Sig.GTermPattern)}
+    {sourceVal queryVal : Sig.TermValuation}
+    (hequations : sourceFactEquations source query = some equations)
+    (heval : source.eval sourceVal = query.eval queryVal) :
+    ∀ equation ∈ equations,
+      equation.1.eval sourceVal = equation.2.eval queryVal := by
+  cases source <;> cases query <;>
+    simp only [sourceFactEquations] at hequations
+  all_goals try { contradiction }
+  all_goals try {
+    simp only [Option.some.injEq] at hequations
+    subst equations
+    intro equation hmem
+    simp only [List.mem_singleton] at hmem
+    subst equation
+    simp only [GFactPattern.eval] at heval
+    injection heval
+  }
+  case ProtoFact.ProtoFact s as t bs =>
+    by_cases hst : s = t
+    · subst t
+      by_cases hlen : as.length = bs.length
+      · simp [hlen] at hequations
+        cases hequations
+        simp only [GFactPattern.eval] at heval
+        injection heval with _ hargs
+        intro equation hmem
+        exact zip_eval_eq_of_map_eval_eq hargs hmem
+      · simp [hlen] at hequations
+    · simp [hst] at hequations
+
+/-- Equal ground fact instances always admit an argument-equation decomposition.
+This is the completeness fact used by conditional producer branches. -/
+theorem sourceFactEquations_complete_of_eval_eq
+    {source query : GFactPattern Sig}
+    {sourceVal queryVal : Sig.TermValuation}
+    (heval : source.eval sourceVal = query.eval queryVal) :
+    ∃ equations, sourceFactEquations source query = some equations := by
+  cases source <;> cases query <;>
+    simp only [GFactPattern.eval] at heval
+  all_goals try { exact False.elim (GFact.noConfusion heval) }
+  all_goals try { exact ⟨_, rfl⟩ }
+  case ProtoFact.ProtoFact s as t bs =>
+    injection heval with hst hargs
+    subst t
+    have hlen : as.length = bs.length := by
+      simpa using congrArg List.length hargs
+    exact ⟨as.zip bs, by simp [sourceFactEquations, hlen]⟩
 
 /-- **One covering step** (the atom of the covering induction).  A fact `F` present
 in a reachable state was produced by an *earlier* step `p` that fired one of the
@@ -142,27 +368,16 @@ def SourceRefinement.resolve? {registry : GRuleRegistry Sig}
       have heq : r.pattern.subst σ.toSubst = F := GFactPattern.matchFactPat_sound h
       some (heq ▸ r.sourcesFor σ)
 
-/-- Resolve only the user-proved layer.  Keeping this separate from
-`rawSources` lets the raw preprocessor run first and makes an empty refinement
-list unambiguously mean "use the protocol-derived analysis". -/
-def GRuleRegistry.resolveRefinement? (registry : GRuleRegistry Sig) :
-    List (SourceRefinement registry) → (F : GFactPattern Sig) →
-      Option (Sources registry F)
-  | [], _ => none
+/-- The covering sources for `F`: the first schema that matches `F`, otherwise the
+auto-computed raw sources. The returned completeness proof always concerns the
+exact query `F`; with no refinements this reduces to `rawSources`. -/
+def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
+    List (SourceRefinement registry) → (F : GFactPattern Sig) → Sources registry F
+  | [], F => registry.rawSources F
   | r :: rest, F =>
       match r.resolve? F with
-      | some sources => some sources
-      | none => registry.resolveRefinement? rest F
-
-/-- The covering sources for `F`: the first user schema that matches `F`, or
-the conservative immediate raw cover if no schema applies.  Recursive raw
-preprocessing is intentionally dispatched by `RefutationChecker`; this
-function remains the one-step semantic coverage primitive shared by both
-layers. -/
-def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) :
-    Sources registry F :=
-  (registry.resolveRefinement? refs F).getD (registry.rawSources F)
+      | some sources => sources
+      | none => registry.resolveSources rest F
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)
@@ -244,9 +459,9 @@ class TermSourceRefinement (registry : GRuleRegistry Sig) (t : Sig.GTermPattern)
   subset : ∀ σ, ingredients σ ⊆ registry.rules
   /-- They cover every producer of every matcher-instantiated `KU t`. -/
   sound : ∀ σ, registry.SourcesCovered (.KU (t.subst σ.toSubst)) (ingredients σ)
-  /-- Optional verified transitive normalization for each matcher instance. -/
-  normalizer : ∀ (σ : Bindings Sig), Option
-    (SourceNormalizer registry (.KU (t.subst σ.toSubst))) := fun _ => none
+  /-- Optional verified transitive AND-OR refinement for each matcher instance. -/
+  refined : ∀ (σ : Bindings Sig), Option
+    (RefinedSources registry (.KU (t.subst σ.toSubst))) := fun _ => none
 
 /-- Expand a term refinement into the fact-level `SourceRefinement` for `KU t`. -/
 def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GTermPattern)
@@ -256,6 +471,6 @@ def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GT
       { rules := inst.ingredients σ
         subset := inst.subset σ
         complete := inst.sound σ
-        normalizer := inst.normalizer σ } }
+        refined := inst.refined σ } }
 
 end TamaleanCore

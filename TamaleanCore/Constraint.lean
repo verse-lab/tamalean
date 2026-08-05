@@ -67,13 +67,8 @@ def neIdx (s t : TimeMetaId) : Constraint Sig :=
   if s.val ≤ t.val then .formula (.atom false (.tEq s t))
   else .formula (.atom false (.tEq t s))
 
-/-- Strict trace ordering, used by raw-source cases to record that a producer
-lies before the state in which its conclusion was available. -/
-def ltIdx (s t : TimeMetaId) : Constraint Sig :=
-  .formula (.atom true (.tLt s t))
-
-/-- A conditional free-term equation.  Raw-source preprocessing uses these
-when a producer conclusion can equal an open query but directional projection
+/-- A conditional free-term equation.  Producer splitting uses this when a
+structured conclusion can equal an open query but directional projection
 matching cannot instantiate the query metavariables. -/
 def eqTerm (a b : Sig.GTermPattern) : Constraint Sig :=
   .formula (.atom true (.mEq a b))

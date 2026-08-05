@@ -8,7 +8,7 @@ import TamaleanCore.Sources
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Properties
-import TamaleanMinimalExample.AutoNonceSources
+import TamaleanMinimalExample.NonceSources
 
 /-!
 # Hand-written refutation plans, replayed against the existing Tamarin lemmas
@@ -31,7 +31,7 @@ namespace TamaleanMinimalExample.RefutationPlans
 
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signature
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
-  TamaleanMinimalExample.AutoNonceSources
+  TamaleanMinimalExample.NonceSources
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
 def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
@@ -351,15 +351,14 @@ example : nonceSecrecyConsequent.toNNF false =
   rfl
 
 /-!
-## Checked nonce secrecy via an automatically synthesized certificate
+## Checked nonce secrecy via AND--OR sources
 
-The raw-source database is property-independent and may retain partial cyclic
-`KD` leaves.  This supplied plan does not need to unfold them: its generic
-`triggerSecrecy` step checks the automatically synthesized trigger, provenance,
-extraction, and output certificates, turns the matching `Secret` plus reachable
-`KU(s)` context into an observed `Reveal(X)`, and lets the ordinary
-universal-negative-action closer finish the branch.  No `SourceRefinement` is
-supplied.
+The supplied plan follows protocol provenance explicitly.  The only transitive
+attacker step hidden behind a source lemma is the cyclic KD chase.  For an
+honestly fresh value `t`, construction knowledge first reduces to `KD(t)`.  Its
+two sources are the explicit input case `Out(t)` and the conjunctive destruction
+case `Out(senc(<1,t>,k))` plus `KU(k)`.  The responder's accepted first
+ciphertext similarly splits into `KD(cipher)` versus attacker construction.
 -/
 
 /-- The antecedent action, sharing the secret nonce `?2` with the knowledge query. -/
@@ -369,37 +368,110 @@ def secretQ : GActionPattern protocolSig :=
 private def nonceKQ : GActionPattern protocolSig := .K (mv 2)
 private def nonceKUQ : GFactPattern protocolSig := .KU (mv 2)
 
-private def nonceSecrecyCertificateReduction : Refutation.Reduction protocolSig :=
-  .triggerSecrecy axioms
-    AutoNonceAnalysis.nonceProblem.trigger
-    AutoNonceAnalysis.nonceProblem.secretTerm
-    revealPattern AutoNonceCertificates.outputGuardCert triggerCert
+/-- An `Out(t)` source for an honestly fresh atom has three raw protocol
+producers.  Compromise contradicts the no-reveal formula; both honest outputs
+are constructor-shaped and contradict freshness. -/
+private def closeFreshInputPlan (t : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out t))
+    [.close .contra, .close .contra, .close .contra]
+
+/-- Close knowledge of a value whose honest freshness consumption is already
+present.  `KU(t)` first reduces to `KD(t)`.  The direct `Out(t)` input case is
+handled explicitly; the only destructor case carries `t` in a first ciphertext
+and also requires `KU(key)`.  Chasing that registered key once more reaches an
+`i1Send` freshness consumption of the same value, so `freshUnique` equates it
+with the registration step and the distinct rule identities contradict. -/
+private def closeFreshKnowledgePlan
+    (t key I sid R nextKey : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU t))
+    [.reduce (.producer (.KD t))
+      [closeFreshInputPlan t,
+       .reduce (.producer (.Out (firstCipherP t key)))
+        [.close .contra,
+         .reduce (.producer (.ProtoFact .setupI [I, sid, R, key]))
+          [.reduce (.producer (.ProtoFact .psk [I, R, key]))
+            [.reduce (.producer (.KU key))
+              [.reduce (.producer (.KD key))
+                [closeFreshInputPlan key,
+                 .reduce (.producer (.Out (firstCipherP key nextKey)))
+                  [.close .contra,
+                   .reduce (.freshUnique key) [.close .contra]]]]]]]]]
+
+/-! `actionOrigin secretQ` freshens the hidden session identifier and PSK to
+`?5` and `?7`: `?3` belongs to the quantified no-reveal formula, so the current
+context ceiling is four and rule parameters are shifted by that offset. -/
+
+private def responderStateQ : GFactPattern protocolSig :=
+  .ProtoFact .stR1 [mv 0, mv 5, mv 1, mv 7, mv 2]
+
+private def responderSetupQ : GFactPattern protocolSig :=
+  .ProtoFact .setupR [mv 0, mv 5, mv 1, mv 7]
+
+private def responderPskQ : GFactPattern protocolSig :=
+  .ProtoFact .psk [mv 1, mv 0, mv 7]
+
+private def acceptedFirstCipher : protocolSig.GTermPattern :=
+  firstCipherP (mv 2) (mv 7)
+
+private def initiatorStateQ : GFactPattern protocolSig :=
+  .ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]
+
+/-- Responder `Secret`: recover the accepted input and registered PSK, then
+split construction of the accepted ciphertext into honest replay versus
+attacker construction. -/
+private def responderNonceSecrecyPlan : Refutation.Plan protocolSig :=
+  .reduce (.producer responderStateQ)
+    [.reduce (.producer responderSetupQ)
+      [.reduce (.producer responderPskQ)
+        [.reduce (.producer (.In acceptedFirstCipher))
+          [.reduce (.producer (.KU acceptedFirstCipher))
+            [-- Coercion: `KD(cipher)` reduces to its exact network output;
+             -- the honest replay branch exposes `Fr(s)`.
+             .reduce (.producer (.KD acceptedFirstCipher))
+              [.reduce (.producer (.Out acceptedFirstCipher))
+                [.close .contra,
+                 closeFreshKnowledgePlan
+                  (mv 2) (mv 11) (mv 12) (mv 13) (mv 14) (mv 15)]],
+             -- Attacker construction: `KU(s)` is already present; the new
+             -- obligation is the registered session key `KU(?7)`.
+             closeFreshKnowledgePlan
+               (mv 7) (mv 8) (mv 9) (mv 10) (mv 11) (mv 12)]]]]]
+
+/-- Initiator `Secret`: producing `StI1` directly exposes the nonce's honest
+freshness consumption, after which the common fresh-knowledge fragment applies. -/
+private def initiatorNonceSecrecyPlan : Refutation.Plan protocolSig :=
+  .reduce (.producer initiatorStateQ)
+    [closeFreshKnowledgePlan
+      (mv 2) (mv 8) (mv 9) (mv 10) (mv 11) (mv 12)]
 
 /-- Refutation of the negated exact property:
 decompose `K(s) ∧ no-Reveal`, open the knowledge witness, convert its `K`
-observation to reachable `KU`, then invoke the normalized KU source certificate. -/
+observation to reachable `KU`, then follow the supplied AND--OR source cases. -/
 def nonceSecrecyWoHonestyPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and nonceKnowledge noRevealEscape))
     [.reduce (.openExistsAction nonceKnowledge)
       [.reduce (.consumes nonceKQ nonceKUQ 4)
-        [.reduce nonceSecrecyCertificateReduction
-          [.close .contra]]]]
+        [.reduce (.actionOrigin secretQ)
+          [responderNonceSecrecyPlan, initiatorNonceSecrecyPlan]]]]
 
 private def nonceSecrecySeed : Ctx protocolSig :=
   [.observed secretQ ⟨0⟩,
    .formula (.and nonceKnowledge noRevealEscape)]
 
-/-- Kernel computation checks the zero-refinement acceptance path. -/
+/-- Kernel computation checks both AND--OR refinements and the explicit plan
+which consumes their fact-only cases. -/
 example :
-    checkPlan registry [] nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
-  decide
+    checkPlan registry nonceSources nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
+  native_decide
 
 set_option maxRecDepth 8000 in
 /-- The requested first secrecy theorem, proved by the supplied finite plan and
-automatically synthesized checked certificates, with no source refinements. -/
+the proof-carrying AND--OR sources. -/
 theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
-  check nonceSecrecyWoHonestyPlan
+  check nonceSecrecyWoHonestyPlan using nonceSources
 
 /-!
 ## Formula constraints and checked propositional reductions

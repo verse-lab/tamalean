@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active `TamaleanCore` and
-`TamaleanMinimalExample` stack as of 2026-07-16. It does not describe the legacy
+`TamaleanMinimalExample` stack as of 2026-07-15. It does not describe the legacy
 `TamaleanMinimal` implementation.
 
 The distinction between the following statuses matters:
@@ -106,32 +106,32 @@ interface simple but can make user proofs stronger and less ergonomic than
 necessary.
 
 The immediate rule-list contract `SourcesCovered` remains unconditional. A
-`Sources` value may now additionally carry a `SourceNormalizer`: a computable,
-context-aware reduction with a semantic proof that at least one returned branch
-is realised. This is how the MinimalPSK nonce analysis uses `Secret(A,B,s)` and
-reachable `KU(s)` to surface `Reveal(X)` without introducing a separate
-`SourceAnalysis` wrapper. If the normalizer declines a context with `none`, the
-checker conservatively falls back to the immediate covering rules.
+`Sources` value may additionally carry checked AND--OR source cases. The outer
+list is a disjunction; every fact within one case is a conjunctive obligation.
+The high-level intuition is that a term might have been constructed by either
+case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
+the case's ingredients. The checker materialises those facts itself, so a
+refinement cannot inject property-specific actions, equations, or
+contradictions. If a refinement declines a context with `none`, the checker
+falls back to the immediate covering rules.
 
-Normalizer selection still happens only after the directional schema matcher.
+Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
-is open; the normalizer can then inspect the context. A structured schema such
+is open; the refinement can then inspect the context. A structured schema such
 as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
-normalizer per selected `Sources` value, with no composition/overlap diagnostics.
+selected refinement, with no composition/overlap diagnostics.
 
 The convenience `TermSourceRefinement` wrapper creates refinements only for `KU`
-but can carry an optional normalizer. Fact-level refinements for `KD` or other
+but can carry optional AND--OR cases. Fact-level refinements for `KD` or other
 constructors can be written directly with `SourceRefinement`.
 
 ### 1.4 Refinements are used only by fact-producer reductions
 
 Refinement lists are threaded through `checkReduction`, `checkPlan`, their
 soundness theorems, and the `check plan using refs` tactic syntax. A `producer F`
-reduction first validates the protocol-derived immediate raw certificate. If a
-user refinement matches, its proof-carrying normalizer or sharper one-step cover
-is used. With no matching refinement, the checker performs bounded recursive
-raw-source saturation. Thus, `check plan` with `[]` means automatic protocol-only
-preprocessing, not an empty or theorem-specific source table.
+reduction first tries the selected proof-carrying AND--OR refinement and otherwise
+branches over `(registry.resolveSources refs F).rules`; `check plan` passes `[]`
+and therefore retains conservative raw-source behavior.
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -139,34 +139,20 @@ their conclusions for matching instances.
 
 ## 2. Default source analysis
 
-`rawSources F` remains the proved one-step coverage primitive. Above it,
-`RawSources.Cert` names exact conclusion sites and checks both that every named
-site is possible and that no non-clashing registry conclusion was omitted.
-`rawSourcePreprocess` materializes and recursively composes those cases.
+`rawSources F` is a proved conservative over-approximation: it retains every
+registered rule with a conclusion that does not syntactically clash with `F`.
+It is exhaustive but deliberately imprecise.
 
-The default free-term analysis now provides:
+The default analysis does not currently perform:
 
-- conditional message equations when directional projection matching cannot
-  instantiate an open query;
-- all producer actions, side conditions, premises, and producer-before-consumer
-  ordering constraints;
-- alternatives between producers and conjunction across all premises;
-- dependency-graph loop detection with alpha-insensitive repeated-chain checks;
-- bounded saturation, with explicit `loopBreaker`, `openKnowledge`,
-  `depthBound`, and `unsupported` partial leaves;
-- a proved conservative interpreter: every realized input reaches a realized
-  saturated or partial branch.
+- full syntactic unifiability filtering;
+- recursive KU/KD saturation;
+- source-chain simplification;
+- removal of impossible sources using sorts, freshness, or side conditions;
+- automatic derivation of reusable source lemmas.
 
-The default bound is three processed open obligations per branch. Callers can
-run `rawSourcePreprocess` with another bound; exhaustion never discards the open
-`factInState` constraint. A user may handle such a leaf with a proved
-`SourceRefinement` or explicit plan steps.
-
-Still missing are simplification of impossible cases from accumulated
-freshness/sort/equality constraints, a congruence solver for the emitted message
-equations, a minimal loop-breaker set, and unification modulo equational
-theories. Full finite-variant/equational parity with Tamarin is intentionally
-deferred.
+Those refinements can reduce branching, but any narrower result must carry a
+coverage proof.
 
 ## 3. Attacker deduction
 
@@ -179,7 +165,7 @@ Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
 secret. The recursive `Covered` abstraction exists separately.
 
-The structural checker now exposes the data needed for a conservative
+The structural refutation checker nevertheless cannot yet perform a complete
 attacker-deduction chase:
 
 - `consumes` now supports ordinary persistent facts through `factInState`
@@ -190,23 +176,25 @@ attacker-deduction chase:
   recursion and freshness collisions are expressible;
 - matched producer and action-origin branches expose rule identity and
   substituted side conditions, in addition to actions and premises;
-- non-projectable producer conclusions add conditional message equations;
-- every producer adds its strict producer-before-consumer ordering constraint.
+- a projection-matcher failure now freshens the producer parameters and exposes
+  conditional conclusion equations, but producer-before-consumer ordering is
+  still unavailable from the reified context.
 
 More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
 produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
-No fixed finite plan tree uniformly unfolds all such traces. The raw
-preprocessor now computes cyclic fact classes from the registry dependency graph
-and stops repeated alpha-insensitive shapes as explicit loop-breaker leaves.
-`CyclicCover.lean` separately proves the well-founded semantic kernel for cyclic
-back-edges. The remaining gap is automatic discharge of a partial loop-breaker
-leaf as a checked cyclic cover; currently the user may provide that proof or a
-sharper source refinement.
+No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
+now proves the well-founded kernel for a finite cyclic cover (back-edges are
+sound because every followed premise lies before its producer), and
+`TamaleanMinimalExample/NonceSecrecy.lean` constructs a path-sensitive KD
+extraction boundary with explicit decryption-key obligations. MinimalPSK packages
+that semantic result as four small proof-carrying AND--OR refinements, which are
+sufficient for the first checked secrecy theorem. A protocol-independent
+automatic derivation of those refinements is still missing.
 
-Producer and action-origin reductions still use exact syntactic constraint
-lookup. Producer matching now retains non-projectable cases with equations, but
-the checker does not yet solve or rewrite by those equations. Multiple
-conclusion/action sites may also create duplicate branches.
+Producer and action-origin reductions also use exact syntactic constraint
+lookup. Non-projectable producer conclusions retain argument equalities, while
+action-origin matching remains directional. Multiple matching
+conclusions/actions may also create duplicate branches.
 
 `freshUnique` chooses the first two syntactically matching fresh-premise slots;
 a plan cannot explicitly select a different pair when several are present.
@@ -318,74 +306,6 @@ Limitations:
 These are automation and ergonomics limitations, not soundness gaps: an accepted
 plan is still lifted to a kernel-checked contradiction proof.
 
-### 6.1 Zero-hint nonce-secrecy certificate search
-
-MinimalPSK now synthesizes and checks the certificates needed for the first
-nonce-secrecy theorem without rule-name, registry-site, provenance-path,
-ciphertext-shape, or guard hints. This does not synthesize the surrounding
-refutation plan: `nonceSecrecyWoHonestyPlan` remains supplied proof data, while
-automation constructs the certificate carried by its generic
-`triggerSecrecy` reduction. The plan checks with `checkPlan registry []`; no
-`SourceRefinement` is constructed or supplied.
-
-This search is downstream from the property-independent raw-source database.
-Its `SecrecyProblem` is therefore proof-step input, not input to raw source
-precomputation.
-
-The current boundaries are:
-
-- **Search is specialized and incomplete.** `AutoNonceAnalysis` and the two
-  materializers are untrusted, MinimalPSK-specific search procedures. The
-  property-facing `SecrecyProblem` (trigger pattern, protected term, and escape
-  pattern) is currently written explicitly rather than extracted automatically
-  from an arbitrary reflected formula. Candidate selection is heuristic and
-  has no completeness theorem.
-- **Checking is generic and fail-closed.** The Core checkers independently
-  recheck registry coverage, matching, premise anchors, provenance paths,
-  attacker-source disciplines, constructor guards, extraction protection, and
-  output classifications. Search failure means only that no certificate was
-  found. It is not a counterexample, and it does not weaken the soundness of an
-  accepted certificate.
-- **Provenance paths are deterministic.** Trigger and output tables may cover
-  several registry sites, but every `ProvenanceCert.FactPath` hop must name one
-  producer which alone covers every non-clashing origin of that intermediate
-  fact. Facts with several possible producers need a future branching
-  provenance-tree certificate; enumerating several independent linear paths is
-  not enough for the current singleton-hop checker.
-- **Discovery is fuel-bounded.** Protocol-state ancestry and symbolic
-  extraction search share a finite fuel parameter, defaulting to `8`.
-  Insufficient fuel yields unresolved evidence or synthesis failure. The fuel
-  bounds discovery only: accepted paths are checked independently, and the
-  semantic attacker-deduction theorems are not bounded by trace length.
-- **The supported trigger explanation is narrow.** A trigger origin must show
-  either direct honest `Fr(secret)` provenance or one accepted constructor
-  input with an honestly fresh designated guard key. The accepted-input case
-  can recover secret freshness from an exact honest replay, but does not yet
-  express multi-stage acceptance, several alternative guards, or a branching
-  combination of accepted inputs.
-- **Output classification is conservative.** Every registry `Out` site must be
-  classified as emitting the open escape action in the same rule or as carrying
-  a checked honestly fresh guard. There is no general certificate case for an
-  output which is irrelevant for some other semantic reason, nor for a
-  disclosure established only by an earlier or later protocol step. Extra
-  unclassified outputs therefore make synthesis fail safely.
-- **The registry must satisfy the admitted attacker discipline.** The checks
-  require the expected generated `KU` and `KD` producers, `isend` as the source
-  of reachable `In` facts, freshness side conditions on `Fr` payloads, and the
-  registry's `Fr`-generation uniqueness discipline. A custom attacker or input
-  rule is rejected until the corresponding generic certificate interface is
-  extended.
-- **The checker-facing property shape is still specific.** The Core bridge
-  proves `trigger(v) ∧ reachable KU(secret(v))` implies an existential instance
-  of an open escape action. The checked reduction supports arbitrary trigger and
-  escape schemas, but it does not relate the escape witness or time to the
-  trigger valuation and therefore does not prove the stronger
-  `Reveal(X)@r ∧ Honest(X)@i` branch.
-
-Thus “zero-hint” currently means zero protocol-source hints for this
-certificate-backed MinimalPSK plan step. It does not mean complete generic
-protocol preprocessing or automatic plan construction.
-
 ## 7. Term theory and rewrite semantics
 
 The intended trace term algebra is free and constructor-built. Destructor
@@ -449,8 +369,8 @@ In `TamaleanMinimalExample`:
 - register/fresh collision and several structural formula examples are checked;
 - the first target `Secret(A,B,s) -> not (Ex #j. K(s)@#j) |
   (Ex X #r. Reveal(X)@#r)` is proved by the accepted finite
-  `nonceSecrecyWoHonestyPlan`, using an automatically synthesized and checked
-  `triggerSecrecy` certificate with no source refinements;
+  `nonceSecrecyWoHonestyPlan`, using the fact-only, proof-carrying
+  `nonceSources` AND--OR refinements;
 - the full running/fresh-or-reveal statement is not proved;
 - noninjective agreement is not proved;
 - injective agreement is not proved.
@@ -464,24 +384,33 @@ reductions.
 
 ## 10. Rough difficulty of lifting matcher limitations
 
-There are now three materially different remaining targets:
+There are three materially different targets:
 
-1. **Solving the emitted free-term equations** — moderate. Raw producer cases
-   already freshen both namespaces and emit a complete argument-wise equality
-   decomposition. The checker does not yet orient, substitute, congruence-close,
-   or detect occurs-check contradictions from those equations.
-2. **Applying a structured refinement under accumulated equations** — moderate
-   to high. `SourceRefinement.resolve?` still uses directional schema matching.
-   A partial raw case can be handled manually, but automatic selection of a
-   sharper schema may require solving its query equations first.
+1. **More complete free-term unification as a standalone algorithm** — moderate.
+   Implement two-sided metavariable bindings, namespaces/freshening, occurs
+   checking, substitution composition, and soundness. Existing substitution and
+   valuation lemmas reduce the proof burden.
+2. **Using structured refinements on open checker queries** — moderate to high.
+   In addition to unification, this requires conditional source cases and
+   propagating query equations through contexts, reductions, plan checking, and
+   soundness. This is the correct next design if Tamarin-style preprocessing is
+   the goal.
 3. **Unification modulo rewrite/AC/DH-style theories** — high. This requires
    normalization or finite variants and theory-specific completeness arguments;
-   it is the intentionally deferred full-parity item.
+   the current free-term matcher is not close to providing it accidentally.
 
-Producer premises, alternatives, conjunction, rule identity, side conditions,
-conditional conclusion equalities, and ordering now form the checked free-term
-vertical slice. Equational or finite-variant unification remains a separate,
-substantially larger research stage.
+For the completed first secrecy theorem, the broad `KU(?x)` refinement inspects
+the honest freshness evidence exposed by the plan. The structured first-message
+refinement is selected later, once the plan has exposed that structured query.
+Conditional producer equations preserve non-projectable raw-source branches but
+do not make structured refinements selectable for an open query.
+
+Producer premises, rule identity, and side conditions now form a completed
+vertical slice. Surfacing producer ordering remains a moderate extension;
+first-class conditional refinement selection with query-side substitution is
+larger because the substitution must be threaded through the context and its
+soundness proof. Equational or variant unification is a separate, substantially
+larger research stage.
 
 ## 11. Status of older design documents
 
