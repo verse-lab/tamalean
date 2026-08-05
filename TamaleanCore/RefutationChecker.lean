@@ -259,10 +259,10 @@ example :
         .frPremise t ⟨1⟩, .factInState F ⟨0⟩]] := by
   rfl
 
-/-- Materialize the OR of refined source cases.  `SourceCase.materialize` owns
+/-- Materialize the OR of refined source cases.  `FactSourceCase.materialize` owns
 the constraint construction, so a refinement can contribute only conjunctive
-reachable-fact obligations. -/
-def refinedSourceBranches (ctx : Ctx Sig) (cases : List (SourceCase Sig)) :
+reachable ingredient facts. -/
+def refinedSourceBranches (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)) :
     List (Ctx Sig) :=
   cases.map (fun sourceCase => sourceCase.materialize ctx)
 

@@ -21,7 +21,7 @@ A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
 *smaller* `Sources` schema, carrying its own completeness proof for every
 instantiation.  It may also attach a proof-carrying AND-OR refinement.  The outer
 list is a disjunction of source cases; the facts within one case are conjunctive
-obligations.  The checker, rather than the refinement, turns those facts into
+ingredient facts.  The checker, rather than the refinement, turns those facts into
 constraints.  Consequently a refinement can expose only source facts -- it
 cannot inject an arbitrary property-specific consequence into a plan context.
 
@@ -38,7 +38,7 @@ open Refutation.Checker
 
 /-- A ground fact is available in some reachable prefix of `dt`.
 
-This is the semantic witness expected by one fact obligation in a refined
+This is the semantic witness expected by one ingredient fact in a refined
 source case; the checker chooses the fresh symbolic time slot used to name that
 prefix. -/
 def ReachableFact (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -55,16 +55,26 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
     ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
       F.eval qv ∈ (dt[k]'hk).conclusion → (dt[k]'hk).lawfulRule ∈ rules
 
-/-- One conjunctive source case.  A list of `SourceCase`s is interpreted as an
-OR, while `obligations` is interpreted as an AND.  Facts in the same case may
-share term metavariables (for example `Out (senc ⟨1,s⟩ k)` and `KU k`). -/
-structure SourceCase (Sig : GProtocolSignature) where
-  obligations : List (GFactPattern Sig)
+/-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
+interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
+in the same case may share term metavariables (for example
+`Out (senc ⟨1,s⟩ k)` and `KU k`).  `description` is diagnostic metadata and
+does not affect materialization or soundness. -/
+structure FactSourceCase (Sig : GProtocolSignature) where
+  description : String
+  ingredientFacts : List (GFactPattern Sig)
   deriving DecidableEq
 
-namespace SourceCase
+namespace FactSourceCase
 
-/-- Turn conjunctive fact obligations into checker constraints.  Each obligation
+/-- Human-readable rendering used when inspecting computed source alternatives. -/
+def toString (sourceCase : FactSourceCase Sig) : String :=
+  let facts := String.intercalate " ∧ " (sourceCase.ingredientFacts.map (·.toString))
+  if facts.isEmpty then sourceCase.description else s!"{sourceCase.description}: {facts}"
+
+instance : ToString (FactSourceCase Sig) := ⟨toString⟩
+
+/-- Turn conjunctive ingredient facts into checker constraints.  Each fact
 gets its own fresh time slot because the facts need not coexist in one state.
 The old context is retained unchanged, so shared term metavariables also remain
 shared with the query and with other facts in the case. -/
@@ -73,15 +83,15 @@ def materializeFrom (nextSlot : Nat) : List (GFactPattern Sig) → Ctx Sig
   | F :: rest =>
       Constraint.factInState F ⟨nextSlot⟩ :: materializeFrom (nextSlot + 1) rest
 
-def materialize (sourceCase : SourceCase Sig) (ctx : Ctx Sig) : Ctx Sig :=
-  materializeFrom (ctxSlotCeil ctx) sourceCase.obligations ++ ctx
+def materialize (sourceCase : FactSourceCase Sig) (ctx : Ctx Sig) : Ctx Sig :=
+  materializeFrom (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx
 
 private theorem slot_ge_of_mem_materializeFrom
-    {nextSlot : Nat} {obligations : List (GFactPattern Sig)}
-    {c : Constraint Sig} (hc : c ∈ materializeFrom nextSlot obligations)
+    {nextSlot : Nat} {ingredientFacts : List (GFactPattern Sig)}
+    {c : Constraint Sig} (hc : c ∈ materializeFrom nextSlot ingredientFacts)
     {slot : TimeMetaId} (hslot : slot ∈ c.timeMetas) :
     nextSlot ≤ slot.val := by
-  induction obligations generalizing nextSlot with
+  induction ingredientFacts generalizing nextSlot with
   | nil => simp [materializeFrom] at hc
   | cons F rest ih =>
       simp only [materializeFrom, List.mem_cons] at hc
@@ -97,12 +107,12 @@ private theorem materializeFrom_realized_of_reachable
     {ctx : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
     {nextSlot : Nat} (hnext : ctxSlotCeil ctx ≤ nextSlot)
-    (obligations : List (GFactPattern Sig))
-    (hreachable : ∀ F ∈ obligations,
+    (ingredientFacts : List (GFactPattern Sig))
+    (hreachable : ∀ F ∈ ingredientFacts,
       ReachableFact registry dt (F.eval tv)) :
-    ∃ iv', ∀ c ∈ materializeFrom nextSlot obligations ++ ctx,
+    ∃ iv', ∀ c ∈ materializeFrom nextSlot ingredientFacts ++ ctx,
       c.holds registry dt tv iv' := by
-  induction obligations generalizing nextSlot iv with
+  induction ingredientFacts generalizing nextSlot iv with
   | nil =>
       refine ⟨iv, ?_⟩
       simpa [materializeFrom] using hctx
@@ -134,19 +144,19 @@ private theorem materializeFrom_realized_of_reachable
               exact holdNe (congrArg TimeMetaId.val heq))]
         exact htail c hc
 
-/-- Realize an AND source case from one reachable-fact witness per obligation.
+/-- Realize an AND source case from one reachable-fact witness per ingredient.
 
 `tv'` may assign case-local existential term metavariables.  `hagree` ensures
 that this extension does not change the old context.  The theorem allocates and
 assigns every fresh time slot introduced by `materialize`, so protocol source
 proofs only have to provide the semantic reachable facts. -/
-theorem realized_of_reachable (sourceCase : SourceCase Sig)
+theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
-    (hreachable : ∀ F ∈ sourceCase.obligations,
+    (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFact registry dt (F.eval tv')) :
     CtxRealized registry dt (sourceCase.materialize ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv := by
@@ -154,38 +164,38 @@ theorem realized_of_reachable (sourceCase : SourceCase Sig)
     rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
     exact hctx c hc
   obtain ⟨iv', hreal⟩ := materializeFrom_realized_of_reachable
-    tv' iv hctx' (Nat.le_refl _) sourceCase.obligations hreachable
+    tv' iv hctx' (Nat.le_refl _) sourceCase.ingredientFacts hreachable
   exact ⟨tv', iv', hreal⟩
 
 /-- Specialization of `realized_of_reachable` when a source case introduces no
 new term valuation. -/
-theorem realized_of_reachable_sameValuation (sourceCase : SourceCase Sig)
+theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
-    (hreachable : ∀ F ∈ sourceCase.obligations,
+    (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFact registry dt (F.eval tv)) :
     CtxRealized registry dt (sourceCase.materialize ctx) :=
   sourceCase.realized_of_reachable tv iv hctx tv
     (by simp) hreachable
 
-end SourceCase
+end FactSourceCase
 
 /-- A checked AND-OR refinement of one source query.
 
 `alternatives` is allowed to inspect the current context, so a protocol lemma
 may apply only when its provenance hypotheses are present.  Its output is
-nevertheless restricted to `SourceCase`: the checker itself materializes only
-reachable-fact obligations at independent fresh slots.  Case-local existential
+nevertheless restricted to `FactSourceCase`: the checker itself materializes only
+reachable ingredient facts at independent fresh slots.  Case-local existential
 term metavariables are conventionally allocated from `ctxTermCeil ctx` onward.
 
 The semantic proof is also the integration point for cyclic source reasoning:
 one normally discharges it with `CyclicFactCover.sound`, whose strong induction
 collapses recursive KD producer edges to the finite alternatives returned here. -/
 structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
-  alternatives : Ctx Sig → Option (List (SourceCase Sig))
+  alternatives : Ctx Sig → Option (List (FactSourceCase Sig))
   sound : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {cases : List (SourceCase Sig)},
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       alternatives ctx = some cases →
       (∃ slot, Constraint.factInState F slot ∈ ctx) →
       CtxRealized registry dt ctx →

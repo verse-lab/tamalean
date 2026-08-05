@@ -1,3 +1,4 @@
+import TamaleanCore.Attacker
 import TamaleanCore.Linearity
 import TamaleanCore.Origination
 
@@ -49,6 +50,68 @@ theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
   have h2 := (List.all_eq_true.mp h1) (GFactPattern.Fr p) hp
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
   exact h2
+
+/-! ## Fresh payloads -/
+
+/-- Check that every `Fr(p)` conclusion carries the side condition
+`isFresh(p)`.  This is what turns a reachable freshness resource into a
+structurally fresh ground term; it is intentionally separate from
+`frFromFreshB`, which supplies uniqueness of the resource. -/
+def GRuleRegistry.freshPayloadCheck (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr =>
+    lr.rule.conclusions.all fun fp =>
+      match fp with
+      | .Fr p => decide (GTermCondition.isFresh p ∈ lr.rule.sideConditions)
+      | _ => true
+
+/-- A reachable `Fr(t)` has a genuinely fresh payload when the registry passes
+`freshPayloadCheck`. -/
+theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
+    (hcheck : registry.freshPayloadCheck = true)
+    {dt : GDetailedTrace Sig} {i : Nat} {state : GState Sig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    {t : Sig.GTerm} (hFr : GFact.Fr t ∈ state) : t.IsFresh := by
+  obtain ⟨p, hp, _hpi, hconcl, hrule, hside⟩ := fact_origin hpre hFr
+  obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hconcl
+  have hrulecheck := List.all_eq_true.mp hcheck _ hrule
+  have hfpcheck := List.all_eq_true.mp hrulecheck _ hfpmem
+  cases fp with
+  | Fr pattern =>
+      simp only [decide_eq_true_eq] at hfpcheck
+      have hfresh := hside (.isFresh pattern) hfpcheck
+      simp only [GFactPattern.eval] at hfpeval
+      injection hfpeval with heq
+      simpa [GTermCondition.eval, heq] using hfresh
+  | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+      simp only [GFactPattern.eval] at hfpeval
+      exact GFact.noConfusion hfpeval
+
+/-! ## Honest fresh uses -/
+
+/-- A freshness resource consumed by a step other than the attacker's own
+`gen_fresh` rule.  Protocol-generated nonces and registered long-term keys share
+this same protocol-independent representation. -/
+def HonestFreshUse (dt : GDetailedTrace Sig) (t : Sig.GTerm) : Prop :=
+  ∃ p, ∃ hp : p < dt.length,
+    GFact.Fr t ∈ filterLinear (dt[p]'hp).premise ∧
+      (dt[p]'hp).lawfulRule ≠ AttackerRules.genFresh Sig
+
+namespace HonestFreshUse
+
+/-- A consumed honest freshness resource was available in a reachable pre-state,
+so its payload is fresh under the checked registry discipline. -/
+theorem isFresh {registry : GRuleRegistry Sig}
+    (hpayload : registry.freshPayloadCheck = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {t : Sig.GTerm} (use : HonestFreshUse dt t) : t.IsFresh := by
+  obtain ⟨p, hp, hcons, _hnotGenFresh⟩ := use
+  obtain ⟨_final, hsteps⟩ := htr
+  obtain ⟨state0, _state1, hpre0, htransition⟩ := hsteps.decompose hp
+  apply reachable_Fr_isFresh registry hpayload hpre0
+  apply htransition.premise_avail
+  exact (Multiset.mem_filter.mp hcons).1
+
+end HonestFreshUse
 
 /-- A step that produces `Fr t` does so exactly once and emits `Fresh t`. -/
 theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}

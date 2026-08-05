@@ -107,7 +107,7 @@ necessary.
 
 The immediate rule-list contract `SourcesCovered` remains unconditional. A
 `Sources` value may additionally carry checked AND--OR source cases. The outer
-list is a disjunction; every fact within one case is a conjunctive obligation.
+list is a disjunction; the `ingredientFacts` within each case are conjunctive.
 The high-level intuition is that a term might have been constructed by either
 case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
 the case's ingredients. The checker materialises those facts itself, so a

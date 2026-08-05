@@ -98,12 +98,15 @@ private theorem honestFreshUse_of_realized
 
 private theorem realizeSingleton
     {dt : GDetailedTrace protocolSig} {ctx : Ctx protocolSig}
+    {description : String}
     (tv : protocolSig.TermValuation) (iv : TimeValuation)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
     (F : GFactPattern protocolSig)
     (hreach : ReachableFact registry dt (F.eval tv)) :
-    CtxRealized registry dt ((SourceCase.mk [F]).materialize ctx) := by
-  apply SourceCase.realized_of_reachable_sameValuation _ tv iv henv
+    CtxRealized registry dt
+      (({ description := description, ingredientFacts := [F] } :
+        FactSourceCase protocolSig).materialize ctx) := by
+  apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
   intro G hG
   change G ∈ [F] at hG
   simp only [List.mem_singleton] at hG
@@ -113,10 +116,14 @@ private theorem realizeSingleton
 /-! ## Structured first-ciphertext sources -/
 
 def firstCipherKUAlternatives (s k : protocolSig.GTermPattern)
-    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+    (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   if hasFactInState (.KU s) ctx then
     let cipher := firstCipherP s k
-    some [{ obligations := [.KD cipher] }, { obligations := [.KU k] }]
+    some [
+      { description := "first ciphertext learned via KD"
+        ingredientFacts := [.KD cipher] },
+      { description := "first ciphertext constructed from known nonce and key"
+        ingredientFacts := [.KU k] }]
   else none
 
 def firstCipherKURefined (s k : protocolSig.GTermPattern) :
@@ -133,11 +140,15 @@ def firstCipherKURefined (s k : protocolSig.GTermPattern) :
       obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
       obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
       rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
-      · refine ⟨{ obligations := [.KD (firstCipherP s k)] }, by simp, ?_⟩
+      · refine ⟨
+          { description := "first ciphertext learned via KD"
+            ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
         apply realizeSingleton tv iv henv
         simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
           sencP, pairP, constP] using hKD
-      · refine ⟨{ obligations := [.KU k] }, by simp,
+      · refine ⟨
+          { description := "first ciphertext constructed from known nonce and key"
+            ingredientFacts := [.KU k] }, by simp,
           realizeSingleton tv iv henv _ ?_⟩
         simpa [GFactPattern.eval] using hkey
     · rw [if_neg hknown] at hcases
@@ -153,8 +164,10 @@ def firstCipherKUSources : SourceRefinement registry where
     { raw with refined := some (firstCipherKURefined s k) }
 
 def firstCipherKDAlternatives (s k : protocolSig.GTermPattern)
-    (_ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
-  some [{ obligations := [.Out (firstCipherP s k)] }]
+    (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
+  some [
+    { description := "first ciphertext received from the network"
+      ingredientFacts := [.Out (firstCipherP s k)] }]
 
 def firstCipherKDRefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KD (firstCipherP s k)) where
@@ -167,7 +180,9 @@ def firstCipherKDRefined (s k : protocolSig.GTermPattern) :
     obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
     obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
     have hout := firstCiphertext_KD_source_Out htr hpre hKD
-    refine ⟨{ obligations := [.Out (firstCipherP s k)] }, by simp, ?_⟩
+    refine ⟨
+      { description := "first ciphertext received from the network"
+        ingredientFacts := [.Out (firstCipherP s k)] }, by simp, ?_⟩
     apply realizeSingleton tv iv henv
     simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
       sencP, pairP, constP] using hout
@@ -184,10 +199,12 @@ def firstCipherKDSources : SourceRefinement registry where
 /-! ## Honestly consumed fresh atoms -/
 
 def honestFreshKUAlternatives (t : protocolSig.GTermPattern)
-    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+    (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   match honestFreshSlot? t ctx with
   | none => none
-  | some _ => some [{ obligations := [.KD t] }]
+  | some _ => some [
+      { description := "honest fresh value learned via KD"
+        ingredientFacts := [.KD t] }]
 
 def honestFreshKURefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KU t) where
@@ -206,7 +223,9 @@ def honestFreshKURefined (t : protocolSig.GTermPattern) :
         obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
         have huse := honestFreshUse_of_realized henv hslot
         have hKD := honestFreshUse_KU_source_KD htr hfu hpre huse hKU
-        refine ⟨{ obligations := [.KD t] }, by simp, ?_⟩
+        refine ⟨
+          { description := "honest fresh value learned via KD"
+            ingredientFacts := [.KD t] }, by simp, ?_⟩
         apply realizeSingleton tv iv henv
         simpa [GFactPattern.eval] using hKD
 
@@ -218,13 +237,16 @@ def honestFreshKUSources : SourceRefinement registry where
     { raw with refined := some (honestFreshKURefined t) }
 
 def honestFreshKDAlternatives (t : protocolSig.GTermPattern)
-    (ctx : Ctx protocolSig) : Option (List (SourceCase protocolSig)) :=
+    (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   match honestFreshSlot? t ctx with
   | none => none
   | some _ =>
       let key : protocolSig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
-      some [{ obligations := [.Out t] },
-        { obligations := [.Out (firstCipherP t key), .KU key] }]
+      some [
+        { description := "honest fresh value received directly from the network"
+          ingredientFacts := [.Out t] },
+        { description := "honest fresh value extracted from a first ciphertext"
+          ingredientFacts := [.Out (firstCipherP t key), .KU key] }]
 
 def honestFreshKDRefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KD t) where
@@ -243,8 +265,10 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
         obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
         have huse := honestFreshUse_of_realized henv hslot
         rcases fresh_KD_sources_firstCipher htr hpre
-            (HonestFreshUse.isFresh htr huse) hKD with hout | ⟨key, hout, hkey⟩
-        · refine ⟨{ obligations := [.Out t] }, by simp, ?_⟩
+            (HonestFreshUse.isFresh (by decide) htr huse) hKD with hout | ⟨key, hout, hkey⟩
+        · refine ⟨
+            { description := "honest fresh value received directly from the network"
+              ingredientFacts := [.Out t] }, by simp, ?_⟩
           apply realizeSingleton tv iv henv
           simpa [GFactPattern.eval] using hout
         · let keyId : TermMetaId := ⟨ctxTermCeil ctx⟩
@@ -274,9 +298,11 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
           have hkey' : ReachableFact registry dt (kuPat.eval tv') := by
             simpa [kuPat, keyPat, keyId, tv', GFactPattern.eval,
               GTermPattern.eval, TermValuation.set] using hkey
-          refine ⟨{ obligations := [outPat, kuPat] },
+          refine ⟨
+            { description := "honest fresh value extracted from a first ciphertext"
+              ingredientFacts := [outPat, kuPat] },
             by simp [outPat, kuPat, keyPat, keyId], ?_⟩
-          apply SourceCase.realized_of_reachable _ tv iv henv tv' hagree
+          apply FactSourceCase.realized_of_reachable _ tv iv henv tv' hagree
           intro F hF
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
           rcases hF with rfl | rfl
@@ -289,6 +315,27 @@ def honestFreshKDSources : SourceRefinement registry where
     let t := (mv 0).subst σ.toSubst
     let raw := registry.rawSources (.KD t)
     { raw with refined := some (honestFreshKDRefined t) }
+
+/-! ## Source-shape checks -/
+
+example : firstCipherKUAlternatives (mv 0) (mv 1) [] = none := by
+  native_decide
+
+example :
+    (firstCipherKUAlternatives (mv 0) (mv 1)
+      [.factInState (.KU (mv 0)) ⟨0⟩]).map
+        (fun cases => cases.map (·.description)) =
+      some ["first ciphertext learned via KD",
+        "first ciphertext constructed from known nonce and key"] := by
+  native_decide
+
+example :
+    (honestFreshKDAlternatives (mv 0)
+      [.frPremise (mv 0) ⟨0⟩, .ruleAt i1Send ⟨0⟩]).map
+        (fun cases => cases.map (·.description)) =
+      some ["honest fresh value received directly from the network",
+        "honest fresh value extracted from a first ciphertext"] := by
+  native_decide
 
 /-- Structured schemas precede their broad honest-fresh fallbacks. -/
 def nonceSources : List (SourceRefinement registry) :=
