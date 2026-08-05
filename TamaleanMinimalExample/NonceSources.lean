@@ -74,7 +74,7 @@ private theorem honestFreshSlot_mem
         · exact .inl (List.contains_iff_mem.mp hi1)
         · exact .inr (List.contains_iff_mem.mp hregister)
       next _ => simp at heq
-  | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ =>
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ =>
       simp at heq
 
 private theorem honestFreshUse_of_realized
@@ -236,12 +236,61 @@ def honestFreshKUSources : SourceRefinement registry where
     let raw := registry.rawSources (.KU t)
     { raw with refined := some (honestFreshKURefined t) }
 
+/-- The context pattern for the honest sender's psk: when the freshness slot is
+a known `i1Send` step whose `setupI` premise is in the context (`premiseAt`
+pins the firing's parameters), the extraction key is that premise's fourth
+argument rather than a fresh metavariable. -/
+private def pinnedKeyAt? (slot : TimeMetaId) (ctx : Ctx protocolSig) :
+    Option protocolSig.GTermPattern :=
+  if ctx.contains (.ruleAt i1Send slot) then
+    (ctx.filterMap fun c => match c with
+      | .premiseAt (.ProtoFact Fact.setupI args) slot' =>
+          if slot' = slot then args[3]? else none
+      | _ => none).head?
+  else none
+
+private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
+    {k : protocolSig.GTermPattern} (h : pinnedKeyAt? slot ctx = some k) :
+    Constraint.ruleAt i1Send slot ∈ ctx ∧
+      ∃ args, Constraint.premiseAt (.ProtoFact Fact.setupI args) slot ∈ ctx ∧
+        args[3]? = some k := by
+  simp only [pinnedKeyAt?] at h
+  by_cases hcont : ctx.contains (.ruleAt i1Send slot) = true
+  · rw [if_pos hcont] at h
+    refine ⟨List.contains_iff_mem.mp hcont, ?_⟩
+    have hmem := List.mem_of_mem_head? h
+    rw [List.mem_filterMap] at hmem
+    obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
+    cases c0 with
+    | formula _ | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ =>
+        simp at hc0eq
+    | premiseAt F slot' =>
+        cases F with
+        | In _ | Out _ | Fr _ | KD _ | KU _ => simp at hc0eq
+        | ProtoFact sym args =>
+            cases sym with
+            | psk | setupR | stI1 | stR1 | stI2 | stR2 => simp at hc0eq
+            | setupI =>
+                have hc0eq' : (if slot' = slot then args[3]? else none) = some k :=
+                  hc0eq
+                by_cases hs : slot' = slot
+                · rw [if_pos hs] at hc0eq'
+                  subst hs
+                  exact ⟨args, hc0mem, hc0eq'⟩
+                · rw [if_neg hs] at hc0eq'
+                  exact absurd hc0eq' (by simp)
+  · rw [if_neg hcont] at h
+    exact absurd h (by simp)
+
 def honestFreshKDAlternatives (t : protocolSig.GTermPattern)
     (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   match honestFreshSlot? t ctx with
   | none => none
-  | some _ =>
-      let key : protocolSig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
+  | some slot =>
+      let key : protocolSig.GTermPattern :=
+        match pinnedKeyAt? slot ctx with
+        | some k => k
+        | none => .metaVar ⟨ctxTermCeil ctx⟩
       some [
         { description := "honest fresh value received directly from the network"
           ingredientFacts := [.Out t] },
@@ -252,18 +301,56 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KD t) where
   alternatives := honestFreshKDAlternatives t
   sound := by
-    intro dt htr _hfu ctx cases hcases hfact hreal
+    intro dt htr hfu ctx cases hcases hfact hreal
     simp only [honestFreshKDAlternatives] at hcases
     cases hslot : honestFreshSlot? t ctx with
     | none => rw [hslot] at hcases; simp at hcases
     | some freshSlot =>
         rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
         obtain ⟨tv, iv, henv⟩ := hreal
         obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
         obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
         have huse := honestFreshUse_of_realized henv hslot
+        cases hpin : pinnedKeyAt? freshSlot ctx with
+        | some pk =>
+            simp only [hpin, Option.some.injEq] at hcases
+            subst cases
+            -- decode the pin: a known `i1Send` slot with its `setupI` premise
+            obtain ⟨hi1mem, args, hpremMem, hargs3⟩ := pinnedKeyAt?_mem hpin
+            obtain ⟨hq, hqrule⟩ := henv _ hi1mem
+            obtain ⟨hfrMem, _⟩ := honestFreshSlot_mem hslot
+            obtain ⟨hq', hqfr⟩ := henv _ hfrMem
+            obtain ⟨hq'', hpremHolds⟩ := henv _ hpremMem
+            have hargsT3 : (args.map (GTermPattern.eval · tv))[3]? =
+                some (pk.eval tv) := by
+              rw [List.getElem?_map, hargs3]
+              rfl
+            have hqkey : (dt[iv freshSlot]'hq).valuation ⟨3⟩ = pk.eval tv :=
+              i1Send_psk_of_setupI_premise hq hqrule
+                (by simpa [GFactPattern.eval] using hpremHolds) hargsT3
+            rcases fresh_KD_sources_firstCipher_pinned htr hfu hpre hq hqrule
+                hqfr hqkey hKD with hout | ⟨houtC, hkuK⟩
+            · refine ⟨
+                { description := "honest fresh value received directly from the network"
+                  ingredientFacts := [.Out t] }, by simp, ?_⟩
+              apply realizeSingleton tv iv henv
+              simpa [GFactPattern.eval] using hout
+            · refine ⟨
+                { description := "honest fresh value extracted from a first ciphertext"
+                  ingredientFacts := [.Out (firstCipherP t pk), .KU pk] },
+                by simp, ?_⟩
+              apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+              intro G hG
+              change G ∈ [GFactPattern.Out (firstCipherP t pk),
+                GFactPattern.KU pk] at hG
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at hG
+              rcases hG with rfl | rfl
+              · simpa [GFactPattern.eval, firstCipherP, sencP, pairP, constP]
+                  using houtC
+              · simpa [GFactPattern.eval] using hkuK
+        | none =>
+        simp only [hpin, Option.some.injEq] at hcases
+        subst cases
         rcases fresh_KD_sources_firstCipher htr hpre
             (HonestFreshUse.isFresh (by decide) htr huse) hKD with hout | ⟨key, hout, hkey⟩
         · refine ⟨

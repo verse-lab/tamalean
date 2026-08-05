@@ -287,6 +287,54 @@ lemma eval_subst (σ : TermMetaId → GTermPattern TSig) :
     exact List.map_congr_left fun q hq => ih q hq tv
 
 -- ----------------------------------------------------------------------------
+-- Syntactic pattern replacement (equation-directed rewriting of observations)
+-- ----------------------------------------------------------------------------
+
+mutual
+
+/-- Replace every syntactic occurrence of `src` by `dst`. -/
+def replaceP : GTermPattern TSig → GTermPattern TSig → GTermPattern TSig → GTermPattern TSig
+  | p@(.func f args), src, dst =>
+    if p = src then dst else .func f (replacePList args src dst)
+  | p, src, dst => if p = src then dst else p
+
+def replacePList : List (GTermPattern TSig) → GTermPattern TSig → GTermPattern TSig →
+    List (GTermPattern TSig)
+  | [], _, _ => []
+  | p :: ps, src, dst => replaceP p src dst :: replacePList ps src dst
+
+end
+
+@[simp] lemma replacePList_eq (ps : List (GTermPattern TSig)) (src dst : GTermPattern TSig) :
+    replacePList ps src dst = ps.map (replaceP · src dst) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [replacePList, ih]
+
+/-- Replacing along an equation that holds under `tv` preserves evaluation. -/
+lemma replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
+    (h : src.eval tv = dst.eval tv) :
+    ∀ p : GTermPattern TSig, (p.replaceP src dst).eval tv = p.eval tv := by
+  intro p
+  induction p using inductionOn with
+  | metaVar id =>
+    by_cases hp : (metaVar id : GTermPattern TSig) = src
+    · rw [show replaceP (.metaVar id) src dst = dst from by simp [replaceP, hp], ← h, ← hp]
+    · rw [show replaceP (.metaVar id) src dst = .metaVar id from by simp [replaceP, hp]]
+  | concrete t =>
+    by_cases hp : (concrete t : GTermPattern TSig) = src
+    · rw [show replaceP (.concrete t) src dst = dst from by simp [replaceP, hp], ← h, ← hp]
+    · rw [show replaceP (.concrete t) src dst = .concrete t from by simp [replaceP, hp]]
+  | func f args ih =>
+    by_cases hp : (func f args : GTermPattern TSig) = src
+    · rw [show replaceP (.func f args) src dst = dst from by simp [replaceP, hp], ← h, ← hp]
+    · rw [show replaceP (.func f args) src dst = .func f (replacePList args src dst) from by
+        simp [replaceP, hp]]
+      simp only [eval_func, replacePList_eq, List.map_map]
+      congr 1
+      exact List.map_congr_left fun q hq => ih q hq
+
+-- ----------------------------------------------------------------------------
 -- Meta ID renaming (for source-local fresh metas, used by the backward kernel)
 -- ----------------------------------------------------------------------------
 
@@ -630,6 +678,21 @@ lemma eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig
     (tv : Sig.TermValuation) :
     (ap.subst σ).eval tv = ap.eval (fun id => (σ id).eval tv) := by
   cases ap <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
+
+/-- Replace every syntactic occurrence of `src` by `dst` in the argument terms. -/
+def replaceP (ap : GActionPattern Sig) (src dst : Sig.GTermPattern) : GActionPattern Sig :=
+  match ap with
+  | .Fresh t => .Fresh (t.replaceP src dst)
+  | .K t => .K (t.replaceP src dst)
+  | .KU t => .KU (t.replaceP src dst)
+  | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.replaceP · src dst))
+
+/-- Replacing along an equation that holds under `tv` preserves evaluation. -/
+lemma replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
+    (h : src.eval tv = dst.eval tv) (ap : GActionPattern Sig) :
+    (ap.replaceP src dst).eval tv = ap.eval tv := by
+  cases ap <;> simp [replaceP, eval, List.map_map, Function.comp_def,
+    GTermPattern.replaceP_eval h]
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument patterns themselves well-formed. -/

@@ -139,6 +139,13 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)
+  /-- Two observed actions at the same (or provably equal) slot whose common rule
+  has exactly one non-clashing action pattern for both: their evaluations
+  coincide, *adding* per-argument `eqTerm` equations to the context. -/
+  | stepActionEq (A₁ A₂ : GActionPattern Sig)
+  /-- Rewrite an observed action along a context equation `eqTerm src dst`
+  (either orientation): adds the observation with `src` replaced by `dst`. -/
+  | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

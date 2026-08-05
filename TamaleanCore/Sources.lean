@@ -253,7 +253,7 @@ def sourceFactEquations : GFactPattern Sig → GFactPattern Sig →
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none
 
-private theorem zip_eval_eq_of_map_eval_eq
+theorem zip_eval_eq_of_map_eval_eq
     {as bs : List Sig.GTermPattern} {sourceVal queryVal : Sig.TermValuation}
     (heq : as.map (GTermPattern.eval · sourceVal) =
       bs.map (GTermPattern.eval · queryVal)) :

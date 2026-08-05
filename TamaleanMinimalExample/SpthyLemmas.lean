@@ -1,5 +1,6 @@
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Properties
+import TamaleanMinimalExample.RefutationPlans
 
 /-!
 # Status of the `minimal.spthy` lemmas
@@ -26,6 +27,15 @@ PROVED
   `nonceSecrecyWoHonestyPlan` using the fact-only, proof-carrying
   `nonceSources` AND--OR refinements.
 
+* **`nonce_secrecy`, full `minimal.spthy` form** —
+  `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X #r. Reveal(X)@r ∧ Honest(X)@i)` —
+  `RefutationPlans.nonce_secrecy_full_check` (aliased below as
+  `nonce_secrecy`), checked from `nonceSecrecyFullPlan`.  The `Honest(X)@i`
+  conjunct comes from the antecedent step's own sibling actions
+  (`actionOrigin` surfaces them); each compromise leaf ties the revealed psk
+  to the known registration (`freshUnique` + `stepActionEq` +
+  `rewriteObserved`) and closes against the or-shaped negated escape.
+
 SKIPPED (do not hold as stated, or outside the current fragment)
 ----------------------------------------------------------------
 * **`runningImpliesFreshLemma`, full disjunctive form** (the current
@@ -42,11 +52,6 @@ SKIPPED (do not hold as stated, or outside the current fragment)
   (`Reveal & Honest`) consequents *and* a unification matcher / attacker-knowledge
   search (stage-2).  The *constant-role sender* fragment of it
   (`Running("R","I",…) ⟹ ∃ Fresh(n)`, the left disjunct alone) is proved above.
-
-* **`nonce_secrecy`, stronger `minimal.spthy` form** — the core secrecy argument
-  is now proved for the first target above. The original escape additionally
-  requires `Honest(X)@i` for the revealed principal; connecting the existential
-  `Reveal(X)` witness to that action at the antecedent timepoint is still missing.
 
 * **`noninjective_agreement_A` / `noninjective_agreement_B`** — the consequent is
   a **disjunction** (honest correspondence ∨ `Reveal`).  The `∧`/`∨` consequent
@@ -78,5 +83,9 @@ theorem executable :
     Registry.registry.existsTrace
       (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .finish []) i) :=
   ExampleTraces.HappyPath.executable
+
+/-- `minimal.spthy`'s `nonce_secrecy`, in its full form. -/
+theorem nonce_secrecy : RefutationPlans.nonceSecrecyProperty :=
+  RefutationPlans.nonce_secrecy_full_check
 
 end TamaleanMinimalExample.SpthyLemmas

@@ -43,6 +43,7 @@ inductive Constraint (Sig : GProtocolSignature) where
   | formula (phi : NNFFormula Sig)
   | frPremise (nPat : Sig.GTermPattern) (slot : TimeMetaId)
   | factInState (F : GFactPattern Sig) (slot : TimeMetaId)
+  | premiseAt (F : GFactPattern Sig) (slot : TimeMetaId)
   | termCondition (c : GTermCondition Sig.toGTermSignature)
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
   deriving DecidableEq
@@ -83,6 +84,8 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         GFact.Fr (n.eval tv) ∈ filterLinear (dt[iv slot]'h).premise
   | .factInState F slot =>
       ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧ F.eval tv ∈ s
+  | .premiseAt F slot =>
+      ∃ h : iv slot < dt.length, F.eval tv ∈ (dt[iv slot]'h).premise
   | .termCondition c => c.eval tv
   | .ruleAt rule slot =>
       ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = rule
@@ -91,12 +94,13 @@ def termMetas : Constraint Sig → List TermMetaId
   | .formula phi => phi.termMetas
   | .frPremise n _ => n.metas
   | .factInState F _ => F.metas
+  | .premiseAt F _ => F.metas
   | .termCondition c => c.metas
   | .ruleAt _ _ => []
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
-  | .frPremise _ s | .factInState _ s => [s]
+  | .frPremise _ s | .factInState _ s | .premiseAt _ s => [s]
   | .termCondition _ => []
   | .ruleAt _ s => [s]
 
@@ -108,6 +112,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | formula phi => exact phi.eval_congr_iv dt tv h
   | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
+  | premiseAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | termCondition _ => simp [holds]
   | ruleAt rule slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
 
@@ -119,6 +124,7 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | formula phi => exact phi.eval_congr_tv dt iv h
   | frPremise n slot => simp only [holds]; rw [GTermPattern.eval_congr n h]
   | factInState F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
+  | premiseAt F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
   | termCondition condition => exact condition.eval_congr h
   | ruleAt _ _ => simp [holds]
 

@@ -587,6 +587,86 @@ theorem i1Send_freshUse {dt : GDetailedTrace protocolSig} {s : Term}
     rule.rule.name) heq
   simp [i1Send, i1SendRule, AttackerRules.genFresh] at hname
 
+/-- An `i1Send` step's sole `setupI` premise pins its psk parameter: premise
+*membership* (unlike state membership) determines the firing's valuation. -/
+theorem i1Send_psk_of_setupI_premise {dt : GDetailedTrace protocolSig}
+    {p : Nat} (hp : p < dt.length)
+    (hrule : (dt[p]'hp).lawfulRule = i1Send) {args : List Term}
+    (hprem : GFact.ProtoFact Fact.setupI args ∈ (dt[p]'hp).premise)
+    {k : Term} (hk : args[3]? = some k) :
+    (dt[p]'hp).valuation ⟨3⟩ = k := by
+  rw [GStep.mem_premise] at hprem
+  obtain ⟨fp, hfpmem, hfpeval⟩ := hprem
+  rw [hrule] at hfpmem
+  simp only [i1Send, i1SendRule, List.mem_cons, List.not_mem_nil, or_false] at hfpmem
+  rcases hfpmem with rfl | rfl
+  · simp only [GFactPattern.eval, mv, List.map_cons, List.map_nil,
+      GTermPattern.eval_metaVar] at hfpeval
+    injection hfpeval with _ hargs
+    subst hargs
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero,
+      Option.some.injEq] at hk
+    exact hk
+  · simp only [GFactPattern.eval] at hfpeval
+    exact GFact.noConfusion hfpeval
+
+/-- Pinned variant of `fresh_KD_sources_firstCipher`: when the fresh atom is
+known to be consumed by a concrete `i1Send` step, the honest carrier's key is
+THAT step's psk parameter — the extraction obligation names the antecedent's
+key rather than an arbitrary one. -/
+theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
+    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {i : Nat} {state : GState protocolSig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    {s k : Term} {q : Nat} (hq : q < dt.length)
+    (hqrule : (dt[q]'hq).lawfulRule = i1Send)
+    (hqfr : GFact.Fr s ∈ filterLinear (dt[q]'hq).premise)
+    (hqkey : (dt[q]'hq).valuation ⟨3⟩ = k)
+    (hKD : GFact.KD s ∈ state) :
+    ReachableFact registry dt (GFact.Out s) ∨
+      (ReachableFact registry dt (GFact.Out (sencT (pairT (.const "1") s) k)) ∧
+        ReachableFact registry dt (GFact.KU k)) := by
+  have hfresh : s.IsFresh :=
+    HonestFreshUse.isFresh (by decide) htr (i1Send_freshUse hq hqrule hqfr)
+  rcases fresh_KD_sources_firstCipher htr hpre hfresh hKD with
+      hout | ⟨k', houtC, hkuK⟩
+  · exact .inl hout
+  · -- identify the producer of the honest carrier and pin its key to `k`
+    obtain ⟨j, statej, hprej, houtMem⟩ := houtC
+    obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ := fact_origin hprej houtMem
+    rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
+        ⟨hreveal, hcar⟩ | ⟨hi1, hcar⟩ | ⟨_hb2, hcar⟩
+    · -- a compromise output is a fresh atom, not a structured ciphertext
+      have hcarFresh : (sencT (pairT (.const "1") s) k').IsFresh := by
+        rw [← hcar]
+        exact revealPsk_key_isFresh htr hp hreveal
+      exact (hcarFresh.not_func Fun.senc [pairT (.const "1") s, k'] rfl).elim
+    · -- the honest sender: its consumed nonce is `s`, so it is the step `q`
+      have hcar' := hcar
+      simp only [sencT, pairT] at hcar'
+      injection hcar' with _ hargs
+      injection hargs with hpaireq hrest
+      injection hrest with hk3 _
+      injection hpaireq with _ hargs2
+      injection hargs2 with _ hrest2
+      injection hrest2 with hs4 _
+      have hfrPrem : GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
+        refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
+        rw [GStep.mem_premise]
+        refine ⟨.Fr (mv 4), ?_, ?_⟩
+        · rw [hi1]
+          simp [i1Send, i1SendRule]
+        · simp [GFactPattern.eval, mv, hs4]
+      have hpq : p = q :=
+        fresh_consumed_unique (GRuleRegistry.frFromFresh_of_B (by decide))
+          htr hfu hp hq hfrPrem hqfr
+      subst hpq
+      have hkk : k' = k := hk3.symm.trans hqkey
+      subst hkk
+      exact .inr ⟨⟨j, statej, hprej, houtMem⟩, hkuK⟩
+    · -- the responder's tagged output cannot match the "1" tag
+      simp [sencT, pairT, hashT] at hcar
+
 /-! ## Exact construction-knowledge sources -/
 
 /-- The complete producer classification for construction knowledge in the
@@ -611,7 +691,7 @@ private lemma senc_kuApply_key_premise {step : GStep protocolSig} {message key :
     GFact.KU key ∈ step.premise := by
   have heq : message = step.valuation ⟨0⟩ ∧
       key = step.valuation ⟨1⟩ := by
-    have hrange : List.range 2 = [0, 1] := by native_decide
+    have hrange : List.range 2 = [0, 1] := by decide
     rw [GStep.conclusion, hku] at hC
     simpa [AttackerRules.kuApplyRule, protocolSig, sencT,
       GFactPattern.eval, GTermPattern.eval, Function.comp_def, hrange] using hC

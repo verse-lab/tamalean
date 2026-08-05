@@ -428,23 +428,26 @@ private def responderNonceSecrecyPlan : Refutation.Plan protocolSig :=
         [.reduce (.producer (.In acceptedFirstCipher))
           [.reduce (.producer (.KU acceptedFirstCipher))
             [-- Coercion: `KD(cipher)` reduces to its exact network output;
-             -- the honest replay branch exposes `Fr(s)`.
+             -- the honest replay branch exposes `Fr(s)` and, via `premiseAt`,
+             -- pins the extraction key to the replayed sender's psk `?7`.
              .reduce (.producer (.KD acceptedFirstCipher))
               [.reduce (.producer (.Out acceptedFirstCipher))
                 [.close .contra,
                  closeFreshKnowledgePlan
-                  (mv 2) (mv 11) (mv 12) (mv 13) (mv 14) (mv 15)]],
+                  (mv 2) (mv 7) (mv 8) (mv 9) (mv 10) (mv 14)]],
              -- Attacker construction: `KU(s)` is already present; the new
              -- obligation is the registered session key `KU(?7)`.
              closeFreshKnowledgePlan
                (mv 7) (mv 8) (mv 9) (mv 10) (mv 11) (mv 12)]]]]]
 
 /-- Initiator `Secret`: producing `StI1` directly exposes the nonce's honest
-freshness consumption, after which the common fresh-knowledge fragment applies. -/
+freshness consumption; its `premiseAt` view pins the extraction key to the
+session psk `?7`, whose registration is then chased through the initiator's
+own setup. -/
 private def initiatorNonceSecrecyPlan : Refutation.Plan protocolSig :=
   .reduce (.producer initiatorStateQ)
     [closeFreshKnowledgePlan
-      (mv 2) (mv 8) (mv 9) (mv 10) (mv 11) (mv 12)]
+      (mv 2) (mv 7) (mv 0) (mv 5) (mv 1) (mv 11)]
 
 /-- Refutation of the negated exact property:
 decompose `K(s) ∧ no-Reveal`, open the knowledge witness, convert its `K`
@@ -472,6 +475,150 @@ the proof-carrying AND--OR sources. -/
 theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
   check nonceSecrecyWoHonestyPlan using nonceSources
+
+/-!
+## Full nonce secrecy: the `Reveal ∧ Honest` escape
+
+The stronger `minimal.spthy` escape requires the revealed agent to be `Honest`
+*at the antecedent timepoint*.  Both `Honest` observations come from the
+antecedent step itself (`actionOrigin` surfaces sibling actions).  Wherever a
+branch reaches a compromise, the plan ties the revealed psk back to the known
+registration: `freshUnique` equates the two registration steps, `stepActionEq`
+equates the `Register` agents, and `rewriteObserved` rewrites the `Reveal`
+observation to an antecedent agent, which the or-escape closer then matches
+against its `Honest` sibling. -/
+
+private def nonceSecrecyFullConsequent : TraceFormula protocolSig :=
+  .or
+    (.neg (.exT ⟨1⟩ (.action (.K (mv 2)) ⟨1⟩)))
+    (.exM .msg ⟨3⟩ (.exT ⟨1⟩
+      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+
+example : nonceSecrecyFullConsequent.toNNF false =
+    .and nonceKnowledge noRevealHonestEscape := by
+  rfl
+
+private def registerQ (a₁ a₂ key : protocolSig.GTermPattern) :
+    GActionPattern protocolSig :=
+  .ProtoAction .register [a₁, a₂, key]
+
+private def revealQ (x : protocolSig.GTermPattern) : GActionPattern protocolSig :=
+  .ProtoAction .reveal [x]
+
+/-- Compromise revealed a registered psk: its registration collides with the
+known one (`freshUnique`), the `Register` actions equate the agents
+(`stepActionEq`), and the rewritten `Reveal` meets the antecedent's `Honest`
+at the or-escape closer. -/
+private def revealEscapePlan (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+    [.reduce (.freshUnique key)
+      [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
+        [.reduce (.rewriteObserved (revealQ f) f a₁)
+          [.close .contra]]]]
+
+/-- Compromise revealed a structured ciphertext: impossible, since a revealed
+value is a registered psk with a fresh payload (fresh-function closer). -/
+private def revealCipherPlan (cipher f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher]))
+    [.close .contra]
+
+/-- `Out(t)` for the honest nonce: compromise would make the nonce a registered
+psk, colliding its `Fr` with the sender's (`freshUnique` → rule mismatch); the
+honest outputs are constructor-shaped and contradict freshness. -/
+private def closeFreshNoncePlan (t f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out t))
+    [.reduce (.producer (.ProtoFact .psk [f, f₁, t]))
+      [.reduce (.freshUnique t) [.close .contra]],
+     .close .contra,
+     .close .contra]
+
+/-- `Out(key)` for the session psk: compromise is the genuine escape and is
+tied to the antecedent's `Honest`; the honest outputs contradict freshness. -/
+private def closeFreshPskPlan (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out key))
+    [revealEscapePlan a₁ a₂ key f f₁,
+     .close .contra,
+     .close .contra]
+
+/-- Close knowledge of the session psk `key`, whose registration (with the
+`Register(a₁, a₂, key)` observation) is already in the context. -/
+private def closePskKnowledgePlan
+    (key a₁ a₂ f f₁ nextKey g g₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU key))
+    [.reduce (.producer (.KD key))
+      [closeFreshPskPlan key a₁ a₂ f f₁,
+       .reduce (.producer (.Out (firstCipherP key nextKey)))
+        [revealCipherPlan (firstCipherP key nextKey) g g₁,
+         .reduce (.freshUnique key) [.close .contra]]]]
+
+/-- Strong initiator branch: the nonce chase is pinned to the session psk `?7`;
+its registration is chased through the initiator's own setup before closing the
+psk's knowledge (escape or collision). -/
+private def initiatorNonceSecrecyFullPlan : Refutation.Plan protocolSig :=
+  .reduce (.producer initiatorStateQ)
+    [.reduce (.producer (.KU (mv 2)))
+      [.reduce (.producer (.KD (mv 2)))
+        [closeFreshNoncePlan (mv 2) (mv 8) (mv 9),
+         .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+          [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+           .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+            [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+              [closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
+                (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]
+
+/-- Strong responder branch: the antecedent's own registration
+(`Register(?1, ?0, ?7)`) anchors every escape. -/
+private def responderNonceSecrecyFullPlan : Refutation.Plan protocolSig :=
+  .reduce (.producer responderStateQ)
+    [.reduce (.producer responderSetupQ)
+      [.reduce (.producer responderPskQ)
+        [.reduce (.producer (.In acceptedFirstCipher))
+          [.reduce (.producer (.KU acceptedFirstCipher))
+            [-- KD of the accepted cipher: exact network output.
+             .reduce (.producer (.KD acceptedFirstCipher))
+              [.reduce (.producer (.Out acceptedFirstCipher))
+                [revealCipherPlan acceptedFirstCipher (mv 8) (mv 9),
+                 -- honest replay: nonce chase, pinned to the replayed psk `?7`
+                 .reduce (.producer (.KU (mv 2)))
+                  [.reduce (.producer (.KD (mv 2)))
+                    [closeFreshNoncePlan (mv 2) (mv 11) (mv 12),
+                     .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+                      [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 11) (mv 12),
+                       closePskKnowledgePlan (mv 7) (mv 1) (mv 0)
+                        (mv 14) (mv 15) (mv 14) (mv 15) (mv 16)]]]]],
+             -- attacker construction: the psk itself was known
+             closePskKnowledgePlan (mv 7) (mv 1) (mv 0)
+               (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]
+
+/-- Refutation of the negated full property: the same spine as the weak plan;
+every compromise leaf now discharges the `Reveal ∧ Honest` escape. -/
+def nonceSecrecyFullPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and nonceKnowledge noRevealHonestEscape))
+    [.reduce (.openExistsAction nonceKnowledge)
+      [.reduce (.consumes nonceKQ nonceKUQ 4)
+        [.reduce (.actionOrigin secretQ)
+          [responderNonceSecrecyFullPlan, initiatorNonceSecrecyFullPlan]]]]
+
+private def nonceSecrecyFullSeed : Ctx protocolSig :=
+  [.observed secretQ ⟨0⟩,
+   .formula (.and nonceKnowledge noRevealHonestEscape)]
+
+example :
+    checkPlan registry nonceSources nonceSecrecyFullSeed nonceSecrecyFullPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- **Full nonce secrecy**, with the original `minimal.spthy` escape
+`∃X #r. Reveal(X) @ #r ∧ Honest(X) @ #i`. -/
+theorem nonce_secrecy_full_check : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check nonceSecrecyFullPlan using nonceSources
 
 /-!
 ## Formula constraints and checked propositional reductions
