@@ -621,6 +621,80 @@ theorem nonce_secrecy_full_check : nonceSecrecyProperty := by
   check nonceSecrecyFullPlan using nonceSources
 
 /-!
+### Hybrid acid test (design 3)
+
+The same refutation with the *bookkeeping* suffix of each compromise leaf cut
+off: `revealEscapePlanShort` stops after `stepActionEq` — no `rewriteObserved`
+node and no or-escape closer match.  Those leaves stay open in
+`checkPlanLeaves`; `check_open` realizes their constraints as ordinary
+hypotheses and the fixed cocktail (`grind`) derives the contradiction that the
+reified closer used to recognize syntactically.
+-/
+
+private def revealEscapePlanShort (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+    [.reduce (.freshUnique key)
+      [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
+        [.close .contra]]]
+
+private def closeFreshPskPlanShort (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out key))
+    [revealEscapePlanShort a₁ a₂ key f f₁,
+     .close .contra,
+     .close .contra]
+
+private def closePskKnowledgePlanShort
+    (key a₁ a₂ f f₁ nextKey g g₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU key))
+    [.reduce (.producer (.KD key))
+      [closeFreshPskPlanShort key a₁ a₂ f f₁,
+       .reduce (.producer (.Out (firstCipherP key nextKey)))
+        [revealCipherPlan (firstCipherP key nextKey) g g₁,
+         .reduce (.freshUnique key) [.close .contra]]]]
+
+private def initiatorNonceSecrecyFullPlanShort : Refutation.Plan protocolSig :=
+  .reduce (.producer initiatorStateQ)
+    [.reduce (.producer (.KU (mv 2)))
+      [.reduce (.producer (.KD (mv 2)))
+        [closeFreshNoncePlan (mv 2) (mv 8) (mv 9),
+         .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+          [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+           .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+            [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+              [closePskKnowledgePlanShort (mv 7) (mv 0) (mv 1)
+                (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]
+
+private def responderNonceSecrecyFullPlanShort : Refutation.Plan protocolSig :=
+  .reduce (.producer responderStateQ)
+    [.reduce (.producer responderSetupQ)
+      [.reduce (.producer responderPskQ)
+        [.reduce (.producer (.In acceptedFirstCipher))
+          [.reduce (.producer (.KU acceptedFirstCipher))
+            [.reduce (.producer (.KD acceptedFirstCipher))
+              [.reduce (.producer (.Out acceptedFirstCipher))
+                [revealCipherPlan acceptedFirstCipher (mv 8) (mv 9),
+                 .reduce (.producer (.KU (mv 2)))
+                  [.reduce (.producer (.KD (mv 2)))
+                    [closeFreshNoncePlan (mv 2) (mv 11) (mv 12),
+                     .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+                      [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 11) (mv 12),
+                       closePskKnowledgePlanShort (mv 7) (mv 1) (mv 0)
+                        (mv 14) (mv 15) (mv 14) (mv 15) (mv 16)]]]]],
+             closePskKnowledgePlanShort (mv 7) (mv 1) (mv 0)
+               (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]
+
+/-- The shortened full plan: identical spine, three open compromise leaves. -/
+def nonceSecrecyFullPlanShort : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and nonceKnowledge noRevealHonestEscape))
+    [.reduce (.openExistsAction nonceKnowledge)
+      [.reduce (.consumes nonceKQ nonceKUQ 4)
+        [.reduce (.actionOrigin secretQ)
+          [responderNonceSecrecyFullPlanShort, initiatorNonceSecrecyFullPlanShort]]]]
+
+/-!
 ## Noninjective agreement
 
 Both agreement antecedents (`Commit`) are emitted together with the two
@@ -714,6 +788,34 @@ theorem noninjective_agreement_A_check :
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   check noninjectiveAgreementAPlan using agreementSources
+
+/-- Hybrid acid test 2: `commitAChasePlan` with both bookkeeping suffixes cut —
+the `Running` witness leaf stops after `stepActionEq` (dropping the two
+`rewriteObserved` nodes and the universal-negative closer match) and the
+compromise branch reuses the shortened psk-knowledge chain. -/
+private def commitAChasePlanShort : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQA)
+    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+          [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
+            [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
+              [.reduce (.producer (.KD (secondCipherP (mv 2) (mv 7))))
+                [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
+                  [revealCipherPlan (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+                   .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                    [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
+                      [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                        [.reduce (.freshUnique (mv 7))
+                          [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
+                              (registerQ (mv 10) (mv 8) (mv 7)))
+                            [.close .contra]]]]]]],
+               closePskKnowledgePlanShort (mv 7) (mv 0) (mv 1)
+                 (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]]
+
+def noninjectiveAgreementAPlanShort : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunningIR noRevealHonestEscape))
+    [commitAChasePlanShort]
 
 /-- Responder commit: the accepted *first* ciphertext leads to the initiator's
 `i1Send`, whose `Running("R","I",…)` observation is the witness. -/

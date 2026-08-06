@@ -1057,6 +1057,59 @@ def checkPlanList (registry : GRuleRegistry Sig)
       checkPlan registry refs ctx plan && checkPlanList registry refs ctxs plans
 end
 
+/-!
+## Open-leaf checking (hybrid mode)
+
+`checkPlanLeaves` walks a plan exactly like `checkPlan`, but instead of
+rejecting a leaf the syntactic closer cannot discharge, it *collects* that
+leaf's context.  The soundness contract (`checkPlanLeaves_sound`, via the
+`LeavesClosed` wrapper) then requires a Lean-level contradiction proof for
+every collected context: the reduction spine stays a decidable kernel
+computation, while leaf contradictions may be discharged by ordinary tactics
+(`omega`/`grind`/`simp_all`) over the realized constraints.  A plan whose
+leaves all close syntactically produces no obligations, so this is a strict
+extension of `checkPlan` acceptance.
+-/
+
+mutual
+/-- Walk the plan, collecting the contexts of leaves the syntactic closer does
+not discharge.  Reduction failure is still rejection (`none`). -/
+def checkPlanLeaves (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
+    Plan Sig → Option (List (Ctx Sig))
+  | .close c => if checkCloser ctx c then some [] else some [ctx]
+  | .reduce r cases =>
+      match checkReduction registry refs ctx r with
+      | none => none
+      | some ctxs =>
+          if ctxs.length == cases.length then
+            checkPlanLeavesList registry refs ctxs cases
+          else none
+
+/-- Companion of `checkPlanLeaves`: zip the per-case contexts against the
+sub-plans and concatenate their open leaves. -/
+def checkPlanLeavesList (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
+  | _, [] => some []
+  | [], _ :: _ => none
+  | ctx :: ctxs, plan :: plans =>
+      match checkPlanLeaves registry refs ctx plan,
+            checkPlanLeavesList registry refs ctxs plans with
+      | some l₁, some l₂ => some (l₁ ++ l₂)
+      | _, _ => none
+end
+
+/-- The hybrid obligation: the spine checks, and every open leaf's realization
+is contradictory.  Reduces (by evaluating `checkPlanLeaves`) to one
+`CtxRealized … → False` goal per open leaf. -/
+def LeavesClosed (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (dt : GDetailedTrace Sig)
+    (ctx : Ctx Sig) (plan : Plan Sig) : Prop :=
+  match checkPlanLeaves registry refs ctx plan with
+  | none => False
+  | some leaves => ∀ l ∈ leaves, CtxRealized registry dt l → False
+
 /-- Decode the slot chosen by the `observed A ·` scan: it comes from an
 `observed A slot ∈ ctx`. -/
 private theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
@@ -2346,5 +2399,92 @@ theorem checkPlanList_sound (registry : GRuleRegistry Sig)
   | [], _ :: _, _, hlen, _ => by simp at hlen
   | _ :: _, [], _, hlen, _ => by simp at hlen
 end
+
+mutual
+/-- **Open-leaf soundness.**  If the spine checks and every collected open
+leaf's realization is contradictory, a realized root is contradictory.  The
+closed-leaf case delegates to `checkPlan_sound` (a closed leaf is exactly a
+`checkPlan`-accepted single-node plan); the open-leaf case is the hypothesis. -/
+theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
+    ∀ (plan : Plan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      checkPlanLeaves registry refs ctx plan = some leaves →
+      (∀ l ∈ leaves, CtxRealized registry dt l → False) →
+      CtxRealized registry dt ctx → False
+  | .close c, ctx, leaves, hchk, hleaves, hreal => by
+    simp only [checkPlanLeaves] at hchk
+    by_cases hc : checkCloser ctx c = true
+    · exact checkPlan_sound registry refs htr hfu (.close c) ctx
+        (by simpa [checkPlan] using hc) hreal
+    · rw [if_neg hc] at hchk
+      simp only [Option.some.injEq] at hchk
+      subst hchk
+      exact hleaves ctx (List.mem_singleton.mpr rfl) hreal
+  | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
+    simp only [checkPlanLeaves] at hchk
+    cases hred : checkReduction registry refs ctx r with
+    | none => rw [hred] at hchk; simp at hchk
+    | some ctxs =>
+      rw [hred] at hchk
+      have hchk' : (if ctxs.length == cases.length then
+          checkPlanLeavesList registry refs ctxs cases else none) = some leaves := hchk
+      by_cases hlen : (ctxs.length == cases.length) = true
+      · rw [if_pos hlen] at hchk'
+        exact checkPlanLeavesList_sound registry refs htr hfu ctxs cases leaves hchk'
+          (by simpa using hlen) hleaves
+          (checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal)
+      · rw [if_neg hlen] at hchk'
+        simp at hchk'
+
+/-- Companion induction: locate the realized branch; its plan's open leaves
+are a sublist of the collected leaves, so the restricted hypothesis applies. -/
+theorem checkPlanLeavesList_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
+    ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)) (leaves : List (Ctx Sig)),
+      checkPlanLeavesList registry refs ctxs cases = some leaves →
+      ctxs.length = cases.length →
+      (∀ l ∈ leaves, CtxRealized registry dt l → False) →
+      (∃ ctx' ∈ ctxs, CtxRealized registry dt ctx') → False
+  | ctx :: rest, plan :: plans, leaves, hchk, hlen, hleaves, hex => by
+    simp only [checkPlanLeavesList] at hchk
+    cases h₁ : checkPlanLeaves registry refs ctx plan with
+    | none => rw [h₁] at hchk; simp at hchk
+    | some l₁ =>
+      cases h₂ : checkPlanLeavesList registry refs rest plans with
+      | none => rw [h₁, h₂] at hchk; simp at hchk
+      | some l₂ =>
+        rw [h₁, h₂] at hchk
+        simp only [Option.some.injEq] at hchk
+        subst hchk
+        obtain ⟨ctx', hmem, hreal'⟩ := hex
+        rcases List.mem_cons.mp hmem with h | h
+        · exact checkPlanLeaves_sound registry refs htr hfu plan ctx l₁ h₁
+            (fun l hl => hleaves l (List.mem_append.mpr (.inl hl))) (h ▸ hreal')
+        · exact checkPlanLeavesList_sound registry refs htr hfu rest plans l₂ h₂
+            (by simpa using hlen)
+            (fun l hl => hleaves l (List.mem_append.mpr (.inr hl))) ⟨ctx', h, hreal'⟩
+  | [], [], _, _, _, _, hex => by
+    obtain ⟨_, hmem, _⟩ := hex
+    exact absurd hmem (by simp)
+  | [], _ :: _, _, _, hlen, _, _ => by simp at hlen
+  | _ :: _, [], _, _, hlen, _, _ => by simp at hlen
+end
+
+/-- The tactic-facing entry: the spine plus per-leaf Lean proofs refute a
+realized seed. -/
+theorem leavesClosed_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (plan : Plan Sig)
+    (hclosed : LeavesClosed registry refs dt ctx plan)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  rw [LeavesClosed] at hclosed
+  cases hchk : checkPlanLeaves registry refs ctx plan with
+  | none => rw [hchk] at hclosed; exact hclosed
+  | some leaves =>
+    rw [hchk] at hclosed
+    exact checkPlanLeaves_sound registry refs htr hfu plan ctx leaves hchk hclosed hreal
 
 end TamaleanCore.Refutation.Checker

@@ -1,0 +1,76 @@
+import TamaleanMinimalExample.RefutationPlans
+
+/-!
+# Design-3 hybrid checks: decidable spine, Lean-context leaves
+
+The two acid-test theorems for the hybrid architecture (`check_open`): the
+plan's reduction spine is evaluated exactly as in `check`, but leaves the
+syntactic closer does not discharge are realized as ordinary Lean goals and
+closed by the fixed cocktail (`simp` unfolding + `omega`/`grind`/`simp_all`) —
+no per-leaf hints.
+
+Compared with the shipped plans, the `*Short` variants drop every
+`rewriteObserved` node (and their probe-determined freshened metas) and no
+longer rely on the or-escape / universal-negative closer matches:
+
+* `nonceSecrecyFullPlanShort` — three open compromise leaves; each contains
+  the `Register` collision equations from `stepActionEq`, the `Reveal`
+  observation, the antecedent's `Honest` sibling, and the negated escape
+  `∀X #r. ¬Reveal(X)@r ∨ ¬Honest(X)@#i`; `grind` instantiates the universal
+  and closes through the equations.
+* `noninjectiveAgreementAPlanShort` — additionally leaves the `Running`
+  witness leaf open: `grind` instantiates the negated witness universal
+  `∀#j. ¬Running(…⟨⟨A,B⟩,t⟩)@#j` with the surfaced responder `Running`
+  observation, transporting the agents through the `stepActionEq` equations.
+
+Both theorems depend only on `propext`, `Classical.choice`, `Quot.sound`
+(`AxCheck.lean`).
+-/
+
+namespace TamaleanMinimalExample.HybridChecks
+
+open TamaleanCore TamaleanCore.Refutation.Checker
+  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.RefutationPlans
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Full nonce secrecy through the hybrid path**: kernel-checked spine,
+three open compromise leaves closed in the Lean context. -/
+theorem nonce_secrecy_full_check_open : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check_open nonceSecrecyFullPlanShort using nonceSources
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Noninjective agreement (initiator) through the hybrid path**: the
+`Running` witness leaf and the compromise escape leaf both close in the Lean
+context. -/
+theorem noninjective_agreement_A_check_open :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check_open noninjectiveAgreementAPlanShort using agreementSources
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Escape-hatch mode** (`check_open?`): the spine is still kernel-checked,
+but every open leaf is handed to the user as an ordinary goal — realized
+hypotheses under the accessible name `henv`, valuations `tv`/`iv` in scope —
+so a human can finish with arbitrary tactics when the fixed cocktail fails.
+Here the first leaf is closed by a hand-written script and the rest by
+`grind`. -/
+theorem nonce_secrecy_escape_hatch : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check_open? nonceSecrecyFullPlanShort using nonceSources
+  · -- responder escape leaf: name the `stepActionEq` agent equations
+    -- (newest constraints lead), then close from them
+    obtain ⟨hagent₁, hagent₂, henv⟩ := henv
+    grind
+  · grind
+  · grind
+
+end TamaleanMinimalExample.HybridChecks

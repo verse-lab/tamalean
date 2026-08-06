@@ -409,4 +409,298 @@ unmatched producer queries. -/
 macro "check " planStx:term " using " refsStx:term : tactic =>
   `(tactic| check_with_sources $refsStx in $planStx)
 
+/-!
+## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
+
+The reduction spine is checked exactly as in `check` (kernel evaluation of
+`checkPlanLeaves`), but leaves the syntactic closer cannot discharge become
+ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
+fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
+-/
+
+/-- Run a `MetaM` action with the elaborator limits lifted: plan-spine
+evaluation is the same computation the kernel performs for `check`'s `decide`,
+so heartbeats are not a meaningful budget for it.  (`withOptions` cannot do
+this — both limits are cached in `Core.Context` when elaboration starts.) -/
+private def unlimited (act : MetaM α) : MetaM α :=
+  withTheReader Core.Context
+    (fun ctx => { ctx with maxHeartbeats := 0, maxRecDepth := 10000 }) act
+
+/-- Weak-head normalization through the **kernel's** reducer.  The Meta
+evaluator allocates (and caches) an `Expr` per reduction step, which on
+checker-evaluation workloads costs gigabytes; the kernel runs the same
+computation in native code.  Falls back to the Meta evaluator only if the
+kernel raises (e.g. an over-deep recursion it cannot resume). -/
+private def kernelWhnf (e : Expr) : MetaM Expr := do
+  match Kernel.whnf (← getEnv) (← getLCtx) e with
+  | .ok e' => pure e'
+  | .error _ => unlimited <| whnf e
+
+/-- Peel a `List` literal spine, whnf-ing each cons cell. -/
+private partial def peelList (e : Expr) (acc : Array Expr := #[]) :
+    MetaM (Array Expr) := do
+  let e ← kernelWhnf e
+  match_expr e with
+  | List.nil _ => return acc
+  | List.cons _ hd tl => peelList tl (acc.push hd)
+  | _ => throwError "check_open: leaf evaluation stuck at{indentExpr e}"
+
+/-- Normalize a constructor tree through the kernel: whnf the head, then
+recurse into the constructor's *fields* (parameters — e.g. the signature —
+and proof fields stay untouched). -/
+private partial def kernelNormalize (e : Expr) : MetaM Expr := do
+  let e ← kernelWhnf e
+  let fn := e.getAppFn
+  let .const n _ := fn | return e
+  let some (.ctorInfo ci) := (← getEnv).find? n | return e
+  let args := e.getAppArgs
+  let mut newArgs := args
+  for i in [ci.numParams : args.size] do
+    unless ← isProof args[i]! do
+      newArgs := newArgs.set! i (← kernelNormalize args[i]!)
+  return mkAppN fn newArgs
+
+/-- Reduce one leaf constraint to the constructor form the cocktail's
+`simp only` unfolding needs.  `ruleAt`'s embedded rule is exempt: it is an
+opaque atom to the leaf automation, and normalizing it would inflate every
+occurrence into a full rule literal. -/
+private def literalConstraint (c : Expr) : MetaM Expr := do
+  let c ← kernelWhnf c
+  match_expr c with
+  | Constraint.ruleAt sig lr slot =>
+      return mkAppN c.getAppFn #[sig, lr, ← kernelNormalize slot]
+  | _ => kernelNormalize c
+
+/-- Rebuild a context as a literal list of reduced constraints. -/
+private def literalCtx (sig ctx : Expr) : MetaM Expr := do
+  let cons ← peelList ctx
+  let cons ← cons.mapM literalConstraint
+  let cTy ← mkAppM ``Constraint #[sig]
+  mkListLit cTy cons.toList
+
+/-- Leaf realization prelude: introduce the leaf's valuations and unfold the
+realized constraints into first-order hypotheses over `actionAtIdx` atoms,
+`Nat` orderings, and term equalities.  The names `tv`/`iv`/`henv` are exposed
+unhygienically so a user finishing a leaf by hand can reference them. -/
+private def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
+  let tv := mkIdent `tv
+  let iv := mkIdent `iv
+  let henv := mkIdent `henv
+  Lean.Elab.Tactic.evalTactic (← `(tactic| (
+    rintro ⟨$tv:ident, $iv:ident, $henv:ident⟩
+    simp [List.forall_mem_cons,
+      Constraint.holds, Constraint.observed, Constraint.eqIdx, Constraint.neIdx,
+      Constraint.eqTerm, Constraint.noAction,
+      NNFFormula.eval, FormulaAtom.eval, FormulaAtom.renameSlot,
+      GFactPattern.eval, GActionPattern.eval, GTermPattern.eval,
+      GTermCondition.eval, VarSort.ok, TimeValuation.set, TermValuation.set,
+      List.getD] at $henv:ident)))
+
+/-- The fixed leaf-discharge closer, run after the prelude. -/
+private def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
+  Lean.Elab.Tactic.evalTactic (← `(tactic| first
+      | omega
+      | grind
+      | simp_all))
+
+/-- Hybrid elaborator core: identical to `check_with_sources` up to seed
+realization, then applies `leavesClosed_sound` and realizes each open leaf as
+a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
+every leaf; with `true` the realized leaves are left as ordinary goals for
+the user's own tactics. -/
+private def checkOpenCore (partialLeaves : Bool) (refsStx planStx : Syntax) :
+    Lean.Elab.Tactic.TacticM Unit := do
+  let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
+  let g ← getMainGoal
+  let (fvars1, g1) ← g.intros
+  let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
+  let (fvars2, g2a) ← g1u.intros
+  let (hAnd, g2) ← g2a.intro1
+  let fvars := fvars1 ++ fvars2
+  let leafGoals ← g2.withContext do
+    let mut htr? : Option FVarId := none
+    let mut hfu? : Option FVarId := none
+    for f in fvars do
+      match (← whnfR (← f.getType)).getAppFnArgs with
+      | (``GRuleRegistry.DetailedTraces, _) => htr? := some f
+      | (``GDetailedTrace.FreshUnique, _) => hfu? := some f
+      | _ => pure ()
+    let some htr := htr? | throwError "check_open: no `DetailedTraces` hypothesis in scope"
+    let some hfu := hfu? | throwError "check_open: no `FreshUnique` hypothesis in scope"
+    let htrArgs := (← htr.getType).getAppArgs
+    let sig := htrArgs[0]!
+    let registry := htrArgs[1]!
+    let dt := htrArgs[2]!
+    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let obsPats ← collectObsPatterns planExpr
+    let obs ← splitAntecedent g2 (Expr.fvar hAnd)
+    let mut binds : Array (Nat × Expr) := #[]
+    let mut timepoints : Array Expr := #[]
+    let mut observeds : Array Expr := #[]
+    let mut directMatch := obsPats.size == obs.size
+    for h in obs do
+      let hty ← whnfR (← inferType h)
+      let observed := hty.getAppArgs[2]!
+      let tp := hty.getAppArgs[3]!
+      timepoints := timepoints.push tp
+      observeds := observeds.push observed
+    if directMatch then
+      for pat in obsPats, observed in observeds do
+        let matched? ←
+          (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
+        match matched? with
+        | some newBinds => binds := binds ++ newBinds
+        | none => directMatch := false
+    let mut seedPats := obsPats
+    if !directMatch then
+      binds := #[]
+      let termTy ← mkAppM ``GTerm #[tsig]
+      let mut nextId := 0
+      for f in fvars1 do
+        if ← isDefEq (← whnfR (← f.getType)) termTy then
+          binds := binds.push (nextId, .fvar f)
+          nextId := nextId + 1
+      seedPats := #[]
+      for observed in observeds do
+        seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
+    let qv ← buildReplayQv tsig binds
+    let iv ← mkIv timepoints
+    let mut obsRw : Array Expr := #[]
+    let mut obsCons : Array Expr := #[]
+    for pat in seedPats, h in obs, k in [0:seedPats.size] do
+      let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
+      let hAeq ← proveEvalEq aEval observeds[k]!
+      obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
+      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit k]
+      obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
+    let goalTy ← whnfR (← g2.getType)
+    let mut timeEnv : Array (Expr × Expr) := #[]
+    for tp in timepoints, k in [0:timepoints.size] do
+      timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
+    let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
+    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
+    let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
+    let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
+    let seed ← mkSeedCtx sig obsCons tail
+    let hEvalIff ← proveFormulaEvalIff formula dt qv iv goalTy
+    -- refinements + the open-leaf obligation, OUTSIDE the `hne` binder so the
+    -- leaf goals do not capture it
+    let refTy ← mkAppM ``SourceRefinement #[registry]
+    let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+    -- evaluate the spine, collecting open leaves
+    let scrut ← mkAppM ``checkPlanLeaves #[registry, refsExpr, seed, planExpr]
+    let scrutV ← kernelWhnf scrut
+    let leavesExpr ← match_expr scrutV with
+      | Option.some _ l => pure l
+      | Option.none _ => throwError "check_open: the plan's reduction spine was rejected"
+      | _ => throwError "check_open: spine evaluation stuck at{indentExpr scrutV}"
+    let leaves ← peelList leavesExpr
+    let litLeaves ← ((leaves.mapM (literalCtx sig)) : MetaM (Array Expr))
+    -- per-leaf obligations `CtxRealized registry dt leafᵢ → False`
+    let mut leafMVars : Array MVarId := #[]
+    let mut leafPfs : Array Expr := #[]
+    for lit in litLeaves do
+      let obTy ← mkArrow (← mkAppM ``CtxRealized #[registry, dt, lit]) (mkConst ``False)
+      let m ← mkFreshExprMVar obTy
+      leafMVars := leafMVars.push m.mvarId!
+      leafPfs := leafPfs.push m
+    -- `hclosed : LeavesClosed …` from the per-leaf proofs: build the
+    -- `∀ l ∈ [lit₁, …], CtxRealized … l → False` proof by folding
+    -- `List.forall_mem_cons` from the right, then coerce by defeq.
+    let ctxTy ← mkAppM ``Ctx #[sig]
+    let P ← withLocalDeclD `l ctxTy fun l => do
+      mkLambdaFVars #[l]
+        (← mkArrow (← mkAppM ``CtxRealized #[registry, dt, l]) (mkConst ``False))
+    let mut acc ← mkAppOptM ``List.forall_mem_nil #[some ctxTy, some P]
+    let mut tailList ← mkListLit ctxTy []
+    for i in [0:litLeaves.size] do
+      let idx := litLeaves.size - 1 - i
+      let hd := litLeaves[idx]!
+      let pair ← mkAppM ``And.intro #[leafPfs[idx]!, acc]
+      let iff ← mkAppOptM ``List.forall_mem_cons #[some ctxTy, some P, some hd, some tailList]
+      acc ← mkAppM ``Iff.mpr #[iff, pair]
+      tailList ← mkAppM ``List.cons #[hd, tailList]
+    let closedTy ← mkAppM ``LeavesClosed #[registry, refsExpr, dt, seed, planExpr]
+    -- the rebuilt obligations are validated against `LeavesClosed` by the
+    -- kernel when the declaration is accepted (the hint below); checking here
+    -- too would run the full spine evaluation one extra time
+    let hclosed ← mkExpectedTypeHint acc closedTy
+    -- by_contra wrapper, as in `check`
+    let negGoal ← mkAppM ``Not #[← g2.getType]
+    withLocalDeclD `hne negGoal fun hne => do
+      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.eval
+          #[dt, formula, qv, iv]) fun heval => do
+        let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
+        mkLambdaFVars #[heval] (.app hne shallowPf)
+      let hnorm ← mkAppM ``TraceFormula.toNNF_eval
+        #[formula, mkConst ``Bool.false, dt, qv, iv]
+      let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
+      let cons := obsCons.push tail
+      let pfs := obsRw.push tailPf
+      let realFn ← mkRealFn registry dt qv iv seed cons pfs
+      let cTy ← mkAppM ``Constraint #[sig]
+      let mkAllHolds ← withLocalDeclD `tv' (← inferType qv) fun tv' =>
+        withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
+          let body ← withLocalDeclD `c cTy fun cVar => do
+            mkForallFVars #[cVar]
+              (← mkArrow (← mkAppM ``Membership.mem #[seed, cVar])
+                (← mkAppM ``Constraint.holds #[registry, dt, tv', iv', cVar]))
+          mkLambdaFVars #[tv', iv'] body
+      let innerPred ← withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
+        mkLambdaFVars #[iv'] (mkAllHolds.beta #[qv, iv'])
+      let inner ← mkAppOptM ``Exists.intro
+        #[some (mkConst ``TimeValuation), some innerPred, some iv, some realFn]
+      let outerPred ← withLocalDeclD `tv' (← inferType qv) fun tv' => do
+        let innerExTy ← mkAppM ``Exists #[← (do
+          withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' =>
+            mkLambdaFVars #[iv'] (mkAllHolds.beta #[tv', iv']))]
+        mkLambdaFVars #[tv'] innerExTy
+      let real ← mkAppOptM ``Exists.intro
+        #[some (← inferType qv), some outerPred, some qv, some inner]
+      let falsePf ← mkAppM ``leavesClosed_sound
+        #[registry, refsExpr, .fvar htr, .fvar hfu, seed, planExpr, hclosed, real]
+      let proof ← mkLambdaFVars #[hne] falsePf
+      g2.assign (← mkAppM ``Classical.byContradiction #[proof])
+    pure leafMVars
+  -- realize each open leaf; close with the cocktail or hand over to the user
+  let mut leftover : Array MVarId := #[]
+  for m in leafGoals, k in [0:leafGoals.size] do
+    Lean.Elab.Tactic.setGoals [m]
+    leafPreludeStx
+    let realized ← Lean.Elab.Tactic.getGoals
+    if realized.isEmpty then
+      continue
+    if partialLeaves then
+      leftover := leftover ++ realized.toArray
+    else
+      leafCloserStx
+      let remaining ← Lean.Elab.Tactic.getGoals
+      unless remaining.isEmpty do
+        throwError "check_open: the leaf cocktail did not close open leaf {k}:\n{
+          ← remaining.mapM fun g => g.withContext do addMessageContext m!"{g}"}"
+  Lean.Elab.Tactic.setGoals leftover.toList
+
+elab "check_open_with_sources " refsStx:term " in " planStx:term : tactic =>
+  checkOpenCore false refsStx planStx
+
+elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tactic =>
+  checkOpenCore true refsStx planStx
+
+/-- Hybrid check with refinements. -/
+macro "check_open " planStx:term " using " refsStx:term : tactic =>
+  `(tactic| check_open_with_sources $refsStx in $planStx)
+
+/-- Hybrid check with conservative raw sources. -/
+macro "check_open " planStx:term : tactic =>
+  `(tactic| check_open_with_sources [] in $planStx)
+
+/-- Escape-hatch mode: verify the spine, realize every open leaf, and leave
+the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
+macro "check_open? " planStx:term " using " refsStx:term : tactic =>
+  `(tactic| check_open_partial_with_sources $refsStx in $planStx)
+
+/-- Escape-hatch mode with conservative raw sources. -/
+macro "check_open? " planStx:term : tactic =>
+  `(tactic| check_open_partial_with_sources [] in $planStx)
+
 end TamaleanCore.Refutation.Checker

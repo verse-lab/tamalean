@@ -1,0 +1,16 @@
+import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.HybridChecks
+open TamaleanMinimalExample.RefutationPlans
+#print axioms running_implies_fresh_or_check
+#print axioms running_implies_finish_or_fresh_check
+#print axioms running_implies_fresh_check
+#print axioms register_fresh_unique_check
+#print axioms nonce_secrecy_check
+#print axioms nonce_secrecy_full_check
+#print axioms noninjective_agreement_A_check
+#print axioms noninjective_agreement_B_check
+#print axioms running_implies_fresh_full_check
+#print axioms injective_agreement_A_check
+open TamaleanMinimalExample.HybridChecks
+#print axioms nonce_secrecy_full_check_open
+#print axioms noninjective_agreement_A_check_open
