@@ -40,7 +40,7 @@ set_option maxRecDepth 8000 in
 three open compromise leaves closed in the Lean context. -/
 theorem nonce_secrecy_full_check_open : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check_open nonceSecrecyFullPlanShort using nonceSources
+  check_open nonceSecrecyFullPlanShort using minimalPSKSources
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
@@ -53,7 +53,7 @@ theorem noninjective_agreement_A_check_open :
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check_open noninjectiveAgreementAPlanShort using agreementSources
+  check_open noninjectiveAgreementAPlanShort using minimalPSKSources
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
@@ -65,7 +65,7 @@ Here the first leaf is closed by a hand-written script and the rest by
 `grind`. -/
 theorem nonce_secrecy_escape_hatch : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check_open? nonceSecrecyFullPlanShort using nonceSources
+  check_open? nonceSecrecyFullPlanShort using minimalPSKSources
   · -- responder escape leaf: name the `stepActionEq` agent equations
     -- (newest constraints lead), then close from them
     obtain ⟨hagent₁, hagent₂, henv⟩ := henv
@@ -129,6 +129,6 @@ theorem noninjective_agreement_A_ordered :
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check_open noninjectiveAgreementAOrderedPlanShort using agreementSources
+  check_open noninjectiveAgreementAOrderedPlanShort using minimalPSKSources
 
 end TamaleanMinimalExample.HybridChecks

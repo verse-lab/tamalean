@@ -466,7 +466,7 @@ private def nonceSecrecySeed : Ctx protocolSig :=
 /-- Kernel computation checks both AND--OR refinements and the explicit plan
 which consumes their fact-only cases. -/
 example :
-    checkPlan registry nonceSources nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
+    checkPlan registry minimalPSKSources nonceSecrecySeed nonceSecrecyWoHonestyPlan = true := by
   native_decide
 
 set_option maxRecDepth 8000 in
@@ -474,7 +474,7 @@ set_option maxRecDepth 8000 in
 the proof-carrying AND--OR sources. -/
 theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
-  check nonceSecrecyWoHonestyPlan using nonceSources
+  check nonceSecrecyWoHonestyPlan using minimalPSKSources
 
 /-!
 ## Full nonce secrecy: the `Reveal ∧ Honest` escape
@@ -610,7 +610,7 @@ private def nonceSecrecyFullSeed : Ctx protocolSig :=
    .formula (.and nonceKnowledge noRevealHonestEscape)]
 
 example :
-    checkPlan registry nonceSources nonceSecrecyFullSeed nonceSecrecyFullPlan = true := by
+    checkPlan registry minimalPSKSources nonceSecrecyFullSeed nonceSecrecyFullPlan = true := by
   native_decide
 
 set_option maxRecDepth 8000 in
@@ -618,7 +618,7 @@ set_option maxRecDepth 8000 in
 `∃X #r. Reveal(X) @ #r ∧ Honest(X) @ #i`. -/
 theorem nonce_secrecy_full_check : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check nonceSecrecyFullPlan using nonceSources
+  check nonceSecrecyFullPlan using minimalPSKSources
 
 /-!
 ### Hybrid acid test (design 3)
@@ -775,7 +775,7 @@ private def noninjectiveAgreementASeed : Ctx protocolSig :=
    .formula (.and noRunningIR noRevealHonestEscape)]
 
 example :
-    checkPlan registry agreementSources
+    checkPlan registry minimalPSKSources
       noninjectiveAgreementASeed noninjectiveAgreementAPlan = true := by
   native_decide
 
@@ -787,7 +787,7 @@ theorem noninjective_agreement_A_check :
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check noninjectiveAgreementAPlan using agreementSources
+  check noninjectiveAgreementAPlan using minimalPSKSources
 
 /-- Hybrid acid test 2: `commitAChasePlan` with both bookkeeping suffixes cut —
 the `Running` witness leaf stops after `stepActionEq` (dropping the two
@@ -854,7 +854,7 @@ private def noninjectiveAgreementBSeed : Ctx protocolSig :=
    .formula (.and noRunningRI noRevealHonestEscape)]
 
 example :
-    checkPlan registry agreementSources
+    checkPlan registry minimalPSKSources
       noninjectiveAgreementBSeed noninjectiveAgreementBPlan = true := by
   native_decide
 
@@ -866,7 +866,7 @@ theorem noninjective_agreement_B_check :
         Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check noninjectiveAgreementBPlan using agreementSources
+  check noninjectiveAgreementBPlan using minimalPSKSources
 
 /-!
 ## The full disjunctive running lemma
@@ -941,7 +941,7 @@ private def runningFullSeed : Ctx protocolSig :=
    .formula (.and noFreshAll noRevealHonestEscape5)]
 
 example :
-    checkPlan registry agreementSources runningFullSeed runningFullPlan = true := by
+    checkPlan registry minimalPSKSources runningFullSeed runningFullPlan = true := by
   native_decide
 
 set_option maxRecDepth 8000 in
@@ -952,7 +952,7 @@ theorem running_implies_fresh_full_check :
         Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
           ==> (Ex #j. Fresh(n) @ #j)
             | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
-  check runningFullPlan using agreementSources
+  check runningFullPlan using minimalPSKSources
 
 /-!
 ## Injective agreement
@@ -1008,7 +1008,7 @@ private def injectiveAgreementASeed : Ctx protocolSig :=
    .formula (.and noRunOrUniq noRevealHonestEscape)]
 
 example :
-    checkPlan registry agreementSources
+    checkPlan registry minimalPSKSources
       injectiveAgreementASeed injectiveAgreementAPlan = true := by
   native_decide
 
@@ -1021,7 +1021,7 @@ theorem injective_agreement_A_check :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check injectiveAgreementAPlan using agreementSources
+  check injectiveAgreementAPlan using minimalPSKSources
 
 /-!
 ## Formula constraints and checked propositional reductions

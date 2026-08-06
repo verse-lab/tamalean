@@ -507,16 +507,12 @@ example :
         "honest fresh value extracted from a first ciphertext"] := by
   native_decide
 
-/-- Structured schemas precede their broad honest-fresh fallbacks. -/
-def nonceSources : List (SourceRefinement registry) :=
-  [firstCipherKUSources, firstCipherKDSources,
-    honestFreshKUSources, honestFreshKDSources]
-
-/-- The agreement lemmas additionally chase the second ciphertext.  The
-structured first/second schemas never match each other's queries (tag
-mismatch) nor bare-meta queries, so the honest-fresh fallbacks are reached
-exactly as before. -/
-def agreementSources : List (SourceRefinement registry) :=
+/-- **The** source refinements of the MinimalPSK example, shared by every
+theorem (secrecy and agreement alike).  Structured ciphertext schemas precede
+the broad honest-fresh fallbacks; the first/second-ciphertext schemas never
+match each other's queries (tag mismatch) nor bare-meta queries, so each
+query resolves to the same refinement regardless of which theorem poses it. -/
+def minimalPSKSources : List (SourceRefinement registry) :=
   [firstCipherKUSources, firstCipherKDSources,
     secondCipherKUSources, secondCipherKDSources,
     honestFreshKUSources, honestFreshKDSources]
