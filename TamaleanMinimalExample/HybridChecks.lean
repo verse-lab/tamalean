@@ -115,4 +115,20 @@ theorem commit_implies_fresh_before :
         ==> Ex #j. Fresh(t) @ #j & #j < #i := by
   check_open commitFreshBeforePlan
 
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Ordered noninjective agreement (initiator)**: the `Running` witness is
+not merely reachable but strictly precedes the commit.  The witness leaf
+chains the producer edges and the refined KU/KD ingredient edges
+(`p_b2Send < q_Out < q_KD < p_isend < #i`) against the ordered negated
+witness, transporting the agents through the `stepActionEq` equations —
+all inside the fixed cocktail. -/
+theorem noninjective_agreement_A_ordered :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check_open noninjectiveAgreementAOrderedPlanShort using agreementSources
+
 end TamaleanMinimalExample.HybridChecks

@@ -18,3 +18,4 @@ open TamaleanMinimalExample.HybridChecks
 #print axioms commit_implies_running_before
 #print axioms running_before_commit
 #print axioms commit_implies_fresh_before
+#print axioms noninjective_agreement_A_ordered

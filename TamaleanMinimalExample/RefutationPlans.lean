@@ -1158,4 +1158,18 @@ def commitFreshBeforePlan : Refutation.Plan protocolSig :=
       [.reduce (.producer (.Fr (mv 2)))
         [.close .contra]]]
 
+/-- The ordered negated witness: no `Running("I","R",…)` strictly before the
+commit. -/
+private def noRunningIRBefore : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.or (.atom false (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
+    (.atom false (.tLt ⟨1⟩ ⟨0⟩)))
+
+/-- **Ordered noninjective agreement (initiator)**: identical chase to
+`commitAChasePlanShort`; the witness leaf must additionally chain the
+producer/refinement ordering edges `p_b2Send < q_Out < q_KD < p_isend < #i`
+against the ordered negated witness. -/
+def noninjectiveAgreementAOrderedPlanShort : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunningIRBefore noRevealHonestEscape))
+    [commitAChasePlanShort]
+
 end TamaleanMinimalExample.RefutationPlans
