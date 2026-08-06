@@ -291,6 +291,56 @@ def FormulaAtom.toTrace : FormulaAtom Sig → TraceFormula Sig
   | .tEq i j => .tEq i j
   | .mEq a b => .mEq a b
 
+/-- Rename one time slot in an atom (used when opening a bound slot at a fresh
+witness slot). -/
+def FormulaAtom.renameSlot (src dst : TimeMetaId) : FormulaAtom Sig → FormulaAtom Sig
+  | .action A s => .action A (if s = src then dst else s)
+  | .tLt s t => .tLt (if s = src then dst else s) (if t = src then dst else t)
+  | .tEq s t => .tEq (if s = src then dst else s) (if t = src then dst else t)
+  | .mEq a b => .mEq a b
+
+/-- Evaluating a renamed atom under `iv'` agrees with the original under `ivb`
+when `iv'` reads `dst` as `ivb src` and agrees with `ivb` on the atom's other
+slots. -/
+theorem FormulaAtom.renameSlot_eval {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv' ivb : TimeValuation} {src dst : TimeMetaId}
+    (a : FormulaAtom Sig)
+    (hdst : iv' dst = ivb src)
+    (h : ∀ s ∈ a.toTrace.timeMetas, s ≠ src → iv' s = ivb s) :
+    (a.renameSlot src dst).eval dt tv iv' = a.eval dt tv ivb := by
+  cases a with
+  | action A s =>
+      by_cases hs : s = src
+      · subst hs
+        simp [renameSlot, eval, hdst]
+      · simp [renameSlot, eval, hs,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+  | tLt s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, eval, hdst]
+      · subst hs
+        simp [renameSlot, eval, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, eval, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, eval, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | tEq s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, eval, hdst]
+      · subst hs
+        simp [renameSlot, eval, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, eval, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, eval, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | mEq a b => simp [renameSlot, eval]
+
 /-- Forget the NNF invariant, yielding an equivalent ordinary trace formula. -/
 def NNFFormula.toTrace : NNFFormula Sig → TraceFormula Sig
   | .tt => .tt

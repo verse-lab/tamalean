@@ -621,6 +621,307 @@ theorem nonce_secrecy_full_check : nonceSecrecyProperty := by
   check nonceSecrecyFullPlan using nonceSources
 
 /-!
+## Noninjective agreement
+
+Both agreement antecedents (`Commit`) are emitted together with the two
+`Honest` actions, so the escape reuses the nonce-secrecy pipeline.  The
+`Running` witness lives on the *other* role's send step: the plan chases the
+accepted ciphertext to the honest step that produced it, aligns that step's
+freshened agents with the antecedent's through the shared psk registration
+(`freshUnique` + `stepActionEq`), rewrites the surfaced `Running` observation
+to the antecedent's agents, and closes against the negated witness with the
+syntactic universal-negative closer. -/
+
+/-- `Commit("I","R",⟨⟨A,B⟩,t⟩)` with `A=?0, B=?1, t=?2`. -/
+def commitQA : GActionPattern protocolSig :=
+  .ProtoAction .commit [constP "I", constP "R", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+/-- `Commit("R","I",⟨⟨A,B⟩,t⟩)`. -/
+def commitQB : GActionPattern protocolSig :=
+  .ProtoAction .commit [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+private def runningIRW (a b : protocolSig.GTermPattern) : GActionPattern protocolSig :=
+  .ProtoAction .running [constP "I", constP "R", pairP (pairP a b) (mv 2)]
+
+private def runningRIW (a b : protocolSig.GTermPattern) : GActionPattern protocolSig :=
+  .ProtoAction .running [constP "R", constP "I", pairP (pairP a b) (mv 2)]
+
+private def noRunningIR : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.atom false (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
+
+private def noRunningRI : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.atom false (.action (runningRIW (mv 0) (mv 1)) ⟨1⟩))
+
+private def noninjectiveAgreementAConsequent : TraceFormula protocolSig :=
+  .or
+    (.exT ⟨1⟩ (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
+    (.exM .msg ⟨3⟩ (.exT ⟨1⟩
+      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+
+example : noninjectiveAgreementAConsequent.toNNF false =
+    .and noRunningIR noRevealHonestEscape := by
+  rfl
+
+/-- Initiator commit: the accepted *second* ciphertext leads to the responder's
+`b2Send`, whose `Running("I","R",…)` observation is the witness. -/
+private def commitAChasePlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQA)
+    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+          [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
+            [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
+              [-- KD: the ciphertext came off the network
+               .reduce (.producer (.KD (secondCipherP (mv 2) (mv 7))))
+                [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
+                  [revealCipherPlan (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+                   -- b2Send: freshened responder state ?8/?9/?10, key pinned to ?7
+                   .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                    [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
+                      [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                        [.reduce (.freshUnique (mv 7))
+                          [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
+                              (registerQ (mv 10) (mv 8) (mv 7)))
+                            [.reduce (.rewriteObserved (runningIRW (mv 10) (mv 8))
+                                (mv 10) (mv 0))
+                              [.reduce (.rewriteObserved (runningIRW (mv 0) (mv 8))
+                                  (mv 8) (mv 1))
+                                [.close .contra]]]]]]]]],
+               -- KU: the attacker constructed it, so it knew the psk
+               closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
+                 (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]]
+
+def noninjectiveAgreementAPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunningIR noRevealHonestEscape))
+    [commitAChasePlan]
+
+private def noninjectiveAgreementASeed : Ctx protocolSig :=
+  [.observed commitQA ⟨0⟩,
+   .formula (.and noRunningIR noRevealHonestEscape)]
+
+example :
+    checkPlan registry agreementSources
+      noninjectiveAgreementASeed noninjectiveAgreementAPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- **Noninjective agreement (initiator).** -/
+theorem noninjective_agreement_A_check :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check noninjectiveAgreementAPlan using agreementSources
+
+/-- Responder commit: the accepted *first* ciphertext leads to the initiator's
+`i1Send`, whose `Running("R","I",…)` observation is the witness. -/
+private def commitBChasePlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQB)
+    [.reduce (.producer (.ProtoFact .stR1 [mv 1, mv 5, mv 0, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .setupR [mv 1, mv 5, mv 0, mv 7]))
+        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+          [.reduce (.producer (.In (firstCipherP (mv 2) (mv 7))))
+            [.reduce (.producer (.KU (firstCipherP (mv 2) (mv 7))))
+              [-- KD: the ciphertext came off the network
+               .reduce (.producer (.KD (firstCipherP (mv 2) (mv 7))))
+                [.reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+                  [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+                   -- i1Send: freshened initiator setup ?8/?9/?10, key pinned to ?7
+                   .reduce (.producer (.ProtoFact .setupI [mv 8, mv 9, mv 10, mv 7]))
+                    [.reduce (.producer (.ProtoFact .psk [mv 8, mv 10, mv 7]))
+                      [.reduce (.freshUnique (mv 7))
+                        [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
+                            (registerQ (mv 8) (mv 10) (mv 7)))
+                          [.reduce (.rewriteObserved (runningRIW (mv 8) (mv 10))
+                              (mv 8) (mv 0))
+                            [.reduce (.rewriteObserved (runningRIW (mv 0) (mv 10))
+                                (mv 10) (mv 1))
+                              [.close .contra]]]]]]]],
+               -- KU: the attacker constructed it, so it knew the psk
+               closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
+                 (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]]
+
+def noninjectiveAgreementBPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunningRI noRevealHonestEscape))
+    [commitBChasePlan]
+
+private def noninjectiveAgreementBSeed : Ctx protocolSig :=
+  [.observed commitQB ⟨0⟩,
+   .formula (.and noRunningRI noRevealHonestEscape)]
+
+example :
+    checkPlan registry agreementSources
+      noninjectiveAgreementBSeed noninjectiveAgreementBPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- **Noninjective agreement (responder).** -/
+theorem noninjective_agreement_B_check :
+    tamarinProperty
+      All A B t #i.
+        Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check noninjectiveAgreementBPlan using agreementSources
+
+/-!
+## The full disjunctive running lemma
+
+The roles are quantified, so neither emitter's `.running` pattern directionally
+matches the query — the `actionOrigin` branches carry fully freshened bodies.
+`stepActionEq` recovers the argument equations (the query and the freshened
+sibling are observations of the same step), `decomposeTermEq` exposes the
+nonce equation, and the `Fresh` witness comes from the built-in `fr` rule that
+produced the consumed `Fr` fact. -/
+
+/-- `Running(S1,S2,⟨⟨I,R⟩,n⟩)` with all five positions quantified. -/
+def runningQAll : GActionPattern protocolSig :=
+  .ProtoAction .running [mv 0, mv 1, pairP (pairP (mv 2) (mv 3)) (mv 4)]
+
+private def noFreshAll : NNFFormula protocolSig :=
+  .allT ⟨1⟩ (.atom false (.action (.Fresh (mv 4)) ⟨1⟩))
+
+/-- The escape for the five-variable antecedent: the reflected escape variable
+is `?5`. -/
+private def noRevealHonestEscape5 : NNFFormula protocolSig :=
+  .allM .msg ⟨5⟩
+    (.allT ⟨1⟩ (.or
+      (.atom false (.action (.ProtoAction .reveal [mv 5]) ⟨1⟩))
+      (.atom false (.action (.ProtoAction .honest [mv 5]) ⟨0⟩))))
+
+private def runningFullConsequent : TraceFormula protocolSig :=
+  .or
+    (.exT ⟨1⟩ (.action (.Fresh (mv 4)) ⟨1⟩))
+    (.exM .msg ⟨5⟩ (.exT ⟨1⟩
+      (.and (.action (.ProtoAction .reveal [mv 5]) ⟨1⟩)
+        (.action (.ProtoAction .honest [mv 5]) ⟨0⟩))))
+
+example : runningFullConsequent.toNNF false =
+    .and noFreshAll noRevealHonestEscape5 := by
+  rfl
+
+def runningFullPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noFreshAll noRevealHonestEscape5))
+    [.reduce (.actionOrigin runningQAll)
+      [-- i1Send branch (conditional body: params freshened to ?6-?10)
+       .reduce (.stepActionEq runningQAll
+          (.ProtoAction .running
+            [constP "R", constP "I", pairP (pairP (mv 6) (mv 8)) (mv 10)]))
+        [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
+            (pairP (pairP (mv 6) (mv 8)) (mv 10)))
+          [.reduce (.producer (.Fr (mv 10)))
+            [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4))
+              [.close .contra]]]],
+       -- b2Send branch (params freshened to ?6-?10)
+       .reduce (.stepActionEq runningQAll
+          (.ProtoAction .running
+            [constP "I", constP "R", pairP (pairP (mv 8) (mv 6)) (mv 10)]))
+        [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
+            (pairP (pairP (mv 8) (mv 6)) (mv 10)))
+          [.reduce (.producer (.ProtoFact .stR1 [mv 6, mv 7, mv 8, mv 9, mv 10]))
+            [.reduce (.producer (.ProtoFact .setupR [mv 6, mv 7, mv 8, mv 9]))
+              [.reduce (.producer (.ProtoFact .psk [mv 8, mv 6, mv 9]))
+                [.reduce (.producer (.In (firstCipherP (mv 10) (mv 9))))
+                  [.reduce (.producer (.KU (firstCipherP (mv 10) (mv 9))))
+                    [.reduce (.producer (.KD (firstCipherP (mv 10) (mv 9))))
+                      [.reduce (.producer (.Out (firstCipherP (mv 10) (mv 9))))
+                        [revealCipherPlan (firstCipherP (mv 10) (mv 9)) (mv 11) (mv 12),
+                         .reduce (.producer (.Fr (mv 10)))
+                           [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4))
+                             [.close .contra]]]],
+                     closePskKnowledgePlan (mv 9) (mv 8) (mv 6)
+                       (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]]]]
+
+private def runningFullSeed : Ctx protocolSig :=
+  [.observed runningQAll ⟨0⟩,
+   .formula (.and noFreshAll noRevealHonestEscape5)]
+
+example :
+    checkPlan registry agreementSources runningFullSeed runningFullPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- **The full disjunctive running lemma**, with quantified roles. -/
+theorem running_implies_fresh_full_check :
+    tamarinProperty
+      All S1 S2 I R n #i.
+        Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
+          ==> (Ex #j. Fresh(n) @ #j)
+            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  check runningFullPlan using agreementSources
+
+/-!
+## Injective agreement
+
+The uniqueness conjunct negates to a second `Commit` observation at a
+different timepoint.  `openExistsFormula` introduces it at a fresh slot, and
+`chainUnique` collides the two observations through the certified linear
+lineage `St_I_1 ← Fr n` (`chainCollision_sound`): the resulting index equality
+is complementary to the opened inequality. -/
+
+private def uniqViolation : NNFFormula protocolSig :=
+  .exT ⟨1⟩ (.and (.atom true (.action commitQA ⟨1⟩)) (.atom false (.tEq ⟨0⟩ ⟨1⟩)))
+
+private def noRunOrUniq : NNFFormula protocolSig := .or noRunningIR uniqViolation
+
+private def injectiveAgreementAConsequent : TraceFormula protocolSig :=
+  .or
+    (.and (.exT ⟨1⟩ (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
+      (.allT ⟨1⟩ (.imp (.action commitQA ⟨1⟩) (.tEq ⟨0⟩ ⟨1⟩))))
+    (.exM .msg ⟨3⟩ (.exT ⟨1⟩
+      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+
+example : injectiveAgreementAConsequent.toNNF false =
+    .and noRunOrUniq noRevealHonestEscape := by
+  rfl
+
+/-- The certified lineage gates, checked standalone: `St_I_1` is consumed by
+the committing `a2Receive` (at offset 3) and uniquely produced by `i1Send`,
+which consumes `Fr n`. -/
+example :
+    chainLinks registry (mv 2)
+      [(.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2] :
+        GFactPattern protocolSig)] = true := by
+  native_decide
+
+example :
+    actionConsumesFactCheckU registry commitQA
+      (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]) 3 = true := by
+  native_decide
+
+def injectiveAgreementAPlan : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunOrUniq noRevealHonestEscape))
+    [.reduce (.decomposeFormula noRunOrUniq)
+      [commitAChasePlan,
+       .reduce (.openExistsFormula uniqViolation)
+         [.reduce (.chainUnique commitQA (mv 2)
+             [.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3)
+           [.close .contra]]]]
+
+private def injectiveAgreementASeed : Ctx protocolSig :=
+  [.observed commitQA ⟨0⟩,
+   .formula (.and noRunOrUniq noRevealHonestEscape)]
+
+example :
+    checkPlan registry agreementSources
+      injectiveAgreementASeed injectiveAgreementAPlan = true := by
+  native_decide
+
+set_option maxRecDepth 8000 in
+/-- **Injective agreement (initiator).** -/
+theorem injective_agreement_A_check :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check injectiveAgreementAPlan using agreementSources
+
+/-!
 ## Formula constraints and checked propositional reductions
 
 These small kernel-reduction tests exercise the general logical layer used by

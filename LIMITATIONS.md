@@ -192,16 +192,19 @@ sufficient for the first checked secrecy theorem. A protocol-independent
 automatic derivation of those refinements is still missing.
 
 Producer and action-origin reductions also use exact syntactic constraint
-lookup. Non-projectable producer conclusions retain argument equalities, while
-action-origin matching remains directional. Multiple matching
-conclusions/actions may also create duplicate branches.
+lookup. Non-projectable producer conclusions retain argument equalities;
+non-projectable action-origin emitters now surface fully freshened rule bodies
+(identity, side conditions, sibling actions, premises), with the argument
+equations recovered in-plan via `stepActionEq` and `decomposeTermEq`. Multiple
+matching conclusions/actions may also create duplicate branches.
 
 `freshUnique` chooses the first two syntactically matching fresh-premise slots;
 a plan cannot explicitly select a different pair when several are present.
 
-These gaps still matter for automatically generated attacker-deduction plans and
-the reveal branches of the remaining agreement lemmas, but no longer block the
-first nonce-secrecy theorem.
+These gaps still matter for automatically generated attacker-deduction plans,
+but no longer block any of the `minimal.spthy` security lemmas: the secrecy and
+agreement tiers (including injective agreement) are proved by hand-written
+plans.
 
 ## 4. Formula reductions and contradiction checking
 
@@ -219,7 +222,17 @@ Currently supported:
   `∀ X : msg. ∀ #i. ¬A(X)@i` when the negative action's metas are exactly the
   bound message variable;
 - contradiction between two distinct `ruleAt` constraints at the same slot;
-- equality introduced by the fresh-uniqueness reduction.
+- equality introduced by the fresh-uniqueness reduction;
+- contradiction between an observed `P`/`Q` pair and the or-shaped escape
+  `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
+- equating the arguments of two observed actions of one step
+  (`stepActionEq`), rewriting an observation along a context equation
+  (`rewriteObserved`), and decomposing a function-headed equation into
+  per-argument equations (`decomposeTermEq`);
+- opening a positive `∃ #i. ⋀ signed-atoms` at a fresh slot
+  (`openExistsFormula`);
+- equality introduced by the certified linear-lineage collision
+  (`chainUnique` over `chainCollision_sound`).
 
 Currently missing:
 
@@ -371,16 +384,14 @@ In `TamaleanMinimalExample`:
   (Ex X #r. Reveal(X)@#r)` is proved by the accepted finite
   `nonceSecrecyWoHonestyPlan`, using the fact-only, proof-carrying
   `nonceSources` AND--OR refinements;
-- the full running/fresh-or-reveal statement is not proved;
-- noninjective agreement is not proved;
-- injective agreement is not proved.
+- the full `nonce_secrecy` (with the `Reveal ∧ Honest` escape), both
+  noninjective agreement lemmas, the full running/fresh-or-reveal statement,
+  and injective agreement are proved by hand-written plans over
+  `agreementSources` (`RefutationPlans.lean`).
 
-The standalone nonce-based uniqueness argument used by injective agreement is
-already implemented and proved. The full injective agreement theorem remains
-blocked by its correspondence/Reveal branch and by composing that branch with
-the guarded formula shape. The other remaining security properties chiefly
-require attacker deduction, joint observation reasoning, and quantified formula
-reductions.
+Every `minimal.spthy` lemma that holds is now covered.  Plan *synthesis*
+remains the open automation problem: the plans are supplied proof data, and
+their fresh-meta indices depend on the checker's deterministic freshening.
 
 ## 10. Rough difficulty of lifting matcher limitations
 

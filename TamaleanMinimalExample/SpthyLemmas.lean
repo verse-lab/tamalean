@@ -36,47 +36,46 @@ PROVED
   to the known registration (`freshUnique` + `stepActionEq` +
   `rewriteObserved`) and closes against the or-shaped negated escape.
 
-SKIPPED (do not hold as stated, or outside the current fragment)
-----------------------------------------------------------------
-* **`runningImpliesFreshLemma`, full disjunctive form** (the current
-  `minimal.spthy`): `∀ S1 S2 I R n #i. Running(S1,S2,⟨I,R,n⟩)@i ⟹ (∃#j.
-  Fresh(n)@j) ∨ (∃ X #r. Reveal(X)@r & Honest(X)@i)`.  This **holds** in our
-  model — `I_1_send` gives `Fresh(n)` (left); `B_2_send`'s `n` is *received*, and
-  either it traces to an honest `I_1_send` (fresh, left) or the attacker forged
-  the `senc(⟨'1',n⟩,psk)`, which requires `Reveal_psk` to have leaked the key
-  (right, with the matching `Honest`).  But it is **not provable by the current
-  prover**: the `B_2_send` branch must chase a received encrypted message through
-  the attacker's knowledge to its fresh origin *or* a key reveal — across the
-  projection-matcher gap (the search reaches neither disjunct from `B_2_send`).
-  Needs the agreement/secrecy-tier machinery: disjunctive + conjunctive
-  (`Reveal & Honest`) consequents *and* a unification matcher / attacker-knowledge
-  search (stage-2).  The *constant-role sender* fragment of it
-  (`Running("R","I",…) ⟹ ∃ Fresh(n)`, the left disjunct alone) is proved above.
+* **`noninjective_agreement_A` / `noninjective_agreement_B`** —
+  `RefutationPlans.noninjective_agreement_A_check` / `_B_check` (aliased
+  below), checked from `noninjectiveAgreementAPlan`/`BPlan` using
+  `agreementSources`.  The `Running` witness lives on the other role's send
+  step: the plan chases the accepted ciphertext (second for A, first for B) to
+  the honest producer, aligns its freshened agents with the antecedent's
+  through the shared psk registration (`freshUnique` + `stepActionEq` +
+  `rewriteObserved`), and closes the negated witness syntactically; the
+  compromise branches reuse the nonce-secrecy `Reveal ∧ Honest` escape.
 
-* **`noninjective_agreement_A` / `noninjective_agreement_B`** — the consequent is
-  a **disjunction** (honest correspondence ∨ `Reveal`).  The `∧`/`∨` consequent
-  layer now exists and is verified (`checkGoal`/`checkGoal_sound`, with
-  `tamarin_check` reflecting `&`/`|`), so the *shape* is in fragment.  What is
-  still missing is the right disjunct's content: `∃ X #r. Reveal(X) @ r &
-  Honest(X) @ i` needs (a) an action-at-the-antecedent-timepoint leaf
-  (`Honest(X) @ i`), and (b) attacker-knowledge backward search so a producer
-  that can only be forged discharges via `Reveal`.  Neither disjunct of these
-  lemmas is individually backward-reachable, so the present `orL`/`orR` (prove
-  one disjunct) does not yet close them — that is the agreement tier.
+* **`runningImpliesFreshLemma`, full disjunctive form** —
+  `RefutationPlans.running_implies_fresh_full_check` (aliased below).  The
+  quantified roles defeat the directional matcher, so `actionOrigin`'s
+  conditional bodies freshen both emitters; `stepActionEq` +
+  `decomposeTermEq` recover the argument equations, the `Fresh` witness comes
+  from the built-in `fr` producer, and the `B_2_send` branch reuses the
+  first-ciphertext chase with the `Reveal ∧ Honest` escape.
 
-* **`injective_agreement_A`** — the above plus step **uniqueness**
-  (`∀ #ii. Commit@ii ⟹ #i = #ii`), i.e. a universal-over-time / injectivity
-  argument.
+* **`injective_agreement_A`** —
+  `RefutationPlans.injective_agreement_A_check` (aliased below).  The
+  uniqueness conjunct negates to a second `Commit` observation:
+  `openExistsFormula` introduces it at a fresh slot, and `chainUnique`
+  collides the two observations through the certified linear lineage
+  `St_I_1 ← Fr n` (`chainCollision_sound`).
 
-The deep-embedded `TraceFormula` language already expresses all of these; the
-gap is purely in the proof automation (the prover currently automates the single
-reachability shape).  Extending it — disjunctive/negated consequents, secrecy,
-injectivity — is the next body of work.
+NOT APPLICABLE
+--------------
+* **`injective_agreement_B`** — commented out in `minimal.spthy`; it does not
+  hold (the responder commits before the initiator confirms, so one first
+  message replayed to two responder sessions yields two commits).
+
+Every `minimal.spthy` lemma that holds is proved.  The remaining work is
+automation: the refutation plans above are supplied proof data, and searching
+for them is the open problem.
 -/
 
 namespace TamaleanMinimalExample.SpthyLemmas
 
-open TamaleanCore
+open TamaleanCore TamaleanMinimalExample.Signature
+  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
@@ -87,5 +86,42 @@ theorem executable :
 /-- `minimal.spthy`'s `nonce_secrecy`, in its full form. -/
 theorem nonce_secrecy : RefutationPlans.nonceSecrecyProperty :=
   RefutationPlans.nonce_secrecy_full_check
+
+/-- `minimal.spthy`'s `noninjective_agreement_A`. -/
+theorem noninjective_agreement_A :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+  RefutationPlans.noninjective_agreement_A_check
+
+/-- `minimal.spthy`'s `runningImpliesFreshLemma`, full disjunctive form. -/
+theorem runningImpliesFresh :
+    tamarinProperty
+      All S1 S2 I R n #i.
+        Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
+          ==> (Ex #j. Fresh(n) @ #j)
+            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) :=
+  RefutationPlans.running_implies_fresh_full_check
+
+/-- `minimal.spthy`'s `injective_agreement_A`. -/
+theorem injective_agreement_A :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+  RefutationPlans.injective_agreement_A_check
+
+/-- `minimal.spthy`'s `noninjective_agreement_B`. -/
+theorem noninjective_agreement_B :
+    tamarinProperty
+      All A B t #i.
+        Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+  RefutationPlans.noninjective_agreement_B_check
 
 end TamaleanMinimalExample.SpthyLemmas

@@ -146,6 +146,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Rewrite an observed action along a context equation `eqTerm src dst`
   (either orientation): adds the observation with `src` replaced by `dst`. -/
   | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
+  /-- Decompose one context equation between two same-headed function
+  applications into their per-argument equations. -/
+  | decomposeTermEq (lhs rhs : Sig.GTermPattern)
+  /-- Open a positive time existential whose body is a conjunction of signed
+  atoms, introducing every atom at a fresh witness slot. -/
+  | openExistsFormula (formula : NNFFormula Sig)
+  /-- Two observations of `A` collide through a certified linear lineage
+  bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
+  | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
+      (chain : List (GFactPattern Sig)) (off : Nat)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

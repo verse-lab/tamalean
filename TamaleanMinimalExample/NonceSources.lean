@@ -30,12 +30,6 @@ def firstCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
 
 /-! ## Context observations used by the refinements -/
 
-private def hasFactInState (F : GFactPattern protocolSig)
-    (ctx : Ctx protocolSig) : Bool :=
-  ctx.any fun c => match c with
-    | .factInState F' _ => decide (F' = F)
-    | _ => false
-
 /-- Find a freshness consumption whose step is known to be either the honest
 nonce sender or PSK registration.  These are exactly the two fresh uses reached
 by the hand-written MinimalPSK plan. -/
@@ -116,43 +110,36 @@ private theorem realizeSingleton
 /-! ## Structured first-ciphertext sources -/
 
 def firstCipherKUAlternatives (s k : protocolSig.GTermPattern)
-    (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
-  if hasFactInState (.KU s) ctx then
-    let cipher := firstCipherP s k
-    some [
-      { description := "first ciphertext learned via KD"
-        ingredientFacts := [.KD cipher] },
-      { description := "first ciphertext constructed from known nonce and key"
-        ingredientFacts := [.KU k] }]
-  else none
+    (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
+  let cipher := firstCipherP s k
+  some [
+    { description := "first ciphertext learned via KD"
+      ingredientFacts := [.KD cipher] },
+    { description := "first ciphertext constructed from known nonce and key"
+      ingredientFacts := [.KU k] }]
 
 def firstCipherKURefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KU (firstCipherP s k)) where
   alternatives := firstCipherKUAlternatives s k
   sound := by
     intro dt htr _hfu ctx cases hcases hfact hreal
-    simp only [firstCipherKUAlternatives] at hcases
-    by_cases hknown : hasFactInState (.KU s) ctx = true
-    · rw [if_pos hknown] at hcases
-      simp only [Option.some.injEq] at hcases
-      subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
-      obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
-      obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-      rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
-      · refine ⟨
-          { description := "first ciphertext learned via KD"
-            ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
-        apply realizeSingleton tv iv henv
-        simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
-          sencP, pairP, constP] using hKD
-      · refine ⟨
-          { description := "first ciphertext constructed from known nonce and key"
-            ingredientFacts := [.KU k] }, by simp,
-          realizeSingleton tv iv henv _ ?_⟩
-        simpa [GFactPattern.eval] using hkey
-    · rw [if_neg hknown] at hcases
-      simp at hcases
+    simp only [firstCipherKUAlternatives, Option.some.injEq] at hcases
+    subst cases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+    obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+    rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
+    · refine ⟨
+        { description := "first ciphertext learned via KD"
+          ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
+      apply realizeSingleton tv iv henv
+      simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
+        sencP, pairP, constP] using hKD
+    · refine ⟨
+        { description := "first ciphertext constructed from known nonce and key"
+          ingredientFacts := [.KU k] }, by simp,
+        realizeSingleton tv iv henv _ ?_⟩
+      simpa [GFactPattern.eval] using hkey
 
 def firstCipherKUSources : SourceRefinement registry where
   pattern := .KU (firstCipherP (mv 0) (mv 1))
@@ -195,6 +182,85 @@ def firstCipherKDSources : SourceRefinement registry where
     let query := GFactPattern.KD (firstCipherP s k)
     let raw := registry.rawSources query
     { raw with refined := some (firstCipherKDRefined s k) }
+
+/-! ## Structured second-ciphertext sources -/
+
+/-- The second protocol ciphertext, at pattern level. -/
+def secondCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
+  sencP (pairP (constP "2") (hashP t)) k
+
+def secondCipherKUAlternatives (s k : protocolSig.GTermPattern)
+    (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
+  some [
+    { description := "second ciphertext learned via KD"
+      ingredientFacts := [.KD (secondCipherP s k)] },
+    { description := "second ciphertext constructed from known hash and key"
+      ingredientFacts := [.KU k] }]
+
+def secondCipherKURefined (s k : protocolSig.GTermPattern) :
+    RefinedSources registry (.KU (secondCipherP s k)) where
+  alternatives := secondCipherKUAlternatives s k
+  sound := by
+    intro dt htr _hfu ctx cases hcases hfact hreal
+    simp only [secondCipherKUAlternatives, Option.some.injEq] at hcases
+    subst cases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+    obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+    rcases secondCiphertext_KU_sources htr hpre hKU with hKD | hkey
+    · refine ⟨
+        { description := "second ciphertext learned via KD"
+          ingredientFacts := [.KD (secondCipherP s k)] }, by simp, ?_⟩
+      apply realizeSingleton tv iv henv
+      simpa [secondCipherP, GFactPattern.eval, GTermPattern.eval,
+        sencP, pairP, hashP, constP] using hKD
+    · refine ⟨
+        { description := "second ciphertext constructed from known hash and key"
+          ingredientFacts := [.KU k] }, by simp,
+        realizeSingleton tv iv henv _ ?_⟩
+      simpa [GFactPattern.eval] using hkey
+
+def secondCipherKUSources : SourceRefinement registry where
+  pattern := .KU (secondCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let query := GFactPattern.KU (secondCipherP s k)
+    let raw := registry.rawSources query
+    { raw with refined := some (secondCipherKURefined s k) }
+
+def secondCipherKDAlternatives (s k : protocolSig.GTermPattern)
+    (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
+  some [
+    { description := "second ciphertext received from the network"
+      ingredientFacts := [.Out (secondCipherP s k)] }]
+
+def secondCipherKDRefined (s k : protocolSig.GTermPattern) :
+    RefinedSources registry (.KD (secondCipherP s k)) where
+  alternatives := secondCipherKDAlternatives s k
+  sound := by
+    intro dt htr _hfu ctx cases hcases hfact hreal
+    simp only [secondCipherKDAlternatives, Option.some.injEq] at hcases
+    subst cases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    obtain ⟨knowledgeSlot, hknowledge⟩ := hfact
+    obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+    have hout := secondCiphertext_KD_source_Out htr hpre hKD
+    refine ⟨
+      { description := "second ciphertext received from the network"
+        ingredientFacts := [.Out (secondCipherP s k)] }, by simp, ?_⟩
+    apply realizeSingleton tv iv henv
+    simpa [secondCipherP, GFactPattern.eval, GTermPattern.eval,
+      sencP, pairP, hashP, constP] using hout
+
+def secondCipherKDSources : SourceRefinement registry where
+  pattern := .KD (secondCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let query := GFactPattern.KD (secondCipherP s k)
+    let raw := registry.rawSources query
+    { raw with refined := some (secondCipherKDRefined s k) }
 
 /-! ## Honestly consumed fresh atoms -/
 
@@ -405,7 +471,18 @@ def honestFreshKDSources : SourceRefinement registry where
 
 /-! ## Source-shape checks -/
 
-example : firstCipherKUAlternatives (mv 0) (mv 1) [] = none := by
+example :
+    (firstCipherKUAlternatives (mv 0) (mv 1) []).map
+        (fun cases => cases.map (·.description)) =
+      some ["first ciphertext learned via KD",
+        "first ciphertext constructed from known nonce and key"] := by
+  native_decide
+
+example :
+    (secondCipherKUAlternatives (mv 0) (mv 1) []).map
+        (fun cases => cases.map (·.description)) =
+      some ["second ciphertext learned via KD",
+        "second ciphertext constructed from known hash and key"] := by
   native_decide
 
 example :
@@ -427,6 +504,15 @@ example :
 /-- Structured schemas precede their broad honest-fresh fallbacks. -/
 def nonceSources : List (SourceRefinement registry) :=
   [firstCipherKUSources, firstCipherKDSources,
+    honestFreshKUSources, honestFreshKDSources]
+
+/-- The agreement lemmas additionally chase the second ciphertext.  The
+structured first/second schemas never match each other's queries (tag
+mismatch) nor bare-meta queries, so the honest-fresh fallbacks are reached
+exactly as before. -/
+def agreementSources : List (SourceRefinement registry) :=
+  [firstCipherKUSources, firstCipherKDSources,
+    secondCipherKUSources, secondCipherKDSources,
     honestFreshKUSources, honestFreshKDSources]
 
 end TamaleanMinimalExample.NonceSources

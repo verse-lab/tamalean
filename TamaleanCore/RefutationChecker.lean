@@ -1,6 +1,7 @@
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Constraint
 import TamaleanCore.Freshness
+import TamaleanCore.LinearCollision
 import TamaleanCore.Refutation
 import TamaleanCore.TraceFormula
 
@@ -166,7 +167,7 @@ def actionOriginBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
       else some <|
         (match matchActionPat ap A [] with
           | some σ => matchedRuleBody lr σ off slot
-          | none => [])
+          | none => matchedRuleBody lr [] off slot)
         ++ ctx
 
 /-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
@@ -417,6 +418,67 @@ def checkRewriteObservedReduction (ctx : Ctx Sig) (A : GActionPattern Sig)
         some [Constraint.observed (A.replaceP src dst) slot :: ctx]
       else none
 
+/-- The `decomposeTermEq lhs rhs` reduction: a context equation between two
+same-headed function applications yields the per-argument equations. -/
+def checkDecomposeTermEqReduction (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (Constraint.eqTerm lhs rhs)
+      || ctx.contains (Constraint.eqTerm rhs lhs) then
+    match lhs, rhs with
+    | .func f as, .func g bs =>
+        if f = g ∧ as.length = bs.length then
+          some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+        else none
+    | _, _ => none
+  else none
+
+/-- The body of an openable time existential: a conjunction of signed atoms. -/
+private def conjSignedAtoms : NNFFormula Sig → Option (List (Bool × FormulaAtom Sig))
+  | .atom b a => some [(b, a)]
+  | .and l r =>
+      match conjSignedAtoms l, conjSignedAtoms r with
+      | some ls, some rs => some (ls ++ rs)
+      | _, _ => none
+  | _ => none
+
+/-- The `openExistsFormula` reduction: open a positive `∃ #i. ⋀ atoms` at a
+fresh witness slot, adding every signed atom with the bound slot renamed. -/
+def checkOpenExistsFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula phi) then
+    match phi with
+    | .exT bound body =>
+        match conjSignedAtoms body with
+        | some atoms =>
+            let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+            some [atoms.map (fun sa =>
+              Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p))) ++ ctx]
+        | none => none
+    | _ => none
+  else none
+
+/-- The `chainUnique A nPat chain off` reduction: two observations of `A`
+collide through a certified linear lineage bottoming at `Fr nPat`
+(`chainCollision_sound`) — adds their `eqIdx`. -/
+def checkChainUniqueReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
+    (chain : List (GFactPattern Sig)) (off : Nat) : Option (List (Ctx Sig)) :=
+  if registry.frFromFreshB
+      && decide (metaCeil A.metas ≤ off)
+      && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
+      && chainLinks registry nPat chain
+      && actionConsumesFactCheckU registry A (chainTop nPat chain) off then
+    match (ctx.filterMap fun c => match c with
+            | .formula (.atom true (.action A' slot)) =>
+                if A' = A then some slot else none
+            | _ => none) with
+    | s :: rest =>
+      match (rest.filter (· ≠ s)).head? with
+      | none => none
+      | some t => some [Constraint.eqIdx s t :: ctx]
+    | [] => none
+  else none
+
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**.  Each
 arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
@@ -433,6 +495,10 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
   | .stepActionEq A₁ A₂ => checkStepActionEqReduction ctx A₁ A₂
   | .rewriteObserved A src dst => checkRewriteObservedReduction ctx A src dst
+  | .decomposeTermEq lhs rhs => checkDecomposeTermEqReduction ctx lhs rhs
+  | .openExistsFormula phi => checkOpenExistsFormula ctx phi
+  | .chainUnique A nPat chain off =>
+      checkChainUniqueReduction registry ctx A nPat chain off
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and
@@ -1292,7 +1358,7 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
     let body : Ctx Sig :=
       (match matchActionPat ap A [] with
         | some σ => matchedRuleBody R₀ σ off slot
-        | none => [])
+        | none => matchedRuleBody R₀ [] off slot)
     have hbranch : (body ++ ctx) ∈ actionOriginBranches registry ctx A slot := by
       rw [actionOriginBranches]
       simp only [List.mem_flatMap]
@@ -1308,7 +1374,10 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
       show Constraint.holds _ _ _ _ c
       simp only [body] at hc
       cases hm : matchActionPat ap A [] with
-      | none => rw [hm] at hc; simp at hc
+      | none =>
+        rw [hm] at hc
+        exact matchedRuleBody_holds registry [] off slot tv iv hi rfl hside hpre hprem
+          (fun id hsome => by simp [Bindings.lookup] at hsome) c hc
       | some σ =>
         rw [hm] at hc
         have hAqv : ap.eval dt[iv slot].valuation
@@ -1483,6 +1552,82 @@ case-context is again realised — the branch matching the step that actually fi
 `∀`) so it is sound for branching reductions too; the realised branch's
 realisation extends the original with what the verified primitive supplies.  This
 is the heart of the structural soundness. -/
+private theorem conjSignedAtoms_sound {body : NNFFormula Sig}
+    {atoms : List (Bool × FormulaAtom Sig)}
+    (h : conjSignedAtoms body = some atoms)
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {ivb : TimeValuation}
+    (heval : body.eval dt tv ivb) :
+    ∀ sa ∈ atoms, (NNFFormula.atom sa.1 sa.2).eval dt tv ivb := by
+  induction body generalizing atoms with
+  | atom b a =>
+      simp only [conjSignedAtoms, Option.some.injEq] at h
+      subst h
+      intro sa hsa
+      simp only [List.mem_singleton] at hsa
+      subst hsa
+      exact heval
+  | and l r ihl ihr =>
+      simp only [conjSignedAtoms] at h
+      cases hl : conjSignedAtoms l with
+      | none => rw [hl] at h; simp at h
+      | some ls =>
+        cases hr : conjSignedAtoms r with
+        | none => rw [hl, hr] at h; simp at h
+        | some rs =>
+          rw [hl, hr] at h
+          simp only [Option.some.injEq] at h
+          subst h
+          intro sa hsa
+          rcases List.mem_append.mp hsa with hsa | hsa
+          · exact ihl hl heval.1 sa hsa
+          · exact ihr hr heval.2 sa hsa
+  | tt => simp [conjSignedAtoms] at h
+  | ff => simp [conjSignedAtoms] at h
+  | or _ _ _ _ => simp [conjSignedAtoms] at h
+  | allM _ _ _ _ => simp [conjSignedAtoms] at h
+  | exM _ _ _ _ => simp [conjSignedAtoms] at h
+  | allT _ _ _ => simp [conjSignedAtoms] at h
+  | exT _ _ _ => simp [conjSignedAtoms] at h
+
+private theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
+    {atoms : List (Bool × FormulaAtom Sig)}
+    (h : conjSignedAtoms body = some atoms) :
+    ∀ sa ∈ atoms, ∀ s ∈ (sa.2).toTrace.timeMetas, s ∈ body.timeMetas := by
+  induction body generalizing atoms with
+  | atom b a =>
+      simp only [conjSignedAtoms, Option.some.injEq] at h
+      subst h
+      intro sa hsa
+      simp only [List.mem_singleton] at hsa
+      subst hsa
+      intro s hs
+      cases b <;> simpa [NNFFormula.timeMetas, NNFFormula.toTrace,
+        TraceFormula.timeMetas] using hs
+  | and l r ihl ihr =>
+      simp only [conjSignedAtoms] at h
+      cases hl : conjSignedAtoms l with
+      | none => rw [hl] at h; simp at h
+      | some ls =>
+        cases hr : conjSignedAtoms r with
+        | none => rw [hl, hr] at h; simp at h
+        | some rs =>
+          rw [hl, hr] at h
+          simp only [Option.some.injEq] at h
+          subst h
+          intro sa hsa s hs
+          simp only [NNFFormula.timeMetas, NNFFormula.toTrace,
+            TraceFormula.timeMetas, List.mem_append]
+          rcases List.mem_append.mp hsa with hsa | hsa
+          · exact .inl (ihl hl sa hsa s hs)
+          · exact .inr (ihr hr sa hsa s hs)
+  | tt => simp [conjSignedAtoms] at h
+  | ff => simp [conjSignedAtoms] at h
+  | or _ _ _ _ => simp [conjSignedAtoms] at h
+  | allM _ _ _ _ => simp [conjSignedAtoms] at h
+  | exM _ _ _ _ => simp [conjSignedAtoms] at h
+  | allT _ _ _ => simp [conjSignedAtoms] at h
+  | exT _ _ _ => simp [conjSignedAtoms] at h
+
 theorem checkReduction_sound (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -1836,6 +1981,202 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         · exact henv _ hc
       · simp only [if_neg hcond] at hred
         exact absurd hred (by simp)
+  | decomposeTermEq lhs rhs =>
+    simp only [checkReduction, checkDecomposeTermEqReduction] at hred
+    by_cases hcond : (ctx.contains (Constraint.eqTerm lhs rhs)
+        || ctx.contains (Constraint.eqTerm rhs lhs)) = true
+    · simp only [if_pos hcond] at hred
+      have heq : lhs.eval tv = rhs.eval tv := by
+        simp only [Bool.or_eq_true] at hcond
+        rcases hcond with h | h
+        · have hmem := henv _ (by
+            simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
+          simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.eval,
+            FormulaAtom.eval] using hmem
+        · have hmem := henv _ (by
+            simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
+          exact (by simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.eval,
+            FormulaAtom.eval] using hmem : rhs.eval tv = lhs.eval tv).symm
+      cases lhs with
+      | metaVar _ => simp at hred
+      | concrete _ => simp at hred
+      | func f as =>
+        cases rhs with
+        | metaVar _ => simp at hred
+        | concrete _ => simp at hred
+        | func g bs =>
+          by_cases hfg : f = g ∧ as.length = bs.length
+          · simp only [if_pos hfg, Option.some.injEq] at hred
+            subst hred
+            simp only [GTermPattern.eval_func] at heq
+            injection heq with _ hargs
+            refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+            intro c hc
+            rcases List.mem_append.mp hc with hc | hc
+            · rw [List.mem_map] at hc
+              obtain ⟨e, hemem, rfl⟩ := hc
+              simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.eval,
+                FormulaAtom.eval]
+              exact zip_eval_eq_of_map_eval_eq hargs hemem
+            · exact henv _ hc
+          · simp only [if_neg hfg] at hred
+            exact absurd hred (by simp)
+    · simp only [if_neg hcond] at hred
+      exact absurd hred (by simp)
+  | openExistsFormula phi =>
+    simp only [checkReduction, checkOpenExistsFormula] at hred
+    by_cases hm : Constraint.formula phi ∈ ctx
+    · rw [if_pos (by simpa using hm)] at hred
+      cases phi with
+      | exT bound body =>
+        have hred' : (match conjSignedAtoms body with
+            | some atoms =>
+                some [atoms.map (fun sa =>
+                  Constraint.formula (.atom sa.1
+                    (sa.2.renameSlot bound ⟨ctxSlotCeil ctx⟩))) ++ ctx]
+            | none => none) = some ctxs := hred
+        cases hatoms : conjSignedAtoms body with
+        | none => rw [hatoms] at hred'; simp at hred'
+        | some atoms =>
+          rw [hatoms] at hred'
+          simp only [Option.some.injEq] at hred'
+          subst hred'
+          have hex : ∃ k, body.eval dt tv (iv.set bound k) := henv _ hm
+          obtain ⟨k, hk⟩ := hex
+          let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+          let iv' : TimeValuation := fun s => if s = p then k else iv s
+          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv', ?_⟩
+          intro c hc
+          rcases List.mem_append.mp hc with hc | hc
+          · rw [List.mem_map] at hc
+            obtain ⟨⟨b, a⟩, hsamem, rfl⟩ := hc
+            have hbase := conjSignedAtoms_sound hatoms hk _ hsamem
+            have hdst : iv' p = TimeValuation.set iv bound k bound := by
+              simp [iv', TimeValuation.set]
+            have hagree : ∀ s ∈ a.toTrace.timeMetas, s ≠ bound →
+                iv' s = TimeValuation.set iv bound k s := by
+              intro s hs hsb
+              have hlt : s.val < ctxSlotCeil ctx := by
+                apply slot_lt_ctxSlotCeil hm
+                show s ∈ (NNFFormula.exT bound body).timeMetas
+                simpa [NNFFormula.timeMetas, NNFFormula.toTrace,
+                  TraceFormula.timeMetas] using
+                  conjSignedAtoms_timeMetas hatoms _ hsamem s hs
+              simp only [iv', TimeValuation.set]
+              rw [if_neg (by
+                  intro hsp
+                  rw [hsp] at hlt
+                  exact Nat.lt_irrefl _ hlt),
+                if_neg hsb]
+            have hEq := FormulaAtom.renameSlot_eval (dt := dt) (tv := tv) a
+              hdst hagree
+            show (NNFFormula.atom b (a.renameSlot bound p)).eval dt tv iv'
+            cases b
+            · simp only [NNFFormula.eval, hEq]
+              exact hbase
+            · simp only [NNFFormula.eval, hEq]
+              exact hbase
+          · have hagree : ∀ s ∈ c.timeMetas, iv' s = iv s := by
+              intro s hs
+              have hlt : s.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hs
+              simp only [iv']
+              rw [if_neg (by
+                intro heq
+                rw [heq] at hlt
+                exact Nat.lt_irrefl _ hlt)]
+            rw [Constraint.holds_congr_iv registry dt tv c hagree]
+            exact henv _ hc
+      | tt => simp at hred
+      | ff => simp at hred
+      | atom _ _ => simp at hred
+      | and _ _ => simp at hred
+      | or _ _ => simp at hred
+      | allM _ _ _ => simp at hred
+      | exM _ _ _ => simp at hred
+      | allT _ _ => simp at hred
+    · rw [if_neg (by simpa using hm)] at hred
+      simp at hred
+  | chainUnique A nPat chain off =>
+    simp only [checkReduction, checkChainUniqueReduction] at hred
+    by_cases hgate : (registry.frFromFreshB
+        && decide (metaCeil A.metas ≤ off)
+        && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
+        && chainLinks registry nPat chain
+        && actionConsumesFactCheckU registry A (chainTop nPat chain) off) = true
+    · rw [if_pos hgate] at hred
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
+      obtain ⟨⟨⟨⟨hwfB, hoffA⟩, hnoff⟩, hlinks⟩, hca⟩ := hgate
+      have hoslots : ∀ u, u ∈ (ctx.filterMap fun c => match c with
+          | .formula (.atom true (.action A' slot)) =>
+              if A' = A then some slot else none
+          | _ => none) → Constraint.observed A u ∈ ctx := by
+        intro u hu
+        rw [List.mem_filterMap] at hu
+        obtain ⟨c0, hc0mem, hc0eq⟩ := hu
+        cases c0 with
+        | frPremise _ _ => simp at hc0eq
+        | factInState _ _ => simp at hc0eq
+        | premiseAt _ _ => simp at hc0eq
+        | termCondition _ => simp at hc0eq
+        | ruleAt _ _ => simp at hc0eq
+        | formula phi =>
+          cases phi with
+          | atom pol a =>
+            cases pol with
+            | false => simp at hc0eq
+            | true =>
+              cases a with
+              | tLt _ _ => simp at hc0eq
+              | tEq _ _ => simp at hc0eq
+              | mEq _ _ => simp at hc0eq
+              | action A' s' =>
+                by_cases hA : A' = A
+                · subst hA
+                  simp only [if_true, Option.some.injEq] at hc0eq
+                  subst hc0eq
+                  exact hc0mem
+                · simp only [if_neg hA] at hc0eq
+                  exact absurd hc0eq (by simp)
+          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _
+          | exT _ _ => simp at hc0eq
+      generalize hfs : (ctx.filterMap fun c => match c with
+          | .formula (.atom true (.action A' slot)) =>
+              if A' = A then some slot else none
+          | _ => none) = fl at hred ⊢
+      match fl, hfs, hred with
+      | [], _, hred => exact absurd hred (by simp)
+      | s :: rest, hfs, hred =>
+        simp only at hred
+        cases hht : (rest.filter (· ≠ s)).head? with
+        | none => rw [hht] at hred; exact absurd hred (by simp)
+        | some t =>
+          rw [hht] at hred
+          simp only [Option.some.injEq] at hred
+          subst hred
+          have hsmem : Constraint.observed A s ∈ ctx :=
+            hoslots s (by rw [hfs]; exact List.mem_cons_self)
+          have htin : t ∈ rest.filter (· ≠ s) := List.mem_of_mem_head? hht
+          have htmem : Constraint.observed A t ∈ ctx :=
+            hoslots t (by
+              rw [hfs]
+              exact List.mem_cons_of_mem _ (List.mem_of_mem_filter htin))
+          have hoa : dt.actionAtIdx (A.eval tv) (iv s) := henv _ hsmem
+          have hob : dt.actionAtIdx (A.eval tv) (iv t) := henv _ htmem
+          have heq : iv s = iv t :=
+            chainCollision_sound registry (GRuleRegistry.frFromFresh_of_B hwfB)
+              hoffA hoffA hnoff hlinks hca hca htr hfu tv hoa hob
+          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+          intro c hc'
+          rcases List.mem_cons.mp hc' with h | h
+          · subst h
+            by_cases hst : s.val ≤ t.val
+            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+                FormulaAtom.eval] using heq
+            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+                FormulaAtom.eval] using heq.symm
+          · exact henv c h
+    · rw [if_neg hgate] at hred
+      exact absurd hred (by simp)
 
 mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
