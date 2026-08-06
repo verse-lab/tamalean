@@ -202,24 +202,34 @@ private def producerConditionalBody (lr : GLawfulProtocolRule Sig)
   matchedRuleBody lr empty off p ++
     equations.map (fun equation => Constraint.eqTerm equation.1 equation.2)
 
+/-- The consuming slot of a `producer F` query: the first `factInState F slot`
+in the context.  Deterministic, so the soundness proof can destruct the same
+occurrence the checker selected. -/
+def consumedSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
+  (ctx.filterMap fun c => match c with
+    | .factInState F' slot => if F' = F then some slot else none
+    | _ => none).head?
+
 /-- The candidate **producer** branches for `producer F` consuming a `factInState
 F slot`. Each rule in the resolved proof-carrying source set with a conclusion
 `fp` matching `F` (bindings `σ`) becomes one branch: a fresh slot `p`
-(`ctxSlotCeil ctx`) names the producing step.  The rule's substituted actions are
-surfaced as observations, and its substituted premises as facts available before
-`p`, following the rule identity and side conditions (with an additional linear
-view for `Fr`).  If directional projection matching fails, the rule parameters
-are freshened and argument equations relate the structured conclusion to the
-open query. -/
+(`ctxSlotCeil ctx`) names the producing step, which `Sources.producer` places
+strictly before the consuming step (`ltIdx p slot`).  The rule's substituted
+actions are surfaced as observations, and its substituted premises as facts
+available before `p`, following the rule identity and side conditions (with an
+additional linear view for `Fr`).  If directional projection matching fails, the
+rule parameters are freshened and argument equations relate the structured
+conclusion to the open query. -/
 def producerBranches (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
-    (F : GFactPattern Sig) : List (Ctx Sig) :=
+    (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
   (registry.resolveSources refs F).rules.flatMap fun lr =>
     lr.rule.conclusions.filterMap fun fp =>
       if fp.clash F then none
       else some <|
+        Constraint.ltIdx p slot ::
         (match matchFactPat fp F [] with
           | some σ => matchedRuleBody lr σ off p
           | none => producerConditionalBody lr fp F off p)
@@ -233,8 +243,8 @@ example :
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := ⟨[AttackerRules.isend Sig]⟩
-    producerBranches registry [] ctx F =
-      [[.ruleAt (AttackerRules.isend Sig) ⟨1⟩,
+    producerBranches registry [] ctx F ⟨0⟩ =
+      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨1⟩,
         .observed (.K t) ⟨1⟩, .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
         .factInState F ⟨0⟩]] := by
   rfl
@@ -244,8 +254,8 @@ example :
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := ⟨[AttackerRules.pub Sig]⟩
-    producerBranches registry [] ctx F =
-      [[.ruleAt (AttackerRules.pub Sig) ⟨1⟩,
+    producerBranches registry [] ctx F ⟨0⟩ =
+      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.pub Sig) ⟨1⟩,
         .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
         .factInState F ⟨0⟩]] := by
   rfl
@@ -255,8 +265,8 @@ example :
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := ⟨[AttackerRules.genFresh Sig]⟩
-    producerBranches registry [] ctx F =
-      [[.ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
+    producerBranches registry [] ctx F ⟨0⟩ =
+      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
         .observed (.KU t) ⟨1⟩, .factInState (.Fr t) ⟨1⟩,
         .frPremise t ⟨1⟩, .factInState F ⟨0⟩]] := by
   rfl
@@ -275,16 +285,15 @@ the immediate rules selected by `resolveSources refs F` (`producerBranches`). -/
 def checkProducerReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
-  if ctx.any fun c => match c with
-        | .factInState F' _ => F' = F
-        | _ => false then
+  match consumedSlot? F ctx with
+  | some slot =>
     match (registry.resolveSources refs F).refined with
     | some refined =>
         match refined.alternatives ctx with
         | some cases => some (refinedSourceBranches ctx cases)
-        | none => some (producerBranches registry refs ctx F)
-    | none => some (producerBranches registry refs ctx F)
-  else none
+        | none => some (producerBranches registry refs ctx F slot)
+    | none => some (producerBranches registry refs ctx F slot)
+  | none => none
 
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
 NNF shape `exT bound (atom true (action A bound))` is accepted.  The original
@@ -1110,6 +1119,27 @@ def LeavesClosed (registry : GRuleRegistry Sig)
   | none => False
   | some leaves => ∀ l ∈ leaves, CtxRealized registry dt l → False
 
+/-- Decode the slot chosen by the `producer` scan: it comes from a
+`factInState F slot ∈ ctx`. -/
+private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
+    {slot : TimeMetaId} (hhd : consumedSlot? F ctx = some slot) :
+    Constraint.factInState F slot ∈ ctx := by
+  unfold consumedSlot? at hhd
+  have hmem := List.mem_of_mem_head? hhd
+  rw [List.mem_filterMap] at hmem
+  obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
+  cases c0 with
+  | factInState F' s' =>
+    by_cases hF : F' = F
+    · subst hF; simp only [if_true, Option.some.injEq] at hc0eq
+      subst hc0eq; exact hc0mem
+    · simp only [if_neg hF] at hc0eq; exact absurd hc0eq (by simp)
+  | formula _ => simp at hc0eq
+  | frPremise _ _ => simp at hc0eq
+  | premiseAt _ _ => simp at hc0eq
+  | termCondition _ => simp at hc0eq
+  | ruleAt _ _ => simp at hc0eq
+
 /-- Decode the slot chosen by the `observed A ·` scan: it comes from an
 `observed A slot ∈ ctx`. -/
 private theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
@@ -1452,15 +1482,14 @@ and argument equations relate the source conclusion to the open query. -/
 private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (hF : ∃ slot, Constraint.factInState F slot ∈ ctx)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
+    (hfismem : Constraint.factInState F slot ∈ ctx)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∃ ctx' ∈ producerBranches registry refs ctx F,
+    ∃ ctx' ∈ producerBranches registry refs ctx F slot,
       CtxRealized registry dt ctx' := by
-  obtain ⟨slot, hfismem⟩ := hF
   obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
-  obtain ⟨j, hjlen, _hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
+  obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
     (registry.resolveSources refs F).producer htr hsteps hFmem
   set R₀ := dt[j].lawfulRule with hR₀
   rw [GStep.mem_conclusion] at hCj
@@ -1479,7 +1508,8 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     match matchFactPat fp F [] with
     | some σ => matchedRuleBody R₀ σ off p
     | none => producerConditionalBody R₀ fp F off p
-  have hbranch : (body ++ ctx) ∈ producerBranches registry refs ctx F := by
+  have hbranch : (Constraint.ltIdx p slot :: body ++ ctx)
+      ∈ producerBranches registry refs ctx F slot := by
     rw [producerBranches]
     simp only [List.mem_flatMap]
     refine ⟨R₀, hsource, ?_⟩
@@ -1496,6 +1526,20 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
     matchedRuleBody_holds registry σ off p tv iv' hjlen hivp hsidej hpre₀ hprem hagree
   refine ⟨_, hbranch, tv', iv', ?_⟩
   intro c hc
+  rcases List.mem_cons.mp hc with rfl | hc
+  · -- the new ordering edge: the producing step is strictly earlier
+    simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.eval, FormulaAtom.eval]
+    have hslotne : slot ≠ p := by
+      intro heq
+      have hlt : slot.val < ctxSlotCeil ctx :=
+        slot_lt_ctxSlotCeil hfismem (by simp [Constraint.timeMetas])
+      rw [heq] at hlt
+      exact Nat.lt_irrefl _ hlt
+    have hivslot : iv' slot = iv slot := by
+      simp only [iv']
+      rw [if_neg hslotne]
+    rw [hivp, hivslot]
+    exact hji
   rcases List.mem_append.mp hc with hc | hc
   · simp only [body] at hc
     cases hm : matchFactPat fp F [] with
@@ -1554,28 +1598,19 @@ theorem producer_sound (registry : GRuleRegistry Sig)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkProducerReduction] at hred
-  by_cases hany : (ctx.any fun c => match c with
-      | .factInState F' _ => F' = F | _ => false) = true
-  · rw [if_pos hany] at hred
-    have hF : ∃ slot, Constraint.factInState F slot ∈ ctx := by
-      rw [List.any_eq_true] at hany
-      obtain ⟨c0, hc0mem, hc0⟩ := hany
-      cases c0 with
-      | formula _ => simp at hc0
-      | factInState F' slot =>
-        simp only [decide_eq_true_eq] at hc0
-        subst F'
-        exact ⟨slot, hc0mem⟩
-      | frPremise _ _ => simp at hc0
-      | premiseAt _ _ => simp at hc0
-      | termCondition _ => simp at hc0
-      | ruleAt _ _ => simp at hc0
+  cases hslot : consumedSlot? F ctx with
+  | none =>
+      rw [hslot] at hred
+      simp at hred
+  | some slot =>
+    rw [hslot] at hred
+    have hfismem := consumedSlot?_mem hslot
     cases hrefined : (registry.resolveSources refs F).refined with
     | none =>
         rw [hrefined] at hred
         simp only [Option.some.injEq] at hred
         subst ctxs
-        exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+        exact producerBranches_sound registry refs htr ctx F slot hfismem tv iv henv
     | some refined =>
         rw [hrefined] at hred
         simp only at hred
@@ -1584,18 +1619,15 @@ theorem producer_sound (registry : GRuleRegistry Sig)
             rw [halternatives] at hred
             simp only [Option.some.injEq] at hred
             subst ctxs
-            exact producerBranches_sound registry refs htr ctx F hF tv iv henv
+            exact producerBranches_sound registry refs htr ctx F slot hfismem tv iv henv
         | some cases =>
             rw [halternatives] at hred
             simp only [Option.some.injEq] at hred
             subst ctxs
             obtain ⟨sourceCase, hcase, hreal⟩ :=
-              refined.sound htr hfu halternatives hF ⟨tv, iv, henv⟩
+              refined.sound htr hfu halternatives ⟨slot, hfismem⟩ ⟨tv, iv, henv⟩
             refine ⟨sourceCase.materialize ctx, ?_, hreal⟩
             exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
-  · simp only [Bool.not_eq_true] at hany
-    rw [if_neg (by simp [hany])] at hred
-    simp at hred
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced

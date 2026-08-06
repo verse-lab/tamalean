@@ -73,4 +73,46 @@ theorem nonce_secrecy_escape_hatch : nonceSecrecyProperty := by
   · grind
   · grind
 
+/-!
+## Timepoint ordering, leaf-first
+
+The `producer` reduction surfaces `ltIdx p slot` (the producing step is
+strictly before the consuming one); the leaves realize it as a `Nat`
+inequality and the fixed cocktail closes.  No ordering vocabulary exists in
+the checker — `omega`/`grind` do the arithmetic.
+-/
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Witness ordering**: the commit's `St_I_1` producer is `i1Send`, whose
+`Running` sibling plus the producer edge witnesses `∃#j … ∧ #j < #i`. -/
+theorem commit_implies_running_before :
+    tamarinProperty
+      All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+        ==> Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i := by
+  check_open commitRunningBeforePlan
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Antecedent-pair ordering**: the antecedent `Running` and the commit's
+`i1Send` producer consume the same `Fr` nonce, so `freshUnique` collides them
+and the producer edge orders the pair (`iv j = iv p < iv i` by omega). -/
+theorem running_before_commit :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> #j < #i := by
+  check_open runningBeforeCommitPlan
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Two-hop ordering chain**: commit → `i1Send` → `fr`; the leaf combines a
+universal instantiation with transitive chaining of the two producer edges
+(`q < p < i`) — the miniature of the ordered-agreement witness leaf. -/
+theorem commit_implies_fresh_before :
+    tamarinProperty
+      All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+        ==> Ex #j. Fresh(t) @ #j & #j < #i := by
+  check_open commitFreshBeforePlan
+
 end TamaleanMinimalExample.HybridChecks

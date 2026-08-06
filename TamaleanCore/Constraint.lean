@@ -68,6 +68,11 @@ def neIdx (s t : TimeMetaId) : Constraint Sig :=
   if s.val ≤ t.val then .formula (.atom false (.tEq s t))
   else .formula (.atom false (.tEq t s))
 
+/-- A strict index ordering `s < t`.  Unlike `eqIdx`/`neIdx` the slot order is
+meaningful, so there is no canonicalization. -/
+def ltIdx (s t : TimeMetaId) : Constraint Sig :=
+  .formula (.atom true (.tLt s t))
+
 /-- A conditional free-term equation.  Producer splitting uses this when a
 structured conclusion can equal an open query but directional projection
 matching cannot instantiate the query metavariables. -/

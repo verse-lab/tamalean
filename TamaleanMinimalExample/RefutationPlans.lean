@@ -1088,7 +1088,7 @@ private def kuSourceCtx : Ctx protocolSig :=
 
 example :
     checkReduction registry [anyKUSources] kuSourceCtx (.producer (.KU (mv 17))) =
-      some (producerBranches registry [anyKUSources] kuSourceCtx (.KU (mv 17))) := by
+      some (producerBranches registry [anyKUSources] kuSourceCtx (.KU (mv 17)) ⟨0⟩) := by
   rfl
 
 example : (anyKUSources.resolve? (.KU (mv 17))).isSome = true := by
@@ -1121,5 +1121,41 @@ theorem running_implies_fresh_check_with_sources :
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   check runningPlan using [anyKUSources]
+
+/-!
+## Timepoint-ordering demos (leaf-first)
+
+Each `producer` node now surfaces the strict ordering `ltIdx p slot` of the
+producing step below the consuming one.  The plans stop at open leaves; the
+ordering hypotheses realize as `Nat` inequalities and the hybrid cocktail
+(`omega`/`grind`) closes them — no ordering vocabulary in the checker.
+-/
+
+/-- Witness ordering: the commit's state fact leads to `i1Send`, whose
+`Running` sibling plus the producer edge is a complete `∃#j … ∧ #j < #i`
+witness. -/
+def commitRunningBeforePlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQA)
+    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
+      [.close .contra]]
+
+/-- Antecedent-pair ordering: both observations consume the same `Fr` nonce —
+the antecedent `Running` directly, the commit through its `i1Send` producer —
+so `freshUnique` collides the producer with the `Running` step and the
+producer edge orders it below the commit. -/
+def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin (runningRIW (mv 0) (mv 1)))
+    [.reduce (.actionOrigin commitQA)
+      [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
+        [.reduce (.freshUnique (mv 2))
+          [.close .contra]]]]
+
+/-- Two-hop ordering chain: commit → `i1Send` → `fr`; the `Fresh` witness sits
+two producer edges below the commit, so the leaf needs transitive chaining. -/
+def commitFreshBeforePlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQA)
+    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
+      [.reduce (.producer (.Fr (mv 2)))
+        [.close .contra]]]
 
 end TamaleanMinimalExample.RefutationPlans

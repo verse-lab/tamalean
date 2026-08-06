@@ -490,7 +490,7 @@ private def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
     rintro ⟨$tv:ident, $iv:ident, $henv:ident⟩
     simp [List.forall_mem_cons,
       Constraint.holds, Constraint.observed, Constraint.eqIdx, Constraint.neIdx,
-      Constraint.eqTerm, Constraint.noAction,
+      Constraint.ltIdx, Constraint.eqTerm, Constraint.noAction,
       NNFFormula.eval, FormulaAtom.eval, FormulaAtom.renameSlot,
       GFactPattern.eval, GActionPattern.eval, GTermPattern.eval,
       GTermCondition.eval, VarSort.ok, TimeValuation.set, TermValuation.set,
