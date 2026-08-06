@@ -45,6 +45,16 @@ def ReachableFact (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (fact : GFact Sig) : Prop :=
   ∃ i state, GSteps registry initialState (dt.take i) state ∧ fact ∈ state
 
+/-- A ground fact is available in a reachable prefix strictly below `bound`.
+
+This is the ordering-aware refinement of `ReachableFact`: the ingredient facts
+of a refined source case are all established before the step consuming the
+refined query, so their fresh slots receive `ltIdx` edges below the query
+slot. -/
+def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (bound : Nat) (fact : GFact Sig) : Prop :=
+  ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧ fact ∈ state
+
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
 the completeness contract a covering search relies on — and the soundness
@@ -75,61 +85,102 @@ def toString (sourceCase : FactSourceCase Sig) : String :=
 instance : ToString (FactSourceCase Sig) := ⟨toString⟩
 
 /-- Turn conjunctive ingredient facts into checker constraints.  Each fact
-gets its own fresh time slot because the facts need not coexist in one state.
+gets its own fresh time slot because the facts need not coexist in one state,
+plus an `ltIdx` edge placing it strictly before the consuming query slot.
 The old context is retained unchanged, so shared term metavariables also remain
 shared with the query and with other facts in the case. -/
-def materializeFrom (nextSlot : Nat) : List (GFactPattern Sig) → Ctx Sig
+def materializeFrom (querySlot : TimeMetaId) (nextSlot : Nat) :
+    List (GFactPattern Sig) → Ctx Sig
   | [] => []
   | F :: rest =>
-      Constraint.factInState F ⟨nextSlot⟩ :: materializeFrom (nextSlot + 1) rest
+      Constraint.factInState F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
+        materializeFrom querySlot (nextSlot + 1) rest
 
-def materialize (sourceCase : FactSourceCase Sig) (ctx : Ctx Sig) : Ctx Sig :=
-  materializeFrom (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx
+def materialize (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId)
+    (ctx : Ctx Sig) : Ctx Sig :=
+  materializeFrom querySlot (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx
 
-private theorem slot_ge_of_mem_materializeFrom
-    {nextSlot : Nat} {ingredientFacts : List (GFactPattern Sig)}
-    {c : Constraint Sig} (hc : c ∈ materializeFrom nextSlot ingredientFacts)
+private theorem slot_of_mem_materializeFrom
+    {querySlot : TimeMetaId} {nextSlot : Nat}
+    {ingredientFacts : List (GFactPattern Sig)}
+    {c : Constraint Sig}
+    (hc : c ∈ materializeFrom querySlot nextSlot ingredientFacts)
     {slot : TimeMetaId} (hslot : slot ∈ c.timeMetas) :
-    nextSlot ≤ slot.val := by
+    nextSlot ≤ slot.val ∨ slot = querySlot := by
   induction ingredientFacts generalizing nextSlot with
   | nil => simp [materializeFrom] at hc
   | cons F rest ih =>
       simp only [materializeFrom, List.mem_cons] at hc
-      rcases hc with rfl | hc
+      rcases hc with rfl | rfl | hc
       · simp [Constraint.timeMetas] at hslot
         subst slot
-        exact Nat.le_refl _
-      · exact Nat.le_trans (Nat.le_succ nextSlot)
-          (ih (nextSlot := nextSlot + 1) hc)
+        exact Or.inl (Nat.le_refl _)
+      · simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas,
+          List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hslot
+        rcases hslot with rfl | rfl
+        · exact Or.inl (Nat.le_refl _)
+        · exact Or.inr rfl
+      · rcases ih (nextSlot := nextSlot + 1) hc with hge | hq
+        · exact Or.inl (Nat.le_trans (Nat.le_succ nextSlot) hge)
+        · exact Or.inr hq
 
 private theorem materializeFrom_realized_of_reachable
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
-    {nextSlot : Nat} (hnext : ctxSlotCeil ctx ≤ nextSlot)
+    {querySlot : TimeMetaId} {nextSlot : Nat}
+    (hnext : ctxSlotCeil ctx ≤ nextSlot) (hq : querySlot.val < nextSlot)
     (ingredientFacts : List (GFactPattern Sig))
     (hreachable : ∀ F ∈ ingredientFacts,
-      ReachableFact registry dt (F.eval tv)) :
-    ∃ iv', ∀ c ∈ materializeFrom nextSlot ingredientFacts ++ ctx,
-      c.holds registry dt tv iv' := by
-  induction ingredientFacts generalizing nextSlot iv with
+      ReachableFactBefore registry dt (iv querySlot) (F.eval tv)) :
+    ∃ iv', (∀ s : TimeMetaId, s.val < nextSlot → iv' s = iv s) ∧
+      ∀ c ∈ materializeFrom querySlot nextSlot ingredientFacts ++ ctx,
+        c.holds registry dt tv iv' := by
+  induction ingredientFacts generalizing nextSlot with
   | nil =>
-      refine ⟨iv, ?_⟩
+      refine ⟨iv, fun _ _ => rfl, ?_⟩
       simpa [materializeFrom] using hctx
   | cons F rest ih =>
-      obtain ⟨atIdx, state, hpre, hfact⟩ :=
+      obtain ⟨atIdx, hatlt, state, hpre, hfact⟩ :=
         hreachable F (by simp)
-      obtain ⟨ivTail, htail⟩ := ih iv hctx
+      obtain ⟨ivTail, hagreeTail, htail⟩ := ih
         (Nat.le_trans hnext (Nat.le_succ nextSlot))
+        (Nat.lt_trans hq (Nat.lt_succ_self nextSlot))
         (fun G hG => hreachable G (by simp [hG]))
       let slot : TimeMetaId := ⟨nextSlot⟩
       let iv' : TimeValuation := ivTail.set slot atIdx
-      refine ⟨iv', ?_⟩
+      have hquntouched : iv' querySlot = iv querySlot := by
+        have hne : querySlot ≠ slot := by
+          intro heq
+          have := congrArg TimeMetaId.val heq
+          simp only [slot] at this
+          omega
+        simp only [iv', TimeValuation.set]
+        rw [if_neg hne]
+        exact hagreeTail querySlot (Nat.lt_succ_of_lt hq)
+      refine ⟨iv', ?_, ?_⟩
+      · intro s hs
+        have hne : s ≠ slot := by
+          intro heq
+          have := congrArg TimeMetaId.val heq
+          simp only [slot] at this
+          omega
+        simp only [iv', TimeValuation.set]
+        rw [if_neg hne]
+        exact hagreeTail s (Nat.lt_trans hs (Nat.lt_succ_self nextSlot))
       intro c hc
       simp only [materializeFrom, List.cons_append, List.mem_cons] at hc
-      rcases hc with rfl | hc
+      rcases hc with rfl | rfl | hc
       · refine ⟨state, ?_, hfact⟩
         simpa [iv', slot, TimeValuation.set] using hpre
+      · -- the `ltIdx` edge: the ingredient's prefix ends before the query step
+        simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.eval,
+          FormulaAtom.eval]
+        have hslotval : iv' slot = atIdx := by
+          simp [iv', TimeValuation.set]
+        rw [hslotval, hquntouched]
+        exact hatlt
       · rw [Constraint.holds_congr_iv registry dt tv c
             (fun old hold => by
               simp only [iv', TimeValuation.set]
@@ -137,8 +188,9 @@ private theorem materializeFrom_realized_of_reachable
               intro heq
               have holdNe : old.val ≠ nextSlot := by
                 rcases List.mem_append.mp hc with hmaterialized | hctxMem
-                · have hge := slot_ge_of_mem_materializeFrom hmaterialized hold
-                  omega
+                · rcases slot_of_mem_materializeFrom hmaterialized hold with hge | rfl
+                  · omega
+                  · omega
                 · have hlt := slot_lt_ctxSlotCeil hctxMem hold
                   omega
               exact holdNe (congrArg TimeMetaId.val heq))]
@@ -154,17 +206,18 @@ theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
-      ReachableFact registry dt (F.eval tv')) :
-    CtxRealized registry dt (sourceCase.materialize ctx) := by
+      ReachableFactBefore registry dt (iv querySlot) (F.eval tv')) :
+    CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv := by
     intro c hc
     rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
     exact hctx c hc
-  obtain ⟨iv', hreal⟩ := materializeFrom_realized_of_reachable
-    tv' iv hctx' (Nat.le_refl _) sourceCase.ingredientFacts hreachable
+  obtain ⟨iv', _, hreal⟩ := materializeFrom_realized_of_reachable
+    tv' iv hctx' (Nat.le_refl _) hq sourceCase.ingredientFacts hreachable
   exact ⟨tv', iv', hreal⟩
 
 /-- Specialization of `realized_of_reachable` when a source case introduces no
@@ -173,10 +226,11 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
-      ReachableFact registry dt (F.eval tv)) :
-    CtxRealized registry dt (sourceCase.materialize ctx) :=
-  sourceCase.realized_of_reachable tv iv hctx tv
+      ReachableFactBefore registry dt (iv querySlot) (F.eval tv)) :
+    CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
+  sourceCase.realized_of_reachable tv iv hctx hq tv
     (by simp) hreachable
 
 end FactSourceCase
@@ -197,10 +251,10 @@ structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) w
   sound : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       alternatives ctx = some cases →
-      (∃ slot, Constraint.factInState F slot ∈ ctx) →
+      ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
-        CtxRealized registry dt (sourceCase.materialize ctx)
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx)
 
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules that is a
 subset of the registry and `SourcesCovered`, bundled with its own proof.  A user

@@ -273,10 +273,11 @@ example :
 
 /-- Materialize the OR of refined source cases.  `FactSourceCase.materialize` owns
 the constraint construction, so a refinement can contribute only conjunctive
-reachable ingredient facts. -/
-def refinedSourceBranches (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)) :
-    List (Ctx Sig) :=
-  cases.map (fun sourceCase => sourceCase.materialize ctx)
+reachable ingredient facts — each placed strictly before the consuming
+`querySlot` via an `ltIdx` edge. -/
+def refinedSourceBranches (ctx : Ctx Sig) (querySlot : TimeMetaId)
+    (cases : List (FactSourceCase Sig)) : List (Ctx Sig) :=
+  cases.map (fun sourceCase => sourceCase.materialize querySlot ctx)
 
 /-- The `producer F` reduction needs an exact `factInState F slot`.  A resolved
 AND-OR refinement gets the first chance to return its finite source cases; an
@@ -290,7 +291,7 @@ def checkProducerReduction (registry : GRuleRegistry Sig)
     match (registry.resolveSources refs F).refined with
     | some refined =>
         match refined.alternatives ctx with
-        | some cases => some (refinedSourceBranches ctx cases)
+        | some cases => some (refinedSourceBranches ctx slot cases)
         | none => some (producerBranches registry refs ctx F slot)
     | none => some (producerBranches registry refs ctx F slot)
   | none => none
@@ -1625,8 +1626,8 @@ theorem producer_sound (registry : GRuleRegistry Sig)
             simp only [Option.some.injEq] at hred
             subst ctxs
             obtain ⟨sourceCase, hcase, hreal⟩ :=
-              refined.sound htr hfu halternatives ⟨slot, hfismem⟩ ⟨tv, iv, henv⟩
-            refine ⟨sourceCase.materialize ctx, ?_, hreal⟩
+              refined.sound htr hfu halternatives hfismem ⟨tv, iv, henv⟩
+            refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
             exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
