@@ -278,23 +278,33 @@ def applyPhase (registry : GRuleRegistry Sig)
     | some [next] => if progresses cur [next] then (next, acc ++ [r]) else (cur, acc)
     | _ => (cur, acc)
 
-/-- The closing-suffix pipeline: saturate the bookkeeping families in three
-phases — collisions first (they add the `eqIdx` links), then step-action /
-term-equation decomposition (they add the `eqTerm`s), then observation
-rewriting (toward antecedent metas).  Each phase's candidates are computed
-once from its entry context, so rewritten copies can never breed further
-saturation.  Commits only if the syntactic closer fires at the end (closers
-are monotone in the context, so the final check suffices). -/
+/-- The closing-suffix pipeline: a reveal-escape chase followed by three
+saturation phases.
+
+Phase 0 (**reveal escape**) applies every *single-branch* producer move —
+notably `psk → registerPsk`, which surfaces the second protocol registration
+whose fresh premise `freshUnique` needs to collide with the antecedent's.
+`applyPhase` keeps only single-successor moves, so branching producers
+(`Out`, `KU`/`KD`) are skipped and this stays a linear, terminating pass over
+finite protocol-fact producers.
+
+Phases 1–3 then saturate the bookkeeping families — collisions first (adding
+the `eqIdx` links), then step-action / term-equation decomposition (adding the
+`eqTerm`s), then observation rewriting (toward antecedent metas).  Each phase's
+candidates are computed once from its entry context, so rewritten copies can
+never breed further saturation.  Commits only if the syntactic closer fires at
+the end (closers are monotone in the context, so the final check suffices). -/
 def tryCloseSuffix (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
     Option (Plan Sig) :=
-  let (ctx1, ms1) := applyPhase registry refs ctx
-    (freshUniqueMoves ctx ++ chainUniqueMoves registry ctx)
+  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
+  let (ctx1, ms1) := applyPhase registry refs ctx0
+    (freshUniqueMoves ctx0 ++ chainUniqueMoves registry ctx0)
   let (ctx2, ms2) := applyPhase registry refs ctx1
     (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
   let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
   if checkCloser ctx3 .contra then
-    some ((ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
+    some ((ms0 ++ ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
   else none
 
 /-! ## Search outcome
