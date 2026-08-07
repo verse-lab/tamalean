@@ -459,7 +459,7 @@ def nonceSecrecyWoHonestyPlan : Refutation.Plan protocolSig :=
         [.reduce (.actionOrigin secretQ)
           [responderNonceSecrecyPlan, initiatorNonceSecrecyPlan]]]]
 
-private def nonceSecrecySeed : Ctx protocolSig :=
+def nonceSecrecySeed : Ctx protocolSig :=
   [.observed secretQ ⟨0⟩,
    .formula (.and nonceKnowledge noRevealEscape)]
 
@@ -605,7 +605,7 @@ def nonceSecrecyFullPlan : Refutation.Plan protocolSig :=
         [.reduce (.actionOrigin secretQ)
           [responderNonceSecrecyFullPlan, initiatorNonceSecrecyFullPlan]]]]
 
-private def nonceSecrecyFullSeed : Ctx protocolSig :=
+def nonceSecrecyFullSeed : Ctx protocolSig :=
   [.observed secretQ ⟨0⟩,
    .formula (.and nonceKnowledge noRevealHonestEscape)]
 
@@ -770,7 +770,7 @@ def noninjectiveAgreementAPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and noRunningIR noRevealHonestEscape))
     [commitAChasePlan]
 
-private def noninjectiveAgreementASeed : Ctx protocolSig :=
+def noninjectiveAgreementASeed : Ctx protocolSig :=
   [.observed commitQA ⟨0⟩,
    .formula (.and noRunningIR noRevealHonestEscape)]
 
@@ -849,7 +849,7 @@ def noninjectiveAgreementBPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and noRunningRI noRevealHonestEscape))
     [commitBChasePlan]
 
-private def noninjectiveAgreementBSeed : Ctx protocolSig :=
+def noninjectiveAgreementBSeed : Ctx protocolSig :=
   [.observed commitQB ⟨0⟩,
    .formula (.and noRunningRI noRevealHonestEscape)]
 
@@ -936,7 +936,7 @@ def runningFullPlan : Refutation.Plan protocolSig :=
                      closePskKnowledgePlan (mv 9) (mv 8) (mv 6)
                        (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]]]]
 
-private def runningFullSeed : Ctx protocolSig :=
+def runningFullSeed : Ctx protocolSig :=
   [.observed runningQAll ⟨0⟩,
    .formula (.and noFreshAll noRevealHonestEscape5)]
 
@@ -1003,7 +1003,7 @@ def injectiveAgreementAPlan : Refutation.Plan protocolSig :=
              [.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3)
            [.close .contra]]]]
 
-private def injectiveAgreementASeed : Ctx protocolSig :=
+def injectiveAgreementASeed : Ctx protocolSig :=
   [.observed commitQA ⟨0⟩,
    .formula (.and noRunOrUniq noRevealHonestEscape)]
 

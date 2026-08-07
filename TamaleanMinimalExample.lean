@@ -10,3 +10,4 @@ import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.Registry
 import TamaleanMinimalExample.Signature
 import TamaleanMinimalExample.SpthyLemmas
+import TamaleanMinimalExample.SynthesizedPlans
