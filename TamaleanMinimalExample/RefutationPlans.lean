@@ -383,7 +383,7 @@ and also requires `KU(key)`.  Chasing that registered key once more reaches an
 `i1Send` freshness consumption of the same value, so `freshUnique` equates it
 with the registration step and the distinct rule identities contradict. -/
 private def closeFreshKnowledgePlan
-    (t key I sid R nextKey : protocolSig.GTermPattern) :
+    (t key I sid R _nextKey : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.KU t))
     [.reduce (.producer (.KD t))
@@ -393,11 +393,9 @@ private def closeFreshKnowledgePlan
          .reduce (.producer (.ProtoFact .setupI [I, sid, R, key]))
           [.reduce (.producer (.ProtoFact .psk [I, R, key]))
             [.reduce (.producer (.KU key))
+              -- psk KD: single deconstruction-complete source (network output)
               [.reduce (.producer (.KD key))
-                [closeFreshInputPlan key,
-                 .reduce (.producer (.Out (firstCipherP key nextKey)))
-                  [.close .contra,
-                   .reduce (.freshUnique key) [.close .contra]]]]]]]]]
+                [closeFreshInputPlan key]]]]]]]
 
 /-! `actionOrigin secretQ` freshens the hidden session identifier and PSK to
 `?5` and `?7`: `?3` belongs to the quantified no-reveal formula, so the current
@@ -418,6 +416,16 @@ private def acceptedFirstCipher : protocolSig.GTermPattern :=
 private def initiatorStateQ : GFactPattern protocolSig :=
   .ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]
 
+/-- Weak-property psk-knowledge closer: the psk is only ever a key, so its `KD`
+has a single deconstruction-complete source.  Unlike `closeFreshKnowledgePlan`
+(which is instantiated at a nonce, whose `KD` still splits), this variant is
+instantiated at the psk. -/
+private def closePskKnowledgeWeakPlan (key : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU key))
+    [.reduce (.producer (.KD key))
+      [closeFreshInputPlan key]]
+
 /-- Responder `Secret`: recover the accepted input and registered PSK, then
 split construction of the accepted ciphertext into honest replay versus
 attacker construction. -/
@@ -437,8 +445,7 @@ private def responderNonceSecrecyPlan : Refutation.Plan protocolSig :=
                   (mv 2) (mv 7) (mv 8) (mv 9) (mv 10) (mv 14)]],
              -- Attacker construction: `KU(s)` is already present; the new
              -- obligation is the registered session key `KU(?7)`.
-             closeFreshKnowledgePlan
-               (mv 7) (mv 8) (mv 9) (mv 10) (mv 11) (mv 12)]]]]]
+             closePskKnowledgeWeakPlan (mv 7)]]]]]
 
 /-- Initiator `Secret`: producing `StI1` directly exposes the nonce's honest
 freshness consumption; its `premiseAt` view pins the extraction key to the
@@ -548,14 +555,13 @@ private def closeFreshPskPlan (key a₁ a₂ f f₁ : protocolSig.GTermPattern) 
 /-- Close knowledge of the session psk `key`, whose registration (with the
 `Register(a₁, a₂, key)` observation) is already in the context. -/
 private def closePskKnowledgePlan
-    (key a₁ a₂ f f₁ nextKey g g₁ : protocolSig.GTermPattern) :
+    (key a₁ a₂ f f₁ _nextKey _g _g₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.KU key))
     [.reduce (.producer (.KD key))
-      [closeFreshPskPlan key a₁ a₂ f f₁,
-       .reduce (.producer (.Out (firstCipherP key nextKey)))
-        [revealCipherPlan (firstCipherP key nextKey) g g₁,
-         .reduce (.freshUnique key) [.close .contra]]]]
+      -- the psk is only ever a key: its KD has a single deconstruction-complete
+      -- source (a network output, i.e. `Reveal`), so no cipher-extraction branch.
+      [closeFreshPskPlan key a₁ a₂ f f₁]]
 
 /-- Strong initiator branch: the nonce chase is pinned to the session psk `?7`;
 its registration is chased through the initiator's own setup before closing the
@@ -646,14 +652,11 @@ private def closeFreshPskPlanShort (key a₁ a₂ f f₁ : protocolSig.GTermPatt
      .close .contra]
 
 private def closePskKnowledgePlanShort
-    (key a₁ a₂ f f₁ nextKey g g₁ : protocolSig.GTermPattern) :
+    (key a₁ a₂ f f₁ _nextKey _g _g₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.KU key))
     [.reduce (.producer (.KD key))
-      [closeFreshPskPlanShort key a₁ a₂ f f₁,
-       .reduce (.producer (.Out (firstCipherP key nextKey)))
-        [revealCipherPlan (firstCipherP key nextKey) g g₁,
-         .reduce (.freshUnique key) [.close .contra]]]]
+      [closeFreshPskPlanShort key a₁ a₂ f f₁]]
 
 private def initiatorNonceSecrecyFullPlanShort : Refutation.Plan protocolSig :=
   .reduce (.producer initiatorStateQ)

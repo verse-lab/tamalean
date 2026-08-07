@@ -351,20 +351,30 @@ private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
   · rw [if_neg hcont] at h
     exact absurd h (by simp)
 
+/-- A registered psk is only ever an encryption key, so — mirroring Tamarin's
+single `Reveal_psk` source for `!KU(~psk)` — its destruction knowledge has one
+deconstruction-complete source (a network output).  When the fresh-use is at
+`registerPsk` we therefore drop the (spurious, looping) cipher-extraction
+alternative; only the `i1Send` (nonce) case keeps it. -/
 def honestFreshKDAlternatives (t : protocolSig.GTermPattern)
     (ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   match honestFreshSlot? t ctx with
   | none => none
   | some slot =>
-      let key : protocolSig.GTermPattern :=
-        match pinnedKeyAt? slot ctx with
-        | some k => k
-        | none => .metaVar ⟨ctxTermCeil ctx⟩
-      some [
-        { description := "honest fresh value received directly from the network"
-          ingredientFacts := [.Out t] },
-        { description := "honest fresh value extracted from a first ciphertext"
-          ingredientFacts := [.Out (firstCipherP t key), .KU key] }]
+      if ctx.contains (.ruleAt registerPsk slot) then
+        some [
+          { description := "registered psk revealed to the network"
+            ingredientFacts := [.Out t] }]
+      else
+        let key : protocolSig.GTermPattern :=
+          match pinnedKeyAt? slot ctx with
+          | some k => k
+          | none => .metaVar ⟨ctxTermCeil ctx⟩
+        some [
+          { description := "honest fresh value received directly from the network"
+            ingredientFacts := [.Out t] },
+          { description := "honest fresh value extracted from a first ciphertext"
+            ingredientFacts := [.Out (firstCipherP t key), .KU key] }]
 
 def honestFreshKDRefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KD t) where
@@ -375,9 +385,27 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
     cases hslot : honestFreshSlot? t ctx with
     | none => rw [hslot] at hcases; simp at hcases
     | some freshSlot =>
-        rw [hslot] at hcases
+        simp only [hslot] at hcases
         obtain ⟨tv, iv, henv⟩ := hreal
         obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+        obtain ⟨hfrMem, _⟩ := honestFreshSlot_mem hslot
+        obtain ⟨_hqfrLen, hqfr⟩ := henv _ hfrMem
+        by_cases hreg : ctx.contains (.ruleAt registerPsk freshSlot) = true
+        · -- registered psk: one deconstruction-complete source, no cipher case
+          rw [if_pos hreg] at hcases
+          simp only [Option.some.injEq] at hcases
+          subst cases
+          obtain ⟨hq, hqrule⟩ := henv _ (List.contains_iff_mem.mp hreg)
+          have hqrule' : (dt[iv freshSlot]'hq).lawfulRule = registerPsk := by
+            simpa using hqrule
+          have hqfr' : GFact.Fr (t.eval tv) ∈
+              filterLinear (dt[iv freshSlot]'hq).premise := hqfr
+          have hout := fresh_KD_sources_registeredPsk htr hfu hpre hq hqrule' hqfr' hKD
+          refine ⟨{ description := "registered psk revealed to the network"
+                    ingredientFacts := [.Out t] }, by simp, ?_⟩
+          apply realizeSingleton tv iv henv (querySlot_lt hknowledge)
+          simpa [GFactPattern.eval] using hout
+        rw [if_neg hreg] at hcases
         have huse := honestFreshUse_of_realized henv hslot
         cases hpin : pinnedKeyAt? freshSlot ctx with
         | some pk =>

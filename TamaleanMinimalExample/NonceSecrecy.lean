@@ -680,6 +680,66 @@ theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
     · -- the responder's tagged output cannot match the "1" tag
       simp [sencT, pairT, hashT] at hcar
 
+/-- **Deconstruction-complete source for a registered psk.**  A value consumed
+fresh by `registerPsk` is only ever an encryption *key*, never a first-message
+payload, so — mirroring Tamarin's single `Reveal_psk` source for `!KU(~psk)` —
+its destruction knowledge has exactly one origin: a network output of the
+value itself (which only `Reveal_psk` produces).  The cipher-extraction case
+of `fresh_KD_sources_firstCipher` is impossible here, because a matching honest
+`i1Send` output would force the psk to equal that step's fresh nonce, colliding
+two distinct fresh consumers (`fresh_consumed_unique`) and hence identifying
+`registerPsk` with `i1Send`. -/
+theorem fresh_KD_sources_registeredPsk {dt : GDetailedTrace protocolSig}
+    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {i : Nat} {state : GState protocolSig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    {s : Term} {q : Nat} (hq : q < dt.length)
+    (hqrule : (dt[q]'hq).lawfulRule = registerPsk)
+    (hqfr : GFact.Fr s ∈ filterLinear (dt[q]'hq).premise)
+    (hKD : GFact.KD s ∈ state) :
+    ReachableFactBefore registry dt i (GFact.Out s) := by
+  have hfresh : s.IsFresh :=
+    HonestFreshUse.isFresh (by decide) htr (registerPsk_freshUse hq hqrule hqfr)
+  rcases fresh_KD_sources_firstCipher htr hpre hfresh hKD with
+      hout | ⟨k, houtC, _hkuK⟩
+  · exact hout
+  · -- the cipher-extraction case is impossible for a registered psk
+    obtain ⟨j, _hji, statej, hprej, houtMem⟩ := houtC
+    obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ := fact_origin hprej houtMem
+    rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
+        ⟨hreveal, hcar⟩ | ⟨hi1, hcar⟩ | ⟨_hb2, hcar⟩
+    · -- a compromise output is a fresh atom, not a structured ciphertext
+      have hcarFresh : (sencT (pairT (.const "1") s) k).IsFresh := by
+        rw [← hcar]
+        exact revealPsk_key_isFresh htr hp hreveal
+      exact (hcarFresh.not_func Fun.senc [pairT (.const "1") s, k] rfl).elim
+    · -- honest sender: its fresh nonce would equal the psk `s`, colliding two
+      -- distinct fresh consumers (`registerPsk` step `q` and `i1Send` step `p`)
+      have hcar' := hcar
+      simp only [sencT, pairT] at hcar'
+      injection hcar' with _ hargs
+      injection hargs with hpaireq _
+      injection hpaireq with _ hargs2
+      injection hargs2 with _ hrest2
+      injection hrest2 with hs4 _
+      have hfrPrem : GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
+        refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
+        rw [GStep.mem_premise]
+        refine ⟨.Fr (mv 4), ?_, ?_⟩
+        · rw [hi1]
+          simp [i1Send, i1SendRule]
+        · simp [GFactPattern.eval, mv, hs4]
+      have hpq : p = q :=
+        fresh_consumed_unique (GRuleRegistry.frFromFresh_of_B (by decide))
+          htr hfu hp hq hfrPrem hqfr
+      subst hpq
+      rw [hi1] at hqrule
+      have hname := congrArg (fun rule : GLawfulProtocolRule protocolSig =>
+        rule.rule.name) hqrule
+      simp [i1Send, i1SendRule, registerPsk, registerPskRule] at hname
+    · -- the responder's tagged output cannot match the "1" tag
+      simp [sencT, pairT, hashT] at hcar
+
 /-! ## Exact construction-knowledge sources -/
 
 /-- The complete producer classification for construction knowledge in the
