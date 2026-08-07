@@ -1,0 +1,162 @@
+# Tamalean architecture summary (for technical review)
+
+A snapshot of the current design of the refutation-plan prover: the embedding
+of the property language, where the proof search lives, what is deep vs shallow,
+what is trusted, and a performance analysis. Written to sanity-check the design
+with a Lean expert. Performance is a first-class criterion here.
+
+## 1. Three layers
+
+```
+  Property (Lean Prop)                          -- SHALLOW
+        │  reflect (tactic, one-time)
+        ▼
+  Refutation Plan  +  Ctx (List Constraint)     -- DEEP (reified data)
+        │  checkPlan : Bool     (decidable)
+        │  checkPlan_sound      (one lemma, lifts to False)
+        ▼
+  Lean kernel proof                             -- trusted
+```
+
+- **`TamaleanCore/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
+- **`TamaleanCore/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
+- **`TamaleanCore/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound`.
+- **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer (Phase A) that *constructs* a `Plan`.
+
+## 2. Embedding: shallow property, deep proof
+
+**The property language is shallow.** A user writes
+`tamarinProperty All A B s #i. Secret(A,B,s)@i ==> (¬∃#j. K(s)@j) ∨ …`,
+which elaborates to an ordinary Lean `Prop` over `dt.actionAtIdx (…) i`, real
+`∀/∃/∧/∨/¬`, real `Nat` timepoints. There is no deep AST for the property that
+the user manipulates; it is genuine Lean logic. (This is why arbitrary Lean
+terms can appear in actions — the analogue of Yolo's mixed embedding, but for
+us the trace fragment is first-order and reifies completely.)
+
+**The proof is deep (reified data), checked by reflection.** Inside the `check`
+tactic the negated consequent is *reflected once* into a deep `TraceFormula`
+(`reflectFormula`), normalised to NNF, and seeded — together with the reflected
+antecedent observations — as a `Ctx = List (Constraint Sig)`. A faithfulness
+bridge (`proveFormulaEvalIff` : the reflection evaluates back to the shallow
+Prop) is proved by `simp` at reflection time. From that point on **all proof
+structure is deep data**: a `Plan` is a finite tree whose internal nodes are
+`Reduction`s and whose leaves are `Closer`s, and `checkPlan : … → Bool` walks
+it. `checkPlan_sound` (one lemma) turns `checkPlan … = true` on a *realised*
+seed into `False`. So the whole proof is **proof-by-reflection over a
+deeply-embedded proof object**, discharged by `decide`/`native_decide` +
+`checkPlan_sound`.
+
+Why deep here and shallow there: the property must be shallow to be
+*expressive* and to be what the user reads; the proof steps are deep so that
+(a) acceptance is a decidable Bool with a single soundness theorem (no
+per-step tactic trust), and (b) an untrusted synthesizer can search the exact
+same object the kernel will check.
+
+## 3. The deep proof steps (refutation plans)
+
+`Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
+`producer` (source case-split), `consumes`, `actionOrigin`, `freshUnique`
+(fresh-value uniqueness), `chainUnique` (linear-lineage collision),
+`stepActionEq`, `rewriteObserved`, `decomposeTermEq`, `decompose/openExists…`
+(logical bookkeeping). For each, `checkReduction registry refs ctx r :
+Option (List (Ctx Sig))` **computes the successor contexts** — including all
+fresh metavariables and time slots — or rejects. `checkCloser` recognises a
+small set of contradictory shapes (complementary atoms, universal-negative vs
+observation, rule mismatch at equal slots, fresh = function, the or-escape).
+
+`checkPlan`/`checkPlan_sound` are the whole trusted surface on this layer.
+Each new reasoning primitive is: one verified lemma + one `checkReduction`
+arm + one soundness arm. Adding a primitive never enlarges the closer or the
+trust story.
+
+A **design-3 hybrid** variant (`checkPlanLeaves`/`check_open`) keeps the
+decidable *spine* but lets leaves the syntactic closer cannot discharge become
+ordinary Lean goals closed by `omega`/`grind` — i.e. a deliberate,
+locally-scoped drop back to shallow reasoning where deep bookkeeping would
+otherwise multiply. This is how timepoint ordering was added without new closer
+vocabulary.
+
+## 4. What is left to tactics (the shallow parts)
+
+Three distinct shallow roles, none of which is the "real" proof search:
+
+1. **The reflection bridge** (`check`/`check_open`, `RefutationTactic.lean`):
+   intros, unfold, reflect the goal, build the seed `Ctx` + realisation
+   witness, `decide`/`mkDecideProof` the `checkPlan … = true` equation, apply
+   `checkPlan_sound`, wrap in `Classical.byContradiction`. This is glue, not
+   search — it is linear in the goal, and it is the same for every property.
+2. **Hybrid leaf discharge** (`check_open`): per open leaf, realise the
+   constraints as hypotheses and run a fixed cocktail (`simp … ; omega/grind`).
+   Shallow Lean-context reasoning, deliberately confined to the leaves.
+3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
+   search that constructs a `Plan`. It searches **in the checker's own state
+   space** — `checkReduction` is the transition, `checkCloser` the leaf test —
+   so any plan it emits is `checkPlan`-accepted by construction. It contributes
+   only *choice* (a move ranking; greedy pass + iterative-deepening DFS
+   fallback). This is the "shallow proof search": it produces a certificate, it
+   is never itself part of the trusted proof.
+
+Correctness rests only on `checkPlan_sound` + the reduction lemmas + the Lean
+kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
+leaf cocktail (emits kernel proofs) add nothing to the TCB. All shipped
+theorems are axiom-clean: `propext`, `Classical.choice`, `Quot.sound`.
+
+## 5. Performance analysis
+
+The headline puzzle — *"synthesis is multiple seconds despite not being
+kernel-checked"* — resolves cleanly once the costs are separated. Measured on
+`minimal.spthy`, weak nonce secrecy, 74-node plan:
+
+| Component | Time | Kind |
+|---|---|---|
+| Greedy search (interpreted, produces the 74-node plan) | **< 1 ms** | untrusted |
+| `checkPlan` on the plan (interpreted) | **< 1 ms** | — |
+| `native_decide` on `checkPlan … = true` (compile + run) | **~2.7 s** | ahead-of-time **C compilation** of the checker; run is < 1 ms |
+| Lean process + library import (per standalone invocation) | **~2.4 s** | fixed overhead |
+| `check`/`check_open` tactic (kernel `decide` of `checkPlan`) | ~7 s / ~20 s | kernel reduction |
+
+**So the search is not the bottleneck — it is sub-millisecond.** The
+multi-second cost is entirely in *turning a found plan into a kernel-checked
+proof*:
+
+- `native_decide` recompiles the verified checker (and its transitive deps) to
+  C on each use; that compilation, not execution, is the ~2.7 s.
+- `decide` (the `check` tactic) instead reduces `checkPlan` in the **kernel**,
+  which for the larger plans is the ~7–22 s we see; a prior session showed the
+  *Meta*-level evaluator is far worse (gigabytes), so the checker is walked via
+  `Kernel.whnf` where a tactic must inspect it.
+- Either way the cost is inherent to **foundational** verification: a trusted
+  proof must re-run `checkPlan` in a trusted evaluator. This is precisely the
+  Yolo "lazy proof reconstruction" tradeoff — the fast (untrusted) phase is
+  cheap; the certificate check is the price of soundness.
+
+Two separate performance issues, both understood:
+
+1. **DFS blow-up.** When the greedy pass fails to close a goal, the
+   iterative-deepening DFS fallback backtracks over a large space and can run
+   for minutes. This is a *heuristic* failure, not a checker cost — see §6.
+2. **`native_decide` compile overhead** dominates the acid tests; for a
+   production `check?` tactic the plan would be searched by a compiled
+   interpreter (`evalExpr`, < 1 ms) and only the final `checkPlan` kernel-checked.
+
+Questions we would value an expert view on:
+- Is `native_decide` (C-compile each time) vs kernel `decide` the right default
+  for shipping these proofs, given the checker is a large computable function?
+- Is proof-by-reflection at *plan* granularity the right altitude, versus
+  replaying reductions as tactics (cheaper per feature, no decidable
+  acceptance, corpus-wide sensitivity to tactic drift)?
+- Can the checker be structured for cheaper kernel reduction (it is written to
+  be `whnf`-friendly, but is large)?
+
+## 6. Open frontier
+
+The synthesizer greedily closes the register/running/**weak-nonce-secrecy**
+goals (sub-ms). Full nonce secrecy and the agreement lemmas still *exhaust* the
+greedy pass: their or-escape closer (`Reveal ∧ Honest`) requires the
+reveal-side psk to be **unified** with the antecedent psk. The hand-written
+plans force this with `premiseAt` *pinning*; the greedy search freshens each
+producer chase independently, so the two psk registrations land on distinct
+metavariables and `freshUnique` will not collide them. Closing this needs term
+unification in the search — the current heuristic frontier. Termination itself
+is already solved the Tamarin way: by *source precision* (deconstruction-
+complete refinements), not by the heuristic.

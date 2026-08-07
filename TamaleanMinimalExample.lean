@@ -1,4 +1,5 @@
 import TamaleanMinimalExample.BackwardSearchTests
+import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula
 import TamaleanMinimalExample.NonceSecrecy
