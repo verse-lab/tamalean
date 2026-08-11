@@ -1,0 +1,326 @@
+import TamaleanCore.RefutationTactic
+import TamaleanCore.RefutationSearch
+
+/-!
+# Interactive refutation tactics — the plan as a tactic language
+
+Where `check`/`check_open` execute a whole `Plan` value in one kernel step, these
+tactics expose the interpreter's **per-step transition** as individual Lean tactics,
+so a refutation is built one reduction at a time with the constraint store visible
+in the info view.
+
+## Basic tactics (one reduction ↦ one tactic)
+
+* `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed
+  constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
+  (built on `check_open`'s reflection front-end via `checkOpenCore … (deReflect := false)`).
+* `rstep r [using refs]` — apply one `Reduction`, leaving one subgoal per successor
+  case; backed by the verified `checkReduction_step` (all 11 reductions, uniformly).
+* `rclose [using refs]` — discharge the current leaf with the `contra` closer, via
+  `checkPlan_sound` at `.close .contra`.
+* `realize` / `realize!` — de-reflect the current leaf into ordinary Lean hypotheses
+  (`tv`, `iv`, `henv`); `realize!` then runs the fixed `omega/grind/simp_all` cocktail.
+
+## Combinators (the greedy strategy, run from the live goal)
+
+The interactive analogue of the plan synthesizer `RefutationSearch.goGreedy`.  They
+read the reflected `ctx` back out of the goal and call the **existing** search
+functions to pick moves, then drive the basic tactics above.
+
+* `chase [using refs]` — one greedy node action: close if possible (directly or via
+  the saturation suffix), else apply the first accepted chase move; a stuck node
+  reports `stuckReason`'s actionable `missingSource F`.
+* `close_suffix [using refs]` — run the saturation suffix (`tryCloseSuffixNoChain`)
+  and close if it reaches a contradiction.
+* `refute [using refs]` — loop `chase` to completion; leaves genuinely stuck leaves
+  as open reflected goals for `realize`/`rstep` to finish.
+
+All soundness rests on the same lemmas as `check`: `checkReduction_step` /
+`checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
+moves; every applied step is re-checked by the kernel.
+-/
+
+namespace TamaleanCore.Refutation.Interactive
+
+open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+open Lean Lean.Meta Lean.Elab.Tactic
+
+/-! ## Shared plumbing -/
+
+/-- Recover the `DetailedTraces` and `FreshUnique` hypotheses from the local
+context.  Every interactive refutation goal keeps them as fvars (introduced by
+`refute_enter`), exactly as the whole-plan `check`/`check_open` front-end does. -/
+def recoverTraceHyps : TacticM (FVarId × FVarId) := do
+  let mut htr? : Option FVarId := none
+  let mut hfu? : Option FVarId := none
+  for ldecl in (← getLCtx) do
+    if ldecl.isImplementationDetail then continue
+    match (← whnfR ldecl.type).getAppFnArgs with
+    | (``GRuleRegistry.DetailedTraces, _) => htr? := some ldecl.fvarId
+    | (``GDetailedTrace.FreshUnique, _)   => hfu? := some ldecl.fvarId
+    | _ => pure ()
+  let some htr := htr? |
+    throwError "no `DetailedTraces` hypothesis in scope — is this a refutation goal produced by `refute_enter`?"
+  let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
+  return (htr, hfu)
+
+/-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
+`⊢ CtxRealized registry dt ctx → False`. -/
+def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := do
+  let tgt ← whnfR (← g.getType)
+  let .forallE _ dom body _ := tgt
+    | throwError "expected a goal `CtxRealized … → False`, got{indentExpr tgt}"
+  unless body.isConstOf ``False do
+    throwError "expected the goal's codomain to be `False`, got{indentExpr tgt}"
+  match_expr (← whnfR dom) with
+  | CtxRealized sig registry dt ctx => return (sig, registry, dt, ctx)
+  | _ => throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
+
+/-- Elaborate the optional `using refs` clause (default `[]`) at the source-refinement
+list type for `registry`. -/
+def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
+  let refTy ← mkAppM ``SourceRefinement #[registry]
+  match refsStx? with
+  | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+  | none => mkListLit refTy []
+
+/-- An empty per-path search memo `Memo.mk [] []` for `sig`. -/
+def emptyMemo (sig : Expr) : MetaM Expr := do
+  let chased ← mkListLit (← mkAppM ``GFactPattern #[sig]) []
+  let opened ← mkListLit (← mkAppM ``NNFFormula #[sig]) []
+  mkAppOptM ``Search.Memo.mk #[some sig, some chased, some opened]
+
+/-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
+`pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
+`∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
+`checkReduction_step`'s `hcases` argument expects (mirrors `checkOpenCore`). -/
+def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr := do
+  let ctxTy ← mkAppM ``Ctx #[sig]
+  let P ← withLocalDeclD `l ctxTy fun l => do
+    mkLambdaFVars #[l]
+      (← mkArrow (← mkAppM ``CtxRealized #[registry, dt, l]) (mkConst ``False))
+  let mut acc ← mkAppOptM ``List.forall_mem_nil #[some ctxTy, some P]
+  let mut tailList ← mkListLit ctxTy []
+  for i in [0:litCtxs.size] do
+    let idx := litCtxs.size - 1 - i
+    let hd := litCtxs[idx]!
+    let pair ← mkAppM ``And.intro #[pfs[idx]!, acc]
+    let iff ← mkAppOptM ``List.forall_mem_cons #[some ctxTy, some P, some hd, some tailList]
+    acc ← mkAppM ``Iff.mpr #[iff, pair]
+    tailList ← mkAppM ``List.cons #[hd, tailList]
+  return acc
+
+/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by a
+whole `Plan` (verified in the kernel by `checkPlan_sound` + `decide`).  This is
+`check`'s back-half applied at an arbitrary leaf; `rclose` and the suffix
+combinators funnel through it. -/
+def dischargeWithPlan (g : MVarId) (registry ctx : Expr) (htr hfu : FVarId)
+    (refsExpr planExpr : Expr) : TacticM Unit := do
+  let hchk ← unlimited <| mkDecideProof
+    (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planExpr]) (mkConst ``Bool.true))
+  g.assign (← mkAppM ``checkPlan_sound
+    #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+
+/-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
+returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
+Fails if the reduction does not apply.  This is the verified core of `rstep`. -/
+def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
+    (refsExpr rExpr : Expr) : TacticM (List MVarId) := do
+  let scrut ← mkAppM ``checkReduction #[registry, refsExpr, ctx, rExpr]
+  let scrutV ← kernelWhnf scrut
+  let ctxsExpr ← match_expr scrutV with
+    | Option.some _ l => pure l
+    | Option.none _ =>
+        throwError "this reduction does not apply to the current context{indentExpr rExpr}"
+    | _ => throwError "reduction evaluation got stuck at{indentExpr scrutV}"
+  let litCtxs ← ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
+  let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
+  let hred ← unlimited <| mkDecideProof (← mkEq scrut (← mkAppM ``Option.some #[litList]))
+  let mut mvars : Array MVarId := #[]
+  let mut pfs : Array Expr := #[]
+  for lit in litCtxs do
+    let m ← mkFreshExprMVar
+      (← mkArrow (← mkAppM ``CtxRealized #[registry, dt, lit]) (mkConst ``False))
+    mvars := mvars.push m.mvarId!
+    pfs := pfs.push m
+  let hcases ← mkMemForall registry dt sig litCtxs pfs
+  g.assign (← mkAppM ``checkReduction_step
+    #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
+  return mvars.toList
+
+/-! ## Basic per-step tactics -/
+
+/-- Apply one reduction step, leaving one subgoal per successor case. -/
+def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let mut rExpr ← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig]))
+    rExpr ← instantiateMVars rExpr
+    if rExpr.hasExprMVar then
+      throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
+    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- Close the current interactive leaf with the syntactic `contra` closer. -/
+def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let closer := mkConst ``Closer.contra
+    unless (← kernelWhnf (← mkAppM ``checkCloser #[ctx, closer])).isConstOf ``Bool.true do
+      throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
+        in the current context{indentExpr ctx}"
+    g.withContext do
+      dischargeWithPlan g registry ctx htr hfu refsExpr
+        (← mkAppOptM ``Plan.close #[some sig, some closer])
+    setGoals []
+
+/-- Enter interactive refutation mode: reflect the goal into its seed context. -/
+def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let refsStx : Syntax ← match refsStx? with
+    | some s => pure s
+    | none   => pure (← `([])).raw
+  checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
+
+/-! ## Greedy combinators -/
+
+/-- Evaluate the head of `acceptedMoves registry refs ctx memo` through the kernel,
+returning the chosen `Reduction` `Expr` (or `none` if there are no accepted moves). -/
+def acceptedHead (registry refsExpr ctx memoExpr : Expr) : TacticM (Option Expr) := do
+  let movesV ← kernelWhnf (← mkAppM ``Search.acceptedMoves #[registry, refsExpr, ctx, memoExpr])
+  match_expr movesV with
+  | List.cons _ hd _ =>
+      -- reduce the head pair through the KERNEL (not `Meta.whnf`, which is
+      -- heartbeat-limited and re-runs `checkReduction` on large contexts)
+      match_expr (← kernelWhnf hd) with
+      | Prod.mk _ _ r _ => return some r
+      | _ => throwError "chase: malformed accepted-move entry{indentExpr hd}"
+  | _ => return none
+
+/-- Render `stuckReason`'s outcome as a user-facing error message. -/
+def stuckMessage (registry refsExpr ctx : Expr) : TacticM MessageData := do
+  let reasonV ← kernelWhnf (← mkAppM ``Search.stuckReason #[registry, refsExpr, ctx])
+  match_expr reasonV with
+  | Search.SearchError.missingSource _ F =>
+      return m!"no accepted move and no source abstracts the attacker fact{indentExpr F}\n\
+        add a `SourceRefinement` for it and pass it via `using`."
+  | _ => return m!"no accepted move (search exhausted at this node)."
+
+/-- One greedy node action (mirrors a single `goGreedy` step): try the direct
+closer, then the saturation suffix, else the first accepted chase move.  Returns
+the successor obligation mvars (empty if the node closed).  Assumes `g.withContext`. -/
+def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
+    (refsExpr memoExpr : Expr) : TacticM (List MVarId) := do
+  -- 1. direct closer
+  if (← kernelWhnf (← mkAppM ``checkCloser #[ctx, mkConst ``Closer.contra])).isConstOf ``Bool.true then
+    dischargeWithPlan g registry ctx htr hfu refsExpr
+      (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
+    return []
+  -- 2. saturation suffix (kernel-reducible variant, no `chainUnique`)
+  let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+  match_expr suffixV with
+  | Option.some _ suffixPlan =>
+      dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
+      return []
+  | _ =>
+    -- 3. first accepted chase move
+    match ← acceptedHead registry refsExpr ctx memoExpr with
+    | some rExpr => applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
+    | none => throwError ("chase: " ++ (← stuckMessage registry refsExpr ctx))
+
+/-- One greedy step from the live goal, leaving successor branches as goals. -/
+def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    setGoals (← chaseNode g sig registry dt ctx htr hfu refsExpr (← emptyMemo sig))
+
+/-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
+def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+    match_expr suffixV with
+    | Option.some _ suffixPlan =>
+        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
+        setGoals []
+    | _ => throwError "close_suffix: the saturation suffix did not reach a contradiction here."
+
+/-- Recursively drive the greedy loop under `g`, threading the per-path memo and a
+fuel bound; returns the genuinely stuck leaves as open reflected goals. -/
+partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
+    TacticM (List MVarId) :=
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    -- close directly or via the suffix
+    if (← kernelWhnf (← mkAppM ``checkCloser #[ctx, mkConst ``Closer.contra])).isConstOf ``Bool.true then
+      dischargeWithPlan g registry ctx htr hfu refsExpr
+        (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
+      return []
+    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+    match_expr suffixV with
+    | Option.some _ suffixPlan =>
+        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
+        return []
+    | _ =>
+      if fuel == 0 then return [g]
+      match ← acceptedHead registry refsExpr ctx memoExpr with
+      | none => return [g]
+      | some rExpr =>
+          let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
+          let memo' ← kernelWhnf (← mkAppM ``Search.Memo.update #[ctx, memoExpr, rExpr])
+          let mut leftover : List MVarId := []
+          for s in subs do
+            leftover := leftover ++ (← refuteGoal (fuel - 1) refsExpr memo' s)
+          return leftover
+
+/-- Loop `chase` to completion, leaving stuck leaves as open goals. -/
+def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit := do
+  let g ← getMainGoal
+  let (sig, registry) ← g.withContext do
+    let (sig, registry, _, _) ← parseInteractiveGoal g
+    return (sig, registry)
+  let refsExpr ← g.withContext (elabRefs registry refsStx?)
+  let memo ← g.withContext (emptyMemo sig)
+  let leftover ← refuteGoal maxFuel refsExpr memo g
+  setGoals leftover
+  unless leftover.isEmpty do
+    logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
+      or add sources so the chase can close them."
+
+/-! ## Tactic surface -/
+
+elab "refute_enter" : tactic => refuteEnterCore none
+elab "refute_enter " "using " refsStx:term : tactic => refuteEnterCore (some refsStx.raw)
+
+elab "rstep " rStx:term : tactic => rstepCore rStx none
+elab "rstep " rStx:term " using " refsStx:term : tactic => rstepCore rStx (some refsStx.raw)
+
+elab "rclose" : tactic => rcloseCore none
+elab "rclose " "using " refsStx:term : tactic => rcloseCore (some refsStx.raw)
+
+elab "realize" : tactic => leafPreludeStx
+elab "realize!" : tactic => do
+  leafPreludeStx
+  unless (← getGoals).isEmpty do leafCloserStx
+
+elab "chase" : tactic => chaseCore none
+elab "chase " "using " refsStx:term : tactic => chaseCore (some refsStx.raw)
+
+elab "close_suffix" : tactic => closeSuffixCore none
+elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
+
+elab "refute" : tactic => refuteCore none
+elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
+
+end TamaleanCore.Refutation.Interactive
