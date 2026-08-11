@@ -422,7 +422,7 @@ fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
 evaluation is the same computation the kernel performs for `check`'s `decide`,
 so heartbeats are not a meaningful budget for it.  (`withOptions` cannot do
 this — both limits are cached in `Core.Context` when elaboration starts.) -/
-private def unlimited (act : MetaM α) : MetaM α :=
+def unlimited (act : MetaM α) : MetaM α :=
   withTheReader Core.Context
     (fun ctx => { ctx with maxHeartbeats := 0, maxRecDepth := 10000 }) act
 
@@ -431,13 +431,13 @@ evaluator allocates (and caches) an `Expr` per reduction step, which on
 checker-evaluation workloads costs gigabytes; the kernel runs the same
 computation in native code.  Falls back to the Meta evaluator only if the
 kernel raises (e.g. an over-deep recursion it cannot resume). -/
-private def kernelWhnf (e : Expr) : MetaM Expr := do
+def kernelWhnf (e : Expr) : MetaM Expr := do
   match Kernel.whnf (← getEnv) (← getLCtx) e with
   | .ok e' => pure e'
   | .error _ => unlimited <| whnf e
 
 /-- Peel a `List` literal spine, whnf-ing each cons cell. -/
-private partial def peelList (e : Expr) (acc : Array Expr := #[]) :
+partial def peelList (e : Expr) (acc : Array Expr := #[]) :
     MetaM (Array Expr) := do
   let e ← kernelWhnf e
   match_expr e with
@@ -472,7 +472,7 @@ private def literalConstraint (c : Expr) : MetaM Expr := do
   | _ => kernelNormalize c
 
 /-- Rebuild a context as a literal list of reduced constraints. -/
-private def literalCtx (sig ctx : Expr) : MetaM Expr := do
+def literalCtx (sig ctx : Expr) : MetaM Expr := do
   let cons ← peelList ctx
   let cons ← cons.mapM literalConstraint
   let cTy ← mkAppM ``Constraint #[sig]
@@ -482,7 +482,7 @@ private def literalCtx (sig ctx : Expr) : MetaM Expr := do
 realized constraints into first-order hypotheses over `actionAtIdx` atoms,
 `Nat` orderings, and term equalities.  The names `tv`/`iv`/`henv` are exposed
 unhygienically so a user finishing a leaf by hand can reference them. -/
-private def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
+def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
   let tv := mkIdent `tv
   let iv := mkIdent `iv
   let henv := mkIdent `henv
@@ -497,7 +497,7 @@ private def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
       List.getD] at $henv:ident)))
 
 /-- The fixed leaf-discharge closer, run after the prelude. -/
-private def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
+def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
   Lean.Elab.Tactic.evalTactic (← `(tactic| first
       | omega
       | grind
@@ -507,10 +507,17 @@ private def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
 realization, then applies `leavesClosed_sound` and realizes each open leaf as
 a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
 every leaf; with `true` the realized leaves are left as ordinary goals for
-the user's own tactics. -/
-private def checkOpenCore (partialLeaves : Bool) (refsStx planStx : Syntax) :
+the user's own tactics.
+
+`deReflect := false` short-circuits leaf handling entirely: the raw reflected
+leaf obligations `CtxRealized registry dt leafᵢ → False` are left as goals, which
+is what the interactive per-step tactics (`refute_enter`) build on.  `planStx? =
+none` seeds the trivial plan `.close .contra`, so with `deReflect := false` the
+single exposed goal is `CtxRealized registry dt seed → False` (or none, if the
+seed is already contradictory). -/
+def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
+    (refsStx : Syntax) (planStx? : Option Syntax) :
     Lean.Elab.Tactic.TacticM Unit := do
-  let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
   let g ← getMainGoal
   let (fvars1, g1) ← g.intros
   let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
@@ -532,6 +539,13 @@ private def checkOpenCore (partialLeaves : Bool) (refsStx planStx : Syntax) :
     let registry := htrArgs[1]!
     let dt := htrArgs[2]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    -- Resolve the plan now that `sig` is known: an explicit plan term, or the
+    -- trivial `.close .contra` used by `refute_enter` to expose the raw seed.
+    let planExpr ← match planStx? with
+      | some planStx => Lean.Elab.Tactic.elabTerm planStx none
+      | none =>
+          mkAppOptM ``Refutation.Plan.close
+            #[some sig, some (mkConst ``Refutation.Closer.contra)]
     let obsPats ← collectObsPatterns planExpr
     let obs ← splitAntecedent g2 (Expr.fvar hAnd)
     let mut binds : Array (Nat × Expr) := #[]
@@ -662,6 +676,10 @@ private def checkOpenCore (partialLeaves : Bool) (refsStx planStx : Syntax) :
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
     pure leafMVars
+  -- interactive mode: leave the raw reflected leaf obligations as goals
+  if !deReflect then
+    Lean.Elab.Tactic.setGoals leafGoals.toList
+    return
   -- realize each open leaf; close with the cocktail or hand over to the user
   let mut leftover : Array MVarId := #[]
   for m in leafGoals, k in [0:leafGoals.size] do
@@ -681,10 +699,10 @@ private def checkOpenCore (partialLeaves : Bool) (refsStx planStx : Syntax) :
   Lean.Elab.Tactic.setGoals leftover.toList
 
 elab "check_open_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore false refsStx planStx
+  checkOpenCore false true refsStx (some planStx.raw)
 
 elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore true refsStx planStx
+  checkOpenCore true true refsStx (some planStx.raw)
 
 /-- Hybrid check with refinements. -/
 macro "check_open " planStx:term " using " refsStx:term : tactic =>

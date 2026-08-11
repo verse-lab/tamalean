@@ -1,4 +1,5 @@
 import TamaleanMinimalExample.RefutationPlans
+import TamaleanCore.RefutationInteractive
 
 /-!
 # `check` vs `check_open`: the same secrecy proof, three ways
@@ -23,6 +24,7 @@ open TamaleanCore TamaleanMinimalExample.Signature
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
   TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+open TamaleanCore.Refutation.Interactive
 
 /-!
 ## 1. `check` — the whole refutation is ONE decidable step
@@ -71,7 +73,6 @@ theorem secrecy_check_open_hatch : nonceSecrecyProperty := by
   -- └─ Below, we discharge them by hand / with `grind` (any tactic works —
   --    these are ordinary goals now):
   · -- responder escape leaf: name the `stepActionEq` agent equations, then close
-    obtain ⟨hagent₁, hagent₂, henv⟩ := henv
     grind
   · grind
   · grind
@@ -93,6 +94,60 @@ set_option maxRecDepth 8000 in
 theorem secrecy_check_open : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   check_open nonceSecrecyFullPlanShort using minimalPSKSources
+
+/-!
+## 4. Interactive mode — step through the reductions, watch the constraint store
+
+`check` runs the *whole* plan in one opaque kernel step (no intermediate goals).
+The **interactive** tactics from `RefutationInteractive` expose the interpreter's
+per-step transition, so you apply one reduction at a time and see the reflected
+constraint store (`⊢ CtxRealized registry dt ctx → False`) evolve in the info view —
+the plan literal read as a tactic script.
+
+We demo it on the simplest refutation, the register-collision `#i = #j`, so every
+step is legible (nonce secrecy works the same way but its contexts are large).
+`refute_enter` numbers the universal term variables in binder order, so for
+`All a b c d n …` the observation patterns are `a=0, b=1, c=2, d=3, n=4`: -/
+
+/-- `Register(a,b,n)` in `refute_enter`'s binder-order numbering. -/
+private def iobsAB : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 4]
+/-- `Register(c,d,n)` in `refute_enter`'s binder-order numbering. -/
+private def iobsCD : GActionPattern protocolSig := .ProtoAction .register [mv 2, mv 3, mv 4]
+
+set_option maxRecDepth 8000
+
+/-- **The showpiece.**  Put your cursor at the start of each line and watch the
+goal in the info view:
+
+* after `refute_enter` — `⊢ CtxRealized … [Register…@0, Register…@1, ¬(#0 = #1)] → False`
+  (the two antecedent observations and the negated consequent, reflected as a `Ctx`);
+* after the first `rstep (.consumes …)` — a `frPremise (Fr n)` for the first
+  `Register`'s emitter (`registerPsk`) is prepended to the context;
+* after the second — the same for the other `Register`;
+* after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1`;
+* after `rclose` — the closer refutes `#0 = #1` against `¬(#0 = #1)`; goal solved.
+
+The whole script is exactly `registerPlan` (from `RefutationPlans`) read top-to-bottom. -/
+theorem register_collision_interactive :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
+  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  rstep (.freshUnique (mv 4))
+  rclose
+
+/-- **The greedy combinator.**  `refute` picks the reductions itself (the
+interactive analogue of the plan synthesizer): place the cursor after
+`refute_enter` to see the seed, then after `refute` to see it closed — with no
+reduction named by hand. -/
+theorem register_collision_auto :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  refute
 
 /-!
 ## Same trust, three routes

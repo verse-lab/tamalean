@@ -2264,6 +2264,22 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
     · rw [if_neg hgate] at hred
       exact absurd hred (by simp)
 
+/-- **Per-step refutation.**  The branch/implication form of `checkReduction_sound`,
+packaged for tactic use: to refute a realised context it suffices to refute *every*
+successor case the reduction produces.  This is exactly the composition
+`checkPlanList_sound` performs at a `reduce` node, exposed so an interactive tactic
+can apply one reduction and hand each successor context back as a subgoal. -/
+theorem checkReduction_step (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx r = some ctxs)
+    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
+    CtxRealized registry dt ctx → False :=
+  fun hreal =>
+    let ⟨ctx', hmem, hreal'⟩ := checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal
+    hcases ctx' hmem hreal'
+
 mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts

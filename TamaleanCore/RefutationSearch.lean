@@ -307,6 +307,26 @@ def tryCloseSuffix (registry : GRuleRegistry Sig)
     some ((ms0 ++ ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
   else none
 
+/-- `tryCloseSuffix` without the `chainUnique` family.  `chainUniqueMoves` calls
+the `partial` lineage search `findChainCollision`, which the Lean **kernel** cannot
+reduce; every other move generator here is an ordinary (kernel-reducible) `def`.
+The interactive `close_suffix` / `refute` tactics evaluate the suffix *through the
+kernel* (to obtain a literal `Plan` `Expr` with no runtime-value reification), so
+they call this variant.  It closes every corpus goal whose contradiction does not
+route through a `chainUnique` collision (register/running/nonce-secrecy reveal-escape);
+chain-collision closes remain future work for the combinator. -/
+def tryCloseSuffixNoChain (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
+    Option (Plan Sig) :=
+  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
+  let (ctx1, ms1) := applyPhase registry refs ctx0 (freshUniqueMoves ctx0)
+  let (ctx2, ms2) := applyPhase registry refs ctx1
+    (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
+  let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
+  if checkCloser ctx3 .contra then
+    some ((ms0 ++ ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
+  else none
+
 /-! ## Search outcome
 
 The search returns an actionable error rather than a bare failure: a stuck

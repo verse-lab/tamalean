@@ -2,6 +2,7 @@ import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.Pattern
