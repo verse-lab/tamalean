@@ -85,30 +85,59 @@ def dedupT [DecidableEq α] : List α → List α
   | [] => []
   | x :: xs => let r := dedupT xs; if memT r x then r else x :: r
 
+def defaultFuel : Nat := 8
+
+/-! ## KU grounding (defined before the KD closure, whose extractions key-check) -/
+
+/-- Is `t` deconstructible — an instance of a **structured** element of the KD
+knowledge, matched linearity-respectingly?  A *bare* closure variable is excluded (it
+would match anything → unsound over-claim); `matchTermPat c t` succeeds iff `t` is an
+instance of the structured pattern `c`. -/
+def coerceable (kd : List Sig.GTermPattern) (t : Sig.GTermPattern) : Bool :=
+  kd.any fun c =>
+    (match c with | .metaVar _ => false | _ => true) && (matchTermPat c t []).isSome
+
+/-- Does `KU(t)` ground?  **Conservative — over-approximates open chains.**
+A public constant grounds; an unconstrained metavariable does **not** (open chain);
+a function application grounds by `coerce` from the KD knowledge or by construction
+from grounded arguments. -/
+def kuGrounds (registry : GRuleRegistry Sig) (kd : List Sig.GTermPattern) :
+    Nat → Sig.GTermPattern → Bool
+  | 0, _ => false
+  | fuel + 1, t =>
+      match t with
+      | .concrete _ => true
+      | .metaVar _ => false
+      | .func f args =>
+          coerceable kd t ||
+            (memT constructorSyms f && args.all (kuGrounds registry kd fuel ·))
+
 /-! ## KD closure — forward deconstruction from the outputs -/
 
-/-- One forward step: from the current KD-known terms, everything one
-deconstruction rule can extract (`carrier` matched against a known term, `rhs`
-instantiated).  Keys become `KU` obligations handled by `kuGrounds`, not gates on
-the closure (the checker enforces reachability of keys). -/
+/-- One forward step: everything one deconstruction rule can extract (`carrier`
+matched against a known term, `rhs` instantiated).  An extraction is admitted **only
+if its keys `KU`-ground** w.r.t. the current knowledge — so the closure
+under-approximates KD knowledge (sound for grounding: it never claims the attacker can
+extract with a key it cannot obtain). -/
 def kdStep (registry : GRuleRegistry Sig) (known : List Sig.GTermPattern) :
     List Sig.GTermPattern :=
   (deconstructionRules registry).flatMap fun r =>
     known.filterMap fun t =>
       match matchTermPat r.carrier t [] with
-      | some σ => some (r.rhs.subst σ.toSubst)
+      | some σ =>
+          if (r.keys.map (·.subst σ.toSubst)).all (kuGrounds registry known defaultFuel) then
+            some (r.rhs.subst σ.toSubst)
+          else none
       | none => none
 
 /-- Fuel-bounded forward closure of the protocol outputs under deconstruction.
-Terminates because every `rhs` is a strict subterm of its `carrier`. -/
+Terminates because every admitted `rhs` is a strict subterm of its `carrier`. -/
 def kdClosure (registry : GRuleRegistry Sig) : Nat → List Sig.GTermPattern → List Sig.GTermPattern
   | 0, known => known
   | fuel + 1, known =>
       let next := dedupT (known ++ kdStep registry known)
       if next.length == known.length then known
       else kdClosure registry fuel next
-
-def defaultFuel : Nat := 8
 
 /-- The attacker's deconstruction knowledge: the KD closure of the outputs, kept
 **uncanonicalized** (distinct variables preserved so `matchTermPat` respects linearity). -/
@@ -118,37 +147,6 @@ def kdKnowledge (registry : GRuleRegistry Sig) : List Sig.GTermPattern :=
 /-- The KD closure as alpha-insensitive skeletons — for display only. -/
 def kdSkeletons (registry : GRuleRegistry Sig) : List Sig.GTermPattern :=
   dedupT ((kdKnowledge registry).map canonTerm)
-
-/-! ## KU grounding -/
-
-/-- Is `t` deconstructible — an instance of a **structured** element of the KD
-knowledge, matched linearity-respectingly?  A *bare* closure variable is excluded (it
-would match anything → unsound over-claim); `matchTermPat c t` succeeds iff `t` is an
-instance of the structured pattern `c` (a structured pattern facing a bare query meta
-fails, which is the correct conservative behavior). -/
-def coerceable (kd : List Sig.GTermPattern) (t : Sig.GTermPattern) : Bool :=
-  kd.any fun c =>
-    (match c with | .metaVar _ => false | _ => true) && (matchTermPat c t []).isSome
-
-/-- Does `KU(t)` ground?  **Conservative — must over-approximate open chains** (a
-`true` here will later license the checker to omit a source refinement, so a false
-`true` would be unsound; a spurious `false` merely over-flags, which is safe).
-
-* a public constant grounds;
-* an unconstrained metavariable does **not** ground — it is an open chain;
-* a function application grounds by `coerce` (it is deconstructible from the outputs)
-  or by construction from grounded arguments. -/
-def kuGrounds (registry : GRuleRegistry Sig) (kd : List Sig.GTermPattern) :
-    Nat → Sig.GTermPattern → Bool
-  | 0, _ => false
-  | fuel + 1, t =>
-      match t with
-      | .concrete _ => true                       -- public constant / fresh literal
-      | .metaVar _ => false                        -- unconstrained → open chain (flag it)
-      | .func f args =>
-          coerceable kd t ||                       -- coerce: deconstructible from the outputs
-            (memT constructorSyms f &&
-              args.all (kuGrounds registry kd fuel ·))
 
 /-! ## Open chains -/
 
