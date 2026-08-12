@@ -116,21 +116,27 @@ def kdSkeletons (registry : GRuleRegistry Sig) : List Sig.GTermPattern :=
 
 /-! ## KU grounding -/
 
-/-- Does `KU(t)` ground: build it from grounded parts, `coerce` it from the KD
-closure, or read it as a public constant?  A bare, unconstrained metavariable
-(`t = .metaVar _` not in the KD closure) does NOT ground — that is an open chain. -/
+/-- Does `KU(t)` ground?  **Conservative — must over-approximate open chains** (a
+`true` here will later license the checker to omit a source refinement, so a `false`
+positive would be unsound; a spurious `false` merely over-flags, which is safe).
+
+* a public constant grounds;
+* an unconstrained metavariable does **not** ground — it is an open chain (do NOT let
+  the closure-membership shortcut ground a bare variable: the skeleton collapse would
+  match it against *any* deconstructed variable);
+* a function application grounds by `coerce` from the KD closure (this specific
+  *structured* term is deconstructible) or by construction from grounded arguments. -/
 def kuGrounds (registry : GRuleRegistry Sig) (kd : List Sig.GTermPattern) :
     Nat → Sig.GTermPattern → Bool
   | 0, _ => false
   | fuel + 1, t =>
-      -- coerce from KD closure (skeleton membership handles cross-rule renaming)
-      memT kd (canonTerm t) ||
       match t with
       | .concrete _ => true                       -- public constant / fresh literal
-      | .metaVar _ => false                        -- unconstrained → open chain
+      | .metaVar _ => false                        -- unconstrained → open chain (flag it)
       | .func f args =>
-          memT constructorSyms f &&
-            args.all (kuGrounds registry kd fuel ·)
+          memT kd (canonTerm t) ||                 -- coerce: this structured term is in the KD closure
+            (memT constructorSyms f &&
+              args.all (kuGrounds registry kd fuel ·))
 
 /-! ## Open chains -/
 
