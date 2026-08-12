@@ -28,11 +28,10 @@ open TamaleanCore TamaleanCore.RawSources TamaleanMinimalExample.Registry
 attacker sources fully resolve from the registry, no partial deconstructions. -/
 example : openChains registry = [] := by native_decide
 
--- Grounding spot checks: the nonce is deconstructible (in the KD closure), and both
--- received ciphertexts KU-ground.
-example : memT (kdSkeletons registry) (canonTerm (.metaVar ⟨4⟩)) = true := by native_decide
+-- Grounding spot check: both received ciphertexts KU-ground (soundly, via a
+-- linearity-respecting structured match against the KD closure).
 example : (inputObligations registry).all
-    (kuGrounds registry (kdSkeletons registry) defaultFuel) = true := by native_decide
+    (kuGrounds registry (kdKnowledge registry) defaultFuel) = true := by native_decide
 
 /-! ## DH stress test (translated model; a harder message theory) -/
 section Dh
