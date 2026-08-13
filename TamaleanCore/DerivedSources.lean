@@ -77,6 +77,22 @@ theorem _root_.TamaleanCore.GTerm.IsSubterm.not_fresh {TSig : GTermSignature}
     ¬ GTerm.IsSubterm (.func f args) (.fresh n) := by
   intro h; cases h
 
+/-- Dually, a compound is never a subterm of a constant. -/
+theorem _root_.TamaleanCore.GTerm.IsSubterm.not_const {TSig : GTermSignature}
+    {f : TSig.FunSym} {args : List (GTerm TSig)} {c : String} :
+    ¬ GTerm.IsSubterm (.func f args) (.const c) := by
+  intro h; cases h
+
+/-- A compound term is a subterm only of a compound term (the leaf cases of the maximality
+induction): if `func …` is a subterm of `o`, then `o` is itself a `func`. -/
+theorem _root_.TamaleanCore.GTerm.IsSubterm.compound_of {TSig : GTermSignature}
+    {f : TSig.FunSym} {args : List (GTerm TSig)} {o : GTerm TSig}
+    (h : GTerm.IsSubterm (.func f args) o) : ∃ g oargs, o = .func g oargs := by
+  cases o with
+  | fresh n => exact absurd h GTerm.IsSubterm.not_fresh
+  | const c => exact absurd h GTerm.IsSubterm.not_const
+  | func g oargs => exact ⟨g, oargs, rfl⟩
+
 /-- Evaluating preserves the pattern subterm relation: if `sub` syntactically occurs in
 `carrier`, then `sub.eval` is a subterm of `carrier.eval`. -/
 theorem eval_isSubterm_of_occursIn {TSig : GTermSignature} (tv : TermValuation TSig)
