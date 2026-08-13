@@ -47,6 +47,56 @@ open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.RawSources
 
 variable {Sig : GProtocolSignature}
 
+/-! ## Subterm anchoring foundation
+
+Every term the attacker deconstructs is a **subterm of a received output** — because a
+deconstruction rule's rhs occurs in its carrier (`GRewriteRule.valid`), so each `KD` step
+extracts a subterm.  This is the semantic content behind Tamarin's output-anchored sources,
+and the basis for pruning the `KD` deconstruct cases below. -/
+
+/-- `sub` occurs as a subterm of the ground term `t`. -/
+inductive _root_.TamaleanCore.GTerm.IsSubterm {TSig : GTermSignature} :
+    GTerm TSig → GTerm TSig → Prop
+  | refl (t : GTerm TSig) : GTerm.IsSubterm t t
+  | func {sub : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
+      (ha : a ∈ args) (h : GTerm.IsSubterm sub a) : GTerm.IsSubterm sub (.func f args)
+
+theorem _root_.TamaleanCore.GTerm.IsSubterm.trans {TSig : GTermSignature}
+    {a b c : GTerm TSig} (h1 : GTerm.IsSubterm a b) (h2 : GTerm.IsSubterm b c) :
+    GTerm.IsSubterm a c := by
+  induction h2 with
+  | refl => exact h1
+  | func ha _ ih => exact .func ha ih
+
+/-- Evaluating preserves the pattern subterm relation: if `sub` syntactically occurs in
+`carrier`, then `sub.eval` is a subterm of `carrier.eval`. -/
+theorem eval_isSubterm_of_occursIn {TSig : GTermSignature} (tv : TermValuation TSig)
+    {sub : GTermPattern TSig} :
+    ∀ carrier : GTermPattern TSig, GTermPattern.occursIn sub carrier = true →
+      GTerm.IsSubterm (sub.eval tv) (carrier.eval tv) := by
+  intro carrier
+  induction carrier using GTermPattern.inductionOn with
+  | metaVar id => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
+  | concrete t => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.occursIn] at h
+      rcases Bool.or_eq_true .. ▸ h with heq | hlist
+      · simp only [decide_eq_true_eq] at heq; rw [heq]; exact .refl _
+      · -- sub occurs in one of the args
+        have : ∃ a ∈ args, GTermPattern.occursIn sub a = true := by
+          clear h ih
+          induction args with
+          | nil => simp [GTermPattern.occursInList] at hlist
+          | cons a as ihl =>
+              rw [GTermPattern.occursInList] at hlist
+              rcases Bool.or_eq_true .. ▸ hlist with ha | has
+              · exact ⟨a, List.mem_cons_self .., ha⟩
+              · obtain ⟨a', ha', h'⟩ := ihl has; exact ⟨a', List.mem_cons_of_mem _ ha', h'⟩
+        obtain ⟨a, ha, hocc⟩ := this
+        rw [GTermPattern.eval_func]
+        exact .func (List.mem_map_of_mem ha) (ih a ha hocc)
+
 /-! ## Standard registries -/
 
 /-- A protocol rule concludes no attacker (`KU`/`KD`) fact — a decidable Bool check. -/
@@ -202,6 +252,64 @@ private theorem kd_producer_classification {registry : GRuleRegistry Sig}
       obtain ⟨hcarrier, hvar⟩ := hdecon ax hax_mem
       exact Or.inr ⟨ax.rule, by rw [← haxeq]; rfl, hcarrier, hvar⟩
   · exact absurd hfpmem (hnoKD _ hPs p)
+
+/-! ## Output anchoring: every reachable `KD` term is a subterm of a received `Out` -/
+
+/-- **The anchoring lemma.**  In a standard registry, whenever `KD(c)` is reachable there is
+an output `Out(o)` reachable strictly before it with `c` a subterm of `o`.  By strong
+induction on trace position: `irecv` gives `o = c` directly; `kdApply` extracts `c` as a
+subterm of its carrier, which by induction is a subterm of some earlier output. -/
+theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
+    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
+      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ GTerm.IsSubterm c o := by
+  intro i
+  induction i using Nat.strong_induction_on with
+  | _ i ih =>
+    intro s hpre c hc
+    obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hc
+    obtain ⟨_final, hsteps⟩ := htr
+    obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+    rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
+    · -- irecv: KD(c) came from Out(c)
+      have hval : (dt[p]'hp).valuation ⟨0⟩ = c := by
+        rw [GStep.conclusion, hirecv] at hconcl
+        have heq : c = (dt[p]'hp).valuation ⟨0⟩ := by
+          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id, GFactPattern.eval]
+            using hconcl
+        exact heq.symm
+      have hOutPrem : GFact.Out c ∈ (dt[p]'hp).premise := by
+        rw [GStep.mem_premise]
+        refine ⟨.Out AttackerRules.x, ?_, ?_⟩
+        · rw [hirecv]; simp [AttackerRules.irecv]
+        · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval]
+      exact ⟨c, ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl _⟩
+    · -- kdApply: KD(c) came from KD(carrier), and c is a subterm of the carrier
+      obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
+        rcases hh : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
+        · rw [hh] at hcarrier; simp at hcarrier
+        · exact ⟨a, rfl⟩
+        · rw [hh] at hcarrier; simp at hcarrier
+      have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
+        have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
+        simpa [List.mem_filter] using hm
+      have hc_eq : c = ρ.rhs.eval (dt[p]'hp).valuation := by
+        rw [GStep.conclusion, hkd] at hconcl
+        simpa [AttackerRules.kdApplyRule, GFactPattern.eval] using hconcl
+      have hKDcarrier : GFact.KD (carrier.eval (dt[p]'hp).valuation) ∈ state0 := by
+        apply htrans.premise_avail
+        rw [GStep.mem_premise, hkd]
+        refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval]⟩
+        simp only [AttackerRules.kdApplyRule, List.mem_map]
+        exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+      obtain ⟨o, hOut, hsub⟩ := ih p hpi hpre0 hKDcarrier
+      refine ⟨o, ?_, ?_⟩
+      · obtain ⟨j, hj, hj_reach⟩ := hOut
+        exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
+      · rw [hc_eq]
+        exact GTerm.IsSubterm.trans
+          (eval_isSubterm_of_occursIn (dt[p]'hp).valuation carrier hcin.2) hsub
 
 /-! ## The derived alternatives (data) — compound facts only -/
 
