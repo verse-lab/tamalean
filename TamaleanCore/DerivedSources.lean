@@ -35,8 +35,10 @@ by hand are obtained for free.
 Not to be confused with Tamarin's **auto-sources** (automatic *sources-lemma generation*,
 proved by induction to resolve partial deconstructions): that is deliberately out of scope.
 
-STATUS: `KU` case proved; `KD` case (the `CyclicFactCover` growing-carrier collapse) is a
-scoped `sorry`.
+The theorem is fully proved: `KU` reduces to coerce/construct (pub/genFresh excluded
+structurally on a compound term); `KD` reduces to received (`irecv`) or deconstruct
+(`kdApply`), the latter matched back to a `deconstructionRules` entry and realized by
+extending the trace valuation onto freshly-shifted carrier/key metavariables.
 -/
 
 namespace TamaleanCore.DerivedSources
@@ -57,7 +59,13 @@ def _root_.TamaleanCore.GRuleRegistry.Standard (registry : GRuleRegistry Sig) : 
     (ps : List (GLawfulProtocolRule Sig)),
     registry.rules = defaultAttackerRules Sig axioms ++ ps ∧
     (∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KU t ∉ R.rule.conclusions) ∧
-    (∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions)
+    (∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions) ∧
+    -- Deconstructor well-formedness (standard for Dolev-Yao destructor theories;
+    -- decidable, `by decide` for any concrete registry): each destructor axiom has a
+    -- **single carrier** (its rhs occurs in exactly one argument) and a **variable rhs**.
+    (∀ ax ∈ axioms,
+      (ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1 ∧
+      ∃ id : TermMetaId, ax.rule.rhs = GTermPattern.metaVar id)
 
 /-! ## Producer classification for a standard registry -/
 
@@ -72,7 +80,7 @@ private theorem ku_producer_classification {registry : GRuleRegistry Sig}
     step.lawfulRule = AttackerRules.pub Sig ∨
     step.lawfulRule = AttackerRules.genFresh Sig ∨
     ∃ f, step.lawfulRule.rule = AttackerRules.kuApplyRule Sig f := by
-  obtain ⟨_, axioms, ps, hrules, hnoKU, _⟩ := hstd
+  obtain ⟨_, axioms, ps, hrules, hnoKU, _, _⟩ := hstd
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hC
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KU p := by
     cases fp with
@@ -113,8 +121,10 @@ private theorem kd_producer_classification {registry : GRuleRegistry Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KD t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.irecv Sig ∨
-    ∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ := by
-  obtain ⟨_, axioms, ps, hrules, _, hnoKD⟩ := hstd
+    ∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ ∧
+      (ρ.args.filter (ρ.rhs.occursIn ·)).length = 1 ∧
+      ∃ id : TermMetaId, ρ.rhs = GTermPattern.metaVar id := by
+  obtain ⟨_, axioms, ps, hrules, _, hnoKD, hdecon⟩ := hstd
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hC
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KD p := by
     cases fp with
@@ -142,8 +152,9 @@ private theorem kd_producer_classification {registry : GRuleRegistry Sig}
       obtain ⟨⟨g, _⟩, _, hgeq⟩ := hKu
       exact absurd (hgeq ▸ hfpmem) (by simp [AttackerRules.kuApplyRule])
     · rw [AttackerRules.kdApplyRules, List.mem_map] at hKd
-      obtain ⟨ax, _, haxeq⟩ := hKd
-      exact Or.inr ⟨ax.rule, by rw [← haxeq]; rfl⟩
+      obtain ⟨ax, hax_mem, haxeq⟩ := hKd
+      obtain ⟨hcarrier, hvar⟩ := hdecon ax hax_mem
+      exact Or.inr ⟨ax.rule, by rw [← haxeq]; rfl, hcarrier, hvar⟩
   · exact absurd hfpmem (hnoKD _ hPs p)
 
 /-! ## The derived alternatives (data) — compound facts only -/
@@ -297,7 +308,7 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
       obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
       simp only [GFactPattern.eval, GTermPattern.eval_func] at hKD
       obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKD
-      rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨_ρ, _hkd⟩
+      rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
       · -- irecv: received directly from the network
         refine ⟨{ description := "received", ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
         apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
@@ -322,11 +333,135 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
         simp only [GFactPattern.eval, GTermPattern.eval_func]
         exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩
-      · -- kdApply: deconstruction from a larger carrier.  Sound coverage of this producer
-        -- needs the deconstruct cases emitted with freshly-allocated carrier/key
-        -- metavariables (à la `honestFreshKD`) plus the tv'-extension realize; that data
-        -- redesign + collapse is the remaining piece.
-        sorry
+      · -- kdApply: deconstruction from a single-carrier, variable-rhs destructor.
+        obtain ⟨rid, hrhs⟩ := hvar
+        obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
+          rcases h : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
+          · rw [h] at hcarrier; simp at hcarrier
+          · exact ⟨a, rfl⟩
+          · rw [h] at hcarrier; simp at hcarrier
+        obtain ⟨_final, hsteps⟩ := htr
+        obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+        set ceil := ctxTermCeil ctx with hceildef
+        set val := (dt[p]'hp).valuation with hvaldef
+        set tv' : Sig.TermValuation :=
+          fun id => if ceil ≤ id.val then val ⟨id.val - ceil⟩ else tv id with htv'def
+        -- (A) the producer's rhs valuation is the query term
+        have hridEq : val rid = GTerm.func f (args.map (fun a => a.eval tv)) := by
+          have hc := hconcl
+          rw [GStep.conclusion, hkd] at hc
+          have heq : GTerm.func f (args.map (fun a => a.eval tv)) = val rid := by
+            simpa [AttackerRules.kdApplyRule, hrhs, GFactPattern.eval, GTermPattern.eval_metaVar]
+              using hc
+          exact heq.symm
+        -- the query term's metavariables live below `ceil`, so `tv'` agrees with `tv` there
+        have htEval : (GTermPattern.func f args : Sig.GTermPattern).eval tv' =
+            GTerm.func f (args.map (fun a => a.eval tv)) := by
+          have h1 : (GTermPattern.func f args : Sig.GTermPattern).eval tv' =
+              (GTermPattern.func f args : Sig.GTermPattern).eval tv :=
+            GTermPattern.eval_congr _ (fun id hid => by
+              have : id.val < ceil :=
+                le_ctxTermCeil_of_mem hknowledge (by
+                  simpa [Constraint.termMetas, GFactPattern.metas] using hid)
+              simp only [htv'def]; rw [if_neg (by omega)])
+          rw [h1, GTermPattern.eval_func]
+        -- (B) `shift` composed with the match substitution `θ`, evaluated at `tv'`,
+        -- recovers evaluation at the producer's valuation.
+        set shift : TermMetaId → Sig.GTermPattern := fun id => .metaVar ⟨id.val + ceil⟩ with hshiftdef
+        set θ : TermMetaId → Sig.GTermPattern :=
+          Bindings.toSubst [(⟨rid.val + ceil⟩, (GTermPattern.func f args : Sig.GTermPattern))]
+          with hθdef
+        have hθ_rid : θ ⟨rid.val + ceil⟩ = (GTermPattern.func f args : Sig.GTermPattern) := by
+          simp [hθdef, Bindings.toSubst, Bindings.lookup]
+        have hθ_other : ∀ j : TermMetaId, j ≠ ⟨rid.val + ceil⟩ → θ j = GTermPattern.metaVar j := by
+          intro j hj
+          simp [hθdef, Bindings.toSubst, Bindings.lookup, Ne.symm hj]
+        have hcompose : ∀ id : TermMetaId, ((shift id).subst θ).eval tv' = val id := by
+          intro id
+          simp only [hshiftdef, GTermPattern.subst_metaVar]
+          by_cases hir : id = rid
+          · subst hir; rw [hθ_rid, htEval, hridEq]
+          · have hjne : (⟨id.val + ceil⟩ : TermMetaId) ≠ ⟨rid.val + ceil⟩ := by
+              intro h; apply hir
+              have hv : id.val = rid.val := by simpa using congrArg TermMetaId.val h
+              cases id; cases rid; simp_all
+            rw [hθ_other _ hjne, GTermPattern.eval_metaVar]
+            show tv' ⟨id.val + ceil⟩ = val id
+            simp only [htv'def]
+            rw [if_pos (Nat.le_add_left ceil id.val)]
+            simp [Nat.add_sub_cancel]
+        have hbridge : ∀ x : Sig.GTermPattern, ((x.subst shift).subst θ).eval tv' = x.eval val := by
+          intro x
+          rw [GTermPattern.eval_subst, GTermPattern.eval_subst]
+          exact GTermPattern.eval_congr x (fun id _ => by
+            have h := hcompose id; rwa [GTermPattern.eval_subst] at h)
+        -- (C) the parsed DeconRule for this rule is in deconstructionRules
+        have hfmKD : ∀ (l : List (Sig.GTermPattern)) (P : Sig.GTermPattern → Bool),
+            l.filterMap (fun a => if P a then some a else none) = l.filter P := by
+          intro l P; induction l with
+          | nil => rfl
+          | cons a as ih => cases h : P a <;> simp [h, ih]
+        have hfmKU : ∀ (l : List (Sig.GTermPattern)) (P : Sig.GTermPattern → Bool),
+            l.filterMap (fun a => if P a then none else some a) = l.filter (fun a => !P a) := by
+          intro l P; induction l with
+          | nil => rfl
+          | cons a as ih => cases h : P a <;> simp [h, ih]
+        have hrmem : ({ carrier := carrier,
+                        keys := ρ.args.filter (fun a => !ρ.rhs.occursIn a),
+                        rhs := ρ.rhs } : DeconRule Sig)
+            ∈ deconstructionRules registry := by
+          rw [deconstructionRules, List.mem_filterMap]
+          refine ⟨(dt[p]'hp).lawfulRule, hrule, ?_⟩
+          rw [hkd]
+          simp only [AttackerRules.kdApplyRule, List.filterMap_map, Function.comp_def]
+          rw [List.filterMap_congr (l := ρ.args)
+                (g := fun x => if ρ.rhs.occursIn x then some x else none)
+                (fun x _ => by cases h : ρ.rhs.occursIn x <;> simp [h]), hfmKD]
+          rw [List.filterMap_congr (l := ρ.args)
+                (g := fun x => if ρ.rhs.occursIn x then none else some x)
+                (fun x _ => by cases h : ρ.rhs.occursIn x <;> simp [h]), hfmKU]
+          rw [hfilter]
+        -- (D) the producer's premises: KD(carrier) and KU(each key)
+        have hcarrierPrem : GFact.KD (carrier.eval val) ∈ (dt[p]'hp).premise := by
+          have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
+            have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
+            simpa [List.mem_filter] using hm
+          rw [GStep.mem_premise, hkd]
+          refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval, hvaldef]⟩
+          simp only [AttackerRules.kdApplyRule, List.mem_map]
+          exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+        have hkeyPrem : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a),
+            GFact.KU (k.eval val) ∈ (dt[p]'hp).premise := by
+          intro k hk
+          have hkin : k ∈ ρ.args ∧ ρ.rhs.occursIn k = false := by
+            simpa [List.mem_filter] using hk
+          rw [GStep.mem_premise, hkd]
+          refine ⟨.KU k, ?_, by simp [GFactPattern.eval, hvaldef]⟩
+          simp only [AttackerRules.kdApplyRule, List.mem_map]
+          exact ⟨k, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
+        -- (E) the matching deconstruct case is present in deconCases, and is realized
+        refine ⟨{ description := "deconstruct",
+                  ingredientFacts :=
+                    .KD ((carrier.subst shift).subst θ) ::
+                      (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map
+                        (fun k => .KU ((k.subst shift).subst θ)) },
+          List.mem_cons_of_mem _ (List.mem_filterMap.mpr
+            ⟨{ carrier := carrier, keys := ρ.args.filter (fun a => !ρ.rhs.occursIn a), rhs := ρ.rhs },
+             hrmem, ?_⟩), ?_⟩
+        · -- the deconstruct case is exactly what the derived alternatives emit for this rule
+          simp only [hrhs, hshiftdef, GTermPattern.subst_metaVar]
+          rfl
+        · refine FactSourceCase.realized_of_reachable _ tv iv henv hq tv' ?_ ?_
+          · intro c hc id hid
+            simp only [htv'def]
+            rw [if_neg (by have := le_ctxTermCeil_of_mem hc hid; omega)]
+          · intro F hF
+            simp only [List.mem_cons, List.mem_map] at hF
+            rcases hF with rfl | ⟨k, hk, rfl⟩
+            · exact ⟨p, hpi, state0, hpre0, by
+                simpa [GFactPattern.eval, hbridge carrier] using htrans.premise_avail _ hcarrierPrem⟩
+            · exact ⟨p, hpi, state0, hpre0, by
+                simpa [GFactPattern.eval, hbridge k] using htrans.premise_avail _ (hkeyPrem k hk)⟩
     | metaVar _ => simp [derivedAlternatives] at hcases
     | concrete _ => simp [derivedAlternatives] at hcases
   | In _ => simp [derivedAlternatives] at hcases
