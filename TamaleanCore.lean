@@ -12,6 +12,7 @@ import TamaleanCore.Constraint
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
+import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
 import TamaleanCore.Freshness
