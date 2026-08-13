@@ -49,23 +49,66 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Standard registries -/
 
+/-- A protocol rule concludes no attacker (`KU`/`KD`) fact — a decidable Bool check. -/
+def protoConcludesNoAttacker (R : GLawfulProtocolRule Sig) : Bool :=
+  R.rule.conclusions.all fun fp => match fp with
+    | .KU _ => false | .KD _ => false | _ => true
+
+/-- A destructor axiom is well-formed for deconstruction — a decidable Bool check: it has a
+**single carrier** (its rhs occurs in exactly one argument) and a **variable rhs**. -/
+def axiomDeconWF (ax : GLawfulRewriteRule Sig.toGTermSignature) : Bool :=
+  decide ((ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1) &&
+    (match ax.rule.rhs with | .metaVar _ => true | _ => false)
+
 /-- A **standard** registry: the default attacker rules for some rewrite axioms, followed
-by protocol rules that conclude no `KU`/`KD` fact directly.  This is what lets us classify
-the producers of an attacker fact (any `KU`-producer is `coerce`/`pub`/`genFresh`/`kuApply`;
-any `KD`-producer is `irecv`/`kdApply`). -/
+by protocol rules that conclude no `KU`/`KD` fact directly, with well-formed destructor
+axioms.  This is what lets us classify the producers of an attacker fact (any `KU`-producer
+is `coerce`/`pub`/`genFresh`/`kuApply`; any `KD`-producer is `irecv`/`kdApply`).
+
+The conditions are **decidable** — `by decide` discharges `Standard` for any concrete
+registry of the `defaultAttackerRules ++ ps` shape. -/
 def _root_.TamaleanCore.GRuleRegistry.Standard (registry : GRuleRegistry Sig) : Prop :=
   registry.freshPayloadCheck = true ∧
   ∃ (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig)),
     registry.rules = defaultAttackerRules Sig axioms ++ ps ∧
-    (∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KU t ∉ R.rule.conclusions) ∧
-    (∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions) ∧
-    -- Deconstructor well-formedness (standard for Dolev-Yao destructor theories;
-    -- decidable, `by decide` for any concrete registry): each destructor axiom has a
-    -- **single carrier** (its rhs occurs in exactly one argument) and a **variable rhs**.
-    (∀ ax ∈ axioms,
-      (ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1 ∧
-      ∃ id : TermMetaId, ax.rule.rhs = GTermPattern.metaVar id)
+    ps.all protoConcludesNoAttacker = true ∧
+    axioms.all axiomDeconWF = true
+
+/-- `protoConcludesNoAttacker` rules out `KU` conclusions (Bool → Prop). -/
+private theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
+    (h : ps.all protoConcludesNoAttacker = true) :
+    ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KU t ∉ R.rule.conclusions := by
+  intro R hR t hmem
+  have h1 : protoConcludesNoAttacker R = true := List.all_eq_true.mp h R hR
+  rw [protoConcludesNoAttacker] at h1
+  have h2 := List.all_eq_true.mp h1 (GFactPattern.KU t) hmem
+  simp at h2
+
+/-- `protoConcludesNoAttacker` rules out `KD` conclusions (Bool → Prop). -/
+private theorem noKD_of_all {ps : List (GLawfulProtocolRule Sig)}
+    (h : ps.all protoConcludesNoAttacker = true) :
+    ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions := by
+  intro R hR t hmem
+  have h1 : protoConcludesNoAttacker R = true := List.all_eq_true.mp h R hR
+  rw [protoConcludesNoAttacker] at h1
+  have h2 := List.all_eq_true.mp h1 (GFactPattern.KD t) hmem
+  simp at h2
+
+/-- `axiomDeconWF` yields the single-carrier + variable-rhs Prop facts (Bool → Prop). -/
+private theorem deconWF_of_all {axms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+    (h : axms.all axiomDeconWF = true) :
+    ∀ ax ∈ axms, (ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1 ∧
+      ∃ id : TermMetaId, ax.rule.rhs = GTermPattern.metaVar id := by
+  intro ax hax
+  have h1 : axiomDeconWF ax = true := List.all_eq_true.mp h ax hax
+  rw [axiomDeconWF, Bool.and_eq_true, decide_eq_true_eq] at h1
+  obtain ⟨hlen, hvar⟩ := h1
+  refine ⟨hlen, ?_⟩
+  cases hr : ax.rule.rhs with
+  | metaVar id => exact ⟨id, rfl⟩
+  | concrete c => rw [hr] at hvar; simp at hvar
+  | func g a => rw [hr] at hvar; simp at hvar
 
 /-! ## Producer classification for a standard registry -/
 
@@ -80,7 +123,8 @@ private theorem ku_producer_classification {registry : GRuleRegistry Sig}
     step.lawfulRule = AttackerRules.pub Sig ∨
     step.lawfulRule = AttackerRules.genFresh Sig ∨
     ∃ f, step.lawfulRule.rule = AttackerRules.kuApplyRule Sig f := by
-  obtain ⟨_, axioms, ps, hrules, hnoKU, _, _⟩ := hstd
+  obtain ⟨_, axioms, ps, hrules, hnoKUKD, _⟩ := hstd
+  have hnoKU := noKU_of_all hnoKUKD
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hC
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KU p := by
     cases fp with
@@ -124,7 +168,9 @@ private theorem kd_producer_classification {registry : GRuleRegistry Sig}
     ∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ ∧
       (ρ.args.filter (ρ.rhs.occursIn ·)).length = 1 ∧
       ∃ id : TermMetaId, ρ.rhs = GTermPattern.metaVar id := by
-  obtain ⟨_, axioms, ps, hrules, _, hnoKD, hdecon⟩ := hstd
+  obtain ⟨_, axioms, ps, hrules, hnoKUKD, hdeconB⟩ := hstd
+  have hnoKD := noKD_of_all hnoKUKD
+  have hdecon := deconWF_of_all hdeconB
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hC
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KD p := by
     cases fp with
