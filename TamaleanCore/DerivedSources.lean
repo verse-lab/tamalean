@@ -68,6 +68,15 @@ theorem _root_.TamaleanCore.GTerm.IsSubterm.trans {TSig : GTermSignature}
   | refl => exact h1
   | func ha _ ih => exact .func ha ih
 
+/-- **Freshness is structural.**  A compound term is never a subterm of a fresh atom —
+`GTerm.fresh` has no arguments to recurse into.  This is the ground-term (dependent-type)
+form of the sort information: a bare-variable output that is fresh cannot contain a compound,
+with no separate predicate needed. -/
+theorem _root_.TamaleanCore.GTerm.IsSubterm.not_fresh {TSig : GTermSignature}
+    {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Nat} :
+    ¬ GTerm.IsSubterm (.func f args) (.fresh n) := by
+  intro h; cases h
+
 /-- Evaluating preserves the pattern subterm relation: if `sub` syntactically occurs in
 `carrier`, then `sub.eval` is a subterm of `carrier.eval`. -/
 theorem eval_isSubterm_of_occursIn {TSig : GTermSignature} (tv : TermValuation TSig)
@@ -310,6 +319,46 @@ theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standa
       · rw [hc_eq]
         exact GTerm.IsSubterm.trans
           (eval_isSubterm_of_occursIn (dt[p]'hp).valuation carrier hcin.2) hsub
+
+/-! ## Output-anchored (Tamarin-precise) received refinement -/
+
+/-- `t` is **maximal** among `dt`'s reachable outputs: no reachable output properly contains
+it (any reachable `Out(o)` with `t ⊑ o` has `o = t`).  This is exactly what Tamarin's sources
+establish — decidable among structured outputs; for bare-variable outputs it reduces to their
+freshness/sort (where a fresh atom cannot contain a compound term). -/
+def Maximal (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (t : Sig.GTermPattern) : Prop :=
+  ∀ (tv : Sig.TermValuation) (b : Nat) {o : Sig.GTerm},
+    ReachableFactBefore registry dt b (GFact.Out o) → GTerm.IsSubterm (t.eval tv) o → o = t.eval tv
+
+/-- **The anchored (Tamarin-precise) `KD` refinement.**  For a **maximal** output `t`, `KD(t)`
+is sourced by `[Out t]` alone — no deconstruct branches at all.  Sound via the anchoring lemma:
+`KD(t)` traces to some `Out(o) ⊇ t`, and maximality forces `o = t`.  This is the lean,
+terminating source that matches Tamarin (and the hand-written ciphertext refinements). -/
+theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (t : Sig.GTermPattern) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → Maximal registry dt t →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+        Option (List (FactSourceCase Sig))) = some cases →
+    ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  intro dt htr _hfu hmax ctx cases hcases querySlot hknow hreal
+  simp only [Option.some.injEq] at hcases; subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKD⟩ := henv _ hknow
+  simp only [GFactPattern.eval] at hKD
+  obtain ⟨o, hOut, hsub⟩ := kd_subterm_of_out hstd htr (iv querySlot) hpre hKD
+  have ho : o = t.eval tv := hmax tv (iv querySlot) hOut hsub
+  subst ho
+  refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t] }, by simp, ?_⟩
+  apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+  intro G hG
+  simp only [List.mem_singleton] at hG
+  subst G
+  simpa [GFactPattern.eval] using hOut
 
 /-! ## The derived alternatives (data) — compound facts only -/
 
