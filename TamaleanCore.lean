@@ -1,3 +1,4 @@
+import TamaleanCore.Anchoring
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
 import TamaleanCore.CertCheck

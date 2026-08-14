@@ -296,7 +296,7 @@ private lemma kd_only_intruder_destructors {step : GStep protocolSig}
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
 
 /-- Only compromise and the two honest send rules conclude network outputs. -/
-private lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
+lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Term}
     (hC : GFact.Out t ∈ step.conclusion) :
     (step.lawfulRule = revealPsk ∧ step.valuation ⟨2⟩ = t) ∨
@@ -310,7 +310,7 @@ private lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
 
 /-- Only `registerPsk` produces a PSK fact, and its key parameter is fixed by
 the produced fact. -/
-private lemma psk_only_registerPsk {step : GStep protocolSig}
+lemma psk_only_registerPsk {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {A B k : Term}
     (hC : GFact.ProtoFact Fact.psk [A, B, k] ∈ step.conclusion) :
     step.lawfulRule = registerPsk ∧ step.valuation ⟨2⟩ = k := by
@@ -318,7 +318,7 @@ private lemma psk_only_registerPsk {step : GStep protocolSig}
 
 /-- The key emitted by a concrete compromise step came from a registered PSK,
 whose registration side condition makes it a fresh atom. -/
-private theorem revealPsk_key_isFresh {dt : GDetailedTrace protocolSig}
+theorem revealPsk_key_isFresh {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) {p : Nat} (hp : p < dt.length)
     (hrule : (dt[p]'hp).lawfulRule = revealPsk) :
     ((dt[p]'hp).valuation ⟨2⟩).IsFresh := by

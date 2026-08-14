@@ -1,3 +1,4 @@
+import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.ExampleTraces
