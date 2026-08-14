@@ -83,16 +83,34 @@ def derivedHonestFreshKUSources : SourceRefinement registry :=
   TamaleanCore.AtomicSources.honestFreshKUSources registry registry_standard
     (GRuleRegistry.frFromFresh_of_B (by decide))
 
+/-! ## The derived compound `KU` refinement
+
+The two hand-written ciphertext `KU` refinements are subsumed by the framework's
+`derivedAlternatives` (coerce from `KD`, construct from the parts): both protocol ciphertexts
+are `senc`-headed, so a single `senc`-shaped schema replaces them.  The derived construct case
+carries one more ingredient than the hand-written ones did (`KU` of the payload, alongside
+`KU` of the key) — reductions address facts by pattern, so the plans are unaffected by the
+extra materialized constraint. -/
+
+/-- Derived sources for any `senc`-headed `KU` query — replaces
+`firstCipherKUSources` and `secondCipherKUSources`. -/
+def sencKUDerivedSources : SourceRefinement registry where
+  pattern := .KU (sencP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let query := GFactPattern.KU (sencP s k)
+    let raw := registry.rawSources query
+    { raw with refined := some (derivedRefinement registry registry_standard query) }
+
 /-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
 derived anchored one, and the hand-written honest-fresh `KU` refinement replaced by the derived
-atomic one.  Still hand-written: the two ciphertext `KU` refinements (redundant with
-`derivedAlternatives`, kept only because the plans were tuned against their ingredient lists)
-and the honest-fresh `KD` refinement (whose cipher-extraction case needs key-tracking
-extraction — the genuine remaining gap). -/
+atomic one and both ciphertext `KU` refinements by the derived compound one.  The single
+remaining hand-written refinement is honest-fresh `KD` (whose cipher-extraction case needs
+key-tracking extraction — the genuine remaining gap). -/
 def minimalPSKSourcesAnchored : List (SourceRefinement registry) :=
-  [firstCipherKUSources, anchoredFirstCipherKDSources,
-    secondCipherKUSources, anchoredSecondCipherKDSources,
-    derivedHonestFreshKUSources, honestFreshKDSources]
+  [anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
+    sencKUDerivedSources, derivedHonestFreshKUSources, honestFreshKDSources]
 
 /-! ### The derived source really is the hand-written one
 
