@@ -1,4 +1,5 @@
 import TamaleanCore.Anchoring
+import TamaleanCore.AtomicSources
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
 import TamaleanCore.CertCheck

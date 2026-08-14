@@ -1,3 +1,4 @@
+import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.CheckVsCheckOpen

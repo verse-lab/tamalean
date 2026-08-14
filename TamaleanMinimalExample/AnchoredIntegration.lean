@@ -1,0 +1,151 @@
+import TamaleanCore.AtomicSources
+import TamaleanMinimalExample.AnchoredSources
+import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.HybridChecks
+
+/-!
+# The derived anchored source, integrated into MinimalPSK
+
+The two hand-written ciphertext `KD` refinements in `NonceSources.lean` each rest on a
+protocol-specific extraction argument (`firstCiphertext_KD_source_Out`,
+`secondCiphertext_KD_source_Out`, and the `ExtractionPath` inductive they share).  Here they are
+replaced by the **framework's** anchored source: `DerivedSources.anchoredReceived_sound`, whose
+only obligation is `SelfAnchored`, discharged by the `Anchoring` decision procedure.
+
+`minimalPSKSourcesAnchored` is `minimalPSKSources` with those two entries swapped out.  The end
+of the file re-proves the protocol's real properties against it, reusing the **existing plans
+verbatim** — the derived source has the same single-`Out` branch structure as the hand-written
+one, so nothing downstream changes.
+-/
+
+namespace TamaleanMinimalExample.AnchoredIntegration
+
+open TamaleanCore TamaleanCore.DerivedSources TamaleanCore.Refutation.Checker
+  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredSources
+open TamaleanCore.Refutation
+
+/-! ## The anchored refinement, instantiated -/
+
+/-- The MinimalPSK registry is standard: the default attacker over the declared axioms, with
+protocol rules that conclude no attacker fact. -/
+theorem registry_standard : registry.Standard :=
+  ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
+
+/-- The anchored alternatives: one case, `Out t`, no deconstruct branches. -/
+def anchoredKDAlternatives (t : protocolSig.GTermPattern) (_ctx : Ctx protocolSig) :
+    Option (List (FactSourceCase protocolSig)) :=
+  some [{ description := "received (anchored)", ingredientFacts := [.Out t] }]
+
+/-- **The derived `KD` refinement**, for any term the framework can see is self-anchored.  No
+protocol-specific extraction reasoning appears here — `anchoredReceived_sound` supplies it. -/
+def anchoredKDRefined (t : protocolSig.GTermPattern)
+    (hmax : ∀ {dt : GDetailedTrace protocolSig}, registry.DetailedTraces dt →
+      SelfAnchored registry dt t) :
+    RefinedSources registry (.KD t) where
+  alternatives := anchoredKDAlternatives t
+  sound := by
+    intro dt htr hfu ctx cases hcases querySlot hknow hreal
+    exact anchoredReceived_sound registry registry_standard t htr hfu (hmax htr)
+      hcases hknow hreal
+
+/-- The first ciphertext, sourced by the derived refinement at its decided self-anchoring. -/
+def anchoredFirstCipherKDSources : SourceRefinement registry where
+  pattern := .KD (firstCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let raw := registry.rawSources (GFactPattern.KD (firstCipherP s k))
+    { raw with refined := some (anchoredKDRefined (firstCipherP s k)
+        (fun htr => firstCipher_selfAnchored_decided htr s k)) }
+
+/-- The second ciphertext, likewise — the *same* decided check covers it. -/
+def anchoredSecondCipherKDSources : SourceRefinement registry where
+  pattern := .KD (secondCipherP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let raw := registry.rawSources (GFactPattern.KD (secondCipherP s k))
+    { raw with refined := some (anchoredKDRefined (secondCipherP s k)
+        (fun htr => secondCipher_selfAnchored_decided htr s k)) }
+
+/-! ## The derived atomic `KU` refinement
+
+`TamaleanCore.AtomicSources` derives the honest-fresh `KU` source generically: guarded by the
+context recording an `Fr`-consumption under a non-`gen_fresh` rule, the only surviving producer
+is the `KD → KU` coercion (Tamarin's three-case `!KU(~t)` source, with the `fresh` case
+discharged up front by `fresh_consumed_unique` and `pub`/constructors excluded by freshness).
+Only the registry facts `Standard` and `frFromFresh` are needed — both by `decide`. -/
+
+/-- The generic atomic `KU` refinement, instantiated on MinimalPSK. -/
+def derivedHonestFreshKUSources : SourceRefinement registry :=
+  TamaleanCore.AtomicSources.honestFreshKUSources registry registry_standard
+    (GRuleRegistry.frFromFresh_of_B (by decide))
+
+/-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
+derived anchored one, and the hand-written honest-fresh `KU` refinement replaced by the derived
+atomic one.  Still hand-written: the two ciphertext `KU` refinements (redundant with
+`derivedAlternatives`, kept only because the plans were tuned against their ingredient lists)
+and the honest-fresh `KD` refinement (whose cipher-extraction case needs key-tracking
+extraction — the genuine remaining gap). -/
+def minimalPSKSourcesAnchored : List (SourceRefinement registry) :=
+  [firstCipherKUSources, anchoredFirstCipherKDSources,
+    secondCipherKUSources, anchoredSecondCipherKDSources,
+    derivedHonestFreshKUSources, honestFreshKDSources]
+
+/-! ### The derived source really is the hand-written one
+
+Not just "same shape" as prose: the alternatives agree on the nose, ingredient facts and all.
+Only the `description` string differs, and the checker never reads it. -/
+
+example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
+    (anchoredKDAlternatives (firstCipherP s k) ctx).map
+        (List.map FactSourceCase.ingredientFacts)
+      = (firstCipherKDAlternatives s k ctx).map
+        (List.map FactSourceCase.ingredientFacts) := rfl
+
+example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
+    (anchoredKDAlternatives (secondCipherP s k) ctx).map
+        (List.map FactSourceCase.ingredientFacts)
+      = (secondCipherKDAlternatives s k ctx).map
+        (List.map FactSourceCase.ingredientFacts) := rfl
+
+/-! ## The properties, re-proved against the derived source
+
+Same plans, same tactics as `CheckVsCheckOpen` / `HybridChecks` — only the source list differs.
+That the plans need no edit is the point: the derived source is a drop-in for the hand-written
+one, down to its branch structure. -/
+
+set_option maxRecDepth 8000 in
+/-- **Nonce secrecy**, fully reified — the whole refutation in one kernel `decide`, now with the
+ciphertext sources derived rather than hand-proved. -/
+theorem secrecy_check_anchored : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check nonceSecrecyFullPlan using minimalPSKSourcesAnchored
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Nonce secrecy** again through the design-3 hybrid checker: decidable spine, native
+leaves. -/
+theorem secrecy_check_open_anchored : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check_open nonceSecrecyFullPlanShort using minimalPSKSourcesAnchored
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Ordered noninjective agreement (initiator)** — the headline property, on the derived
+source. -/
+theorem noninjective_agreement_A_ordered_anchored :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check_open noninjectiveAgreementAOrderedPlanShort using minimalPSKSourcesAnchored
+
+#print axioms secrecy_check_anchored
+#print axioms secrecy_check_open_anchored
+#print axioms noninjective_agreement_A_ordered_anchored
+
+end TamaleanMinimalExample.AnchoredIntegration
