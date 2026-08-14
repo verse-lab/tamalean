@@ -83,7 +83,7 @@ theorem _root_.TamaleanCore.GTerm.IsSubterm.not_const {TSig : GTermSignature}
     ¬ GTerm.IsSubterm (.func f args) (.const c) := by
   intro h; cases h
 
-/-- A compound term is a subterm only of a compound term (the leaf cases of the maximality
+/-- A compound term is a subterm only of a compound term (the leaf cases of the self-anchoring
 induction): if `func …` is a subterm of `o`, then `o` is itself a `func`. -/
 theorem _root_.TamaleanCore.GTerm.IsSubterm.compound_of {TSig : GTermSignature}
     {f : TSig.FunSym} {args : List (GTerm TSig)} {o : GTerm TSig}
@@ -190,7 +190,7 @@ private theorem deconWF_of_all {axms : List (GLawfulRewriteRule Sig.toGTermSigna
 /-- In a standard registry, any step concluding a `KU` fact fired one of the fixed
 construction rules: `coerce`, `pub`, `genFresh`, or some `kuApply f`.  (Protocol rules
 conclude no `KU`; the other attacker rules conclude `Fr`/`In`/`KD`/nothing.) -/
-private theorem ku_producer_classification {registry : GRuleRegistry Sig}
+theorem ku_producer_classification {registry : GRuleRegistry Sig}
     (hstd : registry.Standard) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) :
@@ -278,17 +278,166 @@ private theorem kd_producer_classification {registry : GRuleRegistry Sig}
       exact Or.inr ⟨ax.rule, by rw [← haxeq]; rfl, hcarrier, hvar⟩
   · exact absurd hfpmem (hnoKD _ hPs p)
 
-/-! ## Output anchoring: every reachable `KD` term is a subterm of a received `Out` -/
+/-! ## Extractability: the attacker's deconstruction chain
+
+`IsSubterm` is too coarse to anchor outputs precisely.  What the attacker can actually reach
+inside a received message is the *deconstruction chain*: each step must match a destruction
+rule's **carrier** (the unique argument its rhs occurs in).  A subterm sitting anywhere else
+— a hash argument, or an encryption **key** — is a subterm but is not extractable, because no
+destructor's carrier exposes it.  This is Tamarin's deconstruction-chain notion, and it is
+what the hand-written ciphertext refinements really argue by. -/
+
+/-- **One attacker deconstruction step.**  `child` is what some registered destruction rule
+`kd_ρ` extracts from `parent`: `ρ`'s carrier matches `parent`, and `child` is the
+corresponding instance of `ρ`'s rhs. -/
+def ExtractStep (registry : GRuleRegistry Sig) (parent child : Sig.GTerm) : Prop :=
+  ∃ (ρ : GRewriteRule Sig.toGTermSignature) (carrier : Sig.GTermPattern)
+    (tv : Sig.TermValuation),
+    (∃ lr ∈ registry.rules, lr.rule = AttackerRules.kdApplyRule Sig ρ) ∧
+    ρ.args.filter (ρ.rhs.occursIn ·) = [carrier] ∧
+    parent = carrier.eval tv ∧ child = ρ.rhs.eval tv
+
+/-- **The deconstruction chain.**  `Extractable registry o c`: the attacker can reach `c`
+from `o` by a finite sequence of deconstruction steps.  Steps are appended at the *tail*,
+which is the direction the anchoring induction extends the chain. -/
+inductive Extractable (registry : GRuleRegistry Sig) : Sig.GTerm → Sig.GTerm → Prop
+  | refl (t : Sig.GTerm) : Extractable registry t t
+  | step {o mid child : Sig.GTerm} (rest : Extractable registry o mid)
+      (h : ExtractStep registry mid child) : Extractable registry o child
+
+/-- One deconstruction step lands on a subterm: the rhs occurs in the carrier, so extraction
+refines containment. -/
+theorem ExtractStep.isSubterm {registry : GRuleRegistry Sig} {parent child : Sig.GTerm}
+    (h : ExtractStep registry parent child) : GTerm.IsSubterm child parent := by
+  obtain ⟨ρ, carrier, tv, _, hfilter, hparent, hchild⟩ := h
+  have hocc : ρ.rhs.occursIn carrier = true := by
+    have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
+    exact (List.mem_filter.mp hm).2
+  rw [hparent, hchild]
+  exact eval_isSubterm_of_occursIn tv carrier hocc
+
+/-- **Extraction refines containment.**  Everything the attacker can deconstruct out of `o`
+is a subterm of `o` — so the coarse anchoring lemma follows from the precise one. -/
+theorem Extractable.isSubterm {registry : GRuleRegistry Sig} {o c : Sig.GTerm}
+    (h : Extractable registry o c) : GTerm.IsSubterm c o := by
+  induction h with
+  | refl => exact .refl _
+  | step _ hstep ih => exact GTerm.IsSubterm.trans hstep.isSubterm ih
+
+/-- **Peel the chain from the front.**  Either nothing was extracted, or a first step leaves
+`o` and the rest of the chain continues from there.  This is the form a self-anchoring proof
+wants: it case-splits on what the attacker can do to the output *itself*. -/
+theorem Extractable.head_cases {registry : GRuleRegistry Sig} {o c : Sig.GTerm}
+    (h : Extractable registry o c) :
+    c = o ∨ ∃ mid, ExtractStep registry o mid ∧ Extractable registry mid c := by
+  induction h with
+  | refl => exact Or.inl rfl
+  | step _ hstep ih =>
+      rcases ih with rfl | ⟨m, hom, hchain⟩
+      · exact Or.inr ⟨_, hstep, .refl _⟩
+      · exact Or.inr ⟨m, hom, hchain.step hstep⟩
+
+/-- A generated `kdApply` rule only ever has `KD`/`KU` premises. -/
+private theorem kdApplyRule_premise_shape {ρ : GRewriteRule Sig.toGTermSignature}
+    {fp : GFactPattern Sig} (h : fp ∈ (AttackerRules.kdApplyRule Sig ρ).premises) :
+    (∃ a, fp = .KD a) ∨ (∃ a, fp = .KU a) := by
+  simp only [AttackerRules.kdApplyRule, List.mem_map] at h
+  obtain ⟨a, _, rfl⟩ := h
+  by_cases hocc : ρ.rhs.occursIn a
+  · exact Or.inl ⟨a, by simp [hocc]⟩
+  · exact Or.inr ⟨a, by simp [hocc]⟩
+
+/-- The premise list of a generated `kdApply` rule determines its arguments. -/
+private theorem kdPrem_map_inj {r : Sig.GTermPattern} :
+    ∀ {l₁ l₂ : List Sig.GTermPattern},
+      l₁.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) =
+        l₂.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) → l₁ = l₂ := by
+  intro l₁
+  induction l₁ with
+  | nil => intro l₂ h; cases l₂ with
+    | nil => rfl
+    | cons b bs => simp at h
+  | cons a as ih => intro l₂ h; cases l₂ with
+    | nil => simp at h
+    | cons b bs =>
+        simp only [List.map_cons, List.cons.injEq] at h
+        obtain ⟨hhd, htl⟩ := h
+        refine congrArg₂ _ ?_ (ih htl)
+        by_cases ha : r.occursIn a <;> by_cases hb : r.occursIn b <;>
+          simp [ha, hb] at hhd <;> simp [hhd]
+
+/-- **Extraction steps come from the declared rewrite axioms.**  In a standard registry the
+only rules that conclude `KD` from a `KD` premise are the generated `kdApply` rules, so every
+extraction step is one destructor axiom in action: its carrier matched the parent, and the
+child is the corresponding instance of its rhs.  Case-splitting on the (concrete, finite)
+axiom list is how a protocol discharges `SelfAnchored`. -/
+theorem ExtractStep.axiom_inversion {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    {parent child : Sig.GTerm} (h : ExtractStep registry parent child) :
+    ∃ ax ∈ axioms, ∃ carrier : Sig.GTermPattern, ∃ tv : Sig.TermValuation,
+      ax.rule.args.filter (ax.rule.rhs.occursIn ·) = [carrier] ∧
+      parent = carrier.eval tv ∧ child = ax.rule.rhs.eval tv := by
+  obtain ⟨ρ, carrier, tv, ⟨lr, hmem, heq⟩, hfilter, hparent, hchild⟩ := h
+  rw [hrules, List.mem_append] at hmem
+  rcases hmem with hAtt | hPs
+  · rw [defaultAttackerRules, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with (hBase | hKu) | hKd
+    · -- the seven signature-independent rules: none of them is a `kdApply`
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
+      rcases hBase with hr | hr | hr | hr | hr | hr | hr
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.fr, AttackerRules.kdApplyRule])
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.coerce, AttackerRules.kdApplyRule])
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.pub, AttackerRules.kdApplyRule])
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.genFresh, AttackerRules.kdApplyRule])
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.isend, AttackerRules.kdApplyRule])
+      · -- `irecv` also concludes `KD`; it is separated by its `Out` premise
+        have hprem : (GFactPattern.Out (AttackerRules.x)) ∈
+            (AttackerRules.kdApplyRule Sig ρ).premises := by
+          rw [← heq, hr]; simp [AttackerRules.irecv]
+        rcases kdApplyRule_premise_shape hprem with ⟨a, ha⟩ | ⟨a, ha⟩ <;> simp at ha
+      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
+          (by simp [AttackerRules.iequality, AttackerRules.kdApplyRule])
+    · -- construction rules conclude `KU`
+      rw [AttackerRules.kuApplyRules, List.mem_map] at hKu
+      obtain ⟨⟨g, _⟩, _, hgeq⟩ := hKu
+      exact absurd (congrArg GProtocolRule.conclusions (hgeq ▸ heq))
+        (by simp [AttackerRules.kuApplyRule, AttackerRules.kdApplyRule])
+    · -- the real case: `lr` is the `kdApply` of one axiom
+      rw [AttackerRules.kdApplyRules, List.mem_map] at hKd
+      obtain ⟨ax, hax, haxeq⟩ := hKd
+      have heq' : AttackerRules.kdApplyRule Sig ax.rule = AttackerRules.kdApplyRule Sig ρ := by
+        rw [← heq, ← haxeq]; rfl
+      have hrhs : ax.rule.rhs = ρ.rhs := by
+        have := congrArg GProtocolRule.conclusions heq'
+        simpa [AttackerRules.kdApplyRule] using this
+      have hargs : ax.rule.args = ρ.args := by
+        have hp := congrArg GProtocolRule.premises heq'
+        simp only [AttackerRules.kdApplyRule, hrhs] at hp
+        exact kdPrem_map_inj hp
+      exact ⟨ax, hax, carrier, tv, by rw [hargs, hrhs]; exact hfilter, hparent,
+        by rw [hrhs]; exact hchild⟩
+  · -- protocol rules conclude no `KD` at all
+    have hno := noKD_of_all hps lr hPs ρ.rhs
+    exact absurd (by rw [heq]; simp [AttackerRules.kdApplyRule]) hno
+
+/-! ## Output anchoring: every reachable `KD` term is extractable from a received `Out` -/
 
 /-- **The anchoring lemma.**  In a standard registry, whenever `KD(c)` is reachable there is
-an output `Out(o)` reachable strictly before it with `c` a subterm of `o`.  By strong
-induction on trace position: `irecv` gives `o = c` directly; `kdApply` extracts `c` as a
-subterm of its carrier, which by induction is a subterm of some earlier output. -/
-theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+an output `Out(o)` reachable strictly before it from which `c` is **extractable**.  By strong
+induction on trace position: `irecv` gives `o = c` directly; `kdApply` appends one extraction
+step to the chain that, by induction, already reaches its carrier from an earlier output. -/
+theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
-      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ GTerm.IsSubterm c o := by
+      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c := by
   intro i
   induction i using Nat.strong_induction_on with
   | _ i ih =>
@@ -310,7 +459,7 @@ theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standa
         · rw [hirecv]; simp [AttackerRules.irecv]
         · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval]
       exact ⟨c, ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl _⟩
-    · -- kdApply: KD(c) came from KD(carrier), and c is a subterm of the carrier
+    · -- kdApply: KD(c) came from KD(carrier), and `c` is one extraction step off the carrier
       obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
         rcases hh : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
         · rw [hh] at hcarrier; simp at hcarrier
@@ -328,31 +477,45 @@ theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standa
         refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval]⟩
         simp only [AttackerRules.kdApplyRule, List.mem_map]
         exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
-      obtain ⟨o, hOut, hsub⟩ := ih p hpi hpre0 hKDcarrier
+      obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDcarrier
       refine ⟨o, ?_, ?_⟩
       · obtain ⟨j, hj, hj_reach⟩ := hOut
         exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
-      · rw [hc_eq]
-        exact GTerm.IsSubterm.trans
-          (eval_isSubterm_of_occursIn (dt[p]'hp).valuation carrier hcin.2) hsub
+      · exact hchain.step ⟨ρ, carrier, (dt[p]'hp).valuation,
+          ⟨(dt[p]'hp).lawfulRule, hrule, hkd⟩, hfilter, rfl, hc_eq⟩
+
+/-- The coarse anchoring lemma, as a corollary: extraction refines containment. -/
+theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
+    {c : Sig.GTerm} (hc : GFact.KD c ∈ s) :
+    ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ GTerm.IsSubterm c o := by
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr i hpre hc
+  exact ⟨o, hOut, hchain.isSubterm⟩
 
 /-! ## Output-anchored (Tamarin-precise) received refinement -/
 
-/-- `t` is **maximal** among `dt`'s reachable outputs: no reachable output properly contains
-it (any reachable `Out(o)` with `t ⊑ o` has `o = t`).  This is exactly what Tamarin's sources
-establish — decidable among structured outputs; for bare-variable outputs it reduces to their
-freshness/sort (where a fresh atom cannot contain a compound term). -/
-def Maximal (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (t : Sig.GTermPattern) : Prop :=
-  ∀ (tv : Sig.TermValuation) (b : Nat) {o : Sig.GTerm},
-    ReachableFactBefore registry dt b (GFact.Out o) → GTerm.IsSubterm (t.eval tv) o → o = t.eval tv
+/-- `t` is **self-anchored** among `dt`'s reachable outputs: no reachable output *exposes*
+it (any reachable `Out(o)` from which `t` is extractable has `o = t`).  This is exactly what
+Tamarin's sources establish.
 
-/-- **The anchored (Tamarin-precise) `KD` refinement.**  For a **maximal** output `t`, `KD(t)`
+Note the relation is `Extractable`, not `IsSubterm`: a term may well occur inside a reachable
+output and still be self-anchored, as long as no destructor chain reaches it — the standard case
+being an occurrence under a hash, or in an encryption **key** position.  With plain
+containment this predicate would be unusable on realistic protocols (any output that carries
+an attacker-supplied component would defeat it). -/
+def SelfAnchored (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (t : Sig.GTermPattern) : Prop :=
+  ∀ (tv : Sig.TermValuation) (b : Nat) {o : Sig.GTerm},
+    ReachableFactBefore registry dt b (GFact.Out o) → Extractable registry o (t.eval tv) →
+      o = t.eval tv
+
+/-- **The anchored (Tamarin-precise) `KD` refinement.**  For a **self-anchored** output `t`, `KD(t)`
 is sourced by `[Out t]` alone — no deconstruct branches at all.  Sound via the anchoring lemma:
-`KD(t)` traces to some `Out(o) ⊇ t`, and maximality forces `o = t`.  This is the lean,
+`KD(t)` traces to some `Out(o)` exposing `t`, and self-anchoring forces `o = t`.  This is the lean,
 terminating source that matches Tamarin (and the hand-written ciphertext refinements). -/
 theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     (t : Sig.GTermPattern) :
-    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → Maximal registry dt t →
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
         Option (List (FactSourceCase Sig))) = some cases →
@@ -365,8 +528,8 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   obtain ⟨tv, iv, henv⟩ := hreal
   obtain ⟨state, hpre, hKD⟩ := henv _ hknow
   simp only [GFactPattern.eval] at hKD
-  obtain ⟨o, hOut, hsub⟩ := kd_subterm_of_out hstd htr (iv querySlot) hpre hKD
-  have ho : o = t.eval tv := hmax tv (iv querySlot) hOut hsub
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr (iv querySlot) hpre hKD
+  have ho : o = t.eval tv := hmax tv (iv querySlot) hOut hchain
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t] }, by simp, ?_⟩
   apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
