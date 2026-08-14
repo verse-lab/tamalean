@@ -20,6 +20,7 @@ import TamaleanCore.DSL
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
+import TamaleanCore.KeyedExtraction
 import TamaleanCore.LinearCollision
 import TamaleanCore.Linearity
 import TamaleanCore.Match

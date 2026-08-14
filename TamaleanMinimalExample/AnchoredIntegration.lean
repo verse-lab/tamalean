@@ -1,4 +1,5 @@
 import TamaleanCore.AtomicSources
+import TamaleanCore.KeyedExtraction
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.HybridChecks
@@ -103,14 +104,38 @@ def sencKUDerivedSources : SourceRefinement registry where
     let raw := registry.rawSources query
     { raw with refined := some (derivedRefinement registry registry_standard query) }
 
+/-! ## The derived atomic `KD` refinement
+
+The last hand-written refinement falls: `TamaleanCore.DerivedSources.Keyed.derivedFreshKD`
+computes the honest-fresh `KD` cases **from the registry** — one case per reachable
+metavariable position of an output, with the keys collected along the deconstruction chain,
+the freshness gate dropping cases whose producing rule cannot have consumed the queried
+resource (`fresh_consumed_unique`), and the recorded `premiseAt` view pinning the rule's
+parameters.  On MinimalPSK this reproduces the hand-written case structures exactly: a nonce
+query yields `[Out t]` and `[Out (senc(⟨'1',t⟩, ?psk)), KU ?psk]` with the psk pinned to the
+context's `setupI` view, and a registered-psk query yields `[Out t]` alone.  Every hypothesis
+but the atomicity oracle is a registry `decide`. -/
+
+open TamaleanCore.DerivedSources.Keyed in
+/-- The derived atomic `KD` refinement, instantiated on MinimalPSK. -/
+def derivedHonestFreshKDSources : SourceRefinement registry where
+  pattern := .KD (mv 0)
+  sourcesFor := fun σ =>
+    let t := (mv 0).subst σ.toSubst
+    let raw := registry.rawSources (GFactPattern.KD t)
+    { raw with refined := some (derivedFreshKD registry axioms protocolRules rfl
+        (by decide) (by decide) (by decide) (by decide) (by decide)
+        atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
+        (GRuleRegistry.frFromFresh_of_B (by decide)) t) }
+
 /-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
 derived anchored one, and the hand-written honest-fresh `KU` refinement replaced by the derived
-atomic one and both ciphertext `KU` refinements by the derived compound one.  The single
-remaining hand-written refinement is honest-fresh `KD` (whose cipher-extraction case needs
-key-tracking extraction — the genuine remaining gap). -/
+atomic one, both ciphertext `KU` refinements by the derived compound one, and the honest-fresh
+`KD` refinement by the keyed-extraction one.  **Every entry is now derived**: no hand-written
+source lemma remains. -/
 def minimalPSKSourcesAnchored : List (SourceRefinement registry) :=
   [anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
-    sencKUDerivedSources, derivedHonestFreshKUSources, honestFreshKDSources]
+    sencKUDerivedSources, derivedHonestFreshKUSources, derivedHonestFreshKDSources]
 
 /-! ### The derived source really is the hand-written one
 

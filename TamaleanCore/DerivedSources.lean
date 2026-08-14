@@ -151,7 +151,7 @@ def _root_.TamaleanCore.GRuleRegistry.Standard (registry : GRuleRegistry Sig) : 
     axioms.all axiomDeconWF = true
 
 /-- `protoConcludesNoAttacker` rules out `KU` conclusions (Bool → Prop). -/
-private theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
+theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
     (h : ps.all protoConcludesNoAttacker = true) :
     ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KU t ∉ R.rule.conclusions := by
   intro R hR t hmem
@@ -161,7 +161,7 @@ private theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
   simp at h2
 
 /-- `protoConcludesNoAttacker` rules out `KD` conclusions (Bool → Prop). -/
-private theorem noKD_of_all {ps : List (GLawfulProtocolRule Sig)}
+theorem noKD_of_all {ps : List (GLawfulProtocolRule Sig)}
     (h : ps.all protoConcludesNoAttacker = true) :
     ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions := by
   intro R hR t hmem
@@ -235,7 +235,7 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
 /-- In a standard registry, any step concluding a `KD` fact fired `irecv` (network
 receipt) or some `kdApply ρ` (deconstruction).  (Protocol rules conclude no `KD`; the
 other attacker rules conclude `Fr`/`KU`/`In`/nothing.) -/
-private theorem kd_producer_classification {registry : GRuleRegistry Sig}
+theorem kd_producer_classification {registry : GRuleRegistry Sig}
     (hstd : registry.Standard) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KD t ∈ step.conclusion) :
@@ -348,7 +348,7 @@ private theorem kdApplyRule_premise_shape {ρ : GRewriteRule Sig.toGTermSignatur
   · exact Or.inr ⟨a, by simp [hocc]⟩
 
 /-- The premise list of a generated `kdApply` rule determines its arguments. -/
-private theorem kdPrem_map_inj {r : Sig.GTermPattern} :
+theorem kdPrem_map_inj {r : Sig.GTermPattern} :
     ∀ {l₁ l₂ : List Sig.GTermPattern},
       l₁.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) =
         l₂.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) → l₁ = l₂ := by
