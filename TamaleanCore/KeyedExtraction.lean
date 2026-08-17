@@ -261,9 +261,17 @@ structure KeyedMove (Sig : GProtocolSignature) where
   keyIdxs : List Nat
 
 /-- The flat keyed move of one rewrite axiom, when it has one: a single carrier `g(c₁,…,cₙ)`,
-a metavariable rhs among the `cᵢ`, and **every key argument occurring as a carrier argument**
-(so the ground keys are determined by the parent term).  `none` otherwise — such an axiom
-makes the derived source decline rather than under-approximate. -/
+a metavariable rhs among the `cᵢ`, and **every key argument occurring verbatim as a carrier
+argument** (so the ground keys are read off the parent term).  `none` otherwise — the standard
+casualty is asymmetric decryption `adec(aenc(m, pk(sk)), sk) → m`, whose key `sk` appears in
+the carrier only *inside* `pk(·)`.
+
+Note the granularity of a decline: the soundness pipeline (`extractStepKeys_move`,
+`chain_collect`, `derivedFreshKD`) hypothesizes `keyedMoveOf.isSome` for **all** declared
+axioms — a ground chain's steps are statically unknown, so the walk must account for every
+axiom's move or for none.  One non-flat-keyed axiom therefore makes `derivedFreshKD`
+uninstantiable for the whole registry (never unsound — the protocol falls back to a manual
+refinement), not merely for queries that touch that destructor. -/
 def keyedMoveOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : Option (KeyedMove Sig) :=
   match ax.rule.args.filter (ax.rule.rhs.occursIn ·), ax.rule.rhs with
   | [.func g cargs], .metaVar y =>
@@ -620,8 +628,8 @@ and *plan-compatible*:
 
 * **The freshness gate.**  A case whose position carries the producing rule's own `Fr` premise
   can only be realized when that rule *is* the guard's recorded consumer — the freshness
-  resource is consumed exactly once (`fresh_consumed_unique`).  Cases for other rules are
-  dropped.  This is what collapses the registered-psk `KD` to the single `[Out t]` case
+  resource is consumed exactly once (`fresh_consumed_unique`).  Cases for every other rule
+  (compared by full rule value) are dropped.  This is what collapses the registered-psk `KD` to the single `[Out t]` case
   (Tamarin: "`!KU(~psk)` has one source, because a key cannot be extracted from a ciphertext
   encrypted under it").
 
@@ -823,7 +831,7 @@ def freshKDCases (registry : GRuleRegistry Sig)
       | .Out op =>
           (collectPos (keyedMovesOf (Sig := Sig) axioms) op).filterMap fun q =>
             if GFactPattern.Fr (.metaVar q.1) ∈ lr.rule.premises then
-              if lr.rule.name = R.rule.name then
+              if lr.rule = R.rule then
                 some { description := "derived: extracted from the honest output"
                        ingredientFacts :=
                          .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
@@ -914,7 +922,17 @@ private theorem realize_case {registry : GRuleRegistry Sig} {dt : GDetailedTrace
 /-- **The derived atomic `KD` source.**  For an honestly-fresh query `KD(t)`, the alternatives
 are computed from the registry (one case per reachable metavariable position of an output,
 gated and pinned), and sound by the keyed anchoring pipeline.  Every hypothesis except the
-atomicity oracle is a decidable registry check. -/
+atomicity oracle is a decidable registry check.
+
+**Scope.**  The hypotheses delimit exactly the registries whose deconstructions are *complete*
+in Tamarin's sense: every axiom flat-keyed (`hflat`), every destructor-reachable output
+position an atomic metavariable (`hwfout`/`hatomOK` + the oracle).  A protocol that forwards
+attacker-influenced messages into destructor-reachable output positions (a relay rule, the DH
+model's signed exchange) fails `collectAtomicOK` — the territory where Tamarin itself needs
+partial deconstructions and auto-generated sources lemmas, deliberately out of scope here.
+At query time the refinement additionally *declines* (falls back) unless the context records
+the `Fr`-consumption (`frPremise` + `ruleAt` at one slot, produced by the checker's
+rule-case-split reductions) — the same guard discipline the hand-written refinements used. -/
 def derivedFreshKD (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))

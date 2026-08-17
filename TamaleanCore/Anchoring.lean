@@ -76,9 +76,12 @@ theorem argIdx_get {y : TermMetaId} :
           simpa using ih hi
 
 /-- The flat move of one rewrite axiom, when it has one: a single carrier `g(c₁,…,cₙ)` whose
-rhs is a metavariable appearing among the `cᵢ`.  `none` for a carrier that hides its rhs deeper
-(`adec(aenc(m, pk(sk)), sk)` is the standard example) — such an axiom makes the whole check
-decline rather than under-approximate the attacker. -/
+rhs is a metavariable appearing among the `cᵢ`.  `none` for a carrier that hides its rhs below
+a constructor (e.g. `unwrap(wrap(⟨x,y⟩)) → x`) — such an axiom makes the whole check decline
+rather than under-approximate the attacker.  Note `adec(aenc(m, pk(sk)), sk) → m` *passes*
+this check (its rhs `m` is a direct carrier argument): what `adec` hides is its **key**
+(`sk` vs `pk(sk)`), which only the keyed variant (`Keyed.keyedMoveOf`) inspects — key-blind
+anchoring does not care. -/
 def moveOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : Option (ExtractMove Sig) :=
   match ax.rule.args.filter (ax.rule.rhs.occursIn ·), ax.rule.rhs with
   | [.func g cargs], .metaVar y =>

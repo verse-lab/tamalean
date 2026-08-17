@@ -128,6 +128,38 @@ def derivedHonestFreshKDSources : SourceRefinement registry where
         atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
         (GRuleRegistry.frFromFresh_of_B (by decide)) t) }
 
+section KDRegression
+open TamaleanCore.DerivedSources.Keyed
+
+/-! ### The derived cases, pinned down
+
+In plan-shaped contexts the derived refinement computes **exactly** the hand-written case
+structures: the nonce query gets the received case and the pinned cipher-extraction case; the
+registered psk collapses to the received case alone (the freshness gate at work). -/
+
+/-- A plan-shaped context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by `i1Send`,
+whose `setupI` premise view is recorded. -/
+private def nonceKDCtx : Ctx protocolSig :=
+  [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
+   .premiseAt (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩,
+   .factInState (.KD (mv 2)) ⟨4⟩]
+
+/-- A psk-`KD` node: `Fr(?7)` consumed at slot 5 by `registerPsk`. -/
+private def pskKDCtx : Ctx protocolSig :=
+  [.frPremise (mv 7) ⟨5⟩, .ruleAt registerPsk ⟨5⟩,
+   .factInState (.KD (mv 7)) ⟨6⟩]
+
+example : (freshKDCases registry axioms (mv 2) i1Send ⟨3⟩ nonceKDCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.Out (mv 2)],
+     [.Out (firstCipherP (mv 2) (mv 7)), .KU (mv 7)]] := by decide +kernel
+
+example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ pskKDCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.Out (mv 7)]] := by decide +kernel
+
+end KDRegression
+
 /-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
 derived anchored one, and the hand-written honest-fresh `KU` refinement replaced by the derived
 atomic one, both ciphertext `KU` refinements by the derived compound one, and the honest-fresh
