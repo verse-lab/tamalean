@@ -1,5 +1,5 @@
 import TamaleanCore.RefutationSearch
-import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.AnchoredIntegration
 
 /-!
 # Synthesized refutation plans (Phase A acid tests)
@@ -15,6 +15,7 @@ namespace TamaleanMinimalExample.SynthesizedPlans
 open TamaleanCore TamaleanMinimalExample.Signature
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
   TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
+  TamaleanMinimalExample.AnchoredIntegration
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
   TamaleanCore.Refutation.Search
 
@@ -49,5 +50,21 @@ example : synthOk [] runningSeed = true := by native_decide
 #eval (synthesize registry minimalPSKSources nonceSecrecySeed).toOption.map planRender
 
 example : synthOk minimalPSKSources nonceSecrecySeed = true := by native_decide
+
+/-! ## Stage 3: the full corpus, against the derived flat sources
+
+The previously recorded frontier — greedy exhausted on full nonce secrecy and never
+assembled the reveal-escape, because the psk unification had to be forced by hand
+pinning — is closed by four ingredients: the derived sources pin inside the source
+(`ctxPin?`), the chase gate is context-semantic (`hasRefinement` consults
+`alternatives ctx`), `freshUnique` links **every** consumer pair at once, and the
+closing suffix iterates its equation/rewrite phases (`applyPhaseIter`).  Every
+hand-planned property of the protocol now synthesizes greedily and is accepted by
+the verified checker. -/
+
+example : synthOk minimalPSKSourcesFlat nonceSecrecyFullSeed = true := by native_decide
+example : synthOk minimalPSKSourcesFlat noninjectiveAgreementASeed = true := by native_decide
+example : synthOk minimalPSKSourcesFlat injectiveAgreementASeed = true := by native_decide
+example : synthOk minimalPSKSourcesFlat runningFullSeed = true := by native_decide
 
 end TamaleanMinimalExample.SynthesizedPlans

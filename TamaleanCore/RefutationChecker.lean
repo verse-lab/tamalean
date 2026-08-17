@@ -103,19 +103,39 @@ example :
       some [[.factInState L ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
-/-- The `freshUnique nPat` reduction: needs two distinct slots with `frPremise nPat ·`
-and `frFromFreshB`; adds their `eqIdx` (`fresh_consumed_unique`). -/
+/-- All unordered pairs of a slot list. -/
+def slotPairs : List TimeMetaId → List (TimeMetaId × TimeMetaId)
+  | [] => []
+  | s :: rest => rest.map (fun t => (s, t)) ++ slotPairs rest
+
+theorem slotPairs_mem {l : List TimeMetaId} {p : TimeMetaId × TimeMetaId}
+    (h : p ∈ slotPairs l) : p.1 ∈ l ∧ p.2 ∈ l := by
+  induction l with
+  | nil => simp [slotPairs] at h
+  | cons s rest ih =>
+      rw [slotPairs, List.mem_append] at h
+      rcases h with h | h
+      · rw [List.mem_map] at h
+        obtain ⟨t, ht, rfl⟩ := h
+        exact ⟨List.mem_cons_self .., List.mem_cons_of_mem _ ht⟩
+      · obtain ⟨h1, h2⟩ := ih h
+        exact ⟨List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩
+
+/-- The `freshUnique nPat` reduction: adds the `eqIdx` of **every distinct pair** of
+slots consuming `Fr nPat` (`fresh_consumed_unique`, pairwise) — the whole equivalence
+class in one application, so no pair-selection policy exists to miss the link a later
+`stepActionEq`/closer needs. -/
 def checkFreshUniqueReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (nPat : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
   if registry.frFromFreshB then
-    match (ctx.filterMap fun c => match c with
-            | .frPremise n' slot => if n' = nPat then some slot else none
-            | _ => none) with
-    | s :: rest =>
-      match (rest.filter (· ≠ s)).head? with
-      | none => none
-      | some t => some [Constraint.eqIdx s t :: ctx]
-    | [] => none
+    if ((slotPairs (ctx.filterMap fun c => match c with
+          | .frPremise n' slot => if n' = nPat then some slot else none
+          | _ => none)).filter (fun p => p.1 != p.2)).isEmpty then none
+    else
+      some [((slotPairs (ctx.filterMap fun c => match c with
+          | .frPremise n' slot => if n' = nPat then some slot else none
+          | _ => none)).filter (fun p => p.1 != p.2)).map
+        (fun p => Constraint.eqIdx p.1 p.2) ++ ctx]
   else none
 
 /-- Rule identity and substituted side conditions shared by action-origin and
@@ -1904,43 +1924,31 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
         | ruleAt _ _ => simp at hc0eq
-      -- decode the two chosen slots
-      generalize hfs : (ctx.filterMap fun c => match c with
+      -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
+      by_cases hne : ((slotPairs (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if n' = nPat then some slot else none
-          | _ => none) = fl at hred ⊢
-      match fl, hfs, hred with
-      | [], _, hred => exact absurd hred (by simp)
-      | s :: rest, hfs, hred =>
-        simp only at hred
-        cases hht : (rest.filter (· ≠ s)).head? with
-        | none => rw [hht] at hred; exact absurd hred (by simp)
-        | some t =>
-          rw [hht] at hred
-          simp only [Option.some.injEq] at hred
-          subst hred
-          -- `s ∈ fslots` and `t ∈ fslots`
-          have hsmem : Constraint.frPremise nPat s ∈ ctx :=
-            hfslots s (by rw [hfs]; exact List.mem_cons_self)
-          have htin : t ∈ rest.filter (· ≠ s) := List.mem_of_mem_head? hht
-          have htmem : Constraint.frPremise nPat t ∈ ctx :=
-            hfslots t (by rw [hfs]; exact List.mem_cons_of_mem _ (List.mem_of_mem_filter htin))
-          -- both consume the same `Fr`, so the steps coincide
-          obtain ⟨hsl, hsmem'⟩ := henv _ hsmem
-          obtain ⟨htl, htmem'⟩ := henv _ htmem
-          have hwf := registry.frFromFresh_of_B hwfB
-          have heq : iv s = iv t :=
-            fresh_consumed_unique hwf htr hfu hsl htl hsmem' htmem'
-          -- the single produced branch is the realised one
-          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
-          intro c hc'
-          rcases List.mem_cons.mp hc' with h | h
-          · subst h
-            by_cases hst : s.val ≤ t.val
-            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
-                FormulaAtom.eval] using heq
-            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
-                FormulaAtom.eval] using heq.symm
-          · exact henv c h
+          | _ => none)).filter (fun p => p.1 != p.2)).isEmpty = true
+      · rw [if_pos hne] at hred; exact absurd hred (by simp)
+      · rw [if_neg hne] at hred
+        simp only [Option.some.injEq] at hred
+        subst hred
+        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+        intro c hc'
+        rcases List.mem_append.mp hc' with h | h
+        · rw [List.mem_map] at h
+          obtain ⟨p, hp, rfl⟩ := h
+          have hpp := slotPairs_mem (List.mem_of_mem_filter hp)
+          obtain ⟨hsl, hsmem'⟩ := henv _ (hfslots p.1 hpp.1)
+          obtain ⟨htl, htmem'⟩ := henv _ (hfslots p.2 hpp.2)
+          have heq : iv p.1 = iv p.2 :=
+            fresh_consumed_unique (registry.frFromFresh_of_B hwfB) htr hfu hsl htl
+              hsmem' htmem'
+          by_cases hst : p.1.val ≤ p.2.val
+          · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+              FormulaAtom.eval] using heq
+          · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.eval,
+              FormulaAtom.eval] using heq.symm
+        · exact henv c h
     · simp only [Bool.not_eq_true] at hwfB
       rw [if_neg (by simp [hwfB])] at hred; simp at hred
   | stepActionEq A₁ A₂ =>

@@ -225,10 +225,18 @@ def isAttackerFact : GFactPattern Sig → Bool
   | .KU _ | .KD _ => true
   | _ => false
 
-/-- Does the resolved source set carry a refinement for `F`? -/
+/-- Does the resolved source set carry a refinement for `F` **that engages in this
+context**?  Pattern-level matching is not enough: a catch-all schema (`.KU (mv 0)`)
+matches every attacker fact but may *decline* the concrete context (guard-based
+`alternatives` returning `none`), in which case the checker falls back to the raw
+producer split — exactly the unbounded regress this gate exists to prevent.  So the
+gate consults `alternatives ctx`, mirroring `checkProducerReduction`. -/
 def hasRefinement (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) : Bool :=
-  (registry.resolveSources refs F).refined.isSome
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig) :
+    Bool :=
+  match (registry.resolveSources refs F).refined with
+  | some r => (r.alternatives ctx).isSome
+  | none => false
 
 /-- `producer F` frontmost-first over unchased reachable facts.  Attacker
 facts are chased only when a refinement abstracts them; a fact-skeleton is
@@ -240,7 +248,7 @@ def producerMoves (registry : GRuleRegistry Sig)
   let facts := dedupFirst (factInStateList ctx)
   let allowed := facts.filter fun (F, _) =>
     memo.mayChase F
-      && (!isAttackerFact F || hasRefinement registry refs F)
+      && (!isAttackerFact F || hasRefinement registry refs ctx F)
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   (rest ++ frFacts).map fun (F, _) => .producer F
@@ -277,6 +285,23 @@ def applyPhase (registry : GRuleRegistry Sig)
     match checkReduction registry refs cur r with
     | some [next] => if progresses cur [next] then (next, acc ++ [r]) else (cur, acc)
     | _ => (cur, acc)
+
+/-- Iterate a phase, recomputing its candidates each round (bounded by `fuel`).
+Used for observation rewriting: a chain `Running(?10,?8) → Running(?0,?8) →
+Running(?0,?1)` needs the once-rewritten observation as the next round's
+candidate.  Termination is structural (`fuel`); the rewrites themselves are
+oriented toward strictly lower metavariable ids, so a small fuel suffices. -/
+def applyPhaseIter (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    (gen : Ctx Sig → List (Reduction Sig)) :
+    Nat → Ctx Sig → Ctx Sig × List (Reduction Sig)
+  | 0, ctx => (ctx, [])
+  | fuel + 1, ctx =>
+      match applyPhase registry refs ctx (gen ctx) with
+      | (c, []) => (c, [])
+      | (c, ms) =>
+          let (c', ms') := applyPhaseIter registry refs gen fuel c
+          (c', ms ++ ms')
 
 /-! The closing-suffix pipeline: a reveal-escape chase followed by three
 saturation phases.
@@ -315,9 +340,9 @@ def tryCloseSuffix (registry : GRuleRegistry Sig)
   let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
   let (ctx1, ms1) := applyPhase registry refs ctx0
     (freshUniqueMoves ctx0 ++ chainUniqueMoves registry ctx0)
-  let (ctx2, ms2) := applyPhase registry refs ctx1
-    (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
-  let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
+  let (ctx2, ms2) := applyPhaseIter registry refs
+    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
+  let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
   if checkCloser ctx3 .contra then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then some (.close .contra)
@@ -337,9 +362,9 @@ def tryCloseSuffixNoChain (registry : GRuleRegistry Sig)
     Option (Plan Sig) :=
   let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
   let (ctx1, ms1) := applyPhase registry refs ctx0 (freshUniqueMoves ctx0)
-  let (ctx2, ms2) := applyPhase registry refs ctx1
-    (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
-  let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
+  let (ctx2, ms2) := applyPhaseIter registry refs
+    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
+  let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
   if checkCloser ctx3 .contra then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then some (.close .contra)
@@ -371,7 +396,7 @@ is the actionable blocker; otherwise the branch is genuinely exhausted. -/
 def stuckReason (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : SearchError Sig :=
   match (factInStateList ctx).find? fun (F, _) =>
-      isAttackerFact F && !hasRefinement registry refs F with
+      isAttackerFact F && !hasRefinement registry refs ctx F with
   | some (F, _) => .missingSource F
   | none => .exhausted
 
