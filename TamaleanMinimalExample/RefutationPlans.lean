@@ -45,8 +45,7 @@ Linear: two `consumes` reductions surfacing `Fr n ∈ premise` at `i` and `j`, t
 def registerPlan : Refutation.Plan protocolSig :=
   .reduce (.consumes regQ_ab (.Fr (mv 2)) 3)
     [.reduce (.consumes regQ_cd (.Fr (mv 2)) 5)
-      [.reduce (.freshUnique (mv 2))
-        [.close .contra]]]
+      [.reduce (.freshUnique (mv 2)) []]]
 
 /-- **Replaying `registerPlan` by hand** through the framework's verified
 reduction/closer lemmas — `actionConsumesFactU_sound` (the `consumes` reduction),
@@ -133,8 +132,7 @@ def frQ : GFactPattern protocolSig := .Fr (mv 2)
 contra` (the producer `fr` emits the witnessed `Fresh(n)@j`, refuting `∀j ¬Fresh`). -/
 def runningPlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin runningQ)
-    [.reduce (.producer frQ)
-      [.close .contra]]
+    [.reduce (.producer frQ) []]
 
 /-- **Replaying `runningPlan` by hand** through the framework's reduction
 primitives — `actionAtIdx_origin` (the `actionOrigin` reduction surfacing the
@@ -373,8 +371,7 @@ producers.  Compromise contradicts the no-reveal formula; both honest outputs
 are constructor-shaped and contradict freshness. -/
 private def closeFreshInputPlan (t : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.Out t))
-    [.close .contra, .close .contra, .close .contra]
+  .reduce (.producer (.Out t)) []
 
 /-- Close knowledge of a value whose honest freshness consumption is already
 present.  `KU(t)` first reduces to `KD(t)`.  The direct `Out(t)` input case is
@@ -389,8 +386,7 @@ private def closeFreshKnowledgePlan
     [.reduce (.producer (.KD t))
       [closeFreshInputPlan t,
        .reduce (.producer (.Out (firstCipherP t key)))
-        [.close .contra,
-         .reduce (.producer (.ProtoFact .setupI [I, sid, R, key]))
+        [.reduce (.producer (.ProtoFact .setupI [I, sid, R, key]))
           [.reduce (.producer (.ProtoFact .psk [I, R, key]))
             [.reduce (.producer (.KU key))
               -- psk KD: single deconstruction-complete source (network output)
@@ -440,8 +436,7 @@ private def responderNonceSecrecyPlan : Refutation.Plan protocolSig :=
              -- pins the extraction key to the replayed sender's psk `?7`.
              .reduce (.producer (.KD acceptedFirstCipher))
               [.reduce (.producer (.Out acceptedFirstCipher))
-                [.close .contra,
-                 closeFreshKnowledgePlan
+                [closeFreshKnowledgePlan
                   (mv 2) (mv 7) (mv 8) (mv 9) (mv 10) (mv 14)]],
              -- Attacker construction: `KU(s)` is already present; the new
              -- obligation is the registered session key `KU(?7)`.
@@ -522,15 +517,13 @@ private def revealEscapePlan (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
   .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
     [.reduce (.freshUnique key)
       [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
-        [.reduce (.rewriteObserved (revealQ f) f a₁)
-          [.close .contra]]]]
+        [.reduce (.rewriteObserved (revealQ f) f a₁) []]]]
 
 /-- Compromise revealed a structured ciphertext: impossible, since a revealed
 value is a registered psk with a fresh payload (fresh-function closer). -/
 private def revealCipherPlan (cipher f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher]))
-    [.close .contra]
+  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher])) []
 
 /-- `Out(t)` for the honest nonce: compromise would make the nonce a registered
 psk, colliding its `Fr` with the sender's (`freshUnique` → rule mismatch); the
@@ -539,18 +532,14 @@ private def closeFreshNoncePlan (t f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.Out t))
     [.reduce (.producer (.ProtoFact .psk [f, f₁, t]))
-      [.reduce (.freshUnique t) [.close .contra]],
-     .close .contra,
-     .close .contra]
+      [.reduce (.freshUnique t) []]]
 
 /-- `Out(key)` for the session psk: compromise is the genuine escape and is
 tied to the antecedent's `Honest`; the honest outputs contradict freshness. -/
 private def closeFreshPskPlan (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.Out key))
-    [revealEscapePlan a₁ a₂ key f f₁,
-     .close .contra,
-     .close .contra]
+    [revealEscapePlan a₁ a₂ key f f₁]
 
 /-- Close knowledge of the session psk `key`, whose registration (with the
 `Register(a₁, a₂, key)` observation) is already in the context. -/
@@ -647,9 +636,7 @@ private def revealEscapePlanShort (a₁ a₂ key f f₁ : protocolSig.GTermPatte
 private def closeFreshPskPlanShort (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.Out key))
-    [revealEscapePlanShort a₁ a₂ key f f₁,
-     .close .contra,
-     .close .contra]
+    [revealEscapePlanShort a₁ a₂ key f f₁]
 
 private def closePskKnowledgePlanShort
     (key a₁ a₂ f f₁ _nextKey _g _g₁ : protocolSig.GTermPattern) :
@@ -763,8 +750,7 @@ private def commitAChasePlan : Refutation.Plan protocolSig :=
                             [.reduce (.rewriteObserved (runningIRW (mv 10) (mv 8))
                                 (mv 10) (mv 0))
                               [.reduce (.rewriteObserved (runningIRW (mv 0) (mv 8))
-                                  (mv 8) (mv 1))
-                                [.close .contra]]]]]]]]],
+                                  (mv 8) (mv 1)) []]]]]]]]],
                -- KU: the attacker constructed it, so it knew the psk
                closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
                  (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]]
@@ -842,8 +828,7 @@ private def commitBChasePlan : Refutation.Plan protocolSig :=
                           [.reduce (.rewriteObserved (runningRIW (mv 8) (mv 10))
                               (mv 8) (mv 0))
                             [.reduce (.rewriteObserved (runningRIW (mv 0) (mv 10))
-                                (mv 10) (mv 1))
-                              [.close .contra]]]]]]]],
+                                (mv 10) (mv 1)) []]]]]]]],
                -- KU: the attacker constructed it, so it knew the psk
                closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
                  (mv 8) (mv 9) (mv 8) (mv 9) (mv 10)]]]]]]
@@ -917,8 +902,7 @@ def runningFullPlan : Refutation.Plan protocolSig :=
         [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
             (pairP (pairP (mv 6) (mv 8)) (mv 10)))
           [.reduce (.producer (.Fr (mv 10)))
-            [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4))
-              [.close .contra]]]],
+            [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4)) []]]],
        -- b2Send branch (params freshened to ?6-?10)
        .reduce (.stepActionEq runningQAll
           (.ProtoAction .running
@@ -934,8 +918,7 @@ def runningFullPlan : Refutation.Plan protocolSig :=
                       [.reduce (.producer (.Out (firstCipherP (mv 10) (mv 9))))
                         [revealCipherPlan (firstCipherP (mv 10) (mv 9)) (mv 11) (mv 12),
                          .reduce (.producer (.Fr (mv 10)))
-                           [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4))
-                             [.close .contra]]]],
+                           [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4)) []]]],
                      closePskKnowledgePlan (mv 9) (mv 8) (mv 6)
                        (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]]]]
 
@@ -1003,8 +986,7 @@ def injectiveAgreementAPlan : Refutation.Plan protocolSig :=
       [commitAChasePlan,
        .reduce (.openExistsFormula uniqViolation)
          [.reduce (.chainUnique commitQA (mv 2)
-             [.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3)
-           [.close .contra]]]]
+             [.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3) []]]]
 
 def injectiveAgreementASeed : Ctx protocolSig :=
   [.observed commitQA ⟨0⟩,
@@ -1051,14 +1033,13 @@ example : checkPlan registry []
 
 example : checkPlan registry []
     [.formula (.and formulaA formulaB), .formula notFormulaA]
-    (.reduce (.decomposeFormula (.and formulaA formulaB)) [.close .contra]) = true := by
+    (.reduce (.decomposeFormula (.and formulaA formulaB)) []) = true := by
   rfl
 
 example : checkPlan registry []
     [.formula (.or formulaA formulaB), .formula notFormulaA,
       .formula (.atom false atomB)]
-    (.reduce (.decomposeFormula (.or formulaA formulaB))
-      [.close .contra, .close .contra]) = true := by
+    (.reduce (.decomposeFormula (.or formulaA formulaB)) []) = true := by
   rfl
 
 example :
@@ -1174,5 +1155,151 @@ against the ordered negated witness. -/
 def noninjectiveAgreementAOrderedPlanShort : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and noRunningIRBefore noRevealHonestEscape))
     [commitAChasePlanShort]
+
+/-!
+## Flattened + pruned plans
+
+The same refutations against the **flat** source list (`minimalPSKSourcesFlat`): the
+`KU → [KD] →` coercion hops are gone (the flat refinements return the `KD`-level cases
+directly), and every branch the syntactic contra closer discharges is omitted — the checker
+now infers those (`checkPlan`'s pruned acceptance).  Open leaves of the hybrid plans are kept:
+pruning removes only what closes syntactically. -/
+
+private def revealEscapePlanFlat (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+    [.reduce (.freshUnique key)
+      [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
+        [.reduce (.rewriteObserved (revealQ f) f a₁) []]]]
+
+private def revealCipherPlanFlat (cipher f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher])) []
+
+private def closeFreshNoncePlanFlat (t f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out t))
+    [.reduce (.producer (.ProtoFact .psk [f, f₁, t]))
+      [.reduce (.freshUnique t) []]]
+
+private def closeFreshPskPlanFlat (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out key))
+    [revealEscapePlanFlat a₁ a₂ key f f₁]
+
+/-- The psk-knowledge closer, flattened: the `KU → KD` hop is fused (the flat atomic `KU`
+refinement returns the `KD` cases directly — one for the registered psk). -/
+private def closePskKnowledgePlanFlat (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU key))
+    [closeFreshPskPlanFlat key a₁ a₂ f f₁]
+
+private def initiatorNonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
+  .reduce (.producer initiatorStateQ)
+    [.reduce (.producer (.KU (mv 2)))
+      [closeFreshNoncePlanFlat (mv 2) (mv 8) (mv 9),
+       .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+        [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+         .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+          [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+            [closePskKnowledgePlanFlat (mv 7) (mv 0) (mv 1) (mv 11) (mv 12)]]]]]
+
+private def responderNonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
+  .reduce (.producer responderStateQ)
+    [.reduce (.producer responderSetupQ)
+      [.reduce (.producer responderPskQ)
+        [.reduce (.producer (.In acceptedFirstCipher))
+          [.reduce (.producer (.KU acceptedFirstCipher))
+            [.reduce (.producer (.Out acceptedFirstCipher))
+              [revealCipherPlanFlat acceptedFirstCipher (mv 8) (mv 9),
+               .reduce (.producer (.KU (mv 2)))
+                [closeFreshNoncePlanFlat (mv 2) (mv 11) (mv 12),
+                 .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+                  [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 11) (mv 12),
+                   closePskKnowledgePlanFlat (mv 7) (mv 1) (mv 0) (mv 14) (mv 15)]]],
+             closePskKnowledgePlanFlat (mv 7) (mv 1) (mv 0) (mv 8) (mv 9)]]]]]
+
+/-- The flattened + pruned full-secrecy refutation. -/
+def nonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and nonceKnowledge noRevealHonestEscape))
+    [.reduce (.openExistsAction nonceKnowledge)
+      [.reduce (.consumes nonceKQ nonceKUQ 4)
+        [.reduce (.actionOrigin secretQ)
+          [responderNonceSecrecyFullPlanFlat, initiatorNonceSecrecyFullPlanFlat]]]]
+
+/-! ### Hybrid (open-leaf) flat variants -/
+
+private def revealEscapePlanFlatShort (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+    [.reduce (.freshUnique key)
+      [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
+        [.close .contra]]]
+
+private def closeFreshPskPlanFlatShort (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.Out key))
+    [revealEscapePlanFlatShort a₁ a₂ key f f₁]
+
+private def closePskKnowledgePlanFlatShort (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
+    Refutation.Plan protocolSig :=
+  .reduce (.producer (.KU key))
+    [closeFreshPskPlanFlatShort key a₁ a₂ f f₁]
+
+private def initiatorNonceSecrecyFullPlanFlatShort : Refutation.Plan protocolSig :=
+  .reduce (.producer initiatorStateQ)
+    [.reduce (.producer (.KU (mv 2)))
+      [closeFreshNoncePlanFlat (mv 2) (mv 8) (mv 9),
+       .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+        [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+         .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+          [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+            [closePskKnowledgePlanFlatShort (mv 7) (mv 0) (mv 1) (mv 11) (mv 12)]]]]]
+
+private def responderNonceSecrecyFullPlanFlatShort : Refutation.Plan protocolSig :=
+  .reduce (.producer responderStateQ)
+    [.reduce (.producer responderSetupQ)
+      [.reduce (.producer responderPskQ)
+        [.reduce (.producer (.In acceptedFirstCipher))
+          [.reduce (.producer (.KU acceptedFirstCipher))
+            [.reduce (.producer (.Out acceptedFirstCipher))
+              [revealCipherPlanFlat acceptedFirstCipher (mv 8) (mv 9),
+               .reduce (.producer (.KU (mv 2)))
+                [closeFreshNoncePlanFlat (mv 2) (mv 11) (mv 12),
+                 .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
+                  [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 11) (mv 12),
+                   closePskKnowledgePlanFlatShort (mv 7) (mv 1) (mv 0) (mv 14) (mv 15)]]],
+             closePskKnowledgePlanFlatShort (mv 7) (mv 1) (mv 0) (mv 8) (mv 9)]]]]]
+
+/-- The flattened + pruned hybrid secrecy plan: same three open compromise leaves. -/
+def nonceSecrecyFullPlanShortFlat : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and nonceKnowledge noRevealHonestEscape))
+    [.reduce (.openExistsAction nonceKnowledge)
+      [.reduce (.consumes nonceKQ nonceKUQ 4)
+        [.reduce (.actionOrigin secretQ)
+          [responderNonceSecrecyFullPlanFlatShort, initiatorNonceSecrecyFullPlanFlatShort]]]]
+
+private def commitAChasePlanFlatShort : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin commitQA)
+    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+          [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
+            [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
+              [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
+                [revealCipherPlanFlat (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
+                 .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                  [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
+                    [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                      [.reduce (.freshUnique (mv 7))
+                        [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
+                            (registerQ (mv 10) (mv 8) (mv 7)))
+                          [.close .contra]]]]]],
+               closePskKnowledgePlanFlatShort (mv 7) (mv 0) (mv 1) (mv 8) (mv 9)]]]]]]
+
+/-- The flattened + pruned ordered noninjective agreement (initiator), hybrid leaves. -/
+def noninjectiveAgreementAOrderedPlanFlatShort : Refutation.Plan protocolSig :=
+  .reduce (.decomposeFormula (.and noRunningIRBefore noRevealHonestEscape))
+    [commitAChasePlanFlatShort]
 
 end TamaleanMinimalExample.RefutationPlans

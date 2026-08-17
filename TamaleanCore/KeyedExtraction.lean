@@ -919,6 +919,179 @@ private theorem realize_case {registry : GRuleRegistry Sig} {dt : GDetailedTrace
 
 /-! ### The derived refinement -/
 
+/-- Weakening: a fact reachable before `i` is reachable before any `j ≥ i`. -/
+theorem _root_.TamaleanCore.ReachableFactBefore.mono {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} {i j : Nat} {f : GFact Sig}
+    (h : ReachableFactBefore registry dt i f) (hij : i ≤ j) :
+    ReachableFactBefore registry dt j f := by
+  obtain ⟨k, hk, hstate⟩ := h
+  exact ⟨k, Nat.lt_of_lt_of_le hk hij, hstate⟩
+
+/-- **The shared analysis.**  From `KD (t.eval tv)` in a reachable prefix at any bound `b` at
+or below the query slot, some derived case is realized.  Factored out of `derivedFreshKD` so
+the *flattened* `KU` refinement can reuse it after the coercion hop, skipping the intermediate
+`KD` node entirely. -/
+private theorem freshKD_analysis (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    (hdecon : axioms.all axiomDeconWF = true)
+    (hpayload : registry.freshPayloadCheck = true)
+    (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    (hwfout : outputsPosWF registry axioms = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (hatomOK : collectAtomicOK registry axioms atomic = true)
+    (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracle registry atomic dt)
+    (hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv c)
+    {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
+    (hguard : honestFreshSlotRule? t ctx = some (slot, R))
+    {querySlot : TimeMetaId} (hq' : querySlot.val < ctxSlotCeil ctx)
+    {b : Nat} (hble : b ≤ iv querySlot)
+    {state : GState Sig} (hpre : GSteps registry initialState (dt.take b) state)
+    (hKD : GFact.KD (t.eval tv) ∈ state) :
+    ∃ sourceCase ∈ freshKDCases registry axioms t R slot ctx,
+      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
+  obtain ⟨hfrC, hruleC, hgfR⟩ := honestFreshSlotRule?_mem hguard
+  obtain ⟨hslotLen, hfrCons⟩ := henv _ hfrC
+  obtain ⟨_, hruleEq⟩ := henv _ hruleC
+  -- the queried term evaluates to a fresh atom
+  have htFresh : (t.eval tv).IsFresh := by
+    refine HonestFreshUse.isFresh hpayload htr ⟨iv slot, hslotLen, hfrCons, ?_⟩
+    rw [hruleEq]
+    exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR
+  -- t's metavariables are context metavariables
+  have htmetas : ∀ id ∈ t.metas, id.val < ctxTermCeil ctx := fun id hid =>
+    le_ctxTermCeil_of_mem hfrC (by simpa [Constraint.termMetas] using hid)
+  -- the keyed provenance, at the analysis bound, then weakened below the query slot
+  obtain ⟨o, keys, hOutb, hchain, hkeysb⟩ := kd_keyed_of_out hstd htr _ hpre hKD
+  obtain ⟨j, hjlt, statej, hprej, hOmem⟩ := hOutb
+  obtain ⟨p, hp, hpj, hconcl, hprule, _⟩ := fact_origin hprej hOmem
+  obtain ⟨hPs, op, hopmem, hopeval⟩ := out_producer_protocol hrules hprule hconcl
+  -- the chain, simulated on the output pattern
+  rw [← hopeval] at hchain
+  have hwfop : posWF (keyedMovesOf (Sig := Sig) axioms) op = true := by
+    have h1 := List.all_eq_true.mp hwfout _ hprule
+    have h2 := List.all_eq_true.mp h1 _ hopmem
+    simpa using h2
+  have hatomop : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
+      ∀ g gargs, (dt[p]'hp).valuation q.1 ≠ .func g gargs := by
+    intro q hq g gargs
+    have h1 := List.all_eq_true.mp hatomOK _ hprule
+    have h2 := List.all_eq_true.mp h1 _ hopmem
+    have h2' : ∀ a b, (a, b) ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op →
+        atomic (dt[p]'hp).lawfulRule.rule a = true := by simpa using h2
+    exact horacle htr p hp hprule q.1 (h2' q.1 q.2 (by simpa using hq)) g gargs
+  obtain ⟨q, hqmem, hcval, hkeysval⟩ :=
+    chain_collect hrules hps hflat htFresh op hwfop hatomop hchain
+  have hOut' : ReachableFactBefore registry dt (iv querySlot) (GFact.Out o) :=
+    ⟨j, Nat.lt_of_lt_of_le hjlt hble, statej, hprej, hOmem⟩
+  have hkeys : ∀ k ∈ keys, ReachableFactBefore registry dt (iv querySlot) (GFact.KU k) :=
+    fun k hk => (hkeysb k hk).mono hble
+  -- does the producing rule consume the reached position as its own freshness resource?
+  by_cases hflag :
+      GFactPattern.Fr (.metaVar q.1) ∈ (dt[p]'hp).lawfulRule.rule.premises
+  · -- gated case: the producer IS the guard step
+    have hfrprem : GFact.Fr (t.eval tv) ∈ filterLinear (dt[p]'hp).premise := by
+      refine Multiset.mem_filter.mpr ⟨?_, by simp⟩
+      rw [GStep.mem_premise]
+      exact ⟨.Fr (.metaVar q.1), hflag,
+        by simp [GFactPattern.eval, GTermPattern.eval, ← hcval]⟩
+    have hpeq : p = iv slot :=
+      fresh_consumed_unique hwf htr hfu hp hslotLen hfrprem hfrCons
+    have hRR : (dt[p]'hp).lawfulRule = R := by
+      subst hpeq; exact hruleEq
+    -- the composed substitution evaluates to the producer's valuation
+    have hcompose : ∀ id,
+        ((caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t id).eval
+          (fun id2 => if ctxTermCeil ctx ≤ id2.val
+            then (dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
+        = (dt[p]'hp).valuation id := by
+      intro id
+      by_cases hx : id = q.1
+      · subst hx
+        rw [caseSubst_self]
+        rw [GTermPattern.eval_congr t (tv₂ := tv)
+          (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
+        exact hcval.symm ▸ rfl
+      · rw [caseSubst_ne hx]
+        rcases hpin : ctxPin? R slot ctx with _ | ⟨F', σ⟩ <;>
+          simp only [Option.map_none, Option.map_some]
+        · simp only [GTermPattern.eval]
+          rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+        · obtain ⟨hpremC, hpinsome⟩ := ctxPin?_mem hpin
+          obtain ⟨_, _, _, hall⟩ := premisePin?_spec hpinsome
+          by_cases hsome : (σ.lookup id).isSome
+          · rw [if_pos hsome]
+            -- the bound pattern's metas are context metas
+            obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
+            have hvmetas : ∀ m ∈ v.metas, m.val < ctxTermCeil ctx := by
+              intro m hm
+              have hb := List.all_eq_true.mp hall _ (lookup_mem hv)
+              have hmF : m ∈ F'.metas := by
+                have := List.all_eq_true.mp hb m hm
+                simpa using this
+              exact le_ctxTermCeil_of_mem hpremC (by simpa [Constraint.termMetas] using hmF)
+            have hts : σ.toSubst id = v := by simp [Bindings.toSubst, hv]
+            rw [hts, GTermPattern.eval_congr v (tv₂ := tv)
+              (fun m hm => by rw [if_neg (by have := hvmetas m hm; omega)]), ← hts]
+            -- pin soundness at the guard step (= the producer)
+            obtain ⟨hlen2, hmem2⟩ := henv _ hpremC
+            have hmem2' : F'.eval tv ∈ (dt[p]'hp).premise := by
+              cases hpeq
+              exact hmem2
+            exact (premisePin?_agree hpinsome hRR hmem2' id hsome).symm
+          · rw [if_neg hsome]
+            simp only [GTermPattern.eval]
+            rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+    -- the realized case is in the list
+    refine ⟨⟨"derived: extracted from the honest output",
+      .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t))
+        :: q.2.map (fun k => .KU (k.subst
+          (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t)))⟩,
+      ?_, ?_⟩
+    · rw [freshKDCases]
+      refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
+      refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
+      dsimp only
+      refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
+      rw [if_pos hflag, if_pos (by rw [hRR])]
+    · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
+  · -- ungated case: the reached position is not the rule's own freshness resource
+    have hcompose : ∀ id,
+        ((caseSubst q.1 none (ctxTermCeil ctx) t id).eval
+          (fun id2 => if ctxTermCeil ctx ≤ id2.val
+            then (dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
+        = (dt[p]'hp).valuation id := by
+      intro id
+      by_cases hx : id = q.1
+      · subst hx
+        rw [caseSubst_self]
+        rw [GTermPattern.eval_congr t (tv₂ := tv)
+          (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
+        exact hcval.symm ▸ rfl
+      · rw [caseSubst_ne hx]
+        dsimp only
+        simp only [GTermPattern.eval]
+        rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+    refine ⟨⟨"derived: received in an output",
+      .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
+        :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (ctxTermCeil ctx) t)))⟩,
+      ?_, ?_⟩
+    · rw [freshKDCases]
+      refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
+      refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
+      dsimp only
+      refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
+      rw [if_neg hflag]
+    · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
+
 /-- **The derived atomic `KD` source.**  For an honestly-fresh query `KD(t)`, the alternatives
 are computed from the registry (one case per reachable metavariable position of an output,
 gated and pinned), and sound by the keyed anchoring pipeline.  Every hypothesis except the
@@ -952,8 +1125,42 @@ def derivedFreshKD (registry : GRuleRegistry Sig)
     (honestFreshSlotRule? t ctx).map fun sr => freshKDCases registry axioms t sr.2 sr.1 ctx
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
-    -- the context guard
+    rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
+    · exact Option.noConfusion hcases
+    simp only [Option.map_some, Option.some.injEq] at hcases
+    subst hcases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    obtain ⟨state, hpre, hKD⟩ := henv _ hknow
+    simp only [GFactPattern.eval] at hKD
+    exact freshKD_analysis registry axioms ps hrules hps hdecon hpayload hflat hwfout
+      atomic hatomOK horacle hwf t htr hfu henv hguard
+      (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      (Nat.le_refl _) hpre hKD
+
+/-- **The flattened atomic `KU` source.**  For an honestly-fresh `KU(t)`, the sole producer is
+the `KD → KU` coercion (`honestFresh_KU_source_KD`) — so instead of the single-case hop
+`[KD t]` followed by a second refinement node, the alternatives are the `KD`-level cases
+**directly**.  One plan node instead of two, same leaves: Tamarin-style transitive
+flattening of the knowledge chase. -/
+def derivedFreshKUFlat (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    (hdecon : axioms.all axiomDeconWF = true)
+    (hpayload : registry.freshPayloadCheck = true)
+    (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    (hwfout : outputsPosWF registry axioms = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (hatomOK : collectAtomicOK registry axioms atomic = true)
+    (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracle registry atomic dt)
+    (hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
+  alternatives := fun ctx =>
+    (honestFreshSlotRule? t ctx).map fun sr => freshKDCases registry axioms t sr.2 sr.1 ctx
+  sound := by
+    intro dt htr hfu ctx cases hcases querySlot hknow hreal
     rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
     · exact Option.noConfusion hcases
     simp only [Option.map_some, Option.some.injEq] at hcases
@@ -962,138 +1169,114 @@ def derivedFreshKD (registry : GRuleRegistry Sig)
     obtain ⟨hfrC, hruleC, hgfR⟩ := honestFreshSlotRule?_mem hguard
     obtain ⟨hslotLen, hfrCons⟩ := henv _ hfrC
     obtain ⟨_, hruleEq⟩ := henv _ hruleC
-    -- the queried term evaluates to a fresh atom
-    have htFresh : (t.eval tv).IsFresh := by
-      refine HonestFreshUse.isFresh hpayload htr ⟨iv slot, hslotLen, hfrCons, ?_⟩
+    obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+    simp only [GFactPattern.eval] at hKU
+    have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
+    have huse : HonestFreshUse dt (t.eval tv) := ⟨iv slot, hslotLen, hfrCons, by
       rw [hruleEq]
-      exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR
-    -- t's metavariables are context metavariables
-    have htmetas : ∀ id ∈ t.metas, id.val < ctxTermCeil ctx := fun id hid =>
-      le_ctxTermCeil_of_mem hfrC (by simpa [Constraint.termMetas] using hid)
-    -- the query fact, and its keyed provenance
-    obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-    simp only [GFactPattern.eval] at hKD
-    obtain ⟨o, keys, hOut, hchain, hkeys⟩ := kd_keyed_of_out hstd htr _ hpre hKD
-    -- the anchor's producing step
-    obtain ⟨j, hjlt, statej, hprej, hOmem⟩ := hOut
-    obtain ⟨p, hp, hpj, hconcl, hprule, _⟩ := fact_origin hprej hOmem
-    obtain ⟨hPs, op, hopmem, hopeval⟩ := out_producer_protocol hrules hprule hconcl
-    -- the chain, simulated on the output pattern
-    rw [← hopeval] at hchain
-    have hwfop : posWF (keyedMovesOf (Sig := Sig) axioms) op = true := by
-      have h1 := List.all_eq_true.mp hwfout _ hprule
-      have h2 := List.all_eq_true.mp h1 _ hopmem
-      simpa using h2
-    have hatomop : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
-        ∀ g gargs, (dt[p]'hp).valuation q.1 ≠ .func g gargs := by
-      intro q hq g gargs
-      have h1 := List.all_eq_true.mp hatomOK _ hprule
-      have h2 := List.all_eq_true.mp h1 _ hopmem
-      have h2' : ∀ a b, (a, b) ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op →
-          atomic (dt[p]'hp).lawfulRule.rule a = true := by simpa using h2
-      exact horacle htr p hp hprule q.1 (h2' q.1 q.2 (by simpa using hq)) g gargs
-    obtain ⟨q, hqmem, hcval, hkeysval⟩ :=
-      chain_collect hrules hps hflat htFresh op hwfop hatomop hchain
-    have hOut' : ReachableFactBefore registry dt (iv querySlot) (GFact.Out o) :=
-      ⟨j, hjlt, statej, hprej, hOmem⟩
-    have hq' : querySlot.val < ctxSlotCeil ctx :=
+      exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR⟩
+    obtain ⟨j, hj, statej, hprej, hKDj⟩ :=
+      AtomicSources.honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU
+    exact freshKD_analysis registry axioms ps hrules hps hdecon hpayload hflat hwfout
+      atomic hatomOK horacle hwf t htr hfu henv hguard
+      (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      (Nat.le_of_lt hj) hprej hKDj
+
+/-- **The flattened anchored `KU` source** for a self-anchored compound term: the coercion hop
+*and* the anchored `KD` hop are pre-composed, so `KU(f args)` splits directly into
+`[Out (f args)]` (received: coerce of a `KD` that anchors to its own output) and
+`[KU args…]` (constructed).  Two plan nodes fused away per knowledge chase. -/
+def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (f : Sig.FunSym) (args : List Sig.GTermPattern)
+    (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      SelfAnchored registry dt (.func f args)) :
+    RefinedSources registry (.KU (.func f args)) where
+  alternatives := fun _ =>
+    some [{ description := "received (anchored, flat)",
+            ingredientFacts := [.Out (.func f args)] },
+          { description := "construct",
+            ingredientFacts := args.map GFactPattern.KU }]
+  sound := by
+    intro dt htr hfu ctx cases hcases querySlot hknow hreal
+    simp only [Option.some.injEq] at hcases
+    subst hcases
+    obtain ⟨tv, iv, henv⟩ := hreal
+    have hq : querySlot.val < ctxSlotCeil ctx :=
       slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
-    -- does the producing rule consume the reached position as its own freshness resource?
-    by_cases hflag :
-        GFactPattern.Fr (.metaVar q.1) ∈ (dt[p]'hp).lawfulRule.rule.premises
-    · -- gated case: the producer IS the guard step
-      have hfrprem : GFact.Fr (t.eval tv) ∈ filterLinear (dt[p]'hp).premise := by
-        refine Multiset.mem_filter.mpr ⟨?_, by simp⟩
+    obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+    simp only [GFactPattern.eval, GTermPattern.eval_func] at hKU
+    obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+    rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
+    · -- coerce: the KD it lifted anchors to its own output
+      refine ⟨{ description := "received (anchored, flat)",
+                ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
+      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+      intro G hG
+      simp only [List.mem_singleton] at hG
+      subst G
+      obtain ⟨_final, hsteps⟩ := id htr
+      obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+      have hvalEq : (dt[p]'hp).valuation ⟨0⟩ =
+          GTerm.func f (args.map (fun a => a.eval tv)) := by
+        rw [GStep.conclusion, hco] at hconcl
+        have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
+            (dt[p]'hp).valuation ⟨0⟩ := by
+          simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
+            GFactPattern.eval] using hconcl
+        exact heq.symm
+      have hKDstate : GFact.KD (GTerm.func f (args.map (fun a => a.eval tv))) ∈ state0 := by
+        apply htrans.premise_avail
         rw [GStep.mem_premise]
-        exact ⟨.Fr (.metaVar q.1), hflag,
-          by simp [GFactPattern.eval, GTermPattern.eval, ← hcval]⟩
-      have hpeq : p = iv slot :=
-        fresh_consumed_unique hwf htr hfu hp hslotLen hfrprem hfrCons
-      have hRR : (dt[p]'hp).lawfulRule = R := by
-        subst hpeq; exact hruleEq
-      -- the composed substitution evaluates to the producer's valuation
-      have hcompose : ∀ id,
-          ((caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t id).eval
-            (fun id2 => if ctxTermCeil ctx ≤ id2.val
-              then (dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
-          = (dt[p]'hp).valuation id := by
-        intro id
-        by_cases hx : id = q.1
-        · subst hx
-          rw [caseSubst_self]
-          rw [GTermPattern.eval_congr t (tv₂ := tv)
-            (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
-          exact hcval.symm ▸ rfl
-        · rw [caseSubst_ne hx]
-          rcases hpin : ctxPin? R slot ctx with _ | ⟨F', σ⟩ <;>
-            simp only [Option.map_none, Option.map_some]
-          · simp only [GTermPattern.eval]
-            rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
-          · obtain ⟨hpremC, hpinsome⟩ := ctxPin?_mem hpin
-            obtain ⟨_, _, _, hall⟩ := premisePin?_spec hpinsome
-            by_cases hsome : (σ.lookup id).isSome
-            · rw [if_pos hsome]
-              -- the bound pattern's metas are context metas
-              obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
-              have hvmetas : ∀ m ∈ v.metas, m.val < ctxTermCeil ctx := by
-                intro m hm
-                have hb := List.all_eq_true.mp hall _ (lookup_mem hv)
-                have hmF : m ∈ F'.metas := by
-                  have := List.all_eq_true.mp hb m hm
-                  simpa using this
-                exact le_ctxTermCeil_of_mem hpremC (by simpa [Constraint.termMetas] using hmF)
-              have hts : σ.toSubst id = v := by simp [Bindings.toSubst, hv]
-              rw [hts, GTermPattern.eval_congr v (tv₂ := tv)
-                (fun m hm => by rw [if_neg (by have := hvmetas m hm; omega)]), ← hts]
-              -- pin soundness at the guard step (= the producer)
-              obtain ⟨hlen2, hmem2⟩ := henv _ hpremC
-              have hmem2' : F'.eval tv ∈ (dt[p]'hp).premise := by
-                cases hpeq
-                exact hmem2
-              exact (premisePin?_agree hpinsome hRR hmem2' id hsome).symm
-            · rw [if_neg hsome]
-              simp only [GTermPattern.eval]
-              rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
-      -- the realized case is in the list
-      refine ⟨⟨"derived: extracted from the honest output",
-        .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t))
-          :: q.2.map (fun k => .KU (k.subst
-            (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t)))⟩,
-        ?_, ?_⟩
-      · rw [freshKDCases]
-        refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
-        refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
-        dsimp only
-        refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
-        rw [if_pos hflag, if_pos (by rw [hRR])]
-      · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
-    · -- ungated case: the reached position is not the rule's own freshness resource
-      have hcompose : ∀ id,
-          ((caseSubst q.1 none (ctxTermCeil ctx) t id).eval
-            (fun id2 => if ctxTermCeil ctx ≤ id2.val
-              then (dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
-          = (dt[p]'hp).valuation id := by
-        intro id
-        by_cases hx : id = q.1
-        · subst hx
-          rw [caseSubst_self]
-          rw [GTermPattern.eval_congr t (tv₂ := tv)
-            (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
-          exact hcval.symm ▸ rfl
-        · rw [caseSubst_ne hx]
-          dsimp only
-          simp only [GTermPattern.eval]
-          rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
-      refine ⟨⟨"derived: received in an output",
-        .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
-          :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (ctxTermCeil ctx) t)))⟩,
-        ?_, ?_⟩
-      · rw [freshKDCases]
-        refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
-        refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
-        dsimp only
-        refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
-        rw [if_neg hflag]
-      · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
+        refine ⟨.KD AttackerRules.x, ?_, ?_⟩
+        · rw [hco]; simp [AttackerRules.coerce]
+        · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
+      obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr p hpre0 hKDstate
+      have ho : o = GTerm.func f (args.map (fun a => a.eval tv)) := by
+        have := hmax htr tv p hOut (by simpa [GTermPattern.eval_func] using hchain)
+        simpa [GTermPattern.eval_func] using this
+      subst ho
+      simp only [GFactPattern.eval, GTermPattern.eval_func]
+      exact hOut.mono (Nat.le_of_lt hpi)
+    · -- pub: a compound term is not a constant
+      exact absurd (AttackerRules.pub_concludes_const hp hpub hconcl hside)
+        (by simp [GTerm.IsConst])
+    · -- genFresh: a compound term is not fresh
+      exfalso
+      have hFrPrem := AttackerRules.genFresh_consumes_fresh hp hgf hconcl
+      obtain ⟨_final, hsteps⟩ := htr
+      obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+      have hFrState : GFact.Fr (GTerm.func f (args.map (fun a => a.eval tv))) ∈ state0 :=
+        htrans.premise_avail _ (Multiset.mem_filter.mp hFrPrem).1
+      have hIsFresh := reachable_Fr_isFresh registry hstd.1 hpre0 hFrState
+      simp [GTerm.IsFresh] at hIsFresh
+    · -- kuApply: construct from the parts
+      refine ⟨{ description := "construct",
+                ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
+      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+      intro G hG
+      rw [List.mem_map] at hG
+      obtain ⟨a, ha, rfl⟩ := hG
+      simp only [GFactPattern.eval]
+      obtain ⟨_final, hsteps⟩ := htr
+      obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+      rw [GStep.conclusion, hku] at hconcl
+      simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+        List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func,
+        GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl
+      injection hconcl with hfunc
+      injection hfunc with hfg hargsEq
+      subst hfg
+      have hmem_v : a.eval tv ∈ (List.range (Sig.funArity f)).map
+          (fun i => (dt[p]'hp).valuation ⟨i⟩) := by
+        rw [← hargsEq]; exact List.mem_map_of_mem ha
+      rw [List.mem_map] at hmem_v
+      obtain ⟨i, hi, hiEq⟩ := hmem_v
+      refine ⟨p, hpi, state0, hpre0, htrans.premise_avail _ ?_⟩
+      rw [GStep.mem_premise]
+      refine ⟨.KU (.metaVar ⟨i⟩), ?_, ?_⟩
+      · rw [hku]
+        simp only [AttackerRules.kuApplyRule]
+        exact List.mem_map_of_mem (List.mem_map_of_mem hi)
+      · simp only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq]
 
 end TamaleanCore.DerivedSources.Keyed

@@ -219,8 +219,71 @@ theorem noninjective_agreement_A_ordered_anchored :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   check_open noninjectiveAgreementAOrderedPlanShort using minimalPSKSourcesAnchored
 
+/-! ## The flat source list and the shortened plans
+
+Flattening + pruning together: `sencKUFlatSources` fuses the `KU → KD → Out` cipher chase
+into one node (`anchoredKUFlat`); `derivedHonestFreshKUFlatSources` fuses the atomic
+`KU → KD` hop (`derivedFreshKUFlat`); and the pruned `checkPlan` acceptance lets the plans
+omit every branch the contra closer discharges. -/
+
+open TamaleanCore.DerivedSources.Keyed TamaleanCore.Anchoring in
+/-- Flat cipher-`KU`: `[Out (senc s k)]` or `[KU s, KU k]`, directly. -/
+def sencKUFlatSources : SourceRefinement registry where
+  pattern := .KU (sencP (mv 0) (mv 1))
+  sourcesFor := fun σ =>
+    let s := (mv 0).subst σ.toSubst
+    let k := (mv 1).subst σ.toSubst
+    let raw := registry.rawSources (GFactPattern.KU (sencP s k))
+    { raw with refined := some (anchoredKUFlat registry registry_standard .senc [s, k]
+        (fun htr => selfAnchored_of_outputsSafe rfl (by decide) (by decide)
+          (atomicMeta_oracle htr) senc_outputs_safe)) }
+
+open TamaleanCore.DerivedSources.Keyed in
+/-- Flat atomic `KU`: the `KD`-level cases, directly. -/
+def derivedHonestFreshKUFlatSources : SourceRefinement registry where
+  pattern := .KU (mv 0)
+  sourcesFor := fun σ =>
+    let t := (mv 0).subst σ.toSubst
+    let raw := registry.rawSources (GFactPattern.KU t)
+    { raw with refined := some (derivedFreshKUFlat registry axioms protocolRules rfl
+        (by decide) (by decide) (by decide) (by decide) (by decide)
+        atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
+        (GRuleRegistry.frFromFresh_of_B (by decide)) t) }
+
+/-- The flat source list: all derived, with the knowledge-chase hops fused. -/
+def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
+  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
+    derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
+
+set_option maxRecDepth 8000 in
+/-- **Nonce secrecy** against the flat sources with the flattened + pruned plan. -/
+theorem secrecy_check_flat : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check nonceSecrecyFullPlanFlat using minimalPSKSourcesFlat
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Nonce secrecy**, hybrid: flattened + pruned spine, same three open leaves. -/
+theorem secrecy_check_open_flat : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check_open nonceSecrecyFullPlanShortFlat using minimalPSKSourcesFlat
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Ordered noninjective agreement (initiator)**, flattened + pruned. -/
+theorem noninjective_agreement_A_ordered_flat :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  check_open noninjectiveAgreementAOrderedPlanFlatShort using minimalPSKSourcesFlat
+
 #print axioms secrecy_check_anchored
 #print axioms secrecy_check_open_anchored
 #print axioms noninjective_agreement_A_ordered_anchored
+#print axioms secrecy_check_flat
+#print axioms secrecy_check_open_flat
+#print axioms noninjective_agreement_A_ordered_flat
 
 end TamaleanMinimalExample.AnchoredIntegration

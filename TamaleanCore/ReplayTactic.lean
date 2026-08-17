@@ -641,7 +641,32 @@ private def applyCloser (ctx : ReplayCtx) (g : MVarId) (c : Expr) : TacticM Unit
         from the accumulated hypotheses"
   | _ => throwError "replay: unsupported closer{indentExpr c}"
 
-/-- Replay a `Plan` value against goal `g`, recursing structurally on the tree. -/
+/-- Try the `contra` closers on a branch without committing on failure: probe under
+`withoutModifyingState`, and re-run for real only if the probe closed the goal.  Plans no
+longer carry sub-plans for branches the closer discharges (the checker prunes them), so the
+replay interpreter closes those branches itself. -/
+private def tryCloseContra (ctx : ReplayCtx) (g : MVarId) : TacticM Bool := do
+  let attempt : TacticM Bool := do
+    if ctx.witness.isSome then
+      if ← (try
+              let (rem, _) ← Lean.Elab.runTactic g
+                (← `(tactic| exact ⟨_, $(mkIdent `hReplayWitness):ident⟩))
+              pure rem.isEmpty
+            catch _ => pure false) then
+        return true
+    try
+      let (remaining, _) ← Lean.Elab.runTactic g
+        (← `(tactic| first | omega | assumption | simp_all))
+      pure remaining.isEmpty
+    catch _ => pure false
+  let closed ← withoutModifyingState attempt
+  if closed then
+    discard <| attempt
+  return closed
+
+/-- Replay a `Plan` value against goal `g`, recursing structurally on the tree.  Branches
+the `contra` closers discharge are closed inline (they carry no sub-plan); the remaining
+open branches zip against the node's sub-plans. -/
 private partial def replayPlan (ctx : ReplayCtx) (g : MVarId) (plan : Expr) :
     TacticM Unit := do
   match (← whnf plan).getAppFnArgs with
@@ -651,10 +676,14 @@ private partial def replayPlan (ctx : ReplayCtx) (g : MVarId) (plan : Expr) :
     let r := args[args.size - 2]!
     let subPlans ← getListExprs args[args.size - 1]!
     let branches ← applyReduction ctx g r
-    unless branches.size == subPlans.size do
-      throwError "replay: reduction produced {branches.size} case(s) but the plan \
+    let mut openBranches : Array (MVarId × ReplayCtx) := #[]
+    for gc in branches do
+      unless ← tryCloseContra gc.2 gc.1 do
+        openBranches := openBranches.push gc
+    unless openBranches.size == subPlans.size do
+      throwError "replay: reduction produced {openBranches.size} open case(s) but the plan \
         node carries {subPlans.size} sub-plan(s)"
-    for (gc, p) in branches.zip subPlans do
+    for (gc, p) in openBranches.zip subPlans do
       replayPlan gc.2 gc.1 p
   | _ => throwError "replay: expected a concrete `Plan` value{indentExpr plan}"
 

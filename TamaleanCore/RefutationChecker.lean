@@ -1037,6 +1037,15 @@ example :
       .contra = true := by
   rfl
 
+/-- `checkReduction` with the trivially-contradictory branches removed: a branch the
+syntactic contra closer already discharges needs no sub-plan — the checker infers it.
+This is the branch list `checkPlan`/`checkPlanLeaves` pair sub-plans against. -/
+def checkReductionPruned (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
+    Option (List (Ctx Sig)) :=
+  (checkReduction registry refs ctx r).map
+    (·.filter (fun br => !checkCloser br .contra))
+
 /-!
 The **structural** plan checker recurses on the `Plan` tree, dispatching per
 constructor.  At a `reduce` node it runs `checkReduction` then recurses on the
@@ -1052,7 +1061,7 @@ def checkPlan (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close c => checkCloser ctx c
   | .reduce r cases =>
-      match checkReduction registry refs ctx r with
+      match checkReductionPruned registry refs ctx r with
       | none => false
       | some ctxs =>
           ctxs.length == cases.length && checkPlanList registry refs ctxs cases
@@ -1089,7 +1098,7 @@ def checkPlanLeaves (registry : GRuleRegistry Sig)
     Plan Sig → Option (List (Ctx Sig))
   | .close c => if checkCloser ctx c then some [] else some [ctx]
   | .reduce r cases =>
-      match checkReduction registry refs ctx r with
+      match checkReductionPruned registry refs ctx r with
       | none => none
       | some ctxs =>
           if ctxs.length == cases.length then
@@ -2280,6 +2289,149 @@ theorem checkReduction_step (registry : GRuleRegistry Sig)
     let ⟨ctx', hmem, hreal'⟩ := checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal
     hcases ctx' hmem hreal'
 
+/-- **The contra closer is sound**: a context the syntactic closer discharges is
+unrealizable.  Extracted from `checkPlan_sound`'s leaf case so that branch pruning
+(a reduce node may omit sub-plans for contra-closable branches) can reuse it. -/
+theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
+    (hchk : checkCloser ctx .contra = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [checkCloser, Bool.or_eq_true] at hchk
+  rcases hchk with (((((hcomp | hforall) | hrules) | hfreshFunction) |
+    hequalSlotRules) | horEscape) | hfreshPattern
+  · rw [List.any_eq_true] at hcomp
+    obtain ⟨c0, hc0mem, hc0⟩ := hcomp
+    cases c0 with
+    | frPremise _ _ => simp at hc0
+    | factInState _ _ => simp at hc0
+    | premiseAt _ _ => simp at hc0
+    | termCondition _ => simp at hc0
+    | ruleAt _ _ => simp at hc0
+    | formula phi =>
+      cases phi with
+      | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
+          simp at hc0
+      | atom polarity atom =>
+          simp only [List.contains_eq_mem, decide_eq_true_eq] at hc0
+          have hp := henv _ hc0mem
+          have hn := henv _ hc0
+          cases polarity <;> simp only [Bool.not_false, Bool.not_true] at hp hn
+          · exact hp hn
+          · exact hn hp
+  · rw [List.any_eq_true] at hforall
+    obtain ⟨c0, hc0mem, hc0⟩ := hforall
+    cases c0 with
+    | frPremise _ _ => simp at hc0
+    | factInState _ _ => simp at hc0
+    | premiseAt _ _ => simp at hc0
+    | termCondition _ => simp at hc0
+    | ruleAt _ _ => simp at hc0
+    | formula phi =>
+      cases phi with
+      | atom polarity atom =>
+        cases polarity with
+        | false => simp at hc0
+        | true =>
+          cases atom with
+          | action A slot =>
+            rw [List.any_eq_true] at hc0
+            obtain ⟨d, hdmem, hd⟩ := hc0
+            exact checkUniversalNegativeAction_sound dt tv iv A slot d
+              (henv _ hc0mem) (henv _ hdmem) hd
+          | tLt _ _ => simp at hc0
+          | tEq _ _ => simp at hc0
+          | mEq _ _ => simp at hc0
+      | tt => simp at hc0
+      | ff => simp at hc0
+      | and _ _ => simp at hc0
+      | or _ _ => simp at hc0
+      | allM _ _ _ => simp at hc0
+      | exM _ _ _ => simp at hc0
+      | allT _ _ => simp at hc0
+      | exT _ _ => simp at hc0
+  · rw [List.any_eq_true] at hrules
+    obtain ⟨c0, hc0mem, hc0⟩ := hrules
+    cases c0 with
+    | formula _ => simp at hc0
+    | frPremise _ _ => simp at hc0
+    | factInState _ _ => simp at hc0
+    | premiseAt _ _ => simp at hc0
+    | termCondition _ => simp at hc0
+    | ruleAt rule slot =>
+      rw [List.any_eq_true] at hc0
+      obtain ⟨d, hdmem, hd⟩ := hc0
+      cases d with
+      | formula _ => simp at hd
+      | frPremise _ _ => simp at hd
+      | factInState _ _ => simp at hd
+      | premiseAt _ _ => simp at hd
+      | termCondition _ => simp at hd
+      | ruleAt other otherSlot =>
+        simp only [decide_eq_true_eq] at hd
+        obtain ⟨rfl, hne⟩ := hd
+        obtain ⟨hrlen, hrule⟩ := henv _ hc0mem
+        obtain ⟨holen, hother⟩ := henv _ hdmem
+        exact hne (hother.symm.trans hrule)
+  · rw [List.any_eq_true] at hfreshFunction
+    obtain ⟨c0, hc0mem, hc0⟩ := hfreshFunction
+    cases c0 with
+    | formula _ => simp at hc0
+    | frPremise _ _ => simp at hc0
+    | factInState _ _ => simp at hc0
+    | premiseAt _ _ => simp at hc0
+    | ruleAt _ _ => simp at hc0
+    | termCondition condition =>
+      cases condition with
+      | isConst _ => simp at hc0
+      | isFresh fresh =>
+        rw [List.any_eq_true] at hc0
+        obtain ⟨d, hdmem, hd⟩ := hc0
+        exact checkFreshFunctionEquality_sound dt tv iv fresh d
+          (henv _ hc0mem) (henv _ hdmem) hd
+  · exact checkRuleMismatchAtEqualSlots_sound dt tv iv ctx henv hequalSlotRules
+  · rw [List.any_eq_true] at horEscape
+    obtain ⟨d0, hd0mem, hd0⟩ := horEscape
+    exact checkUniversalNegativeOrEscape_sound dt tv iv ctx henv d0 hd0mem hd0
+  · rw [List.any_eq_true] at hfreshPattern
+    obtain ⟨c0, hc0mem, hc0⟩ := hfreshPattern
+    cases c0 with
+    | formula _ => simp at hc0
+    | frPremise _ _ => simp at hc0
+    | factInState _ _ => simp at hc0
+    | premiseAt _ _ => simp at hc0
+    | ruleAt _ _ => simp at hc0
+    | termCondition condition =>
+      cases condition with
+      | isConst _ => simp at hc0
+      | isFresh fresh =>
+        have hfresh := henv _ hc0mem
+        simp only [Constraint.holds, GTermCondition.eval] at hfresh
+        exact isFunctionPattern_not_fresh fresh tv hc0 hfresh
+
+
+/-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
+branches — the dropped ones are contra-closable, hence unrealizable
+(`checkCloser_contra_sound`). -/
+theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReductionPruned registry refs ctx r = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  rw [checkReductionPruned] at hred
+  rcases hfull : checkReduction registry refs ctx r with _ | full <;> rw [hfull] at hred
+  · exact Option.noConfusion hred
+  simp only [Option.map_some, Option.some.injEq] at hred
+  subst hred
+  obtain ⟨ctx', hmem, hreal'⟩ :=
+    checkReduction_sound registry refs htr hfu ctx r full hfull hreal
+  refine ⟨ctx', List.mem_filter.mpr ⟨hmem, ?_⟩, hreal'⟩
+  by_contra hcl
+  simp only [Bool.not_eq_true', Bool.not_eq_false] at hcl
+  exact checkCloser_contra_sound registry ctx' hcl hreal'
+
 mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts
@@ -2299,131 +2451,20 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
   | .close c, ctx, hchk, hreal => by
     cases c with
     | contra =>
-      obtain ⟨tv, iv, henv⟩ := hreal
-      simp only [checkPlan, checkCloser, Bool.or_eq_true] at hchk
-      rcases hchk with (((((hcomp | hforall) | hrules) | hfreshFunction) |
-        hequalSlotRules) | horEscape) | hfreshPattern
-      · rw [List.any_eq_true] at hcomp
-        obtain ⟨c0, hc0mem, hc0⟩ := hcomp
-        cases c0 with
-        | frPremise _ _ => simp at hc0
-        | factInState _ _ => simp at hc0
-        | premiseAt _ _ => simp at hc0
-        | termCondition _ => simp at hc0
-        | ruleAt _ _ => simp at hc0
-        | formula phi =>
-          cases phi with
-          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
-              simp at hc0
-          | atom polarity atom =>
-              simp only [List.contains_eq_mem, decide_eq_true_eq] at hc0
-              have hp := henv _ hc0mem
-              have hn := henv _ hc0
-              cases polarity <;> simp only [Bool.not_false, Bool.not_true] at hp hn
-              · exact hp hn
-              · exact hn hp
-      · rw [List.any_eq_true] at hforall
-        obtain ⟨c0, hc0mem, hc0⟩ := hforall
-        cases c0 with
-        | frPremise _ _ => simp at hc0
-        | factInState _ _ => simp at hc0
-        | premiseAt _ _ => simp at hc0
-        | termCondition _ => simp at hc0
-        | ruleAt _ _ => simp at hc0
-        | formula phi =>
-          cases phi with
-          | atom polarity atom =>
-            cases polarity with
-            | false => simp at hc0
-            | true =>
-              cases atom with
-              | action A slot =>
-                rw [List.any_eq_true] at hc0
-                obtain ⟨d, hdmem, hd⟩ := hc0
-                exact checkUniversalNegativeAction_sound dt tv iv A slot d
-                  (henv _ hc0mem) (henv _ hdmem) hd
-              | tLt _ _ => simp at hc0
-              | tEq _ _ => simp at hc0
-              | mEq _ _ => simp at hc0
-          | tt => simp at hc0
-          | ff => simp at hc0
-          | and _ _ => simp at hc0
-          | or _ _ => simp at hc0
-          | allM _ _ _ => simp at hc0
-          | exM _ _ _ => simp at hc0
-          | allT _ _ => simp at hc0
-          | exT _ _ => simp at hc0
-      · rw [List.any_eq_true] at hrules
-        obtain ⟨c0, hc0mem, hc0⟩ := hrules
-        cases c0 with
-        | formula _ => simp at hc0
-        | frPremise _ _ => simp at hc0
-        | factInState _ _ => simp at hc0
-        | premiseAt _ _ => simp at hc0
-        | termCondition _ => simp at hc0
-        | ruleAt rule slot =>
-          rw [List.any_eq_true] at hc0
-          obtain ⟨d, hdmem, hd⟩ := hc0
-          cases d with
-          | formula _ => simp at hd
-          | frPremise _ _ => simp at hd
-          | factInState _ _ => simp at hd
-          | premiseAt _ _ => simp at hd
-          | termCondition _ => simp at hd
-          | ruleAt other otherSlot =>
-            simp only [decide_eq_true_eq] at hd
-            obtain ⟨rfl, hne⟩ := hd
-            obtain ⟨hrlen, hrule⟩ := henv _ hc0mem
-            obtain ⟨holen, hother⟩ := henv _ hdmem
-            exact hne (hother.symm.trans hrule)
-      · rw [List.any_eq_true] at hfreshFunction
-        obtain ⟨c0, hc0mem, hc0⟩ := hfreshFunction
-        cases c0 with
-        | formula _ => simp at hc0
-        | frPremise _ _ => simp at hc0
-        | factInState _ _ => simp at hc0
-        | premiseAt _ _ => simp at hc0
-        | ruleAt _ _ => simp at hc0
-        | termCondition condition =>
-          cases condition with
-          | isConst _ => simp at hc0
-          | isFresh fresh =>
-            rw [List.any_eq_true] at hc0
-            obtain ⟨d, hdmem, hd⟩ := hc0
-            exact checkFreshFunctionEquality_sound dt tv iv fresh d
-              (henv _ hc0mem) (henv _ hdmem) hd
-      · exact checkRuleMismatchAtEqualSlots_sound dt tv iv ctx henv hequalSlotRules
-      · rw [List.any_eq_true] at horEscape
-        obtain ⟨d0, hd0mem, hd0⟩ := horEscape
-        exact checkUniversalNegativeOrEscape_sound dt tv iv ctx henv d0 hd0mem hd0
-      · rw [List.any_eq_true] at hfreshPattern
-        obtain ⟨c0, hc0mem, hc0⟩ := hfreshPattern
-        cases c0 with
-        | formula _ => simp at hc0
-        | frPremise _ _ => simp at hc0
-        | factInState _ _ => simp at hc0
-        | premiseAt _ _ => simp at hc0
-        | ruleAt _ _ => simp at hc0
-        | termCondition condition =>
-          cases condition with
-          | isConst _ => simp at hc0
-          | isFresh fresh =>
-            have hfresh := henv _ hc0mem
-            simp only [Constraint.holds, GTermCondition.eval] at hfresh
-            exact isFunctionPattern_not_fresh fresh tv hc0 hfresh
+      exact checkCloser_contra_sound registry ctx (by simpa [checkPlan] using hchk) hreal
   | .reduce r cases, ctx, hchk, hreal => by
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).
     simp only [checkPlan] at hchk
-    cases hred : checkReduction registry refs ctx r with
+    cases hred : checkReductionPruned registry refs ctx r with
     | none => rw [hred] at hchk; simp at hchk
     | some ctxs =>
       rw [hred] at hchk
       simp only [Bool.and_eq_true, beq_iff_eq] at hchk
       obtain ⟨hlen, hlist⟩ := hchk
-      -- the actual firing branch is realised (∃, not ∀ — sound for branching too)
+      -- the actual firing branch is realised and survives the pruning (∃, not ∀)
       exact checkPlanList_sound registry refs htr hfu ctxs cases hlist hlen
-        (checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal)
+        (checkReductionPruned_sound registry refs htr hfu ctx r ctxs hred hreal)
 /-- Companion induction for `checkPlan_sound`: `checkPlanList` accepts *every*
 `(ctx, plan)` pair, and *some* context is realised (`∃` — for a branching reduction,
 the branch of the rule that actually fired); the realised context's paired plan is
@@ -2472,7 +2513,7 @@ theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
       exact hleaves ctx (List.mem_singleton.mpr rfl) hreal
   | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
     simp only [checkPlanLeaves] at hchk
-    cases hred : checkReduction registry refs ctx r with
+    cases hred : checkReductionPruned registry refs ctx r with
     | none => rw [hred] at hchk; simp at hchk
     | some ctxs =>
       rw [hred] at hchk
@@ -2482,7 +2523,7 @@ theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
       · rw [if_pos hlen] at hchk'
         exact checkPlanLeavesList_sound registry refs htr hfu ctxs cases leaves hchk'
           (by simpa using hlen) hleaves
-          (checkReduction_sound registry refs htr hfu ctx r ctxs hred hreal)
+          (checkReductionPruned_sound registry refs htr hfu ctx r ctxs hred hreal)
       · rw [if_neg hlen] at hchk'
         simp at hchk'
 

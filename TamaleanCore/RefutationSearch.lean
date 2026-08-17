@@ -278,7 +278,7 @@ def applyPhase (registry : GRuleRegistry Sig)
     | some [next] => if progresses cur [next] then (next, acc ++ [r]) else (cur, acc)
     | _ => (cur, acc)
 
-/-- The closing-suffix pipeline: a reveal-escape chase followed by three
+/-! The closing-suffix pipeline: a reveal-escape chase followed by three
 saturation phases.
 
 Phase 0 (**reveal escape**) applies every *single-branch* producer move —
@@ -294,6 +294,21 @@ the `eqIdx` links), then step-action / term-equation decomposition (adding the
 candidates are computed once from its entry context, so rewritten copies can
 never breed further saturation.  Commits only if the syntactic closer fires at
 the end (closers are monotone in the context, so the final check suffices). -/
+
+/-- Assemble a pruned linear chain from the applied suffix moves: walk them again,
+stopping at the first context the contra closer discharges — that reduce node carries
+**no** sub-plan (the checker infers the closure).  Kernel-reducible (structural). -/
+def buildSuffixChain (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Ctx Sig → List (Reduction Sig) → Option (Plan Sig)
+  | _, [] => none
+  | ctx, r :: rest =>
+    match checkReduction registry refs ctx r with
+    | some [next] =>
+        if checkCloser next .contra then some (.reduce r [])
+        else (buildSuffixChain registry refs next rest).map (fun p => .reduce r [p])
+    | _ => none
+
 def tryCloseSuffix (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
     Option (Plan Sig) :=
@@ -304,7 +319,9 @@ def tryCloseSuffix (registry : GRuleRegistry Sig)
     (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
   let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
   if checkCloser ctx3 .contra then
-    some ((ms0 ++ ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
+    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
+    if ms.isEmpty then some (.close .contra)
+    else buildSuffixChain registry refs ctx ms
   else none
 
 /-- `tryCloseSuffix` without the `chainUnique` family.  `chainUniqueMoves` calls
@@ -324,7 +341,9 @@ def tryCloseSuffixNoChain (registry : GRuleRegistry Sig)
     (stepActionEqMoves ctx1 ++ decomposeTermEqMoves ctx1)
   let (ctx3, ms3) := applyPhase registry refs ctx2 (rewriteObservedMoves ctx2)
   if checkCloser ctx3 .contra then
-    some ((ms0 ++ ms1 ++ ms2 ++ ms3).foldr (fun r p => .reduce r [p]) (.close .contra))
+    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
+    if ms.isEmpty then some (.close .contra)
+    else buildSuffixChain registry refs ctx ms
   else none
 
 /-! ## Search outcome
@@ -361,10 +380,12 @@ progress, paired with their successor contexts, in ranking order. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig × List (Ctx Sig)) :=
-  (chaseMoves registry refs ctx memo).filterMap fun r =>
-    match checkReduction registry refs ctx r with
+  let all := (chaseMoves registry refs ctx memo).filterMap fun r =>
+    match checkReductionPruned registry refs ctx r with
+    | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
     | some ctxs => if progresses ctx ctxs then some (r, ctxs) else none
     | none => none
+  all.filter (·.2.isEmpty) ++ all.filter (fun m => !m.2.isEmpty)
 
 /-- Fold sibling branch results (AND): all must succeed; the first failure
 propagates, preferring `missingSource`. -/
