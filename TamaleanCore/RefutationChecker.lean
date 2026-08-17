@@ -2440,6 +2440,21 @@ theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
   simp only [Bool.not_eq_true', Bool.not_eq_false] at hcl
   exact checkCloser_contra_sound registry ctx' hcl hreal'
 
+/-- The branch/implication form of `checkReductionPruned_sound`, for the interactive
+per-step tactics: refuting every *surviving* successor refutes the node (the pruned
+branches are contra-closable, hence unrealizable). -/
+theorem checkReductionPruned_step (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReductionPruned registry refs ctx r = some ctxs)
+    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
+    CtxRealized registry dt ctx → False :=
+  fun hreal =>
+    let ⟨ctx', hmem, hreal'⟩ :=
+      checkReductionPruned_sound registry refs htr hfu ctx r ctxs hred hreal
+    hcases ctx' hmem hreal'
+
 mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts

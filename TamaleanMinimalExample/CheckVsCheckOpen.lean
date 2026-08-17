@@ -136,7 +136,7 @@ theorem register_collision_interactive :
   rstep (.consumes iobsAB (.Fr (mv 4)) 5)
   rstep (.consumes iobsCD (.Fr (mv 4)) 7)
   rstep (.freshUnique (mv 4))
-  rclose
+  -- the pruned step closes the proof: its only branch is contra-closable
 
 /-- **The greedy combinator.**  `refute` picks the reductions itself (the
 interactive analogue of the plan synthesizer): place the cursor after

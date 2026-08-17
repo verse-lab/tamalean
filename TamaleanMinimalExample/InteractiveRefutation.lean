@@ -42,7 +42,7 @@ theorem register_fresh_unique_interactive :
   rstep (.consumes obsAB (.Fr (mv 4)) 5)
   rstep (.consumes obsCD (.Fr (mv 4)) 7)
   rstep (.freshUnique (mv 4))
-  rclose
+  -- `freshUnique`'s only branch is contra-closable, so the pruned step closes the proof
 
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
 -- interactive analogue of `synthesize`.  No reduction is named by hand.
@@ -72,7 +72,7 @@ theorem running_implies_fresh_auto :
 front-end as `check … using`), and `chase`/`refute` thread `using` down to the
 source-abstraction guard `hasRefinement`.  On the *largest* source-guarded goals
 (full nonce secrecy with the reveal-escape) the greedy `refute` loop is currently
-**performance-bound**: it kernel-evaluates `acceptedMoves`/`tryCloseSuffixNoChain`
+**performance-bound**: it kernel-evaluates `acceptedMoves`/`tryCloseSuffix`
 at every node on a growing context, and accumulates enough elaborator work to exceed
 a normal heartbeat budget (the whole-plan `check` of the same property already takes
 ~60 s here).  For those goals prefer the whole-plan `check`/`check_open`
@@ -101,7 +101,7 @@ theorem running_implies_fresh_named :
   refute_enter
   origin running
   chase Fr
-  rclose
+  -- the surviving branch emits the `Fresh` witness, so the pruned step closes the proof
 
 set_option maxRecDepth 8000 in
 /-- The collision lemma with the named collider: the two `consumes` steps still
@@ -115,7 +115,6 @@ theorem register_fresh_unique_named :
   rstep (.consumes obsAB (.Fr (mv 4)) 5)
   rstep (.consumes obsCD (.Fr (mv 4)) 7)
   collide 4
-  rclose
 
 /-!
 ## `check?` — state the property, synthesize the proof

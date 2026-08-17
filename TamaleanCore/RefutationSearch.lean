@@ -402,25 +402,6 @@ def combineBranches :
       | .ok _, .error e => .error e
       | .error e, .error e' => .error (e.pick e')
 
-/-- Greedy driver (Tamarin-style): close if possible (directly or via the
-suffix pipeline), else commit to the first applicable chase move; only the
-checker's case splits branch.  Fails fast.  `partial` — untrusted search,
-depth-bounded, never kernel-reduced. -/
-partial def goGreedy (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | 0, ctx, _ => .error (stuckReason registry refs ctx)
-  | depth + 1, ctx, memo =>
-    if checkCloser ctx .contra then .ok (.close .contra)
-    else match tryCloseSuffix registry refs ctx with
-      | some suffix => .ok suffix
-      | none =>
-        match acceptedMoves registry refs ctx memo with
-        | [] => .error (stuckReason registry refs ctx)
-        | (r, ctxs) :: _ =>
-            (combineBranches (ctxs.map fun c =>
-              goGreedy registry refs depth c (Memo.update ctx memo r))).map (.reduce r)
-
 /-- Backtracking driver: try every applicable chase move in ranking order,
 preferring an actionable `missingSource` when all fail. -/
 partial def goDFS (registry : GRuleRegistry Sig)
@@ -445,24 +426,6 @@ partial def goDFS (registry : GRuleRegistry Sig)
                   | .error e' => .error (e.pick e')
         tryMoves (acceptedMoves registry refs ctx memo)
 
-/-- Synthesize a refutation plan for a seeded context: greedy pass first,
-then iterative-deepening backtracking as fallback.  On failure returns the
-most actionable reason (a missing source, if any). -/
-def synthesize (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (seed : Ctx Sig)
-    (maxDepth : Nat := 26) : Except (SearchError Sig) (Plan Sig) :=
-  match goGreedy registry refs maxDepth seed {} with
-  | .ok plan => .ok plan
-  | .error greedyErr =>
-      match (List.range (maxDepth + 1)).findSome? fun d =>
-          if d < 3 then none
-          else match goDFS registry refs d seed {} with
-            | .ok plan => some (.ok plan)
-            | .error (.missingSource F) => some (.error (.missingSource F))
-            | .error .exhausted => none with
-      | some result => result
-      | none => .error greedyErr
-
 /-! ## Kernel-reducible greedy — the `check?` engine -/
 
 /-- `goGreedy` as a **total, fuel-structural** definition, so the whole search
@@ -474,17 +437,19 @@ smaller fuel: the same shape as the kernel-reducing fuel checkers.) -/
 def goGreedyKernel (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | 0, ctx, _ => .error (stuckReason registry refs ctx)
-  | fuel + 1, ctx, memo =>
+  | fuel, ctx, memo =>
     if checkCloser ctx .contra then .ok (.close .contra)
     else match tryCloseSuffix registry refs ctx with
       | some suffix => .ok suffix
       | none =>
-        match acceptedMoves registry refs ctx memo with
-        | [] => .error (stuckReason registry refs ctx)
-        | (r, ctxs) :: _ =>
-            (combineBranches (ctxs.map fun c =>
-              goGreedyKernel registry refs fuel c (Memo.update ctx memo r))).map (.reduce r)
+        match fuel with
+        | 0 => .error (stuckReason registry refs ctx)
+        | fuel + 1 =>
+          match acceptedMoves registry refs ctx memo with
+          | [] => .error (stuckReason registry refs ctx)
+          | (r, ctxs) :: _ =>
+              (combineBranches (ctxs.map fun c =>
+                goGreedyKernel registry refs fuel c (Memo.update ctx memo r))).map (.reduce r)
 
 /-- Render a `goGreedyKernel` outcome (`""` = success).  `check?` evaluates this
 through the **compiler** first — same code path as the kernel run, so a clean fast
@@ -496,7 +461,9 @@ def synthOutcome (registry : GRuleRegistry Sig)
   | .error (.missingSource F) =>
       s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
 context so its guard fires) and pass it via `using`"
-  | .error .exhausted => "search exhausted — no accepted move at some node"
+  | .error .exhausted =>
+      s!"search exhausted at the fuel bound {fuel} — no accepted move at some node, or the \
+bound ran out; raise it (`check? {fuel * 2}` / `check! {fuel * 2}`) or continue by hand"
 
 /-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
 checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
@@ -507,6 +474,24 @@ def synthPlan (registry : GRuleRegistry Sig)
   match goGreedyKernel registry refs fuel ctx {} with
   | .ok p => p
   | .error _ => .close .contra
+
+/-- Synthesize a refutation plan for a seeded context: greedy pass first,
+then iterative-deepening backtracking as fallback.  On failure returns the
+most actionable reason (a missing source, if any). -/
+def synthesize (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (seed : Ctx Sig)
+    (maxDepth : Nat := 26) : Except (SearchError Sig) (Plan Sig) :=
+  match goGreedyKernel registry refs maxDepth seed {} with
+  | .ok plan => .ok plan
+  | .error greedyErr =>
+      match (List.range (maxDepth + 1)).findSome? fun d =>
+          if d < 3 then none
+          else match goDFS registry refs d seed {} with
+            | .ok plan => some (.ok plan)
+            | .error (.missingSource F) => some (.error (.missingSource F))
+            | .error .exhausted => none with
+      | some result => result
+      | none => .error greedyErr
 
 /-! ## Debug aids (test-file only) -/
 

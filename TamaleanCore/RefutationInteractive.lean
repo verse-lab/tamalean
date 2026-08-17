@@ -14,8 +14,9 @@ in the info view.
 * `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
   (built on `check_open`'s reflection front-end via `checkOpenCore … (deReflect := false)`).
-* `rstep r [using refs]` — apply one `Reduction`, leaving one subgoal per successor
-  case; backed by the verified `checkReduction_step` (all 11 reductions, uniformly).
+* `rstep r [using refs]` — apply one `Reduction`, leaving one subgoal per **surviving**
+  successor case (branches the contra closer discharges are inferred, matching the plan
+  checker's pruned semantics); backed by the verified `checkReductionPruned_step`.
 * `rclose [using refs]` — discharge the current leaf with the `contra` closer, via
   `checkPlan_sound` at `.close .contra`.
 * `realize` / `realize!` — de-reflect the current leaf into ordinary Lean hypotheses
@@ -126,7 +127,7 @@ returning the per-successor obligation mvars.  Assumes it runs inside `g.withCon
 Fails if the reduction does not apply.  This is the verified core of `rstep`. -/
 def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr rExpr : Expr) : TacticM (List MVarId) := do
-  let scrut ← mkAppM ``checkReduction #[registry, refsExpr, ctx, rExpr]
+  let scrut ← mkAppM ``checkReductionPruned #[registry, refsExpr, ctx, rExpr]
   let scrutV ← kernelWhnf scrut
   let ctxsExpr ← match_expr scrutV with
     | Option.some _ l => pure l
@@ -144,7 +145,7 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     mvars := mvars.push m.mvarId!
     pfs := pfs.push m
   let hcases ← mkMemForall registry dt sig litCtxs pfs
-  g.assign (← mkAppM ``checkReduction_step
+  g.assign (← mkAppM ``checkReductionPruned_step
     #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
   return mvars.toList
 
@@ -220,7 +221,7 @@ def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     dischargeWithPlan g registry ctx htr hfu refsExpr
       (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
     return []
-  -- 2. saturation suffix (kernel-reducible variant, no `chainUnique`)
+  -- 2. the full saturation suffix (kernel-reducible, `chainUnique` included)
   let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
   match_expr suffixV with
   | Option.some _ suffixPlan =>
@@ -317,7 +318,7 @@ private def factHeadName (F : Expr) : MetaM (Option Name) := do
   | GFactPattern.KU _ _ => return some `KU
   | GFactPattern.KD _ _ => return some `KD
   | GFactPattern.ProtoFact _ sym _ =>
-      match (← whnfR sym).getAppFn with
+      match (← whnf sym).getAppFn with
       | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
       | _ => return none
   | _ => return none
@@ -329,39 +330,43 @@ private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   | GActionPattern.K _ _ => return some `K
   | GActionPattern.KU _ _ => return some `KU
   | GActionPattern.ProtoAction _ sym _ =>
-      match (← whnfR sym).getAppFn with
+      match (← whnf sym).getAppFn with
       | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
       | _ => return none
   | _ => return none
 
-/-- Case-insensitive name match, so `chase Psk` and `chase psk` both hit `Fact.psk`. -/
+/-- Case-insensitive name match, so `chase Psk` and `chase psk` both hit `Fact.psk`.
+Selection prefers exact matches (`pickMatch`), so a protocol whose names differ only
+by case — or collide with a builtin's — is still fully addressable. -/
 private def nameMatches (target found : Name) : Bool :=
   target == found || target.toString.toLower == found.toString.toLower
 
 /-- All `factInState` entries of the literal context whose head matches `target`. -/
-private def ctxFactsNamed (ctx : Expr) (target : Name) : MetaM (Array (Expr × Expr)) := do
+private def ctxFactsNamed (ctx : Expr) (target : Name) :
+    MetaM (Array (Name × Expr × Expr)) := do
   let mut out := #[]
   for c in ← peelList ctx do
-    match_expr (← whnfR c) with
+    match_expr (← whnf c) with
     | Constraint.factInState _ F slot =>
         if let some n ← factHeadName F then
-          if nameMatches target n then out := out.push (F, slot)
+          if nameMatches target n then out := out.push (n, F, slot)
     | _ => pure ()
   return out
 
 /-- All observed actions of the literal context whose head matches `target`. -/
-private def ctxObservedNamed (ctx : Expr) (target : Name) : MetaM (Array (Expr × Expr)) := do
+private def ctxObservedNamed (ctx : Expr) (target : Name) :
+    MetaM (Array (Name × Expr × Expr)) := do
   let mut out := #[]
   for c in ← peelList ctx do
-    match_expr (← whnfR c) with
+    match_expr (← whnf c) with
     | Constraint.formula _ phi =>
-        match_expr (← whnfR phi) with
+        match_expr (← whnf phi) with
         | NNFFormula.atom _ pol atom =>
-            if (← whnfR pol).isConstOf ``Bool.true then
-              match_expr (← whnfR atom) with
+            if (← whnf pol).isConstOf ``Bool.true then
+              match_expr (← whnf atom) with
               | FormulaAtom.action _ A slot =>
                   if let some n ← actionHeadName A then
-                    if nameMatches target n then out := out.push (A, slot)
+                    if nameMatches target n then out := out.push (n, A, slot)
               | _ => pure ()
         | _ => pure ()
     | _ => pure ()
@@ -370,9 +375,12 @@ private def ctxObservedNamed (ctx : Expr) (target : Name) : MetaM (Array (Expr �
 /-- Pick one of the matches by the optional 1-based index; ambiguity and misses are
 errors that list the candidates. -/
 private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
-    (ms : Array (Expr × Expr)) : TacticM (Expr × Expr) := do
-  if ms.isEmpty then
+    (all : Array (Name × Expr × Expr)) : TacticM (Expr × Expr) := do
+  if all.isEmpty then
     throwError "{what} {target}: nothing named `{target}` in the context"
+  -- exact-cased matches take precedence over case-insensitive ones
+  let exact := all.filter (fun m => m.1 == target)
+  let ms := (if exact.isEmpty then all else exact).map (·.2)
   match idx? with
   | none =>
       if h : ms.size = 1 then return ms[0]
@@ -382,6 +390,8 @@ private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
         throwError m!"{what} {target}: {ms.size} candidates — pick one with \
 `{what} {target} <n>` (1-based):{MessageData.joinSep listing ""}"
   | some n =>
+      if n == 0 then
+        throwError "{what} {target}: indices are 1-based (1–{ms.size})"
       if h : n - 1 < ms.size then return ms[n - 1]
       else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
 
@@ -442,6 +452,7 @@ Trust: adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
 `native_decide` proof. -/
 def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
   refuteEnterCore refsStx?
+  if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
   let g ← getMainGoal
   g.withContext do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
@@ -458,15 +469,15 @@ def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM
     let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
       (mkConst ``Bool.true)
     let hchkM ← mkFreshExprMVar hchkTy
-    let (rem, _) ← Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
-    unless rem.isEmpty do
-      throwError "check!: native acceptance of the synthesized plan failed"
+    -- a failing `native_decide` throws, so success here means the goal is closed
+    discard <| Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
     g.assign (← mkAppM ``checkPlan_sound
       #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
     setGoals []
 
 def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
   refuteEnterCore refsStx?
+  if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
@@ -487,9 +498,16 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit 
     | Except.ok _ _ plan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr plan
         setGoals []
+    | Except.error _ _ e =>
+        match_expr (← whnfR e) with
+        | Search.SearchError.missingSource _ F =>
+            throwError "check?: no source refinement engages for the attacker \
+fact{indentExpr F}\nadd one (or extend the context so its guard fires) and pass it via `using`."
+        | _ =>
+            throwError "check?: search exhausted at fuel {fuel} — raise the bound \
+(`check? {fuel * 2}`) or continue by hand from `refute_enter`."
     | _ =>
-        throwError "check?: kernel search stuck (fuel {fuel}) — this should not \
-diverge from the compiled precheck{indentExpr resV}"
+        throwError "check?: kernel search stuck (fuel {fuel}){indentExpr resV}"
 
 /-! ## Tactic surface -/
 
@@ -516,6 +534,8 @@ elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some ref
 elab "refute" : tactic => refuteCore none
 elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
 
+elab (priority := high) "chase " "using " refsStx:term : tactic =>
+  chaseCore (some refsStx.raw)
 elab "chase " f:ident : tactic => chaseNamedCore f none none
 elab "chase " f:ident n:num : tactic => chaseNamedCore f (some n.getNat) none
 elab "chase " f:ident " using " refsStx:term : tactic =>
@@ -527,6 +547,8 @@ elab "origin " a:ident : tactic => originNamedCore a none none
 elab "origin " a:ident n:num : tactic => originNamedCore a (some n.getNat) none
 elab "origin " a:ident " using " refsStx:term : tactic =>
   originNamedCore a none (some refsStx.raw)
+elab "origin " a:ident n:num " using " refsStx:term : tactic =>
+  originNamedCore a (some n.getNat) (some refsStx.raw)
 
 elab "collide " n:num : tactic => collideCore n.getNat none
 elab "collide " n:num " using " refsStx:term : tactic => collideCore n.getNat (some refsStx.raw)
@@ -536,8 +558,14 @@ elab "saturate " "using " refsStx:term : tactic => closeSuffixCore (some refsStx
 
 elab "check?" : tactic => checkSynthCore none
 elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.raw)
+elab "check?" fuel:num : tactic => checkSynthCore none fuel.getNat
+elab "check?" fuel:num " using " refsStx:term : tactic =>
+  checkSynthCore (some refsStx.raw) fuel.getNat
 
 elab "check!" : tactic => checkSynthNativeCore none
 elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
+elab "check!" fuel:num : tactic => checkSynthNativeCore none fuel.getNat
+elab "check!" fuel:num " using " refsStx:term : tactic =>
+  checkSynthNativeCore (some refsStx.raw) fuel.getNat
 
 end TamaleanCore.Refutation.Interactive
