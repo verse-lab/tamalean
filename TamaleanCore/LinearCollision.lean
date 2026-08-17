@@ -258,7 +258,7 @@ def buildChain (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Na
 /-- DFS from a fact `L` down to a `Fr`: either `L` links to `Fr (metaVar m)` for
 some determined meta `m` (base), or chase `L` one level and recurse.  Returns the
 nonce meta value and the lower-level chase indices. -/
-partial def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   match L.metas.findSome? fun m =>
       if lineageCoverCheck registry L (.Fr (.metaVar m)) && decide (m.val < off) then
@@ -282,7 +282,7 @@ partial def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 that the reconstructed chain bottoms at `Fr nPat` and both `A`, `B` consume its
 top.  Depth 0 (`A`, `B` consume `Fr nPat` directly) is the `[]` chain; deeper
 chains recurse via `factChainToFr`.  Everything is re-checked by `decide`. -/
-partial def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   -- depth 0: direct consumption of `Fr nPat`
   match A.metas.findSome? fun m =>

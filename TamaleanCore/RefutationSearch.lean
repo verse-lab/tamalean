@@ -349,28 +349,6 @@ def tryCloseSuffix (registry : GRuleRegistry Sig)
     else buildSuffixChain registry refs ctx ms
   else none
 
-/-- `tryCloseSuffix` without the `chainUnique` family.  `chainUniqueMoves` calls
-the `partial` lineage search `findChainCollision`, which the Lean **kernel** cannot
-reduce; every other move generator here is an ordinary (kernel-reducible) `def`.
-The interactive `close_suffix` / `refute` tactics evaluate the suffix *through the
-kernel* (to obtain a literal `Plan` `Expr` with no runtime-value reification), so
-they call this variant.  It closes every corpus goal whose contradiction does not
-route through a `chainUnique` collision (register/running/nonce-secrecy reveal-escape);
-chain-collision closes remain future work for the combinator. -/
-def tryCloseSuffixNoChain (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
-    Option (Plan Sig) :=
-  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
-  let (ctx1, ms1) := applyPhase registry refs ctx0 (freshUniqueMoves ctx0)
-  let (ctx2, ms2) := applyPhaseIter registry refs
-    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
-  let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
-  if checkCloser ctx3 .contra then
-    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
-    if ms.isEmpty then some (.close .contra)
-    else buildSuffixChain registry refs ctx ms
-  else none
-
 /-! ## Search outcome
 
 The search returns an actionable error rather than a bare failure: a stuck
@@ -484,6 +462,51 @@ def synthesize (registry : GRuleRegistry Sig)
             | .error .exhausted => none with
       | some result => result
       | none => .error greedyErr
+
+/-! ## Kernel-reducible greedy — the `check?` engine -/
+
+/-- `goGreedy` as a **total, fuel-structural** definition, so the whole search
+kernel-reduces: `check?` evaluates it via `Kernel.whnf` on the reflected goal
+context and hands the emitted plan straight to the verified checker.  The chain
+search is fueled, so the full closing suffix — `chainUnique` collisions
+included — is covered.  (Recursion through `List.map` on the structurally
+smaller fuel: the same shape as the kernel-reducing fuel checkers.) -/
+def goGreedyKernel (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
+  | 0, ctx, _ => .error (stuckReason registry refs ctx)
+  | fuel + 1, ctx, memo =>
+    if checkCloser ctx .contra then .ok (.close .contra)
+    else match tryCloseSuffix registry refs ctx with
+      | some suffix => .ok suffix
+      | none =>
+        match acceptedMoves registry refs ctx memo with
+        | [] => .error (stuckReason registry refs ctx)
+        | (r, ctxs) :: _ =>
+            (combineBranches (ctxs.map fun c =>
+              goGreedyKernel registry refs fuel c (Memo.update ctx memo r))).map (.reduce r)
+
+/-- Render a `goGreedyKernel` outcome (`""` = success).  `check?` evaluates this
+through the **compiler** first — same code path as the kernel run, so a clean fast
+error report with no divergence risk. -/
+def synthOutcome (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
+  match goGreedyKernel registry refs fuel ctx {} with
+  | .ok _ => ""
+  | .error (.missingSource F) =>
+      s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
+context so its guard fires) and pass it via `using`"
+  | .error .exhausted => "search exhausted — no accepted move at some node"
+
+/-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
+checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
+`check!` never evaluates this in the kernel: it appears symbolically in the proof term
+and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
+def synthPlan (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
+  match goGreedyKernel registry refs fuel ctx {} with
+  | .ok p => p
+  | .error _ => .close .contra
 
 /-! ## Debug aids (test-file only) -/
 

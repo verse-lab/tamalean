@@ -30,7 +30,7 @@ functions to pick moves, then drive the basic tactics above.
 * `chase [using refs]` — one greedy node action: close if possible (directly or via
   the saturation suffix), else apply the first accepted chase move; a stuck node
   reports `stuckReason`'s actionable `missingSource F`.
-* `close_suffix [using refs]` — run the saturation suffix (`tryCloseSuffixNoChain`)
+* `close_suffix [using refs]` — run the saturation suffix (`tryCloseSuffix`)
   and close if it reaches a contradiction.
 * `refute [using refs]` — loop `chase` to completion; leaves genuinely stuck leaves
   as open reflected goals for `realize`/`rstep` to finish.
@@ -221,7 +221,7 @@ def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
       (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
     return []
   -- 2. saturation suffix (kernel-reducible variant, no `chainUnique`)
-  let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+  let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
   match_expr suffixV with
   | Option.some _ suffixPlan =>
       dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
@@ -248,7 +248,7 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
     match_expr suffixV with
     | Option.some _ suffixPlan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
@@ -267,7 +267,7 @@ partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
       dischargeWithPlan g registry ctx htr hfu refsExpr
         (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
       return []
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffixNoChain #[registry, refsExpr, ctx])
+    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
     match_expr suffixV with
     | Option.some _ suffixPlan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
@@ -298,6 +298,199 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
     logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
       or add sources so the chase can close them."
 
+/-! ## Named-fact surface
+
+The reflected goal's context is a literal, so tactics can speak the protocol's own
+vocabulary: `chase psk` finds the `Psk`-fact in the context and applies its `producer`
+reduction; `origin running` does the same for an observed action; `collide 7` is
+`freshUnique` on `?7`.  Names are matched against what the goal *displays*: the
+constructor suffix for protocol symbols (`Fact.psk` ↦ `psk`), the builtin's name
+otherwise (`In`, `Out`, `Fr`, `KU`, `KD`).  Ambiguity is an error listing the
+candidates; disambiguate with a 1-based occurrence index (`chase psk 2`). -/
+
+/-- The display name of a fact pattern's head. -/
+private def factHeadName (F : Expr) : MetaM (Option Name) := do
+  match_expr (← whnfR F) with
+  | GFactPattern.In _ _ => return some `In
+  | GFactPattern.Out _ _ => return some `Out
+  | GFactPattern.Fr _ _ => return some `Fr
+  | GFactPattern.KU _ _ => return some `KU
+  | GFactPattern.KD _ _ => return some `KD
+  | GFactPattern.ProtoFact _ sym _ =>
+      match (← whnfR sym).getAppFn with
+      | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
+      | _ => return none
+  | _ => return none
+
+/-- The display name of an action pattern's head. -/
+private def actionHeadName (A : Expr) : MetaM (Option Name) := do
+  match_expr (← whnfR A) with
+  | GActionPattern.Fresh _ _ => return some `Fresh
+  | GActionPattern.K _ _ => return some `K
+  | GActionPattern.KU _ _ => return some `KU
+  | GActionPattern.ProtoAction _ sym _ =>
+      match (← whnfR sym).getAppFn with
+      | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
+      | _ => return none
+  | _ => return none
+
+/-- Case-insensitive name match, so `chase Psk` and `chase psk` both hit `Fact.psk`. -/
+private def nameMatches (target found : Name) : Bool :=
+  target == found || target.toString.toLower == found.toString.toLower
+
+/-- All `factInState` entries of the literal context whose head matches `target`. -/
+private def ctxFactsNamed (ctx : Expr) (target : Name) : MetaM (Array (Expr × Expr)) := do
+  let mut out := #[]
+  for c in ← peelList ctx do
+    match_expr (← whnfR c) with
+    | Constraint.factInState _ F slot =>
+        if let some n ← factHeadName F then
+          if nameMatches target n then out := out.push (F, slot)
+    | _ => pure ()
+  return out
+
+/-- All observed actions of the literal context whose head matches `target`. -/
+private def ctxObservedNamed (ctx : Expr) (target : Name) : MetaM (Array (Expr × Expr)) := do
+  let mut out := #[]
+  for c in ← peelList ctx do
+    match_expr (← whnfR c) with
+    | Constraint.formula _ phi =>
+        match_expr (← whnfR phi) with
+        | NNFFormula.atom _ pol atom =>
+            if (← whnfR pol).isConstOf ``Bool.true then
+              match_expr (← whnfR atom) with
+              | FormulaAtom.action _ A slot =>
+                  if let some n ← actionHeadName A then
+                    if nameMatches target n then out := out.push (A, slot)
+              | _ => pure ()
+        | _ => pure ()
+    | _ => pure ()
+  return out
+
+/-- Pick one of the matches by the optional 1-based index; ambiguity and misses are
+errors that list the candidates. -/
+private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
+    (ms : Array (Expr × Expr)) : TacticM (Expr × Expr) := do
+  if ms.isEmpty then
+    throwError "{what} {target}: nothing named `{target}` in the context"
+  match idx? with
+  | none =>
+      if h : ms.size = 1 then return ms[0]
+      else
+        let listing ← ms.toList.mapM fun (F, s) => do
+          return m!"\n  {F} @ {s}"
+        throwError m!"{what} {target}: {ms.size} candidates — pick one with \
+`{what} {target} <n>` (1-based):{MessageData.joinSep listing ""}"
+  | some n =>
+      if h : n - 1 < ms.size then return ms[n - 1]
+      else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
+
+/-- Targeted `chase`: `producer` on the context fact named `f`. -/
+def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
+    TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFactsNamed ctx fStx.getId)
+    let rExpr ← mkAppM ``Reduction.producer #[F]
+    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
+def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
+    TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObservedNamed ctx aStx.getId)
+    let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
+    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- `collide n`: `freshUnique` on the metavariable `?n`. -/
+def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
+    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
+    let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
+    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-! ## `check?` — synthesize, then check
+
+The fully automatic mode: reflect the goal, run the kernel-reducible greedy search
+on the seed, and hand the emitted plan to the verified checker.  A compiled run of
+the *same* search reports failures fast and precisely (`missingSource`), so a
+failing `check?` tells you exactly where to start guiding by hand. -/
+
+private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
+  evalExpr String (mkConst ``String) e
+
+@[implemented_by evalSynthOutcomeImpl]
+private def evalSynthOutcome (_e : Expr) : MetaM String := return ""
+
+/-- `check!`: like `check?`, but the synthesized plan appears as a closed term
+(`synthPlan …`) and its acceptance is discharged by `native_decide` — no kernel
+search, so it scales to goals whose in-kernel synthesis would exhaust memory.
+Trust: adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
+`native_decide` proof. -/
+def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+  refuteEnterCore refsStx?
+  let g ← getMainGoal
+  g.withContext do
+    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let fuelE := mkNatLit fuel
+    -- fast compiled precheck — same search, clean error
+    let msg ← evalSynthOutcome
+      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
+    unless msg.isEmpty do
+      throwError "check!: {msg}\n(continue by hand from `refute_enter` with \
+`chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
+    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
+    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
+      (mkConst ``Bool.true)
+    let hchkM ← mkFreshExprMVar hchkTy
+    let (rem, _) ← Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
+    unless rem.isEmpty do
+      throwError "check!: native acceptance of the synthesized plan failed"
+    g.assign (← mkAppM ``checkPlan_sound
+      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
+    setGoals []
+
+def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+  refuteEnterCore refsStx?
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let fuelE := mkNatLit fuel
+    -- fast compiled precheck — the same search the kernel will run
+    let msg ← evalSynthOutcome
+      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
+    unless msg.isEmpty do
+      throwError "check?: {msg}\n(continue by hand from `refute_enter` with \
+`chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
+    -- kernel synthesis, then the verified checker
+    let memo ← emptyMemo sig
+    let resV ← kernelWhnf
+      (← mkAppM ``Search.goGreedyKernel #[registry, refsExpr, fuelE, ctx, memo])
+    match_expr resV with
+    | Except.ok _ _ plan =>
+        dischargeWithPlan g registry ctx htr hfu refsExpr plan
+        setGoals []
+    | _ =>
+        throwError "check?: kernel search stuck (fuel {fuel}) — this should not \
+diverge from the compiled precheck{indentExpr resV}"
+
 /-! ## Tactic surface -/
 
 elab "refute_enter" : tactic => refuteEnterCore none
@@ -322,5 +515,29 @@ elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some ref
 
 elab "refute" : tactic => refuteCore none
 elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
+
+elab "chase " f:ident : tactic => chaseNamedCore f none none
+elab "chase " f:ident n:num : tactic => chaseNamedCore f (some n.getNat) none
+elab "chase " f:ident " using " refsStx:term : tactic =>
+  chaseNamedCore f none (some refsStx.raw)
+elab "chase " f:ident n:num " using " refsStx:term : tactic =>
+  chaseNamedCore f (some n.getNat) (some refsStx.raw)
+
+elab "origin " a:ident : tactic => originNamedCore a none none
+elab "origin " a:ident n:num : tactic => originNamedCore a (some n.getNat) none
+elab "origin " a:ident " using " refsStx:term : tactic =>
+  originNamedCore a none (some refsStx.raw)
+
+elab "collide " n:num : tactic => collideCore n.getNat none
+elab "collide " n:num " using " refsStx:term : tactic => collideCore n.getNat (some refsStx.raw)
+
+elab "saturate" : tactic => closeSuffixCore none
+elab "saturate " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
+
+elab "check?" : tactic => checkSynthCore none
+elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.raw)
+
+elab "check!" : tactic => checkSynthNativeCore none
+elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
 
 end TamaleanCore.Refutation.Interactive
