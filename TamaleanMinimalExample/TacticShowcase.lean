@@ -1,4 +1,4 @@
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.RefutationVisualize
 import TamaleanMinimalExample.AnchoredIntegration
 
 /-!
@@ -10,6 +10,11 @@ verified checker) and **guided** (the named surface — every step still runs th
 verified `checkReductionPruned_step`; the names only *select* facts and actions from
 what the goal displays, they never trust anything).
 
+No tactic below names a source list: `AnchoredIntegration` registers the fully derived
+`minimalPSKSourcesFlat` as the registry's `DefaultSources` instance, so importing it is
+all the setup a proof needs.  An explicit `using refs` overrides the default (e.g.
+`check! using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
+
 The guided proofs demonstrate the intended workflow:
 
 * bare `chase` takes the search's own next step (useful for bookkeeping like formula
@@ -17,6 +22,15 @@ The guided proofs demonstrate the intended workflow:
 * `origin secret`, `chase stR1`, `chase In`, `chase KU 1`, `chase psk 1` speak the
   protocol's vocabulary — ambiguous names are an *error listing the candidates*, so the
   1-based indices in this file were dictated by the tactic itself;
+* `visualize` draws the current context as a Tamarin-style panel in the infoview —
+  a dependency graph (one box per equality-merged rule instance with its premise
+  cells, actions and rule name; arrows for direct happens-before edges labelled
+  with the transported facts) plus the applicable-steps list — so picking the next
+  `chase`/`origin` target is a matter of reading the picture, not the raw
+  constraint list;
+* `steps?` is Tamarin's interactive proof mode: it lists every applicable move in
+  the order the automation tries them (bare `chase` applies the first) and offers
+  each named step as a clickable suggestion that replaces the `steps?` call;
 * `saturate` runs the closing suffix (collisions, step equations, rewriting — including
   the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
 * `refute!` finishes a branch the way `check!` finishes a property: compiled search,
@@ -42,7 +56,7 @@ set_option maxRecDepth 8000 in
 in one tactic. -/
 theorem nonce_secrecy_auto : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check! using minimalPSKSourcesFlat
+  check!
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
@@ -52,29 +66,34 @@ came to *know* that ciphertext; refute the impossible case by hand and hand the 
 branches to the native finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  refute_enter using minimalPSKSourcesFlat
-  chase using minimalPSKSourcesFlat        -- decompose `K(s) ∧ no-escape`
-  chase using minimalPSKSourcesFlat        -- open the knowledge witness `∃j. K(s)@j`
-  chase using minimalPSKSourcesFlat        -- the `K` observation consumed `KU(s)`
-  origin secret using minimalPSKSourcesFlat -- who emitted `Secret`?  b2Send | a2Receive
+  refute_enter
+  chase        -- decompose `K(s) ∧ no-escape`
+  chase        -- open the knowledge witness `∃j. K(s)@j`
+  chase        -- the `K` observation consumed `KU(s)`
+  origin secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
-    chase stR1 using minimalPSKSourcesFlat   -- its state came from `r1Receive`
-    chase setupR using minimalPSKSourcesFlat -- whose setup came from `initB`
-    chase psk using minimalPSKSourcesFlat    -- whose key came from `registerPsk`
-    chase In using minimalPSKSourcesFlat     -- the accepted ciphertext came off the net
-    -- `chase KU` alone reports two candidates (the ciphertext and the nonce)
-    -- and dictates the index used here:
-    chase KU 1 using minimalPSKSourcesFlat   -- … replayed from an output, or constructed?
+    chase stR1   -- its state came from `r1Receive`
+    chase setupR -- whose setup came from `initB`
+    chase psk    -- whose key came from `registerPsk`
+    chase In     -- the accepted ciphertext came off the net
+    visualize    -- the story so far, as Tamarin would draw it:
+                 -- registerPsk ─Psk→ initB ─Setup_R→ r1Receive ←In─ isend,
+                 -- r1Receive ─St_R_1→ b2Send, plus the open K(?2) node
+    -- `steps?` lists every applicable move as a clickable suggestion, exactly
+    -- like Tamarin's interactive mode (`chase KU` alone is ambiguous here —
+    -- the listing dictates the `1`):
+    steps?
+    chase KU 1   -- … replayed from an output, or constructed?
     · -- replayed: the anchored source names the exact output
-      chase Out using minimalPSKSourcesFlat  -- compromise output | honest `i1Send`
+      chase Out  -- compromise output | honest `i1Send`
       · -- a compromised psk is a fresh atom — it cannot be the structured ciphertext
-        chase psk 1 using minimalPSKSourcesFlat
+        chase psk 1
       · -- honest replay: the nonce's own knowledge chase (reveal-escape at the bottom)
-        refute! using minimalPSKSourcesFlat
+        refute!
     · -- constructed: then the attacker knew the session key — reveal-escape again
-      refute! using minimalPSKSourcesFlat
+      refute!
   · -- initiator (`a2Receive`): the mirror story, fully automatic
-    refute! using minimalPSKSourcesFlat
+    refute!
 
 /-! ## Injective agreement (initiator) -/
 
@@ -87,7 +106,7 @@ theorem injective_agreement_A_auto :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check! using minimalPSKSourcesFlat
+  check!
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
@@ -103,15 +122,15 @@ theorem injective_agreement_A_guided :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  refute_enter using minimalPSKSourcesFlat
-  chase using minimalPSKSourcesFlat  -- decompose the negated consequent's conjunction
-  chase using minimalPSKSourcesFlat  -- split `¬witness ∨ ¬unique`
+  refute_enter
+  chase  -- decompose the negated consequent's conjunction
+  chase  -- split `¬witness ∨ ¬unique`
   · -- no `Running` witness: chase the commit back to the responder's send
-    refute! using minimalPSKSourcesFlat
+    refute!
   · -- a second `Commit` at `#ii ≠ #i`
-    chase using minimalPSKSourcesFlat  -- open it at a fresh slot
-    saturate using minimalPSKSourcesFlat -- both commits consume the same `St_I_1 ← Fr n`:
-                                         -- `chainUnique` forces `#i = #ii` — contradiction
+    chase    -- open it at a fresh slot
+    saturate -- both commits consume the same `St_I_1 ← Fr n`:
+             -- `chainUnique` forces `#i = #ii` — contradiction
 
 -- Trust: every named/manual step runs through the verified checker and adds nothing;
 -- all four proofs end in a native hand-off (`check!`/`refute!`), so all four carry the

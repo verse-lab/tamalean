@@ -33,6 +33,7 @@ import TamaleanCore.RefutationChecker
 import TamaleanCore.RefutationInteractive
 import TamaleanCore.RefutationSearch
 import TamaleanCore.RefutationTactic
+import TamaleanCore.RefutationVisualize
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.ReplayTactic
