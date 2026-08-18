@@ -34,6 +34,11 @@ open TamaleanCore TamaleanCore.Refutation.Checker
   TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans
 
+/- Tripwire: the bare `check_open` plans below were synthesized against raw
+sources — this file must resolve the blanket `[]` `DefaultSources` instance
+(see the twin note in `RefutationPlans.lean`). -/
+example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
+
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy through the hybrid path**: kernel-checked spine,

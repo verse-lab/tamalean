@@ -255,6 +255,12 @@ def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
   [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
     derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
 
+/-- Register the derived flat sources as the registry's **default**: every tactic
+front-end (`check!`, `refute_enter`, `chase`, `refute!`, …) now works without a
+`using` clause wherever this file is imported; an explicit `using refs` still
+overrides. -/
+instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩
+
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** against the flat sources with the flattened + pruned plan. -/
 theorem secrecy_check_flat : nonceSecrecyProperty := by

@@ -26,6 +26,11 @@ open TamaleanCore TamaleanMinimalExample.Signature
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 open TamaleanCore.Refutation.Interactive
 
+/- Tripwire: the interactive replays below (`refute_enter; rstep …`) assume raw
+sources — this file must resolve the blanket `[]` `DefaultSources` instance
+(see the twin note in `RefutationPlans.lean`). -/
+example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
+
 /-!
 ## 1. `check` — the whole refutation is ONE decidable step
 

@@ -17,9 +17,11 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
 constructed as `Expr`s and `assign`ed.  The only localized tactic is `proveEvalEq`,
 a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-By default the checker uses `[]` source refinements, hence conservative
-`rawSources`. `check planTerm using refs` supplies proof-carrying refinements and
-retains that default for producer queries not matched by a schema.
+Bare `check planTerm` resolves the registry's registered `DefaultSources`
+instance — the conservative `[]` (hence `rawSources`) via the low-priority
+blanket instance until a protocol registers its own list.  `check planTerm
+using refs` supplies exactly `refs` instead; producer queries not matched by
+any schema always fall back to `rawSources`.
 
 It reuses `ReplayTactic`'s reflection helpers (`collectObsPatterns`/`buildReplayQv`/
 `collectActionBinds`/`splitAnd`/`rewriteWith`/`getListExprs`).  The complete
@@ -400,9 +402,10 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
 
-/-- Prove with conservative raw sources. -/
+/-- Prove with the registry's registered `DefaultSources` (the raw auto-computed
+sources if the protocol registered none). -/
 macro "check " planStx:term : tactic =>
-  `(tactic| check_with_sources [] in $planStx)
+  `(tactic| check_with_sources TamaleanCore.DefaultSources.sources in $planStx)
 
 /-- Prove with proof-carrying source refinements, retaining raw fallback for
 unmatched producer queries. -/
@@ -708,17 +711,17 @@ elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tacti
 macro "check_open " planStx:term " using " refsStx:term : tactic =>
   `(tactic| check_open_with_sources $refsStx in $planStx)
 
-/-- Hybrid check with conservative raw sources. -/
+/-- Hybrid check with the registry's registered `DefaultSources`. -/
 macro "check_open " planStx:term : tactic =>
-  `(tactic| check_open_with_sources [] in $planStx)
+  `(tactic| check_open_with_sources TamaleanCore.DefaultSources.sources in $planStx)
 
 /-- Escape-hatch mode: verify the spine, realize every open leaf, and leave
 the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
 macro "check_open? " planStx:term " using " refsStx:term : tactic =>
   `(tactic| check_open_partial_with_sources $refsStx in $planStx)
 
-/-- Escape-hatch mode with conservative raw sources. -/
+/-- Escape-hatch mode with the registry's registered `DefaultSources`. -/
 macro "check_open? " planStx:term : tactic =>
-  `(tactic| check_open_partial_with_sources [] in $planStx)
+  `(tactic| check_open_partial_with_sources TamaleanCore.DefaultSources.sources in $planStx)
 
 end TamaleanCore.Refutation.Checker

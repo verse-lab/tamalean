@@ -33,6 +33,14 @@ open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signatu
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
   TamaleanMinimalExample.NonceSources
 
+/- Tripwire: every bare `check`/`check_open` in this file replays a plan that was
+synthesized against **raw sources** (`[]` refinements).  Bare tactics resolve the
+registry's `DefaultSources` instance, so this file must see only the blanket `[]`
+instance — no import here may (transitively) register a protocol instance (that
+lives in `AnchoredIntegration`, which imports *us*).  If this `rfl` breaks, an
+instance leaked upstream and every bare `check` below silently changed meaning. -/
+example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
+
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
 def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
 

@@ -147,6 +147,9 @@ appear as a closed `synthPlan` term and discharges its acceptance with
 `native_decide`: full nonce secrecy and the agreements each close in seconds,
 at the usual `native_decide` trust (`Lean.ofReduceBool`). -/
 
+-- The explicit `using` below is deliberate — it shows the fully spelled-out form.
+-- Since `AnchoredIntegration` registers `minimalPSKSourcesFlat` as the registry's
+-- `DefaultSources` instance, bare `check!` is equivalent (see `TacticShowcase`).
 set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
 theorem nonce_secrecy_check! : nonceSecrecyProperty := by

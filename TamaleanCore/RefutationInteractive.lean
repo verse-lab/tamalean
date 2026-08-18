@@ -77,13 +77,17 @@ def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := 
   | CtxRealized sig registry dt ctx => return (sig, registry, dt, ctx)
   | _ => throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
 
-/-- Elaborate the optional `using refs` clause (default `[]`) at the source-refinement
-list type for `registry`. -/
+/-- Elaborate the optional `using refs` clause at the source-refinement list type
+for `registry`.  Without a `using` clause the registry's registered
+`DefaultSources` instance supplies the refinements (`[]` via the blanket
+instance if the protocol registered none); an explicit `using refs` replaces
+the default.  Resolution is **per invocation**: a `using` on `refute_enter` is
+not remembered by later bare steps — deviating proofs repeat `using` per step. -/
 def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
   let refTy ← mkAppM ``SourceRefinement #[registry]
   match refsStx? with
   | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
-  | none => mkListLit refTy []
+  | none => mkAppOptM ``DefaultSources.sources #[none, some registry, none]
 
 /-- An empty per-path search memo `Memo.mk [] []` for `sig`. -/
 def emptyMemo (sig : Expr) : MetaM Expr := do
@@ -184,7 +188,7 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
 def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
   let refsStx : Syntax ← match refsStx? with
     | some s => pure s
-    | none   => pure (← `([])).raw
+    | none   => pure (← `(TamaleanCore.DefaultSources.sources)).raw
   checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
 
 /-! ## Greedy combinators -/
@@ -559,24 +563,27 @@ elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some ref
 elab "refute" : tactic => refuteCore none
 elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
 
+-- The name/index arguments are `colGt`-guarded (like core's `intro`): a
+-- following line's tactic is never mistaken for a fact-name argument.
 elab (priority := high) "chase " "using " refsStx:term : tactic =>
   chaseCore (some refsStx.raw)
-elab "chase " f:ident : tactic => chaseNamedCore f none none
-elab "chase " f:ident n:num : tactic => chaseNamedCore f (some n.getNat) none
-elab "chase " f:ident " using " refsStx:term : tactic =>
+elab "chase " f:(colGt ident) : tactic => chaseNamedCore f none none
+elab "chase " f:(colGt ident) n:(colGt num) : tactic => chaseNamedCore f (some n.getNat) none
+elab "chase " f:(colGt ident) " using " refsStx:term : tactic =>
   chaseNamedCore f none (some refsStx.raw)
-elab "chase " f:ident n:num " using " refsStx:term : tactic =>
+elab "chase " f:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
   chaseNamedCore f (some n.getNat) (some refsStx.raw)
 
-elab "origin " a:ident : tactic => originNamedCore a none none
-elab "origin " a:ident n:num : tactic => originNamedCore a (some n.getNat) none
-elab "origin " a:ident " using " refsStx:term : tactic =>
+elab "origin " a:(colGt ident) : tactic => originNamedCore a none none
+elab "origin " a:(colGt ident) n:(colGt num) : tactic => originNamedCore a (some n.getNat) none
+elab "origin " a:(colGt ident) " using " refsStx:term : tactic =>
   originNamedCore a none (some refsStx.raw)
-elab "origin " a:ident n:num " using " refsStx:term : tactic =>
+elab "origin " a:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
   originNamedCore a (some n.getNat) (some refsStx.raw)
 
-elab "collide " n:num : tactic => collideCore n.getNat none
-elab "collide " n:num " using " refsStx:term : tactic => collideCore n.getNat (some refsStx.raw)
+elab "collide " n:(colGt num) : tactic => collideCore n.getNat none
+elab "collide " n:(colGt num) " using " refsStx:term : tactic =>
+  collideCore n.getNat (some refsStx.raw)
 
 elab "saturate" : tactic => closeSuffixCore none
 elab "saturate " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)

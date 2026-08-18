@@ -443,6 +443,38 @@ def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
       | some sources => sources
       | none => registry.resolveSources rest F
 
+/-- The **default source refinements** of a registry.  A protocol development
+registers its (typically fully derived) refinement list once:
+
+```
+instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩
+```
+
+and every tactic front-end (`check!`, `check?`, `refute_enter`, `chase`, `origin`,
+`refute!`, …) then resolves sources without a `using` clause.  An explicit
+`using refs` *replaces* the default (the user's refinements take priority; to
+*extend* the default instead, write `using myRefs ++ DefaultSources.sources`).
+The low-priority blanket instance below keeps the default at `[]` — the raw
+auto-computed sources — until a protocol registers one.
+
+Two consequences to keep in mind:
+
+* Resolution happens **per tactic invocation**, not per proof: a `using` clause
+  on `refute_enter` is *not* remembered by subsequent bare `chase`/`rstep`/…
+  steps — they resolve the instance again.  A proof that deviates from the
+  registered default must say `using` on every step (soundness is never at
+  stake — each step is checked against the refs it actually used — but branch
+  shapes follow the refs).
+* Registering an instance changes the meaning of every **downstream** bare
+  `check`/`check_open`/step tactic for that registry.  Files whose stored plans
+  were synthesized against `[]` must not import the instance (see the tripwire
+  `example`s in `TamaleanMinimalExample/RefutationPlans.lean`). -/
+class DefaultSources (registry : GRuleRegistry Sig) where
+  sources : List (SourceRefinement registry)
+
+instance (priority := low) (registry : GRuleRegistry Sig) : DefaultSources registry :=
+  ⟨[]⟩
+
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)
 -- ============================================================================
