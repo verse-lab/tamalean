@@ -131,8 +131,15 @@ def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
     if memo.opened.contains phi then none else
     match phi with
     | .and _ _ | .or _ _ => some (.decomposeFormula phi)
-    | .exT bound (.atom true (.action _ bodySlot)) =>
-        if bodySlot = bound then some (.openExistsAction phi)
+    | .exT bound (.atom true (.action A bodySlot)) =>
+        if bodySlot = bound then
+          -- context-derived gate (the memo's intent, robust to per-step invocation
+          -- with a fresh memo, e.g. the interactive `chase`): an existential whose
+          -- witness observation is already present is never worth reopening
+          if ctx.any fun c => match c with
+              | .formula (.atom true (.action A' _)) => A' == A
+              | _ => false then none
+          else some (.openExistsAction phi)
         else some (.openExistsFormula phi)
     | .exT _ _ => some (.openExistsFormula phi)
     | _ => none

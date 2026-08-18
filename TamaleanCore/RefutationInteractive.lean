@@ -475,6 +475,31 @@ def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM
       #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
     setGoals []
 
+/-- `refute!`: the native finisher for an **interactive leaf** — what `check!` is for a
+whole property.  Synthesize a plan for the current reflected context (compiled precheck
+first, clean error on failure) and discharge the leaf via `native_decide` acceptance +
+`checkPlan_sound`.  The workhorse of mixed-mode proofs: guide the interesting steps by
+name, then `refute!` closes the remaining branch in seconds. -/
+def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let fuelE := mkNatLit fuel
+    let msg ← evalSynthOutcome
+      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
+    unless msg.isEmpty do
+      throwError "refute!: {msg}"
+    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
+    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
+      (mkConst ``Bool.true)
+    let hchkM ← mkFreshExprMVar hchkTy
+    discard <| Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
+    g.assign (← mkAppM ``checkPlan_sound
+      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
+  replaceMainGoal []
+
 def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
@@ -561,6 +586,11 @@ elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.ra
 elab "check?" fuel:num : tactic => checkSynthCore none fuel.getNat
 elab "check?" fuel:num " using " refsStx:term : tactic =>
   checkSynthCore (some refsStx.raw) fuel.getNat
+
+elab "refute!" : tactic => refuteNativeCore none
+elab "refute!" " using " refsStx:term : tactic => refuteNativeCore (some refsStx.raw)
+elab "refute!" fuel:num " using " refsStx:term : tactic =>
+  refuteNativeCore (some refsStx.raw) fuel.getNat
 
 elab "check!" : tactic => checkSynthNativeCore none
 elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
