@@ -308,36 +308,56 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
 The reflected goal's context is a literal, so tactics can speak the protocol's own
 vocabulary: `chase psk` finds the `Psk`-fact in the context and applies its `producer`
 reduction; `origin running` does the same for an observed action; `collide 7` is
-`freshUnique` on `?7`.  Names are matched against what the goal *displays*: the
-constructor suffix for protocol symbols (`Fact.psk` ↦ `psk`), the builtin's name
-otherwise (`In`, `Out`, `Fr`, `KU`, `KD`).  Ambiguity is an error listing the
-candidates; disambiguate with a 1-based occurrence index (`chase psk 2`). -/
+`freshUnique` on `?7`.  Names are matched against what the goal *displays*: for a
+protocol symbol both the constructor suffix (`Fact.stR1` ↦ `stR1`) and the
+rendered display name (`Sig.factName` ↦ `St_R_1`, the spelling `steps?` prints)
+are accepted; builtins by their own name (`In`, `Out`, `Fr`, `KU`, `KD`).
+Ambiguity is an error listing the candidates; disambiguate with a 1-based
+occurrence index (`chase psk 2`). -/
 
-/-- The display name of a fact pattern's head. -/
-private def factHeadName (F : Expr) : MetaM (Option Name) := do
+/-- Kernel-reduce a closed `String`-valued expression to its literal. -/
+private def evalStringLit? (e : Expr) : MetaM (Option String) := do
+  match ← kernelWhnf e with
+  | .lit (.strVal s) => return some s
+  | _ => return none
+
+/-- The accepted names of a fact pattern's head: the constructor suffix and the
+rendered `Sig.factName` (both, when they differ). -/
+private def factHeadNames (F : Expr) : MetaM (List Name) := do
   match_expr (← whnfR F) with
-  | GFactPattern.In _ _ => return some `In
-  | GFactPattern.Out _ _ => return some `Out
-  | GFactPattern.Fr _ _ => return some `Fr
-  | GFactPattern.KU _ _ => return some `KU
-  | GFactPattern.KD _ _ => return some `KD
-  | GFactPattern.ProtoFact _ sym _ =>
+  | GFactPattern.In _ _ => return [`In]
+  | GFactPattern.Out _ _ => return [`Out]
+  | GFactPattern.Fr _ _ => return [`Fr]
+  | GFactPattern.KU _ _ => return [`KU]
+  | GFactPattern.KD _ _ => return [`KD]
+  | GFactPattern.ProtoFact sig sym _ => do
+      let mut out : List Name := []
       match (← whnf sym).getAppFn with
-      | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
-      | _ => return none
-  | _ => return none
+      | .const (.str _ suffix) _ => out := [Name.mkSimple suffix]
+      | _ => pure ()
+      if let some s ← evalStringLit? (← mkAppM ``GProtocolSignature.factName #[sig, sym]) then
+        let n := Name.mkSimple s
+        unless out.contains n do out := out ++ [n]
+      return out
+  | _ => return []
 
-/-- The display name of an action pattern's head. -/
-private def actionHeadName (A : Expr) : MetaM (Option Name) := do
+/-- The accepted names of an action pattern's head (constructor suffix and
+rendered `Sig.actionName`). -/
+private def actionHeadNames (A : Expr) : MetaM (List Name) := do
   match_expr (← whnfR A) with
-  | GActionPattern.Fresh _ _ => return some `Fresh
-  | GActionPattern.K _ _ => return some `K
-  | GActionPattern.KU _ _ => return some `KU
-  | GActionPattern.ProtoAction _ sym _ =>
+  | GActionPattern.Fresh _ _ => return [`Fresh]
+  | GActionPattern.K _ _ => return [`K]
+  | GActionPattern.KU _ _ => return [`KU]
+  | GActionPattern.ProtoAction sig sym _ => do
+      let mut out : List Name := []
       match (← whnf sym).getAppFn with
-      | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
-      | _ => return none
-  | _ => return none
+      | .const (.str _ suffix) _ => out := [Name.mkSimple suffix]
+      | _ => pure ()
+      if let some s ← evalStringLit? (← mkAppM ``GProtocolSignature.actionName #[sig, sym]) then
+        let n := Name.mkSimple s
+        unless out.contains n do out := out ++ [n]
+      return out
+  | _ => return []
 
 /-- Case-insensitive name match, so `chase Psk` and `chase psk` both hit `Fact.psk`.
 Selection prefers exact matches (`pickMatch`), so a protocol whose names differ only
@@ -345,21 +365,22 @@ by case — or collide with a builtin's — is still fully addressable. -/
 private def nameMatches (target found : Name) : Bool :=
   target == found || target.toString.toLower == found.toString.toLower
 
-/-- All `factInState` entries of the literal context whose head matches `target`. -/
+/-- All `factInState` entries of the literal context whose head matches `target`
+(under any accepted name); each entry carries its accepted-name list. -/
 private def ctxFactsNamed (ctx : Expr) (target : Name) :
-    MetaM (Array (Name × Expr × Expr)) := do
+    MetaM (Array (List Name × Expr × Expr)) := do
   let mut out := #[]
   for c in ← peelList ctx do
     match_expr (← whnf c) with
     | Constraint.factInState _ F slot =>
-        if let some n ← factHeadName F then
-          if nameMatches target n then out := out.push (n, F, slot)
+        let ns ← factHeadNames F
+        if ns.any (nameMatches target ·) then out := out.push (ns, F, slot)
     | _ => pure ()
   return out
 
 /-- All observed actions of the literal context whose head matches `target`. -/
 private def ctxObservedNamed (ctx : Expr) (target : Name) :
-    MetaM (Array (Name × Expr × Expr)) := do
+    MetaM (Array (List Name × Expr × Expr)) := do
   let mut out := #[]
   for c in ← peelList ctx do
     match_expr (← whnf c) with
@@ -369,8 +390,8 @@ private def ctxObservedNamed (ctx : Expr) (target : Name) :
             if (← whnf pol).isConstOf ``Bool.true then
               match_expr (← whnf atom) with
               | FormulaAtom.action _ A slot =>
-                  if let some n ← actionHeadName A then
-                    if nameMatches target n then out := out.push (n, A, slot)
+                  let ns ← actionHeadNames A
+                  if ns.any (nameMatches target ·) then out := out.push (ns, A, slot)
               | _ => pure ()
         | _ => pure ()
     | _ => pure ()
@@ -379,11 +400,11 @@ private def ctxObservedNamed (ctx : Expr) (target : Name) :
 /-- Pick one of the matches by the optional 1-based index; ambiguity and misses are
 errors that list the candidates. -/
 private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
-    (all : Array (Name × Expr × Expr)) : TacticM (Expr × Expr) := do
+    (all : Array (List Name × Expr × Expr)) : TacticM (Expr × Expr) := do
   if all.isEmpty then
     throwError "{what} {target}: nothing named `{target}` in the context"
   -- exact-cased matches take precedence over case-insensitive ones
-  let exact := all.filter (fun m => m.1 == target)
+  let exact := all.filter (fun m => m.1.contains target)
   let ms := (if exact.isEmpty then all else exact).map (·.2)
   match idx? with
   | none =>

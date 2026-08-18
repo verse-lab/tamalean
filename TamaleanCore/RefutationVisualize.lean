@@ -297,7 +297,7 @@ private def stepsHeader (steps : List (String × String)) : String :=
 /-- Pixel width the applicable-steps block needs. -/
 private def stepsWidth (steps : List (String × String)) : Nat :=
   let lens := steps.map fun (t, d) =>
-    (if t.isEmpty then "(saturate)" else t).length + d.length + 8
+    (if t.isEmpty then "(chase)" else t).length + d.length + 8
   (lens.foldl Nat.max (stepsHeader steps).length) * 7 + 48
 
 /-- The applicable-steps block appended below the graph; `y` is the starting
@@ -309,7 +309,7 @@ private def stepsSvg (y : Nat) (steps : List (String × String)) : String × Nat
   yy := yy + 20
   let mut i : Nat := 1
   for (t, d) in steps do
-    let tt := if t.isEmpty then "(saturate)" else t
+    let tt := if t.isEmpty then "(chase)" else t
     let pre := s!"{i}. "
     out := out ++
       s!"<text x='24' y='{yy}' font-size='11' fill='#1a4a7a'>{pre}</text>" ++
@@ -393,20 +393,30 @@ it (`chase Psk 2`, `origin secret`, `collide 7`, …), replicating the candidate
 enumeration and 1-based indexing of `pickMatch`, so the printed text can be
 pasted (or clicked, via `steps?`) verbatim. -/
 
-/-- Candidate facts for `chase <head>`, in context order — mirrors
-`ctxFactsNamed` + `pickMatch` (case-insensitive head match). -/
-private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
+/-- Candidate facts for `chase <head>` with their rendered heads, in context
+order — mirrors `ctxFactsNamed` (case-insensitive head match). -/
+private def factCandidates (ctx : Ctx Sig) (head : String) :
+    List (String × GFactPattern Sig) :=
   ctx.filterMap fun
     | .factInState F _ =>
-        if (headOfStr (toString F)).toLower == head.toLower then some F else none
+        let h := headOfStr (toString F)
+        if h.toLower == head.toLower then some (h, F) else none
     | _ => none
 
 /-- Candidate observed actions for `origin <head>`, in context order. -/
-private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
+private def actionCandidates (ctx : Ctx Sig) (head : String) :
+    List (String × GActionPattern Sig) :=
   ctx.filterMap fun
     | .formula (.atom true (.action A _)) =>
-        if (headOfStr (toString A)).toLower == head.toLower then some A else none
+        let h := headOfStr (toString A)
+        if h.toLower == head.toLower then some (h, A) else none
     | _ => none
+
+/-- Mirror `pickMatch`'s exact-cased precedence: when any candidate's head
+matches `head` exactly, the index base narrows to those. -/
+private def narrowExact [BEq α] (cands : List (String × α)) (head : String) : List α :=
+  let exact := cands.filter (·.1 == head)
+  ((if exact.isEmpty then cands else exact).map (·.2))
 
 /-- The 1-based disambiguation index the named tactic needs (empty when the
 name alone is unambiguous). -/
@@ -428,11 +438,11 @@ head move for bare `chase`, or swept by `saturate`). -/
 private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
   | (.producer F, cs) =>
       let head := headOfStr (toString F)
-      (s!"chase {head}{idxSuffix (factCandidates ctx head) F}",
+      (s!"chase {head}{idxSuffix (narrowExact (factCandidates ctx head) head) F}",
        s!"case-split the sources of {F}{branchSuffix cs}")
   | (.actionOrigin A, cs) =>
       let head := headOfStr (toString A)
-      (s!"origin {head}{idxSuffix (actionCandidates ctx head) A}",
+      (s!"origin {head}{idxSuffix (narrowExact (actionCandidates ctx head) head) A}",
        s!"the step that emitted {A}{branchSuffix cs}")
   | (.freshUnique n, cs) =>
       (match n with
@@ -470,7 +480,7 @@ private def renderStepsText (steps : List (String × String)) : String := Id.run
   let mut out := "applicable steps (bare `chase` applies the first):\n"
   let mut i : Nat := 1
   for (t, d) in steps do
-    let tt := if t.isEmpty then "(swept by `saturate`)" else t
+    let tt := if t.isEmpty then "(unnamed — bare `chase` applies it when first)" else t
     out := out ++ s!"  {i}. {tt} — {d}\n"
     i := i + 1
   return out
@@ -498,6 +508,14 @@ private unsafe def evalStringPairImpl (e : Expr) : MetaM (String × String) := d
 private def evalStringPair (_e : Expr) : MetaM (String × String) :=
   return ("", "")
 
+/-- Reject open terms with an actionable message before they reach the compiled
+`evalExpr` bridge (which would fail with a raw kernel error). -/
+private def guardClosed (tac what : String) (e : Expr) : TacticM Unit := do
+  if e.hasFVar || e.hasExprMVar then
+    throwError "{tac}: the {what} must be a closed literal (as produced by \
+      `refute_enter` and the step tactics), but it mentions local hypotheses or \
+      metavariables:{indentExpr e}"
+
 /-- `visualize` — display the current interactive refutation context as a
 Tamarin-style panel in the infoview: a dependency graph (one box per
 equality-merged rule instance, arrows for direct happens-before edges labelled
@@ -508,11 +526,10 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    if ctx.hasFVar || ctx.hasExprMVar then
-      throwError "visualize: the context must be a closed literal (as produced by \
-        `refute_enter` and the step tactics), but it mentions local hypotheses or \
-        metavariables:{indentExpr ctx}"
+    guardClosed "visualize" "context" ctx
+    guardClosed "visualize" "registry" registry
     let refsExpr ← elabRefs registry refsStx?
+    guardClosed "visualize" "source-refinement list" refsExpr
     let (txt, svg) ←
       evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
@@ -544,11 +561,16 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    if ctx.hasFVar || ctx.hasExprMVar then
-      throwError "steps?: the context must be a closed literal (as produced by \
-        `refute_enter` and the step tactics), but it mentions local hypotheses or \
-        metavariables:{indentExpr ctx}"
+    guardClosed "steps?" "context" ctx
+    guardClosed "steps?" "registry" registry
     let refsExpr ← elabRefs registry refsStx?
+    guardClosed "steps?" "source-refinement list" refsExpr
+    -- suggestions must run under the refs this listing was computed with:
+    -- carry an explicit `using` clause along when one was given
+    let usingSuffix :=
+      match refsStx? >>= fun s => s.reprint with
+      | some s => s!" using {s.trim}"
+      | none => ""
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, ctx])
     if steps.isEmpty then
       logInfo "no applicable steps — the search is stuck here; inspect the context \
@@ -557,7 +579,8 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     let mut lines := #[m!"applicable steps (bare `chase` applies the first):"]
     let mut i : Nat := 1
     for (t, d) in steps do
-      let tt := if t.isEmpty then "(swept by `saturate`)" else s!"`{t}`"
+      let tt := if t.isEmpty then "(unnamed — bare `chase` applies it when first)"
+        else s!"`{t}{usingSuffix}`"
       lines := lines.push m!"\n  {i}. {tt} — {d}"
       i := i + 1
     logInfo (MessageData.joinSep lines.toList "")
@@ -566,7 +589,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     for (t, d) in steps do
       unless t.isEmpty || seen.contains t do
         seen := t :: seen
-        sugg := sugg.push { suggestion := .string t, postInfo? := some s!" -- {d}" }
+        sugg := sugg.push { suggestion := .string (t ++ usingSuffix), postInfo? := some s!" -- {d}" }
     unless sugg.isEmpty do
       Lean.Meta.Tactic.TryThis.addSuggestions (← getRef) sugg (header := "Applicable steps:")
 
