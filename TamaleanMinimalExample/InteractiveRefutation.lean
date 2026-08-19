@@ -85,11 +85,14 @@ context across nodes) is the natural next step.
 ## The named surface
 
 The same proofs in the protocol's own vocabulary: `origin <action>` and
-`chase <fact>` resolve their argument against the constraints the goal
-*displays* (constructor names for protocol symbols, builtin names otherwise);
-`collide <n>` is `freshUnique` on `?n`; ambiguity is an error listing the
-candidates with 1-based indices.  Every step still runs through the verified
-`checkReduction_step` — the names only *select*, they never trust. -/
+`chase <fact>` name their argument the way the registry does — `Sig.factName` /
+`Sig.actionName` for protocol symbols (`Running`, `Psk`, `St_R_1`), the builtin's
+own name otherwise (`In`, `Out`, `Fr`, `KU`, `KD`) — which is exactly what the
+goal, `visualize`, `steps?` and the graph panel print.  `collide <n>` is
+`freshUnique` on `?n`; ambiguity is an error listing the candidates with 1-based
+indices, and a miss lists the names the context does offer.  Every step still
+runs through the verified `checkReduction_step` — the names only *select*, they
+never trust. -/
 
 set_option maxRecDepth 8000 in
 /-- The reachability lemma, step by step, no constructor syntax: chase the
@@ -99,7 +102,7 @@ theorem running_implies_fresh_named :
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   refute_enter
-  origin running
+  origin Running
   chase Fr
   -- the surviving branch emits the `Fresh` witness, so the pruned step closes the proof
 

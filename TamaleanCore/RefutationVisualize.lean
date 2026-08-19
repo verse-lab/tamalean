@@ -1,25 +1,43 @@
 import TamaleanCore.RefutationInteractive
 import ProofWidgets.Component.HtmlDisplay
+import ProofWidgets.Component.OfRpcMethod
+import ProofWidgets.Component.MakeEditLink
+import ProofWidgets.Component.Panel.Basic
 
 /-!
-# `visualize` — a Tamarin-style picture of the current refutation context
+# A Tamarin-style view of the refutation state
 
-`visualize` renders the interactive goal's constraint context the way Tamarin's
-GUI renders a (partial) dependency graph: one box per **rule instance** (title
-band with the rule name, premise cells above, produced state/facts below,
-actions inside), and an arrow per **direct happens-before** edge (`#a < #b`),
-labelled with the facts the earlier step supplies.  Slots identified by an
-equality constraint (`#a = #b`) are merged into a single box, exactly as
-Tamarin displays one node per rule instance.
+The constraint context is rendered the way Tamarin's GUI renders a (partial)
+dependency graph: one box per **rule instance** (title band with the rule name,
+premise cells above, produced state/facts below, actions inside), and an arrow
+per **direct happens-before** edge (`#a < #b`), labelled with the facts the
+earlier step supplies.  Slots identified by an equality constraint (`#a = #b`)
+are merged into a single box, exactly as Tamarin displays one node per rule
+instance.  Alongside it goes Tamarin's other half: the **applicable steps** —
+every accepted move of the verified search, in the order the automation tries
+them (bare `chase` applies the first), each named as the very tactic that
+selects it.
 
-The picture is emitted as an interactive-infoview widget (SVG via ProofWidgets'
-`HtmlDisplay`) with a plain-text rendering as fallback, so it also degrades to
-something readable in `#print`-style plain message views.
+Three ways to see it:
 
-Everything here is *display only*: the tactic never changes the goal and trusts
-nothing — it merely evaluates a computable rendering function on the reflected
-context (compiled, via the same `evalExpr` bridge as `check?`'s outcome
-messages).
+* `tamarin_panel` (a `show_panel_widgets [local TamarinPanel]` alias) — the
+  panel appears for **every goal**, no tactic calls in the script, and each
+  applicable step is a **link that inserts that tactic** into the proof.  It
+  renders on demand in the language server, so it costs nothing at build time.
+* `visualize [using refs]` — the same panel anchored at one tactic, plus a
+  plain-text rendering for message views (CI logs, non-interactive readers).
+* `steps? [using refs]` — the applicable steps as text plus "try this"
+  suggestions, without the graph.
+
+The always-on panel computes its steps under the registry's registered
+`DefaultSources` (it is attached to a goal, not to a tactic, so there is no
+`using` clause to read); a proof that deviates from the default should read its
+steps from `steps? using …`, whose suggestions carry the clause along.
+
+Everything here is *display only*: nothing changes the goal and nothing is
+trusted — the renderings are computable functions of the reflected context,
+evaluated through the same compiled `evalExpr` bridge as `check?`'s outcome
+messages.
 -/
 
 namespace TamaleanCore.Refutation.Interactive.Visualize
@@ -320,8 +338,10 @@ private def stepsSvg (y : Nat) (steps : List (String × String)) : String × Nat
   return (out, yy)
 
 /-- The full SVG document: layered boxes, cubic happens-before arrows with
-fact labels, notes and the applicable-steps list at the bottom. -/
-def renderSvg (g : Graph) (steps : List (String × String)) : String := Id.run do
+fact labels, notes, and — when `steps?` is given — the applicable-steps block.
+The widget passes `none`: it renders the steps itself, as clickable links. -/
+def renderSvg (g : Graph) (steps? : Option (List (String × String))) : String := Id.run do
+  let steps := steps?.getD []
   -- first pass: measure boxes
   let measured := g.layers.map fun layer =>
     layer.map fun rep =>
@@ -337,7 +357,8 @@ def renderSvg (g : Graph) (steps : List (String × String)) : String := Id.run d
   let notesW := (g.notes.map String.length).foldl Nat.max 0 * 7 + 32
   let edgeLabelW := (g.edges.map fun (_, _, ls) =>
     (String.intercalate ", " ls).length).foldl Nat.max 0 * 7 + 120
-  let canvasW := Nat.max (Nat.max (maxW + 60) (stepsWidth steps)) (Nat.max notesW edgeLabelW)
+  let canvasW := Nat.max (Nat.max (maxW + 60) (if steps?.isSome then stepsWidth steps else 0))
+    (Nat.max notesW edgeLabelW)
   -- second pass: place boxes
   let mut boxes : List (Nat × Nat × Nat × Nat × Nat) := []  -- rep, x, y, w, h
   let mut body := ""
@@ -375,7 +396,7 @@ def renderSvg (g : Graph) (steps : List (String × String)) : String := Id.run d
     noteSvg := noteSvg ++
       s!"<text x='16' y='{y}' font-size='11' font-style='italic' fill='#555'>{esc note}</text>"
     y := y + 16
-  let (stepsBlock, y') := stepsSvg y steps
+  let (stepsBlock, y') := if steps?.isSome then stepsSvg y steps else ("", y)
   y := y'
   let canvasH := y + 10
   return (
@@ -389,34 +410,30 @@ def renderSvg (g : Graph) (steps : List (String × String)) : String := Id.run d
 `Search.acceptedMoves` is already Tamarin's "applicable proof methods" list in
 automation order — bare `chase` and the synthesizer always apply its head.  Here
 each accepted move is rendered back into the *named tactic* that selects exactly
-it (`chase Psk 2`, `origin secret`, `collide 7`, …), replicating the candidate
+it (`chase Psk 2`, `origin Secret`, `collide 7`, …), replicating the candidate
 enumeration and 1-based indexing of `pickMatch`, so the printed text can be
 pasted (or clicked, via `steps?`) verbatim. -/
 
-/-- Candidate facts for `chase <head>` with their rendered heads, in context
-order — mirrors `ctxFactsNamed` (case-insensitive head match). -/
-private def factCandidates (ctx : Ctx Sig) (head : String) :
-    List (String × GFactPattern Sig) :=
+/-- Spell a head as a Lean identifier: a name the parser cannot read as an
+identifier (spaces, `.`, a leading digit — `Sig.factName` is an arbitrary
+string) is `«…»`-quoted, exactly as `Name.mkSimple` round-trips it. -/
+private def identOf (s : String) : String :=
+  let ok := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
+  if s.isEmpty || (s.get 0).isDigit || !s.all ok then "«" ++ s ++ "»" else s
+
+/-- Candidate facts for `chase <head>`, in context order — mirrors `ctxFacts`
++ `pickMatch`, which select by the registry's own name, exactly. -/
+private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
   ctx.filterMap fun
-    | .factInState F _ =>
-        let h := headOfStr (toString F)
-        if h.toLower == head.toLower then some (h, F) else none
+    | .factInState F _ => if headOfStr (toString F) == head then some F else none
     | _ => none
 
 /-- Candidate observed actions for `origin <head>`, in context order. -/
-private def actionCandidates (ctx : Ctx Sig) (head : String) :
-    List (String × GActionPattern Sig) :=
+private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
   ctx.filterMap fun
     | .formula (.atom true (.action A _)) =>
-        let h := headOfStr (toString A)
-        if h.toLower == head.toLower then some (h, A) else none
+        if headOfStr (toString A) == head then some A else none
     | _ => none
-
-/-- Mirror `pickMatch`'s exact-cased precedence: when any candidate's head
-matches `head` exactly, the index base narrows to those. -/
-private def narrowExact [BEq α] (cands : List (String × α)) (head : String) : List α :=
-  let exact := cands.filter (·.1 == head)
-  ((if exact.isEmpty then cands else exact).map (·.2))
 
 /-- The 1-based disambiguation index the named tactic needs (empty when the
 name alone is unambiguous). -/
@@ -438,11 +455,11 @@ head move for bare `chase`, or swept by `saturate`). -/
 private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
   | (.producer F, cs) =>
       let head := headOfStr (toString F)
-      (s!"chase {head}{idxSuffix (narrowExact (factCandidates ctx head) head) F}",
+      (s!"chase {identOf head}{idxSuffix (factCandidates ctx head) F}",
        s!"case-split the sources of {F}{branchSuffix cs}")
   | (.actionOrigin A, cs) =>
       let head := headOfStr (toString A)
-      (s!"origin {head}{idxSuffix (narrowExact (actionCandidates ctx head) head) A}",
+      (s!"origin {identOf head}{idxSuffix (actionCandidates ctx head) A}",
        s!"the step that emitted {A}{branchSuffix cs}")
   | (.freshUnique n, cs) =>
       (match n with
@@ -491,7 +508,16 @@ def renderPanel (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (ctx : Ctx Sig) : String × String :=
   let g := buildGraph ctx
   let steps := nextSteps registry refs ctx
-  (renderText g ++ renderStepsText steps, renderSvg g steps)
+  (renderText g ++ renderStepsText steps, renderSvg g (some steps))
+
+/-- Everything the widget layer needs, in one compiled evaluation: the plain-text
+panel, the graph SVG *without* the steps block (the infoview renders those as
+clickable links instead), and the steps themselves. -/
+def renderForWidget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) : String × String × List (String × String) :=
+  let g := buildGraph ctx
+  let steps := nextSteps registry refs ctx
+  (renderText g ++ renderStepsText steps, renderSvg g none, steps)
 
 end TamaleanCore.Refutation.Interactive.Visualize
 
@@ -515,33 +541,6 @@ private def guardClosed (tac what : String) (e : Expr) : TacticM Unit := do
     throwError "{tac}: the {what} must be a closed literal (as produced by \
       `refute_enter` and the step tactics), but it mentions local hypotheses or \
       metavariables:{indentExpr e}"
-
-/-- `visualize` — display the current interactive refutation context as a
-Tamarin-style panel in the infoview: a dependency graph (one box per
-equality-merged rule instance, arrows for direct happens-before edges labelled
-with the facts they transport, global constraints as notes) followed by the
-applicable-steps list (`steps?` makes the same list clickable).  Display only:
-the goal is left untouched. -/
-def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    guardClosed "visualize" "context" ctx
-    guardClosed "visualize" "registry" registry
-    let refsExpr ← elabRefs registry refsStx?
-    guardClosed "visualize" "source-refinement list" refsExpr
-    let (txt, svg) ←
-      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ctx])
-    -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
-    if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
-      try IO.FS.writeFile path svg
-      catch e => logWarning m!"visualize: could not dump SVG to {path}: {e.toMessageData}"
-    let html : ProofWidgets.Html := .element "div"
-      #[("dangerouslySetInnerHTML", Json.mkObj [("__html", Json.str svg)])] #[]
-    logInfo (← MessageData.ofHtml html txt)
-
-elab (name := visualizeStx) "visualize" : tactic => visualizeCore none
-elab "visualize " "using " refsStx:term : tactic => visualizeCore (some refsStx.raw)
 
 private unsafe def evalStepsImpl (e : Expr) : MetaM (List (String × String)) := do
   let strTy := mkConst ``String
@@ -596,8 +595,217 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
 elab (name := stepsStx) "steps?" : tactic => stepsCore none
 elab "steps?" " using " refsStx:term : tactic => stepsCore (some refsStx.raw)
 
--- `visualize`/`steps?` are display-only by design; don't flag them as unused.
-#allow_unused_tactic! TamaleanCore.Refutation.Interactive.visualizeStx
+-- `steps?` is display-only by design; don't flag it as unused.
 #allow_unused_tactic! TamaleanCore.Refutation.Interactive.stepsStx
+
+/-! ## The always-on panel
+
+`tamarin_panel` (or ProofWidgets' `with_panel_widgets [TamarinPanel]`) shows the
+graph **for every goal**, with no tactic call in the script: the picture and the
+applicable steps simply appear next to the tactic state wherever the cursor is.
+Rendering happens on demand in the language server — it costs nothing at build
+time — and each step is a link that inserts that very tactic into the proof. -/
+
+private unsafe def evalWidgetDataImpl (e : Expr) :
+    MetaM (String × String × List (String × String)) := do
+  let strTy := mkConst ``String
+  let pairTy ← mkAppM ``Prod #[strTy, strTy]
+  let ty ← mkAppM ``Prod #[strTy, ← mkAppM ``Prod #[strTy, ← mkAppM ``List #[pairTy]]]
+  evalExpr (String × String × List (String × String)) ty e
+
+@[implemented_by evalWidgetDataImpl]
+private def evalWidgetData (_e : Expr) :
+    MetaM (String × String × List (String × String)) :=
+  return ("", "", [])
+
+section Panel
+open ProofWidgets Lean.Server Lean.Lsp
+
+/-- Props of the always-on panel: just the standard panel props (goals + cursor). -/
+structure TamarinPanelProps extends PanelWidgetProps
+  deriving RpcEncodable
+
+/-- Rendered panels, keyed by the content they were rendered from.  The infoview
+re-runs the RPC on every cursor move (the cursor is part of the panel props),
+but the picture only depends on the goal — so render each context once. -/
+initialize panelCache :
+    IO.Ref (Std.HashMap UInt64 (String × List (String × String))) ← IO.mkRef {}
+
+/-- Render the panel for the **main** goal — the one an inserted tactic will act
+on.  `none` means "not a refutation goal" (an ordinary Lean goal: the panel stays
+out of the way); `some (.error msg)` is a genuine failure, reported as such
+rather than disguised as "no refutation goal". -/
+private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
+    RequestM (Option (Except String (String × List (String × String)))) := do
+  let some g := goals[0]? | return none
+  g.ctx.val.runMetaM {} do
+    g.mvarId.withContext do
+      let some (registry, ctx) ← (do
+          try
+            let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g.mvarId
+            if ctx.hasFVar || ctx.hasExprMVar || registry.hasFVar || registry.hasExprMVar then
+              return none
+            return some (registry, ctx)
+          catch _ => return none)
+        | return none
+      let key := mixHash (hash ctx) (hash registry)
+      if let some hit := (← panelCache.get)[key]? then
+        return some (.ok hit)
+      try
+        let refs ← Lean.Meta.mkAppOptM ``DefaultSources.sources #[none, some registry, none]
+        -- the applicable-steps search is the same computation `chase` runs; a
+        -- display panel must not be cut short by the default heartbeat budget
+        let (_txt, svg, steps) ← Refutation.Checker.unlimited <|
+          evalWidgetData (← Lean.Meta.mkAppM ``Visualize.renderForWidget #[registry, refs, ctx])
+        panelCache.modify fun c => (if c.size > 128 then {} else c).insert key (svg, steps)
+        return some (.ok (svg, steps))
+      catch e =>
+        return some (.error (← e.toMessageData.toString))
+
+/-- UTF-16 length, the unit LSP character offsets are measured in. -/
+private def utf16Len (s : String) : Nat :=
+  s.foldl (fun n c => n + c.utf16Size.toNat) 0
+
+private def isBlankLine (s : String) : Bool :=
+  s.all fun c => c == ' ' || c == '\t' || c == '\r'
+
+/-- Where a clicked step should land, given the cursor.  Three cases, matching
+how Lean picks which goal state to show:
+
+* cursor inside a line's leading whitespace — that is the state *before* the
+  line's tactic, so the new tactic goes *above* it;
+* cursor on a blank line — the state after the preceding tactic: fill the line;
+* otherwise — the state after the line's tactic: open a line below.
+
+The indentation is the enclosing block's: a focus bullet (`· tac`) opens a block
+whose body sits past the bullet, and a blank line borrows the nearest non-blank
+line above (indenting to column 0 would end the `by` block). -/
+private def insertionFor (source : String) (pos : Lsp.Position) : Lsp.Range × (String → String) :=
+  let lines := source.splitOn "\n"
+  let strip := fun (s : String) => s.dropRightWhile (· == '\r')
+  let cur := strip (lines.getD pos.line "")
+  let blank := isBlankLine cur
+  let baseLine :=
+    if blank then
+      (((List.range pos.line).reverse.findSome? fun i =>
+        let l := strip (lines.getD i "")
+        if isBlankLine l then none else some l)).getD cur
+    else cur
+  let lead := baseLine.takeWhile fun c => c == ' ' || c == '\t'
+  let afterLead := baseLine.drop lead.length
+  -- `· tac` — align the body of the focus block, not the bullet
+  let bulletPad :=
+    if afterLead.startsWith "·" || afterLead.startsWith "." then
+      "".pushn ' ' (1 + ((afterLead.drop 1).takeWhile (· == ' ')).length)
+    else ""
+  let indent := lead ++ bulletPad
+  let atCol := fun (c : Nat) => ({ line := pos.line, character := c } : Lsp.Position)
+  if blank then
+    -- replace the blank line's whitespace with the tactic itself
+    (⟨atCol 0, atCol (utf16Len cur)⟩, fun t => indent ++ t)
+  else if pos.character ≤ utf16Len lead then
+    -- the state *before* this line's tactic: the new one belongs above it
+    (⟨atCol (utf16Len lead), atCol (utf16Len lead)⟩, fun t => t ++ "\n" ++ indent)
+  else
+    (⟨atCol (utf16Len cur), atCol (utf16Len cur)⟩, fun t => "\n" ++ indent ++ t)
+
+/-- One step entry: a clickable link inserting `t` into the proof, followed by
+its description. -/
+private def stepItem (doc : Server.DocumentMeta) (insertAt : Lsp.Range)
+    (format : String → String) (t d : String) : Html :=
+  if t.isEmpty then
+    .element "li" #[] #[
+      .element "span" #[("className", "silver")]
+        #[.text "(unnamed — bare `chase` applies it when first)"],
+      .element "span" #[("className", "gray")] #[.text s!" — {d}"]]
+  else
+    .element "li" #[] #[
+      Html.ofComponent MakeEditLink
+        { (MakeEditLinkProps.ofReplaceRange doc insertAt (format t)) with
+          title? := some s!"insert `{t}`" }
+        #[.element "code" #[] #[.element "b" #[] #[.text t]]],
+      .element "span" #[("className", "gray")] #[.text s!" — {d}"]]
+
+@[server_rpc_method]
+def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask Html) :=
+  RequestM.asTask do
+    let doc ← RequestM.readDoc
+    match ← renderGoal? props.goals with
+    | none =>
+        return .element "span" #[("className", "gray")]
+          #[.text "no refutation goal here — enter one with `refute_enter`"]
+    | some (.error msg) =>
+        return .element "details" #[("open", true)] #[
+          .element "summary" #[("className", "mv2 pointer")]
+            #[.text "Tamarin graph — could not render this goal"],
+          .element "pre" #[("className", "ml1")] #[.text msg]]
+    | some (.ok (svg, steps)) =>
+      let (insertAt, format) := insertionFor doc.meta.text.source props.pos
+      let stepItems := steps.toArray.map fun (t, d) => stepItem doc.meta insertAt format t d
+      let header :=
+        if steps.isEmpty then "Tamarin graph — no applicable steps (stuck)"
+        else s!"Tamarin graph — {steps.length} applicable steps"
+      return .element "details" #[("open", true)] #[
+        .element "summary" #[("className", "mv2 pointer")] #[.text header],
+        .element "div" #[("className", "ml1")] #[
+          .element "div"
+            #[("dangerouslySetInnerHTML", Json.mkObj [("__html", Json.str svg)])] #[],
+          .element "div" #[("className", "mt2")] #[
+            .element "b" #[] #[.text "Applicable steps"],
+            .element "span" #[("className", "gray")]
+              #[.text " (bare `chase` applies the first; click to insert)"],
+            .element "ol" #[] stepItems]]]
+
+@[widget_module]
+def TamarinPanel : Component TamarinPanelProps :=
+  mk_rpc_widget% TamarinPanel.rpc
+
+end Panel
+
+/-- `tamarin_panel` — show the Tamarin-style graph panel for every goal from here
+on (a thin alias for `show_panel_widgets [local TamarinPanel]`).  Put it once at
+the top of a file and every refutation goal in it displays the dependency graph
+plus clickable applicable steps, with no tactic calls in the proof scripts. -/
+macro "tamarin_panel" : command =>
+  `(show_panel_widgets [local TamaleanCore.Refutation.Interactive.TamarinPanel])
+
+/-- `visualize` — show the Tamarin-style panel (dependency graph + clickable
+applicable steps) for the current goal, anchored at this tactic.  It is the
+one-shot form of `tamarin_panel`, which shows the same panel for every goal
+without any tactic call.  A plain-text rendering is logged alongside, so the
+picture is also available outside the interactive infoview.  Display only: the
+goal is left untouched. -/
+def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    guardClosed "visualize" "context" ctx
+    guardClosed "visualize" "registry" registry
+    let refsExpr ← elabRefs registry refsStx?
+    guardClosed "visualize" "source-refinement list" refsExpr
+    -- the live panel: rendered by the language server, links and all.  Skip it
+    -- when `tamarin_panel` already shows the same panel for every goal, so the
+    -- two forms never stack up in the infoview.
+    let alreadyShown := (← Lean.Widget.evalPanelWidgets).any
+      (·.javascriptHash == TamarinPanel.javascriptHash)
+    unless alreadyShown do
+      Lean.Widget.savePanelWidgetInfo TamarinPanel.javascriptHash (pure (Json.mkObj []))
+        (← getRef)
+    -- the static rendering, for plain message views (CI logs, `#print`-style output)
+    let (txt, svg) ←
+      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ctx])
+    -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
+    if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
+      try IO.FS.writeFile path svg
+      catch e => logWarning m!"visualize: could not dump SVG to {path}: {e.toMessageData}"
+    let html : ProofWidgets.Html := .element "div"
+      #[("dangerouslySetInnerHTML", Json.mkObj [("__html", Json.str svg)])] #[]
+    logInfo (← MessageData.ofHtml html txt)
+
+elab (name := visualizeStx) "visualize" : tactic => visualizeCore none
+elab "visualize " "using " refsStx:term : tactic => visualizeCore (some refsStx.raw)
+
+-- `visualize` is display-only by design; don't flag it as unused.
+#allow_unused_tactic! TamaleanCore.Refutation.Interactive.visualizeStx
 
 end TamaleanCore.Refutation.Interactive

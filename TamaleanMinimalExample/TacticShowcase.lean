@@ -19,18 +19,22 @@ The guided proofs demonstrate the intended workflow:
 
 * bare `chase` takes the search's own next step (useful for bookkeeping like formula
   decomposition, which has no protocol name);
-* `origin secret`, `chase stR1`, `chase In`, `chase KU 1`, `chase psk 1` speak the
-  protocol's vocabulary — ambiguous names are an *error listing the candidates*, so the
-  1-based indices in this file were dictated by the tactic itself;
-* `visualize` draws the current context as a Tamarin-style panel in the infoview —
-  a dependency graph (one box per equality-merged rule instance with its premise
-  cells, actions and rule name; arrows for direct happens-before edges labelled
-  with the transported facts) plus the applicable-steps list — so picking the next
-  `chase`/`origin` target is a matter of reading the picture, not the raw
-  constraint list;
-* `steps?` is Tamarin's interactive proof mode: it lists every applicable move in
-  the order the automation tries them (bare `chase` applies the first) and offers
-  each named step as a clickable suggestion that replaces the `steps?` call;
+* `origin Secret`, `chase St_R_1`, `chase In`, `chase KU 1`, `chase Psk 1` speak the
+  protocol's vocabulary — a fact or action has exactly one name here, the registry's
+  own (`Sig.factName`/`Sig.actionName`), which is what the goal, `visualize`, `steps?`
+  and the panel all print.  Ambiguous names are an *error listing the candidates*, so
+  the 1-based indices in this file were dictated by the tactic itself;
+* `tamarin_panel` (below) turns on the **always-on graph panel**: every goal in this
+  file displays the Tamarin-style dependency graph — one box per equality-merged rule
+  instance with its premise cells, actions and rule name; arrows for direct
+  happens-before edges labelled with the transported facts — together with the
+  applicable steps, **each a link that inserts that tactic into the proof**.  It
+  renders on demand in the language server, so it costs nothing at build time;
+* `visualize` shows that same panel anchored at one tactic (and logs a plain-text
+  rendering, which is what CI and `#print`-style views see);
+* `steps?` prints Tamarin's applicable-proof-methods list — every accepted move in
+  the order the automation tries them (bare `chase` applies the first) — and offers
+  each named step as a clickable "try this" suggestion;
 * `saturate` runs the closing suffix (collisions, step equations, rewriting — including
   the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
 * `refute!` finishes a branch the way `check!` finishes a property: compiled search,
@@ -48,6 +52,11 @@ open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Patter
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 open TamaleanCore.Refutation.Interactive
+
+/- Show the Tamarin-style graph panel for every goal in this file: put the cursor
+anywhere in a guided proof below and the infoview draws the dependency graph plus
+the clickable applicable steps. -/
+tamarin_panel
 
 /-! ## Nonce secrecy -/
 
@@ -70,12 +79,12 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   chase        -- decompose `K(s) ∧ no-escape`
   chase        -- open the knowledge witness `∃j. K(s)@j`
   chase        -- the `K` observation consumed `KU(s)`
-  origin secret -- who emitted `Secret`?  b2Send | a2Receive
+  origin Secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
-    chase stR1   -- its state came from `r1Receive`
-    chase setupR -- whose setup came from `initB`
-    chase psk    -- whose key came from `registerPsk`
-    chase In     -- the accepted ciphertext came off the net
+    chase St_R_1  -- its state came from `r1Receive`
+    chase Setup_R -- whose setup came from `initB`
+    chase Psk     -- whose key came from `registerPsk`
+    chase In      -- the accepted ciphertext came off the net
     visualize    -- the story so far, as Tamarin would draw it:
                  -- registerPsk ─Psk→ initB ─Setup_R→ r1Receive ←In─ isend,
                  -- r1Receive ─St_R_1→ b2Send, plus the open K(?2) node
@@ -83,11 +92,11 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
     -- like Tamarin's interactive mode (`chase KU` alone is ambiguous here —
     -- the listing dictates the `1`):
     steps?
-    chase KU 1   -- … replayed from an output, or constructed?
+    chase KU 1    -- … replayed from an output, or constructed?
     · -- replayed: the anchored source names the exact output
       chase Out  -- compromise output | honest `i1Send`
       · -- a compromised psk is a fresh atom — it cannot be the structured ciphertext
-        chase psk 1
+        chase Psk 1
       · -- honest replay: the nonce's own knowledge chase (reveal-escape at the bottom)
         refute!
     · -- constructed: then the attacker knew the session key — reveal-escape again
