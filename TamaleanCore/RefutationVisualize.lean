@@ -445,9 +445,9 @@ private def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
 
 private def branchSuffix (cs : List (Ctx Sig)) : String :=
   match cs.length with
-  | 0 => " — closes the goal"
+  | 0 => " — closes this goal"
   | 1 => ""
-  | n => s!" — {n} cases"
+  | n => s!" — splits this goal into {n}"
 
 /-- Render one accepted move as `(tactic text, description)`.  The tactic text
 is empty when no named tactic selects the move individually (it is then the
@@ -586,7 +586,9 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
       logInfo "no applicable steps — the search is stuck here; inspect the context \
         with `visualize`, or realize the leaf (`realize!`) and close it by hand"
       return
-    let mut lines := #[m!"applicable steps (bare `chase` applies the first):"]
+    let openGoals := (← getGoals).length
+    let scope := if openGoals ≤ 1 then "" else s!" for goal 1 of {openGoals}"
+    let mut lines := #[m!"applicable steps{scope} (bare `chase` applies the first):"]
     let mut i : Nat := 1
     for (t, d) in steps do
       let tt := if t.isEmpty then "(unnamed — bare `chase` applies it when first)"
@@ -775,9 +777,13 @@ def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask Html) :
       let linkable := !insideBlockComment doc.meta.text.source props.pos
       let stepItems := steps.toArray.map fun (t, d) =>
         stepItem doc.meta insertAt format linkable t d
+      -- the panel describes the MAIN goal; say so when siblings are waiting, so
+      -- "closes this goal" is never read as "finishes this branch"
+      let scope :=
+        if props.goals.size ≤ 1 then "" else s!" (goal 1 of {props.goals.size})"
       let header :=
-        if steps.isEmpty then "Tamarin graph — no applicable steps (stuck)"
-        else s!"Tamarin graph — {steps.length} applicable steps"
+        if steps.isEmpty then s!"Tamarin graph{scope} — no applicable steps (stuck)"
+        else s!"Tamarin graph{scope} — {steps.length} applicable steps"
       return .element "details" #[("open", true)] #[
         .element "summary" #[("className", "mv2 pointer")] #[.text header],
         .element "div" #[("className", "ml1")] #[

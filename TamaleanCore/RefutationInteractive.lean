@@ -139,6 +139,13 @@ def dischargeWithPlan (g : MVarId) (registry ctx : Expr) (htr hfu : FVarId)
   g.assign (← mkAppM ``checkPlan_sound
     #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
 
+/-- Announce a step that split the goal.  A branching reduction is easy to miss
+in a script — the next tactic then works on the first case only, and the others
+surface much later as "unsolved goals" — so say it where it happens. -/
+def noteBranching (tac : String) (n : Nat) : TacticM Unit := do
+  if n > 1 then
+    logInfo m!"{tac}: {n} cases — focus each with `·`"
+
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
 Fails if the reduction does not apply.  This is the verified core of `rstep`. -/
@@ -443,7 +450,9 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     let refsExpr ← elabRefs registry refsStx?
     let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
     let rExpr ← mkAppM ``Reduction.producer #[F]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    let gs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
+    noteBranching s!"chase {fStx.getId}" gs.length
+    replaceMainGoal gs
 
 /-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
 def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
@@ -455,7 +464,9 @@ def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax
     let refsExpr ← elabRefs registry refsStx?
     let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
     let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    let gs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
+    noteBranching s!"origin {aStx.getId}" gs.length
+    replaceMainGoal gs
 
 /-- `collide n`: `freshUnique` on the metavariable `?n`. -/
 def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
