@@ -245,14 +245,39 @@ def hasRefinement (registry : GRuleRegistry Sig)
   | some r => (r.alternatives ctx).isSome
   | none => false
 
+/-- Is the fact **occurrence** at `slot` already **solved** — does the context
+pin a rule instance producing *that* occurrence?  A `producer` chase installs
+the producing rule at a fresh slot `p` with the edge `p < slot`, so chasing a
+solved occurrence again would only pin a redundant second producer.  This is
+Tamarin's notion of a solved premise (one with an incoming edge), and it is a
+property of the *context*, so — unlike `Memo.chased` — every consumer sees it:
+the greedy search, the per-step `chase`, and the applicable-steps list the
+info-view panel offers.  (The origin family already gates this way via
+`hasRuleAt`.)
+
+The gate is per **occurrence**, never per fact: a second protocol session
+contributes its own facts at its own slots, and solving one session's premise
+must not retire the other's — a fact stays chasable while any occurrence of it
+is still open. -/
+def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom true (.tLt p s)) =>
+        s = slot && ctx.any fun c' => match c' with
+          | .ruleAt R q => q = p && R.rule.conclusions.any (!·.clash F)
+          | _ => false
+    | _ => false
+
 /-- `producer F` frontmost-first over unchased reachable facts.  Attacker
-facts are chased only when a refinement abstracts them; a fact-skeleton is
+facts are chased only when a refinement abstracts them; facts whose producer
+the context already pins are solved (`hasProducerAt`); a fact-skeleton is
 chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
 demoted last (they matter only for Fresh-witness leaves). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
-  let facts := dedupFirst (factInStateList ctx)
+  -- drop solved occurrences *before* collapsing to one entry per fact, so a
+  -- fact with a second, still-open occurrence keeps its move
+  let facts := dedupFirst ((factInStateList ctx).filter fun (F, s) => !hasProducerAt ctx F s)
   let allowed := facts.filter fun (F, _) =>
     memo.mayChase F
       && (!isAttackerFact F || hasRefinement registry refs ctx F)

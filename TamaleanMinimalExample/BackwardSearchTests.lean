@@ -1,6 +1,7 @@
 import TamaleanCore.Match
 import TamaleanCore.BackwardSearch
 import TamaleanMinimalExample.Registry
+import TamaleanCore.RefutationSearch
 
 /-!
 # MinimalPSK: matcher and source-enumeration tests
@@ -75,5 +76,37 @@ def freshConsequent : GActionPattern protocolSig := .Fresh qN
 -- (no backward chain from `Running` reaches a `Secret` action)
 #guard (registry.backwardSearch runningQuery (.ProtoAction .secret [qI, qR, qN])).isNone
 
+/-! ## Solved premises are retired **per occurrence**
+
+A `producer` chase pins the producing rule with an edge into the consuming
+slot, so chasing that occurrence again could only add a redundant second
+producer — `producerMoves` drops it (Tamarin's solved premise).  The gate is
+per *occurrence*: a second protocol session contributes its own facts of the
+same shape at its own slots, and solving one session's premise must never
+retire the other's. -/
+
+section SolvedPremises
+open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+
+private def frOf (slot : Nat) : Constraint protocolSig := .factInState (.Fr (mv 4)) ⟨slot⟩
+private def producerInto (p c : Nat) : List (Constraint protocolSig) :=
+  [.ruleAt (AttackerRules.fr protocolSig) ⟨p⟩, .formula (.atom true (.tLt ⟨p⟩ ⟨c⟩))]
+
+/-- Two sessions' `Fr(?4)` premises, at slots 0 and 1. -/
+private def twoSessions : Ctx protocolSig := [frOf 0, frOf 1]
+
+private def moveCount (ctx : Ctx protocolSig) : Nat :=
+  (Search.producerMoves registry [] ctx {}).length
+
+-- both open: the chase is offered
+#guard moveCount twoSessions = 1
+-- session 1 solved, session 2 still open: the chase MUST remain offered
+#guard moveCount (twoSessions ++ producerInto 2 0) = 1
+-- symmetric: solving session 2 first must not retire session 1
+#guard moveCount (twoSessions ++ producerInto 2 1) = 1
+-- both solved: nothing left to chase
+#guard moveCount (twoSessions ++ producerInto 2 0 ++ producerInto 3 1) = 0
+
+end SolvedPremises
 
 end TamaleanMinimalExample.BackwardSearchTests
