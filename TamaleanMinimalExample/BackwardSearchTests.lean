@@ -76,14 +76,16 @@ def freshConsequent : GActionPattern protocolSig := .Fresh qN
 -- (no backward chain from `Running` reaches a `Secret` action)
 #guard (registry.backwardSearch runningQuery (.ProtoAction .secret [qI, qR, qN])).isNone
 
-/-! ## Solved premises are retired **per occurrence**
+/-! ## Solved premises are judged **per occurrence**
 
 A `producer` chase pins the producing rule with an edge into the consuming
-slot, so chasing that occurrence again could only add a redundant second
-producer — `producerMoves` drops it (Tamarin's solved premise).  The gate is
-per *occurrence*: a second protocol session contributes its own facts of the
-same shape at its own slots, and solving one session's premise must never
-retire the other's. -/
+slot, so that occurrence is *solved* (Tamarin's premise with an incoming edge)
+and the applicable-steps list stops offering it.  The judgement is per
+**occurrence**, never per fact: a second protocol session contributes facts of
+the same shape at its own slots, and solving one session's premise must not
+mark the other's solved.  (The listing hides a chase only when *every*
+occurrence is solved; the search itself is not gated — `ltIdx` edges have other
+sources, so a false "solved" reading must never cost the prover a move.) -/
 
 section SolvedPremises
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
@@ -95,17 +97,22 @@ private def producerInto (p c : Nat) : List (Constraint protocolSig) :=
 /-- Two sessions' `Fr(?4)` premises, at slots 0 and 1. -/
 private def twoSessions : Ctx protocolSig := [frOf 0, frOf 1]
 
-private def moveCount (ctx : Ctx protocolSig) : Nat :=
-  (Search.producerMoves registry [] ctx {}).length
+private def solvedAt (ctx : Ctx protocolSig) (slot : Nat) : Bool :=
+  Search.hasProducerAt ctx (.Fr (mv 4)) ⟨slot⟩
 
--- both open: the chase is offered
-#guard moveCount twoSessions = 1
--- session 1 solved, session 2 still open: the chase MUST remain offered
-#guard moveCount (twoSessions ++ producerInto 2 0) = 1
--- symmetric: solving session 2 first must not retire session 1
-#guard moveCount (twoSessions ++ producerInto 2 1) = 1
--- both solved: nothing left to chase
-#guard moveCount (twoSessions ++ producerInto 2 0 ++ producerInto 3 1) = 0
+-- both open
+#guard !solvedAt twoSessions 0 && !solvedAt twoSessions 1
+-- session 1 solved; session 2 (same fact shape, other slot) is still open
+#guard solvedAt (twoSessions ++ producerInto 2 0) 0
+#guard !solvedAt (twoSessions ++ producerInto 2 0) 1
+-- symmetric
+#guard solvedAt (twoSessions ++ producerInto 2 1) 1
+#guard !solvedAt (twoSessions ++ producerInto 2 1) 0
+-- both solved
+#guard solvedAt (twoSessions ++ producerInto 2 0 ++ producerInto 3 1) 0
+#guard solvedAt (twoSessions ++ producerInto 2 0 ++ producerInto 3 1) 1
+-- the search is never gated by this: every occurrence still yields its move
+#guard (Search.producerMoves registry [] (twoSessions ++ producerInto 2 0) {}).length = 1
 
 end SolvedPremises
 

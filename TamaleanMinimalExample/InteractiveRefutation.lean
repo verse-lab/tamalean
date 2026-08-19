@@ -119,6 +119,24 @@ theorem register_fresh_unique_named :
   rstep (.consumes obsCD (.Fr (mv 4)) 7)
   collide 4
 
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Regression**: a step tactic applied in a multi-goal state (no `·` focus)
+must leave the sibling goals alone.  While the step tactics reset the whole goal
+list instead of replacing the main goal, the siblings were silently dropped: the
+script "succeeded" and the finished declaration carried metavariables, which the
+kernel rejected far from the cause.  This proof closes only if the second
+`Secret` branch survives the unfocused `chase`. -/
+theorem unfocused_step_keeps_siblings : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  refute_enter
+  chase
+  chase
+  chase
+  origin Secret     -- two goals: b2Send | a2Receive
+  chase St_R_1      -- unfocused step on the first
+  all_goals refute! -- closes both only if the sibling is still there
+
 /-!
 ## `check?` — state the property, synthesize the proof
 

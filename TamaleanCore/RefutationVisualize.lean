@@ -487,7 +487,18 @@ the automation tries them.  The head entry is what bare `chase` (and the
 synthesizer) would apply; unnamed head moves are labelled `chase` itself. -/
 def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) : List (String × String) :=
-  match (Search.acceptedMoves registry refs ctx {}).map (renderStep ctx) with
+  -- Hide chases of premises the context has already solved (every occurrence of
+  -- the fact carries an incoming producer edge).  The search itself is *not*
+  -- gated this way — see `Search.hasProducerAt` — so this only prunes the
+  -- listing, and only when no occurrence of the fact is still open.
+  let solved := fun (F : GFactPattern Sig) =>
+    let occs := (Search.factInStateList ctx).filter (·.1 == F)
+    !occs.isEmpty && occs.all fun (F', s) => Search.hasProducerAt ctx F' s
+  let moves := (Search.acceptedMoves registry refs ctx {}).filter fun m =>
+    match m.1 with
+    | .producer F => !solved F
+    | _ => true
+  match moves.map (renderStep ctx) with
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 

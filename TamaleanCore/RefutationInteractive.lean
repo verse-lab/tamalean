@@ -95,6 +95,19 @@ def emptyMemo (sig : Expr) : MetaM Expr := do
   let opened ← mkListLit (← mkAppM ``NNFFormula #[sig]) []
   mkAppOptM ``Search.Memo.mk #[some sig, some chased, some opened]
 
+/-- Discharge `m` by `native_decide`, **checking that it actually closed**.
+`runTactic` collects a failing `native_decide` into the state it returns rather
+than throwing, so dropping that state would leave `m` unassigned and the whole
+declaration carrying a metavariable — a kernel error far from its cause.  Here
+a rejected plan is reported where it happens. -/
+def nativeDischarge (tac : String) (m : MVarId) : TacticM Unit := do
+  discard <| Lean.Elab.runTactic m (← `(tactic| native_decide))
+  if (← getExprMVarAssignment? m).isNone then
+    throwError "{tac}: the synthesized plan was rejected by the verified checker \
+      (`native_decide` did not close `checkPlan … = true`).  This is a search bug, \
+      not a property failure: continue by hand from this leaf with \
+      `steps?`/`chase`/`origin`, or report the context."
+
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
@@ -166,7 +179,7 @@ def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
     rExpr ← instantiateMVars rExpr
     if rExpr.hasExprMVar then
       throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
-    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
 /-- Close the current interactive leaf with the syntactic `contra` closer. -/
 def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
@@ -182,7 +195,7 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
     g.withContext do
       dischargeWithPlan g registry ctx htr hfu refsExpr
         (← mkAppOptM ``Plan.close #[some sig, some closer])
-    setGoals []
+    replaceMainGoal []
 
 /-- Enter interactive refutation mode: reflect the goal into its seed context. -/
 def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
@@ -244,7 +257,7 @@ def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    setGoals (← chaseNode g sig registry dt ctx htr hfu refsExpr (← emptyMemo sig))
+    replaceMainGoal (← chaseNode g sig registry dt ctx htr hfu refsExpr (← emptyMemo sig))
 
 /-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
 def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
@@ -257,7 +270,7 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
     match_expr suffixV with
     | Option.some _ suffixPlan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-        setGoals []
+        replaceMainGoal []
     | _ => throwError "close_suffix: the saturation suffix did not reach a contradiction here."
 
 /-- Recursively drive the greedy loop under `g`, threading the per-path memo and a
@@ -298,7 +311,7 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
   let refsExpr ← g.withContext (elabRefs registry refsStx?)
   let memo ← g.withContext (emptyMemo sig)
   let leftover ← refuteGoal maxFuel refsExpr memo g
-  setGoals leftover
+  replaceMainGoal leftover
   unless leftover.isEmpty do
     logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
       or add sources so the chase can close them."
@@ -430,7 +443,7 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     let refsExpr ← elabRefs registry refsStx?
     let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
     let rExpr ← mkAppM ``Reduction.producer #[F]
-    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
 /-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
 def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
@@ -442,7 +455,7 @@ def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax
     let refsExpr ← elabRefs registry refsStx?
     let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
     let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
-    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
 /-- `collide n`: `freshUnique` on the metavariable `?n`. -/
 def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
@@ -455,7 +468,7 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
     let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
-    setGoals (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
 /-! ## `check?` — synthesize, then check
 
@@ -494,11 +507,10 @@ def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM
     let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
       (mkConst ``Bool.true)
     let hchkM ← mkFreshExprMVar hchkTy
-    -- a failing `native_decide` throws, so success here means the goal is closed
-    discard <| Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
+    nativeDischarge "check!" hchkM.mvarId!
     g.assign (← mkAppM ``checkPlan_sound
       #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
-    setGoals []
+    replaceMainGoal []
 
 /-- `refute!`: the native finisher for an **interactive leaf** — what `check!` is for a
 whole property.  Synthesize a plan for the current reflected context (compiled precheck
@@ -520,7 +532,7 @@ def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Uni
     let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
       (mkConst ``Bool.true)
     let hchkM ← mkFreshExprMVar hchkTy
-    discard <| Lean.Elab.runTactic hchkM.mvarId! (← `(tactic| native_decide))
+    nativeDischarge "refute!" hchkM.mvarId!
     g.assign (← mkAppM ``checkPlan_sound
       #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
   replaceMainGoal []
@@ -547,7 +559,7 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit 
     match_expr resV with
     | Except.ok _ _ plan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr plan
-        setGoals []
+        replaceMainGoal []
     | Except.error _ _ e =>
         match_expr (← whnfR e) with
         | Search.SearchError.missingSource _ F =>
