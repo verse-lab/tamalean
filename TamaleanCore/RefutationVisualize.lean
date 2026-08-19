@@ -709,22 +709,40 @@ private def insertionFor (source : String) (pos : Lsp.Position) : Lsp.Range × (
   else
     (⟨atCol (utf16Len cur), atCol (utf16Len cur)⟩, fun t => "\n" ++ indent ++ t)
 
-/-- One step entry: a clickable link inserting `t` into the proof, followed by
-its description. -/
+/-- Is the cursor inside a block comment?  Inserting there would put the tactic
+inside the comment, i.e. the click would silently do nothing — so the panel
+shows the steps without links instead.  (Nesting-aware; line comments cannot
+contain the cursor's insertion point in a way that matters, since a tactic on
+the following line is still valid.) -/
+private def commentDepth : List Char → Nat → Nat
+  | '/' :: '-' :: rest, d => commentDepth rest (d + 1)
+  | '-' :: '/' :: rest, d => commentDepth rest (d - 1)
+  | _ :: rest, d => commentDepth rest d
+  | [], d => d
+
+private def insideBlockComment (source : String) (pos : Lsp.Position) : Bool :=
+  let upToCursor := String.intercalate "\n" ((source.splitOn "\n").take (pos.line + 1))
+  commentDepth upToCursor.toList 0 > 0
+
+/-- One step entry: the tactic that selects the move — a clickable link that
+inserts it when the cursor is somewhere a tactic can go — and its description. -/
 private def stepItem (doc : Server.DocumentMeta) (insertAt : Lsp.Range)
-    (format : String → String) (t d : String) : Html :=
+    (format : String → String) (linkable : Bool) (t d : String) : Html :=
+  let descr := Html.element "span" #[("className", "gray")] #[.text s!" — {d}"]
   if t.isEmpty then
     .element "li" #[] #[
       .element "span" #[("className", "silver")]
         #[.text "(unnamed — bare `chase` applies it when first)"],
-      .element "span" #[("className", "gray")] #[.text s!" — {d}"]]
-  else
+      descr]
+  else if linkable then
     .element "li" #[] #[
       Html.ofComponent MakeEditLink
         { (MakeEditLinkProps.ofReplaceRange doc insertAt (format t)) with
           title? := some s!"insert `{t}`" }
         #[.element "code" #[] #[.element "b" #[] #[.text t]]],
-      .element "span" #[("className", "gray")] #[.text s!" — {d}"]]
+      descr]
+  else
+    .element "li" #[] #[.element "code" #[] #[.element "b" #[] #[.text t]], descr]
 
 @[server_rpc_method]
 def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask Html) :=
@@ -741,7 +759,11 @@ def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask Html) :
           .element "pre" #[("className", "ml1")] #[.text msg]]
     | some (.ok (svg, steps)) =>
       let (insertAt, format) := insertionFor doc.meta.text.source props.pos
-      let stepItems := steps.toArray.map fun (t, d) => stepItem doc.meta insertAt format t d
+      -- inside a block comment an inserted tactic would land in the comment:
+      -- show the steps, but do not pretend they are clickable
+      let linkable := !insideBlockComment doc.meta.text.source props.pos
+      let stepItems := steps.toArray.map fun (t, d) =>
+        stepItem doc.meta insertAt format linkable t d
       let header :=
         if steps.isEmpty then "Tamarin graph — no applicable steps (stuck)"
         else s!"Tamarin graph — {steps.length} applicable steps"
