@@ -16,6 +16,7 @@ import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
 import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
+import TamaleanCore.DeterminateMatch
 import TamaleanCore.DHNormalize
 import TamaleanCore.DHNormalizeSpec
 import TamaleanCore.DSL

@@ -1,4 +1,5 @@
 import TamaleanCore.DSL
+import TamaleanCore.DeterminateMatch
 import TamaleanCore.RefutationVisualize
 import TamaleanMinimalExample.DhTranslated
 
@@ -221,5 +222,38 @@ the honest run's `Commit` and `Running` carry different keys.  That is the *shap
 counterexample; a full concrete counterexample trace is not constructed in this file.
 Wiring DH normalization into the checker's equality is what would turn these five
 statements into obligations worth discharging. -/
+
+/-! ## Routing: which positions a search may invert at
+
+`TamaleanCore.DH.Determinate` decides where matching still pins the valuation modulo
+exponent commutativity.  Read off the *generated* rules, it separates this model's
+positions exactly — which is what makes "route rather than guess" a plan rather than a
+hope. -/
+
+section Routing
+
+open TamaleanCore.DH
+
+/-- The term Alice receives, projected out of the generated rule. -/
+def aliceInTerm : protocolSig.GTermPattern :=
+  match Alice_recvAndSendRule.premises.getD 1 (.In (.metaVar ⟨0⟩)) with
+  | .In t => t
+  | _ => .metaVar ⟨0⟩
+
+/-- The argument of Alice's `Commit`, likewise. -/
+def aliceCommitArg : protocolSig.GTermPattern :=
+  match Alice_recvAndSendRule.actions.getD 3 dfltAct with
+  | .ProtoAction _ [_, _, t] => t
+  | _ => .metaVar ⟨0⟩
+
+/-- Inverting through the **message** is safe: its exponent positions are `"g"^x` and a
+bare variable, and neither can absorb an exponent. -/
+example : Determinate Fun.exp aliceInTerm = true := by decide
+
+/-- Inverting through the **key** is not: `Y^x` has a metavariable in base position, so
+two different `(Y, x)` give one normal form. -/
+example : Determinate Fun.exp aliceCommitArg = false := by decide
+
+end Routing
 
 end TamaleanMinimalExample.DhProperties
