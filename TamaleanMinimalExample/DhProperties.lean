@@ -1,0 +1,225 @@
+import TamaleanCore.DSL
+import TamaleanCore.RefutationVisualize
+import TamaleanMinimalExample.DhTranslated
+
+/-!
+# The DH model's lemmas, stated against the translated theory
+
+`DhTranslated.lean` translates every rule of
+[`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/main/dh/model/dh.spthy).
+This file states that theory's **six lemmas** in the framework's own vocabulary and
+records, per lemma, exactly what stands between the statement and a proof.
+
+The short version: five of the six are *false* in the model tamalean can currently
+express, and one is out of scope — and the single reason is `builtins: diffie-hellman`.
+
+## Why the free algebra is not enough here
+
+`.spthy` declares `builtins: diffie-hellman`, so Tamarin reasons modulo the DH
+theory — in particular `(g^y)^x = (g^x)^y`.  The translation declares `^` as an
+ordinary binary symbol (`exp`), so tamalean reasons in the **free algebra** over it.
+That is not a missing optimisation, it changes the protocol:
+
+* Alice (`Alice_recvAndSend`) commits on `key = Y^x`.  When the responder's message
+  is honest, `Y = "g"^y`, so her key is `exp(exp("g", y), x)`.
+* Bob (`Bob_recvAndSend`) runs on `key = X^~y`.  When the initiator's message is
+  honest, `X = "g"^x`, so his key is `exp(exp("g", x), y)`.
+
+Those are the same value modulo DH and *different terms* in the free algebra
+(`alice_and_bob_disagree` below, by `decide`).  Every agreement lemma quantifies over
+one shared key `x`, so in the free algebra there is a perfectly good trace where Alice
+commits and no `Running` carries her key: the lemmas do not merely fail to be proved,
+they are **refutable**.  The same goes for `exec`, which asks for two `Commit`s
+agreeing on a key.
+
+Closing this needs exponent commutativity *in the equality the checker uses* — the
+normalization step tracked in `TamaleanCore/DHNormalize.lean`, which today computes a
+DH normal form but is not wired into `eval`, `matchTermPat` or `clash`.  Until it is,
+the statements below are the specification, not a proof obligation anyone can discharge.
+
+Two smaller translation notes, neither of them the blocker:
+
+* `verify/2` and `true/0` with `verify(sign(m,k), pk(k)) = true` are dropped.  No rule
+  of the model uses `verify` — signature checking happens by pattern matching on
+  `In(sign(…, skB))` — and the framework represents only destructor axioms whose
+  right-hand side is a variable of an argument, so a `true`-valued equation is rejected
+  by construction (`GRewriteRule.valid`).  Dropping an unused destructor that yields a
+  public constant does not weaken the attacker.
+* `lemma types [sources]` is not a trace property but a Tamarin *source* lemma; its
+  analogue here is a `SourceRefinement`, so it is listed below as scope, not as a
+  `tamarinProperty`.
+-/
+
+namespace TamaleanMinimalExample.DhProperties
+
+open TamaleanCore Dh
+
+/-! ## The obstruction, mechanically -/
+
+private def gT : protocolSig.GTerm := .const "g"
+
+/-- The initiator's key after an honest run: `Y^x` with `Y = "g"^y`. -/
+def aliceKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
+  .func .exp [.func .exp [gT, y], x]
+
+/-- The responder's key after the same run: `X^~y` with `X = "g"^x`. -/
+def bobKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
+  .func .exp [.func .exp [gT, x], y]
+
+/-- **The blocker, as a fact.**  The two parties' keys are distinct terms, so every
+agreement lemma below is refutable in the free algebra.  Under `builtins:
+diffie-hellman` these are one value; making them one value here is what
+`DHNormalize.lean` is for. -/
+theorem alice_and_bob_disagree :
+    aliceKey (.fresh 0) (.fresh 1) ≠ bobKey (.fresh 0) (.fresh 1) := by decide
+
+/-- The disagreement is exactly exponent commutativity: the keys agree on the base and
+on the *multiset* of exponents, and differ only in their order. -/
+example :
+    aliceKey (.fresh 0) (.fresh 1) = .func .exp [.func .exp [gT, .fresh 1], .fresh 0] ∧
+    bobKey (.fresh 0) (.fresh 1) = .func .exp [.func .exp [gT, .fresh 0], .fresh 1] :=
+  ⟨rfl, rfl⟩
+
+/-! ### The disagreement, read off the generated rules
+
+Not an assertion about two hand-written terms: the honest run is instantiated on the
+rules the frontend produced, and the two actions it emits are computed. -/
+
+private def agentA : protocolSig.GTerm := .const "A"
+private def agentB : protocolSig.GTerm := .const "B"
+/-- Alice's exponent `~x`. -/
+private def xT : protocolSig.GTerm := .fresh 0
+/-- Bob's exponent `~y`. -/
+private def yT : protocolSig.GTerm := .fresh 1
+private def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
+
+/-- `Alice_recvAndSend` in the honest run: `ridA ?0, A ?1, B ?2, skA ?3, skB ?4,
+x ?5, Y ?6`, with the responder's honest `Y = "g"^~y`. -/
+private def aliceVal : protocolSig.TermValuation := fun id =>
+  ([.fresh 2, agentA, agentB, .fresh 3, .fresh 4, xT, gPow yT] :
+    List protocolSig.GTerm).getD id.val (.const "undef")
+
+/-- `Bob_recvAndSend` in the same run: `ridB ?0, B ?1, A ?2, skB ?3, skA ?4,
+y ?5, X ?6`, with the initiator's honest `X = "g"^~x`. -/
+private def bobVal : protocolSig.TermValuation := fun id =>
+  ([.fresh 5, agentB, agentA, .fresh 4, .fresh 3, yT, gPow xT] :
+    List protocolSig.GTerm).getD id.val (.const "undef")
+
+private def dfltAct : GActionPattern protocolSig := .ProtoAction .Commit []
+
+-- the action positions the two theorems below select
+example : Alice_recvAndSendRule.actions.length = 4 := rfl
+example : Bob_recvAndSendRule.actions.length = 2 := rfl
+
+/-- The initiator's `Commit` in the honest run carries `(g^y)^x`. -/
+theorem alice_commits_on_aliceKey :
+    (Alice_recvAndSendRule.actions.getD 3 dfltAct).eval aliceVal
+      = .ProtoAction .Commit
+          [.const "I", .const "R",
+           .func .pair [agentA, .func .pair [agentB, aliceKey xT yT]]] := by decide
+
+/-- The responder's `Running` in the *same* run carries `(g^x)^y`. -/
+theorem bob_runs_on_bobKey :
+    (Bob_recvAndSendRule.actions.getD 1 dfltAct).eval bobVal
+      = .ProtoAction .Running
+          [.const "I", .const "R",
+           .func .pair [agentA, .func .pair [agentB, bobKey xT yT]]] := by decide
+
+/-- **The counterexample shape.**  `niAgreementInit` asks, for Alice's `Commit` key,
+for a `Running("I", "R", …)` carrying *that* key.  The `Running` the honest responder
+actually emits carries his own.  With the antecedent satisfied and nobody corrupted,
+that is a refutation — modulo `builtins: diffie-hellman` the two keys coincide and the
+disjunct is satisfied instead. -/
+theorem no_matching_running :
+    (GAction.ProtoAction (Sig := protocolSig) .Running
+      [.const "I", .const "R",
+       .func .pair [agentA, .func .pair [agentB, aliceKey xT yT]]])
+      ≠ (Bob_recvAndSendRule.actions.getD 1 dfltAct).eval bobVal := by decide
+
+/-! ## The lemmas
+
+Stated verbatim from `dh.spthy`, with `<A, B, k>` as the frontend builds it
+(right-nested `pair`), and `$A` written `A`.  None is proved: see the module
+docstring. -/
+
+/-- `lemma ni_agreement_init` — non-injective agreement from the initiator's side:
+some responder ran on the initiator's key, or an endpoint is corrupted. -/
+def niAgreementInit : Prop :=
+  tamarinProperty
+    All A B x #i.
+      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+/-- `lemma i_agreement_init` — injective agreement: as above, plus at most one
+`Commit` per key. -/
+def iAgreementInit : Prop :=
+  tamarinProperty
+    All A B x #i.
+      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
+              & (All #ii. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+/-- `lemma ni_agreement_resp` — the responder's mirror of `niAgreementInit`. -/
+def niAgreementResp : Prop :=
+  tamarinProperty
+    All A B x #i.
+      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> (Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+/-- `lemma i_agreement_resp` — the responder's mirror of `iAgreementInit`. -/
+def iAgreementResp : Prop :=
+  tamarinProperty
+    All A B x #i.
+      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
+              & (All #ii. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+/-- `lemma forward_secrecy` — the agreed key stays secret unless an endpoint was
+corrupted *before* the session. -/
+def forwardSecrecy : Prop :=
+  tamarinProperty
+    All A B m #i.
+      Secret(A, B, m) @ #i
+        ==> (not (Ex #j. K(m) @ #j))
+          | (Ex #j. Corrupt(A) @ #j & #j < #i)
+          | (Ex #j. Corrupt(B) @ #j & #j < #i)
+
+/-- `lemma exec` — executability, an *exists-trace* lemma: some run makes both roles
+commit on one key.  Not a `tamarinProperty` (which is a forall-traces shape); this is
+the `existsTrace` form, as `SpthyLemmas.executable` is for MinimalPSK. -/
+def exec : Prop :=
+  registry.existsTrace (fun dt =>
+    ∃ (i j : Nat) (A B k : protocolSig.GTerm),
+      dt.actionAtIdx (.ProtoAction .Commit
+        [.const "R", .const "I", .func .pair [A, .func .pair [B, k]]]) i ∧
+      dt.actionAtIdx (.ProtoAction .Commit
+        [.const "I", .const "R", .func .pair [A, .func .pair [B, k]]]) j)
+
+/-! ## Status
+
+| `dh.spthy` lemma | here | blocked by |
+| --- | --- | --- |
+| `types [sources]` | a `SourceRefinement`, not a trace property | out of scope for this file |
+| `exec` | `exec` | needs `(g^x)^y = (g^y)^x` to make the two `Commit`s agree |
+| `ni_agreement_init` | `niAgreementInit` | same |
+| `i_agreement_init` | `iAgreementInit` | same, plus commit uniqueness |
+| `ni_agreement_resp` | `niAgreementResp` | same |
+| `i_agreement_resp` | `iAgreementResp` | same, plus commit uniqueness |
+| `forward_secrecy` | `forwardSecrecy` | same, and the attacker's inability to build `g^(xy)` is a DH-theory fact |
+
+All five trace lemmas are well-formed and elaborate.  None is provable here, and the
+obstruction is one term disagreement, recorded mechanically by `no_matching_running`:
+the honest run's `Commit` and `Running` carry different keys.  That is the *shape* of a
+counterexample; a full concrete counterexample trace is not constructed in this file.
+Wiring DH normalization into the checker's equality is what would turn these five
+statements into obligations worth discharging. -/
+
+end TamaleanMinimalExample.DhProperties
