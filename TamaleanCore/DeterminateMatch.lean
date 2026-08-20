@@ -23,10 +23,24 @@ match yields when it cannot pin.  `matchesN_determines` is the bridge — at a d
 position the delayed form is already solved, so the two options compose rather than
 compete, and enumeration is needed only where a carried equation must be solved.
 
-**Not yet wired.**  Using this in the checker needs `Constraint` to carry a `MatchesN`
-equation and `GRuleRegistry` to carry the normalizer that interprets it (identity by
-default, so the free-algebra behaviour is the default).  That is a wide, mechanical
-change to every `match` on `Constraint`, and it is the next increment, not this one.
+**Not yet wired**, and two things about the wiring are worth recording, because both
+were surprises when the code was actually read.
+
+*No new constraint is needed.*  `Constraint.eqTerm` already exists as
+`.formula (.atom true (.mEq a b))`, and `TraceFormula.lean` already documents `mEq` as
+"syntactic for now; `=E` once the term theory is …".  The delayed match is representable
+today; it *becomes* `=E` the moment evaluation normalizes.
+
+*The normalizer belongs at fact level, not term level.*  Every trace term is built at
+one of three definitions — `GStep.premise`, `.label`, `.conclusion` — so that is the
+choke point.  But a normalizer derived from a term normalizer by mapping over a fact's
+arguments is **not** definitionally the identity when the term normalizer is
+(`List.map id args = args` is a theorem, not `rfl`), which would put a rewrite obligation
+in front of every generic lemma about steps.  A fact-level field with default
+`fun f => f` is definitionally the identity, so protocols with no theory pay nothing —
+in proof obligations as well as in time.  Concrete goals are unaffected either way, since
+`List.map id` on a literal list computes; it is only the generic lemmas that would have
+needed the rewrite.
 -/
 
 namespace TamaleanCore.DH
