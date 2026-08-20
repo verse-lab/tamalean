@@ -123,7 +123,8 @@ def DeterminateList (exp : TSig.FunSym) : List (GTermPattern TSig) → Bool
   | p :: ps => Determinate exp p && DeterminateList exp ps
 end
 
-private theorem map_eq_pointwise {α β : Type _} {f g : α → β} :
+/-- Pointwise extraction from an equality of mapped lists. -/
+theorem map_eq_pointwise {α β : Type _} {f g : α → β} :
     ∀ (l : List α), l.map f = l.map g → ∀ a ∈ l, f a = g a
   | [], _, _, ha => by simp at ha
   | x :: xs, h, a, ha => by

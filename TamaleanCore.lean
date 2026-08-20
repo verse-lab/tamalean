@@ -49,6 +49,7 @@ import TamaleanCore.Semantics
 import TamaleanCore.Signature
 import TamaleanCore.Sources
 import TamaleanCore.Tactic
+import TamaleanCore.Theory
 import TamaleanCore.Term
 import TamaleanCore.TraceFormula
 import TamaleanCore.Unify
