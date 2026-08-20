@@ -16,6 +16,7 @@ import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
 import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
+import TamaleanCore.DHNormalize
 import TamaleanCore.DSL
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
