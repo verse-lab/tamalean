@@ -107,6 +107,7 @@ structure GProtocolRule (Sig : GProtocolSignature) where
   actions : List (GActionPattern Sig)
   conclusions : List (GFactPattern Sig)
   sideConditions : List (GTermCondition Sig.toGTermSignature) := []
+  deriving DecidableEq
 
 /-- The role of a rule determines which validity checks it must pass.
 

@@ -25,7 +25,7 @@ PROVED
   `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X r. Reveal(X)@r)` —
   `RefutationPlans.nonce_secrecy_check`, checked from the finite
   `nonceSecrecyWoHonestyPlan` using the fact-only, proof-carrying
-  `nonceSources` AND--OR refinements.
+  `minimalPSKSources` AND--OR refinements.
 
 * **`nonce_secrecy`, full `minimal.spthy` form** —
   `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X #r. Reveal(X)@r ∧ Honest(X)@i)` —
@@ -39,7 +39,7 @@ PROVED
 * **`noninjective_agreement_A` / `noninjective_agreement_B`** —
   `RefutationPlans.noninjective_agreement_A_check` / `_B_check` (aliased
   below), checked from `noninjectiveAgreementAPlan`/`BPlan` using
-  `agreementSources`.  The `Running` witness lives on the other role's send
+  `minimalPSKSources`.  The `Running` witness lives on the other role's send
   step: the plan chases the accepted ciphertext (second for A, first for B) to
   the honest producer, aligns its freshened agents with the antecedent's
   through the shared psk registration (`freshUnique` + `stepActionEq` +
@@ -74,13 +74,13 @@ for them is the open problem.
 
 namespace TamaleanMinimalExample.SpthyLemmas
 
-open TamaleanCore TamaleanMinimalExample.Signature
-  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
+  TamaleanMinimalExample.Pattern
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
-    Registry.registry.existsTrace
-      (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .finish []) i) :=
+    MinimalPSK.registry.existsTrace
+      (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .Finish []) i) :=
   ExampleTraces.HappyPath.executable
 
 /-- `minimal.spthy`'s `nonce_secrecy`, in its full form. -/

@@ -1,5 +1,5 @@
 import TamaleanCore.Pattern
-import TamaleanMinimalExample.Signature
+import TamaleanMinimalExample.MinimalPSK
 
 /-!
 # MinimalPSK: pattern smoke tests
@@ -11,16 +11,17 @@ substitution, meta accounting, and fact/action patterns.
 
 namespace TamaleanMinimalExample.Pattern
 
-open TamaleanCore TamaleanMinimalExample.Signature
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
 
 /-- Protocol term patterns. -/
 abbrev TermPattern : Type := protocolSig.GTermPattern
 
 -- Pattern-building helpers
-def hashP (t : TermPattern) : TermPattern := .func .hash [t]
+def hashP (t : TermPattern) : TermPattern := .func .h [t]
 def sencP (m k : TermPattern) : TermPattern := .func .senc [m, k]
 def pairP (x y : TermPattern) : TermPattern := .func .pair [x, y]
 def mv (n : Nat) : TermPattern := .metaVar ⟨n⟩
+def constP (s : String) : TermPattern := .concrete (.const s)
 
 private def nT : Term := .fresh 42
 private def pskT : Term := .fresh 7
@@ -48,29 +49,29 @@ example :
 
 -- Well-formedness respects function arities
 example : msg1.wellFormed = true := rfl
-example : (GTermPattern.func (TSig := protocolSig.toGTermSignature) .hash [mv 0, mv 1]).wellFormed
+example : (GTermPattern.func (TSig := protocolSig.toGTermSignature) .h [mv 0, mv 1]).wellFormed
     = false := rfl
 
 -- Fact patterns: the i1Send In-premise and a state-fact premise
 example : (GFactPattern.In (Sig := protocolSig) msg1).eval val =
     .In (sencT (pairT (.const "1") nT) pskT) := rfl
-example : (GFactPattern.ProtoFact (Sig := protocolSig) .setupI
+example : (GFactPattern.ProtoFact (Sig := protocolSig) .Setup_I
       [mv 2, mv 3, mv 4, mv 5]).wellFormed = true := rfl
 
 -- Embedding a concrete fact as a pattern and evaluating round-trips
-example : (GFactPattern.ofFact (GFact.ProtoFact (Sig := protocolSig) .psk [nT, pskT, nT])).eval val
-    = .ProtoFact .psk [nT, pskT, nT] := by simp
+example : (GFactPattern.ofFact (GFact.ProtoFact (Sig := protocolSig) .Psk [nT, pskT, nT])).eval val
+    = .ProtoFact .Psk [nT, pskT, nT] := by simp
 
 -- Action patterns: Running($R, $I, <<?2,?3>,?0>)
 def runningPat : GActionPattern protocolSig :=
-  .ProtoAction .running
+  .ProtoAction .Running
     [.concrete (.const "R"), .concrete (.const "I"), pairP (pairP (mv 2) (mv 3)) (mv 0)]
 
 example : runningPat.wellFormed = true := rfl
 example : runningPat.metas = [⟨2⟩, ⟨3⟩, ⟨0⟩] := rfl
 example :
     runningPat.eval (fun _ => nT) =
-      .ProtoAction .running [.const "R", .const "I", pairT (pairT nT nT) nT] := rfl
+      .ProtoAction .Running [.const "R", .const "I", pairT (pairT nT nT) nT] := rfl
 
 -- Printing
 example : msg1.toString = "senc(pair($1, ?0), ?1)" := rfl

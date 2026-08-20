@@ -18,7 +18,7 @@ elaborates to
 ```lean
 ∀ (I R n : _) (i : Nat),
   registry.forallTraces fun dt =>
-    dt.actionAtIdx (GAction.ProtoAction .running [.const "R", .const "I", …]) i →
+    dt.actionAtIdx (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
       ∃ j : Nat, dt.actionAtIdx (GAction.Fresh n) j
 ```
 
@@ -90,12 +90,6 @@ syntax (name := tamarinPropertyTerm)
 def mkDotIdent (n : Name) : TSyntax `term :=
   ⟨mkNode ``Lean.Parser.Term.dotIdent #[mkAtom ".", mkIdent n]⟩
 
-/-- `Running` ↦ `running`, the symbol-constructor naming convention. -/
-def lowerFirst (s : String) : Name :=
-  match s.toList with
-  | [] => Name.anonymous
-  | c :: rest => Name.mkSimple (String.ofList (c.toLower :: rest))
-
 partial def elabTamTerm (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     MacroM (TSyntax `term) := do
   match stx with
@@ -129,7 +123,9 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
       match es with
       | #[t] => `(GAction.KU $t)
       | _ => Macro.throwErrorAt stx "KU takes exactly one argument"
-    | other => `(GAction.ProtoAction $(mkDotIdent (lowerFirst other)) [$es,*])
+    -- One spelling per symbol: the action constructor is named exactly as the
+    -- registry names it (`Running` ↦ `Action.Running`), as the frontend generates.
+    | other => `(GAction.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
 /-- Elaborate an antecedent into a shallow `Prop` over the trace `dt`: each

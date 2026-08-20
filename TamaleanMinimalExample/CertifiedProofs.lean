@@ -1,0 +1,77 @@
+import TamaleanMinimalExample.AnchoredIntegration
+import TamaleanCore.RefutationInteractive
+
+/-!
+# The corpus, proved automatically **and** kernel-checked
+
+`certify` states the property and nothing else — the plan is synthesized, not
+written — yet the proofs below carry only Lean's own axioms.  That combination
+is what `check?` and `check!` each miss:
+
+| tactic  | search runs        | plan checked by | axioms                    |
+|---------|--------------------|-----------------|---------------------------|
+| `check` | you wrote the plan | kernel          | clean                     |
+| `check?`| kernel             | kernel          | clean, but corpus-scale goals exhaust it |
+| `check!`| native (trusted)   | native (trusted)| `ofReduceBool`            |
+| `certify`| **elaborator**    | **kernel**      | **clean**                 |
+
+The search runs compiled during elaboration, where computation leaves no trace
+in the proof term; only its *result* — a plan — reaches the kernel, which
+re-derives and checks every step with `checkPlan`.  A plan is untrusted data, so
+a wrong one cannot yield a theorem, only a failure.
+
+Timings here: the two small properties are instant, injective agreement ≈7 s,
+nonce secrecy ≈26 s (its greedy plan is minimized from 217 nodes to 61 before
+transport — the kernel's cost grows steeply with plan length).
+-/
+
+namespace TamaleanMinimalExample.CertifiedProofs
+
+open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.Refutation.Interactive
+open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
+
+set_option maxRecDepth 8000 in
+/-- Reachability: a `Running` claim implies the nonce was freshly generated. -/
+theorem running_implies_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- Freshness collision: two registrations of the same nonce are the same step. -/
+theorem register_fresh_unique :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  certify
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
+/-- **Injective agreement (initiator)** — agreement plus commit uniqueness. -/
+theorem injective_agreement_A :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
+/-- **Nonce secrecy** — the headline property, stated and discharged in one
+tactic, with no `native_decide` anywhere in its footprint. -/
+theorem nonce_secrecy : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+-- All four depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.
+#print axioms running_implies_fresh
+#print axioms register_fresh_unique
+#print axioms injective_agreement_A
+#print axioms nonce_secrecy
+
+end TamaleanMinimalExample.CertifiedProofs

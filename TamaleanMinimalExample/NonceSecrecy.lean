@@ -13,8 +13,8 @@ resulting theorems expose only the small AND--OR fact cases consumed by
 
 namespace TamaleanMinimalExample.NonceSecrecy
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.Properties
+open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.Properties
 
 /-! ## Relational KD extraction paths with recorded decryption obligations -/
 
@@ -236,7 +236,7 @@ private theorem no_fresh_from_second_ciphertext {result nonce key : Term}
   · apply hresult.not_const
     rw [h]
     trivial
-  · exact (hresult.not_func Fun.hash [nonce] (h.trans rfl)).elim
+  · exact (hresult.not_func Fun.h [nonce] (h.trans rfl)).elim
 
 end ExtractionPath
 
@@ -290,13 +290,13 @@ private lemma kd_only_intruder_destructors {step : GStep protocolSig}
       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
       b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-      GFactPattern.eval, mv, pairP, sencP, hashP, constP]
+      GFactPattern.eval]
   all_goals
     first
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
 
 /-- Only compromise and the two honest send rules conclude network outputs. -/
-private lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
+lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Term}
     (hC : GFact.Out t ∈ step.conclusion) :
     (step.lawfulRule = revealPsk ∧ step.valuation ⟨2⟩ = t) ∨
@@ -310,35 +310,35 @@ private lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
 
 /-- Only `registerPsk` produces a PSK fact, and its key parameter is fixed by
 the produced fact. -/
-private lemma psk_only_registerPsk {step : GStep protocolSig}
+lemma psk_only_registerPsk {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {A B k : Term}
-    (hC : GFact.ProtoFact Fact.psk [A, B, k] ∈ step.conclusion) :
-    step.lawfulRule = registerPsk ∧ step.valuation ⟨2⟩ = k := by
+    (hC : GFact.ProtoFact Fact.Psk [A, B, k] ∈ step.conclusion) :
+    step.lawfulRule = registerPsk ∧ step.valuation ⟨0⟩ = k := by
   psk_sources hmem hC
 
 /-- The key emitted by a concrete compromise step came from a registered PSK,
 whose registration side condition makes it a fresh atom. -/
-private theorem revealPsk_key_isFresh {dt : GDetailedTrace protocolSig}
+theorem revealPsk_key_isFresh {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) {p : Nat} (hp : p < dt.length)
     (hrule : (dt[p]'hp).lawfulRule = revealPsk) :
     ((dt[p]'hp).valuation ⟨2⟩).IsFresh := by
   obtain ⟨_final, hsteps⟩ := htr
   obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-  have hpskPrem : GFact.ProtoFact Fact.psk
+  have hpskPrem : GFact.ProtoFact Fact.Psk
       [(dt[p]'hp).valuation ⟨0⟩, (dt[p]'hp).valuation ⟨1⟩,
        (dt[p]'hp).valuation ⟨2⟩] ∈ (dt[p]'hp).premise := by
     rw [GStep.mem_premise]
-    refine ⟨.ProtoFact .psk [mv 0, mv 1, mv 2], ?_, ?_⟩
+    refine ⟨.ProtoFact .Psk [mv 0, mv 1, mv 2], ?_, ?_⟩
     · rw [hrule]
-      simp [revealPsk, revealPskRule]
+      simp [revealPsk, revealPskRule, mv]
     · simp [GFactPattern.eval, mv]
   have hpsk := htrans.premise_avail _ hpskPrem
   obtain ⟨q, hq, _hqp, hconcl, hqrule, hqside⟩ :=
     fact_origin hpre0 hpsk
   obtain ⟨hregister, hkey⟩ := psk_only_registerPsk hqrule hconcl
-  have hfresh := hqside (GTermCondition.isFresh (mv 2)) (by
+  have hfresh := hqside (GTermCondition.isFresh (mv 0)) (by
     rw [hregister]
-    simp [registerPsk, registerPskRule])
+    simp [registerPsk, registerPskRule, mv])
   simpa [GTermCondition.eval, mv, hkey] using hfresh
 
 /-- Collapse every concrete KD chain to the network `Out` fact from which its
@@ -351,7 +351,8 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
     forall (i : Nat) {state : GState protocolSig},
       GSteps registry initialState (dt.take i) state ->
       forall {t : Term}, GFact.KD t ∈ state ->
-        Nonempty (KDExtractionBoundary dt t) := by
+        ∃ b : KDExtractionBoundary dt t,
+          b.outAt < i ∧ ∀ o ∈ b.obligations, o.stepAt < i := by
   intro i
   induction i using Nat.strong_induction_on with
   | h i ih =>
@@ -374,7 +375,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
             outPrefix := hpre0
             outAvailable := htrans.premise_avail _ houtPrem
             obligations := []
-            path := .refl t }⟩
+            path := .refl t }, hpi, by simp⟩
       · let y := (dt[p]'hp).valuation ⟨1⟩
         have hcarrierPrem : GFact.KD (pairT t y) ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
@@ -385,7 +386,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           · simp [GFactPattern.eval, pairP, pairT, mv, ht, y]
         have hcarrierState : GFact.KD (pairT t y) ∈ state0 :=
           htrans.premise_avail _ hcarrierPrem
-        obtain ⟨boundary⟩ := ih p hpi hpre0 hcarrierState
+        obtain ⟨boundary, hbOut, hbObl⟩ := ih p hpi hpre0 hcarrierState
         exact ⟨
           { carrier := boundary.carrier
             outAt := boundary.outAt
@@ -393,7 +394,9 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
             outPrefix := boundary.outPrefix
             outAvailable := boundary.outAvailable
             obligations := boundary.obligations
-            path := .fst boundary.path }⟩
+            path := .fst boundary.path },
+          Nat.lt_trans hbOut hpi,
+          fun o ho => Nat.lt_trans (hbObl o ho) hpi⟩
       · let x := (dt[p]'hp).valuation ⟨0⟩
         have hcarrierPrem : GFact.KD (pairT x t) ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
@@ -404,7 +407,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           · simp [GFactPattern.eval, pairP, pairT, mv, ht, x]
         have hcarrierState : GFact.KD (pairT x t) ∈ state0 :=
           htrans.premise_avail _ hcarrierPrem
-        obtain ⟨boundary⟩ := ih p hpi hpre0 hcarrierState
+        obtain ⟨boundary, hbOut, hbObl⟩ := ih p hpi hpre0 hcarrierState
         exact ⟨
           { carrier := boundary.carrier
             outAt := boundary.outAt
@@ -412,7 +415,9 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
             outPrefix := boundary.outPrefix
             outAvailable := boundary.outAvailable
             obligations := boundary.obligations
-            path := .snd boundary.path }⟩
+            path := .snd boundary.path },
+          Nat.lt_trans hbOut hpi,
+          fun o ho => Nat.lt_trans (hbObl o ho) hpi⟩
       · let key := (dt[p]'hp).valuation ⟨1⟩
         have hcarrierPrem : GFact.KD (sencT t key) ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
@@ -426,27 +431,32 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           refine ⟨.KU (mv 1), ?_, ?_⟩
           · rw [heq]
             simp [AttackerRules.kdApply, AttackerRules.kdApplyRule, sdecAxiom,
-              GTermPattern.occursIn, GTermPattern.occursInList, sencP, mv]
+              GTermPattern.occursIn, GTermPattern.occursInList, mv]
           · simp [GFactPattern.eval, mv, key]
         have hcarrierState : GFact.KD (sencT t key) ∈ state0 :=
           htrans.premise_avail _ hcarrierPrem
         have hkeyState : GFact.KU key ∈ state0 :=
           htrans.premise_avail _ hkeyPrem
-        obtain ⟨boundary⟩ := ih p hpi hpre0 hcarrierState
+        obtain ⟨boundary, hbOut, hbObl⟩ := ih p hpi hpre0 hcarrierState
         let obligation : KUObligation dt :=
           { key := key
             stepAt := p
             state := state0
             beforeSteps := hpre0
             available := hkeyState }
-        exact ⟨
+        refine ⟨
           { carrier := boundary.carrier
             outAt := boundary.outAt
             outBefore := boundary.outBefore
             outPrefix := boundary.outPrefix
             outAvailable := boundary.outAvailable
             obligations := obligation :: boundary.obligations
-            path := .sdec boundary.path }⟩
+            path := .sdec boundary.path },
+          Nat.lt_trans hbOut hpi, ?_⟩
+        intro o ho
+        rcases List.mem_cons.mp ho with rfl | ho
+        · exact hpi
+        · exact Nat.lt_trans (hbObl o ho) hpi
 
 /-- The two KD sources needed for a fresh atom.  Either the atom itself was a
 network output, or it was extracted from an honest first message, which also
@@ -456,11 +466,12 @@ theorem fresh_KD_sources_firstCipher {dt : GDetailedTrace protocolSig}
     {i : Nat} {state : GState protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {s : Term} (hfresh : s.IsFresh) (hKD : GFact.KD s ∈ state) :
-    ReachableFact registry dt (GFact.Out s) ∨
+    ReachableFactBefore registry dt i (GFact.Out s) ∨
       exists k,
-        ReachableFact registry dt (GFact.Out (sencT (pairT (.const "1") s) k)) ∧
-        ReachableFact registry dt (GFact.KU k) := by
-  obtain ⟨boundary⟩ := kd_extraction_boundary htr i hpre hKD
+        ReachableFactBefore registry dt i
+          (GFact.Out (sencT (pairT (.const "1") s) k)) ∧
+        ReachableFactBefore registry dt i (GFact.KU k) := by
+  obtain ⟨boundary, hbOut, hbObl⟩ := kd_extraction_boundary htr i hpre hKD
   obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ :=
     fact_origin boundary.outPrefix boundary.outAvailable
   rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
@@ -470,7 +481,7 @@ theorem fresh_KD_sources_firstCipher {dt : GDetailedTrace protocolSig}
       exact revealPsk_key_isFresh htr hp hreveal
     obtain ⟨hs, _⟩ := boundary.path.of_fresh_carrier hcarrierFresh
     left
-    refine ⟨boundary.outAt, boundary.outBefore, boundary.outPrefix, ?_⟩
+    refine ⟨boundary.outAt, hbOut, boundary.outBefore, boundary.outPrefix, ?_⟩
     have hfact : GFact.Out s = GFact.Out boundary.carrier :=
       congrArg GFact.Out hs
     exact hfact.symm ▸ boundary.outAvailable
@@ -479,7 +490,7 @@ theorem fresh_KD_sources_firstCipher {dt : GDetailedTrace protocolSig}
     have hnonceFresh : ((dt[p]'hp).valuation ⟨4⟩).IsFresh := by
       have h := hside (GTermCondition.isFresh (mv 4)) (by
         rw [_hi1]
-        simp [i1Send, i1SendRule])
+        simp [i1Send, i1SendRule, mv])
       simpa [GTermCondition.eval, mv] using h
     obtain ⟨hs, hkey⟩ :=
       ExtractionPath.fresh_from_first_ciphertext path' hfresh
@@ -487,7 +498,7 @@ theorem fresh_KD_sources_firstCipher {dt : GDetailedTrace protocolSig}
     obtain ⟨obligation, hob, hkeyeq⟩ := List.mem_map.mp hkey
     right
     refine ⟨(dt[p]'hp).valuation ⟨3⟩, ?_, ?_⟩
-    · refine ⟨boundary.outAt, boundary.outBefore, boundary.outPrefix, ?_⟩
+    · refine ⟨boundary.outAt, hbOut, boundary.outBefore, boundary.outPrefix, ?_⟩
       have hterm :
           sencT (pairT (.const "1") s) ((dt[p]'hp).valuation ⟨3⟩) =
             boundary.carrier := by
@@ -499,7 +510,7 @@ theorem fresh_KD_sources_firstCipher {dt : GDetailedTrace protocolSig}
             ((dt[p]'hp).valuation ⟨3⟩)) =
             GFact.Out boundary.carrier := congrArg GFact.Out hterm
       exact hfact.symm ▸ boundary.outAvailable
-    · refine ⟨obligation.stepAt, obligation.state,
+    · refine ⟨obligation.stepAt, hbObl _ hob, obligation.state,
         obligation.beforeSteps, ?_⟩
       simpa [hkeyeq] using obligation.available
   · have path' := boundary.path
@@ -516,9 +527,10 @@ theorem firstCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {s k : Term}
     (hKD : GFact.KD (sencT (pairT (.const "1") s) k) ∈ state) :
-    ReachableFact registry dt (GFact.Out (sencT (pairT (.const "1") s) k)) := by
+    ReachableFactBefore registry dt i
+      (GFact.Out (sencT (pairT (.const "1") s) k)) := by
   let cipher := sencT (pairT (.const "1") s) k
-  obtain ⟨boundary⟩ := kd_extraction_boundary htr i hpre hKD
+  obtain ⟨boundary, hbOut, _hbObl⟩ := kd_extraction_boundary htr i hpre hKD
   obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ :=
     fact_origin boundary.outPrefix boundary.outAvailable
   rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
@@ -536,13 +548,13 @@ theorem firstCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
   · have hnonceFresh : ((dt[p]'hp).valuation ⟨4⟩).IsFresh := by
       have h := hside (GTermCondition.isFresh (mv 4)) (by
         rw [hi1]
-        simp [i1Send, i1SendRule])
+        simp [i1Send, i1SendRule, mv])
       simpa [GTermCondition.eval, mv] using h
     have path' := boundary.path
     rw [← hcarrier] at path'
     rcases path'.first_ciphertext_cases hnonceFresh with
         hsame | hpair | htag | hnonce
-    · refine ⟨boundary.outAt, boundary.outBefore, boundary.outPrefix, ?_⟩
+    · refine ⟨boundary.outAt, hbOut, boundary.outBefore, boundary.outPrefix, ?_⟩
       have hfact : GFact.Out cipher = GFact.Out boundary.carrier :=
         congrArg GFact.Out (hsame.trans hcarrier)
       exact hfact.symm ▸ boundary.outAvailable
@@ -592,7 +604,7 @@ theorem i1Send_freshUse {dt : GDetailedTrace protocolSig} {s : Term}
 theorem i1Send_psk_of_setupI_premise {dt : GDetailedTrace protocolSig}
     {p : Nat} (hp : p < dt.length)
     (hrule : (dt[p]'hp).lawfulRule = i1Send) {args : List Term}
-    (hprem : GFact.ProtoFact Fact.setupI args ∈ (dt[p]'hp).premise)
+    (hprem : GFact.ProtoFact Fact.Setup_I args ∈ (dt[p]'hp).premise)
     {k : Term} (hk : args[3]? = some k) :
     (dt[p]'hp).valuation ⟨3⟩ = k := by
   rw [GStep.mem_premise] at hprem
@@ -600,7 +612,7 @@ theorem i1Send_psk_of_setupI_premise {dt : GDetailedTrace protocolSig}
   rw [hrule] at hfpmem
   simp only [i1Send, i1SendRule, List.mem_cons, List.not_mem_nil, or_false] at hfpmem
   rcases hfpmem with rfl | rfl
-  · simp only [GFactPattern.eval, mv, List.map_cons, List.map_nil,
+  · simp only [GFactPattern.eval, List.map_cons, List.map_nil,
       GTermPattern.eval_metaVar] at hfpeval
     injection hfpeval with _ hargs
     subst hargs
@@ -623,16 +635,17 @@ theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
     (hqfr : GFact.Fr s ∈ filterLinear (dt[q]'hq).premise)
     (hqkey : (dt[q]'hq).valuation ⟨3⟩ = k)
     (hKD : GFact.KD s ∈ state) :
-    ReachableFact registry dt (GFact.Out s) ∨
-      (ReachableFact registry dt (GFact.Out (sencT (pairT (.const "1") s) k)) ∧
-        ReachableFact registry dt (GFact.KU k)) := by
+    ReachableFactBefore registry dt i (GFact.Out s) ∨
+      (ReachableFactBefore registry dt i
+          (GFact.Out (sencT (pairT (.const "1") s) k)) ∧
+        ReachableFactBefore registry dt i (GFact.KU k)) := by
   have hfresh : s.IsFresh :=
     HonestFreshUse.isFresh (by decide) htr (i1Send_freshUse hq hqrule hqfr)
   rcases fresh_KD_sources_firstCipher htr hpre hfresh hKD with
       hout | ⟨k', houtC, hkuK⟩
   · exact .inl hout
   · -- identify the producer of the honest carrier and pin its key to `k`
-    obtain ⟨j, statej, hprej, houtMem⟩ := houtC
+    obtain ⟨j, hji, statej, hprej, houtMem⟩ := houtC
     obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ := fact_origin hprej houtMem
     rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
         ⟨hreveal, hcar⟩ | ⟨hi1, hcar⟩ | ⟨_hb2, hcar⟩
@@ -655,7 +668,7 @@ theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
         rw [GStep.mem_premise]
         refine ⟨.Fr (mv 4), ?_, ?_⟩
         · rw [hi1]
-          simp [i1Send, i1SendRule]
+          simp [i1Send, i1SendRule, mv]
         · simp [GFactPattern.eval, mv, hs4]
       have hpq : p = q :=
         fresh_consumed_unique (GRuleRegistry.frFromFresh_of_B (by decide))
@@ -663,7 +676,67 @@ theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
       subst hpq
       have hkk : k' = k := hk3.symm.trans hqkey
       subst hkk
-      exact .inr ⟨⟨j, statej, hprej, houtMem⟩, hkuK⟩
+      exact .inr ⟨⟨j, hji, statej, hprej, houtMem⟩, hkuK⟩
+    · -- the responder's tagged output cannot match the "1" tag
+      simp [sencT, pairT, hashT] at hcar
+
+/-- **Deconstruction-complete source for a registered psk.**  A value consumed
+fresh by `registerPsk` is only ever an encryption *key*, never a first-message
+payload, so — mirroring Tamarin's single `Reveal_psk` source for `!KU(~psk)` —
+its destruction knowledge has exactly one origin: a network output of the
+value itself (which only `Reveal_psk` produces).  The cipher-extraction case
+of `fresh_KD_sources_firstCipher` is impossible here, because a matching honest
+`i1Send` output would force the psk to equal that step's fresh nonce, colliding
+two distinct fresh consumers (`fresh_consumed_unique`) and hence identifying
+`registerPsk` with `i1Send`. -/
+theorem fresh_KD_sources_registeredPsk {dt : GDetailedTrace protocolSig}
+    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {i : Nat} {state : GState protocolSig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    {s : Term} {q : Nat} (hq : q < dt.length)
+    (hqrule : (dt[q]'hq).lawfulRule = registerPsk)
+    (hqfr : GFact.Fr s ∈ filterLinear (dt[q]'hq).premise)
+    (hKD : GFact.KD s ∈ state) :
+    ReachableFactBefore registry dt i (GFact.Out s) := by
+  have hfresh : s.IsFresh :=
+    HonestFreshUse.isFresh (by decide) htr (registerPsk_freshUse hq hqrule hqfr)
+  rcases fresh_KD_sources_firstCipher htr hpre hfresh hKD with
+      hout | ⟨k, houtC, _hkuK⟩
+  · exact hout
+  · -- the cipher-extraction case is impossible for a registered psk
+    obtain ⟨j, _hji, statej, hprej, houtMem⟩ := houtC
+    obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ := fact_origin hprej houtMem
+    rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
+        ⟨hreveal, hcar⟩ | ⟨hi1, hcar⟩ | ⟨_hb2, hcar⟩
+    · -- a compromise output is a fresh atom, not a structured ciphertext
+      have hcarFresh : (sencT (pairT (.const "1") s) k).IsFresh := by
+        rw [← hcar]
+        exact revealPsk_key_isFresh htr hp hreveal
+      exact (hcarFresh.not_func Fun.senc [pairT (.const "1") s, k] rfl).elim
+    · -- honest sender: its fresh nonce would equal the psk `s`, colliding two
+      -- distinct fresh consumers (`registerPsk` step `q` and `i1Send` step `p`)
+      have hcar' := hcar
+      simp only [sencT, pairT] at hcar'
+      injection hcar' with _ hargs
+      injection hargs with hpaireq _
+      injection hpaireq with _ hargs2
+      injection hargs2 with _ hrest2
+      injection hrest2 with hs4 _
+      have hfrPrem : GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
+        refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
+        rw [GStep.mem_premise]
+        refine ⟨.Fr (mv 4), ?_, ?_⟩
+        · rw [hi1]
+          simp [i1Send, i1SendRule, mv]
+        · simp [GFactPattern.eval, mv, hs4]
+      have hpq : p = q :=
+        fresh_consumed_unique (GRuleRegistry.frFromFresh_of_B (by decide))
+          htr hfu hp hq hfrPrem hqfr
+      subst hpq
+      rw [hi1] at hqrule
+      have hname := congrArg (fun rule : GLawfulProtocolRule protocolSig =>
+        rule.rule.name) hqrule
+      simp [i1Send, i1SendRule, registerPsk, registerPskRule] at hname
     · -- the responder's tagged output cannot match the "1" tag
       simp [sencT, pairT, hashT] at hcar
 
@@ -677,7 +750,7 @@ private lemma ku_only_coerce_pub_genFresh_or_constructor {step : GStep protocolS
     step.lawfulRule = AttackerRules.coerce protocolSig ∨
     step.lawfulRule = AttackerRules.pub protocolSig ∨
     step.lawfulRule = AttackerRules.genFresh protocolSig ∨
-    step.lawfulRule.rule = AttackerRules.kuApplyRule protocolSig Fun.hash ∨
+    step.lawfulRule.rule = AttackerRules.kuApplyRule protocolSig Fun.h ∨
     step.lawfulRule.rule = AttackerRules.kuApplyRule protocolSig Fun.senc ∨
     step.lawfulRule.rule = AttackerRules.kuApplyRule protocolSig Fun.pair := by
   psk_sources hmem hC
@@ -709,9 +782,9 @@ theorem honestFreshUse_KU_source_KD {dt : GDetailedTrace protocolSig}
     {i : Nat} {state : GState protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {t : Term} (huse : HonestFreshUse dt t) (hKU : GFact.KU t ∈ state) :
-    ReachableFact registry dt (GFact.KD t) := by
+    ReachableFactBefore registry dt i (GFact.KD t) := by
   have hfresh : t.IsFresh := HonestFreshUse.isFresh (by decide) htr huse
-  obtain ⟨p, hp, _hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+  obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
   rcases ku_only_coerce_pub_genFresh_or_constructor hrule hconcl with
       hcoerce | hpub | hgenFresh | hhash | hsenc | hpair
   · have htr' := htr
@@ -730,7 +803,7 @@ theorem honestFreshUse_KU_source_KD {dt : GDetailedTrace protocolSig}
         simp [AttackerRules.coerce]
       · simp [GFactPattern.eval, AttackerRules.x,
           AttackerRules.x_id, ht]
-    exact ⟨p, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
+    exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
   · exact (AttackerRules.pub_not_producer hp hpub hconcl hside hfresh).elim
   · obtain ⟨q, hq, hqcons, hqnotGenFresh⟩ := huse
     exact (AttackerRules.genFresh_not_producer
@@ -750,10 +823,11 @@ theorem firstCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {s k : Term}
     (hKU : GFact.KU (sencT (pairT (.const "1") s) k) ∈ state) :
-    ReachableFact registry dt (GFact.KD (sencT (pairT (.const "1") s) k)) ∨
-    ReachableFact registry dt (GFact.KU k) := by
+    ReachableFactBefore registry dt i
+      (GFact.KD (sencT (pairT (.const "1") s) k)) ∨
+    ReachableFactBefore registry dt i (GFact.KU k) := by
   let cipher := sencT (pairT (.const "1") s) k
-  obtain ⟨p, hp, _hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+  obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
   rcases ku_only_coerce_pub_genFresh_or_constructor hrule hconcl with
       hcoerce | hpub | hgenFresh | hhash | hsenc | hpair
   · have htr' := htr
@@ -773,7 +847,7 @@ theorem firstCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
       · simp [GFactPattern.eval, AttackerRules.x,
           AttackerRules.x_id, ht]
     left
-    exact ⟨p, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
+    exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
   · have hconst := AttackerRules.pub_concludes_const hp hpub hconcl hside
     simp [sencT, GTerm.IsConst] at hconst
   · obtain ⟨_final, hsteps⟩ := htr
@@ -789,7 +863,7 @@ theorem firstCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     right
-    exact ⟨p, state0, hpre0,
+    exact ⟨p, hpi, state0, hpre0,
       htrans.premise_avail _ (senc_kuApply_key_premise hsenc hconcl)⟩
   · rw [GStep.conclusion, hpair] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
@@ -805,10 +879,10 @@ theorem secondCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {s k : Term}
     (hKD : GFact.KD (sencT (pairT (.const "2") (hashT s)) k) ∈ state) :
-    ReachableFact registry dt
+    ReachableFactBefore registry dt i
       (GFact.Out (sencT (pairT (.const "2") (hashT s)) k)) := by
   let cipher := sencT (pairT (.const "2") (hashT s)) k
-  obtain ⟨boundary⟩ := kd_extraction_boundary htr i hpre hKD
+  obtain ⟨boundary, hbOut, _hbObl⟩ := kd_extraction_boundary htr i hpre hKD
   obtain ⟨p, hp, _hpo, hconcl, hrule, hside⟩ :=
     fact_origin boundary.outPrefix boundary.outAvailable
   rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
@@ -826,7 +900,7 @@ theorem secondCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
   · have hnonceFresh : ((dt[p]'hp).valuation ⟨4⟩).IsFresh := by
       have h := hside (GTermCondition.isFresh (mv 4)) (by
         rw [hi1]
-        simp [i1Send, i1SendRule])
+        simp [i1Send, i1SendRule, mv])
       simpa [GTermCondition.eval, mv] using h
     have path' := boundary.path
     rw [← hcarrier] at path'
@@ -841,7 +915,7 @@ theorem secondCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
     rw [← hcarrier] at path'
     rcases path'.second_ciphertext_cases with
         hsame | hpair | htag | hhash
-    · refine ⟨boundary.outAt, boundary.outBefore, boundary.outPrefix, ?_⟩
+    · refine ⟨boundary.outAt, hbOut, boundary.outBefore, boundary.outPrefix, ?_⟩
       have hfact : GFact.Out cipher = GFact.Out boundary.carrier :=
         congrArg GFact.Out (hsame.trans hcarrier)
       exact hfact.symm ▸ boundary.outAvailable
@@ -858,11 +932,11 @@ theorem secondCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state)
     {s k : Term}
     (hKU : GFact.KU (sencT (pairT (.const "2") (hashT s)) k) ∈ state) :
-    ReachableFact registry dt
+    ReachableFactBefore registry dt i
       (GFact.KD (sencT (pairT (.const "2") (hashT s)) k)) ∨
-    ReachableFact registry dt (GFact.KU k) := by
+    ReachableFactBefore registry dt i (GFact.KU k) := by
   let cipher := sencT (pairT (.const "2") (hashT s)) k
-  obtain ⟨p, hp, _hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+  obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
   rcases ku_only_coerce_pub_genFresh_or_constructor hrule hconcl with
       hcoerce | hpub | hgenFresh | hhash | hsenc | hpair
   · have htr' := htr
@@ -882,7 +956,7 @@ theorem secondCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
       · simp [GFactPattern.eval, AttackerRules.x,
           AttackerRules.x_id, ht]
     left
-    exact ⟨p, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
+    exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
   · have hconst := AttackerRules.pub_concludes_const hp hpub hconcl hside
     simp [sencT, GTerm.IsConst] at hconst
   · obtain ⟨_final, hsteps⟩ := htr
@@ -898,7 +972,7 @@ theorem secondCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     right
-    exact ⟨p, state0, hpre0,
+    exact ⟨p, hpi, state0, hpre0,
       htrans.premise_avail _ (senc_kuApply_key_premise hsenc hconcl)⟩
   · rw [GStep.conclusion, hpair] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
