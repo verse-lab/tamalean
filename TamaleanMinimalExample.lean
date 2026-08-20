@@ -1,6 +1,7 @@
 import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.BackwardSearchTests
+import TamaleanMinimalExample.CertifiedProofs
 import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula

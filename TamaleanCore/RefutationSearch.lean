@@ -1,5 +1,6 @@
 import TamaleanCore.RefutationChecker
 import TamaleanCore.LinearCollision
+import TamaleanCore.PlanEncoding
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -573,5 +574,210 @@ def planRenderList : List (Plan Sig) → String
   | [p] => planRender p
   | p :: ps => s!"{planRender p} | {planRenderList ps}"
 end
+
+
+
+/-! ## Certified synthesis: search in the elaborator, verify in the kernel
+
+`check?` pays for synthesis twice over: the kernel evaluates every *candidate*
+reduction the greedy search considers (≈13× the checker work of the plan it
+finally emits), and it does so through `whnf`, where each intermediate context
+is an allocated term.  `check!` avoids that by running the search compiled —
+but it leaves the plan symbolic, so `native_decide` evaluates
+`checkPlan … (synthPlan …)`, putting the *search itself* inside the trusted
+evaluation.
+
+Neither is necessary.  A plan is untrusted data: anything may produce it as
+long as `checkPlan` verifies it, and computation performed during elaboration
+leaves no trace in the proof term.  So the search can run compiled in the
+elaborator and hand the kernel its result — costing no axiom at all.
+
+The obstacle is reification: `Plan Sig` is signature-dependent, so a
+meta-program cannot name its type statically, and protocol symbols have no
+enumeration to print them from.  A **sketch** sidesteps both: it records only
+the search's *choices* — the index of the move taken at each node — and is
+signature-independent, so it evaluates and reifies as ordinary data.  The
+kernel replays those choices (`materialize`) and checks the plan they build
+(`checkPlan`), which is the same verified checker as always. -/
+
+/-- The choices a greedy run made, with no reference to the signature: the
+index (into `chaseMoves`) of the move taken at each node, or how the node
+closed.  Untrusted — `checkSketchPlan` re-derives and verifies everything. -/
+inductive Sketch where
+  /-- The node closed syntactically (`contra`). -/
+  | close
+  /-- The node closed through the saturation suffix. -/
+  | suffix
+  /-- Take move `move` of `chaseMoves`, then continue with one sub-sketch per
+  surviving branch. -/
+  | node (move : Nat) (subs : List Sketch)
+  deriving Inhabited, Repr
+
+/-- The first move `chaseMoves` offers that the checker accepts with progress,
+as an index into that list — mirroring `acceptedMoves`' winners-first ranking
+(a move whose branches all close is taken before one that merely progresses). -/
+def firstAcceptedIdx (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Option (Nat × Reduction Sig × List (Ctx Sig)) :=
+  let scored := (chaseMoves registry refs ctx memo).zipIdx.filterMap fun (r, i) =>
+    match checkReductionPruned registry refs ctx r with
+    | some [] => some (i, r, ([] : List (Ctx Sig)))
+    | some ctxs => if progresses ctx ctxs then some (i, r, ctxs) else none
+    | none => none
+  match scored.find? fun (_, _, ctxs) => ctxs.isEmpty with
+  | some win => some win
+  | none => scored.head?
+
+/-- Greedy search recording only its choices.  Mirrors `goGreedyKernel`, but is
+meant to run **compiled**, in the elaborator. -/
+def synthSketch (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Option Sketch
+  | fuel, ctx, memo =>
+    if checkCloser ctx .contra then some .close
+    else match tryCloseSuffix registry refs ctx with
+      | some _ => some .suffix
+      | none =>
+        match fuel with
+        | 0 => none
+        | fuel + 1 =>
+          match firstAcceptedIdx registry refs ctx memo with
+          | none => none
+          | some (i, r, ctxs) =>
+              let memo' := Memo.update ctx memo r
+              let subs := ctxs.map fun c => synthSketch registry refs fuel c memo'
+              if subs.all Option.isSome then
+                some (.node i (subs.filterMap id))
+              else none
+
+/-- Rebuild the plan a sketch describes.  Untrusted: every reduction it selects
+is re-checked by `checkPlan`, and a sketch that does not describe a plan at all
+yields `none` (hence `false`). -/
+def materialize (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Sketch → Option (Plan Sig)
+  | _, _, _, .close => some (.close .contra)
+  | _, ctx, _, .suffix => tryCloseSuffix registry refs ctx
+  | 0, _, _, .node _ _ => none
+  | fuel + 1, ctx, memo, .node i subs =>
+      match (chaseMoves registry refs ctx memo)[i]? with
+      | none => none
+      | some r =>
+        match checkReductionPruned registry refs ctx r with
+        | none => none
+        | some ctxs =>
+          if ctxs.length = subs.length then
+            let memo' := Memo.update ctx memo r
+            let plans := (ctxs.zip subs).map fun (c, s) => materialize registry refs fuel c memo' s
+            if plans.all Option.isSome then some (.reduce r (plans.filterMap id)) else none
+          else none
+
+/-- Replay a sketch and check the plan it describes.  This is `checkPlan`
+composed with an untrusted reconstruction, so its soundness is `checkPlan`'s. -/
+def checkSketchPlan (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig)
+    (sk : Sketch) : Bool :=
+  match materialize registry refs fuel ctx {} sk with
+  | some plan => checkPlan registry refs ctx plan
+  | none => false
+
+theorem checkSketchPlan_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry))
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (fuel : Nat) (ctx : Ctx Sig) (sk : Sketch)
+    (h : checkSketchPlan registry refs fuel ctx sk = true) :
+    CtxRealized registry dt ctx → False := by
+  unfold checkSketchPlan at h
+  split at h
+  · exact checkPlan_sound registry refs htr hfu _ ctx h
+  · exact absurd h (by simp)
+
+
+
+/-! ## Emitting a minimal plan
+
+The greedy driver commits to the first applicable move at every node, and the
+closing suffix applies every saturation move that sticks.  Both overshoot: on
+nonce secrecy the plan comes out at 217 nodes where 61 suffice, and the kernel's
+cost grows steeply with plan length.  Rather than shrink the result afterwards,
+the two places that *create* the slack decide it as they build:
+
+* a step whose continuation already checks without it is not emitted at all —
+  at any position in a chain, tail first, so dropping one exposes the next
+  (`minimizeChain`);
+* the greedy driver applies that to every node as it returns, and because
+  children are finished first a single bottom-up pass reaches the fixpoint
+  (`goGreedyMin`).
+
+Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
+63 → 25 (the hand-written plan is 44), which is exactly what a separate
+post-hoc minimizer finds — but produced directly, in one pass.
+
+Both tests are the *verified* checker run on the candidate, so this is choice,
+not trust: whatever is emitted is checked again.  These live apart from
+`goGreedyKernel`, which `check?` reduces **in the kernel** and must stay as lean
+as possible. -/
+
+/-- Drop every step a linear chain does not need — at any position, not just at
+the head: the tail is minimized first, then this step is tested against the
+minimized tail, and dropping one exposes the next.  (`goGreedyMin` gets this for
+free from its own recursion; a suffix chain is assembled by `buildSuffixChain`
+and needs it applied.) -/
+private partial def minimizeChain (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Plan Sig
+  | .reduce r [sub] =>
+      match checkReductionPruned registry refs ctx r with
+      | some [next] =>
+          let sub' := minimizeChain registry refs next sub
+          if checkPlan registry refs ctx sub' then minimizeChain registry refs ctx sub'
+          else .reduce r [sub']
+      | _ => .reduce r [sub]
+  | p => p
+
+/-- `tryCloseSuffix`, emitting only the moves the closure needs. -/
+def tryCloseSuffixMin (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
+  let (ctx1, ms1) := applyPhase registry refs ctx0
+    (freshUniqueMoves ctx0 ++ chainUniqueMoves registry ctx0)
+  let (ctx2, ms2) := applyPhaseIter registry refs
+    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
+  let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
+  if checkCloser ctx3 .contra then
+    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
+    if ms.isEmpty then some (.close .contra)
+    else (buildSuffixChain registry refs ctx ms).map (minimizeChain registry refs ctx)
+  else none
+
+/-- The greedy search, emitting a minimal plan: same choices as
+`goGreedyKernel`, but steps its own continuation does not need are dropped as
+the node returns. -/
+partial def goGreedyMin (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
+  | fuel, ctx, memo =>
+    if checkCloser ctx .contra then .ok (.close .contra)
+    else match tryCloseSuffixMin registry refs ctx with
+      | some suffix => .ok suffix
+      | none =>
+        match fuel with
+        | 0 => .error (stuckReason registry refs ctx)
+        | fuel + 1 =>
+          match acceptedMoves registry refs ctx memo with
+          | [] => .error (stuckReason registry refs ctx)
+          | (r, ctxs) :: _ =>
+            match combineBranches (ctxs.map fun c =>
+                goGreedyMin registry refs fuel c (Memo.update ctx memo r)) with
+            | .error e => .error e
+            | .ok subs => .ok (minimizeChain registry refs ctx (.reduce r subs))
+
+/-- The plan `certify` transports out of the kernel's world: synthesized
+minimal, encoded, and re-checked on the other side. -/
+def synthPlanData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Option Checker.PlanD :=
+  match goGreedyMin registry refs fuel ctx {} with
+  | .ok plan => Checker.encodePlan registry plan
+  | .error _ => none
 
 end TamaleanCore.Refutation.Search

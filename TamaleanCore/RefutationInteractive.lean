@@ -638,4 +638,215 @@ elab "check!" fuel:num : tactic => checkSynthNativeCore none fuel.getNat
 elab "check!" fuel:num " using " refsStx:term : tactic =>
   checkSynthNativeCore (some refsStx.raw) fuel.getNat
 
+/-! ## `certify` — synthesize in the elaborator, verify in the kernel
+
+`check?` runs the search *in the kernel*, which evaluates every candidate
+reduction it considers (≈13× the checker work of the plan it finally emits) as
+allocated terms — minutes, then memory.  `check!` runs it compiled but leaves
+the plan symbolic, so `native_decide` evaluates `checkPlan … (synthPlan …)`:
+the search sits inside the trusted evaluation, and the proof carries
+`ofReduceBool`.
+
+`certify` does neither.  The search runs compiled **during elaboration**, where
+computation leaves no trace in the proof term, and hands the kernel only its
+choices (a `Search.Sketch`).  The kernel replays them and checks the resulting
+plan with the same verified `checkPlan`.  Fast search, kernel-checked result,
+and the axioms of an ordinary proof. -/
+
+private unsafe def evalPlanDataImpl (e : Expr) : MetaM (Option Checker.PlanD) := do
+  evalExpr (Option Checker.PlanD) (← mkAppM ``Option #[mkConst ``Checker.PlanD]) e
+
+@[implemented_by evalPlanDataImpl]
+private def evalPlanData (_e : Expr) : MetaM (Option Checker.PlanD) := return none
+
+/-! ## Rebuilding the plan as a term
+
+The transported `PlanD` is decoded **here**, in the elaborator, into a literal
+`Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
+inside the checked expression instead would hand the kernel a suspended
+computation rather than a value, and every structural inspection `checkPlan`
+makes would re-reduce it (measured: 10 s becomes minutes).
+
+Protocol symbols are the one part a meta-program cannot spell: they are
+recovered by evaluating one table lookup per *distinct* symbol
+(`sig.funSymbols[i]?`, `factSyms registry [i]?`, …) and caching the resulting
+constructor term. -/
+
+private def natE (n : Nat) : Expr := mkNatLit n
+
+private def listE (ty : Expr) (es : List Expr) : Expr :=
+  es.foldr (fun e acc => mkAppN (mkConst ``List.cons [levelZero]) #[ty, e, acc])
+    (mkApp (mkConst ``List.nil [levelZero]) ty)
+
+/-- Symbol tables, resolved once per index and cached. -/
+private structure SymCtx where
+  sig : Expr
+  tsig : Expr
+  funs : Expr
+  facts : Expr
+  actions : Expr
+  cache : IO.Ref (Std.HashMap (Nat × Nat) Expr)
+
+/-- Resolve `tbl[i]?` to the constructor it denotes. -/
+private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr := do
+  if let some e := (← sc.cache.get)[(tag, i)]? then return e
+  -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
+  let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
+  match_expr v with
+  | Option.some _ x =>
+      sc.cache.modify (·.insert (tag, i) x)
+      return x
+  | _ => throwError "certify: symbol {i} is not in the registry's table"
+
+private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
+private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
+
+private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
+  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, natE n]
+  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, mkStrLit s]
+  | .func f args => do
+      let fE ← symAt sc 0 sc.funs f
+      let asE ← args.mapM (termE sc)
+      return mkAppN (mkConst ``GTerm.func)
+        #[sc.tsig, fE, listE (mkApp (mkConst ``GTerm) sc.tsig) asE]
+
+private partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
+  | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
+  | .concrete t => do
+      return mkAppN (mkConst ``GTermPattern.concrete) #[sc.tsig, ← termE sc t]
+  | .func f args => do
+      let fE ← symAt sc 0 sc.funs f
+      let asE ← args.mapM (patE sc)
+      return mkAppN (mkConst ``GTermPattern.func)
+        #[sc.tsig, fE, listE (mkApp (mkConst ``GTermPattern) sc.tsig) asE]
+
+private def patsE (sc : SymCtx) (ps : List Checker.PatD) : MetaM Expr := do
+  return listE (mkApp (mkConst ``GTermPattern) sc.tsig) (← ps.mapM (patE sc))
+
+private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
+  | .In t => do return mkAppN (mkConst ``GFactPattern.In) #[sc.sig, ← patE sc t]
+  | .Out t => do return mkAppN (mkConst ``GFactPattern.Out) #[sc.sig, ← patE sc t]
+  | .Fr t => do return mkAppN (mkConst ``GFactPattern.Fr) #[sc.sig, ← patE sc t]
+  | .KD t => do return mkAppN (mkConst ``GFactPattern.KD) #[sc.sig, ← patE sc t]
+  | .KU t => do return mkAppN (mkConst ``GFactPattern.KU) #[sc.sig, ← patE sc t]
+  | .proto s args => do
+      return mkAppN (mkConst ``GFactPattern.ProtoFact)
+        #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
+
+private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
+  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.sig, ← patE sc t]
+  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.sig, ← patE sc t]
+  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.sig, ← patE sc t]
+  | .proto a args => do
+      return mkAppN (mkConst ``GActionPattern.ProtoAction)
+        #[sc.sig, ← symAt sc 2 sc.actions a, ← patsE sc args]
+
+private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
+  | .action A i => do
+      return mkAppN (mkConst ``FormulaAtom.action) #[sc.sig, ← actE sc A, timeE i]
+  | .tLt a b => return mkAppN (mkConst ``FormulaAtom.tLt) #[sc.sig, timeE a, timeE b]
+  | .tEq a b => return mkAppN (mkConst ``FormulaAtom.tEq) #[sc.sig, timeE a, timeE b]
+  | .mEq a b => do
+      return mkAppN (mkConst ``FormulaAtom.mEq) #[sc.sig, ← patE sc a, ← patE sc b]
+
+private def sortE : Nat → Expr
+  | 0 => mkConst ``VarSort.msg
+  | 1 => mkConst ``VarSort.fresh
+  | _ => mkConst ``VarSort.pub
+
+private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
+  | .tt => return mkApp (mkConst ``NNFFormula.tt) sc.sig
+  | .ff => return mkApp (mkConst ``NNFFormula.ff) sc.sig
+  | .atom pos a => do
+      return mkAppN (mkConst ``NNFFormula.atom)
+        #[sc.sig, mkConst (if pos then ``Bool.true else ``Bool.false), ← atomE sc a]
+  | .and f g => do
+      return mkAppN (mkConst ``NNFFormula.and) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
+  | .or f g => do
+      return mkAppN (mkConst ``NNFFormula.or) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
+  | .allM s x f => do
+      return mkAppN (mkConst ``NNFFormula.allM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
+  | .exM s x f => do
+      return mkAppN (mkConst ``NNFFormula.exM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
+  | .allT i f => do
+      return mkAppN (mkConst ``NNFFormula.allT) #[sc.sig, timeE i, ← fmlE sc f]
+  | .exT i f => do
+      return mkAppN (mkConst ``NNFFormula.exT) #[sc.sig, timeE i, ← fmlE sc f]
+
+private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
+  | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
+  | .consumes A L off => do
+      return mkAppN (mkConst ``Reduction.consumes)
+        #[sc.sig, ← actE sc A, ← factE sc L, natE off]
+  | .actionOrigin A => do
+      return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
+  | .freshUnique n => do
+      return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
+  | .openExistsAction f => do
+      return mkAppN (mkConst ``Reduction.openExistsAction) #[sc.sig, ← fmlE sc f]
+  | .decomposeFormula f => do
+      return mkAppN (mkConst ``Reduction.decomposeFormula) #[sc.sig, ← fmlE sc f]
+  | .stepActionEq a b => do
+      return mkAppN (mkConst ``Reduction.stepActionEq) #[sc.sig, ← actE sc a, ← actE sc b]
+  | .rewriteObserved A s d => do
+      return mkAppN (mkConst ``Reduction.rewriteObserved)
+        #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
+  | .decomposeTermEq a b => do
+      return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
+  | .openExistsFormula f => do
+      return mkAppN (mkConst ``Reduction.openExistsFormula) #[sc.sig, ← fmlE sc f]
+  | .chainUnique A n chain off => do
+      let cs ← chain.mapM (factE sc)
+      return mkAppN (mkConst ``Reduction.chainUnique)
+        #[sc.sig, ← actE sc A, ← patE sc n,
+          listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
+
+private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
+  | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
+  | .reduce r cases => do
+      let cs ← cases.mapM (planE sc)
+      return mkAppN (mkConst ``Plan.reduce)
+        #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
+
+/-- `certify [fuel] [using refs]` — synthesize compiled, verify in the kernel. -/
+def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+  refuteEnterCore refsStx?
+  if (← getGoals).isEmpty then return
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let fuelE := mkNatLit fuel
+    -- the search runs compiled, here in the elaborator: no axiom, no kernel work
+    let some planD ← evalPlanData
+        (← mkAppM ``Search.synthPlanData #[registry, refsExpr, fuelE, ctx])
+      | do
+        let msg ← evalSynthOutcome
+          (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
+        throwError "certify: {if msg.isEmpty then "the search found no plan" else msg}\n\
+(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)"
+    let sc : SymCtx := {
+      sig, tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
+      funs := mkApp (mkConst ``GTermSignature.funSymbols)
+        (mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig)
+      facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
+      actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
+      cache := ← IO.mkRef {} }
+    let planExpr ← planE sc planD
+    -- Discharge exactly as a stored plan would be: `rfl`, whose type forces the
+    -- kernel — and only the kernel — to evaluate `checkPlan … ≡ true`.
+    -- (`mkDecideProof` would run the same computation through Meta whnf first,
+    -- allocating an `Expr` per reduction step.)
+    let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
+    g.assign (mkAppN (mkConst ``checkPlan_sound)
+      #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+  replaceMainGoal []
+
+elab "certify" : tactic => certifyCore none
+elab "certify" " using " refsStx:term : tactic => certifyCore (some refsStx.raw)
+elab "certify" fuel:num : tactic => certifyCore none fuel.getNat
+elab "certify" fuel:num " using " refsStx:term : tactic =>
+  certifyCore (some refsStx.raw) fuel.getNat
+
 end TamaleanCore.Refutation.Interactive
