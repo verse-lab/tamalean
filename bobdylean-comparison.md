@@ -189,7 +189,62 @@ single definition rather than by discipline.
 
 ---
 
-## 8. Maintenance
+## 8. If we ever went modulo-E: completeness, and integration
+
+Recorded here because both questions come back.
+
+### 8.1 Three different completeness notions, kept apart
+
+* **Equational completeness** — do we find all E-matchers? Tamarin variant-refines each
+  rule using the finite variant property, so matching modulo E reduces to matching modulo
+  AC. For exponent commutativity alone, the E-matcher set is the splittings of a sorted
+  exponent list: finite and computable. Same conditions, and our theory satisfies them.
+  No gap in principle.
+* **Case-analysis completeness** — for a refutation prover this is a **soundness**
+  obligation, not a completeness one, which is a *sharper* requirement than Tamarin's. We
+  assume the property fails and derive False by case-splitting on producers; if the
+  producer set misses a case we refute the cases we listed and wrongly conclude False.
+  Hence `rawSources.complete`, proved from `clash_sound`. Tamarin's `sources` lemmas play
+  the same role and Tamarin verifies them by induction itself. Corollary: modulo E,
+  `clash` going unsound costs us **soundness** via `rawSources.complete`, not merely
+  completeness.
+* **Search completeness** — will the automation find the plan? We are greedy
+  (`goGreedyMin`); Tamarin explores exhaustively with heuristics and is a semi-decision
+  procedure. This is the standing gap, it has nothing to do with equational theories, and
+  no amount of normalization work changes it.
+
+Separately, a completeness-of-*model* gap: `builtins: diffie-hellman` has the AC exponent
+product, inverses and `1`. We would be complete for a strictly weaker theory. Reaching
+Tamarin's needs AC matching — multiset reasoning, NP-hard in general — which is a step up,
+not an increment.
+
+### 8.2 Could our approach be ported into DyLean?
+
+In principle yes, in practice a large addition, and probably not the best trade.
+
+* Their symbolic bytestrings are **ground** (§2.2). Backward search needs patterns with
+  unknowns, so a metavariable layer their design deliberately does not have would have to
+  come first.
+* Their protocols are monadic *code*, not rule data; inversion needs the protocol as an
+  invertible relation on states. Their `step` tactic already walks the code pulling Hoare
+  triples, so there is a bridge, but extracting rules from code is real work.
+* What would be free on their side: ground-to-ground equality already *is* `≈_E`
+  (`DecidableEq Bytes`), so in a delayed-constraint scheme every constraint that becomes
+  ground discharges for nothing. Pattern-vs-ground matching modulo E is the part neither
+  project has.
+* The hook, if the conversation ever goes that way: the paper lists "more automated proof
+  methodologies, such as ones inspired from Tamarin's dependency graphs or ProVerif's Horn
+  clauses" as future work. Backward search is on their roadmap.
+* Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
+  the module system and `grind` versus our v4.26.0 with mathlib. Restating beats depending
+  — `NormalizationSpec.lean` is their metatheory over our terms, and that worked.
+
+Best guess at the natural collaboration: share the equational layer and the case-study
+models, each project keeping its own proof engine. The pattern layer plus constraint store
+is the piece worth designing jointly, because neither codebase has it and it is the hard
+part.
+
+## 9. Maintenance
 
 Update this file when: a claim here is contradicted by a new version of the paper or
 repos; we wire a normalizer into checker equality (§2 rows change); or we prove any DH
