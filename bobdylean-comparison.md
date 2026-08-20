@@ -54,6 +54,13 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:2469`)
   `eval_determines_fails`, built at the DH model's own `key = Y^x` shape. DyLean never
   meets this because it never asks which rule produced a fact. Syntactic-equality-is-`≈_E`
   therefore buys them everything and buys us the statements but not the proofs.
+  *Not necessarily fatal*: the ambiguity is positional — it arises only where a pattern
+  is an `exp`-tower with two variable exponents. In the DH model that is the derived key
+  and nothing else; the message premise
+  (`In(sign(format($0, ?2, ?1, exp($g, ?5), ?6), ?4))`) pins both `?5` and `?6`
+  determinately. Inverting through the message rather than the key needs no enumeration,
+  which is exactly what `dh.spthy`'s `types [sources]` lemma tells Tamarin to do, and
+  what our source-refinement layer is the mechanism for.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
   `KeyedExtraction` + `AtomicSources` ≈ 2,690 lines, 53 theorems. DyLean has no analogue
   and needs none. But its correctness rests on `ExtractStep.isSubterm`
