@@ -33,13 +33,23 @@ variable {TSig : GTermSignature}
 /-! ## A total order on ground terms (to canonicalize exponent order)
 
 Any total order works; we use a structural one, comparing function heads by their
-signature name (`funName`) so no `Ord` instance on `FunSym` is required. -/
+position in the signature's own enumeration, so no `Ord` instance on `FunSym` is
+required.
+
+Not by `funName`: nothing requires display names to be injective, and two symbols
+sharing one would compare `.eq` while being distinct — which is not a total order, and
+would give E-equal towers *different* normal forms depending on insertion order.
+`funSymbols_complete` is what makes `funIdx` injective. -/
+
+/-- A symbol's position in `TSig.funSymbols`.  Injective, because the enumeration is
+complete (`funIdx_inj` in `DHNormalizeSpec.lean`). -/
+def funIdx (TSig : GTermSignature) (f : TSig.FunSym) : Nat := TSig.funSymbols.idxOf f
 
 mutual
 def cmp : GTerm TSig → GTerm TSig → Ordering
   | .fresh n, .fresh m => compare n m
   | .const s, .const s' => compare s s'
-  | .func f as, .func g bs => (compare (TSig.funName f) (TSig.funName g)).then (cmpList as bs)
+  | .func f as, .func g bs => (compare (funIdx TSig f) (funIdx TSig g)).then (cmpList as bs)
   | .fresh _, _ => .lt
   | _, .fresh _ => .gt
   | .const _, _ => .lt
