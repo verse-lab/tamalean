@@ -28,6 +28,7 @@ import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
+import TamaleanCore.PlanEncoding
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
 import TamaleanCore.RefutationInteractive
