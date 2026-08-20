@@ -9,6 +9,7 @@ import TamaleanCore.CertName
 import TamaleanCore.Checker
 import TamaleanCore.CheckerTactic
 import TamaleanCore.Clash
+import TamaleanCore.ClashDH
 import TamaleanCore.Consequent
 import TamaleanCore.Constraint
 import TamaleanCore.ConsumeBridge
