@@ -1,4 +1,4 @@
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 import TamaleanCore.DerivedSources
 
 /-!
@@ -20,8 +20,8 @@ specific), so those keep falling back to a user `SourceRefinement`.
 namespace TamaleanMinimalExample.DerivedSourcesDemo
 
 open TamaleanCore TamaleanCore.DerivedSources
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+
 
 /-- **The MinimalPSK registry is standard** — discharged entirely by `decide`
 (`defaultAttackerRules ++ protocolRules`; protocol rules conclude no `KU`/`KD`; the
@@ -31,7 +31,7 @@ theorem registry_standard : registry.Standard :=
 
 /-- The protocol's first and second ciphertexts (compound attacker facts). -/
 def firstCipher : protocolSig.GTermPattern := sencP (pairP (constP "1") (mv 0)) (mv 1)
-def secondCipher : protocolSig.GTermPattern := sencP (pairP (constP "2") (.func .hash [mv 0])) (mv 1)
+def secondCipher : protocolSig.GTermPattern := sencP (pairP (constP "2") (.func .h [mv 0])) (mv 1)
 
 /-! ## With `refs = []`, the derived refinement covers the ciphertext facts -/
 

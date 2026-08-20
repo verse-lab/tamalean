@@ -21,15 +21,15 @@ equivalent — and predictable.
 namespace TamaleanMinimalExample.InteractiveRefutation
 
 open TamaleanCore TamaleanCore.Refutation.Checker
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
 open TamaleanCore.Refutation.Interactive
 
 /-- `Register(a,b,n)` in the seed's binder-order numbering (`a=0,b=1,n=4`). -/
-private def obsAB : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 4]
+private def obsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
 /-- `Register(c,d,n)` in the seed's binder-order numbering (`c=2,d=3,n=4`). -/
-private def obsCD : GActionPattern protocolSig := .ProtoAction .register [mv 2, mv 3, mv 4]
+private def obsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
 
 -- The register-collision lemma, built interactively.  This is `registerPlan`
 -- (consumes ×2 → freshUnique → contra) applied step by step.

@@ -22,8 +22,8 @@ one, so nothing downstream changes.
 namespace TamaleanMinimalExample.AnchoredIntegration
 
 open TamaleanCore TamaleanCore.DerivedSources TamaleanCore.Refutation.Checker
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredSources
 open TamaleanCore.Refutation
 
@@ -141,7 +141,7 @@ registered psk collapses to the received case alone (the freshness gate at work)
 whose `setupI` premise view is recorded. -/
 private def nonceKDCtx : Ctx protocolSig :=
   [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
-   .premiseAt (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩,
+   .premiseAt (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩,
    .factInState (.KD (mv 2)) ⟨4⟩]
 
 /-- A psk-`KD` node: `Fr(?7)` consumed at slot 5 by `registerPsk`. -/

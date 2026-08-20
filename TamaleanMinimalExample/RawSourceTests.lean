@@ -1,4 +1,4 @@
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 import TamaleanCore.RawSources
 import TamaleanMinimalExample.DhTranslated
 
@@ -9,7 +9,7 @@ Go/no-go: does the term-level, normal-form-aware raw-source computation ground t
 MinimalPSK registry to **zero open chains** (Tamarin-faithful)?
 -/
 
-open TamaleanCore TamaleanCore.RawSources TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanCore.RawSources TamaleanMinimalExample.MinimalPSK
 
 -- What the attacker receives (protocol Out args):
 #eval (protocolOutputs registry).map toString

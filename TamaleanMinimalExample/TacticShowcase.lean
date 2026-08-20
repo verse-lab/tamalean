@@ -47,8 +47,8 @@ from that very context.
 
 namespace TamaleanMinimalExample.TacticShowcase
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 open TamaleanCore.Refutation.Interactive

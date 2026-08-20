@@ -20,8 +20,8 @@ destructor carrier.  Under plain containment neither ciphertext would be self-an
 namespace TamaleanMinimalExample.AnchoredSources
 
 open TamaleanCore TamaleanCore.DerivedSources TamaleanCore.Refutation.Checker
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSecrecy
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSecrecy
 
 /-! ## The protocol's extraction moves -/
 
@@ -149,7 +149,7 @@ private theorem out_shape {dt : GDetailedTrace protocolSig}
       ⟨hreveal, hkey⟩ | ⟨hi1, hcarrier⟩ | ⟨_hb2, hcarrier⟩
   · exact Or.inl ⟨_, revealPsk_key_isFresh htr hp hreveal, hkey.symm⟩
   · refine Or.inr (Or.inl ⟨_, _, ?_, hcarrier.symm⟩)
-    have h := hside (GTermCondition.isFresh (mv 4)) (by rw [hi1]; simp [i1Send, i1SendRule])
+    have h := hside (GTermCondition.isFresh (mv 4)) (by rw [hi1]; simp [i1Send, i1SendRule, mv])
     simpa [GTermCondition.eval, mv] using h
   · exact Or.inr (Or.inr ⟨_, _, hcarrier.symm⟩)
 
@@ -231,18 +231,18 @@ def atomicMeta (R : GProtocolRule protocolSig) (x : TermMetaId) : Bool :=
     | .isFresh (.metaVar y) => decide (y = x)
     | _ => false)
   || R.premises.any (fun fp => match fp with
-    | .ProtoFact .psk [_, _, .metaVar y] => decide (y = x)
+    | .ProtoFact .Psk [_, _, .metaVar y] => decide (y = x)
     | _ => false)
 
 /-- **The protocol's sorting fact.**  Every `psk` fact reachable in a trace carries a fresh key,
 because `registerPsk` is its only producer and it consumes an `Fr`. -/
 theorem psk_key_isFresh {dt : GDetailedTrace protocolSig} {i : Nat} {state : GState protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state) {A B k : Term}
-    (h : GFact.ProtoFact Fact.psk [A, B, k] ∈ state) : k.IsFresh := by
+    (h : GFact.ProtoFact Fact.Psk [A, B, k] ∈ state) : k.IsFresh := by
   obtain ⟨q, hq, _hqi, hconcl, hqrule, hqside⟩ := fact_origin hpre h
   obtain ⟨hregister, hkey⟩ := psk_only_registerPsk hqrule hconcl
-  have hfresh := hqside (GTermCondition.isFresh (mv 2))
-    (by rw [hregister]; simp [registerPsk, registerPskRule])
+  have hfresh := hqside (GTermCondition.isFresh (mv 0))
+    (by rw [hregister]; simp [registerPsk, registerPskRule, mv])
   rw [← hkey]
   simpa [GTermCondition.eval, mv] using hfresh
 
@@ -272,19 +272,19 @@ theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
     rcases fp with _ | _ | _ | _ | _ | ⟨s, args⟩
     case ProtoFact =>
       rcases s with _ | _ | _ | _ | _
-      case psk =>
+      case Psk =>
         rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨cc, _ | ⟨d, rest⟩⟩⟩⟩ <;>
           first
             | simp at hfpx
             | (rcases cc with y | _ | _ <;> [skip; simp at hfpx; simp at hfpx]
                simp only [decide_eq_true_eq] at hfpx
                subst hfpx
-               have hmem : GFact.ProtoFact Fact.psk
+               have hmem : GFact.ProtoFact Fact.Psk
                    [a.eval (dt[p]'hp).valuation, b.eval (dt[p]'hp).valuation,
                     (dt[p]'hp).valuation y] ∈ state0 := by
                  apply htrans.premise_avail
                  rw [GStep.mem_premise]
-                 exact ⟨.ProtoFact .psk [a, b, .metaVar y], hfp, by simp [GFactPattern.eval,
+                 exact ⟨.ProtoFact .Psk [a, b, .metaVar y], hfp, by simp [GFactPattern.eval,
                    GTermPattern.eval]⟩
                have := psk_key_isFresh hpre0 hmem
                rw [hcontra] at this
@@ -322,7 +322,7 @@ section Regression
 open TamaleanCore.Anchoring
 
 example : outputsSafe registry axioms atomicMeta Fun.pair = false := by decide
-example : outputsSafe registry axioms atomicMeta Fun.hash = false := by decide
+example : outputsSafe registry axioms atomicMeta Fun.h = false := by decide
 example : outputsSafe registry axioms
     (fun R x => R.sideConditions.any (fun c => match c with
       | .isFresh (.metaVar y) => decide (y = x) | _ => false)) Fun.senc = false := by decide

@@ -1,7 +1,7 @@
 import TamaleanCore.DSL
 import TamaleanCore.Origination
 import TamaleanCore.Tactic
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 
 /-!
 # MinimalPSK: security properties
@@ -20,8 +20,8 @@ search over the registry:
 
 namespace TamaleanMinimalExample.Properties
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+
 
 /-- The registry, as an explicit list of its 21 rules (the generated
 construction/destruction rules unfolded). -/
@@ -31,8 +31,8 @@ lemma registry_rules :
        AttackerRules.pub protocolSig, AttackerRules.genFresh protocolSig,
        AttackerRules.isend protocolSig, AttackerRules.irecv protocolSig,
        AttackerRules.iequality protocolSig,
-       ⟨AttackerRules.kuApplyRule protocolSig .hash, .attacker,
-        AttackerRules.kuApplyRule_valid protocolSig .hash rfl⟩,
+       ⟨AttackerRules.kuApplyRule protocolSig .h, .attacker,
+        AttackerRules.kuApplyRule_valid protocolSig .h rfl⟩,
        ⟨AttackerRules.kuApplyRule protocolSig .senc, .attacker,
         AttackerRules.kuApplyRule_valid protocolSig .senc rfl⟩,
        ⟨AttackerRules.kuApplyRule protocolSig .pair, .attacker,
@@ -84,7 +84,7 @@ registry, only `i1Send` emits a matching action (in particular `b2Send`'s
 parameters `I`, `R`, `n`.  Used by the `_via_sources` proof below. -/
 lemma running_only_i1Send {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {I R n : Term}
-    (hL : GAction.ProtoAction Action.running
+    (hL : GAction.ProtoAction Action.Running
         [.const "R", .const "I",
          GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] ∈ step.label) :
     step.lawfulRule = i1Send ∧
@@ -101,7 +101,7 @@ lemma running_only_i1Send {step : GStep protocolSig}
       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
       b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-      GActionPattern.eval, mv, pairP, sencP, hashP, constP]
+      GActionPattern.eval]
   all_goals
     first
     | (rcases hap with rfl|rfl|rfl|rfl|rfl <;> simp_all)
@@ -125,7 +125,7 @@ lemma fr_only_concludes_Fr {step : GStep protocolSig}
       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
       b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-      GFactPattern.eval, AttackerRules.x, mv, pairP, sencP, hashP, constP]
+      GFactPattern.eval, AttackerRules.x]
   all_goals
     first
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
@@ -157,7 +157,7 @@ theorem running_implies_fresh_manual :
     apply hprem
     rw [GStep.mem_premise]
     refine ⟨.Fr (mv 4), ?_, ?_⟩
-    · rw [heq]; simp [i1Send, i1SendRule]
+    · rw [heq]; simp [i1Send, i1SendRule, mv]
     · simp [GFactPattern.eval, mv, hn]
   -- Trace it to its origin: only the attacker's `fr` rule concludes `Fr`.
   obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr

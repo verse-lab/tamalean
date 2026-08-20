@@ -1,6 +1,6 @@
 import TamaleanCore.Match
 import TamaleanCore.BackwardSearch
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 import TamaleanCore.RefutationSearch
 
 /-!
@@ -13,8 +13,8 @@ backward search sees them.
 
 namespace TamaleanMinimalExample.BackwardSearchTests
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+
 
 /-- Property variables as query metas. -/
 def qI : TermPattern := mv 10
@@ -23,7 +23,7 @@ def qN : TermPattern := mv 12
 
 /-- The observed action `Running("R", "I", ⟨⟨I,R⟩,n⟩)`. -/
 def runningQuery : GActionPattern protocolSig :=
-  .ProtoAction .running [constP "R", constP "I", pairP (pairP qI qR) qN]
+  .ProtoAction .Running [constP "R", constP "I", pairP (pairP qI qR) qN]
 
 /-- The freshness query `Fr(n)`. -/
 def frQuery : GFactPattern protocolSig := .Fr qN
@@ -38,11 +38,11 @@ example : (registry.actionSources runningQuery).map (·.rule.name) = ["i1Send"] 
 -- … and its subgoals are `Setup_I(I, ?1, R, ?3)` and `Fr(n)` —
 -- I, R, n projected from the query; sid (?1), psk (?3) left undetermined.
 example : (registry.actionSources runningQuery).map (·.subgoals) =
-    [[.ProtoFact .setupI [qI, mv 1, qR, mv 3], .Fr qN]] := by rfl
+    [[.ProtoFact .Setup_I [qI, mv 1, qR, mv 3], .Fr qN]] := by rfl
 
 -- b2Send also emits a Running, but with the roles swapped ("I","R") — no match
 example : (registry.actionSources
-    (.ProtoAction .running [constP "I", constP "R", pairP (pairP qI qR) qN])).map
+    (.ProtoAction .Running [constP "I", constP "R", pairP (pairP qI qR) qN])).map
       (·.rule.name) = ["b2Send"] := by rfl
 
 -- The fact sources of `Fr(n)`: only the attacker's `fr`, binding ?0 ↦ n
@@ -74,7 +74,7 @@ def freshConsequent : GActionPattern protocolSig := .Fresh qN
 
 -- A consequent the protocol cannot establish from `Running` fails the search
 -- (no backward chain from `Running` reaches a `Secret` action)
-#guard (registry.backwardSearch runningQuery (.ProtoAction .secret [qI, qR, qN])).isNone
+#guard (registry.backwardSearch runningQuery (.ProtoAction .Secret [qI, qR, qN])).isNone
 
 /-! ## Solved premises are judged **per occurrence**
 

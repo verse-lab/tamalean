@@ -28,8 +28,8 @@ transport — the kernel's cost grows steeply with plan length).
 namespace TamaleanMinimalExample.CertifiedProofs
 
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.Refutation.Interactive
-open TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
 
 set_option maxRecDepth 8000 in

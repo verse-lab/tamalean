@@ -12,9 +12,8 @@ with the verified `checkPlan` — search and acceptance both compiled
 
 namespace TamaleanMinimalExample.SynthesizedPlans
 
-open TamaleanCore TamaleanMinimalExample.Signature
-  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
-  TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
+  TamaleanMinimalExample.Pattern TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
   TamaleanMinimalExample.AnchoredIntegration
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
   TamaleanCore.Refutation.Search

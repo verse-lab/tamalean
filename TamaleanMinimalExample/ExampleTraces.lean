@@ -1,5 +1,5 @@
 import TamaleanCore.Semantics
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 
 /-!
 # MinimalPSK: trace smoke tests
@@ -11,7 +11,7 @@ trace.  The full happy-path protocol run follows in plan Step 2.
 
 namespace TamaleanMinimalExample.ExampleTraces
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
 
 /-- The `fr` step generating the fresh name `~0`. -/
 def frStep : GStep protocolSig :=
@@ -82,7 +82,7 @@ consumed, and attacker knowledge (`KD`/`KU`) accumulates persistently.
 
 namespace TamaleanMinimalExample.ExampleTraces.HappyPath
 
-open TamaleanCore TamaleanMinimalExample.Signature TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
 
 private def A : Term := .const "A"
 private def B : Term := .const "B"
@@ -95,13 +95,13 @@ private def m1 : Term := sencT (pairT (.const "1") n) psk
 /-- Second protocol message: `senc(<$2, h(n)>, psk)`. -/
 private def m2 : Term := sencT (pairT (.const "2") (hashT n)) psk
 
-private def pskF : GFact protocolSig := .ProtoFact .psk [A, B, psk]
-private def setIF : GFact protocolSig := .ProtoFact .setupI [A, sidA, B, psk]
-private def setRF : GFact protocolSig := .ProtoFact .setupR [B, sidB, A, psk]
-private def stI1F : GFact protocolSig := .ProtoFact .stI1 [A, sidA, B, psk, n]
-private def stR1F : GFact protocolSig := .ProtoFact .stR1 [B, sidB, A, psk, n]
-private def stI2F : GFact protocolSig := .ProtoFact .stI2 [A, sidA, B, psk, n]
-private def stR2F : GFact protocolSig := .ProtoFact .stR2 [B, sidB, A, psk, n]
+private def pskF : GFact protocolSig := .ProtoFact .Psk [A, B, psk]
+private def setIF : GFact protocolSig := .ProtoFact .Setup_I [A, sidA, B, psk]
+private def setRF : GFact protocolSig := .ProtoFact .Setup_R [B, sidB, A, psk]
+private def stI1F : GFact protocolSig := .ProtoFact .St_I_1 [A, sidA, B, psk, n]
+private def stR1F : GFact protocolSig := .ProtoFact .St_R_1 [B, sidB, A, psk, n]
+private def stI2F : GFact protocolSig := .ProtoFact .St_I_2 [A, sidA, B, psk, n]
+private def stR2F : GFact protocolSig := .ProtoFact .St_R_2 [B, sidB, A, psk, n]
 
 /-- Valuation from a positional parameter list. -/
 private def vals (ts : List Term) : protocolSig.TermValuation :=
@@ -109,11 +109,11 @@ private def vals (ts : List Term) : protocolSig.TermValuation :=
 
 -- The seventeen steps
 private def s01 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [psk]⟩
-private def s02 : GStep protocolSig := ⟨registerPsk, vals [A, B, psk]⟩
+private def s02 : GStep protocolSig := ⟨registerPsk, vals [psk, A, B]⟩
 private def s03 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [sidA]⟩
-private def s04 : GStep protocolSig := ⟨initA, vals [A, sidA, B, psk]⟩
+private def s04 : GStep protocolSig := ⟨initA, vals [sidA, A, B, psk]⟩
 private def s05 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [sidB]⟩
-private def s06 : GStep protocolSig := ⟨initB, vals [A, sidB, B, psk]⟩
+private def s06 : GStep protocolSig := ⟨initB, vals [sidB, A, B, psk]⟩
 private def s07 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [n]⟩
 private def s08 : GStep protocolSig := ⟨i1Send, vals [A, sidA, B, psk, n]⟩
 private def s09 : GStep protocolSig := ⟨AttackerRules.irecv protocolSig, vals [m1]⟩
@@ -153,25 +153,25 @@ private def t01 : GTransition registry st00 s01 st01 :=
   .mk' s01 ⟨0, ∅⟩ (by simp [s01, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t02 : GTransition registry st01 s02 st02 :=
-  .mk' s02 ⟨0, ∅⟩ (by simp [s02, registry, defaultAttackerRules, protocolRules])
+  .mk' s02 ⟨0, ∅⟩ (by simp [s02, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t03 : GTransition registry st02 s03 st03 :=
   .mk' s03 ⟨0, {pskF}⟩ (by simp [s03, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t04 : GTransition registry st03 s04 st04 :=
-  .mk' s04 ⟨0, {pskF}⟩ (by simp [s04, registry, defaultAttackerRules, protocolRules])
+  .mk' s04 ⟨0, {pskF}⟩ (by simp [s04, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t05 : GTransition registry st04 s05 st05 :=
   .mk' s05 ⟨{setIF}, {pskF}⟩ (by simp [s05, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t06 : GTransition registry st05 s06 st06 :=
-  .mk' s06 ⟨{setIF}, {pskF}⟩ (by simp [s06, registry, defaultAttackerRules, protocolRules])
+  .mk' s06 ⟨{setIF}, {pskF}⟩ (by simp [s06, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t07 : GTransition registry st06 s07 st07 :=
   .mk' s07 ⟨{setIF, setRF}, {pskF}⟩ (by simp [s07, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t08 : GTransition registry st07 s08 st08 :=
-  .mk' s08 ⟨{setRF}, {pskF}⟩ (by simp [s08, registry, defaultAttackerRules, protocolRules])
+  .mk' s08 ⟨{setRF}, {pskF}⟩ (by simp [s08, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t09 : GTransition registry st08 s09 st09 :=
   .mk' s09 ⟨{setRF, stI1F}, {pskF}⟩ (by simp [s09, registry, defaultAttackerRules])
@@ -185,11 +185,11 @@ private def t11 : GTransition registry st10 s11 st11 :=
     (by decide) (by decide) (by decide) (by decide)
 private def t12 : GTransition registry st11 s12 st12 :=
   .mk' s12 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s12, registry, defaultAttackerRules, protocolRules])
+    (by simp [s12, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t13 : GTransition registry st12 s13 st13 :=
   .mk' s13 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s13, registry, defaultAttackerRules, protocolRules])
+    (by simp [s13, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 private def t14 : GTransition registry st13 s14 st14 :=
   .mk' s14 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1}⟩
@@ -205,7 +205,7 @@ private def t16 : GTransition registry st15 s16 st16 :=
     (by decide) (by decide) (by decide) (by decide)
 private def t17 : GTransition registry st16 s17 st17 :=
   .mk' s17 ⟨{stR2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
-    (by simp [s17, registry, defaultAttackerRules, protocolRules])
+    (by simp [s17, registry, defaultAttackerRules])
     (by decide) (by decide) (by decide) (by decide)
 
 /-- The complete run. -/
@@ -226,7 +226,7 @@ theorem happyPath_freshUnique : GDetailedTrace.FreshUnique happyPath :=
 /-- `minimal.spthy`'s `executable` lemma: `exists-trace "Ex #i. Finish() @ i"`.
 The 17-step happy path is the witness (it reaches `Finish` at step 16). -/
 theorem executable :
-    registry.existsTrace (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .finish []) i) :=
+    registry.existsTrace (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .Finish []) i) :=
   ⟨happyPath, happyPath_traces, happyPath_freshUnique, 16, by decide, by decide⟩
 
 end TamaleanMinimalExample.ExampleTraces.HappyPath

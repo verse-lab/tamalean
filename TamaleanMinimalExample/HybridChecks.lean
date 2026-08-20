@@ -30,8 +30,8 @@ Both theorems depend only on `propext`, `Classical.choice`, `Quot.sound`
 namespace TamaleanMinimalExample.HybridChecks
 
 open TamaleanCore TamaleanCore.Refutation.Checker
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSources
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSources
   TamaleanMinimalExample.RefutationPlans
 
 /- Tripwire: the bare `check_open` plans below were synthesized against raw

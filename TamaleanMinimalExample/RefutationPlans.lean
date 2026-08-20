@@ -6,7 +6,7 @@ import TamaleanCore.Freshness
 import TamaleanCore.Checker
 import TamaleanCore.Sources
 import TamaleanCore.DSL
-import TamaleanMinimalExample.Registry
+import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.NonceSources
 
@@ -29,9 +29,8 @@ then `contra` (`#i = #j` vs `#i ≠ #j`).
 
 namespace TamaleanMinimalExample.RefutationPlans
 
-open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.Signature
-  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
-  TamaleanMinimalExample.NonceSources
+open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.MinimalPSK
+  TamaleanMinimalExample.Pattern TamaleanMinimalExample.NonceSources
 
 /- Tripwire: every bare `check`/`check_open` in this file replays a plan that was
 synthesized against **raw sources** (`[]` refinements).  Bare tactics resolve the
@@ -42,10 +41,10 @@ instance leaked upstream and every bare `check` below silently changed meaning. 
 example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
-def regQ_ab : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 2]
+def regQ_ab : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 2]
 
 /-- `Register(c,d,n)` as a pattern, sharing `n=?2`, with `c=?3, d=?4`. -/
-def regQ_cd : GActionPattern protocolSig := .ProtoAction .register [mv 3, mv 4, mv 2]
+def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 3, mv 4, mv 2]
 
 /-- The refutation **plan** for `register_fresh_unique` (the solver's target output).
 Linear: two `consumes` reductions surfacing `Fr n ∈ premise` at `i` and `j`, then
@@ -68,9 +67,9 @@ theorem register_fresh_unique_refute :
   set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
     with hqv
   -- view the two observations as `regQ_*.eval qv`
-  have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.register [a, b, n] := by
+  have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.Register [a, b, n] := by
     simp [regQ_ab, GActionPattern.eval, GTermPattern.eval, mv, qv]
-  have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.register [c, d, n] := by
+  have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.Register [c, d, n] := by
     simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
   rw [← hAi] at hi
   rw [← hAj] at hj
@@ -130,7 +129,7 @@ two surviving backward steps. -/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
 def runningQ : GActionPattern protocolSig :=
-  .ProtoAction .running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+  .ProtoAction .Running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
 /-- The chased freshness premise `Fr(n)`, sharing `n=?2`. -/
 def frQ : GFactPattern protocolSig := .Fr (mv 2)
@@ -159,7 +158,7 @@ theorem running_implies_fresh_refute :
   intro I R n i dt htr _hvalid hrun
   -- view the antecedent as `runningQ.eval qv`
   set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
-  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.running
+  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.Running
       [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
     simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
   rw [← hAeq] at hrun
@@ -181,12 +180,12 @@ theorem running_implies_fresh_refute :
              List.not_mem_nil, or_false] at hap
            subst hap
            rw [hAeq] at hev
-           simp_all [GActionPattern.eval, GTermPattern.eval, mv, pairP, constP]
+           simp_all [GActionPattern.eval, GTermPattern.eval]
          have hFr : GFact.Fr n ∈ s₁ := by
            apply hprem
            rw [GStep.mem_premise]
            refine ⟨.Fr (mv 4), ?_, ?_⟩
-           · rw [h]; simp [i1Send, i1SendRule]
+           · rw [h]; simp [i1Send, i1SendRule, mv]
            · simp [GFactPattern.eval, mv, hn]
          -- `producer` reduction on `Fr n`: it was concluded by an earlier step
          obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
@@ -255,7 +254,7 @@ decomposition before reusing the reachability chase. -/
 private def noFreshFormula : NNFFormula protocolSig :=
   .allT ⟨1⟩ (.atom false (.action freshC ⟨1⟩))
 
-private def finishC : GActionPattern protocolSig := .ProtoAction .finish []
+private def finishC : GActionPattern protocolSig := .ProtoAction .Finish []
 
 private def noFinishFormula : NNFFormula protocolSig :=
   .allT ⟨1⟩ (.atom false (.action finishC ⟨1⟩))
@@ -298,10 +297,10 @@ must expose that conjunct explicitly.
 -/
 
 private def revealAtEscape : NNFFormula protocolSig :=
-  .atom false (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
+  .atom false (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)
 
 private def honestAtAntecedent : NNFFormula protocolSig :=
-  .atom false (.action (.ProtoAction .honest [mv 3]) ⟨0⟩)
+  .atom false (.action (.ProtoAction .Honest [mv 3]) ⟨0⟩)
 
 private def noRevealHonestEscape : NNFFormula protocolSig :=
   .allM .msg ⟨3⟩ (.allT ⟨1⟩ (.or revealAtEscape honestAtAntecedent))
@@ -344,13 +343,13 @@ private def nonceKnowledge : NNFFormula protocolSig :=
 private def noRevealEscape : NNFFormula protocolSig :=
   .allM .msg ⟨3⟩
     (.allT ⟨1⟩ (.atom false
-      (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)))
+      (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)))
 
 private def nonceSecrecyConsequent : TraceFormula protocolSig :=
   .or
     (.neg (.exT ⟨1⟩ (.action (.K (mv 2)) ⟨1⟩)))
     (.exM .msg ⟨3⟩ (.exT ⟨1⟩
-      (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)))
+      (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)))
 
 example : nonceSecrecyConsequent.toNNF false =
     .and nonceKnowledge noRevealEscape := by
@@ -369,7 +368,7 @@ ciphertext similarly splits into `KD(cipher)` versus attacker construction.
 
 /-- The antecedent action, sharing the secret nonce `?2` with the knowledge query. -/
 def secretQ : GActionPattern protocolSig :=
-  .ProtoAction .secret [mv 0, mv 1, mv 2]
+  .ProtoAction .Secret [mv 0, mv 1, mv 2]
 
 private def nonceKQ : GActionPattern protocolSig := .K (mv 2)
 private def nonceKUQ : GFactPattern protocolSig := .KU (mv 2)
@@ -394,8 +393,8 @@ private def closeFreshKnowledgePlan
     [.reduce (.producer (.KD t))
       [closeFreshInputPlan t,
        .reduce (.producer (.Out (firstCipherP t key)))
-        [.reduce (.producer (.ProtoFact .setupI [I, sid, R, key]))
-          [.reduce (.producer (.ProtoFact .psk [I, R, key]))
+        [.reduce (.producer (.ProtoFact .Setup_I [I, sid, R, key]))
+          [.reduce (.producer (.ProtoFact .Psk [I, R, key]))
             [.reduce (.producer (.KU key))
               -- psk KD: single deconstruction-complete source (network output)
               [.reduce (.producer (.KD key))
@@ -406,19 +405,19 @@ private def closeFreshKnowledgePlan
 context ceiling is four and rule parameters are shifted by that offset. -/
 
 private def responderStateQ : GFactPattern protocolSig :=
-  .ProtoFact .stR1 [mv 0, mv 5, mv 1, mv 7, mv 2]
+  .ProtoFact .St_R_1 [mv 0, mv 5, mv 1, mv 7, mv 2]
 
 private def responderSetupQ : GFactPattern protocolSig :=
-  .ProtoFact .setupR [mv 0, mv 5, mv 1, mv 7]
+  .ProtoFact .Setup_R [mv 0, mv 5, mv 1, mv 7]
 
 private def responderPskQ : GFactPattern protocolSig :=
-  .ProtoFact .psk [mv 1, mv 0, mv 7]
+  .ProtoFact .Psk [mv 1, mv 0, mv 7]
 
 private def acceptedFirstCipher : protocolSig.GTermPattern :=
   firstCipherP (mv 2) (mv 7)
 
 private def initiatorStateQ : GFactPattern protocolSig :=
-  .ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]
+  .ProtoFact .St_I_1 [mv 0, mv 5, mv 1, mv 7, mv 2]
 
 /-- Weak-property psk-knowledge closer: the psk is only ever a key, so its `KD`
 has a single deconstruction-complete source.  Unlike `closeFreshKnowledgePlan`
@@ -502,8 +501,8 @@ private def nonceSecrecyFullConsequent : TraceFormula protocolSig :=
   .or
     (.neg (.exT ⟨1⟩ (.action (.K (mv 2)) ⟨1⟩)))
     (.exM .msg ⟨3⟩ (.exT ⟨1⟩
-      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
-        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+      (.and (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .Honest [mv 3]) ⟨0⟩))))
 
 example : nonceSecrecyFullConsequent.toNNF false =
     .and nonceKnowledge noRevealHonestEscape := by
@@ -511,10 +510,10 @@ example : nonceSecrecyFullConsequent.toNNF false =
 
 private def registerQ (a₁ a₂ key : protocolSig.GTermPattern) :
     GActionPattern protocolSig :=
-  .ProtoAction .register [a₁, a₂, key]
+  .ProtoAction .Register [a₁, a₂, key]
 
 private def revealQ (x : protocolSig.GTermPattern) : GActionPattern protocolSig :=
-  .ProtoAction .reveal [x]
+  .ProtoAction .Reveal [x]
 
 /-- Compromise revealed a registered psk: its registration collides with the
 known one (`freshUnique`), the `Register` actions equate the agents
@@ -522,7 +521,7 @@ known one (`freshUnique`), the `Register` actions equate the agents
 at the or-escape closer. -/
 private def revealEscapePlan (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, key]))
     [.reduce (.freshUnique key)
       [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
         [.reduce (.rewriteObserved (revealQ f) f a₁) []]]]
@@ -531,7 +530,7 @@ private def revealEscapePlan (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
 value is a registered psk with a fresh payload (fresh-function closer). -/
 private def revealCipherPlan (cipher f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher])) []
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, cipher])) []
 
 /-- `Out(t)` for the honest nonce: compromise would make the nonce a registered
 psk, colliding its `Fr` with the sender's (`freshUnique` → rule mismatch); the
@@ -539,7 +538,7 @@ honest outputs are constructor-shaped and contradict freshness. -/
 private def closeFreshNoncePlan (t f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.Out t))
-    [.reduce (.producer (.ProtoFact .psk [f, f₁, t]))
+    [.reduce (.producer (.ProtoFact .Psk [f, f₁, t]))
       [.reduce (.freshUnique t) []]]
 
 /-- `Out(key)` for the session psk: compromise is the genuine escape and is
@@ -570,8 +569,8 @@ private def initiatorNonceSecrecyFullPlan : Refutation.Plan protocolSig :=
         [closeFreshNoncePlan (mv 2) (mv 8) (mv 9),
          .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
           [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-           .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-            [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+           .reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+            [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
               [closePskKnowledgePlan (mv 7) (mv 0) (mv 1)
                 (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]
 
@@ -636,7 +635,7 @@ reified closer used to recognize syntactically.
 
 private def revealEscapePlanShort (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, key]))
     [.reduce (.freshUnique key)
       [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
         [.close .contra]]]
@@ -660,8 +659,8 @@ private def initiatorNonceSecrecyFullPlanShort : Refutation.Plan protocolSig :=
         [closeFreshNoncePlan (mv 2) (mv 8) (mv 9),
          .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
           [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-           .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-            [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+           .reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+            [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
               [closePskKnowledgePlanShort (mv 7) (mv 0) (mv 1)
                 (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]
 
@@ -706,17 +705,17 @@ syntactic universal-negative closer. -/
 
 /-- `Commit("I","R",⟨⟨A,B⟩,t⟩)` with `A=?0, B=?1, t=?2`. -/
 def commitQA : GActionPattern protocolSig :=
-  .ProtoAction .commit [constP "I", constP "R", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+  .ProtoAction .Commit [constP "I", constP "R", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
 /-- `Commit("R","I",⟨⟨A,B⟩,t⟩)`. -/
 def commitQB : GActionPattern protocolSig :=
-  .ProtoAction .commit [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+  .ProtoAction .Commit [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
 private def runningIRW (a b : protocolSig.GTermPattern) : GActionPattern protocolSig :=
-  .ProtoAction .running [constP "I", constP "R", pairP (pairP a b) (mv 2)]
+  .ProtoAction .Running [constP "I", constP "R", pairP (pairP a b) (mv 2)]
 
 private def runningRIW (a b : protocolSig.GTermPattern) : GActionPattern protocolSig :=
-  .ProtoAction .running [constP "R", constP "I", pairP (pairP a b) (mv 2)]
+  .ProtoAction .Running [constP "R", constP "I", pairP (pairP a b) (mv 2)]
 
 private def noRunningIR : NNFFormula protocolSig :=
   .allT ⟨1⟩ (.atom false (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
@@ -728,8 +727,8 @@ private def noninjectiveAgreementAConsequent : TraceFormula protocolSig :=
   .or
     (.exT ⟨1⟩ (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
     (.exM .msg ⟨3⟩ (.exT ⟨1⟩
-      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
-        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+      (.and (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .Honest [mv 3]) ⟨0⟩))))
 
 example : noninjectiveAgreementAConsequent.toNNF false =
     .and noRunningIR noRevealHonestEscape := by
@@ -739,9 +738,9 @@ example : noninjectiveAgreementAConsequent.toNNF false =
 `b2Send`, whose `Running("I","R",…)` observation is the witness. -/
 private def commitAChasePlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
-    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
-      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+    [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
           [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
             [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
               [-- KD: the ciphertext came off the network
@@ -749,9 +748,9 @@ private def commitAChasePlan : Refutation.Plan protocolSig :=
                 [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
                   [revealCipherPlan (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
                    -- b2Send: freshened responder state ?8/?9/?10, key pinned to ?7
-                   .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
-                    [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
-                      [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                   .reduce (.producer (.ProtoFact .St_R_1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                    [.reduce (.producer (.ProtoFact .Setup_R [mv 8, mv 9, mv 10, mv 7]))
+                      [.reduce (.producer (.ProtoFact .Psk [mv 10, mv 8, mv 7]))
                         [.reduce (.freshUnique (mv 7))
                           [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
                               (registerQ (mv 10) (mv 8) (mv 7)))
@@ -792,17 +791,17 @@ the `Running` witness leaf stops after `stepActionEq` (dropping the two
 compromise branch reuses the shortened psk-knowledge chain. -/
 private def commitAChasePlanShort : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
-    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
-      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+    [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
           [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
             [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
               [.reduce (.producer (.KD (secondCipherP (mv 2) (mv 7))))
                 [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
                   [revealCipherPlan (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-                   .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
-                    [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
-                      [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                   .reduce (.producer (.ProtoFact .St_R_1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                    [.reduce (.producer (.ProtoFact .Setup_R [mv 8, mv 9, mv 10, mv 7]))
+                      [.reduce (.producer (.ProtoFact .Psk [mv 10, mv 8, mv 7]))
                         [.reduce (.freshUnique (mv 7))
                           [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
                               (registerQ (mv 10) (mv 8) (mv 7)))
@@ -818,9 +817,9 @@ def noninjectiveAgreementAPlanShort : Refutation.Plan protocolSig :=
 `i1Send`, whose `Running("R","I",…)` observation is the witness. -/
 private def commitBChasePlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQB)
-    [.reduce (.producer (.ProtoFact .stR1 [mv 1, mv 5, mv 0, mv 7, mv 2]))
-      [.reduce (.producer (.ProtoFact .setupR [mv 1, mv 5, mv 0, mv 7]))
-        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+    [.reduce (.producer (.ProtoFact .St_R_1 [mv 1, mv 5, mv 0, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .Setup_R [mv 1, mv 5, mv 0, mv 7]))
+        [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
           [.reduce (.producer (.In (firstCipherP (mv 2) (mv 7))))
             [.reduce (.producer (.KU (firstCipherP (mv 2) (mv 7))))
               [-- KD: the ciphertext came off the network
@@ -828,8 +827,8 @@ private def commitBChasePlan : Refutation.Plan protocolSig :=
                 [.reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
                   [revealCipherPlan (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
                    -- i1Send: freshened initiator setup ?8/?9/?10, key pinned to ?7
-                   .reduce (.producer (.ProtoFact .setupI [mv 8, mv 9, mv 10, mv 7]))
-                    [.reduce (.producer (.ProtoFact .psk [mv 8, mv 10, mv 7]))
+                   .reduce (.producer (.ProtoFact .Setup_I [mv 8, mv 9, mv 10, mv 7]))
+                    [.reduce (.producer (.ProtoFact .Psk [mv 8, mv 10, mv 7]))
                       [.reduce (.freshUnique (mv 7))
                         [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
                             (registerQ (mv 8) (mv 10) (mv 7)))
@@ -867,7 +866,7 @@ theorem noninjective_agreement_B_check :
 /-!
 ## The full disjunctive running lemma
 
-The roles are quantified, so neither emitter's `.running` pattern directionally
+The roles are quantified, so neither emitter's `.Running` pattern directionally
 matches the query — the `actionOrigin` branches carry fully freshened bodies.
 `stepActionEq` recovers the argument equations (the query and the freshened
 sibling are observations of the same step), `decomposeTermEq` exposes the
@@ -876,7 +875,7 @@ produced the consumed `Fr` fact. -/
 
 /-- `Running(S1,S2,⟨⟨I,R⟩,n⟩)` with all five positions quantified. -/
 def runningQAll : GActionPattern protocolSig :=
-  .ProtoAction .running [mv 0, mv 1, pairP (pairP (mv 2) (mv 3)) (mv 4)]
+  .ProtoAction .Running [mv 0, mv 1, pairP (pairP (mv 2) (mv 3)) (mv 4)]
 
 private def noFreshAll : NNFFormula protocolSig :=
   .allT ⟨1⟩ (.atom false (.action (.Fresh (mv 4)) ⟨1⟩))
@@ -886,15 +885,15 @@ is `?5`. -/
 private def noRevealHonestEscape5 : NNFFormula protocolSig :=
   .allM .msg ⟨5⟩
     (.allT ⟨1⟩ (.or
-      (.atom false (.action (.ProtoAction .reveal [mv 5]) ⟨1⟩))
-      (.atom false (.action (.ProtoAction .honest [mv 5]) ⟨0⟩))))
+      (.atom false (.action (.ProtoAction .Reveal [mv 5]) ⟨1⟩))
+      (.atom false (.action (.ProtoAction .Honest [mv 5]) ⟨0⟩))))
 
 private def runningFullConsequent : TraceFormula protocolSig :=
   .or
     (.exT ⟨1⟩ (.action (.Fresh (mv 4)) ⟨1⟩))
     (.exM .msg ⟨5⟩ (.exT ⟨1⟩
-      (.and (.action (.ProtoAction .reveal [mv 5]) ⟨1⟩)
-        (.action (.ProtoAction .honest [mv 5]) ⟨0⟩))))
+      (.and (.action (.ProtoAction .Reveal [mv 5]) ⟨1⟩)
+        (.action (.ProtoAction .Honest [mv 5]) ⟨0⟩))))
 
 example : runningFullConsequent.toNNF false =
     .and noFreshAll noRevealHonestEscape5 := by
@@ -905,7 +904,7 @@ def runningFullPlan : Refutation.Plan protocolSig :=
     [.reduce (.actionOrigin runningQAll)
       [-- i1Send branch (conditional body: params freshened to ?6-?10)
        .reduce (.stepActionEq runningQAll
-          (.ProtoAction .running
+          (.ProtoAction .Running
             [constP "R", constP "I", pairP (pairP (mv 6) (mv 8)) (mv 10)]))
         [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
             (pairP (pairP (mv 6) (mv 8)) (mv 10)))
@@ -913,13 +912,13 @@ def runningFullPlan : Refutation.Plan protocolSig :=
             [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4)) []]]],
        -- b2Send branch (params freshened to ?6-?10)
        .reduce (.stepActionEq runningQAll
-          (.ProtoAction .running
+          (.ProtoAction .Running
             [constP "I", constP "R", pairP (pairP (mv 8) (mv 6)) (mv 10)]))
         [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
             (pairP (pairP (mv 8) (mv 6)) (mv 10)))
-          [.reduce (.producer (.ProtoFact .stR1 [mv 6, mv 7, mv 8, mv 9, mv 10]))
-            [.reduce (.producer (.ProtoFact .setupR [mv 6, mv 7, mv 8, mv 9]))
-              [.reduce (.producer (.ProtoFact .psk [mv 8, mv 6, mv 9]))
+          [.reduce (.producer (.ProtoFact .St_R_1 [mv 6, mv 7, mv 8, mv 9, mv 10]))
+            [.reduce (.producer (.ProtoFact .Setup_R [mv 6, mv 7, mv 8, mv 9]))
+              [.reduce (.producer (.ProtoFact .Psk [mv 8, mv 6, mv 9]))
                 [.reduce (.producer (.In (firstCipherP (mv 10) (mv 9))))
                   [.reduce (.producer (.KU (firstCipherP (mv 10) (mv 9))))
                     [.reduce (.producer (.KD (firstCipherP (mv 10) (mv 9))))
@@ -967,8 +966,8 @@ private def injectiveAgreementAConsequent : TraceFormula protocolSig :=
     (.and (.exT ⟨1⟩ (.action (runningIRW (mv 0) (mv 1)) ⟨1⟩))
       (.allT ⟨1⟩ (.imp (.action commitQA ⟨1⟩) (.tEq ⟨0⟩ ⟨1⟩))))
     (.exM .msg ⟨3⟩ (.exT ⟨1⟩
-      (.and (.action (.ProtoAction .reveal [mv 3]) ⟨1⟩)
-        (.action (.ProtoAction .honest [mv 3]) ⟨0⟩))))
+      (.and (.action (.ProtoAction .Reveal [mv 3]) ⟨1⟩)
+        (.action (.ProtoAction .Honest [mv 3]) ⟨0⟩))))
 
 example : injectiveAgreementAConsequent.toNNF false =
     .and noRunOrUniq noRevealHonestEscape := by
@@ -979,13 +978,13 @@ the committing `a2Receive` (at offset 3) and uniquely produced by `i1Send`,
 which consumes `Fr n`. -/
 example :
     chainLinks registry (mv 2)
-      [(.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2] :
+      [(.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2] :
         GFactPattern protocolSig)] = true := by
   native_decide
 
 example :
     actionConsumesFactCheckU registry commitQA
-      (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]) 3 = true := by
+      (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]) 3 = true := by
   native_decide
 
 def injectiveAgreementAPlan : Refutation.Plan protocolSig :=
@@ -994,7 +993,7 @@ def injectiveAgreementAPlan : Refutation.Plan protocolSig :=
       [commitAChasePlan,
        .reduce (.openExistsFormula uniqViolation)
          [.reduce (.chainUnique commitQA (mv 2)
-             [.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3) []]]]
+             [.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]] 3) []]]]
 
 def injectiveAgreementASeed : Ctx protocolSig :=
   [.observed commitQA ⟨0⟩,
@@ -1128,7 +1127,7 @@ ordering hypotheses realize as `Nat` inequalities and the hybrid cocktail
 witness. -/
 def commitRunningBeforePlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
-    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
+    [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
       [.close .contra]]
 
 /-- Antecedent-pair ordering: both observations consume the same `Fr` nonce —
@@ -1138,7 +1137,7 @@ producer edge orders it below the commit. -/
 def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin (runningRIW (mv 0) (mv 1)))
     [.reduce (.actionOrigin commitQA)
-      [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
+      [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
         [.reduce (.freshUnique (mv 2))
           [.close .contra]]]]
 
@@ -1146,7 +1145,7 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
 two producer edges below the commit, so the leaf needs transitive chaining. -/
 def commitFreshBeforePlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
-    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
+    [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
       [.reduce (.producer (.Fr (mv 2)))
         [.close .contra]]]
 
@@ -1175,19 +1174,19 @@ pruning removes only what closes syntactically. -/
 
 private def revealEscapePlanFlat (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, key]))
     [.reduce (.freshUnique key)
       [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
         [.reduce (.rewriteObserved (revealQ f) f a₁) []]]]
 
 private def revealCipherPlanFlat (cipher f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, cipher])) []
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, cipher])) []
 
 private def closeFreshNoncePlanFlat (t f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
   .reduce (.producer (.Out t))
-    [.reduce (.producer (.ProtoFact .psk [f, f₁, t]))
+    [.reduce (.producer (.ProtoFact .Psk [f, f₁, t]))
       [.reduce (.freshUnique t) []]]
 
 private def closeFreshPskPlanFlat (key a₁ a₂ f f₁ : protocolSig.GTermPattern) :
@@ -1208,8 +1207,8 @@ private def initiatorNonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
       [closeFreshNoncePlanFlat (mv 2) (mv 8) (mv 9),
        .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
         [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-         .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-          [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+         .reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+          [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
             [closePskKnowledgePlanFlat (mv 7) (mv 0) (mv 1) (mv 11) (mv 12)]]]]]
 
 private def responderNonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
@@ -1239,7 +1238,7 @@ def nonceSecrecyFullPlanFlat : Refutation.Plan protocolSig :=
 
 private def revealEscapePlanFlatShort (a₁ a₂ key f f₁ : protocolSig.GTermPattern) :
     Refutation.Plan protocolSig :=
-  .reduce (.producer (.ProtoFact .psk [f, f₁, key]))
+  .reduce (.producer (.ProtoFact .Psk [f, f₁, key]))
     [.reduce (.freshUnique key)
       [.reduce (.stepActionEq (registerQ a₁ a₂ key) (registerQ f f₁ key))
         [.close .contra]]]
@@ -1260,8 +1259,8 @@ private def initiatorNonceSecrecyFullPlanFlatShort : Refutation.Plan protocolSig
       [closeFreshNoncePlanFlat (mv 2) (mv 8) (mv 9),
        .reduce (.producer (.Out (firstCipherP (mv 2) (mv 7))))
         [revealCipherPlanFlat (firstCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-         .reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-          [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+         .reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+          [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
             [closePskKnowledgePlanFlatShort (mv 7) (mv 0) (mv 1) (mv 11) (mv 12)]]]]]
 
 private def responderNonceSecrecyFullPlanFlatShort : Refutation.Plan protocolSig :=
@@ -1289,16 +1288,16 @@ def nonceSecrecyFullPlanShortFlat : Refutation.Plan protocolSig :=
 
 private def commitAChasePlanFlatShort : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
-    [.reduce (.producer (.ProtoFact .stI1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
-      [.reduce (.producer (.ProtoFact .setupI [mv 0, mv 5, mv 1, mv 7]))
-        [.reduce (.producer (.ProtoFact .psk [mv 0, mv 1, mv 7]))
+    [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 5, mv 1, mv 7, mv 2]))
+      [.reduce (.producer (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]))
+        [.reduce (.producer (.ProtoFact .Psk [mv 0, mv 1, mv 7]))
           [.reduce (.producer (.In (secondCipherP (mv 2) (mv 7))))
             [.reduce (.producer (.KU (secondCipherP (mv 2) (mv 7))))
               [.reduce (.producer (.Out (secondCipherP (mv 2) (mv 7))))
                 [revealCipherPlanFlat (secondCipherP (mv 2) (mv 7)) (mv 8) (mv 9),
-                 .reduce (.producer (.ProtoFact .stR1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
-                  [.reduce (.producer (.ProtoFact .setupR [mv 8, mv 9, mv 10, mv 7]))
-                    [.reduce (.producer (.ProtoFact .psk [mv 10, mv 8, mv 7]))
+                 .reduce (.producer (.ProtoFact .St_R_1 [mv 8, mv 9, mv 10, mv 7, mv 2]))
+                  [.reduce (.producer (.ProtoFact .Setup_R [mv 8, mv 9, mv 10, mv 7]))
+                    [.reduce (.producer (.ProtoFact .Psk [mv 10, mv 8, mv 7]))
                       [.reduce (.freshUnique (mv 7))
                         [.reduce (.stepActionEq (registerQ (mv 0) (mv 1) (mv 7))
                             (registerQ (mv 10) (mv 8) (mv 7)))

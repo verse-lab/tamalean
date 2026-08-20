@@ -21,8 +21,8 @@ not the source lemma -- connects that fact to a possible `Reveal` action.
 namespace TamaleanMinimalExample.NonceSources
 
 open TamaleanCore TamaleanCore.Refutation.Checker
-  TamaleanMinimalExample.Signature TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.Registry TamaleanMinimalExample.NonceSecrecy
+  TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.NonceSecrecy
 
 /-- The first protocol ciphertext, at pattern level. -/
 def firstCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
@@ -313,7 +313,7 @@ private def pinnedKeyAt? (slot : TimeMetaId) (ctx : Ctx protocolSig) :
     Option protocolSig.GTermPattern :=
   if ctx.contains (.ruleAt i1Send slot) then
     (ctx.filterMap fun c => match c with
-      | .premiseAt (.ProtoFact Fact.setupI args) slot' =>
+      | .premiseAt (.ProtoFact Fact.Setup_I args) slot' =>
           if slot' = slot then args[3]? else none
       | _ => none).head?
   else none
@@ -321,7 +321,7 @@ private def pinnedKeyAt? (slot : TimeMetaId) (ctx : Ctx protocolSig) :
 private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
     {k : protocolSig.GTermPattern} (h : pinnedKeyAt? slot ctx = some k) :
     Constraint.ruleAt i1Send slot ∈ ctx ∧
-      ∃ args, Constraint.premiseAt (.ProtoFact Fact.setupI args) slot ∈ ctx ∧
+      ∃ args, Constraint.premiseAt (.ProtoFact Fact.Setup_I args) slot ∈ ctx ∧
         args[3]? = some k := by
   simp only [pinnedKeyAt?] at h
   by_cases hcont : ctx.contains (.ruleAt i1Send slot) = true
@@ -338,8 +338,8 @@ private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
         | In _ | Out _ | Fr _ | KD _ | KU _ => simp at hc0eq
         | ProtoFact sym args =>
             cases sym with
-            | psk | setupR | stI1 | stR1 | stI2 | stR2 => simp at hc0eq
-            | setupI =>
+            | Psk | Setup_R | St_I_1 | St_R_1 | St_I_2 | St_R_2 => simp at hc0eq
+            | Setup_I =>
                 have hc0eq' : (if slot' = slot then args[3]? else none) = some k :=
                   hc0eq
                 by_cases hs : slot' = slot

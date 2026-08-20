@@ -20,9 +20,8 @@ The property (from `minimal.spthy`):
 
 namespace TamaleanMinimalExample.CheckVsCheckOpen
 
-open TamaleanCore TamaleanMinimalExample.Signature
-  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
-  TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
+  TamaleanMinimalExample.Pattern TamaleanMinimalExample.NonceSources TamaleanMinimalExample.RefutationPlans
 open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 open TamaleanCore.Refutation.Interactive
 
@@ -115,9 +114,9 @@ step is legible (nonce secrecy works the same way but its contexts are large).
 `All a b c d n …` the observation patterns are `a=0, b=1, c=2, d=3, n=4`: -/
 
 /-- `Register(a,b,n)` in `refute_enter`'s binder-order numbering. -/
-private def iobsAB : GActionPattern protocolSig := .ProtoAction .register [mv 0, mv 1, mv 4]
+private def iobsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
 /-- `Register(c,d,n)` in `refute_enter`'s binder-order numbering. -/
-private def iobsCD : GActionPattern protocolSig := .ProtoAction .register [mv 2, mv 3, mv 4]
+private def iobsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
 
 set_option maxRecDepth 8000
 

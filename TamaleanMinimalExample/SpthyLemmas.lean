@@ -74,13 +74,13 @@ for them is the open problem.
 
 namespace TamaleanMinimalExample.SpthyLemmas
 
-open TamaleanCore TamaleanMinimalExample.Signature
-  TamaleanMinimalExample.Pattern TamaleanMinimalExample.Registry
+open TamaleanCore TamaleanMinimalExample.MinimalPSK
+  TamaleanMinimalExample.Pattern
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
-    Registry.registry.existsTrace
-      (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .finish []) i) :=
+    MinimalPSK.registry.existsTrace
+      (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .Finish []) i) :=
   ExampleTraces.HappyPath.executable
 
 /-- `minimal.spthy`'s `nonce_secrecy`, in its full form. -/

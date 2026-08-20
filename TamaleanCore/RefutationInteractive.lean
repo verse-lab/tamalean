@@ -325,7 +325,7 @@ reduction; `origin Running` does the same for an observed action; `collide 7` is
 it** — `Sig.factName`/`Sig.actionName` (`St_R_1`, `Psk`, `Secret`), the builtin's
 name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`/`Fresh` — which is exactly the spelling
 every rendering prints (the goal, `visualize`, `steps?`, the graph panel).  There
-is no second spelling: the Lean constructor identifier (`Fact.stR1`) names the
+is no second spelling: the Lean constructor identifier (`Fact.St_R_1`) names the
 symbol when you *write* rules, not when you drive a proof.  Ambiguity is an error
 listing the candidates; disambiguate with a 1-based occurrence index
 (`chase Psk 2`). -/
@@ -347,7 +347,7 @@ private def evalString? (e : Expr) : MetaM (Option String) := do
   | .lit (.strVal s) => return some s
   | _ => evalStringCompiled e
 
-/-- The constructor-identifier suffix of a symbol (`Fact.stR1` ↦ `stR1`), used
+/-- The constructor-identifier suffix of a symbol (`Fact.St_R_1` ↦ `St_R_1`), used
 only as a last resort for a signature whose `factName` does not reduce. -/
 private def ctorSuffix? (sym : Expr) : MetaM (Option Name) := do
   match (← whnf sym).getAppFn with
