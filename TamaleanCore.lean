@@ -19,6 +19,7 @@ import TamaleanCore.Determinacy
 import TamaleanCore.DHNormalize
 import TamaleanCore.DHNormalizeSpec
 import TamaleanCore.DSL
+import TamaleanCore.EqTheoryObstacles
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
