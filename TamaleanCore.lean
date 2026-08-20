@@ -26,6 +26,7 @@ import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
+import TamaleanCore.NormalizationSpec
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
 import TamaleanCore.PlanEncoding

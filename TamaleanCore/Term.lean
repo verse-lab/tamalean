@@ -101,6 +101,34 @@ end
 
 instance : DecidableEq (GTerm TSig) := decEq
 
+-- Custom induction principle for the nested inductive: the `func` case gets the
+-- inductive hypothesis for every argument (the `GTermPattern.inductionOn` of
+-- `Pattern.lean`, one constructor lighter).
+mutual
+
+/-- Custom induction principle for the nested inductive. -/
+def inductionOn {motive : GTerm TSig → Prop}
+    (fresh : ∀ n, motive (.fresh n))
+    (const : ∀ s, motive (.const s))
+    (func : ∀ f args, (∀ a ∈ args, motive a) → motive (.func f args)) :
+    (t : GTerm TSig) → motive t
+  | .fresh n => fresh n
+  | .const s => const s
+  | .func f args => func f args (inductionOnList fresh const func args)
+
+def inductionOnList {motive : GTerm TSig → Prop}
+    (fresh : ∀ n, motive (.fresh n))
+    (const : ∀ s, motive (.const s))
+    (func : ∀ f args, (∀ a ∈ args, motive a) → motive (.func f args)) :
+    (ts : List (GTerm TSig)) → ∀ a ∈ ts, motive a
+  | [], _, ha => nomatch ha
+  | t :: ts, a, ha =>
+    match List.mem_cons.mp ha with
+    | Or.inl heq => heq ▸ inductionOn fresh const func t
+    | Or.inr hmem => inductionOnList fresh const func ts a hmem
+
+end
+
 def IsFresh : GTerm TSig → Prop
   | .fresh _ => True
   | _ => False
