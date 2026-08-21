@@ -84,7 +84,7 @@ theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
       simpa [GTermCondition.eval, heq] using hfresh
   | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
       simp only [GFactPattern.eval] at hfpeval
-      exact GFact.noConfusion hfpeval
+      exact nomatch hfpeval
 
 /-! ## Honest fresh uses -/
 
@@ -131,13 +131,23 @@ theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
     refine ⟨?_, ?_⟩
     · rw [GStep.label, Multiset.mem_coe, List.mem_map]
       exact ⟨GActionPattern.Fresh p, hfresh, by simp only [GActionPattern.eval, hpt]⟩
-    · rw [GStep.linProduces, GStep.conclusion, hcncl]
-      simp [GFactPattern.eval, hpt, filterLinear]
-  | In p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
-  | Out p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
-  | KD p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
-  | KU p => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
-  | ProtoFact s args => simp only [GFactPattern.eval] at hev; exact GFact.noConfusion hev
+    · have hconclusion : ra.conclusion = {GFact.Fr t} := by
+        rw [GStep.conclusion, hcncl]
+        simp [GFactPattern.eval, hpt]
+      rw [GStep.linProduces, hconclusion]
+      unfold filterLinear
+      calc
+        Multiset.count (GFact.Fr t)
+            (Multiset.filter (fun f : GFact Sig => f.isPersistent = false) {GFact.Fr t}) =
+            Multiset.count (GFact.Fr t) {GFact.Fr t} :=
+          Multiset.count_filter_of_pos (p := fun f : GFact Sig => f.isPersistent = false)
+            (a := GFact.Fr t) (s := {GFact.Fr t}) (GFact.Fr_isPersistent t)
+        _ = 1 := Multiset.count_singleton_self _
+  | In p => simp only [GFactPattern.eval] at hev; exact nomatch hev
+  | Out p => simp only [GFactPattern.eval] at hev; exact nomatch hev
+  | KD p => simp only [GFactPattern.eval] at hev; exact nomatch hev
+  | KU p => simp only [GFactPattern.eval] at hev; exact nomatch hev
+  | ProtoFact s args => simp only [GFactPattern.eval] at hev; exact nomatch hev
 
 /-- **Freshness base case.**  A fresh fact is produced at most once: two
 producers would be two `Fresh t` actions at distinct timepoints, contradicting

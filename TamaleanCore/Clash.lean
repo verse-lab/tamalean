@@ -110,7 +110,7 @@ theorem clash_sound {a b : GActionPattern Sig} (h : a.clash b = true) :
   cases a <;> cases b <;> simp only [eval] at he <;>
     first
       -- different constructor: `he` is impossible
-      | exact GAction.noConfusion he
+      | (solve | cases he)
       -- same single-argument constructor: the argument clashes
       | (injection he with he'
          exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
@@ -142,7 +142,7 @@ theorem clash_sound {a b : GFactPattern Sig} (h : a.clash b = true) :
   intro tv tv' he
   cases a <;> cases b <;> simp only [eval] at he <;>
     first
-      | exact GFact.noConfusion he
+      | (solve | cases he)
       | (injection he with he'
          exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
       | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h

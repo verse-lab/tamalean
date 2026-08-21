@@ -32,7 +32,8 @@ def frSourceEnumeration (t : TermPattern) : @FactSourceEnumeration MinimalProtoc
                   | var tv' =>
                     simp at hmem
                     subst hmem
-                    simpa [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval] using hnew
+                    simpa [ActionExistenceConstraint.semanticMeaning, ActionFactPattern.eval,
+                      TermPattern.eval] using hnew
                   | concrete _ => simp at hmem
                   | hash _ => simp at hmem
                   | senc _ _ => simp at hmem
@@ -1087,14 +1088,26 @@ def runningImpliesFreshReplay2 : ProofReplay :=
   .step 0 <| -- Fr(n) at i → fr
   .contradiction
 
+set_option maxHeartbeats 1000000
+
 /-- The replay validates (checked by kernel reduction). -/
 theorem runningImpliesFresh_replay_valid1 (I R n : Term) (i : Nat) :
     validateReplay (runningImpliesFreshState I R n i) minimalPSKFseLookup
-      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay1 = true := by rfl
+      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay1 = true := by
+  dsimp [validateReplay, runningImpliesFreshReplay1, performStep,
+    runningImpliesFreshState, minimalPSKFseLookup, factResolutionStep,
+    goalResolution, frSourceEnumeration,
+    BackwardSearchState.hasActionContradiction]
+  rfl
 
 theorem runningImpliesFresh_replay_valid2 (I R n : Term) (i : Nat) :
     validateReplay (runningImpliesFreshState I R n i) minimalPSKFseLookup
-      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay2 = true := by rfl
+      (runningImpliesFresh_wf I R n i) runningImpliesFreshReplay2 = true := by
+  dsimp [validateReplay, runningImpliesFreshReplay2, performStep,
+    runningImpliesFreshState, minimalPSKFseLookup, factResolutionStep,
+    goalResolution, frSourceEnumeration, setupISourceEnumeration,
+    pskSourceEnumeration, BackwardSearchState.hasActionContradiction]
+  rfl
 
 /-- Main theorem: Running(R, I, ⟨⟨I, R⟩, n⟩) at step i implies ∃ j, Fresh(n) at j.
     Proved by contradiction: the negation state `runningImpliesFreshState` contradicts
@@ -1106,7 +1119,9 @@ theorem runningImpliesFresh_contradicted (I R n : Term) (i : Nat) :
     (runningImpliesFresh_actionConstraintInvariant I R n i)
     (runningImpliesFresh_skolemConsistentAll I R n i)
     (runningImpliesFresh_wf I R n i)
-    (by rfl)
+    (runningImpliesFresh_replay_valid1 I R n i)
+
+set_option maxHeartbeats 200000
 
 -- ============================================================================
 -- Bridge: From Backward Search to Security Property (actionGoal pattern)

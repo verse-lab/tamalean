@@ -311,7 +311,7 @@ private def buildConsume (ctx : ReplayCtx) (g : MVarId) (a l off hObs : Expr) :
   unless aEqRemaining.isEmpty do
     throwError "replay: `consumes` action pattern does not match this observation"
   let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
-  withOptions (·.setNat ``maxRecDepth 8000) do
+  withOptions (fun opts => maxRecDepth.set opts 8000) do
     let hoff ← mkDecideProof (← mkAppM ``LE.le
       #[← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[a]], off])
     let hlin ← mkDecideProof (← mkEq (← mkAppM ``GFactPattern.isLinear #[l])
@@ -346,7 +346,7 @@ private def applyFreshUnique (ctx : ReplayCtx) (g : MVarId) :
       (got {ctx.consumed.size})"
   let (hci, hObsI) := ctx.consumed[0]!
   let (hcj, hObsJ) := ctx.consumed[1]!
-  withOptions (·.setNat ``maxRecDepth 8000) do
+  withOptions (fun opts => maxRecDepth.set opts 8000) do
     let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
       #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[ctx.registry])
         (mkConst ``Bool.true))]
@@ -573,7 +573,8 @@ private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
       rw [GStep.mem_premise, $ruleEq:ident]
       refine ⟨$premPatStx, by simp, ?_⟩
       rw [$frQ:ident]
-      simp_all [GFactPattern.eval, GActionPattern.eval, GTermPattern.eval, List.getD]))
+      simp_all [GFactPattern.eval, GActionPattern.eval, GTermPattern.eval, List.getD]
+      all_goals grind))
   let jIdx := mkIdent `hReplayHj; let jLt := mkIdent `hReplayHj'
   let cclMem := mkIdent `hReplayHCj; let memj := mkIdent `hReplayMemj
   let g ← run1 g (← `(tactic|

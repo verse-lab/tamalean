@@ -77,7 +77,9 @@ theorem no_extractStep_hash {t : Term} {mid : Term} : ¬ ExtractStep registry (h
   intro h
   rcases extractStep_cases h with ⟨a, b, hab, _⟩ | ⟨m, key, hmk, _⟩
   · simp [hashT, pairT] at hab
+    all_goals injections
   · simp [hashT, sencT] at hmk
+    all_goals injections
 
 /-! ## What the attacker can reach in each protocol output -/
 
@@ -91,15 +93,19 @@ theorem firstMsg_extractables {n psk c : Term} (hn : n.IsFresh)
   | step _ hstep ih =>
       rcases ih with rfl | rfl | rfl | rfl
       · rcases extractStep_cases hstep with ⟨a, b, hab, _⟩ | ⟨m, key, hmk, hmid⟩
-        · simp [sencT, pairT] at hab
-        · simp only [sencT, GTerm.func.injEq, List.cons.injEq] at hmk
-          exact Or.inr (Or.inl (by rw [hmid, ← hmk.2.1]))
+        · dsimp [sencT, pairT] at hab
+          all_goals injections
+        · dsimp [sencT] at hmk
+          all_goals injections
+          all_goals injections
+          all_goals simp_all
       · rcases extractStep_cases hstep with ⟨a, b, hab, hmid⟩ | ⟨m, key, hmk, _⟩
-        · simp only [pairT, GTerm.func.injEq, List.cons.injEq] at hab
-          rcases hmid with rfl | rfl
-          · exact Or.inr (Or.inr (Or.inl hab.2.1.symm))
-          · exact Or.inr (Or.inr (Or.inr hab.2.2.1.symm))
-        · simp [pairT, sencT] at hmk
+        · dsimp [pairT] at hab
+          all_goals injections
+          all_goals injections
+          all_goals simp_all
+        · dsimp [pairT, sencT] at hmk
+          all_goals injections
       · exact absurd hstep no_extractStep_const
       · exact absurd hstep (no_extractStep_fresh hn)
 
@@ -115,15 +121,19 @@ theorem secondMsg_extractables {t psk c : Term}
   | step _ hstep ih =>
       rcases ih with rfl | rfl | rfl | rfl
       · rcases extractStep_cases hstep with ⟨a, b, hab, _⟩ | ⟨m, key, hmk, hmid⟩
-        · simp [sencT, pairT] at hab
-        · simp only [sencT, GTerm.func.injEq, List.cons.injEq] at hmk
-          exact Or.inr (Or.inl (by rw [hmid, ← hmk.2.1]))
+        · dsimp [sencT, pairT] at hab
+          all_goals injections
+        · dsimp [sencT] at hmk
+          all_goals injections
+          all_goals injections
+          all_goals simp_all
       · rcases extractStep_cases hstep with ⟨a, b, hab, hmid⟩ | ⟨m, key, hmk, _⟩
-        · simp only [pairT, GTerm.func.injEq, List.cons.injEq] at hab
-          rcases hmid with rfl | rfl
-          · exact Or.inr (Or.inr (Or.inl hab.2.1.symm))
-          · exact Or.inr (Or.inr (Or.inr hab.2.2.1.symm))
-        · simp [pairT, sencT] at hmk
+        · dsimp [pairT] at hab
+          all_goals injections
+          all_goals injections
+          all_goals simp_all
+        · dsimp [pairT, sencT] at hmk
+          all_goals injections
       · exact absurd hstep no_extractStep_const
       · exact absurd hstep no_extractStep_hash
 
@@ -166,13 +176,22 @@ theorem firstCipher_selfAnchored {dt : GDetailedTrace protocolSig}
   · rcases firstMsg_extractables hn hchain with heq | heq | heq | heq
     · exact heq.symm
     · simp [sencT, pairT] at heq
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT] at heq
+      all_goals injections
     · exact absurd heq.symm (hn.not_func _ _)
   · rcases secondMsg_extractables hchain with heq | heq | heq | heq
     · exact heq.symm
     · simp [sencT, pairT, hashT] at heq
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT] at heq
+      all_goals injections
     · simp [sencT, hashT] at heq
+      all_goals injections
 
 /-- **The second ciphertext is self-anchored**, by the same argument. -/
 theorem secondCipher_selfAnchored {dt : GDetailedTrace protocolSig}
@@ -186,13 +205,22 @@ theorem secondCipher_selfAnchored {dt : GDetailedTrace protocolSig}
   · rcases firstMsg_extractables hn hchain with heq | heq | heq | heq
     · exact heq.symm
     · simp [sencT, pairT, hashT] at heq
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT] at heq
+      all_goals injections
     · exact absurd heq.symm (hn.not_func _ _)
   · rcases secondMsg_extractables hchain with heq | heq | heq | heq
     · exact heq.symm
     · simp [sencT, pairT, hashT] at heq
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT] at heq
+      all_goals injections
     · simp [sencT, hashT] at heq
+      all_goals injections
 
 /-! ## The anchored source, derived -/
 

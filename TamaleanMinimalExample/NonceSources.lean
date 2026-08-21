@@ -141,7 +141,7 @@ def firstCipherKURefined (s k : protocolSig.GTermPattern) :
           ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
       apply realizeSingleton tv iv henv (querySlot_lt hknowledge)
       simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
-        sencP, pairP, constP] using hKD
+        sencP, pairP, constP, sencT, pairT] using hKD
     · refine ⟨
         { description := "first ciphertext constructed from known nonce and key"
           ingredientFacts := [.KU k] }, by simp,
@@ -178,7 +178,7 @@ def firstCipherKDRefined (s k : protocolSig.GTermPattern) :
         ingredientFacts := [.Out (firstCipherP s k)] }, by simp, ?_⟩
     apply realizeSingleton tv iv henv (querySlot_lt hknowledge)
     simpa [firstCipherP, GFactPattern.eval, GTermPattern.eval,
-      sencP, pairP, constP] using hout
+      sencP, pairP, constP, sencT, pairT] using hout
 
 def firstCipherKDSources : SourceRefinement registry where
   pattern := .KD (firstCipherP (mv 0) (mv 1))
@@ -218,7 +218,7 @@ def secondCipherKURefined (s k : protocolSig.GTermPattern) :
           ingredientFacts := [.KD (secondCipherP s k)] }, by simp, ?_⟩
       apply realizeSingleton tv iv henv (querySlot_lt hknowledge)
       simpa [secondCipherP, GFactPattern.eval, GTermPattern.eval,
-        sencP, pairP, hashP, constP] using hKD
+        sencP, pairP, hashP, constP, sencT, pairT, hashT] using hKD
     · refine ⟨
         { description := "second ciphertext constructed from known hash and key"
           ingredientFacts := [.KU k] }, by simp,
@@ -255,7 +255,7 @@ def secondCipherKDRefined (s k : protocolSig.GTermPattern) :
         ingredientFacts := [.Out (secondCipherP s k)] }, by simp, ?_⟩
     apply realizeSingleton tv iv henv (querySlot_lt hknowledge)
     simpa [secondCipherP, GFactPattern.eval, GTermPattern.eval,
-      sencP, pairP, hashP, constP] using hout
+      sencP, pairP, hashP, constP, sencT, pairT, hashT] using hout
 
 def secondCipherKDSources : SourceRefinement registry where
   pattern := .KD (secondCipherP (mv 0) (mv 1))
@@ -442,7 +442,8 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
                 GFactPattern.KU pk] at hG
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hG
               rcases hG with rfl | rfl
-              · simpa [GFactPattern.eval, firstCipherP, sencP, pairP, constP]
+              · simpa [GFactPattern.eval, GTermPattern.eval, firstCipherP, sencP,
+                  pairP, constP, sencT, pairT]
                   using houtC
               · simpa [GFactPattern.eval] using hkuK
         | none =>
@@ -479,7 +480,7 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
               (outPat.eval tv') := by
             simpa [outPat, firstCipherP, keyPat, keyId, tv',
               GFactPattern.eval, GTermPattern.eval, TermValuation.set,
-              sencP, pairP, constP, htEval] using hout
+              sencP, pairP, constP, sencT, pairT, htEval] using hout
           have hkey' : ReachableFactBefore registry dt (iv knowledgeSlot)
               (kuPat.eval tv') := by
             simpa [kuPat, keyPat, keyId, tv', GFactPattern.eval,

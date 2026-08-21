@@ -728,18 +728,24 @@ theorem premisePin?_spec {R : GLawfulProtocolRule Sig} {F' : GFactPattern Sig}
   rcases F' with _ | _ | _ | _ | _ | ⟨sym, args⟩ <;> try simp at h
   rcases hfil : R.rule.premises.filter (fun fp => !fp.clash (.ProtoFact sym args)) with
       _ | ⟨P, _ | _⟩ <;> rw [hfil] at h
-  · exact Option.noConfusion h
+  · simp at h
   · dsimp only at h
     rcases hm : matchFactPat P (.ProtoFact sym args) [] with _ | σ' <;>
       rw [hm] at h <;> dsimp only at h
-    · exact Option.noConfusion h
-    · split at h
-      next hall =>
+    · simp at h
+    · let guard : Prop :=
+        σ'.all (fun b => b.2.metas.all (· ∈ args.flatMap GTermPattern.metas)) = true
+      change (if guard then some σ' else none) = some σ at h
+      by_cases hall : guard
+      · rw [if_pos hall] at h
         injection h with h2
         subst h2
-        exact ⟨P, hfil, hm, hall⟩
-      next _ => exact Option.noConfusion h
-  · exact Option.noConfusion h
+        refine ⟨P, hfil, hm, ?_⟩
+        change guard
+        exact hall
+      · rw [if_neg hall] at h
+        simp at h
+  · simp at h
 
 /-- **Pin soundness.**  If the recorded fact is a premise instance of the step firing `R`,
 the step's valuation agrees with the pin's bindings, evaluated ambiently. -/
@@ -1126,7 +1132,7 @@ def derivedFreshKD (registry : GRuleRegistry Sig)
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
     rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion hcases
+    · simp at hcases
     simp only [Option.map_some, Option.some.injEq] at hcases
     subst hcases
     obtain ⟨tv, iv, henv⟩ := hreal
@@ -1162,7 +1168,7 @@ def derivedFreshKUFlat (registry : GRuleRegistry Sig)
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
     rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion hcases
+    · simp at hcases
     simp only [Option.map_some, Option.some.injEq] at hcases
     subst hcases
     obtain ⟨tv, iv, henv⟩ := hreal
