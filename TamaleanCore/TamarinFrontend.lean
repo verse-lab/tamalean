@@ -126,8 +126,12 @@ syntax:max (name := freshT) "~" ident : tamt                 -- fresh variable
 -- `$x` has the same surface shape as a syntax-category antiquotation, so Lean's
 -- category parser represents it as `tamt.pseudo.antiquot`.  The frontend treats
 -- that node as Tamarin's public-variable form in `foldVarsTerm` and `genTerm`.
--- `%x` remains accepted as a backwards-compatible spelling.
-syntax:max (name := pubT) "%" ident : tamt
+--
+-- The former `%x` spelling is GONE, not aliased: in Tamarin `%x` is a *nat-sorted*
+-- variable (`builtins: natural-numbers`), which this frontend does not support, so
+-- accepting it as public would silently mistranslate counter-based models.  The
+-- shape stays parseable purely so `genTerm` can reject it with an explanation.
+syntax:max (name := natT) "%" ident : tamt
 syntax:max (name := constT) str : tamt                       -- public constant
 syntax:max (name := tupleT) "<" tamarinTermParser,+ ">" : tamt -- tuple → right-nested pair
 syntax:60 (name := expT) tamt:61 " ^ " tamarinTermParser : tamt -- exponentiation
@@ -293,7 +297,6 @@ partial def foldVarsTerm (letMap : Std.HashMap String Syntax) (stx : Syntax)
       | some t => foldVarsTerm letMap t acc
       | none   => acc.push (name, .msg)
   | ``freshT => acc.push (stx[1].getId.toString, .fresh)
-  | ``pubT   => acc.push (stx[1].getId.toString, .pub)
   | `tamt.pseudo.antiquot => acc.push (stx[2].getId.toString, .pub)
   | ``constT => acc
   | ``appT   => stx[2].getSepArgs.foldl (fun a s => foldVarsTerm letMap s a) acc
@@ -335,10 +338,14 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       | none =>
           let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
           return s!".metaVar ⟨{k}⟩"
-  | ``freshT | ``pubT =>
+  | ``freshT =>
       let name := stx[1].getId.toString
       let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
       return s!".metaVar ⟨{k}⟩"
+  | ``natT =>
+      throwErrorAt stx "tamarin_theory: `%{stx[1].getId}` — in Tamarin `%` marks a \
+        nat-sorted variable (`builtins: natural-numbers`), which this frontend does not \
+        support.  Public variables are written `$x`, as in Tamarin."
   | `tamt.pseudo.antiquot =>
       let name := stx[2].getId.toString
       let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
