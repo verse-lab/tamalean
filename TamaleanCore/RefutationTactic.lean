@@ -394,7 +394,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let refTy ← mkAppM ``SourceRefinement #[registry]
       let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
       -- Re-check the supplied plan against this exact normalized seed in the kernel.
-      let hchk ← withOptions (·.setNat ``maxRecDepth 8000) do
+      let hchk ← withOptions (fun opts => maxRecDepth.set opts 8000) do
         mkDecideProof (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr])
           (mkConst ``Bool.true))
       let falsePf ← mkAppM ``checkPlan_sound

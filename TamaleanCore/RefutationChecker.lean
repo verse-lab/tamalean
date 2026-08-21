@@ -2430,7 +2430,7 @@ theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   rw [checkReductionPruned] at hred
   rcases hfull : checkReduction registry refs ctx r with _ | full <;> rw [hfull] at hred
-  · exact Option.noConfusion hred
+  · simp at hred
   simp only [Option.map_some, Option.some.injEq] at hred
   subst hred
   obtain ⟨ctx', hmem, hreal'⟩ :=

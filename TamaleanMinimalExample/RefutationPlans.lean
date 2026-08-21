@@ -181,6 +181,11 @@ theorem running_implies_fresh_refute :
            subst hap
            rw [hAeq] at hev
            simp_all [GActionPattern.eval, GTermPattern.eval]
+           all_goals injections
+           all_goals injections
+           all_goals injections
+           all_goals injections
+           all_goals simp_all
          have hFr : GFact.Fr n ∈ s₁ := by
            apply hprem
            rw [GStep.mem_premise]

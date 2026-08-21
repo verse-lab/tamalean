@@ -69,15 +69,6 @@ macro "psk_tamarin " prem:term:max act:term:max : tactic =>
        initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
        b2Send, b2SendRule, a2Receive, a2ReceiveRule, mv, pairP, sencP, hashP, constP])
 
-/-- **Running implies fresh**, proved fully automatically: the `tamarin` tactic
-performs the registry scans, needing only the chase premise `Fr(n)` and closing
-action `Fresh(n)` — exactly the certificate the Phase-A search computes. -/
-theorem running_implies_fresh :
-    tamarinProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  psk_tamarin (GFactPattern.Fr (mv 4)) (GActionPattern.Fresh AttackerRules.x)
-
 /-- Backward source analysis for `Running($R, $I, ⟨⟨I,R⟩,n⟩)`: scanning the
 registry, only `i1Send` emits a matching action (in particular `b2Send`'s
 `Running` has the role constants swapped), and matching determines the rule's
@@ -102,9 +93,13 @@ lemma running_only_i1Send {step : GStep protocolSig}
       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
       b2Send, b2SendRule, a2Receive, a2ReceiveRule,
       GActionPattern.eval]
+  all_goals try injection heval
+  all_goals try contradiction
   all_goals
     first
-    | (rcases hap with rfl|rfl|rfl|rfl|rfl <;> simp_all)
+    | (rcases hap with rfl|rfl|rfl|rfl|rfl <;> try simp_all)
+  all_goals injections
+  all_goals simp_all
 
 /-- Backward source analysis for `Fr(t)`: scanning the registry, only the
 attacker's `fr` rule concludes freshness facts, and matching determines its
@@ -128,11 +123,11 @@ lemma fr_only_concludes_Fr {step : GStep protocolSig}
       GFactPattern.eval, AttackerRules.x]
   all_goals
     first
-    | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
+    | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> try simp_all)
 
 /-- The same property via the explicit source lemmas and `tamarin_backward`
-(scans factored out into `running_only_i1Send`/`fr_only_concludes_Fr`).  Kept to
-exercise that layer; the headline `running_implies_fresh` needs none of it. -/
+(scans factored out into `running_only_i1Send`/`fr_only_concludes_Fr`).  The
+headline theorem below reuses this kernel-checked proof. -/
 theorem running_implies_fresh_via_sources :
     tamarinProperty
       All I R n #i.
@@ -140,6 +135,14 @@ theorem running_implies_fresh_via_sources :
   tamarin_backward running_only_i1Send (GFactPattern.Fr (mv 4))
     fr_only_concludes_Fr (GActionPattern.Fresh AttackerRules.x)
     [i1Send, i1SendRule, AttackerRules.fr, AttackerRules.x, AttackerRules.x_id, mv]
+
+/-- **Running implies fresh**.  The source-analysis lemmas perform the registry
+scans, and `tamarin_backward` replays the resulting two-step certificate. -/
+theorem running_implies_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j :=
+  running_implies_fresh_via_sources
 
 /-- The same property, proved by spelled-out manual backward search — kept as
 documentation of the proof shape the tactic automates. -/

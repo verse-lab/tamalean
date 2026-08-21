@@ -751,11 +751,11 @@ lemma not_expApp_of_ne {exp f : TSig.FunSym} (hf : f ≠ exp) {args : List (GTer
 
 lemma not_expApp_fresh {exp : TSig.FunSym} (n : Nat) :
     ¬ IsExpApp exp (.fresh (TSig := TSig) n) := by
-  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion hb
+  rintro ⟨b, e, hb⟩; exact nomatch hb
 
 lemma not_expApp_const {exp : TSig.FunSym} (s : String) :
     ¬ IsExpApp exp (.const (TSig := TSig) s) := by
-  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion hb
+  rintro ⟨b, e, hb⟩; exact nomatch hb
 
 lemma spineOf_of_not_expApp (exp : TSig.FunSym) {t : GTerm TSig} (h : ¬ IsExpApp exp t) :
     spineOf exp t = (t, []) := by

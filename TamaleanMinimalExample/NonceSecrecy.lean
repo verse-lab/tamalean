@@ -79,20 +79,19 @@ private theorem senc_key_mem_of_result_ne {result carrier : Term} {keys : List T
       apply ih hcarrier
       intro heq
       rw [hcarrier] at heq
-      simp [pairT, sencT] at heq
+      solve | cases heq
   | @snd x y carrier keys path ih =>
       intro message key hcarrier _hne
       apply ih hcarrier
       intro heq
       rw [hcarrier] at heq
-      simp [pairT, sencT] at heq
+      solve | cases heq
   | @sdec m k carrier keys path ih =>
       intro message key hcarrier _hne
       by_cases heq : sencT m k = carrier
       · have hkeys : k = key := by
           rw [hcarrier] at heq
-          simp [sencT] at heq
-          exact heq.2
+          injections
         exact List.mem_cons.mpr (.inl hkeys.symm)
       · exact List.mem_cons_of_mem _ (ih hcarrier heq)
 
@@ -123,31 +122,36 @@ private theorem first_ciphertext_cases {result nonce key : Term}
     (by
       intro x y h
       rcases h with h | h | h | h
-      · simp [cipher, sencT, pairT] at h
-      · have hxy : x = .const "1" ∧ y = nonce := by
-          simpa [payload, pairT] using h
-        exact .inr (.inr (.inl hxy.1))
+      · dsimp [cipher, sencT, pairT] at h
+        injections
+      · dsimp [payload, pairT] at h
+        have hx := congrArg
+          (fun t => match t with | .func .pair (a :: _b :: []) => a | _ => t) h
+        exact .inr (.inr (.inl (by simpa using hx)))
       · simp [pairT] at h
       · exact (hnonce.not_func Fun.pair [x, y] h.symm).elim)
     (by
       intro x y h
       rcases h with h | h | h | h
-      · simp [cipher, sencT, pairT] at h
-      · have hxy : x = .const "1" ∧ y = nonce := by
-          simpa [payload, pairT] using h
-        exact .inr (.inr (.inr hxy.2))
+      · dsimp [cipher, sencT, pairT] at h
+        injections
+      · dsimp [payload, pairT] at h
+        have hy := congrArg
+          (fun t => match t with | .func .pair (_a :: b :: []) => b | _ => t) h
+        exact .inr (.inr (.inr (by simpa using hy)))
       · simp [pairT] at h
       · exact (hnonce.not_func Fun.pair [x, y] h.symm).elim)
     (by
       intro m k h
       rcases h with h | h | h | h
       · have hmk : m = payload := by
-          simpa [cipher, sencT] using congrArg
-            (fun t => match t with
-              | .func .senc (message :: _key :: []) => message
-              | _ => t) h
+          dsimp [cipher, sencT] at h
+          injection h with _ hargs
+          have hhead := congrArg List.head? hargs
+          exact Option.some.inj (by simpa using hhead)
         exact .inr (.inl hmk)
-      · simp [payload, sencT, pairT] at h
+      · dsimp [payload, sencT, pairT] at h
+        injections
       · simp [sencT] at h
       · exact (hnonce.not_func Fun.senc [m, k] h.symm).elim)
     (.inl rfl)
@@ -192,33 +196,41 @@ private theorem second_ciphertext_cases {result nonce key : Term}
     (by
       intro x y h
       rcases h with h | h | h | h
-      · simp [cipher, sencT, pairT, hashT] at h
-      · have hxy : x = .const "2" ∧ y = hashed := by
-          simpa [payload, pairT] using h
-        exact .inr (.inr (.inl hxy.1))
+      · dsimp [cipher, sencT, pairT, hashT] at h
+        injections
+      · dsimp [payload, pairT] at h
+        have hx := congrArg
+          (fun t => match t with | .func .pair (a :: _b :: []) => a | _ => t) h
+        exact .inr (.inr (.inl (by simpa using hx)))
       · simp [pairT] at h
-      · simp [hashed, pairT, hashT] at h)
+      · dsimp [hashed, pairT, hashT] at h
+        injections)
     (by
       intro x y h
       rcases h with h | h | h | h
-      · simp [cipher, sencT, pairT, hashT] at h
-      · have hxy : x = .const "2" ∧ y = hashed := by
-          simpa [payload, pairT] using h
-        exact .inr (.inr (.inr hxy.2))
+      · dsimp [cipher, sencT, pairT, hashT] at h
+        injections
+      · dsimp [payload, pairT] at h
+        have hy := congrArg
+          (fun t => match t with | .func .pair (_a :: b :: []) => b | _ => t) h
+        exact .inr (.inr (.inr (by simpa using hy)))
       · simp [pairT] at h
-      · simp [hashed, pairT, hashT] at h)
+      · dsimp [hashed, pairT, hashT] at h
+        injections)
     (by
       intro m k h
       rcases h with h | h | h | h
       · have hmk : m = payload := by
-          simpa [cipher, sencT] using congrArg
-            (fun t => match t with
-              | .func .senc (message :: _key :: []) => message
-              | _ => t) h
+          dsimp [cipher, sencT] at h
+          injection h with _ hargs
+          have hhead := congrArg List.head? hargs
+          exact Option.some.inj (by simpa using hhead)
         exact .inr (.inl hmk)
-      · simp [payload, sencT, pairT] at h
+      · dsimp [payload, sencT, pairT] at h
+        injections
       · simp [sencT] at h
-      · simp [hashed, sencT, hashT] at h)
+      · dsimp [hashed, sencT, hashT] at h
+        injections)
     (.inl rfl)
 
 /-- No fresh atom can be extracted from the responder's second ciphertext:
@@ -294,6 +306,7 @@ private lemma kd_only_intruder_destructors {step : GStep protocolSig}
   all_goals
     first
     | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
+  all_goals injections <;> simp_all
 
 /-- Only compromise and the two honest send rules conclude network outputs. -/
 lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
@@ -306,7 +319,7 @@ lemma out_only_revealPsk_i1Send_b2Send {step : GStep protocolSig}
     (step.lawfulRule = b2Send ∧
       sencT (pairT (.const "2") (hashT (step.valuation ⟨4⟩)))
     (step.valuation ⟨3⟩) = t) := by
-  psk_sources hmem hC <;> simp_all [sencT, pairT, hashT]
+  psk_sources hmem hC <;> try injections <;> simp_all [sencT, pairT, hashT]
 
 /-- Only `registerPsk` produces a PSK fact, and its key parameter is fixed by
 the produced fact. -/
@@ -314,7 +327,7 @@ lemma psk_only_registerPsk {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {A B k : Term}
     (hC : GFact.ProtoFact Fact.Psk [A, B, k] ∈ step.conclusion) :
     step.lawfulRule = registerPsk ∧ step.valuation ⟨0⟩ = k := by
-  psk_sources hmem hC
+  psk_sources hmem hC <;> try injections <;> simp_all
 
 /-- The key emitted by a concrete compromise step came from a registered PSK,
 whose registration side condition makes it a fresh atom. -/
@@ -383,7 +396,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           · rw [heq]
             simp [AttackerRules.kdApply, AttackerRules.kdApplyRule, fstAxiom,
               GTermPattern.occursIn, GTermPattern.occursInList, pairP, mv]
-          · simp [GFactPattern.eval, pairP, pairT, mv, ht, y]
+          · simp [GFactPattern.eval, GTermPattern.eval, pairP, pairT, mv, ht, y]
         have hcarrierState : GFact.KD (pairT t y) ∈ state0 :=
           htrans.premise_avail _ hcarrierPrem
         obtain ⟨boundary, hbOut, hbObl⟩ := ih p hpi hpre0 hcarrierState
@@ -404,7 +417,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           · rw [heq]
             simp [AttackerRules.kdApply, AttackerRules.kdApplyRule, sndAxiom,
               GTermPattern.occursIn, GTermPattern.occursInList, pairP, mv]
-          · simp [GFactPattern.eval, pairP, pairT, mv, ht, x]
+          · simp [GFactPattern.eval, GTermPattern.eval, pairP, pairT, mv, ht, x]
         have hcarrierState : GFact.KD (pairT x t) ∈ state0 :=
           htrans.premise_avail _ hcarrierPrem
         obtain ⟨boundary, hbOut, hbObl⟩ := ih p hpi hpre0 hcarrierState
@@ -425,7 +438,7 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
           · rw [heq]
             simp [AttackerRules.kdApply, AttackerRules.kdApplyRule, sdecAxiom,
               GTermPattern.occursIn, GTermPattern.occursInList, sencP, mv]
-          · simp [GFactPattern.eval, sencP, sencT, mv, ht, key]
+          · simp [GFactPattern.eval, GTermPattern.eval, sencP, sencT, mv, ht, key]
         have hkeyPrem : GFact.KU key ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
           refine ⟨.KU (mv 1), ?_, ?_⟩
@@ -559,7 +572,12 @@ theorem firstCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
         congrArg GFact.Out (hsame.trans hcarrier)
       exact hfact.symm ▸ boundary.outAvailable
     · simp [sencT, pairT] at hpair
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT] at htag
+      all_goals injections
     · exact (hnonceFresh.not_func Fun.senc
         [pairT (.const "1") s, k] hnonce.symm).elim
   · have path' := boundary.path
@@ -567,9 +585,22 @@ theorem firstCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
     rcases path'.second_ciphertext_cases with
         hsame | hpair | htag | hhash
     · simp [sencT, pairT, hashT] at hsame
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT, pairT, hashT] at hpair
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
+      all_goals injections
     · simp [sencT] at htag
+      all_goals injections
     · simp [sencT, hashT] at hhash
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
 
 /-! ## Protocol-specific honest-fresh witnesses -/
 
@@ -620,7 +651,7 @@ theorem i1Send_psk_of_setupI_premise {dt : GDetailedTrace protocolSig}
       Option.some.injEq] at hk
     exact hk
   · simp only [GFactPattern.eval] at hfpeval
-    exact GFact.noConfusion hfpeval
+    exact nomatch hfpeval
 
 /-- Pinned variant of `fresh_KD_sources_firstCipher`: when the fresh atom is
 known to be consumed by a concrete `i1Send` step, the honest carrier's key is
@@ -679,6 +710,10 @@ theorem fresh_KD_sources_firstCipher_pinned {dt : GDetailedTrace protocolSig}
       exact .inr ⟨⟨j, hji, statej, hprej, houtMem⟩, hkuK⟩
     · -- the responder's tagged output cannot match the "1" tag
       simp [sencT, pairT, hashT] at hcar
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
 
 /-- **Deconstruction-complete source for a registered psk.**  A value consumed
 fresh by `registerPsk` is only ever an encryption *key*, never a first-message
@@ -739,6 +774,10 @@ theorem fresh_KD_sources_registeredPsk {dt : GDetailedTrace protocolSig}
       simp [i1Send, i1SendRule, registerPsk, registerPskRule] at hname
     · -- the responder's tagged output cannot match the "1" tag
       simp [sencT, pairT, hashT] at hcar
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
 
 /-! ## Exact construction-knowledge sources -/
 
@@ -766,12 +805,17 @@ private lemma senc_kuApply_key_premise {step : GStep protocolSig} {message key :
       key = step.valuation ⟨1⟩ := by
     have hrange : List.range 2 = [0, 1] := by decide
     rw [GStep.conclusion, hku] at hC
-    simpa [AttackerRules.kuApplyRule, protocolSig, sencT,
-      GFactPattern.eval, GTermPattern.eval, Function.comp_def, hrange] using hC
+    simp [AttackerRules.kuApplyRule, protocolSig, sencT,
+      GFactPattern.eval, GTermPattern.eval, Function.comp_def, hrange] at hC
+    replace hC := Multiset.mem_singleton.mp hC
+    all_goals injections
+    all_goals injections
+    all_goals injections
+    all_goals simp_all
   rw [GStep.mem_premise]
   refine ⟨.KU (mv 1), ?_, ?_⟩
   · rw [hku]
-    simp [AttackerRules.kuApplyRule, protocolSig, mv]
+    exact List.mem_cons_of_mem _ (List.Mem.head _)
   · simp [GFactPattern.eval, mv, heq.2]
 
 /-- For an honestly consumed fresh atom, the only possible immediate source of
@@ -860,6 +904,10 @@ theorem firstCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · rw [GStep.conclusion, hhash] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
       GFactPattern.eval, GTermPattern.eval] at hconcl
+    replace hconcl := Multiset.mem_singleton.mp hconcl
+    all_goals injections
+    all_goals injections
+    all_goals injections
   · obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     right
@@ -868,6 +916,10 @@ theorem firstCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · rw [GStep.conclusion, hpair] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
       GFactPattern.eval, GTermPattern.eval] at hconcl
+    replace hconcl := Multiset.mem_singleton.mp hconcl
+    all_goals injections
+    all_goals injections
+    all_goals injections
 
 /-- Destruction knowledge of the initiator's accepted second ciphertext comes
 from an exact honest second-message output.  A compromise output is a fresh PSK
@@ -907,8 +959,16 @@ theorem secondCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
     rcases path'.first_ciphertext_cases hnonceFresh with
         hsame | hpair | htag | hnonce
     · simp [sencT, pairT, hashT] at hsame
+      all_goals injections
+      all_goals injections
+      all_goals injections
+      all_goals simp_all
     · simp [sencT, pairT, hashT] at hpair
+      all_goals injections
+      all_goals injections
+      all_goals injections
     · simp [sencT] at htag
+      all_goals injections
     · exact (hnonceFresh.not_func Fun.senc
         [pairT (.const "2") (hashT s), k] hnonce.symm).elim
   · have path' := boundary.path
@@ -920,8 +980,13 @@ theorem secondCiphertext_KD_source_Out {dt : GDetailedTrace protocolSig}
         congrArg GFact.Out (hsame.trans hcarrier)
       exact hfact.symm ▸ boundary.outAvailable
     · simp [sencT, pairT, hashT] at hpair
+      all_goals injections
+      all_goals injections
     · simp [sencT] at htag
+      all_goals injections
     · simp [sencT, hashT] at hhash
+      all_goals injections
+      all_goals injections
 
 /-- Sources for construction of the initiator's accepted second ciphertext.
 The ciphertext either entered construction knowledge through `KD -> KU`, or
@@ -969,6 +1034,10 @@ theorem secondCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · rw [GStep.conclusion, hhash] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
       GFactPattern.eval, GTermPattern.eval] at hconcl
+    replace hconcl := Multiset.mem_singleton.mp hconcl
+    all_goals injections
+    all_goals injections
+    all_goals injections
   · obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     right
@@ -977,5 +1046,9 @@ theorem secondCiphertext_KU_sources {dt : GDetailedTrace protocolSig}
   · rw [GStep.conclusion, hpair] at hconcl
     simp [AttackerRules.kuApplyRule, protocolSig, sencT,
       GFactPattern.eval, GTermPattern.eval] at hconcl
+    replace hconcl := Multiset.mem_singleton.mp hconcl
+    all_goals injections
+    all_goals injections
+    all_goals injections
 
 end TamaleanMinimalExample.NonceSecrecy

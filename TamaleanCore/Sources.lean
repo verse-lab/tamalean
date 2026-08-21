@@ -372,7 +372,7 @@ theorem sourceFactEquations_complete_of_eval_eq
     ∃ equations, sourceFactEquations source query = some equations := by
   cases source <;> cases query <;>
     simp only [GFactPattern.eval] at heval
-  all_goals try { exact False.elim (GFact.noConfusion heval) }
+  all_goals try { solve | cases heval }
   all_goals try { exact ⟨_, rfl⟩ }
   case ProtoFact.ProtoFact s as t bs =>
     injection heval with hst hargs
