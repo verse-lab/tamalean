@@ -127,10 +127,10 @@ syntax:max (name := freshT) "~" ident : tamt                 -- fresh variable
 -- category parser represents it as `tamt.pseudo.antiquot`.  The frontend treats
 -- that node as Tamarin's public-variable form in `foldVarsTerm` and `genTerm`.
 --
--- The former `%x` spelling is GONE, not aliased: in Tamarin `%x` is a *nat-sorted*
--- variable (`builtins: natural-numbers`), which this frontend does not support, so
--- accepting it as public would silently mistranslate counter-based models.  The
--- shape stays parseable purely so `genTerm` can reject it with an explanation.
+-- In Tamarin `%x` is a *nat-sorted* variable (`builtins: natural-numbers`), which
+-- this frontend does not support; accepting it as public would silently mistranslate
+-- counter-based models.  The shape is parseable purely so `genTerm` can reject it
+-- with an explanation.
 syntax:max (name := natT) "%" ident : tamt
 syntax:max (name := constT) str : tamt                       -- public constant
 syntax:max (name := tupleT) "<" tamarinTermParser,+ ">" : tamt -- tuple → right-nested pair
