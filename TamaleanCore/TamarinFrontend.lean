@@ -15,8 +15,8 @@ Surface conventions:
 * `<a, b, c>` tuple (right-nested `pair`), `f(a, b)` application, `a ^ b` exponentiation,
   `let x = t in u` (inlined);
 * facts `Fr(t)`, `In(t)`, `Out(t)`, `!Persistent(a, b)`, `Linear(a, b)`;
-* `rule Name: [prems] --[acts]-> [concls]`, or `-->` for a rule with no action facts;
-  the former Lean-friendly spellings `-[acts]->` and `==>` remain accepted;
+* `rule Name: [prems] --[acts]-> [concls]`, or `-->` for a rule with no action facts —
+  Tamarin's own arrows, and only those;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -183,11 +183,11 @@ private def ruleSeparatorFn (kind : SyntaxNodeKind) (spellings : List (List Char
     | some stopPos => mkNodeToken kind startPos true c (s.setPos stopPos)
 
 private def noActSeparatorParser : Parser where
-  fn := ruleSeparatorFn noActSepKind [['-', '-', '>'], ['=', '=', '>']]
+  fn := ruleSeparatorFn noActSepKind [['-', '-', '>']]
   info := { firstTokens := .unknown, collectKinds := (·.insert noActSepKind) }
 
 private def actionSeparatorParser : Parser where
-  fn := ruleSeparatorFn actSepKind [['-', '-', '['], ['-', '[']]
+  fn := ruleSeparatorFn actSepKind [['-', '-', '[']]
   info := { firstTokens := .unknown, collectKinds := (·.insert actSepKind) }
 
 @[combinator_formatter noActSeparatorParser]
