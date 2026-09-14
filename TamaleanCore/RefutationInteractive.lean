@@ -35,6 +35,9 @@ functions to pick moves, then drive the basic tactics above.
   and close if it reaches a contradiction.
 * `refute [using refs]` — loop `chase` to completion; leaves genuinely stuck leaves
   as open reflected goals for `realize`/`rstep` to finish.
+* `certify_leaf [fuel] [using refs]` — synthesize the rest of the current leaf with
+  compiled, untrusted search, emit the resulting plan as a literal term, and have
+  the kernel check it with `checkPlan`.
 
 All soundness rests on the same lemmas as `check`: `checkReduction_step` /
 `checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
@@ -680,6 +683,7 @@ private def listE (ty : Expr) (es : List Expr) : Expr :=
 
 /-- Symbol tables, resolved once per index and cached. -/
 private structure SymCtx where
+  tacticName : String
   sig : Expr
   tsig : Expr
   funs : Expr
@@ -696,7 +700,7 @@ private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr 
   | Option.some _ x =>
       sc.cache.modify (·.insert (tag, i) x)
       return x
-  | _ => throwError "certify: symbol {i} is not in the registry's table"
+  | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
 
 private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
 private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
@@ -808,10 +812,10 @@ private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
       return mkAppN (mkConst ``Plan.reduce)
         #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
 
-/-- `certify [fuel] [using refs]` — synthesize compiled, verify in the kernel. -/
-def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
-  refuteEnterCore refsStx?
-  if (← getGoals).isEmpty then return
+/-- Shared back half of `certify` and `certify_leaf`: synthesize from the current
+interactive leaf, reify the result as a literal plan, and let the kernel check it. -/
+private def certifyCurrentLeafCore (tacticName failureHint : String)
+    (refsStx? : Option Syntax) (fuel : Nat) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
@@ -824,10 +828,10 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := 
       | do
         let msg ← evalSynthOutcome
           (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-        throwError "certify: {if msg.isEmpty then "the search found no plan" else msg}\n\
-(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)"
+        throwError "{tacticName}: {if msg.isEmpty then "the search found no plan" else msg}\n\
+{failureHint}"
     let sc : SymCtx := {
-      sig, tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
+      tacticName, sig, tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
       funs := mkApp (mkConst ``GTermSignature.funSymbols)
         (mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig)
       facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
@@ -842,6 +846,25 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := 
     g.assign (mkAppN (mkConst ``checkPlan_sound)
       #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
   replaceMainGoal []
+
+/-- `certify_leaf [fuel] [using refs]` — run compiled, untrusted plan search from
+the current interactive leaf, then verify the emitted plan in the kernel. -/
+def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit :=
+  certifyCurrentLeafCore "certify_leaf"
+    "(continue by hand from this leaf with `steps?`/`chase`/`origin`.)" refsStx? fuel
+
+/-- `certify [fuel] [using refs]` — synthesize compiled, verify in the kernel. -/
+def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+  refuteEnterCore refsStx?
+  if (← getGoals).isEmpty then return
+  certifyCurrentLeafCore "certify"
+    "(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)" refsStx? fuel
+
+elab "certify_leaf" : tactic => certifyLeafCore none
+elab "certify_leaf" " using " refsStx:term : tactic => certifyLeafCore (some refsStx.raw)
+elab "certify_leaf" fuel:num : tactic => certifyLeafCore none fuel.getNat
+elab "certify_leaf" fuel:num " using " refsStx:term : tactic =>
+  certifyLeafCore (some refsStx.raw) fuel.getNat
 
 elab "certify" : tactic => certifyCore none
 elab "certify" " using " refsStx:term : tactic => certifyCore (some refsStx.raw)

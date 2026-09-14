@@ -37,10 +37,11 @@ The guided proofs demonstrate the intended workflow:
   each named step as a clickable "try this" suggestion;
 * `saturate` runs the closing suffix (collisions, step equations, rewriting — including
   the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
-* `refute!` finishes a branch the way `check!` finishes a property: compiled search,
-  `native_decide` acceptance — the fast hand-off once the interesting steps are done.
+* `certify_leaf` finishes a branch with compiled, untrusted search that emits a
+  literal plan; the kernel then accepts it through the verified checker — the fast,
+  axiom-clean hand-off once the interesting steps are done.
 
-Every automatic piece degrades gracefully: if `check!`/`refute!` fails, its error names
+Every automatic piece degrades gracefully: if `check!`/`certify_leaf` fails, its error names
 the exact attacker fact no source engages for, and the named surface continues by hand
 from that very context.
 -/
@@ -72,7 +73,7 @@ set_option maxRecDepth 8000 in
 /-- **Guided**: the responder's story told step by step — recover the session state,
 its setup, the registered key, and the accepted ciphertext; split how the attacker
 came to *know* that ciphertext; refute the impossible case by hand and hand the deep
-branches to the native finisher. -/
+branches to the kernel-certified finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   refute_enter
@@ -98,11 +99,11 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
       · -- a compromised psk is a fresh atom — it cannot be the structured ciphertext
         chase Psk 1
       · -- honest replay: the nonce's own knowledge chase (reveal-escape at the bottom)
-        refute!
+        certify_leaf
     · -- constructed: then the attacker knew the session key — reveal-escape again
-      refute!
+      certify_leaf
   · -- initiator (`a2Receive`): the mirror story, fully automatic
-    refute!
+    certify_leaf
 
 /-! ## Injective agreement (initiator) -/
 
@@ -120,7 +121,7 @@ theorem injective_agreement_A_auto :
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
-`Commit` at a different time".  The witness branch is the agreement chase (native
+`Commit` at a different time".  The witness branch is the agreement chase (certified
 finisher); the uniqueness branch opens the second `Commit` and `saturate` collides the
 two commits through the certified linear lineage `St_I_1 ← Fr n` — the `chainUnique`
 close, fueled and kernel-checked. -/
@@ -135,17 +136,17 @@ theorem injective_agreement_A_guided :
   chase  -- decompose the negated consequent's conjunction
   chase  -- split `¬witness ∨ ¬unique`
   · -- no `Running` witness: chase the commit back to the responder's send
-    refute!
+    certify_leaf
   · -- a second `Commit` at `#ii ≠ #i`
     chase    -- open it at a fresh slot
     saturate -- both commits consume the same `St_I_1 ← Fr n`:
              -- `chainUnique` forces `#i = #ii` — contradiction
 
--- Trust: every named/manual step runs through the verified checker and adds nothing;
--- all four proofs end in a native hand-off (`check!`/`refute!`), so all four carry the
--- usual `native_decide` compiler trust (`Lean.ofReduceBool`).  For an axiom-clean
--- interactive proof, replace `refute!` with the kernel-driving `refute` (slower) — see
--- `InteractiveRefutation.lean`'s register/running proofs, which are axiom-clean.
+-- Trust: every named/manual step runs through the verified checker and adds nothing.
+-- `certify_leaf` runs only its untrusted search natively; emitted plans are
+-- kernel-checked, so both guided proofs are axiom-clean.  The two automatic proofs
+-- still use `check!` and carry the usual `native_decide` compiler trust
+-- (`Lean.ofReduceBool`).
 #print axioms nonce_secrecy_guided
 #print axioms injective_agreement_A_guided
 #print axioms nonce_secrecy_auto
