@@ -422,7 +422,7 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
               rw [List.getElem?_map, hargs3]
               rfl
             have hqkey : (dt[iv freshSlot]'hq).valuation ⟨3⟩ = pk.eval tv :=
-              i1Send_psk_of_setupI_premise hq hqrule
+              i1Send_psk_of_setupI_premise htr hq hqrule
                 (by simpa [GFactPattern.eval] using hpremHolds) hargsT3
             rcases fresh_KD_sources_firstCipher_pinned htr hfu hpre hq hqrule
                 hqfr hqkey hKD with hout | ⟨houtC, hkuK⟩

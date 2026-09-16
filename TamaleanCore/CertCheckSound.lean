@@ -80,8 +80,15 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
   rw [GStep.mem_conclusion] at hc
   obtain ⟨fp', hfp', hcev⟩ := hc
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
-  rw [checkFactCert, Bool.and_eq_true] at hchk
-  obtain ⟨hcov, hlist⟩ := hchk
+  have hchk' := Bool.and_eq_true_iff.mp (by simpa only [checkFactCert] using hchk)
+  obtain ⟨hcovFull, hlist⟩ := hchk'
+  have hcov' := Bool.and_eq_true_iff.mp (by simpa only [factCoverage] using hcovFull)
+  obtain ⟨hsyn, hcov⟩ := hcov'
+  have htheory := registry.step_theory htr hjlen
+  have hsynStep : dt[j].theory.syntacticMatching = true := by
+    rw [htheory]
+    exact hsyn
+  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at hcev
   have hcj := (List.all_eq_true.mp hcov) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
   have hcfp := (List.all_eq_true.mp hcj) fp' hfp'
@@ -114,7 +121,9 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
           intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp ha2metas id hid))
         refine ⟨j, hji, GDetailedTrace.actionAtIdx_intro hjlen ?_⟩
         rw [GStep.mem_label]
-        exact ⟨a2, ha2mem, by rw [actionTarget_eval hcovm, hsubstEq]⟩
+        exact ⟨a2, ha2mem, by
+          rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep,
+            actionTarget_eval hcovm, hsubstEq]⟩
     | chase ix src premise sub =>
       rw [FactSource.covers, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hscov
       obtain ⟨hix, hsrc⟩ := hscov; subst ix; subst src
@@ -148,7 +157,9 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
           toSubstOffset_eval σ (freshOffset F C) qv dt[j].valuation premise
             (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
         have hmemprem : premise.eval dt[j].valuation ∈ dt[j].premise := by
-          rw [GStep.mem_premise]; exact ⟨premise, of_decide_eq_true hpremmem, rfl⟩
+          rw [GStep.mem_premise]
+          exact ⟨premise, of_decide_eq_true hpremmem,
+            GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep _ _⟩
         have hmemt1 : (chaseFactQuery C F σ premise).eval
             (freshVal (freshOffset F C) qv dt[j].valuation) ∈ t₁ := by
           rw [hbridge]; exact htj.premise_avail _ hmemprem
@@ -176,8 +187,15 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
-  rw [checkActionCert, Bool.and_eq_true] at hchk
-  obtain ⟨hcov, hlist⟩ := hchk
+  have hchk' := Bool.and_eq_true_iff.mp (by simpa only [checkActionCert] using hchk)
+  obtain ⟨hcovFull, hlist⟩ := hchk'
+  have hcov' := Bool.and_eq_true_iff.mp (by simpa only [actionCoverage] using hcovFull)
+  obtain ⟨hsyn, hcov⟩ := hcov'
+  have htheory := registry.step_theory htr hi
+  have hsynStep : dt[i].theory.syntacticMatching = true := by
+    rw [htheory]
+    exact hsyn
+  rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at haev
   have hcj := (List.all_eq_true.mp hcov) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
   have hcap := (List.all_eq_true.mp hcj) ap' hap'
@@ -211,7 +229,9 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
         refine ⟨i, le_refl i, GDetailedTrace.actionAtIdx_intro hi ?_,
           fun h => absurd (List.all_eq_true.mp h _ hsmem) (by simp [ActionSource.isChase])⟩
         rw [GStep.mem_label]
-        exact ⟨a2, ha2mem, by rw [actionTarget_eval hcovm, hsubstEq]⟩
+        exact ⟨a2, ha2mem, by
+          rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep,
+            actionTarget_eval hcovm, hsubstEq]⟩
     | chase ix src premise sub =>
       rw [ActionSource.covers, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hscov
       obtain ⟨hix, hsrc⟩ := hscov; subst ix; subst src
@@ -235,7 +255,9 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
           toSubstOffset_eval σ (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation premise
             (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
         have hmemprem : premise.eval dt[i].valuation ∈ dt[i].premise := by
-          rw [GStep.mem_premise]; exact ⟨premise, of_decide_eq_true hpremmem, rfl⟩
+          rw [GStep.mem_premise]
+          exact ⟨premise, of_decide_eq_true hpremmem,
+            GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep _ _⟩
         have hmems1 : (chaseFactQueryA C Q σ premise).eval
             (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) ∈ s₁ := by
           rw [hbridge]; exact hprem _ hmemprem

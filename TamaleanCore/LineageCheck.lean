@@ -38,6 +38,7 @@ private theorem count_map_le_countP {α β : Type*} [DecidableEq β] (f : α →
 lineage premise `Lprev` (`cover`/`cons≥1`).  Decidable; `Lprev`'s linearity is a
 separate hypothesis of the soundness lemma (as for `actionConsumesFactCheckU`). -/
 def lineageCoverCheck (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) : Bool :=
+  registry.theory.syntacticMatching &&
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
     | none => true
@@ -58,8 +59,14 @@ need at each link. -/
 theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig)
     {Lm Lprev : GFactPattern Sig} (hlinPrev : Lprev.isLinear = true)
     (hchk : lineageCoverCheck registry Lm Lprev = true) (qv : Sig.TermValuation)
-    {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules) :
+    {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)
+    (htheory : ra.theory = registry.theory) :
     ra.linProduces (Lm.eval qv) ≤ ra.linConsumes (Lprev.eval qv) := by
+  rw [lineageCoverCheck, Bool.and_eq_true] at hchk
+  obtain ⟨hsyn, hchk⟩ := hchk
+  have hsynStep : ra.theory.syntacticMatching = true := by
+    rw [htheory]
+    exact hsyn
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hmem
   have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
@@ -74,6 +81,12 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
       rw [GStep.linProduces]
       refine le_trans (Multiset.count_le_of_le _ (Multiset.filter_le _ _)) ?_
       rw [GStep.conclusion, Multiset.coe_count]
+      have hmap :
+          ra.lawfulRule.rule.conclusions.map (fun fp => fp.evalT ra.theory ra.valuation) =
+            ra.lawfulRule.rule.conclusions.map (fun fp => fp.eval ra.valuation) :=
+        List.map_congr_left fun fp _ =>
+          GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep fp ra.valuation
+      rw [hmap]
     have hb2 : (ra.lawfulRule.rule.conclusions.map (·.eval ra.valuation)).count (Lm.eval qv)
         ≤ (ra.lawfulRule.rule.conclusions.filter fun fp => !fp.clash Lm).length := by
       rw [← List.countP_eq_length_filter]
@@ -90,6 +103,7 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
     have hmemc' : Lm.eval qv ∈ ra.conclusion := Multiset.mem_of_mem_filter hmemc
     rw [GStep.mem_conclusion] at hmemc'
     obtain ⟨fp, hfpmem, hev⟩ := hmemc'
+    rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at hev
     have hcap := (List.all_eq_true.mp hcover) fp hfpmem
     rw [Bool.or_eq_true] at hcap
     rcases hcap with hcl | hmatch
@@ -107,7 +121,11 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
         have hgeval : gp.eval ra.valuation = Lprev.eval qv := by
           rw [factTarget_eval hcovm, hgpsubst]
         have hmemp : Lprev.eval qv ∈ filterLinear ra.premise :=
-          Multiset.mem_filter.mpr ⟨by rw [GStep.mem_premise]; exact ⟨gp, hgpmem, hgeval⟩,
+          Multiset.mem_filter.mpr ⟨by
+            rw [GStep.mem_premise]
+            exact ⟨gp, hgpmem, by
+              rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep]
+              exact hgeval⟩,
             GFactPattern.isPersistent_eval_eq_false hlinPrev qv⟩
         have : 1 ≤ ra.linConsumes (Lprev.eval qv) := by
           rw [GStep.linConsumes]; exact Multiset.count_pos.mpr hmemp
@@ -127,5 +145,6 @@ theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig)
   uniquelyProduced_link htr hprev fun _ra hra =>
     linProduces_le_linConsumes_of_lineageCover registry hlinPrev hchk qv
       (registry.rule_mem_of_mem htr hra)
+      ((let ⟨_, hsteps⟩ := htr; hsteps.step_theory _ hra))
 
 end TamaleanCore

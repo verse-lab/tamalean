@@ -494,9 +494,12 @@ def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
     simp [List.forall_mem_cons,
       Constraint.holds, Constraint.observed, Constraint.eqIdx, Constraint.neIdx,
       Constraint.ltIdx, Constraint.eqTerm, Constraint.noAction,
-      NNFFormula.eval, FormulaAtom.eval, FormulaAtom.renameSlot,
-      GFactPattern.eval, GActionPattern.eval, GTermPattern.eval,
-      GTermCondition.eval, VarSort.ok, TimeValuation.set, TermValuation.set,
+      NNFFormula.evalT, NNFFormula.eval, FormulaAtom.evalT, FormulaAtom.eval,
+      FormulaAtom.renameSlot,
+      GFactPattern.evalT, GFactPattern.eval, GActionPattern.evalT,
+      GActionPattern.eval, GTermPattern.eval,
+      GTermCondition.evalT, GTermCondition.eval, VarSort.ok,
+      TimeValuation.set, TermValuation.set,
       List.getD] at $henv:ident)))
 
 /-- The fixed leaf-discharge closer, run after the prelude. -/

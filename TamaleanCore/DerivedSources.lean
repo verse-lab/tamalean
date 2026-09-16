@@ -204,11 +204,16 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KU p := by
     cases fp with
     | KU p => exact ⟨p, rfl⟩
-    | In _ => simp [GFactPattern.eval] at hfpeval
-    | Out _ => simp [GFactPattern.eval] at hfpeval
-    | Fr _ => simp [GFactPattern.eval] at hfpeval
-    | KD _ => simp [GFactPattern.eval] at hfpeval
-    | ProtoFact _ _ => simp [GFactPattern.eval] at hfpeval
+    | In _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | Out _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | Fr _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | KD _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | ProtoFact _ _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
@@ -250,11 +255,16 @@ theorem kd_producer_classification {registry : GRuleRegistry Sig}
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KD p := by
     cases fp with
     | KD p => exact ⟨p, rfl⟩
-    | In _ => simp [GFactPattern.eval] at hfpeval
-    | Out _ => simp [GFactPattern.eval] at hfpeval
-    | Fr _ => simp [GFactPattern.eval] at hfpeval
-    | KU _ => simp [GFactPattern.eval] at hfpeval
-    | ProtoFact _ _ => simp [GFactPattern.eval] at hfpeval
+    | In _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | Out _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | Fr _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | KU _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | ProtoFact _ _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
@@ -434,6 +444,7 @@ an output `Out(o)` reachable strictly before it from which `c` is **extractable*
 induction on trace position: `irecv` gives `o = c` directly; `kdApply` appends one extraction
 step to the chain that, by induction, already reaches its carrier from an earlier output. -/
 theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
@@ -445,20 +456,31 @@ theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.St
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hc
     obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+    have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
+      rw [registry.step_theory ⟨_final, hsteps⟩ hp]
+      exact hsyn
+    have hevalT (F : GFactPattern Sig) :
+        F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
+          F.eval (dt[p]'hp).valuation :=
+      GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
     rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
     · -- irecv: KD(c) came from Out(c)
       have hval : (dt[p]'hp).valuation ⟨0⟩ = c := by
         rw [GStep.conclusion, hirecv] at hconcl
         have heq : c = (dt[p]'hp).valuation ⟨0⟩ := by
-          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id, GFactPattern.eval]
+          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
+            hevalT, GFactPattern.eval]
             using hconcl
         exact heq.symm
       have hOutPrem : GFact.Out c ∈ (dt[p]'hp).premise := by
         rw [GStep.mem_premise]
         refine ⟨.Out AttackerRules.x, ?_, ?_⟩
         · rw [hirecv]; simp [AttackerRules.irecv]
-        · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval]
-      exact ⟨c, ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl _⟩
+        · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval] using
+            (hevalT (.Out AttackerRules.x))
+      exact ⟨c, ⟨p, hpi, state0, hpre0, by
+        simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+          htrans.premise_avail _ hOutPrem⟩, .refl _⟩
     · -- kdApply: KD(c) came from KD(carrier), and `c` is one extraction step off the carrier
       obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
         rcases hh : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
@@ -470,11 +492,11 @@ theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.St
         simpa [List.mem_filter] using hm
       have hc_eq : c = ρ.rhs.eval (dt[p]'hp).valuation := by
         rw [GStep.conclusion, hkd] at hconcl
-        simpa [AttackerRules.kdApplyRule, GFactPattern.eval] using hconcl
+        simpa [AttackerRules.kdApplyRule, hevalT, GFactPattern.eval] using hconcl
       have hKDcarrier : GFact.KD (carrier.eval (dt[p]'hp).valuation) ∈ state0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, hkd]
-        refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval]⟩
+        refine ⟨.KD carrier, ?_, hevalT (.KD carrier)⟩
         simp only [AttackerRules.kdApplyRule, List.mem_map]
         exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
       obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDcarrier
@@ -486,11 +508,12 @@ theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.St
 
 /-- The coarse anchoring lemma, as a corollary: extraction refines containment. -/
 theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
     {c : Sig.GTerm} (hc : GFact.KD c ∈ s) :
     ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ GTerm.IsSubterm c o := by
-  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr i hpre hc
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd hsyn htr i hpre hc
   exact ⟨o, hOut, hchain.isSubterm⟩
 
 /-! ## Output-anchored (Tamarin-precise) received refinement -/
@@ -514,6 +537,7 @@ is sourced by `[Out t]` alone — no deconstruct branches at all.  Sound via the
 `KD(t)` traces to some `Out(o)` exposing `t`, and self-anchoring forces `o = t`.  This is the lean,
 terminating source that matches Tamarin (and the hand-written ciphertext refinements). -/
 theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     (t : Sig.GTermPattern) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
@@ -527,8 +551,8 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   simp only [Option.some.injEq] at hcases; subst cases
   obtain ⟨tv, iv, henv⟩ := hreal
   obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-  simp only [GFactPattern.eval] at hKD
-  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr (iv querySlot) hpre hKD
+  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKD
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd hsyn htr (iv querySlot) hpre hKD
   have ho : o = t.eval tv := hmax tv (iv querySlot) hOut hchain
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t] }, by simp, ?_⟩
@@ -537,7 +561,8 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   intro G hG
   simp only [List.mem_singleton] at hG
   subst G
-  simpa [GFactPattern.eval] using hOut
+  simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+    GFactPattern.eval] using hOut
 
 /-! ## The derived alternatives (data) — compound facts only -/
 
@@ -592,7 +617,8 @@ the derived alternatives satisfy the `RefinedSources.sound` obligation: whenever
 context holds `F` at `querySlot`, one derived source case's ingredient facts are all
 reachable strictly before it, so materializing that case keeps the context realised. -/
 theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (F : GFactPattern Sig) :
+    (hstd : registry.Standard) (hsyn : registry.theory.syntacticMatching = true)
+    (F : GFactPattern Sig) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       derivedAlternatives registry F ctx = some cases →
@@ -612,8 +638,16 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
       simp only [derivedAlternatives, Option.some.injEq] at hcases
       subst cases
       obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKU
       simp only [GFactPattern.eval, GTermPattern.eval_func] at hKU
       obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+      have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
+        rw [registry.step_theory htr hp]
+        exact hsyn
+      have hevalT (F : GFactPattern Sig) :
+          F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
+            F.eval (dt[p]'hp).valuation :=
+        GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
       rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
       · -- coerce: KD(func …) reachable
         refine ⟨{ description := "coerce", ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
@@ -629,16 +663,20 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
               (dt[p]'hp).valuation ⟨0⟩ := by
             simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
-              GFactPattern.eval] using hconcl
+              hevalT, GFactPattern.eval] using hconcl
           exact heq.symm
         have hKDPrem : GFact.KD (GTerm.func f (args.map (fun a => a.eval tv))) ∈
             (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
           refine ⟨.KD AttackerRules.x, ?_, ?_⟩
           · rw [hco]; simp [AttackerRules.coerce]
-          · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
-        simp only [GFactPattern.eval, GTermPattern.eval_func]
-        exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
+          · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
+              using hevalT (.KD AttackerRules.x)
+        simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+          GFactPattern.eval, GTermPattern.eval_func]
+        exact ⟨p, hpi, state0, hpre0, by
+          simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+            htrans.premise_avail _ hKDPrem⟩
       · -- pub: a compound term is not a constant
         exact absurd (AttackerRules.pub_concludes_const hp hpub hconcl hside)
           (by simp [GTerm.IsConst])
@@ -658,13 +696,14 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         intro G hG
         rw [List.mem_map] at hG
         obtain ⟨a, ha, rfl⟩ := hG
+        rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn]
         simp only [GFactPattern.eval]
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
         rw [GStep.conclusion, hku] at hconcl
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-          List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_map,
-          Function.comp_def] at hconcl
+          List.mem_singleton, hevalT, GFactPattern.eval, GTermPattern.eval_func,
+          GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl
         injection hconcl with hfunc
         injection hfunc with hfg hargsEq
         subst hfg
@@ -679,7 +718,9 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         · rw [hku]
           simp only [AttackerRules.kuApplyRule]
           exact List.mem_map_of_mem (List.mem_map_of_mem hi)
-        · simp only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq]
+        · simpa only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq,
+            registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+            hevalT (.KU (.metaVar ⟨i⟩))
     | metaVar _ => simp [derivedAlternatives] at hcases
     | concrete _ => simp [derivedAlternatives] at hcases
   | KD tq =>
@@ -688,8 +729,16 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
       simp only [derivedAlternatives, Option.some.injEq] at hcases
       subst cases
       obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKD
       simp only [GFactPattern.eval, GTermPattern.eval_func] at hKD
       obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKD
+      have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
+        rw [registry.step_theory htr hp]
+        exact hsyn
+      have hevalT (F : GFactPattern Sig) :
+          F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
+            F.eval (dt[p]'hp).valuation :=
+        GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
       rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
       · -- irecv: received directly from the network
         refine ⟨{ description := "received", ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
@@ -705,16 +754,20 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
               (dt[p]'hp).valuation ⟨0⟩ := by
             simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
-              GFactPattern.eval] using hconcl
+              hevalT, GFactPattern.eval] using hconcl
           exact heq.symm
         have hOutPrem : GFact.Out (GTerm.func f (args.map (fun a => a.eval tv))) ∈
             (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
           refine ⟨.Out AttackerRules.x, ?_, ?_⟩
           · rw [hirecv]; simp [AttackerRules.irecv]
-          · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
-        simp only [GFactPattern.eval, GTermPattern.eval_func]
-        exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩
+          · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
+              using hevalT (.Out AttackerRules.x)
+        simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+          GFactPattern.eval, GTermPattern.eval_func]
+        exact ⟨p, hpi, state0, hpre0, by
+          simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+            htrans.premise_avail _ hOutPrem⟩
       · -- kdApply: deconstruction from a single-carrier, variable-rhs destructor.
         obtain ⟨rid, hrhs⟩ := hvar
         obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
@@ -732,6 +785,7 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         have hridEq : val rid = GTerm.func f (args.map (fun a => a.eval tv)) := by
           have hc := hconcl
           rw [GStep.conclusion, hkd] at hc
+          simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn] at hc
           have heq : GTerm.func f (args.map (fun a => a.eval tv)) = val rid := by
             simpa [AttackerRules.kdApplyRule, hrhs, GFactPattern.eval, GTermPattern.eval_metaVar]
               using hc
@@ -809,18 +863,20 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
             have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
             simpa [List.mem_filter] using hm
           rw [GStep.mem_premise, hkd]
-          refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval, hvaldef]⟩
+          refine ⟨.KD carrier, ?_, ?_⟩
           simp only [AttackerRules.kdApplyRule, List.mem_map]
           exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+          simpa [GFactPattern.eval, hvaldef] using hevalT (.KD carrier)
         have hkeyPrem : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a),
             GFact.KU (k.eval val) ∈ (dt[p]'hp).premise := by
           intro k hk
           have hkin : k ∈ ρ.args ∧ ρ.rhs.occursIn k = false := by
             simpa [List.mem_filter] using hk
           rw [GStep.mem_premise, hkd]
-          refine ⟨.KU k, ?_, by simp [GFactPattern.eval, hvaldef]⟩
+          refine ⟨.KU k, ?_, ?_⟩
           simp only [AttackerRules.kdApplyRule, List.mem_map]
           exact ⟨k, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
+          simpa [GFactPattern.eval, hvaldef] using hevalT (.KU k)
         -- (E) the matching deconstruct case is present in deconCases, and is realized
         refine ⟨{ description := "deconstruct",
                   ingredientFacts :=
@@ -841,9 +897,15 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
             simp only [List.mem_cons, List.mem_map] at hF
             rcases hF with rfl | ⟨k, hk, rfl⟩
             · exact ⟨p, hpi, state0, hpre0, by
-                simpa [GFactPattern.eval, hbridge carrier] using htrans.premise_avail _ hcarrierPrem⟩
+                simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+                  registry.theory.normFact_eq_self_of_syntacticMatching hsyn,
+                  GFactPattern.eval, hbridge carrier] using
+                    htrans.premise_avail _ hcarrierPrem⟩
             · exact ⟨p, hpi, state0, hpre0, by
-                simpa [GFactPattern.eval, hbridge k] using htrans.premise_avail _ (hkeyPrem k hk)⟩
+                simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+                  registry.theory.normFact_eq_self_of_syntacticMatching hsyn,
+                  GFactPattern.eval, hbridge k] using
+                    htrans.premise_avail _ (hkeyPrem k hk)⟩
     | metaVar _ => simp [derivedAlternatives] at hcases
     | concrete _ => simp [derivedAlternatives] at hcases
   | In _ => simp [derivedAlternatives] at hcases
@@ -855,17 +917,21 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
 
 /-- The derived refinement for `F` under a standard registry. -/
 def derivedRefinement (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     (F : GFactPattern Sig) : RefinedSources registry F where
   alternatives := derivedAlternatives registry F
-  sound := derivedAlternatives_sound registry hstd F
+  sound := derivedAlternatives_sound registry hstd hsyn F
 
 /-- Derived sources for `F`: the `rawSources` covering, refined **only when `F` grounds**
 (otherwise `refined = none`, so `hasRefinement` stays false and the fact is flagged, not
 chased into a loop). -/
 def derivedSources (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     (F : GFactPattern Sig) : Sources registry F :=
-  if factGrounds registry F then
-    { registry.rawSources F with refined := some (derivedRefinement registry hstd F) }
+  if hsyn : registry.theory.syntacticMatching = true then
+    if factGrounds registry F then
+      { registry.rawSources F with refined := some (derivedRefinement registry hstd hsyn F) }
+    else
+      registry.rawSources F
   else
     registry.rawSources F
 

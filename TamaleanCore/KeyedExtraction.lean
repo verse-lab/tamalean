@@ -90,6 +90,7 @@ key is `KU`-reachable strictly before as well** — because each key was a const
 of the destruction step that consumed it.  This is the full provenance of destruction
 knowledge; `kd_extractable_of_out` is this statement with the keys erased. -/
 theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
@@ -101,6 +102,7 @@ theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard
   | _ i ih =>
     intro s hpre c hc
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hc
+    have htheory := registry.step_theory htr hp
     obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
@@ -108,16 +110,23 @@ theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard
       have hval : (dt[p]'hp).valuation ⟨0⟩ = c := by
         rw [GStep.conclusion, hirecv] at hconcl
         have heq : c = (dt[p]'hp).valuation ⟨0⟩ := by
-          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id, GFactPattern.eval]
+          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
+            GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn]
             using hconcl
         exact heq.symm
       have hOutPrem : GFact.Out c ∈ (dt[p]'hp).premise := by
         rw [GStep.mem_premise]
         refine ⟨.Out AttackerRules.x, ?_, ?_⟩
         · rw [hirecv]; simp [AttackerRules.irecv]
-        · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval]
-      exact ⟨c, [], ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl _,
-        by simp⟩
+        · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn,
+            AttackerRules.x, AttackerRules.x_id, hval]
+      exact ⟨c, [], ⟨p, hpi, state0, hpre0, by
+        simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+          htrans.premise_avail _ hOutPrem⟩, .refl _, by simp⟩
     · -- kdApply: one keyed extraction step off the carrier; the step's KU premises
       -- are the new keys, available in the step's own reachable pre-state
       obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
@@ -130,13 +139,18 @@ theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard
         simpa [List.mem_filter] using hm
       have hc_eq : c = ρ.rhs.eval (dt[p]'hp).valuation := by
         rw [GStep.conclusion, hkd] at hconcl
-        simpa [AttackerRules.kdApplyRule, GFactPattern.eval] using hconcl
+        simpa [AttackerRules.kdApplyRule, GFactPattern.evalT, GFactPattern.eval,
+          htheory, registry.theory.normFact_eq, GFact.mapTerms,
+          registry.theory.normTerm_eq_self_of_syntacticMatching hsyn] using hconcl
       have hKDcarrier : GFact.KD (carrier.eval (dt[p]'hp).valuation) ∈ state0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, hkd]
-        refine ⟨.KD carrier, ?_, by simp [GFactPattern.eval]⟩
+        refine ⟨.KD carrier, ?_, ?_⟩
         simp only [AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+        · exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+        · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn]
       -- the step's own keys, each a KU premise available in state0
       have hkeyPrem : ∀ k ∈ (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map
           (·.eval (dt[p]'hp).valuation), GFact.KU k ∈ state0 := by
@@ -147,9 +161,12 @@ theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard
           simpa [List.mem_filter] using hkp
         apply htrans.premise_avail
         rw [GStep.mem_premise, hkd]
-        refine ⟨.KU kp, ?_, by simp [GFactPattern.eval]⟩
+        refine ⟨.KU kp, ?_, ?_⟩
         simp only [AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨kp, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
+        · exact ⟨kp, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
+        · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn]
       obtain ⟨o, keys₀, hOut, hchain, hkeys₀⟩ := ih p hpi hpre0 hKDcarrier
       refine ⟨o, keys₀ ++ (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map
           (·.eval (dt[p]'hp).valuation), ?_, ?_, ?_⟩
@@ -162,7 +179,9 @@ theorem kd_keyed_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard
         rcases hk with hk | hk
         · obtain ⟨j, hj, hj_reach⟩ := hkeys₀ k hk
           exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
-        · exact ⟨p, hpi, state0, hpre0, hkeyPrem k hk⟩
+        · exact ⟨p, hpi, state0, hpre0, by
+            simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
+              hkeyPrem k hk⟩
 
 /-! ## Output producers are protocol rules -/
 
@@ -172,7 +191,9 @@ lets a derived source match the anchor back against the registry's finitely many
 theorem out_producer_protocol {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hsyn : registry.theory.syntacticMatching = true)
     {step : GStep Sig} (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
+    (htheory : step.theory = registry.theory)
     (hC : GFact.Out t ∈ step.conclusion) :
     step.lawfulRule ∈ ps ∧
     ∃ op, GFactPattern.Out op ∈ step.lawfulRule.rule.conclusions ∧
@@ -181,13 +202,13 @@ theorem out_producer_protocol {registry : GRuleRegistry Sig}
   obtain ⟨op, rfl⟩ : ∃ op, fp = GFactPattern.Out op := by
     cases fp with
     | Out op => exact ⟨op, rfl⟩
-    | In _ => simp [GFactPattern.eval] at hfpeval
-    | Fr _ => simp [GFactPattern.eval] at hfpeval
-    | KU _ => simp [GFactPattern.eval] at hfpeval
-    | KD _ => simp [GFactPattern.eval] at hfpeval
-    | ProtoFact _ _ => simp [GFactPattern.eval] at hfpeval
+    | In _ | Fr _ | KU _ | KD _ | ProtoFact _ _ =>
+        simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+          registry.theory.normFact_eq, GFact.mapTerms] at hfpeval
   have hOut : op.eval step.valuation = t := by
-    simpa [GFactPattern.eval] using hfpeval
+    simpa [GFactPattern.evalT, GFactPattern.eval, htheory,
+      registry.theory.normFact_eq, GFact.mapTerms,
+      registry.theory.normTerm_eq_self_of_syntacticMatching hsyn] using hfpeval
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · exfalso
@@ -745,25 +766,30 @@ theorem premisePin?_spec {R : GLawfulProtocolRule Sig} {F' : GFactPattern Sig}
 the step's valuation agrees with the pin's bindings, evaluated ambiently. -/
 theorem premisePin?_agree {R : GLawfulProtocolRule Sig} {F' : GFactPattern Sig}
     {σ : Bindings Sig} (hpin : premisePin? R F' = some σ)
+    {registry : GRuleRegistry Sig}
+    (hsyn : registry.theory.syntacticMatching = true)
     {step : GStep Sig} (hstep : step.lawfulRule = R)
-    {tv : Sig.TermValuation} (hmem : F'.eval tv ∈ step.premise) :
+    (htheory : step.theory = registry.theory)
+    {tv : Sig.TermValuation} (hmem : F'.evalT registry.theory tv ∈ step.premise) :
     ∀ id, (σ.lookup id).isSome = true → step.valuation id = (σ.toSubst id).eval tv := by
   obtain ⟨P, hfil, hmatch, _⟩ := premisePin?_spec hpin
   obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_premise.mp hmem
+  have hfpev' : fp.eval step.valuation = F'.eval tv := by
+    simpa [htheory, GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] using hfpev
   rw [hstep] at hfpmem
   -- the ground premise's pattern cannot clash F', so uniqueness pins it to P
   have hfpP : fp = P := by
     have hnoclash : fp.clash F' = false := by
       by_contra hcl
       rw [Bool.not_eq_false] at hcl
-      exact GFactPattern.clash_sound hcl step.valuation tv hfpev
+      exact GFactPattern.clash_sound hcl step.valuation tv hfpev'
     have : fp ∈ R.rule.premises.filter (fun fp => !fp.clash F') :=
       List.mem_filter.mpr ⟨hfpmem, by simp [hnoclash]⟩
     rw [hfil] at this
     simpa using this
   subst hfpP
   intro id hsome
-  exact TamaleanCore.val_agree_of_matchFact hmatch hfpev id
+  exact TamaleanCore.val_agree_of_matchFact hmatch hfpev' id
     (matchFactPat_dom hmatch id hsome)
 
 /-- The first pinnable premise view recorded at `slot`. -/
@@ -851,7 +877,7 @@ def freshKDCases (registry : GRuleRegistry Sig)
 /-- Every registry output passes the walk well-formedness check. -/
 def outputsPosWF (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) : Bool :=
-  registry.rules.all fun lr =>
+  registry.theory.syntacticMatching && registry.rules.all fun lr =>
     lr.rule.conclusions.all fun fp =>
       match fp with
       | .Out op => posWF (keyedMovesOf (Sig := Sig) axioms) op
@@ -876,6 +902,7 @@ output and its accumulated keys — all reachable before the query slot. -/
 private theorem realize_case {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hsyn : registry.theory.syntacticMatching = true)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     {val : Sig.TermValuation} {σ' : TermMetaId → Sig.GTermPattern}
     (hcompose : ∀ id, (σ' id).eval
@@ -904,7 +931,8 @@ private theorem realize_case {registry : GRuleRegistry Sig} {dt : GDetailedTrace
       rw [GTermPattern.eval_subst]
       rw [GTermPattern.eval_congr op (tv₂ := val) (fun id _ => hcompose id)]
       exact hopev
-    simpa [GFactPattern.eval, this] using hOut
+    simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+      GFactPattern.eval, this] using hOut
   · -- one accumulated key
     rw [List.mem_map] at hF'
     obtain ⟨kpat, hkmem, rfl⟩ := hF'
@@ -914,7 +942,8 @@ private theorem realize_case {registry : GRuleRegistry Sig} {dt : GDetailedTrace
       rw [GTermPattern.eval_subst]
       exact GTermPattern.eval_congr kpat (fun id _ => hcompose id)
     refine ?_
-    simp only [GFactPattern.eval, this]
+    simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+      GFactPattern.eval, this]
     exact hkeys _ (hkeysval ▸ List.mem_map_of_mem hkmem)
 
 /-! ### The derived refinement -/
@@ -954,26 +983,37 @@ private theorem freshKD_analysis (registry : GRuleRegistry Sig)
     {querySlot : TimeMetaId} (hq' : querySlot.val < ctxSlotCeil ctx)
     {b : Nat} (hble : b ≤ iv querySlot)
     {state : GState Sig} (hpre : GSteps registry initialState (dt.take b) state)
-    (hKD : GFact.KD (t.eval tv) ∈ state) :
+    (hKD : (GFactPattern.KD t).evalT registry.theory tv ∈ state) :
     ∃ sourceCase ∈ freshKDCases registry axioms t R slot ctx,
       CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  rw [outputsPosWF, Bool.and_eq_true] at hwfout
+  obtain ⟨hsyn, hwfout⟩ := hwfout
+  have hKD' : GFact.KD (t.eval tv) ∈ state := by
+    simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+      GFactPattern.eval] using hKD
   have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
   obtain ⟨hfrC, hruleC, hgfR⟩ := honestFreshSlotRule?_mem hguard
   obtain ⟨hslotLen, hfrCons⟩ := henv _ hfrC
   obtain ⟨_, hruleEq⟩ := henv _ hruleC
   -- the queried term evaluates to a fresh atom
   have htFresh : (t.eval tv).IsFresh := by
-    refine HonestFreshUse.isFresh hpayload htr ⟨iv slot, hslotLen, hfrCons, ?_⟩
+    have hfrCons' : GFact.Fr (t.eval tv) ∈ filterLinear (dt[iv slot]'hslotLen).premise := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval] using hfrCons
+    refine HonestFreshUse.isFresh hpayload htr ⟨iv slot, hslotLen, hfrCons', ?_⟩
     rw [hruleEq]
     exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR
   -- t's metavariables are context metavariables
   have htmetas : ∀ id ∈ t.metas, id.val < ctxTermCeil ctx := fun id hid =>
     le_ctxTermCeil_of_mem hfrC (by simpa [Constraint.termMetas] using hid)
   -- the keyed provenance, at the analysis bound, then weakened below the query slot
-  obtain ⟨o, keys, hOutb, hchain, hkeysb⟩ := kd_keyed_of_out hstd htr _ hpre hKD
+  obtain ⟨o, keys, hOutb, hchain, hkeysb⟩ := kd_keyed_of_out hstd hsyn htr _ hpre hKD'
   obtain ⟨j, hjlt, statej, hprej, hOmem⟩ := hOutb
   obtain ⟨p, hp, hpj, hconcl, hprule, _⟩ := fact_origin hprej hOmem
-  obtain ⟨hPs, op, hopmem, hopeval⟩ := out_producer_protocol hrules hprule hconcl
+  have hconcl' : GFact.Out o ∈ (dt[p]'hp).conclusion := by
+    simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using hconcl
+  obtain ⟨hPs, op, hopmem, hopeval⟩ :=
+    out_producer_protocol hrules hsyn hprule (registry.step_theory htr hp) hconcl'
   -- the chain, simulated on the output pattern
   rw [← hopeval] at hchain
   have hwfop : posWF (keyedMovesOf (Sig := Sig) axioms) op = true := by
@@ -1002,9 +1042,17 @@ private theorem freshKD_analysis (registry : GRuleRegistry Sig)
       refine Multiset.mem_filter.mpr ⟨?_, by simp⟩
       rw [GStep.mem_premise]
       exact ⟨.Fr (.metaVar q.1), hflag,
-        by simp [GFactPattern.eval, GTermPattern.eval, ← hcval]⟩
+        by simp [GFactPattern.evalT, GFactPattern.eval,
+          registry.step_theory htr hp, registry.theory.normFact_eq,
+          GFact.mapTerms,
+          registry.theory.normTerm_eq_self_of_syntacticMatching hsyn,
+          GTermPattern.eval, ← hcval]⟩
+    have hfrCons' : GFact.Fr (t.eval tv) ∈
+        filterLinear (dt[iv slot]'hslotLen).premise := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval] using hfrCons
     have hpeq : p = iv slot :=
-      fresh_consumed_unique hwf htr hfu hp hslotLen hfrprem hfrCons
+      fresh_consumed_unique hwf htr hfu hp hslotLen hfrprem hfrCons'
     have hRR : (dt[p]'hp).lawfulRule = R := by
       subst hpeq; exact hruleEq
     -- the composed substitution evaluates to the producer's valuation
@@ -1043,10 +1091,11 @@ private theorem freshKD_analysis (registry : GRuleRegistry Sig)
               (fun m hm => by rw [if_neg (by have := hvmetas m hm; omega)]), ← hts]
             -- pin soundness at the guard step (= the producer)
             obtain ⟨hlen2, hmem2⟩ := henv _ hpremC
-            have hmem2' : F'.eval tv ∈ (dt[p]'hp).premise := by
+            have hmem2' : F'.evalT registry.theory tv ∈ (dt[p]'hp).premise := by
               cases hpeq
               exact hmem2
-            exact (premisePin?_agree hpinsome hRR hmem2' id hsome).symm
+            exact (premisePin?_agree hpinsome hsyn hRR
+              (registry.step_theory htr hp) hmem2' id hsome).symm
           · rw [if_neg hsome]
             simp only [GTermPattern.eval]
             rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
@@ -1062,7 +1111,7 @@ private theorem freshKD_analysis (registry : GRuleRegistry Sig)
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [if_pos hflag, if_pos (by rw [hRR])]
-    · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
+    · exact realize_case henv hsyn hq' hcompose hopeval hkeysval hOut' hkeys _
   · -- ungated case: the reached position is not the rule's own freshness resource
     have hcompose : ∀ id,
         ((caseSubst q.1 none (ctxTermCeil ctx) t id).eval
@@ -1090,7 +1139,7 @@ private theorem freshKD_analysis (registry : GRuleRegistry Sig)
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [if_neg hflag]
-    · exact realize_case henv hq' hcompose hopeval hkeysval hOut' hkeys _
+    · exact realize_case henv hsyn hq' hcompose hopeval hkeysval hOut' hkeys _
 
 /-- **The derived atomic `KD` source.**  For an honestly-fresh query `KD(t)`, the alternatives
 are computed from the registry (one case per reachable metavariable position of an output,
@@ -1131,7 +1180,6 @@ def derivedFreshKD (registry : GRuleRegistry Sig)
     subst hcases
     obtain ⟨tv, iv, henv⟩ := hreal
     obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-    simp only [GFactPattern.eval] at hKD
     exact freshKD_analysis registry axioms ps hrules hps hdecon hpayload hflat hwfout
       atomic hatomOK horacle hwf t htr hfu henv hguard
       (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
@@ -1170,23 +1218,36 @@ def derivedFreshKUFlat (registry : GRuleRegistry Sig)
     obtain ⟨hslotLen, hfrCons⟩ := henv _ hfrC
     obtain ⟨_, hruleEq⟩ := henv _ hruleC
     obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-    simp only [GFactPattern.eval] at hKU
+    have hwfout' := hwfout
+    rw [outputsPosWF, Bool.and_eq_true] at hwfout'
+    obtain ⟨hsyn, _⟩ := hwfout'
     have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
-    have huse : HonestFreshUse dt (t.eval tv) := ⟨iv slot, hslotLen, hfrCons, by
+    have hfrCons' : GFact.Fr (t.eval tv) ∈ filterLinear (dt[iv slot]'hslotLen).premise := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval] using hfrCons
+    have huse : HonestFreshUse dt (t.eval tv) := ⟨iv slot, hslotLen, hfrCons', by
       rw [hruleEq]
       exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR⟩
+    have hKU' : GFact.KU (t.eval tv) ∈ state := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval] using hKU
     obtain ⟨j, hj, statej, hprej, hKDj⟩ :=
-      AtomicSources.honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU
+      AtomicSources.honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU'
+    have hKDj' : (GFactPattern.KD t).evalT registry.theory tv ∈ statej := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval,
+        registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using hKDj
     exact freshKD_analysis registry axioms ps hrules hps hdecon hpayload hflat hwfout
       atomic hatomOK horacle hwf t htr hfu henv hguard
       (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
-      (Nat.le_of_lt hj) hprej hKDj
+      (Nat.le_of_lt hj) hprej hKDj'
 
 /-- **The flattened anchored `KU` source** for a self-anchored compound term: the coercion hop
 *and* the anchored `KD` hop are pre-composed, so `KU(f args)` splits directly into
 `[Out (f args)]` (received: coerce of a `KD` that anchors to its own output) and
 `[KU args…]` (constructed).  Two plan nodes fused away per knowledge chase. -/
 def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
     (f : Sig.FunSym) (args : List Sig.GTermPattern)
     (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt (.func f args)) :
@@ -1204,8 +1265,10 @@ def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     have hq : querySlot.val < ctxSlotCeil ctx :=
       slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
     obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-    simp only [GFactPattern.eval, GTermPattern.eval_func] at hKU
-    obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+    have hKU' : GFact.KU ((GTermPattern.func f args).eval tv) ∈ state := by
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval] using hKU
+    obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU'
     rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
     · -- coerce: the KD it lifted anchors to its own output
       refine ⟨{ description := "received (anchored, flat)",
@@ -1216,27 +1279,34 @@ def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
       subst G
       obtain ⟨_final, hsteps⟩ := id htr
       obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+      have htheory := registry.step_theory htr hp
       have hvalEq : (dt[p]'hp).valuation ⟨0⟩ =
           GTerm.func f (args.map (fun a => a.eval tv)) := by
         rw [GStep.conclusion, hco] at hconcl
         have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
             (dt[p]'hp).valuation ⟨0⟩ := by
           simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
-            GFactPattern.eval] using hconcl
+            GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn] using hconcl
         exact heq.symm
       have hKDstate : GFact.KD (GTerm.func f (args.map (fun a => a.eval tv))) ∈ state0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise]
         refine ⟨.KD AttackerRules.x, ?_, ?_⟩
         · rw [hco]; simp [AttackerRules.coerce]
-        · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
-      obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd htr p hpre0 hKDstate
+        · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+            registry.theory.normFact_eq, GFact.mapTerms,
+            registry.theory.normTerm_eq_self_of_syntacticMatching hsyn,
+            AttackerRules.x, AttackerRules.x_id, hvalEq]
+      obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd hsyn htr p hpre0 hKDstate
       have ho : o = GTerm.func f (args.map (fun a => a.eval tv)) := by
         have := hmax htr tv p hOut (by simpa [GTermPattern.eval_func] using hchain)
         simpa [GTermPattern.eval_func] using this
       subst ho
-      simp only [GFactPattern.eval, GTermPattern.eval_func]
-      exact hOut.mono (Nat.le_of_lt hpi)
+      simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval, GTermPattern.eval_func] using
+        hOut.mono (Nat.le_of_lt hpi)
     · -- pub: a compound term is not a constant
       exact absurd (AttackerRules.pub_concludes_const hp hpub hconcl hside)
         (by simp [GTerm.IsConst])
@@ -1246,7 +1316,8 @@ def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
       obtain ⟨_final, hsteps⟩ := htr
       obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
       have hFrState : GFact.Fr (GTerm.func f (args.map (fun a => a.eval tv))) ∈ state0 :=
-        htrans.premise_avail _ (Multiset.mem_filter.mp hFrPrem).1
+        htrans.premise_avail _ (by
+          simpa [GTermPattern.eval_func] using (Multiset.mem_filter.mp hFrPrem).1)
       have hIsFresh := reachable_Fr_isFresh registry hstd.1 hpre0 hFrState
       simp [GTerm.IsFresh] at hIsFresh
     · -- kuApply: construct from the parts
@@ -1256,12 +1327,17 @@ def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
       intro G hG
       rw [List.mem_map] at hG
       obtain ⟨a, ha, rfl⟩ := hG
-      simp only [GFactPattern.eval]
+      simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
+        GFactPattern.eval]
       obtain ⟨_final, hsteps⟩ := htr
       obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
       rw [GStep.conclusion, hku] at hconcl
+      have htheory := htrans.theory_eq
       simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-        List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func,
+        List.mem_singleton, GFactPattern.evalT, htheory,
+        registry.theory.normFact_eq, GFact.mapTerms,
+        registry.theory.normTerm_eq_self_of_syntacticMatching hsyn,
+        GFactPattern.eval, GTermPattern.eval_func,
         GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl
       injection hconcl with hfunc
       injection hfunc with hfg hargsEq
@@ -1277,6 +1353,8 @@ def anchoredKUFlat (registry : GRuleRegistry Sig) (hstd : registry.Standard)
       · rw [hku]
         simp only [AttackerRules.kuApplyRule]
         exact List.mem_map_of_mem (List.mem_map_of_mem hi)
-      · simp only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq]
+      · simp only [GFactPattern.evalT, htheory, registry.theory.normFact_eq,
+          GFact.mapTerms, registry.theory.normTerm_eq_self_of_syntacticMatching hsyn,
+          GFactPattern.eval, GTermPattern.eval_metaVar, hiEq]
 
 end TamaleanCore.DerivedSources.Keyed

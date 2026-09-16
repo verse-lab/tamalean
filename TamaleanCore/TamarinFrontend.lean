@@ -18,6 +18,11 @@ Lean's):
 * facts `Fr(t)`, `In(t)`, `Out(t)`, `!Persistent(a, b)`, `Linear(a, b)`;
 * `rule Name: [prems] -[acts]-> [concls]` (Tamarin `--[…]->`), or `==>` (Tamarin `-->`)
   for a rule with no action facts;
+* `builtins: diffie-hellman` selects the certified normalizer for
+  `exp(exp(b,x),y) = exp(exp(b,y),x)`.  This is currently the exponent-tower
+  commutativity fragment needed by the DH example, not Tamarin's full DH algebra:
+  the builtin does not introduce exponent multiplication, inverse, unit, or their
+  equations, and any separately declared symbols remain opaque to the DH normalizer;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -30,6 +35,9 @@ Untrusted front-end: everything it emits is re-checked (`GProtocolRule.valid` by
 exactly as a hand-written protocol would be.  Generated names live in `namespace <Name>`,
 and the Lean constructors are named *exactly* as the theory names them (`Fact.St_R_1`,
 `Action.Running`) — the one spelling the tactics, `visualize` and the panel all print.
+When the DH builtin is present, the emitted registry selects `GTheory.dh`; the framework
+then normalizes rule projections and query boundaries without protocol-specific calls
+to the normalizer.
 
 The block reserves no Lean keywords: `rule`, `functions` and `equations` are parsed as
 ordinary identifiers and checked during generation (`expectKeyword`), because declaring
@@ -86,6 +94,7 @@ syntax (name := funcDeclStx) ident "/" num : tamfuncdecl        -- `sign/2`
 syntax (name := eqStx) tamt " = " tamt : tameq                  -- `extract(sign(m,k)) = m`
 syntax (name := itemFuncs) ident ":" tamfuncdecl,+ : tamitem
 syntax (name := itemEqs) ident ":" tameq,+ : tamitem
+syntax (name := itemBuiltin) ident ":" ident "-" ident : tamitem
 syntax (name := itemRule) tamrule : tamitem
 
 syntax (name := theoryStx) "tamarin_theory " ident tamitem* "end" : command
@@ -103,6 +112,7 @@ structure Tables where
   funOrder  : Array String := #[]
   factOrder : Array String := #[]
   actOrder  : Array String := #[]
+  theory : Option String := none
 
 abbrev GenM := StateT Tables CommandElabM
 
@@ -361,9 +371,17 @@ def emitCmd (src : String) : CommandElabM Unit := do
 elab_rules : command
   | `(command| tamarin_theory $nm:ident $items:tamitem* end) => do
       let gen : GenM (Array (String × String × String) × Array (String × String)) := do
-        -- `functions:` first (declared arities), then rules, then `equations:` → axioms
+        -- Builtins/functions first, then rules, then `equations:` → axioms.
         for it in items do
-          if it.raw.getKind == ``itemFuncs then
+          if it.raw.getKind == ``itemBuiltin then
+            expectKeyword "builtins" it.raw[0]
+            let lhs := it.raw[2].getId.toString
+            let rhs := it.raw[4].getId.toString
+            unless lhs == "diffie" && rhs == "hellman" do
+              throwErrorAt it s!"tamarin_theory: unsupported builtin `{lhs}-{rhs}`"
+            noteFun "exp" 2
+            modify fun t => { t with theory := some "diffie-hellman" }
+          else if it.raw.getKind == ``itemFuncs then
             expectKeyword "functions" it.raw[0]
             for fd in it.raw[2].getSepArgs do
               noteFun fd[0].getId.toString (fd[2].isNatLit?.getD 0)
@@ -389,8 +407,11 @@ elab_rules : command
       let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
       emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
       let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
+      let theoryField := match tables.theory with
+        | some "diffie-hellman" => "  theory := GTheory.dh protocolSig .exp\n"
+        | _ => ""
       emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-        s!"  rules := defaultAttackerRules protocolSig axioms ++ [{ruleNames}]")
+        s!"  rules := defaultAttackerRules protocolSig axioms ++ [{ruleNames}]\n" ++ theoryField)
       emitCmd s!"end {nm.getId}"
 
 end TamaleanCore.Frontend

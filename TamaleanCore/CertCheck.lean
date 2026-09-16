@@ -53,6 +53,7 @@ def ActionSource.covers (j : Nat) (ap : GActionPattern Sig) : ActionSource Sig â
 matches it and is covered by some source in `cert`. -/
 def factCoverage (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
     (cert : FactCert Sig) : Bool :=
+  registry.theory.syntacticMatching &&
   (List.range registry.rules.length).all fun j =>
     match registry.rules[j]? with
     | none => true
@@ -63,6 +64,7 @@ def factCoverage (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
 is covered by some source in `cert`. -/
 def actionCoverage (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
     (cert : ActionCert Sig) : Bool :=
+  registry.theory.syntacticMatching &&
   (List.range registry.rules.length).all fun j =>
     match registry.rules[j]? with
     | none => true

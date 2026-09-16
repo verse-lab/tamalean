@@ -21,7 +21,7 @@ namespace TamaleanMinimalExample.AnchoredSources
 
 open TamaleanCore TamaleanCore.DerivedSources TamaleanCore.Refutation.Checker
   TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
-  TamaleanMinimalExample.NonceSecrecy
+  TamaleanMinimalExample.NonceSecrecy TamaleanMinimalExample.Properties
 
 /-! ## The protocol's extraction moves -/
 
@@ -145,12 +145,14 @@ private theorem out_shape {dt : GDetailedTrace protocolSig}
     (∃ t psk, o = sencT (pairT (.const "2") (hashT t)) psk) := by
   obtain ⟨i, _hi, state, hpre, hmem⟩ := hOut
   obtain ⟨p, hp, _hpi, hconcl, hrule, hside⟩ := fact_origin hpre hmem
-  rcases out_only_revealPsk_i1Send_b2Send hrule hconcl with
+  have htheory := registry.step_theory htr hp
+  rcases out_only_revealPsk_i1Send_b2Send hrule htheory hconcl with
       ⟨hreveal, hkey⟩ | ⟨hi1, hcarrier⟩ | ⟨_hb2, hcarrier⟩
   · exact Or.inl ⟨_, revealPsk_key_isFresh htr hp hreveal, hkey.symm⟩
   · refine Or.inr (Or.inl ⟨_, _, ?_, hcarrier.symm⟩)
     have h := hside (GTermCondition.isFresh (mv 4)) (by rw [hi1]; simp [i1Send, i1SendRule, mv])
-    simpa [GTermCondition.eval, mv] using h
+    simpa [GTermCondition.evalT, GTermCondition.eval, htheory,
+      registry_theory, mv] using h
   · exact Or.inr (Or.inr ⟨_, _, hcarrier.symm⟩)
 
 /-- **The first ciphertext is self-anchored.**  No reachable output exposes it to the attacker
@@ -212,7 +214,7 @@ theorem firstCipher_anchored (s k : protocolSig.GTermPattern) :
         CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   intro dt htr hfu
   exact anchoredReceived_sound registry
-    ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩ _ htr hfu
+    ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩ (by decide) _ htr hfu
     (firstCipher_selfAnchored htr s k)
 
 
@@ -239,12 +241,16 @@ because `registerPsk` is its only producer and it consumes an `Fr`. -/
 theorem psk_key_isFresh {dt : GDetailedTrace protocolSig} {i : Nat} {state : GState protocolSig}
     (hpre : GSteps registry initialState (dt.take i) state) {A B k : Term}
     (h : GFact.ProtoFact Fact.Psk [A, B, k] ∈ state) : k.IsFresh := by
-  obtain ⟨q, hq, _hqi, hconcl, hqrule, hqside⟩ := fact_origin hpre h
-  obtain ⟨hregister, hkey⟩ := psk_only_registerPsk hqrule hconcl
+  obtain ⟨q, hq, hqi, hconcl, hqrule, hqside⟩ := fact_origin hpre h
+  have hqTake : q < (dt.take i).length := by simp; omega
+  have hqtheory : dt[q].theory = registry.theory := by
+    have hstep := hpre.step_theory (dt.take i)[q] (List.getElem_mem hqTake)
+    simpa [List.getElem_take] using hstep
+  obtain ⟨hregister, hkey⟩ := psk_only_registerPsk hqrule hqtheory hconcl
   have hfresh := hqside (GTermCondition.isFresh (mv 0))
     (by rw [hregister]; simp [registerPsk, registerPskRule, mv])
-  rw [← hkey]
-  simpa [GTermCondition.eval, mv] using hfresh
+  simpa [GTermCondition.evalT, GTermCondition.eval, hqtheory,
+    registry_theory, mv, hkey] using hfresh
 
 open TamaleanCore.Anchoring in
 /-- The oracle discharged: a flagged metavariable never holds a compound term. -/
@@ -253,6 +259,7 @@ theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
   intro p hp _hrule x hx g gargs hcontra
   obtain ⟨_final, hsteps⟩ := htr
   obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+  have htheory := htrans.theory_eq
   rw [atomicMeta, Bool.or_eq_true] at hx
   rcases hx with hside | hprem
   · -- an `isFresh` side condition pins it directly
@@ -262,7 +269,8 @@ theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
       · simp only [decide_eq_true_eq] at hcx
         subst hcx
         have := htrans.side _ hc
-        rw [GTermCondition.eval, GTermPattern.eval, hcontra] at this
+        rw [GTermCondition.evalT, htheory, registry_theory,
+          GTermPattern.eval, hcontra] at this
         exact this
       · simp at hcx
       · simp at hcx
@@ -284,8 +292,9 @@ theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
                     (dt[p]'hp).valuation y] ∈ state0 := by
                  apply htrans.premise_avail
                  rw [GStep.mem_premise]
-                 exact ⟨.ProtoFact .Psk [a, b, .metaVar y], hfp, by simp [GFactPattern.eval,
-                   GTermPattern.eval]⟩
+                 exact ⟨.ProtoFact .Psk [a, b, .metaVar y], hfp, by
+                   simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+                     registry_theory, GTermPattern.eval]⟩
                have := psk_key_isFresh hpre0 hmem
                rw [hcontra] at this
                exact this)

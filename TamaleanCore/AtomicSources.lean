@@ -93,11 +93,13 @@ theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTra
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
     {t : Sig.GTermPattern} {slot : TimeMetaId} (h : honestFreshSlot? t ctx = some slot) :
-    HonestFreshUse dt (t.eval tv) := by
+    HonestFreshUse dt (registry.theory.normTerm (t.eval tv)) := by
   obtain ⟨hfr, R, hrule, hgf⟩ := honestFreshSlot_mem h
   obtain ⟨hlen, hfrPrem⟩ := henv _ hfr
   obtain ⟨_hlen', hruleEq⟩ := henv _ hrule
-  refine ⟨iv slot, hlen, hfrPrem, ?_⟩
+  refine ⟨iv slot, hlen, ?_, ?_⟩
+  · simpa [GFactPattern.evalT, registry.theory.normFact_eq,
+      GFactPattern.eval, GFact.mapTerms] using hfrPrem
   rw [hruleEq]
   exact ne_genFresh_of_isGenFreshRule_false hgf
 
@@ -113,6 +115,14 @@ theorem honestFresh_KU_source_KD {registry : GRuleRegistry Sig} (hstd : registry
     {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
     {t : Sig.GTerm} (huse : HonestFreshUse dt t) (hKU : GFact.KU t ∈ state) :
     ReachableFactBefore registry dt i (GFact.KD t) := by
+  have hstateNorm : state.Normalized registry.theory :=
+    hpre.state_normalized (initialState_normalized registry.theory)
+  have hKUNorm : registry.theory.normFact (GFact.KU t) = GFact.KU t := by
+    rcases hKU with hlinear | hpersistent
+    · exact hstateNorm.1 _ hlinear
+    · exact hstateNorm.2 _ hpersistent
+  have htNorm : registry.theory.normTerm t = t := by
+    simpa [registry.theory.normFact_eq, GFact.mapTerms] using hKUNorm
   have hfresh : t.IsFresh := HonestFreshUse.isFresh hstd.1 htr huse
   obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
   rcases ku_producer_classification hstd hrule hconcl with
@@ -120,18 +130,25 @@ theorem honestFresh_KU_source_KD {registry : GRuleRegistry Sig} (hstd : registry
   · -- coerce: the `KD` fact was a premise, hence available in the reachable pre-state
     obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-    have ht : (dt[p]'hp).valuation ⟨0⟩ = t := by
+    have ht : (dt[p]'hp).theory.normTerm
+        ((dt[p]'hp).valuation ⟨0⟩) = t := by
       rw [GStep.conclusion, hcoerce] at hconcl
-      have heq : t = (dt[p]'hp).valuation ⟨0⟩ := by
+      have heq : t = (dt[p]'hp).theory.normTerm
+          ((dt[p]'hp).valuation ⟨0⟩) := by
         simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
-          GFactPattern.eval] using hconcl
+          GFactPattern.evalT, GFactPattern.eval,
+          (dt[p]'hp).theory.normFact_eq, GFact.mapTerms] using hconcl
       exact heq.symm
     have hKDPrem : GFact.KD t ∈ (dt[p]'hp).premise := by
       rw [GStep.mem_premise]
       refine ⟨.KD AttackerRules.x, ?_, ?_⟩
       · rw [hcoerce]; simp [AttackerRules.coerce]
-      · simp [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, ht]
-    exact ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hKDPrem⟩
+      · simp [GFactPattern.evalT, GFactPattern.eval,
+          (dt[p]'hp).theory.normFact_eq, GFact.mapTerms,
+          AttackerRules.x, AttackerRules.x_id, ht]
+    exact ⟨p, hpi, state0, hpre0, by
+      simpa [registry.theory.normFact_eq, GFact.mapTerms, htNorm] using
+        htrans.premise_avail _ hKDPrem⟩
   · exact (AttackerRules.pub_not_producer hp hpub hconcl hside hfresh).elim
   · obtain ⟨q, hq, hqcons, hqnotGenFresh⟩ := huse
     exact (AttackerRules.genFresh_not_producer hwf htr hfu hp hq hgenFresh hconcl
@@ -162,9 +179,11 @@ def honestFreshKURefined (registry : GRuleRegistry Sig) (hstd : registry.Standar
         subst cases
         obtain ⟨tv, iv, henv⟩ := hreal
         obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-        simp only [GFactPattern.eval] at hKU
         have huse := honestFreshUse_of_slot henv hslot
-        have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU
+        have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
+          simpa [GFactPattern.evalT, registry.theory.normFact_eq,
+            GFactPattern.eval, GFact.mapTerms] using hKU
+        have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU'
         refine ⟨{ description := "honest fresh value learned via KD",
                   ingredientFacts := [.KD t] }, by simp, ?_⟩
         apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
@@ -172,7 +191,8 @@ def honestFreshKURefined (registry : GRuleRegistry Sig) (hstd : registry.Standar
         intro G hG
         simp only [List.mem_singleton] at hG
         subst G
-        simpa [GFactPattern.eval] using hKD
+        simpa [GFactPattern.evalT, registry.theory.normFact_eq,
+          GFactPattern.eval, GFact.mapTerms] using hKD
 
 /-- **The plug-in refinement.**  Matches any `KU` query; declines (falls back to raw sources)
 unless the context pins the term to an honest freshness consumption. -/

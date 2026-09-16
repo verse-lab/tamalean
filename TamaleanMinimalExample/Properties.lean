@@ -43,9 +43,11 @@ lemma registry_rules :
        registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send,
        a2Receive] := rfl
 
+@[simp] lemma registry_theory : registry.theory = GTheory.free protocolSig := rfl
+
 /-- Registry scan with this protocol's rule definitions in the simp set. -/
-macro "psk_sources " hmem:ident hpat:ident : tactic =>
-  `(tactic| tamarin_sources registry_rules $hmem $hpat
+macro "psk_sources " hmem:ident htheory:ident hpat:ident : tactic =>
+  `(tactic| tamarin_sources registry_rules $hmem $htheory $hpat
       [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
        AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
        AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
@@ -53,7 +55,8 @@ macro "psk_sources " hmem:ident hpat:ident : tactic =>
        registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
        initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
        b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-       GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP, hashP, constP])
+       registry_theory, GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP,
+       hashP, constP])
 
 /-- Fully automatic backward search + replay with this protocol's rule
 definitions in the simp set: `psk_tamarin prem act` does the registry scans
@@ -67,7 +70,8 @@ macro "psk_tamarin " prem:term:max act:term:max : tactic =>
        fstAxiom, sndAxiom, sdecAxiom,
        registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
        initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
-       b2Send, b2SendRule, a2Receive, a2ReceiveRule, mv, pairP, sencP, hashP, constP])
+       b2Send, b2SendRule, a2Receive, a2ReceiveRule, registry_theory, mv, pairP,
+       sencP, hashP, constP])
 
 /-- **Running implies fresh**, proved fully automatically: the `tamarin` tactic
 performs the registry scans, needing only the chase premise `Fr(n)` and closing
@@ -83,52 +87,34 @@ registry, only `i1Send` emits a matching action (in particular `b2Send`'s
 `Running` has the role constants swapped), and matching determines the rule's
 parameters `I`, `R`, `n`.  Used by the `_via_sources` proof below. -/
 lemma running_only_i1Send {step : GStep protocolSig}
-    (hmem : step.lawfulRule ∈ registry.rules) {I R n : Term}
+    (hmem : step.lawfulRule ∈ registry.rules)
+    (htheory : step.theory = registry.theory) {I R n : Term}
     (hL : GAction.ProtoAction Action.Running
         [.const "R", .const "I",
          GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] ∈ step.label) :
     step.lawfulRule = i1Send ∧
       step.valuation ⟨0⟩ = I ∧ step.valuation ⟨2⟩ = R ∧ step.valuation ⟨4⟩ = n := by
-  rw [GStep.mem_label] at hL
-  obtain ⟨ap, hap, heval⟩ := hL
-  rw [registry_rules] at hmem
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
-  rcases hmem with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> rw [h] at hap <;>
-    simp_all [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
-      AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-      AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
-      AttackerRules.kdApplyRule, fstAxiom, sndAxiom, sdecAxiom,
-      registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
-      initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
-      b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-      GActionPattern.eval]
-  all_goals
-    first
-    | (rcases hap with rfl|rfl|rfl|rfl|rfl <;> simp_all)
+  have hsyn : step.theory.syntacticMatching = true := by
+    rw [htheory]
+    rfl
+  have hnormTerm := step.theory.syntacticMatching_sound hsyn
+  have hnormAction := step.theory.normAction_eq_self_of_syntacticMatching hsyn
+  psk_sources hmem htheory hL
 
 /-- Backward source analysis for `Fr(t)`: scanning the registry, only the
 attacker's `fr` rule concludes freshness facts, and matching determines its
 parameter. -/
 lemma fr_only_concludes_Fr {step : GStep protocolSig}
-    (hmem : step.lawfulRule ∈ registry.rules) {t : Term}
+    (hmem : step.lawfulRule ∈ registry.rules)
+    (htheory : step.theory = registry.theory) {t : Term}
     (hC : GFact.Fr t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.fr protocolSig ∧ step.valuation ⟨0⟩ = t := by
-  rw [GStep.mem_conclusion] at hC
-  obtain ⟨fp, hfp, heval⟩ := hC
-  rw [registry_rules] at hmem
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
-  rcases hmem with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> rw [h] at hfp <;>
-    simp_all [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
-      AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-      AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
-      AttackerRules.kdApplyRule, fstAxiom, sndAxiom, sdecAxiom,
-      registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
-      initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
-      b2Send, b2SendRule, a2Receive, a2ReceiveRule,
-      GFactPattern.eval, AttackerRules.x]
-  all_goals
-    first
-    | (rcases hfp with rfl|rfl|rfl|rfl|rfl <;> simp_all)
+  have hsyn : step.theory.syntacticMatching = true := by
+    rw [htheory]
+    rfl
+  have hnormTerm := step.theory.syntacticMatching_sound hsyn
+  have hnormFact := step.theory.normFact_eq_self_of_syntacticMatching hsyn
+  psk_sources hmem htheory hC
 
 /-- The same property via the explicit source lemmas and `tamarin_backward`
 (scans factored out into `running_only_i1Send`/`fr_only_concludes_Fr`).  Kept to
@@ -139,7 +125,8 @@ theorem running_implies_fresh_via_sources :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   tamarin_backward running_only_i1Send (GFactPattern.Fr (mv 4))
     fr_only_concludes_Fr (GActionPattern.Fresh AttackerRules.x)
-    [i1Send, i1SendRule, AttackerRules.fr, AttackerRules.x, AttackerRules.x_id, mv]
+    [registry_theory, i1Send, i1SendRule, AttackerRules.fr, AttackerRules.x,
+      AttackerRules.x_id, mv]
 
 /-- The same property, proved by spelled-out manual backward search — kept as
 documentation of the proof shape the tactic automates. -/
@@ -151,22 +138,25 @@ theorem running_implies_fresh_manual :
   -- Invert the observed action: only `i1Send` emits this `Running`,
   -- and matching fixes its parameters.
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
-  obtain ⟨heq, -, -, hn⟩ := running_only_i1Send hrule hL
+  have htheory := registry.step_theory htr hi
+  obtain ⟨heq, -, -, hn⟩ := running_only_i1Send hrule htheory hL
   -- `i1Send`'s freshness premise `Fr(n)` was available before step `i`.
   have hFr : GFact.Fr n ∈ s₁ := by
     apply hprem
     rw [GStep.mem_premise]
     refine ⟨.Fr (mv 4), ?_, ?_⟩
     · rw [heq]; simp [i1Send, i1SendRule, mv]
-    · simp [GFactPattern.eval, mv, hn]
+    · simp [GFactPattern.evalT, GFactPattern.eval, htheory, mv, hn]
   -- Trace it to its origin: only the attacker's `fr` rule concludes `Fr`.
   obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
-  obtain ⟨heqj, ht⟩ := fr_only_concludes_Fr hrulej hCj
+  have htheoryj := registry.step_theory htr hj
+  obtain ⟨heqj, ht⟩ := fr_only_concludes_Fr hrulej htheoryj hCj
   -- `fr` emits `Fresh(n)` at that index.
   refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
   rw [GStep.mem_label]
   refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
   · rw [heqj]; simp [AttackerRules.fr]
-  · simp [GActionPattern.eval, AttackerRules.x, ht]
+  · simp [GActionPattern.evalT, GActionPattern.eval, htheoryj,
+      AttackerRules.x, ht]
 
 end TamaleanMinimalExample.Properties

@@ -28,6 +28,7 @@ witnessing that `⟦·⟧` is exactly the shallow proposition (modulo quantifier
 order). -/
 theorem runningImpliesFresh_holds : runningImpliesFresh.Holds registry := by
   intro dt htr hvalid
+  rw [registry_theory, TraceFormula.evalT_free]
   simp only [runningImpliesFresh, TraceFormula.eval, VarSort.ok, true_implies,
     TermValuation.set, TimeValuation.set, GActionPattern.eval, GTermPattern.eval,
     mv, pairP, constP]

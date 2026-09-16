@@ -65,6 +65,16 @@ instance : Membership (GFact Sig) (GState Sig) :=
 
 @[simp] def initialState : GState Sig := ⟨0, ∅⟩
 
+/-- Every fact stored in a state is a fixed point of the selected theory's
+normalizer. -/
+def GState.Normalized (T : GTheory Sig) (s : GState Sig) : Prop :=
+  (∀ f ∈ s.linear, T.FactNormalized f) ∧
+  (∀ f ∈ s.persistent, T.FactNormalized f)
+
+@[simp] theorem initialState_normalized (T : GTheory Sig) :
+    (initialState : GState Sig).Normalized T := by
+  simp [GState.Normalized]
+
 -- ============================================================================
 -- Firing a step
 -- ============================================================================
@@ -73,17 +83,19 @@ instance : Membership (GFact Sig) (GState Sig) :=
 label, and conclusions are the `ρ`-instances of the step's patterns, and the
 side conditions hold. -/
 def GProtocolRule.Fires (step : GProtocolRule Sig) (ρ : Sig.TermValuation)
-    (P : Premise Sig) (L : ActionLabel Sig) (Q : Conclusion Sig) : Prop :=
-  P = ↑(step.premises.map (·.eval ρ))
-    ∧ L = ↑(step.actions.map (·.eval ρ))
-    ∧ Q = ↑(step.conclusions.map (·.eval ρ))
-    ∧ ∀ c ∈ step.sideConditions, c.eval ρ
+    (P : Premise Sig) (L : ActionLabel Sig) (Q : Conclusion Sig)
+    (T : GTheory Sig := GTheory.free Sig) : Prop :=
+  P = ↑(step.premises.map (·.evalT T ρ))
+    ∧ L = ↑(step.actions.map (·.evalT T ρ))
+    ∧ Q = ↑(step.conclusions.map (·.evalT T ρ))
+    ∧ ∀ c ∈ step.sideConditions, c.evalT T ρ
 
 /-- The protocol's rule relation, derived from the registry: some registered
 rule fired with some valuation. -/
 def GRuleRegistry.Fires (registry : GRuleRegistry Sig)
     (P : Premise Sig) (L : ActionLabel Sig) (Q : Conclusion Sig) : Prop :=
-  ∃ lawfulRule ∈ registry.rules, ∃ ρ, lawfulRule.rule.Fires ρ P L Q
+  ∃ lawfulRule ∈ registry.rules, ∃ ρ,
+    lawfulRule.rule.Fires ρ P L Q registry.theory
 
 -- ============================================================================
 -- Rule applications and the step relation
@@ -94,26 +106,52 @@ which valuation.  Premises, label, and conclusion are computed, not carried. -/
 structure GStep (Sig : GProtocolSignature) where
   lawfulRule : GLawfulProtocolRule Sig
   valuation : Sig.TermValuation
+  /-- The theory used to evaluate this rule instance.  Valid transitions require
+  it to be exactly the enclosing registry's theory. -/
+  theory : GTheory Sig := GTheory.free Sig
 
 namespace GStep
 
 def premise (step : GStep Sig) : Premise Sig :=
-  ↑(step.lawfulRule.rule.premises.map (·.eval step.valuation))
+  ↑(step.lawfulRule.rule.premises.map (·.evalT step.theory step.valuation))
 
 def label (step : GStep Sig) : ActionLabel Sig :=
-  ↑(step.lawfulRule.rule.actions.map (·.eval step.valuation))
+  ↑(step.lawfulRule.rule.actions.map (·.evalT step.theory step.valuation))
 
 def conclusion (step : GStep Sig) : Conclusion Sig :=
-  ↑(step.lawfulRule.rule.conclusions.map (·.eval step.valuation))
+  ↑(step.lawfulRule.rule.conclusions.map (·.evalT step.theory step.valuation))
 
 def sideConditionsHold (step : GStep Sig) : Prop :=
-  ∀ c ∈ step.lawfulRule.rule.sideConditions, c.eval step.valuation
+  ∀ c ∈ step.lawfulRule.rule.sideConditions, c.evalT step.theory step.valuation
 
 instance (step : GStep Sig) : Decidable step.sideConditionsHold :=
   List.decidableBAll _ _
 
+/-- All facts/actions exposed by a step are normalized by construction. -/
+theorem premise_normalized (step : GStep Sig) :
+    ∀ f ∈ step.premise, step.theory.FactNormalized f := by
+  intro f hf
+  rw [premise, Multiset.mem_coe, List.mem_map] at hf
+  obtain ⟨F, _, rfl⟩ := hf
+  exact step.theory.normFact_normalized (F.eval step.valuation)
+
+theorem label_normalized (step : GStep Sig) :
+    ∀ a ∈ step.label, step.theory.ActionNormalized a := by
+  intro a ha
+  rw [label, Multiset.mem_coe, List.mem_map] at ha
+  obtain ⟨A, _, rfl⟩ := ha
+  exact step.theory.normAction_normalized (A.eval step.valuation)
+
+theorem conclusion_normalized (step : GStep Sig) :
+    ∀ f ∈ step.conclusion, step.theory.FactNormalized f := by
+  intro f hf
+  rw [conclusion, Multiset.mem_coe, List.mem_map] at hf
+  obtain ⟨F, _, rfl⟩ := hf
+  exact step.theory.normFact_normalized (F.eval step.valuation)
+
 lemma fires (step : GStep Sig) (hside : step.sideConditionsHold) :
-    step.lawfulRule.rule.Fires step.valuation step.premise step.label step.conclusion :=
+    step.lawfulRule.rule.Fires step.valuation step.premise step.label step.conclusion
+      step.theory :=
   ⟨rfl, rfl, rfl, hside⟩
 
 end GStep
@@ -129,6 +167,7 @@ inductive GTransition (registry : GRuleRegistry Sig) :
     GState Sig → GStep Sig → GState Sig → Prop where
   | mk (ra : GStep Sig) (frame : GState Sig)
       (hmem : ra.lawfulRule ∈ registry.rules)
+      (htheory : ra.theory = registry.theory)
       (hside : ra.sideConditionsHold)
       (hpers : filterPersistent ra.premise ⊆ frame.persistent) :
       GTransition registry
@@ -143,6 +182,7 @@ equalities by `decide`. -/
 lemma GTransition.mk' {registry : GRuleRegistry Sig}
     (ra : GStep Sig) (frame : GState Sig)
     (hmem : ra.lawfulRule ∈ registry.rules)
+    (htheory : ra.theory = registry.theory)
     (hside : ra.sideConditionsHold)
     (hpers : filterPersistent ra.premise ⊆ frame.persistent)
     {s s' : GState Sig}
@@ -151,7 +191,37 @@ lemma GTransition.mk' {registry : GRuleRegistry Sig}
         frame.persistent ∪ filterPersistent ra.conclusion⟩) :
     GTransition registry s ra s' := by
   subst hpre hpost
-  exact .mk ra frame hmem hside hpers
+  exact .mk ra frame hmem htheory hside hpers
+
+/-- A valid transition evaluates its step with the enclosing registry's
+theory; a step cannot smuggle a different normalizer into a trace. -/
+lemma GTransition.theory_eq {registry : GRuleRegistry Sig}
+    {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
+    ra.theory = registry.theory := by
+  cases h
+  assumption
+
+/-- A transition from a normalized state produces another normalized state. -/
+lemma GTransition.normalized {registry : GRuleRegistry Sig}
+    {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
+    (hs : s.Normalized registry.theory) : s'.Normalized registry.theory := by
+  cases h with
+  | mk ra frame hmem htheory hside hpers =>
+    constructor
+    · intro f hf
+      rw [Multiset.mem_add] at hf
+      rcases hf with hframe | hconclusion
+      · exact hs.1 f (by exact Multiset.mem_add.mpr (.inl hframe))
+      · have hf' := (Multiset.mem_filter.mp hconclusion).1
+        rw [← htheory]
+        exact ra.conclusion_normalized f hf'
+    · intro f hf
+      rw [Finset.mem_union] at hf
+      rcases hf with hframe | hconclusion
+      · exact hs.2 f hframe
+      · rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hconclusion
+        rw [← htheory]
+        exact ra.conclusion_normalized f hconclusion.1
 
 /-- Adequacy of the operational semantics: every trace step is a rule instance
 of the registry (`GRuleRegistry.Fires`).
@@ -164,8 +234,10 @@ lemma GTransition.fires {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
     registry.Fires ra.premise ra.label ra.conclusion := by
   cases h with
-  | mk ra frame hmem hside hpers =>
-    exact ⟨ra.lawfulRule, hmem, ra.valuation, ra.fires hside⟩
+  | mk ra frame hmem htheory hside hpers =>
+    refine ⟨ra.lawfulRule, hmem, ra.valuation, ?_⟩
+    rw [← htheory]
+    exact ra.fires hside
 
 -- ============================================================================
 -- Traces
@@ -185,10 +257,63 @@ inductive GSteps (registry : GRuleRegistry Sig) :
       GSteps registry s dt s' → GTransition registry s' ra s'' →
       GSteps registry s (dt ++ [ra]) s''
 
+/-- Every step in a valid run uses the registry's theory.  Together with the
+fixed-point lemmas above, this is the normalized-trace invariant. -/
+theorem GSteps.step_theory {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+    {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
+    ∀ ra ∈ dt, ra.theory = registry.theory := by
+  intro ra hra
+  induction h with
+  | refl => simp at hra
+  | ext hprefix hlast ih =>
+      simp only [List.mem_append, List.mem_singleton] at hra
+      rcases hra with hp | hp
+      · exact ih hp
+      · subst hp
+        exact hlast.theory_eq
+
+/-- Reachability preserves state normality. -/
+theorem GSteps.state_normalized {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+    {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s)
+    (h₀ : s₀.Normalized registry.theory) : s.Normalized registry.theory := by
+  induction h with
+  | refl => exact h₀
+  | ext _ hlast ih => exact hlast.normalized ih
+
 /-- The detailed traces of the protocol. -/
 def GRuleRegistry.DetailedTraces (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) : Prop :=
   ∃ s', GSteps registry initialState dt s'
+
+/-- Every indexed step of a valid detailed trace uses the registry's theory. -/
+theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} (hi : i < dt.length) : dt[i].theory = registry.theory := by
+  obtain ⟨_, hsteps⟩ := htr
+  exact hsteps.step_theory _ (List.getElem_mem hi)
+
+/-- Every observable fact and action in a valid detailed trace is normalized
+with the registry theory, and every state reachable along it is normalized as
+well. -/
+theorem GRuleRegistry.detailedTrace_normalized {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) :
+    (∀ ra ∈ dt,
+      ra.theory = registry.theory ∧
+      (∀ f ∈ ra.premise, registry.theory.FactNormalized f) ∧
+      (∀ a ∈ ra.label, registry.theory.ActionNormalized a) ∧
+      (∀ f ∈ ra.conclusion, registry.theory.FactNormalized f)) ∧
+    ∀ {i : Nat} {s : GState Sig},
+      GSteps registry initialState (dt.take i) s → s.Normalized registry.theory := by
+  obtain ⟨final, hsteps⟩ := h
+  constructor
+  · intro ra hra
+    have hT := hsteps.step_theory ra hra
+    refine ⟨hT, ?_, ?_, ?_⟩
+    · simpa [hT] using ra.premise_normalized
+    · simpa [hT] using ra.label_normalized
+    · simpa [hT] using ra.conclusion_normalized
+  · intro i s hprefix
+    exact hprefix.state_normalized (initialState_normalized registry.theory)
 
 -- ============================================================================
 -- Occurrence predicates
@@ -199,11 +324,29 @@ def GDetailedTrace.actionAtIdx (dt : GDetailedTrace Sig) (a : GAction Sig)
     (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ dt[i].label
 
+/-- For a syntactic theory, normalized and ordinary action queries coincide.
+General theories deliberately do not get this bridge: callers use `evalT` (or
+the registry-aware wrapper below) and membership then remains purely syntactic. -/
+theorem GRuleRegistry.actionAtIdx_evalT_iff {registry : GRuleRegistry Sig}
+    (hsyn : registry.theory.syntacticMatching = true)
+    {dt : GDetailedTrace Sig}
+    (A : GActionPattern Sig) (tv : Sig.TermValuation) (i : Nat) :
+    dt.actionAtIdx (A.evalT registry.theory tv) i ↔
+      dt.actionAtIdx (A.eval tv) i := by
+  rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn]
+
+/-- Theory-aware occurrence: normalize a query, then use ordinary syntactic
+membership in the already-normalized trace label. -/
+def GRuleRegistry.actionAtIdx (registry : GRuleRegistry Sig)
+    (dt : GDetailedTrace Sig) (a : GAction Sig) (i : Nat) : Prop :=
+  dt.actionAtIdx (registry.theory.normAction a) i
+
 /-- The fact `f` is available in the state reached after the first `i` steps. -/
 def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) (f : GFact Sig) (i : Nat) : Prop :=
   ∃ (pre tail : GDetailedTrace Sig) (s' : GState Sig),
-    pre ++ tail = dt ∧ pre.length = i ∧ GSteps registry initialState pre s' ∧ f ∈ s'
+    pre ++ tail = dt ∧ pre.length = i ∧ GSteps registry initialState pre s' ∧
+      registry.theory.normFact f ∈ s'
 
 -- ============================================================================
 -- Trace validity: freshness discipline
@@ -214,7 +357,8 @@ same term must be the same trace event.  This is the global discipline the
 `fr` step alone cannot impose. -/
 def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
-    dt.actionAtIdx (.Fresh t) i → dt.actionAtIdx (.Fresh t) j → i = j
+    (∃ hi : i < dt.length, GAction.Fresh t ∈ dt[i].label) →
+    (∃ hj : j < dt.length, GAction.Fresh t ∈ dt[j].label) → i = j
 
 /-- The `Fresh`-action occurrences of a trace, with their indices.  Computed
 from the rules' action patterns (lists), so it stays kernel-computable. -/
@@ -222,7 +366,7 @@ def GDetailedTrace.freshOccurrences (dt : GDetailedTrace Sig) :
     List (GTerm Sig.toGTermSignature × Nat) :=
   dt.zipIdx.flatMap fun p =>
     (p.1.lawfulRule.rule.actions.filterMap fun ap =>
-      match ap.eval p.1.valuation with
+      match ap.evalT p.1.theory p.1.valuation with
       | .Fresh t => some t
       | _ => none).map ((·, p.2))
 
@@ -277,8 +421,8 @@ def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
 
 /-- Conclusions of a protocol-disciplined step are `Out` or protocol facts. -/
 lemma GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
-    (hC : step.conclusionsProtocolOnly = true) {ρ P L Q}
-    (hf : step.Fires ρ P L Q) {f : GFact Sig} (hmem : f ∈ Q) :
+    (hC : step.conclusionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
+    (hf : step.Fires ρ P L Q T) {f : GFact Sig} (hmem : f ∈ Q) :
     (∃ t, f = .Out t) ∨ (∃ s args, f = .ProtoFact s args) := by
   obtain ⟨-, -, hQ, -⟩ := hf
   subst hQ
@@ -286,8 +430,15 @@ lemma GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
   obtain ⟨fp, hfp, heval⟩ := hmem
   have hcheck := List.all_eq_true.mp hC fp hfp
   cases fp with
-  | Out tp => subst heval; exact Or.inl ⟨tp.eval ρ, rfl⟩
-  | ProtoFact s args => subst heval; exact Or.inr ⟨s, args.map (·.eval ρ), rfl⟩
+  | Out tp =>
+      subst heval
+      exact Or.inl ⟨T.normTerm (tp.eval ρ), by
+        simp [GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms]⟩
+  | ProtoFact s args =>
+      subst heval
+      exact Or.inr ⟨s, args.map (fun p => T.normTerm (p.eval ρ)), by
+        simp [GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms,
+          List.map_map, Function.comp_def]⟩
   | In tp => simp at hcheck
   | Fr tp => simp at hcheck
   | KD tp => simp at hcheck
@@ -295,8 +446,8 @@ lemma GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
 
 /-- Actions of a protocol-disciplined step are protocol actions. -/
 lemma GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
-    (hA : step.actionsProtocolOnly = true) {ρ P L Q}
-    (hf : step.Fires ρ P L Q) {a : GAction Sig} (hmem : a ∈ L) :
+    (hA : step.actionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
+    (hf : step.Fires ρ P L Q T) {a : GAction Sig} (hmem : a ∈ L) :
     ∃ s args, a = .ProtoAction s args := by
   obtain ⟨-, hL, -, -⟩ := hf
   subst hL
@@ -304,7 +455,11 @@ lemma GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
   obtain ⟨ap, hap, heval⟩ := hmem
   have hcheck := List.all_eq_true.mp hA ap hap
   cases ap with
-  | ProtoAction s args => subst heval; exact ⟨s, args.map (·.eval ρ), rfl⟩
+  | ProtoAction s args =>
+      subst heval
+      exact ⟨s, args.map (fun p => T.normTerm (p.eval ρ)), by
+        simp [GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms,
+          List.map_map, Function.comp_def]⟩
   | Fresh tp => simp at hcheck
   | K tp => simp at hcheck
   | KU tp => simp at hcheck
@@ -312,16 +467,16 @@ lemma GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
 /-- A protocol-disciplined step never produces freshness facts — only the
 attacker-role `fr` step does. -/
 lemma GProtocolRule.fires_no_Fr {step : GProtocolRule Sig}
-    (hC : step.conclusionsProtocolOnly = true) {ρ P L Q}
-    (hf : step.Fires ρ P L Q) (t : Sig.GTerm) : GFact.Fr t ∉ Q := by
+    (hC : step.conclusionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
+    (hf : step.Fires ρ P L Q T) (t : Sig.GTerm) : GFact.Fr t ∉ Q := by
   intro hmem
   rcases step.fires_conclusion_shape hC hf hmem with ⟨t', h⟩ | ⟨s, args, h⟩ <;> simp at h
 
 /-- A protocol-disciplined step never emits `Fresh` labels — only the
 attacker-role `fr` step does. -/
 lemma GProtocolRule.fires_no_Fresh {step : GProtocolRule Sig}
-    (hA : step.actionsProtocolOnly = true) {ρ P L Q}
-    (hf : step.Fires ρ P L Q) (t : Sig.GTerm) : GAction.Fresh t ∉ L := by
+    (hA : step.actionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
+    (hf : step.Fires ρ P L Q T) (t : Sig.GTerm) : GAction.Fresh t ∉ L := by
   intro hmem
   obtain ⟨s, args, h⟩ := step.fires_action_shape hA hf hmem
   simp at h

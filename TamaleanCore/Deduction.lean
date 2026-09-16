@@ -31,15 +31,18 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
     (hp : p < dt.length) (hpub : (dt[p]'hp).lawfulRule = AttackerRules.pub Sig) {s : Sig.GTerm}
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hside : (dt[p]'hp).sideConditionsHold) :
     s.IsConst := by
-  have hs : s = AttackerRules.x.eval (dt[p]'hp).valuation := by
+  have hs : s = (dt[p]'hp).theory.normTerm
+      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hpub] at hconcl
     simp only [AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
-      List.mem_singleton, GFactPattern.eval] at hconcl
+      List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+      GFact.mapTerms, GFactPattern.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   have := hside
   rw [GStep.sideConditionsHold, hpub] at this
   have hsc := this (.isConst AttackerRules.x) (by simp [AttackerRules.pub])
-  rw [hs]; simpa [GTermCondition.eval] using hsc
+  rw [hs]
+  simpa [GTermCondition.evalT] using hsc
 
 /-- **`pub` rule-out.**  A `pub` step cannot produce `KU(s)` for a **fresh** `s`:
 it would force `IsConst s`, contradicting `IsFresh s`.  Directly `False` — the
@@ -58,16 +61,19 @@ theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat
     (hp : p < dt.length) (hgf : (dt[p]'hp).lawfulRule = AttackerRules.genFresh Sig) {s : Sig.GTerm}
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) :
     GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
-  have hs : s = AttackerRules.x.eval (dt[p]'hp).valuation := by
+  have hs : s = (dt[p]'hp).theory.normTerm
+      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hgf] at hconcl
     simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
-      List.mem_singleton, GFactPattern.eval] at hconcl
+      List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+      GFact.mapTerms, GFactPattern.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   rw [hs]
   refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
   rw [GStep.premise, hgf]
   simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
-    List.mem_singleton, GFactPattern.eval]
+    List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+    GFact.mapTerms, GFactPattern.eval]
 
 /-- **`gen_fresh` rule-out.**  A `gen_fresh` step concluding `KU(s)` consumes
 `Fr s`; if any *other* (non-`gen_fresh`) step also consumes `Fr s`, that violates
@@ -96,7 +102,10 @@ theorem AttackerRules.kuApply_not_producer {f : Sig.FunSym} {dt : GDetailedTrace
     {s : Sig.GTerm} (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hfresh : s.IsFresh) : False := by
   rw [GStep.conclusion, hku] at hconcl
   simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-    List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func] at hconcl
-  exact hfresh.not_func _ _ (GFact.KU.injEq .. ▸ hconcl)
+    List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+    GFact.mapTerms, GFactPattern.eval, GTermPattern.eval_func] at hconcl
+  have hs := GFact.KU.injEq .. ▸ hconcl
+  rw [hs] at hfresh
+  exact (dt[p]'hp).theory.normFunc_not_fresh _ _ hfresh
 
 end TamaleanCore

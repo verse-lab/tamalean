@@ -22,7 +22,8 @@ The shape is the one Bob DyLean uses (ePrint 2026/1493, §2.2, and
 
 The payoff is `isNormalizingFor`: three local conditions on `nm`, none of them
 mentioning the closure's induction, imply the global property.  A protocol author who
-wants a new theory writes `nm` and discharges `Good`; everything else follows.
+wants a new equational theory writes `nm` and discharges `Good`; exact correspondence
+between its normal forms and the equation closure then follows.
 
 Two deliberate differences from DyLean's version, both forced by this framework:
 
@@ -34,10 +35,18 @@ Two deliberate differences from DyLean's version, both forced by this framework:
 * `Good.eq_implies` quantifies over valuations rather than substitutions, matching
   `GTermPattern.eval`.
 
-What this module does *not* do is change any equality the checker uses.  Wiring a
-normalizer into `eval`/`matchTermPat`/`clash` is a separate, much larger question —
-`Determinacy.eval_determines` is false modulo a non-trivial theory, so that step needs
-a replacement for the pattern-matching-determines-the-valuation bridge, not a port.
+This module is the metatheory for constructing and certifying a normalizer; the
+operational bridge is `GTheory` in `Theory.lean`.  A protocol author installs a term
+normalizer (and its required laws) with `GTheory.ofNormalizer`, which lifts it to facts
+and actions.  Rule projections, state/trace observations, formula equality, and
+checker constraints then use normalized evaluation, so equality modulo the theory is
+ordinary syntactic equality of the resulting normal forms.
+
+One free-algebra operation deliberately cannot be inherited unchanged:
+`Determinacy.eval_determines` is false modulo a non-trivial theory.  Reductions that
+recover a valuation from syntactic pattern matching are therefore guarded by
+`GTheory.syntacticMatching`; theory-aware reductions instead compare normalized
+evaluations or emit normalized argument equations for the kernel checker.
 -/
 
 namespace TamaleanCore.Normalization

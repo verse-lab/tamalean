@@ -43,7 +43,8 @@ source case; the checker chooses the fresh symbolic time slot used to name that
 prefix. -/
 def ReachableFact (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (fact : GFact Sig) : Prop :=
-  ∃ i state, GSteps registry initialState (dt.take i) state ∧ fact ∈ state
+  ∃ i state, GSteps registry initialState (dt.take i) state ∧
+    registry.theory.normFact fact ∈ state
 
 /-- A ground fact is available in a reachable prefix strictly below `bound`.
 
@@ -53,7 +54,8 @@ refined query, so their fresh slots receive `ltIdx` edges below the query
 slot. -/
 def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (bound : Nat) (fact : GFact Sig) : Prop :=
-  ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧ fact ∈ state
+  ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧
+    registry.theory.normFact fact ∈ state
 
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
@@ -63,7 +65,8 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
     (rules : List (GLawfulProtocolRule Sig)) : Prop :=
   ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
     ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
-      F.eval qv ∈ (dt[k]'hk).conclusion → (dt[k]'hk).lawfulRule ∈ rules
+      F.evalT registry.theory qv ∈ (dt[k]'hk).conclusion →
+        (dt[k]'hk).lawfulRule ∈ rules
 
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
@@ -117,7 +120,7 @@ private theorem slot_of_mem_materializeFrom
         exact Or.inl (Nat.le_refl _)
       · simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas,
           NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas,
-          List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hslot
+          List.mem_cons, List.not_mem_nil, or_false] at hslot
         rcases hslot with rfl | rfl
         · exact Or.inl (Nat.le_refl _)
         · exact Or.inr rfl
@@ -133,7 +136,7 @@ private theorem materializeFrom_realized_of_reachable
     (hnext : ctxSlotCeil ctx ≤ nextSlot) (hq : querySlot.val < nextSlot)
     (ingredientFacts : List (GFactPattern Sig))
     (hreachable : ∀ F ∈ ingredientFacts,
-      ReachableFactBefore registry dt (iv querySlot) (F.eval tv)) :
+      ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv)) :
     ∃ iv', (∀ s : TimeMetaId, s.val < nextSlot → iv' s = iv s) ∧
       ∀ c ∈ materializeFrom querySlot nextSlot ingredientFacts ++ ctx,
         c.holds registry dt tv iv' := by
@@ -172,11 +175,13 @@ private theorem materializeFrom_realized_of_reachable
       intro c hc
       simp only [materializeFrom, List.cons_append, List.mem_cons] at hc
       rcases hc with rfl | rfl | hc
-      · refine ⟨state, ?_, hfact⟩
+      · refine ⟨state, ?_, ?_⟩
         simpa [iv', slot, TimeValuation.set] using hpre
+        simpa only [GFactPattern.evalT,
+          registry.theory.normFact_idempotent] using hfact
       · -- the `ltIdx` edge: the ingredient's prefix ends before the query step
-        simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.eval,
-          FormulaAtom.eval]
+        simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT,
+          FormulaAtom.evalT]
         have hslotval : iv' slot = atIdx := by
           simp [iv', TimeValuation.set]
         rw [hslotval, hquntouched]
@@ -210,7 +215,7 @@ theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
-      ReachableFactBefore registry dt (iv querySlot) (F.eval tv')) :
+      ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv')) :
     CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv := by
     intro c hc
@@ -228,7 +233,7 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
-      ReachableFactBefore registry dt (iv querySlot) (F.eval tv)) :
+      ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv)) :
     CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
   sourceCase.realized_of_reachable tv iv hctx hq tv
     (by simp) hreachable
@@ -276,15 +281,21 @@ non-`clash`ing conclusion (`clash_sound`) and fires a registered rule
 (`rule_mem_of_mem`), so it lands in the filter — hence `complete`. -/
 def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
     Sources registry F where
-  rules := registry.rules.filter fun lr => lr.rule.conclusions.any fun fp => ! fp.clash F
+  rules := registry.rules.filter fun lr =>
+    lr.rule.conclusions.any fun fp => !registry.theory.clashFact fp F
   subset := fun _ ha => (List.mem_filter.mp ha).1
   complete := by
     intro dt htr k hk qv hg
     obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp hg
-    have hncl : (! fp.clash F) = true := by
-      cases hc : fp.clash F with
+    have htheory := registry.step_theory htr hk
+    have hfpev' : fp.evalT registry.theory (dt[k]'hk).valuation =
+        F.evalT registry.theory qv := by
+      simpa [htheory] using hfpev
+    have hncl : (!registry.theory.clashFact fp F) = true := by
+      cases hc : registry.theory.clashFact fp F with
       | false => rfl
-      | true => exact absurd hfpev (GFactPattern.clash_sound hc (dt[k]'hk).valuation qv)
+      | true => exact ((registry.theory.clashFact_sound hc
+          (dt[k]'hk).valuation qv) hfpev').elim
     exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
       List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
 
@@ -363,6 +374,57 @@ theorem sourceFactEquations_sound
       · simp [hlen] at hequations
     · simp [hst] at hequations
 
+/-- Theory-aware argument decomposition.  Fact normalization preserves the
+outer fact constructor and applies `normTerm` pointwise, so equality of
+normalized facts yields equality modulo the theory for every emitted equation. -/
+theorem sourceFactEquations_soundT (T : GTheory Sig)
+    {source query : GFactPattern Sig}
+    {equations : List (Sig.GTermPattern × Sig.GTermPattern)}
+    {sourceVal queryVal : Sig.TermValuation}
+    (hequations : sourceFactEquations source query = some equations)
+    (heval : source.evalT T sourceVal = query.evalT T queryVal) :
+    ∀ equation ∈ equations,
+      T.TermEq (equation.1.eval sourceVal) (equation.2.eval queryVal) := by
+  unfold GFactPattern.evalT at heval
+  rw [T.normFact_eq, T.normFact_eq] at heval
+  cases source <;> cases query <;>
+    simp only [sourceFactEquations] at hequations
+  all_goals try { contradiction }
+  all_goals try {
+    simp only [Option.some.injEq] at hequations
+    subst equations
+    intro equation hmem
+    simp only [List.mem_singleton] at hmem
+    subst equation
+    simp only [GFactPattern.eval, GFact.mapTerms] at heval
+    injection heval
+  }
+  case ProtoFact.ProtoFact s as t bs =>
+    by_cases hst : s = t
+    · subst t
+      by_cases hlen : as.length = bs.length
+      · simp [hlen] at hequations
+        cases hequations
+        simp only [GFactPattern.eval, GFact.mapTerms, List.map_map,
+          Function.comp_def] at heval
+        injection heval with _ hargs
+        intro equation hmem
+        induction as generalizing bs with
+        | nil => simp at hmem
+        | cons a as ih =>
+          cases bs with
+          | nil => simp at hargs
+          | cons b bs =>
+            simp only [List.map_cons] at hargs
+            injection hargs with hab htail
+            simp only [List.zip_cons_cons, List.mem_cons] at hmem
+            rcases hmem with hhead | htailMem
+            · subst equation
+              exact hab
+            · exact ih bs (Nat.succ.inj hlen) htail htailMem
+      · simp [hlen] at hequations
+    · simp [hst] at hequations
+
 /-- Equal ground fact instances always admit an argument-equation decomposition.
 This is the completeness fact used by conditional producer branches. -/
 theorem sourceFactEquations_complete_of_eval_eq
@@ -381,6 +443,27 @@ theorem sourceFactEquations_complete_of_eval_eq
       simpa using congrArg List.length hargs
     exact ⟨as.zip bs, by simp [sourceFactEquations, hlen]⟩
 
+/-- Normalized fact equality always admits the same structural list of
+argument equations.  The equations themselves are interpreted via
+`sourceFactEquations_soundT`, i.e. modulo the selected theory. -/
+theorem sourceFactEquations_complete_of_evalT_eq (T : GTheory Sig)
+    {source query : GFactPattern Sig}
+    {sourceVal queryVal : Sig.TermValuation}
+    (heval : source.evalT T sourceVal = query.evalT T queryVal) :
+    ∃ equations, sourceFactEquations source query = some equations := by
+  unfold GFactPattern.evalT at heval
+  rw [T.normFact_eq, T.normFact_eq] at heval
+  cases source <;> cases query <;>
+    simp only [GFactPattern.eval, GFact.mapTerms] at heval
+  all_goals try { exact False.elim (GFact.noConfusion heval) }
+  all_goals try { exact ⟨_, rfl⟩ }
+  case ProtoFact.ProtoFact s as t bs =>
+    injection heval with hst hargs
+    subst t
+    have hlen : as.length = bs.length := by
+      simpa [List.map_map] using congrArg List.length hargs
+    exact ⟨as.zip bs, by simp [sourceFactEquations, hlen]⟩
+
 /-- **One covering step** (the atom of the covering induction).  A fact `F` present
 in a reachable state was produced by an *earlier* step `p` that fired one of the
 covering `rules`, `p`'s side conditions held, and `p`'s own premises were
@@ -391,9 +474,10 @@ conditions are what let an *impossible* source be ruled out (e.g. `pub`'s
 theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (S : Sources registry F) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
-    {qv : Sig.TermValuation} (hmem : F.eval qv ∈ s₁) :
+    {qv : Sig.TermValuation} (hmem : F.evalT registry.theory qv ∈ s₁) :
     ∃ p, ∃ hp : p < dt.length, p < i ∧ (dt[p]'hp).lawfulRule ∈ S.rules ∧
-      F.eval qv ∈ (dt[p]'hp).conclusion ∧ (dt[p]'hp).sideConditionsHold ∧
+      F.evalT registry.theory qv ∈ (dt[p]'hp).conclusion ∧
+      (dt[p]'hp).sideConditionsHold ∧
       ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧ ∀ f ∈ (dt[p]'hp).premise, f ∈ s₀ := by
   obtain ⟨p, hp, hpi, hconcl, _, hside⟩ := fact_origin hpre hmem
   obtain ⟨sf, hsteps⟩ := htr
@@ -408,7 +492,7 @@ theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} {F : GFactPa
     (S : Sources registry F) (hempty : S.rules = []) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {i : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) s₁) {qv : Sig.TermValuation}
-    (hmem : F.eval qv ∈ s₁) : False := by
+    (hmem : F.evalT registry.theory qv ∈ s₁) : False := by
   obtain ⟨_, _, _, hrule, _⟩ := S.producer htr hpre hmem
   simp [hempty] at hrule
 
@@ -506,10 +590,11 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (hImp : ∀ {F : GFactPattern Sig} {p : Nat} (hp : p < dt.length),
       Imp F (dt[p]'hp).lawfulRule → ∀ {qv : Sig.TermValuation},
-      F.eval qv ∈ (dt[p]'hp).conclusion → (dt[p]'hp).sideConditionsHold → False) :
+      F.evalT registry.theory qv ∈ (dt[p]'hp).conclusion →
+      (dt[p]'hp).sideConditionsHold → False) :
     ∀ (n : Nat) (F : GFactPattern Sig), registry.Covered P Imp refs n F →
     ∀ {i : Nat} {s₁ : GState Sig}, GSteps registry initialState (dt.take i) s₁ →
-    ∀ {qv : Sig.TermValuation}, F.eval qv ∈ s₁ →
+    ∀ {qv : Sig.TermValuation}, F.evalT registry.theory qv ∈ s₁ →
     ∃ p, ∃ hp : p < dt.length, p < i ∧ P (dt[p]'hp).lawfulRule := by
   intro n
   induction n with
@@ -529,8 +614,10 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
     rcases hcov _ hrule with hP | himp | ⟨G, hGmem, hGcov⟩
     · exact ⟨p, hp, hpi, hP⟩
     · exact (hImp hp himp hconcl hside).elim
-    · have hGs₀ : G.eval (dt[p]'hp).valuation ∈ s₀ :=
-        hprem _ (GStep.mem_premise.mpr ⟨G, hGmem, rfl⟩)
+    · have hGs₀ : G.evalT registry.theory (dt[p]'hp).valuation ∈ s₀ := by
+        have htheory := registry.step_theory htr hp
+        rw [← htheory]
+        exact hprem _ (GStep.mem_premise.mpr ⟨G, hGmem, rfl⟩)
       obtain ⟨p', hp', hp'i, hP'⟩ := ih G hGcov hpre₀ hGs₀
       exact ⟨p', hp', Nat.lt_trans hp'i hpi, hP'⟩
 

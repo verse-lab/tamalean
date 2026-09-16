@@ -29,6 +29,7 @@ parameters are renamed to fresh metas at offset `off` (above `A`'s metas — see
 threaded by `freshVal` in the soundness statement. -/
 def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
     (L : GFactPattern Sig) (off : Nat) : Bool :=
+  registry.theory.syntacticMatching &&
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
     | none => true
@@ -53,9 +54,16 @@ theorem actionConsumes_premise (registry : GRuleRegistry Sig) {A : GActionPatter
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
     {i : Nat} (hobs : dt.actionAtIdx (A.eval qv) i) :
     L.eval (freshVal off qv (dt[i]'hobs.1).valuation) ∈ (dt[i]'hobs.1).premise := by
+  rw [actionConsumesFactCheckU, Bool.and_eq_true] at hchk
+  obtain ⟨hsyn, hchk⟩ := hchk
   obtain ⟨hi, hL, hrule, _, _, _, _⟩ := actionAtIdx_origin htr hobs
+  have htheory := registry.step_theory htr hi
+  have hsynStep : dt[i].theory.syntacticMatching = true := by
+    rw [htheory]
+    exact hsyn
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
+  rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at haev
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
   have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
@@ -77,7 +85,9 @@ theorem actionConsumes_premise (registry : GRuleRegistry Sig) {A : GActionPatter
         toSubstOffset_eval σ off qv dt[i].valuation fp
           (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
       rw [GStep.mem_premise]
-      exact ⟨fp, hfpmem, by rw [← hbridge, hfpsubst]⟩
+      exact ⟨fp, hfpmem, by
+        rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep,
+          ← hbridge, hfpsubst]⟩
 
 /-- Bridge into the **linear** premise: `actionConsumes_premise` plus `L`'s
 linearity, so the consumed fact lands in `filterLinear` — what the linear-fact

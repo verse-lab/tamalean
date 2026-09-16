@@ -15,7 +15,9 @@ open TamaleanCore TamaleanMinimalExample.MinimalPSK
 
 /-- The `fr` step generating the fresh name `~0`. -/
 def frStep : GStep protocolSig :=
-  ⟨AttackerRules.fr protocolSig, fun _ => .fresh 0⟩
+  { lawfulRule := AttackerRules.fr protocolSig
+    valuation := fun _ => .fresh 0
+    theory := registry.theory }
 
 -- Side conditions are decidable and hold
 example : frStep.sideConditionsHold := by decide
@@ -43,6 +45,7 @@ def frTransition : GTransition registry
      initialState.persistent ∪ filterPersistent frStep.conclusion⟩ :=
   GTransition.mk frStep initialState
     (by simp [frStep, registry, defaultAttackerRules])
+    rfl
     (by decide)
     (by decide)
 
@@ -107,24 +110,29 @@ private def stR2F : GFact protocolSig := .ProtoFact .St_R_2 [B, sidB, A, psk, n]
 private def vals (ts : List Term) : protocolSig.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
+/-- Construct a step using the theory selected by this protocol registry. -/
+private def mkStep (r : GLawfulProtocolRule protocolSig)
+    (v : protocolSig.TermValuation) : GStep protocolSig :=
+  { lawfulRule := r, valuation := v, theory := registry.theory }
+
 -- The seventeen steps
-private def s01 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [psk]⟩
-private def s02 : GStep protocolSig := ⟨registerPsk, vals [psk, A, B]⟩
-private def s03 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [sidA]⟩
-private def s04 : GStep protocolSig := ⟨initA, vals [sidA, A, B, psk]⟩
-private def s05 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [sidB]⟩
-private def s06 : GStep protocolSig := ⟨initB, vals [sidB, A, B, psk]⟩
-private def s07 : GStep protocolSig := ⟨AttackerRules.fr protocolSig, vals [n]⟩
-private def s08 : GStep protocolSig := ⟨i1Send, vals [A, sidA, B, psk, n]⟩
-private def s09 : GStep protocolSig := ⟨AttackerRules.irecv protocolSig, vals [m1]⟩
-private def s10 : GStep protocolSig := ⟨AttackerRules.coerce protocolSig, vals [m1]⟩
-private def s11 : GStep protocolSig := ⟨AttackerRules.isend protocolSig, vals [m1]⟩
-private def s12 : GStep protocolSig := ⟨r1Receive, vals [B, sidB, A, psk, n]⟩
-private def s13 : GStep protocolSig := ⟨b2Send, vals [B, sidB, A, psk, n]⟩
-private def s14 : GStep protocolSig := ⟨AttackerRules.irecv protocolSig, vals [m2]⟩
-private def s15 : GStep protocolSig := ⟨AttackerRules.coerce protocolSig, vals [m2]⟩
-private def s16 : GStep protocolSig := ⟨AttackerRules.isend protocolSig, vals [m2]⟩
-private def s17 : GStep protocolSig := ⟨a2Receive, vals [A, sidA, B, psk, n]⟩
+private def s01 : GStep protocolSig := mkStep (AttackerRules.fr protocolSig) (vals [psk])
+private def s02 : GStep protocolSig := mkStep registerPsk (vals [psk, A, B])
+private def s03 : GStep protocolSig := mkStep (AttackerRules.fr protocolSig) (vals [sidA])
+private def s04 : GStep protocolSig := mkStep initA (vals [sidA, A, B, psk])
+private def s05 : GStep protocolSig := mkStep (AttackerRules.fr protocolSig) (vals [sidB])
+private def s06 : GStep protocolSig := mkStep initB (vals [sidB, A, B, psk])
+private def s07 : GStep protocolSig := mkStep (AttackerRules.fr protocolSig) (vals [n])
+private def s08 : GStep protocolSig := mkStep i1Send (vals [A, sidA, B, psk, n])
+private def s09 : GStep protocolSig := mkStep (AttackerRules.irecv protocolSig) (vals [m1])
+private def s10 : GStep protocolSig := mkStep (AttackerRules.coerce protocolSig) (vals [m1])
+private def s11 : GStep protocolSig := mkStep (AttackerRules.isend protocolSig) (vals [m1])
+private def s12 : GStep protocolSig := mkStep r1Receive (vals [B, sidB, A, psk, n])
+private def s13 : GStep protocolSig := mkStep b2Send (vals [B, sidB, A, psk, n])
+private def s14 : GStep protocolSig := mkStep (AttackerRules.irecv protocolSig) (vals [m2])
+private def s15 : GStep protocolSig := mkStep (AttackerRules.coerce protocolSig) (vals [m2])
+private def s16 : GStep protocolSig := mkStep (AttackerRules.isend protocolSig) (vals [m2])
+private def s17 : GStep protocolSig := mkStep a2Receive (vals [A, sidA, B, psk, n])
 
 -- The intermediate states
 private def st00 : GState protocolSig := initialState
@@ -150,62 +158,80 @@ private def st17 : GState protocolSig :=
 
 -- The seventeen transitions: membership by simp, everything else by decide
 private def t01 : GTransition registry st00 s01 st01 :=
-  .mk' s01 ⟨0, ∅⟩ (by simp [s01, registry, defaultAttackerRules])
+  .mk' s01 ⟨0, ∅⟩ (by simp [s01, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t02 : GTransition registry st01 s02 st02 :=
-  .mk' s02 ⟨0, ∅⟩ (by simp [s02, registry, defaultAttackerRules])
+  .mk' s02 ⟨0, ∅⟩ (by simp [s02, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t03 : GTransition registry st02 s03 st03 :=
-  .mk' s03 ⟨0, {pskF}⟩ (by simp [s03, registry, defaultAttackerRules])
+  .mk' s03 ⟨0, {pskF}⟩ (by simp [s03, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t04 : GTransition registry st03 s04 st04 :=
-  .mk' s04 ⟨0, {pskF}⟩ (by simp [s04, registry, defaultAttackerRules])
+  .mk' s04 ⟨0, {pskF}⟩ (by simp [s04, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t05 : GTransition registry st04 s05 st05 :=
-  .mk' s05 ⟨{setIF}, {pskF}⟩ (by simp [s05, registry, defaultAttackerRules])
+  .mk' s05 ⟨{setIF}, {pskF}⟩ (by simp [s05, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t06 : GTransition registry st05 s06 st06 :=
-  .mk' s06 ⟨{setIF}, {pskF}⟩ (by simp [s06, registry, defaultAttackerRules])
+  .mk' s06 ⟨{setIF}, {pskF}⟩ (by simp [s06, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t07 : GTransition registry st06 s07 st07 :=
-  .mk' s07 ⟨{setIF, setRF}, {pskF}⟩ (by simp [s07, registry, defaultAttackerRules])
+  .mk' s07 ⟨{setIF, setRF}, {pskF}⟩ (by simp [s07, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t08 : GTransition registry st07 s08 st08 :=
-  .mk' s08 ⟨{setRF}, {pskF}⟩ (by simp [s08, registry, defaultAttackerRules])
+  .mk' s08 ⟨{setRF}, {pskF}⟩ (by simp [s08, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t09 : GTransition registry st08 s09 st09 :=
-  .mk' s09 ⟨{setRF, stI1F}, {pskF}⟩ (by simp [s09, registry, defaultAttackerRules])
+  .mk' s09 ⟨{setRF, stI1F}, {pskF}⟩ (by simp [s09, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t10 : GTransition registry st09 s10 st10 :=
-  .mk' s10 ⟨{setRF, stI1F}, {pskF, .KD m1}⟩ (by simp [s10, registry, defaultAttackerRules])
+  .mk' s10 ⟨{setRF, stI1F}, {pskF, .KD m1}⟩
+    (by simp [s10, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t11 : GTransition registry st10 s11 st11 :=
   .mk' s11 ⟨{setRF, stI1F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s11, registry, defaultAttackerRules])
+    (by simp [s11, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t12 : GTransition registry st11 s12 st12 :=
   .mk' s12 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s12, registry, defaultAttackerRules])
+    (by simp [s12, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t13 : GTransition registry st12 s13 st13 :=
   .mk' s13 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s13, registry, defaultAttackerRules])
+    (by simp [s13, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t14 : GTransition registry st13 s14 st14 :=
   .mk' s14 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1}⟩
-    (by simp [s14, registry, defaultAttackerRules])
+    (by simp [s14, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t15 : GTransition registry st14 s15 st15 :=
   .mk' s15 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1, .KD m2}⟩
-    (by simp [s15, registry, defaultAttackerRules])
+    (by simp [s15, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t16 : GTransition registry st15 s16 st16 :=
   .mk' s16 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
-    (by simp [s16, registry, defaultAttackerRules])
+    (by simp [s16, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 private def t17 : GTransition registry st16 s17 st17 :=
   .mk' s17 ⟨{stR2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
-    (by simp [s17, registry, defaultAttackerRules])
+    (by simp [s17, mkStep, registry, defaultAttackerRules])
+    rfl
     (by decide) (by decide) (by decide) (by decide)
 
 /-- The complete run. -/

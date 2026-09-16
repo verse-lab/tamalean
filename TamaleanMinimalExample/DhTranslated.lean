@@ -5,15 +5,16 @@ import TamaleanCore.TamarinFrontend
 
 A near-verbatim translation of `dh/model/dh.spthy` — every `rule` block, including the
 three with `let … in` DH-key bindings.  Lexical adjustments from the `.spthy`: `'c'`→`"c"`,
-`$x`→`%x`, `-->`→`==>`, `--[…]->`→`-[…]->`.  The `builtins: diffie-hellman` theory is not
-imported; `^` is a declared binary function symbol (`exp`).  AC/DH reasoning over `^` is a
-separate concern (targeted normalization, Part B) — this file only checks the *rules
-translate and are valid*.
+`$x`→`%x`, `-->`→`==>`, `--[…]->`→`-[…]->`.  `builtins: diffie-hellman` selects the
+framework's certified exponent-tower normalizer, so every instantiated fact/action is
+normalized before it reaches a trace or state.
 -/
 
 open TamaleanCore.Frontend
 
 tamarin_theory Dh
+
+builtins: diffie-hellman
 
 functions: sign/2, pk/1, extract/1
 equations: extract(sign(m, k)) = m

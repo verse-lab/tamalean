@@ -164,13 +164,20 @@ theorem running_implies_fresh_refute :
   rw [← hAeq] at hrun
   -- `actionOrigin` reduction: the observed action was emitted by step `i`
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
+  have htheory := registry.step_theory htr hi
+  have hsyn : dt[i].theory.syntacticMatching = true := by
+    rw [htheory]
+    rfl
+  have hLT : runningQ.evalT dt[i].theory qv ∈ dt[i].label := by
+    simpa [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] using hL
   rw [Properties.registry_rules] at hrule
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
   rcases hrule with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
   all_goals
     first
       -- every rule but `i1Send` clashes the Running query: refuted (the `contra` leaf)
-      | exact (not_emitter_of_clash hi hL (by rw [h]; decide)).elim
+      | exact (not_emitter_of_clash hi hLT
+          (by rw [h, htheory, Properties.registry_theory]; decide)).elim
       -- `i1Send` is the emitter: chase `Fr(n)`, `producer` it to `fr`, which emits Fresh(n)
       | (have hn : dt[i].valuation ⟨4⟩ = n := by
            rw [GStep.mem_label] at hL
@@ -179,6 +186,7 @@ theorem running_implies_fresh_refute :
            simp only [i1Send, i1SendRule, List.mem_cons,
              List.not_mem_nil, or_false] at hap
            subst hap
+           rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hev
            rw [hAeq] at hev
            simp_all [GActionPattern.eval, GTermPattern.eval]
          have hFr : GFact.Fr n ∈ s₁ := by
@@ -186,17 +194,24 @@ theorem running_implies_fresh_refute :
            rw [GStep.mem_premise]
            refine ⟨.Fr (mv 4), ?_, ?_⟩
            · rw [h]; simp [i1Send, i1SendRule, mv]
-           · simp [GFactPattern.eval, mv, hn]
+           · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+               Properties.registry_theory, mv, hn]
          -- `producer` reduction on `Fr n`: it was concluded by an earlier step
          obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
+         have htheoryj := registry.step_theory htr hj
+         have hsynj : dt[j].theory.syntacticMatching = true := by
+           rw [htheoryj]
+           rfl
          have hFrQ : frQ.eval qv = GFact.Fr n := by simp [frQ, GFactPattern.eval, mv, qv]
          rw [← hFrQ] at hCj
+         rw [← GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj] at hCj
          rw [Properties.registry_rules] at hrulej
          simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
          rcases hrulej with h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'
          all_goals
            first
-             | exact (not_producer_of_clash hj hCj (by rw [h']; decide)).elim
+             | exact (not_producer_of_clash hj hCj
+                 (by rw [h', htheoryj, Properties.registry_theory]; decide)).elim
              -- surviving branch: `fr` emits `Fresh(n)@j` — the existential witness (contra leaf)
              | (have hn0 : dt[j].valuation ⟨0⟩ = n := by
                   rw [GStep.mem_conclusion] at hCj
@@ -205,13 +220,16 @@ theorem running_implies_fresh_refute :
                   simp only [AttackerRules.fr, List.mem_cons,
                     List.not_mem_nil, or_false] at hfp
                   subst hfp
+                  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj,
+                    GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj] at hcev
                   rw [hFrQ] at hcev
                   simp_all [GFactPattern.eval, GTermPattern.eval, AttackerRules.x_id]
                 refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
                 rw [GStep.mem_label]
                 refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
                 · rw [h']; simp [AttackerRules.fr]
-                · simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
+                · rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynj]
+                  simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
 
 /-- The reachability lemma, proved by replaying the `runningPlan` value: the
 interpreter mechanises `running_implies_fresh_refute` — `actionOrigin runningQ`

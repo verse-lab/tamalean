@@ -294,7 +294,7 @@ def AtomicOracle (registry : GRuleRegistry Sig)
 def outputsSafe (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (atomic : GProtocolRule Sig → TermMetaId → Bool) (f : Sig.FunSym) : Bool :=
-  registry.rules.all fun lr =>
+  registry.theory.syntacticMatching && registry.rules.all fun lr =>
     lr.rule.conclusions.all fun fp =>
       match fp with
       | .Out op => outSafe (movesOf (Sig := Sig) axioms) (atomic lr.rule) f op
@@ -312,15 +312,28 @@ theorem selfAnchored_of_outputsSafe
     {f : Sig.FunSym} {targs : List Sig.GTermPattern}
     (hcheck : outputsSafe registry axioms atomic f = true) :
     SelfAnchored registry dt (.func f targs) := by
+  rw [outputsSafe, Bool.and_eq_true] at hcheck
+  obtain ⟨hsyn, hcheck⟩ := hcheck
   intro tv b o hOut hchain
   -- locate the step that produced the output
   obtain ⟨i, _hi, state, hpre, hmem⟩ := hOut
-  obtain ⟨p, hp, _hpi, hconcl, hrule, _hside⟩ := fact_origin hpre hmem
+  obtain ⟨p, hp, hpi, hconcl, hrule, _hside⟩ := fact_origin hpre hmem
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hconcl
+  have hpTake : p < (dt.take i).length := by simp [List.length_take]; omega
+  have htheory : (dt[p]'hp).theory = registry.theory := by
+    have hmemStep := hpre.step_theory (dt.take i)[p]
+      (List.getElem_mem hpTake)
+    simpa [List.getElem_take] using hmemStep
   obtain ⟨op, rfl, hoeq⟩ : ∃ op, fp = GFactPattern.Out op ∧ op.eval (dt[p]'hp).valuation = o := by
     cases fp with
-    | Out op => exact ⟨op, rfl, by simpa [GFactPattern.eval] using hfpeval⟩
-    | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ => simp [GFactPattern.eval] at hfpeval
+    | Out op =>
+        refine ⟨op, rfl, ?_⟩
+        simpa [GFactPattern.evalT, GFactPattern.eval, htheory,
+          registry.theory.normFact_eq, GFact.mapTerms,
+          registry.theory.normTerm_eq_self_of_syntacticMatching hsyn] using hfpeval
+    | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ =>
+        simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+          registry.theory.normFact_eq, GFact.mapTerms] at hfpeval
   -- the walk accepted this output pattern
   have hsafe : outSafe (movesOf (Sig := Sig) axioms) (atomic (dt[p]'hp).lawfulRule.rule) f op
       = true := by

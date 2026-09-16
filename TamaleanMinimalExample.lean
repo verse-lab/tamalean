@@ -4,6 +4,7 @@ import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.CertifiedProofs
 import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.DhProperties
+import TamaleanMinimalExample.DHNormalizeDemo
 import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula

@@ -48,7 +48,7 @@ def anchoredKDRefined (t : protocolSig.GTermPattern)
   alternatives := anchoredKDAlternatives t
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact anchoredReceived_sound registry registry_standard t htr hfu (hmax htr)
+    exact anchoredReceived_sound registry registry_standard (by decide) t htr hfu (hmax htr)
       hcases hknow hreal
 
 /-- The first ciphertext, sourced by the derived refinement at its decided self-anchoring. -/
@@ -102,7 +102,7 @@ def sencKUDerivedSources : SourceRefinement registry where
     let k := (mv 1).subst σ.toSubst
     let query := GFactPattern.KU (sencP s k)
     let raw := registry.rawSources query
-    { raw with refined := some (derivedRefinement registry registry_standard query) }
+    { raw with refined := some (derivedRefinement registry registry_standard (by decide) query) }
 
 /-! ## The derived atomic `KD` refinement
 
@@ -234,7 +234,7 @@ def sencKUFlatSources : SourceRefinement registry where
     let s := (mv 0).subst σ.toSubst
     let k := (mv 1).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU (sencP s k))
-    { raw with refined := some (anchoredKUFlat registry registry_standard .senc [s, k]
+    { raw with refined := some (anchoredKUFlat registry registry_standard (by decide) .senc [s, k]
         (fun htr => selfAnchored_of_outputsSafe rfl (by decide) (by decide)
           (atomicMeta_oracle htr) senc_outputs_safe)) }
 

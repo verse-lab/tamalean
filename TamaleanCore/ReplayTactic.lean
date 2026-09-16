@@ -105,6 +105,11 @@ private structure ReplayCtx where
   the `DetailedTraces` hypothesis's type.  Cached so every reduction lemma can be
   applied without re-deriving it from the goal. -/
   registry : Expr
+  /-- Proof that the registry theory is syntactic.  The legacy `replay`
+  interpreter recovers valuations by first-order pattern matching, so unlike
+  the structural checker it is intentionally available only for theories
+  whose normalizer is the identity. -/
+  hsyn : Expr
   /-- *Derived-from-context cache.*  The term signature
   (`GProtocolSignature.toGTermSignature sig`), needed to quote patterns and build
   `qv`. -/
@@ -136,6 +141,11 @@ private structure ReplayCtx where
   producing step also *emitted* the consequent action); the `contra` closer
   exhibits it for a reachability `∃ j, …@j` goal. -/
   witness : Option Expr := none
+
+private theorem syntacticMatching_of_theory_eq {Sig : GProtocolSignature}
+    {T U : GTheory Sig} (h : T = U) (hsyn : U.syntacticMatching = true) :
+    T.syntacticMatching = true := by
+  simpa [h] using hsyn
 
 -- ----------------------------------------------------------------------------
 -- Plan-term reading helpers
@@ -371,7 +381,11 @@ private def matchObs (ctx : ReplayCtx) (g : MVarId) (a hObs : Expr) :
     throwError "replay: `actionOrigin` action pattern does not match this observation"
   -- `hObs : dt.actionAtIdx observed i`  ↦  `dt.actionAtIdx (A.eval qv) i`
   let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
-  return (rewritten, aEqGoal)
+  let registryTheory ← mkAppM ``GRuleRegistry.theory #[ctx.registry]
+  let hEvalT ← mkAppM ``GActionPattern.evalT_eq_eval_of_syntacticMatching
+    #[registryTheory, ctx.hsyn, a, ctx.qv]
+  let rewrittenT ← rewriteWith g rewritten (← mkAppM ``Eq.symm #[hEvalT])
+  return (rewrittenT, aEqGoal)
 
 /-- Find the named local hypothesis `n` in goal `g`. -/
 private def findHyp (g : MVarId) (n : Name) : MetaM FVarId := g.withContext do
@@ -392,29 +406,39 @@ bound and the membership (`Q.eval qv ∈ dt[i].label` or `F.eval qv ∈ dt[k].co
 rule projection (`actions`/`conclusions`) and `lemma_` the rule-out lemma
 (`not_emitter_of_clash`/`not_producer_of_clash`).  Returns whether it succeeded
 (the rule clashes, so this branch is impossible). -/
-private def dischargeClash (g : MVarId) (hIdx hMem hEq : Name) (q : Expr)
+private def dischargeClash (ctx : ReplayCtx) (g : MVarId)
+    (hIdx hMem hEq : Name) (q : Expr)
     (field lemma_ : Name) : TacticM Bool := g.withContext do
   try
     let hEqFv ← findHyp g hEq
     let clashFn ← match field with
-      | ``GProtocolRule.actions => pure ``GActionPattern.clash
-      | _ => pure ``GFactPattern.clash
+      | ``GProtocolRule.actions => pure ``GTheory.clashAction
+      | _ => pure ``GTheory.clashFact
+    let registryTheory ← mkAppM ``GRuleRegistry.theory #[ctx.registry]
     -- the clash hypothesis the rule-out lemma needs:
     -- `dt[i].lawfulRule.rule.<field>.all (· clash q) = true`
     let qTy ← inferType q
     let pred ← withLocalDeclD `p qTy fun p => do
-      mkLambdaFVars #[p] (← mkAppM clashFn #[p, q])
+      mkLambdaFVars #[p] (← mkAppM clashFn #[registryTheory, p, q])
     let rK := (← whnf (← hEqFv.getType)).getAppArgs[2]!         -- the rule literal
     let dtRule := (← whnf (← hEqFv.getType)).getAppArgs[1]!     -- `dt[i].lawfulRule`
     -- decide the clash on the concrete literal first; only discharge if it holds
     let litPats ← mkAppM field #[← mkAppM ``GLawfulProtocolRule.rule #[rK]]
     let litClash ← whnf (← mkAppM ``List.all #[litPats, pred])
     unless litClash.isConstOf ``Bool.true do return false
+    let stepArgs := dtRule.getAppArgs
+    let step := stepArgs[stepArgs.size - 1]!
+    let stepTheory ← mkAppM ``GStep.theory #[step]
+    let stepPred ← withLocalDeclD `p qTy fun p => do
+      mkLambdaFVars #[p] (← mkAppM clashFn #[stepTheory, p, q])
     let pats ← mkAppM field #[← mkAppM ``GLawfulProtocolRule.rule #[dtRule]]
-    let clashTy ← mkEq (← mkAppM ``List.all #[pats, pred]) (mkConst ``Bool.true)
+    let clashTy ← mkEq (← mkAppM ``List.all #[pats, stepPred])
+      (mkConst ``Bool.true)
     let hclashMv ← mkFreshExprMVar clashTy
+    let htrStx ← Lean.PrettyPrinter.delab ctx.htr
     let (rem, _) ← Lean.Elab.runTactic hclashMv.mvarId!
-      (← `(tactic| rw [$(mkIdent hEq):ident]; decide))
+      (← `(tactic| rw [$(mkIdent hEq):ident,
+        GRuleRegistry.step_theory $htrStx $(mkIdent hIdx):ident]; decide))
     unless rem.isEmpty do return false
     let falsePf ← mkAppM lemma_ #[.fvar (← findHyp g hIdx), .fvar (← findHyp g hMem), hclashMv]
     g.assign (← mkAppOptM ``False.elim #[some (← g.getType), some falsePf])
@@ -448,6 +472,17 @@ private def applyActionOrigin (ctx : ReplayCtx) (g : MVarId) (a : Expr) :
   let g ← run1 g (← `(tactic|
     obtain ⟨$hi:ident, $hL:ident, $hrule:ident, _hsideReplay, $s1:ident,
       $hpre:ident, $hprem:ident⟩ := $oI:ident))
+  let htheory ← g.withContext do
+    mkAppM ``GRuleRegistry.step_theory
+      #[ctx.htr, .fvar (← findHyp g `hReplayHi)]
+  let (htheoryId, g) ← g.note `hReplayTheory htheory
+  let hsynStep ← g.withContext do
+    mkAppM ``syntacticMatching_of_theory_eq #[.fvar htheoryId, ctx.hsyn]
+  let (_, g) ← g.note `hReplaySyn hsynStep
+  let htheorySymm ← g.withContext do mkAppM ``Eq.symm #[.fvar htheoryId]
+  let hLStep ← rewriteWith g (.fvar (← findHyp g `hReplayHL))
+    htheorySymm
+  let (_, g) ← g.note `hReplayHLT hLStep
   -- expose the membership cons-structure and split per rule
   let (g, _, _) ← injectRulesEq g ctx.registry
   let hRulesEq := mkIdent `hRulesEq
@@ -459,7 +494,7 @@ private def applyActionOrigin (ctx : ReplayCtx) (g : MVarId) (a : Expr) :
   let mut survivors : Array (MVarId × ReplayCtx) := #[]
   for (gc, hEq) in cases do
     let gc ← gc.withContext (gc.rename hEq `hReplayRuleEq)
-    let discharged ← dischargeClash gc `hReplayHi `hReplayHL `hReplayRuleEq a
+    let discharged ← dischargeClash ctx gc `hReplayHi `hReplayHLT `hReplayRuleEq a
       ``GProtocolRule.actions ``not_emitter_of_clash
     unless discharged do
       survivors := survivors.push (gc, ctx)
@@ -498,9 +533,10 @@ private def buildWitness (ctx : ReplayCtx) (g : MVarId) :
   let actPatStx ← g.withContext (delabTerm actPat)
   let cActionStx ← g.withContext (delabTerm cAction)
   let dtT ← g.withContext (delabTerm dtExpr)
-  let hCj := mkIdent `hReplayHCj; let prodEq := mkIdent `hReplayProdEq
+  let hCj := mkIdent `hReplayHCjT; let prodEq := mkIdent `hReplayProdEq
   let jIdx := mkIdent `hReplayHj; let jLt := mkIdent `hReplayHj'
   let frQ := mkIdent `hReplayFrQ
+  let prodSyn := mkIdent `hReplayProdSyn
   let hfp := mkIdent `hReplayFp; let wit := mkIdent `hReplayWitness
   let hcev := mkIdent `hReplayCev
   let g ← run1 g (← `(tactic| rw [GStep.mem_conclusion] at $hCj:ident))
@@ -510,6 +546,10 @@ private def buildWitness (ctx : ReplayCtx) (g : MVarId) :
   let g ← run1 g (← `(tactic|
     simp only [List.mem_cons, List.not_mem_nil, or_false] at $hfp:ident))
   let g ← run1 g (← `(tactic| subst $hfp:ident))
+  let g ← run1 g (← `(tactic|
+    rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ $prodSyn:ident,
+      GFactPattern.evalT_eq_eval_of_syntacticMatching _ $prodSyn:ident]
+      at $hcev:ident))
   let g ← run1 g (← `(tactic| rw [$frQ:ident] at $hcev:ident))
   let g ← run1 g (← `(tactic|
     have $wit:ident :
@@ -517,6 +557,7 @@ private def buildWitness (ctx : ReplayCtx) (g : MVarId) :
       apply GDetailedTrace.actionAtIdx_intro $jLt:ident
       rw [GStep.mem_label, $prodEq:ident]
       refine ⟨$actPatStx, by simp, ?_⟩
+      rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ $prodSyn:ident]
       simp_all [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD]))
   let witness ← g.withContext do pure (Expr.fvar (← findHyp g `hReplayWitness))
   return (g, { ctx with witness := some witness })
@@ -558,6 +599,7 @@ private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
   let frQ := mkIdent `hReplayFrQ; let hRulesEq := mkIdent `hRulesEq
   let hap := mkIdent `hReplayAp; let hev := mkIdent `hReplayEv
   let hFr := mkIdent `hReplayFr
+  let stepSyn := mkIdent `hReplaySyn
   -- invert the emitter's action to fix the valuation, build `F.eval qv ∈ s₁`, chase it
   let g ← run1 g (← `(tactic| rw [GStep.mem_label] at $hL:ident))
   let g ← run1 g (← `(tactic|
@@ -566,12 +608,17 @@ private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
   let g ← run1 g (← `(tactic|
     simp only [List.mem_cons, List.not_mem_nil, or_false] at $hap:ident))
   let g ← run1 g (← `(tactic| subst $hap:ident))
+  let hsynStx ← delabTerm ctx.hsyn
+  let g ← run1 g (← `(tactic|
+    rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ $stepSyn:ident,
+      GActionPattern.evalT_eq_eval_of_syntacticMatching _ ($hsynStx)] at $hev:ident))
   let g ← run1 g (← `(tactic| rw [$aeq:ident] at $hev:ident))
   let g ← run1 g (← `(tactic|
     have $hFr:ident : GFactPattern.eval ($fStx) ($qvStx) ∈ $s1:ident := by
       apply $hprem:ident
       rw [GStep.mem_premise, $ruleEq:ident]
       refine ⟨$premPatStx, by simp, ?_⟩
+      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ $stepSyn:ident]
       rw [$frQ:ident]
       simp_all [GFactPattern.eval, GActionPattern.eval, GTermPattern.eval, List.getD]))
   let jIdx := mkIdent `hReplayHj; let jLt := mkIdent `hReplayHj'
@@ -579,6 +626,21 @@ private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
   let g ← run1 g (← `(tactic|
     obtain ⟨$jIdx:ident, $jLt:ident, _hjiReplay, $cclMem:ident, $memj:ident, -⟩ :=
       fact_origin $hpre:ident $hFr:ident))
+  let htheory ← g.withContext do
+    mkAppM ``GRuleRegistry.step_theory
+      #[ctx.htr, .fvar (← findHyp g `hReplayHj')]
+  let (htheoryId, g) ← g.note `hReplayProdTheory htheory
+  let stepTheory := (← inferType htheory).getAppArgs[1]!
+  let hsynStep ← g.withContext do
+    mkAppM ``syntacticMatching_of_theory_eq #[.fvar htheoryId, ctx.hsyn]
+  let (hsynId, g) ← g.note `hReplayProdSyn hsynStep
+  let hEvalT ← g.withContext do
+    mkAppM ``GFactPattern.evalT_eq_eval_of_syntacticMatching
+      #[stepTheory, .fvar hsynId, f, ctx.qv]
+  let hEvalTSymm ← g.withContext do mkAppM ``Eq.symm #[hEvalT]
+  let hcjT ← rewriteWith g (.fvar (← findHyp g `hReplayHCj))
+    hEvalTSymm
+  let (_, g) ← g.note `hReplayHCjT hcjT
   -- expose the producing rule's membership and split
   let (g, _, _) ← injectRulesEq g ctx.registry
   let g ← run1 g (← `(tactic|
@@ -588,7 +650,7 @@ private def applyProducer (ctx : ReplayCtx) (g : MVarId) (f : Expr) :
   let mut survivors : Array (MVarId × ReplayCtx) := #[]
   for (gc, hEq) in cases do
     let gc ← gc.withContext (gc.rename hEq `hReplayProdEq)
-    let discharged ← dischargeClash gc `hReplayHj' `hReplayHCj `hReplayProdEq f
+    let discharged ← dischargeClash ctx gc `hReplayHj' `hReplayHCjT `hReplayProdEq f
       ``GProtocolRule.conclusions ``not_producer_of_clash
     unless discharged do
       survivors := survivors.push (← buildWitness ctx gc)
@@ -717,6 +779,14 @@ elab "replay" planStx:term : tactic => do
     let sig := htrArgs[0]!
     let registry := htrArgs[1]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let registryTheory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let hsynTy ← mkEq (← mkAppM ``GTheory.syntacticMatching #[registryTheory])
+      (mkConst ``Bool.true)
+    let hsyn ← try
+      mkDecideProof hsynTy
+    catch _ =>
+      throwError "replay: legacy replay requires a syntactic (identity-normalizing) theory; use `check`/`certify` for theory-aware plans"
+    let (hsynId, g2) ← g2.note `hReplayRegistrySyn hsyn
     -- The antecedent has one observation per `consumes`/`actionOrigin` in the plan.
     let obsPats ← collectObsPatterns planExpr
     let obs ← splitAnd g2 (Expr.fvar hAnd) obsPats.size
@@ -727,7 +797,8 @@ elab "replay" planStx:term : tactic => do
       binds := binds ++ (← collectActionBinds pat observed)
     let qv ← buildReplayQv tsig binds
     let ctx : ReplayCtx :=
-      { registry, tsig, qv, htr := .fvar htr, hfu := .fvar hfu, obs, consumed := #[] }
+      { registry, hsyn := .fvar hsynId, tsig, qv, htr := .fvar htr, hfu := .fvar hfu,
+        obs, consumed := #[] }
     replayPlan ctx g2 planExpr
 
 end TamaleanCore.Refutation.Checker

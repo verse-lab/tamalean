@@ -39,6 +39,9 @@ theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) {Lm Lprev : GFac
     (hchk : lineageCoverCheck registry Lm Lprev = true) {lr : GLawfulProtocolRule Sig}
     (hmem : lr ∈ registry.rules) :
     (lr.rule.conclusions.filter fun fp => !fp.clash Lm).length ≤ 1 := by
+  have hchk' := Bool.and_eq_true_iff.mp (by
+    simpa only [lineageCoverCheck] using hchk)
+  obtain ⟨_, hchk⟩ := hchk'
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hmem
   have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
@@ -153,13 +156,15 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
       have h1 : 1 ≤ (dt[px]'hpxlen).linConsumes ((chainTop nPat rest).eval vx) :=
         le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCxfl)
           (linProduces_le_linConsumes_of_lineageCover registry
-            (chainTop_isLinear registry hrest) hcov vx hpxreg)
+            (chainTop_isLinear registry hrest) hcov vx hpxreg
+            (registry.step_theory ⟨sf, hsteps⟩ hpxlen))
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
     have hconsy : (chainTop nPat rest).eval vy ∈ filterLinear (dt[py]'hpylen).premise := by
       have h1 : 1 ≤ (dt[py]'hpylen).linConsumes ((chainTop nPat rest).eval vy) :=
         le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCyfl)
           (linProduces_le_linConsumes_of_lineageCover registry
-            (chainTop_isLinear registry hrest) hcov vy hpyreg)
+            (chainTop_isLinear registry hrest) hcov vy hpyreg
+            (registry.step_theory ⟨sf, hsteps⟩ hpylen))
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
     -- IH on the producers: they coincide
     have hpxy : px = py := ih hrest vx vy hvx hvy hpxlen hpylen hconsx hconsy
@@ -168,6 +173,12 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
     have hCxy : L.eval vx = L.eval vy := by
       obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCxfl)
       obtain ⟨gp, hgpmem, hgpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCyfl)
+      have hsyn : registry.theory.syntacticMatching = true :=
+        (Bool.and_eq_true_iff.mp (by simpa only [lineageCoverCheck] using hcov)).1
+      have hsynStep : (dt[px]'hpxlen).theory.syntacticMatching = true := by
+        rw [registry.step_theory ⟨sf, hsteps⟩ hpxlen]
+        exact hsyn
+      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at hfpev hgpev
       have hncfp : (!fp.clash L) = true := by
         cases hcl : fp.clash L with
         | false => rfl

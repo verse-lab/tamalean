@@ -16,6 +16,12 @@ the theory (`decDhEq`).  This is the step Bob DyLean's `NormalizationMetaTheory.
 sets up and never takes: it proves the two theorems and never instantiates
 `NormConstructorGood` for `dh` or anything else.
 
+This is intentionally the DH fragment represented by the current protocol signature,
+not Tamarin's full `diffie-hellman` algebra: it has a designated binary `exp` symbol
+and the commutation equation above, but introduces no exponent multiplication,
+inverse, unit, or their associated equations.  Any other function symbols are opaque
+to `dhNorm`.
+
 Four independent pieces, in the order they are consumed:
 
 * `§1` — the term order really is a total order: `cmp_eq_iff`, `cmp_swap`,
@@ -36,10 +42,16 @@ Four independent pieces, in the order they are consumed:
 for: both sides of the equation normalize to the same tower because `spineOf` undoes
 `rebuild` and the two insertions commute.
 
-None of this changes any equality the checker uses.  Wiring a normalizer into
-`eval`/`matchTermPat`/`clash` remains a separate and much larger question:
-`Determinacy.eval_determines` is *false* modulo a non-trivial theory, so that step
-needs a replacement for the matching-determines-the-valuation bridge, not a port.
+`GTheory.dh` is the operational installation of this certified normalizer.  Once a
+registry selects it, rule premises, labels, conclusions, state/trace queries, formula
+equality, and checker constraints are evaluated through the DH normal form; the
+remaining membership and equality tests are syntactic.  `clashDH` supplies the
+corresponding sound non-coincidence test.
+
+Syntactic pattern matching is not itself made modulo DH:
+`Determinacy.eval_determines` is *false* for a non-trivial theory.  Reductions that
+depend on recovering a valuation from such a match remain guarded, while theory-aware
+paths compare normalized evaluations or generate normalized argument equations.
 -/
 
 
