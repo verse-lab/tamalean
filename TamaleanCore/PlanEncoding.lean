@@ -103,6 +103,7 @@ inductive RedD where
   | decomposeFormula (f : FmlD)
   | stepActionEq (a b : ActD)
   | rewriteObserved (A : ActD) (src dst : PatD)
+  | rewriteFact (F : FactD) (src dst : PatD)
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
   | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
@@ -211,6 +212,9 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .rewriteObserved A s d => do
       let a ← encAction registry A; let x ← encPat Sig s; let y ← encPat Sig d
       some (.rewriteObserved a x y)
+  | .rewriteFact F s d => do
+      let f ← encFact registry F; let x ← encPat Sig s; let y ← encPat Sig d
+      some (.rewriteFact f x y)
   | .decomposeTermEq a b => do
       let x ← encPat Sig a; let y ← encPat Sig b; some (.decomposeTermEq x y)
   | .openExistsFormula f => (encFml registry f).map .openExistsFormula
@@ -320,6 +324,9 @@ def decRed (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) : RedD → Opti
   | .rewriteObserved A s d => do
       let a ← decAction atab A; let x ← decPat Sig s; let y ← decPat Sig d
       some (.rewriteObserved a x y)
+  | .rewriteFact F s d => do
+      let f ← decFact ftab F; let x ← decPat Sig s; let y ← decPat Sig d
+      some (.rewriteFact f x y)
   | .decomposeTermEq a b => do
       let x ← decPat Sig a; let y ← decPat Sig b; some (.decomposeTermEq x y)
   | .openExistsFormula f => (decFml atab f).map .openExistsFormula

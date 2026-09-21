@@ -146,6 +146,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Rewrite an observed action along a context equation `eqTerm src dst`
   (either orientation): adds the observation with `src` replaced by `dst`. -/
   | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
+  /-- Rewrite a reachable fact along a context equation `eqTerm src dst`
+  (either orientation): adds the equivalent normalized fact query with `src`
+  replaced by `dst`, at the same state slot. -/
+  | rewriteFact (F : GFactPattern Sig) (src dst : Sig.GTermPattern)
   /-- Decompose one context equation between two same-headed function
   applications into their per-argument equations. -/
   | decomposeTermEq (lhs rhs : Sig.GTermPattern)

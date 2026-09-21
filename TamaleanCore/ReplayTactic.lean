@@ -179,6 +179,39 @@ partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     return acc
   | _ => return acc
 
+/-- Read `(trace, action, index)` from either a registry-aware property query
+or the legacy raw detailed-trace occurrence. -/
+private def actionAtIdxParts (e : Expr) : MetaM (Expr × Expr × Expr) := do
+  let parse (e : Expr) : Option (Expr × Expr × Expr) :=
+    match e.getAppFnArgs with
+    | (``GRuleRegistry.actionAtIdx, args) =>
+        some (args[args.size - 3]!, args[args.size - 2]!, args[args.size - 1]!)
+    | (``GDetailedTrace.actionAtIdx, args) =>
+        some (args[args.size - 3]!, args[args.size - 2]!, args[args.size - 1]!)
+    | _ => none
+  match parse e with
+  | some parts => pure parts
+  | none =>
+      match parse (← whnfR e) with
+      | some parts => pure parts
+      | none => throwError "replay: expected an action occurrence{indentExpr e}"
+
+/-- Lower a registry-aware occurrence to the raw trace occurrence expected by
+the legacy replay lemmas.  Replay has already established `syntacticMatching`.
+-/
+private def rawObservation (ctx : ReplayCtx) (dt action index proof : Expr) : MetaM Expr := do
+  match (← inferType proof).getAppFnArgs.1 with
+  | ``GDetailedTrace.actionAtIdx => pure proof
+  | ``GRuleRegistry.actionAtIdx =>
+      -- `dt` is implicit in the bridge theorem and cannot be inferred from its
+      -- explicit arguments.  Apply every binder explicitly so no trace (or
+      -- signature) metavariable can escape the application builder.
+      let sig := (← whnf (← inferType ctx.registry)).getAppArgs.back!
+      let bridge := mkAppN (mkConst ``GRuleRegistry.actionAtIdx_iff_of_syntacticMatching)
+        #[sig, ctx.registry, ctx.hsyn, dt, action, index]
+      mkAppM ``Iff.mp #[bridge, proof]
+  | _ => throwError "replay: expected an action occurrence{indentExpr (← inferType proof)}"
+
 -- ----------------------------------------------------------------------------
 -- Valuation recovery (match plan patterns against the observed actions)
 -- ----------------------------------------------------------------------------
@@ -314,13 +347,14 @@ via `eval_freshVal`.  Returns `(membership proof, the matched observation)`. -/
 private def buildConsume (ctx : ReplayCtx) (g : MVarId) (a l off hObs : Expr) :
     MetaM Expr := g.withContext do
   let aEval ← mkAppM ``GActionPattern.eval #[a, ctx.qv]
-  let observed := (← whnfR (← inferType hObs)).getAppArgs[2]!
+  let (dt, observed, index) ← actionAtIdxParts (← inferType hObs)
   let aEqGoal ← mkFreshExprMVar (← mkEq aEval observed)
   let (aEqRemaining, _) ← Lean.Elab.runTactic aEqGoal.mvarId!
     (← `(tactic| simp [GActionPattern.eval, GTermPattern.eval, List.getD]))
   unless aEqRemaining.isEmpty do
     throwError "replay: `consumes` action pattern does not match this observation"
   let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
+  let rewritten ← rawObservation ctx dt aEval index rewritten
   withOptions (·.setNat ``maxRecDepth 8000) do
     let hoff ← mkDecideProof (← mkAppM ``LE.le
       #[← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[a]], off])
@@ -368,24 +402,25 @@ private def applyFreshUnique (ctx : ReplayCtx) (g : MVarId) :
     let (_, g') ← g.note `heq eqProof
     return (g', ctx)
 
-/-- Build `hAeq : A.eval qv = observed` for the observation `hObs`, returning the
-matched observation hypothesis rewritten to `dt.actionAtIdx (A.eval qv) i`. -/
+/-- Try to build `hAeq : A.eval qv = observed` for the observation `hObs`.
+Return `none` when the action pattern does not match; once it does match, errors
+while lowering a registry-aware occurrence are kept visible to the caller. -/
 private def matchObs (ctx : ReplayCtx) (g : MVarId) (a hObs : Expr) :
-    MetaM (Expr × Expr) := g.withContext do
+    MetaM (Option (Expr × Expr)) := g.withContext do
   let aEval ← mkAppM ``GActionPattern.eval #[a, ctx.qv]
-  let observed := (← whnfR (← inferType hObs)).getAppArgs[2]!
+  let (dt, observed, index) ← actionAtIdxParts (← inferType hObs)
   let aEqGoal ← mkFreshExprMVar (← mkEq aEval observed)
   let (rem, _) ← Lean.Elab.runTactic aEqGoal.mvarId!
     (← `(tactic| simp [GActionPattern.eval, GTermPattern.eval, List.getD]))
-  unless rem.isEmpty do
-    throwError "replay: `actionOrigin` action pattern does not match this observation"
+  unless rem.isEmpty do return none
   -- `hObs : dt.actionAtIdx observed i`  ↦  `dt.actionAtIdx (A.eval qv) i`
   let rewritten ← rewriteWith g hObs (← mkAppM ``Eq.symm #[aEqGoal])
+  let rewritten ← rawObservation ctx dt aEval index rewritten
   let registryTheory ← mkAppM ``GRuleRegistry.theory #[ctx.registry]
   let hEvalT ← mkAppM ``GActionPattern.evalT_eq_eval_of_syntacticMatching
     #[registryTheory, ctx.hsyn, a, ctx.qv]
   let rewrittenT ← rewriteWith g rewritten (← mkAppM ``Eq.symm #[hEvalT])
-  return (rewrittenT, aEqGoal)
+  return some (rewrittenT, aEqGoal)
 
 /-- Find the named local hypothesis `n` in goal `g`. -/
 private def findHyp (g : MVarId) (n : Name) : MetaM FVarId := g.withContext do
@@ -458,7 +493,8 @@ private def applyActionOrigin (ctx : ReplayCtx) (g : MVarId) (a : Expr) :
   let mut found? : Option (Expr × Expr) := none
   for hObs in ctx.obs do
     if found?.isNone then
-      found? ← (try pure (some (← matchObs ctx g a hObs)) catch _ => pure none)
+      if let some matched ← matchObs ctx g a hObs then
+        found? := some matched
   let some (hrunE, hAeq) := found?
     | throwError "replay: no antecedent observation matches the `actionOrigin` pattern"
   -- inject the surfaced facts and invert (`hAeqReplay` is used later by `producer`)
@@ -519,9 +555,7 @@ private def buildWitness (ctx : ReplayCtx) (g : MVarId) :
   -- the consequent action `C` from the goal `∃ j, dt.actionAtIdx C j`
   let tgt ← whnfR (← g.getType)
   let body := tgt.getAppArgs[1]!          -- `fun j => dt.actionAtIdx C j`
-  let atIdx ← whnfR (body.beta #[mkNatLit 0])     -- `dt.actionAtIdx C 0`
-  let dtExpr := atIdx.getAppArgs[1]!
-  let cAction := atIdx.getAppArgs[2]!
+  let (dtExpr, cAction, _) ← actionAtIdxParts (body.beta #[mkNatLit 0])
   -- the producing rule literal and the (single) action pattern that emits `C`
   let hProdEq ← findHyp g `hReplayProdEq
   let ruleLit := (← whnf (← hProdEq.getType)).getAppArgs[2]!
@@ -793,7 +827,7 @@ elab "replay" planStx:term : tactic => do
     -- Recover `qv` by matching each observation pattern against its conjunct.
     let mut binds : Array (Nat × Expr) := #[]
     for pat in obsPats, h in obs do
-      let observed := (← whnfR (← inferType h)).getAppArgs[2]!
+      let (_, observed, _) ← actionAtIdxParts (← inferType h)
       binds := binds ++ (← collectActionBinds pat observed)
     let qv ← buildReplayQv tsig binds
     let ctx : ReplayCtx :=

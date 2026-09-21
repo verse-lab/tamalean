@@ -157,32 +157,52 @@ private def findTimeSlot (times : Array (Expr × Expr)) (e : Expr) : MetaM Expr 
     if ← isDefEq e shallow then return slot
   throwError "check: unbound timepoint in reflected formula{indentExpr e}"
 
+/-- Recognize either the registry-aware action query used by the property DSL or
+the lower-level syntactic trace query retained for hand-written propositions. -/
+private def actionAtIdxArgs? (registry dt e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let parse (e : Expr) : MetaM (Option (Expr × Expr)) := do
+    match e.getAppFnArgs with
+    | (``GRuleRegistry.actionAtIdx, args) =>
+        let reg := args[args.size - 4]!
+        let trace := args[args.size - 3]!
+        unless (← isDefEq reg registry) && (← isDefEq trace dt) do
+          throwError "check: action belongs to an unexpected registry or trace{indentExpr e}"
+        pure (some (args[args.size - 2]!, args[args.size - 1]!))
+    | (``GDetailedTrace.actionAtIdx, args) =>
+        let trace := args[args.size - 3]!
+        unless ← isDefEq trace dt do
+          throwError "check: action belongs to an unexpected trace{indentExpr e}"
+        pure (some (args[args.size - 2]!, args[args.size - 1]!))
+    | _ => pure none
+  match ← parse e with
+  | some result => pure (some result)
+  | none => parse (← whnfR e)
+
 /-- Reflect a shallow trace proposition into the unrestricted deep formula
 language.  Bound timepoints receive fresh `TimeMetaId`s; action terms are
 reflected through the same term valuation as the antecedent observations. -/
-private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × Expr))
+private partial def reflectFormula (sig tsig registry dt : Expr)
+    (binds : Array (Nat × Expr))
     (times : Array (Expr × Expr)) (nextTerm nextTime : Nat) (e : Expr) : MetaM Expr := do
+  if let some (action, time) ← actionAtIdxArgs? registry dt e then
+    let pat ← reflectActionPat sig tsig binds action
+    let slot ← findTimeSlot times time
+    return ← mkAppOptM ``TraceFormula.action #[some sig, some pat, some slot]
   let e ← whnfR e
   match e.getAppFnArgs with
   | (``True, _) => mkAppOptM ``TraceFormula.tt #[some sig]
   | (``False, _) => mkAppOptM ``TraceFormula.ff #[some sig]
   | (``Not, #[p]) =>
       mkAppOptM ``TraceFormula.neg
-        #[some sig, some (← reflectFormula sig tsig dt binds times nextTerm nextTime p)]
+        #[some sig, some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime p)]
   | (``And, #[a, b]) =>
       mkAppOptM ``TraceFormula.and #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime b)]
   | (``Or, #[a, b]) =>
       mkAppOptM ``TraceFormula.or #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
-  | (``GDetailedTrace.actionAtIdx, args) =>
-      unless ← isDefEq args[1]! dt do
-        throwError "check: action belongs to an unexpected trace{indentExpr e}"
-      let pat ← reflectActionPat sig tsig binds args[2]!
-      let slot ← findTimeSlot times args[3]!
-      mkAppOptM ``TraceFormula.action #[some sig, some pat, some slot]
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime b)]
   | (``LT.lt, #[_, _, lhs, rhs]) =>
       mkAppOptM ``TraceFormula.tLt #[some sig,
         some (← findTimeSlot times lhs), some (← findTimeSlot times rhs)]
@@ -201,7 +221,7 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
       if ← isDefEq dom (mkConst ``Nat) then
         let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
         lambdaTelescope lam fun xs body => do
-          let bodyF ← reflectFormula sig tsig dt binds
+          let bodyF ← reflectFormula sig tsig registry dt binds
             (times.push (xs[0]!, slot)) nextTerm (nextTime + 1) body
           mkAppOptM ``TraceFormula.exT #[some sig, some slot, some bodyF]
       else
@@ -210,7 +230,7 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
           throwError "check: unsupported existential quantifier domain{indentExpr dom}"
         let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
         lambdaTelescope lam fun xs body => do
-          let bodyF ← reflectFormula sig tsig dt
+          let bodyF ← reflectFormula sig tsig registry dt
             (binds.push (nextTerm, xs[0]!)) times (nextTerm + 1) nextTime body
           mkAppOptM ``TraceFormula.exM
             #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
@@ -221,7 +241,7 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
             if ← isDefEq dom (mkConst ``Nat) then
               let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
               withLocalDecl `i bi dom fun i => do
-                let bodyF ← reflectFormula sig tsig dt binds
+                let bodyF ← reflectFormula sig tsig registry dt binds
                   (times.push (i, slot)) nextTerm (nextTime + 1) (body.instantiate1 i)
                 mkAppOptM ``TraceFormula.allT #[some sig, some slot, some bodyF]
             else
@@ -230,27 +250,29 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
                 throwError "check: unsupported universal quantifier domain{indentExpr dom}"
               let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
               withLocalDecl `x bi dom fun x => do
-                let bodyF ← reflectFormula sig tsig dt
+                let bodyF ← reflectFormula sig tsig registry dt
                   (binds.push (nextTerm, x)) times (nextTerm + 1) nextTime
                   (body.instantiate1 x)
                 mkAppOptM ``TraceFormula.allM
                   #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
           else
             -- A non-dependent `forallE` is implication.
-            let lhs ← reflectFormula sig tsig dt binds times nextTerm nextTime dom
-            let rhs ← reflectFormula sig tsig dt binds times nextTerm nextTime body
+            let lhs ← reflectFormula sig tsig registry dt binds times nextTerm nextTime dom
+            let rhs ← reflectFormula sig tsig registry dt binds times nextTerm nextTime body
             mkAppOptM ``TraceFormula.imp #[some sig, some lhs, some rhs]
       | _ => throwError "check: unsupported proposition in trace formula{indentExpr e}"
 
-/-- Prove that reflection preserves the shallow proposition. -/
-private def proveFormulaEvalIff (formula dt qv iv shallow : Expr) : MetaM Expr := do
-  let eval ← mkAppM ``TraceFormula.eval #[dt, formula, qv, iv]
+/-- Prove that theory-aware reflection preserves the shallow proposition. -/
+private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : MetaM Expr := do
+  let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+  let eval ← mkAppM ``TraceFormula.evalT #[theory, dt, formula, qv, iv]
   let goalTy ← mkAppM ``Iff #[eval, shallow]
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [TraceFormula.eval, FormulaAtom.eval, GActionPattern.eval,
-      GTermPattern.eval, VarSort.ok, TimeValuation.set, TermValuation.set, List.getD,
-      Nat.not_lt]))
+    (← `(tactic| simp [TraceFormula.evalT, FormulaAtom.evalT,
+      GRuleRegistry.actionAtIdx, GActionPattern.evalT, GActionPattern.eval,
+      GTermPattern.evalT, GTermPattern.eval, VarSort.ok, TimeValuation.set,
+      TermValuation.set, List.getD, Nat.not_lt]))
   unless rem.isEmpty do
     throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}\n\
       remaining:{indentExpr (← rem[0]!.getType)}"
@@ -302,9 +324,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let mut observeds : Array Expr := #[]
     let mut directMatch := obsPats.size == obs.size
     for h in obs do
-      let hty ← whnfR (← inferType h)
-      let observed := hty.getAppArgs[2]!
-      let tp := hty.getAppArgs[3]!
+      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
+        | throwError "check: antecedent is not an action observation{indentExpr (← inferType h)}"
       timepoints := timepoints.push tp
       observeds := observeds.push observed
     if directMatch then
@@ -329,8 +350,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let qv ← buildReplayQv tsig binds
     let iv ← mkIv timepoints
     -- For each observation, prove `pat.eval qv = observed`, then rewrite the
-    -- hypothesis to `dt.actionAtIdx (pat.eval qv) tp` (defeq to the `observed`
-    -- constraint's `holds` once `iv ⟨k⟩` reduces to `tp`).
+    -- registry-aware hypothesis.  Its normalized query is definitionally the
+    -- `pat.evalT registry.theory qv` used by the `observed` constraint.
     let mut obsRw : Array Expr := #[]
     let mut obsCons : Array Expr := #[]
     for pat in seedPats, h in obs, k in [0:seedPats.size] do
@@ -346,22 +367,23 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
     let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
+    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
     let seed ← mkSeedCtx sig obsCons tail
-    let hEvalIff ← proveFormulaEvalIff formula dt qv iv goalTy
+    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
     -- `Classical.byContradiction`.
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
-      -- `hne` and the reflection bridge realise `(formula.toNNF false).eval`.
-      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.eval
-          #[dt, formula, qv, iv]) fun heval => do
+      -- `hne` and the theory-aware reflection bridge realise the negated formula.
+      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
+          #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
         mkLambdaFVars #[heval] (.app hne shallowPf)
-      let hnorm ← mkAppM ``TraceFormula.toNNF_eval
-        #[formula, mkConst ``Bool.false, dt, qv, iv]
+      let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
+        #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := obsCons.push tail
       let pfs := obsRw.push tailPf
@@ -559,9 +581,8 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     let mut observeds : Array Expr := #[]
     let mut directMatch := obsPats.size == obs.size
     for h in obs do
-      let hty ← whnfR (← inferType h)
-      let observed := hty.getAppArgs[2]!
-      let tp := hty.getAppArgs[3]!
+      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
+        | throwError "check_open: antecedent is not an action observation{indentExpr (← inferType h)}"
       timepoints := timepoints.push tp
       observeds := observeds.push observed
     if directMatch then
@@ -598,11 +619,12 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
     let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
+    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
     let seed ← mkSeedCtx sig obsCons tail
-    let hEvalIff ← proveFormulaEvalIff formula dt qv iv goalTy
+    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- refinements + the open-leaf obligation, OUTSIDE the `hne` binder so the
     -- leaf goals do not capture it
     let refTy ← mkAppM ``SourceRefinement #[registry]
@@ -648,12 +670,12 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     -- by_contra wrapper, as in `check`
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
-      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.eval
-          #[dt, formula, qv, iv]) fun heval => do
+      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
+          #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
         mkLambdaFVars #[heval] (.app hne shallowPf)
-      let hnorm ← mkAppM ``TraceFormula.toNNF_eval
-        #[formula, mkConst ``Bool.false, dt, qv, iv]
+      let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
+        #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := obsCons.push tail
       let pfs := obsRw.push tailPf

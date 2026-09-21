@@ -1,20 +1,22 @@
 import TamaleanCore.Pattern
 
 /-!
-# Rewrite rules: subterm-convergent interpretations of function symbols
+# Rewrite rules: convergent interpretations of destructor symbols
 
-A protocol's destructor symbols (`fst`, `snd`, `sdec`, …) are interpreted by
-**rewrite rules** such as
+A protocol's destructor symbols (`fst`, `snd`, `sdec`, `verify`, …) are interpreted
+by **rewrite rules** such as
 
 ```
-fst(<x,y>) → x      snd(<x,y>) → y      sdec(senc(m,k),k) → m
+fst(<x,y>) → x      sdec(senc(m,k),k) → m
+verify(sign(m,k),pk(k)) → true
 ```
 
-mirroring Tamarin, which accepts subterm-convergent equational axioms over
-uninterpreted functions.  A `GRewriteRule` stores one such axiom: a destructor
-applied to constructor-built arguments on the left, and a strict subterm of an
-argument on the right.  Both properties are decidable (`GRewriteRule.valid`)
-and are discharged by `rfl` at declaration time (`GLawfulRewriteRule`).
+mirroring Tamarin's convergent equational axioms over uninterpreted functions.  A
+`GRewriteRule` stores one such axiom: a destructor applied to constructor-built
+arguments on the left, and either a subterm of an argument or a public ground
+constant on the right.  The latter case covers boolean-style checks such as
+signature verification.  These properties are decidable (`GRewriteRule.valid`) and
+are discharged by `rfl` at declaration time (`GLawfulRewriteRule`).
 
 The framework *derives* the attacker's destruction capabilities from these
 rules (`TamaleanCore.Attacker.kdApply`), so a protocol author states axioms,
@@ -26,7 +28,7 @@ premises/actions/conclusions (`GProtocolRule.constructorOnly`, checked for both
 protocol- and attacker-role steps).  A "stuck" term such as `fst(x)` for
 non-pair `x` therefore never occurs in a trace, every trace term is
 constructor-built (hence in normal form), and attacker deducibility over such
-terms coincides with deduction modulo the subterm-convergent theory.
+terms coincides with deduction modulo the supported convergent theory.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in
@@ -46,18 +48,18 @@ is exactly the input that machinery needs.
 
 namespace TamaleanCore
 
-/-- One subterm-convergent rewrite rule `head(args) → rhs`.
+/-- One supported convergent rewrite rule `head(args) → rhs`.
 
 The left-hand side is intrinsically a function application; validity
 (`GRewriteRule.valid`) additionally requires `head` to be a declared
 destructor, the arguments and right-hand side to be constructor-only and
-well-formed, and `rhs` to occur as a subterm of some argument. -/
+well-formed, and `rhs` to occur in an argument or be a public ground constant. -/
 structure GRewriteRule (TSig : GTermSignature) where
   /-- Root symbol of the left-hand side — a destructor. -/
   head : TSig.FunSym
   /-- Arguments of the left-hand side `head(args)`. -/
   args : List (GTermPattern TSig)
-  /-- Right-hand side: a subterm of some argument. -/
+  /-- Right-hand side: a subterm of an argument or a public ground constant. -/
   rhs : GTermPattern TSig
 
 namespace GRewriteRule
@@ -68,12 +70,22 @@ variable {TSig : GTermSignature}
 def lhs (rule : GRewriteRule TSig) : GTermPattern TSig :=
   .func rule.head rule.args
 
-/-- Decidable subterm-convergence check:
+/-- A right-hand side that is public independently of the rewrite arguments.
+
+A quoted constant and a declared nullary constructor are the two ground public
+shapes.  `valid` separately checks constructor-onlyness and well-formedness, so a
+nullary destructor or a symbol of nonzero declared arity is still rejected. -/
+def publicGround : GTermPattern TSig → Bool
+  | .concrete (.const _) => true
+  | .func _ [] => true
+  | _ => false
+
+/-- Decidable convergence/shape check:
 
 * the head is a declared destructor of the right arity;
 * arguments and right-hand side are constructor-only (destructors occur only
   at the root) and well-formed;
-* the right-hand side occurs as a subterm of some argument. -/
+* the right-hand side occurs in an argument, or is a public ground constant. -/
 def valid (rule : GRewriteRule TSig) : Bool :=
   TSig.isDestructor rule.head
     && (rule.args.length == TSig.funArity rule.head)
@@ -81,7 +93,7 @@ def valid (rule : GRewriteRule TSig) : Bool :=
     && rule.args.all GTermPattern.wellFormed
     && rule.rhs.constructorOnly
     && rule.rhs.wellFormed
-    && rule.args.any (rule.rhs.occursIn ·)
+    && (rule.args.any (rule.rhs.occursIn ·) || publicGround rule.rhs)
 
 def toString (rule : GRewriteRule TSig) : String :=
   s!"{TSig.funName rule.head}({String.intercalate ", " (rule.args.map GTermPattern.toString)}) → {rule.rhs}"
@@ -90,7 +102,7 @@ instance : ToString (GRewriteRule TSig) := ⟨toString⟩
 
 end GRewriteRule
 
-/-- A rewrite rule that passes the subterm-convergence check; validity is
+/-- A rewrite rule that passes the supported-convergence check; validity is
 discharged by the default `rfl` at declaration time. -/
 structure GLawfulRewriteRule (TSig : GTermSignature) where
   rule : GRewriteRule TSig

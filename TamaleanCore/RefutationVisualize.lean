@@ -475,6 +475,8 @@ private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → Str
       ("", s!"equate the step actions {A} and {B}{branchSuffix cs}")
   | (.rewriteObserved A src dst, cs) =>
       ("", s!"rewrite {A} along {src} = {dst}{branchSuffix cs}")
+  | (.rewriteFact F src dst, cs) =>
+      ("", s!"rewrite {F} along {src} = {dst}{branchSuffix cs}")
   | (.decomposeTermEq l r, cs) =>
       ("", s!"split the equation {l} = {r}{branchSuffix cs}")
   | (.openExistsFormula phi, cs) =>

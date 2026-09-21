@@ -18,9 +18,14 @@ elaborates to
 ```lean
 ∀ (I R n : _) (i : Nat),
   registry.forallTraces fun dt =>
-    dt.actionAtIdx (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
-      ∃ j : Nat, dt.actionAtIdx (GAction.Fresh n) j
+    registry.actionAtIdx dt
+      (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
+      ∃ j : Nat, registry.actionAtIdx dt (GAction.Fresh n) j
 ```
+
+The registry-aware query normalizes its action argument.  Thus the surface
+property has the same modulo-theory semantics as rule evaluation, constraints,
+and the checked refutation language.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -135,7 +140,7 @@ partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ide
   match stx with
   | `(tamHyp| $act:tamAction @ #$idx:ident) => do
     let actStx ← elabTamAction vars act
-    `(GDetailedTrace.actionAtIdx $dt $actStx $idx)
+    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt $actStx $idx)
   | `(tamHyp| ($h)) => elabTamHyp vars dt h
   | `(tamHyp| $a & $b) => do
     `($(← elabTamHyp vars dt a) ∧ $(← elabTamHyp vars dt b))
@@ -162,7 +167,8 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
   | `(tamConseq| not $body) => do
     `(¬ $(← elabTamConseq vars dt body))
   | `(tamConseq| $act:tamAction @ #$idx:ident) => do
-    `(GDetailedTrace.actionAtIdx $dt $(← elabTamAction vars act) $idx)
+    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt
+      $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
   | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
   | `(tamConseq| #$a:ident = #$b:ident) => `($a = $b)

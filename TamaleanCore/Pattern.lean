@@ -545,6 +545,22 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPat
   | .KU t => .KU (t.subst σ)
   | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
 
+/-- Replace every occurrence of one term subpattern in a fact pattern. -/
+def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern Sig :=
+  match fp with
+  | .In t => .In (t.replaceP src dst)
+  | .Out t => .Out (t.replaceP src dst)
+  | .Fr t => .Fr (t.replaceP src dst)
+  | .KD t => .KD (t.replaceP src dst)
+  | .KU t => .KU (t.replaceP src dst)
+  | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
+
+lemma replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
+    (h : src.eval tv = dst.eval tv) (fp : GFactPattern Sig) :
+    (fp.replaceP src dst).eval tv = fp.eval tv := by
+  cases fp <;> simp [replaceP, eval, List.map_map, Function.comp_def,
+    GTermPattern.replaceP_eval h]
+
 lemma eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
     (tv : Sig.TermValuation) :
     (fp.subst σ).eval tv = fp.eval (fun id => (σ id).eval tv) := by
