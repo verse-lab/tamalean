@@ -1,5 +1,5 @@
 import TamaleanCore.DSL
-import TamaleanCore.DeterminateMatch
+import TamaleanTheories.DH.DeterminateMatch
 import TamaleanMinimalExample.DhTranslated
 
 /-!
@@ -241,14 +241,14 @@ same syntactic normal form. -/
 
 /-! ## Routing: which positions a search may invert at
 
-`TamaleanCore.DH.Determinate` decides where matching still pins the valuation modulo
+`TamaleanTheories.DH.Determinate` decides where matching still pins the valuation modulo
 exponent commutativity.  Read off the *generated* rules, it separates this model's
 positions exactly — which is what makes "route rather than guess" a plan rather than a
 hope. -/
 
 section Routing
 
-open TamaleanCore.DH
+open TamaleanTheories.DH
 
 /-- The term Alice receives, projected out of the generated rule. -/
 def aliceInTerm : protocolSig.GTermPattern :=

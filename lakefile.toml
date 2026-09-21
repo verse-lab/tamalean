@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanMinimalLoopExample"]
+defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanMinimalLoopExample", "TamaleanDHExample", "TamaleanTheories"]
 
 [[require]]
 name = "mathlib"
@@ -21,3 +21,9 @@ name = "TamaleanMinimalExample"
 
 [[lean_lib]]
 name = "TamaleanMinimalLoopExample"
+
+[[lean_lib]]
+name = "TamaleanDHExample"
+
+[[lean_lib]]
+name = "TamaleanTheories"

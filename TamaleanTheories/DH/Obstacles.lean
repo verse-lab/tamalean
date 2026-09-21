@@ -1,5 +1,7 @@
-import TamaleanCore.DHNormalizeSpec
+import TamaleanTheories.DH.NormalizeSpec
 import TamaleanCore.Determinacy
+
+open TamaleanCore
 
 /-!
 # Normalizing the trace: what it buys, and what it does not
@@ -74,9 +76,9 @@ this theory is a *weaker claim* than the same lemma in Tamarin.  Matching the ru
 not the same as matching the model.
 -/
 
-namespace TamaleanCore.DH.Obstacles
+namespace TamaleanTheories.DH.Obstacles
 
-open TamaleanCore TamaleanCore.DH TamaleanCore.Normalization
+open TamaleanCore TamaleanTheories.DH TamaleanCore.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -138,4 +140,4 @@ theorem decompose_unsound :
       dhNorm F.e (ex g a) ≠ dhNorm F.e (ex g b) :=
   ⟨by decide, by decide⟩
 
-end TamaleanCore.DH.Obstacles
+end TamaleanTheories.DH.Obstacles

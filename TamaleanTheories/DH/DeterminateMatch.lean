@@ -1,10 +1,12 @@
-import TamaleanCore.DHNormalizeSpec
-import TamaleanCore.EqTheoryObstacles
+import TamaleanTheories.DH.NormalizeSpec
+import TamaleanTheories.DH.Obstacles
+
+open TamaleanCore
 
 /-!
 # Routing a backward search modulo DH: where matching still determines the valuation
 
-`EqTheoryObstacles.eval_determines_fails` shows that under normalized semantics the
+`Obstacles.eval_determines_fails` shows that under normalized semantics the
 matcher stops determining the valuation, so a backward search cannot invert blindly.
 It does not follow that it cannot invert at all: the ambiguity is **positional**.
 
@@ -43,60 +45,40 @@ in proof obligations as well as in time.  Concrete goals are unaffected either w
 needed the rewrite.
 -/
 
-namespace TamaleanCore.DH
+namespace TamaleanTheories.DH
 
 open TamaleanCore.Normalization
 
 variable {TSig : GTermSignature}
 
-/-- The head shape `canonTop` leaves alone. -/
-theorem not_expApp_func (exp f : TSig.FunSym) (args : List (GTerm TSig))
-    (h : ¬ (f = exp ∧ args.length = 2)) : ¬ Fix.IsExpApp exp (GTerm.func f args) := by
-  by_cases hlen : args.length = 2
-  · exact Fix.not_expApp_of_ne (fun hfe => h ⟨hfe, hlen⟩)
-  · exact Fix.not_expApp_of_len hlen
+/-! The head shape `canonTop` leaves alone (`Spine.not_expApp_func`, `Spine.canonTop_id`),
+re-exported. -/
+export TamaleanCore.Spine (not_expApp_func canonTop_id)
 
-theorem canonTop_id (exp f : TSig.FunSym) (args : List (GTerm TSig))
-    (h : ¬ (f = exp ∧ args.length = 2)) :
-    canonTop exp (GTerm.func f args) = GTerm.func f args := by
-  by_cases hlen : args.length = 2
-  · have hf : f ≠ exp := fun hfe => h ⟨hfe, hlen⟩
-    match args, hlen with
-    | [a, b], _ => exact Fix.canonTop_ne exp f hf a b
-  · exact Fix.canonTop_len exp f args hlen
+/-! The three shape laws are the spine engine's, instantiated at the one-declaration
+specification `AC.towerSpec₁ exp`; `dhNorm exp` *is* `AC.acNorm (AC.towerSpec₁ exp)`. -/
 
 /-- Away from a binary `exp`, `dhNorm` is argument-wise — hence injective there. -/
 theorem dhNorm_func_id (exp f : TSig.FunSym) (args : List (GTerm TSig))
     (h : ¬ (f = exp ∧ args.length = 2)) :
-    dhNorm exp (GTerm.func f args) = .func f (args.map (dhNorm exp)) := by
-  have h' : ¬ (f = exp ∧ (dhNormList exp args).length = 2) := by
-    intro hc; exact h ⟨hc.1, by simpa [Fix.dhNormList_eq] using hc.2⟩
-  rw [dhNorm, canonTop_id exp f _ h', Fix.dhNormList_eq]
+    dhNorm exp (GTerm.func f args) = .func f (args.map (dhNorm exp)) :=
+  AC.acNorm_func_id (AC.towerSpec₁ exp) f args (by
+    by_cases hlen : args.length = 2
+    · refine Or.inl ?_
+      rw [AC.declFor_towerSpec₁, if_neg (fun hfe => h ⟨hfe.symm, hlen⟩)]
+    · exact Or.inr hlen)
 
 /-- Normalizing preserves "is not a binary `exp` application". -/
 theorem not_expApp_dhNorm (exp : TSig.FunSym) {t : GTerm TSig}
-    (h : ¬ Fix.IsExpApp exp t) : ¬ Fix.IsExpApp exp (dhNorm exp t) := by
-  cases t with
-  | fresh n => simp only [dhNorm]; exact Fix.not_expApp_fresh n
-  | const s => simp only [dhNorm]; exact Fix.not_expApp_const s
-  | func f args =>
-      have hcond : ¬ (f = exp ∧ args.length = 2) := by
-        intro hc
-        obtain ⟨rfl, hlen⟩ := hc
-        exact h (match args, hlen with | [a, b], _ => ⟨a, b, rfl⟩)
-      rw [dhNorm_func_id exp f args hcond]
-      exact not_expApp_func exp f _ (by
-        intro hc; exact hcond ⟨hc.1, by simpa using hc.2⟩)
+    (h : ¬ Fix.IsExpApp exp t) : ¬ Fix.IsExpApp exp (dhNorm exp t) :=
+  AC.not_app_acNorm (AC.towerSpec₁ exp) exp h
 
 /-- **The key step.**  When the base cannot itself be an `exp` tower, normalization
 merges nothing, so it is argument-wise on `exp` too — and therefore injective. -/
 theorem dhNorm_exp_of_base (exp : TSig.FunSym) (A B : GTerm TSig)
     (h : ¬ Fix.IsExpApp exp (dhNorm exp A)) :
-    dhNorm exp (GTerm.func exp [A, B]) = .func exp [dhNorm exp A, dhNorm exp B] := by
-  rw [dhNorm, Fix.dhNormList_eq]
-  simp only [List.map_cons, List.map_nil]
-  rw [Fix.canonTop_exp, Fix.spineOf_of_not_expApp _ h]
-  rfl
+    dhNorm exp (GTerm.func exp [A, B]) = .func exp [dhNorm exp A, dhNorm exp B] :=
+  AC.acNorm_app_of_base (AC.towerSpec₁ exp) (AC.declFor_towerSpec₁_self exp) rfl A B h
 
 
 /-- A pattern no instance of which can have a binary `exp` at the top.  A metavariable
@@ -222,7 +204,7 @@ theorem evalN_func_pointwise (exp : TSig.FunSym) {f : TSig.FunSym}
 
 /-- **Determinacy, modulo the DH theory, at determinate positions.**  The replacement
 for `Determinacy.eval_determines`: it is false in general (see
-`EqTheoryObstacles.eval_determines_fails`), but it holds wherever `Determinate` does —
+`Obstacles.eval_determines_fails`), but it holds wherever `Determinate` does —
 which is where a routed backward search inverts. -/
 theorem evalN_determines (exp : TSig.FunSym) {v₁ v₂ : TermValuation TSig}
     (h₁ : ∀ id, dhNorm exp (v₁ id) = v₁ id) (h₂ : ∀ id, dhNorm exp (v₂ id) = v₂ id) :
@@ -267,4 +249,4 @@ theorem matchesN_determines (exp : TSig.FunSym) {p : GTermPattern TSig}
     ∀ id ∈ p.metas, v₁ id = v₂ id :=
   evalN_determines exp h₁ h₂ p hdet (m₁.trans m₂.symm)
 
-end TamaleanCore.DH
+end TamaleanTheories.DH

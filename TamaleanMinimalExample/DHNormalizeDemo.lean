@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.DhTranslated
-import TamaleanCore.DHNormalize
+import TamaleanTheories.DH.Normalize
 import TamaleanCore.Constraint
 import TamaleanCore.Sources
 
@@ -20,7 +20,7 @@ inverses of exponents are not present in its signature.
 
 namespace TamaleanMinimalExample.DHNormalizeDemo
 
-open TamaleanCore TamaleanCore.DH
+open TamaleanCore TamaleanTheories.DH
 
 abbrev T := GTerm Dh.protocolSig.toGTermSignature
 
@@ -128,7 +128,11 @@ private def finalState : GState Dh.protocolSig :=
   ⟨{.Out canonicalKey}, {normalizedSessionFact}⟩
 
 -- The registry generated from `builtins: diffie-hellman` carries the DH theory.
-example : Dh.registry.theory = GTheory.dh Dh.protocolSig Dh.Fun.exp := rfl
+example : Dh.registry.theory = TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp := rfl
+
+-- `TamaleanTheories.DH.theory` is the AC-engine instance `AC.towerSpec₁`, definitionally, at a generic term.
+example (t : Dh.protocolSig.GTerm) :
+    (TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t = AC.acNorm (AC.towerSpec₁ Dh.Fun.exp) t := rfl
 
 -- Noncanonical rule syntax becomes canonical in all four semantic checks/projections.
 example : seedStep.conclusion = {normalizedSessionFact} := by decide
