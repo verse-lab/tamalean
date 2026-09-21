@@ -1,10 +1,12 @@
 import TamaleanCore.ACNormalize
 import TamaleanCore.ACNormalizeSpec
+import TamaleanCore.ACComposable
 import TamaleanCore.Anchoring
 import TamaleanCore.AtomicSources
 import TamaleanCore.Attacker
 import TamaleanCore.BackwardSearch
 import TamaleanCore.BagCount
+import TamaleanCore.Canon
 import TamaleanCore.CertCheck
 import TamaleanCore.CertChecker
 import TamaleanCore.CertCheckSound
@@ -20,9 +22,12 @@ import TamaleanCore.Constraint
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
+import TamaleanCore.DestructorLayer
+import TamaleanCore.DestructorMatch
 import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
+import TamaleanCore.DSLDeep
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
@@ -32,6 +37,7 @@ import TamaleanCore.Linearity
 import TamaleanCore.Match
 import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
+import TamaleanCore.ModuloTheory
 import TamaleanCore.NormalizationSpec
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
@@ -55,6 +61,7 @@ import TamaleanCore.SortedInsert
 import TamaleanCore.Sources
 import TamaleanCore.Spine
 import TamaleanCore.SpineSpec
+import TamaleanCore.SpineSubterm
 import TamaleanCore.Tactic
 import TamaleanCore.Theory
 import TamaleanCore.Term

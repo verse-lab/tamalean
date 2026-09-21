@@ -1,5 +1,6 @@
 import TamaleanCore.ReplayTactic
 import TamaleanCore.RefutationChecker
+import TamaleanCore.ModuloTheory
 
 /-!
 # `check`: prove a `tamarinProperty` via the verified `checkPlan_sound`
@@ -531,6 +532,62 @@ def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
       | grind
       | simp_all))
 
+/-- Enter a property goal, in either of its two shapes.
+
+* the **shallow** shape `∀ x⃗ i⃗, registry.forallTraces fun dt => hyp → conseq`, as
+  `tamarinProperty` produced it: intro the binders, unfold `forallTraces`, intro
+  `dt`/`htr`/`hfu` and the antecedent;
+* the **modulo-`E`** shape `ModuloTheory.Holds registry φ` (`tamarinPropertyE`): rewrite
+  with `ModuloTheory.holds_iff` — this is where the registry's faithfulness to `E` is
+  spent — then unfold the interpreter to the shallow shape and enter it as above.
+
+Returns the introduced free variables (so the caller can find `DetailedTraces`/`FreshUnique`
+by type), the antecedent hypothesis, and the resulting goal. -/
+def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
+  let tgt ← whnfR (← g.getType)
+  match tgt.getAppFnArgs with
+  | (``TamaleanCore.ModuloTheory.Holds, _) | (``TraceFormula.HoldsE, _) =>
+      -- modulo-E shape: spend faithfulness, then unfold the interpreter
+      -- `ModuloTheory.Holds` is an abbreviation for `HoldsE`, so the goal may present as
+      -- either; spend faithfulness in both cases.
+      let g ← do
+        let (gs, _) ← Lean.Elab.runTactic g
+          (← `(tactic| rw [TamaleanCore.ModuloTheory.holds_iff]))
+        match gs with
+        | [g'] => pure g'
+        | _ => throwError "check: the modulo-E bridge did not leave a single goal"
+      let g ← try g.deltaTarget (· == ``TraceFormula.Holds) catch _ => pure g
+      -- exactly the trace binders: `dt`, `htr`, `hfu` (further `intros` would run past
+      -- the antecedent, since `whnfCore` unfolds the interpreter on a literal formula)
+      let (fvars1, g1) ← g.introN 3
+      -- unfold the interpreter if `intros` has not already done so
+      let g2 ← try
+          let (gs, _) ← Lean.Elab.runTactic g1 (← `(tactic|
+            simp only [TraceFormula.evalT, GActionPattern.evalT, GActionPattern.eval,
+              GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_concrete,
+              GTermPattern.eval_func, List.map_cons, List.map_nil, VarSort.ok,
+              TimeValuation.set, TermValuation.set, TraceFormula.dummyTV, TraceFormula.dummyIV,
+              GTheory.TermEq, TamaleanCore.GRuleRegistry.actionAtIdx_eq]))
+          match gs with
+          | [g'] => pure g'
+          | _ => pure g1
+        catch _ => pure g1
+      let (fvars2, g3) ← g2.intros
+      -- `intros` may already have consumed the antecedent; if so it is the last hypothesis
+      let (fvars2, hAnd, g4) ← match ← (try pure (some (← g3.intro1)) catch _ => pure none) with
+        | some (h, g') => pure (fvars2, h, g')
+        | none =>
+            let some h := fvars2.back? | throwError "check: no antecedent to introduce"
+            pure (fvars2.pop, h, g3)
+      return (fvars1 ++ fvars2, hAnd, g4)
+  | _ =>
+      -- shallow shape, as `tamarinProperty` produces it
+      let (fvars1, g1) ← g.intros
+      let g1u ← try g1.deltaTarget (· == ``GRuleRegistry.forallTraces) catch _ => pure g1
+      let (fvars2, g2a) ← g1u.intros
+      let (hAnd, g2) ← g2a.intro1
+      return (fvars1 ++ fvars2, hAnd, g2)
+
 /-- Hybrid elaborator core: identical to `check_with_sources` up to seed
 realization, then applies `leavesClosed_sound` and realizes each open leaf as
 a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
@@ -547,11 +604,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     (refsStx : Syntax) (planStx? : Option Syntax) :
     Lean.Elab.Tactic.TacticM Unit := do
   let g ← getMainGoal
-  let (fvars1, g1) ← g.intros
-  let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
-  let (fvars2, g2a) ← g1u.intros
-  let (hAnd, g2) ← g2a.intro1
-  let fvars := fvars1 ++ fvars2
+  let (fvars, hAnd, g2) ← enterPropertyGoal g
   let leafGoals ← g2.withContext do
     let mut htr? : Option FVarId := none
     let mut hfu? : Option FVarId := none
@@ -597,7 +650,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       binds := #[]
       let termTy ← mkAppM ``GTerm #[tsig]
       let mut nextId := 0
-      for f in fvars1 do
+      for f in fvars do
         if ← isDefEq (← whnfR (← f.getType)) termTy then
           binds := binds.push (nextId, .fvar f)
           nextId := nextId + 1
