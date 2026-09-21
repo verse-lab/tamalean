@@ -1,20 +1,26 @@
 import TamaleanCore.TamarinFrontend
+import TamaleanTheories.DH
 
 /-!
 # The Diffie–Hellman model (viperproject/protocol-verification-refinement) via `tamarin_theory`
 
 A near-verbatim translation of `dh/model/dh.spthy` — every `rule` block, including the
 three with `let … in` DH-key bindings.  Lexical adjustments from the `.spthy`: `'c'`→`"c"`,
-`$x`→`%x`, `-->`→`==>`, `--[…]->`→`-[…]->`.  `builtins: diffie-hellman` selects the
-framework's certified exponent-tower normalizer, so every instantiated fact/action is
-normalized before it reaches a trace or state.
+`$x`→`%x`, `-->`→`==>`, `--[…]->`→`-[…]->`.  The `.spthy` says
+`builtins: diffie-hellman`, which in the frontend means Tamarin's FULL DH theory
+(`TamaleanTheories.DHGroup.theory`).  Here we write `builtins: diffie-hellman-commutation`
+— the certified exponent-commutation fragment `TamaleanTheories.DH.theory` — because the
+downstream demos (`DhProperties`, `DHNormalizeDemo`) are stated for that fragment; results
+here are modulo the fragment, not Tamarin's DH theory.  (Stage M of the AC-engine plan
+moves the DH example to the full theory.)  Every instantiated fact/action is normalized
+before it reaches a trace or state.
 -/
 
 open TamaleanCore.Frontend
 
 tamarin_theory Dh
 
-builtins: diffie-hellman
+builtins: diffie-hellman-commutation
 
 functions: sign/2, pk/1, extract/1
 equations: extract(sign(m, k)) = m
@@ -90,6 +96,8 @@ open TamaleanCore in
 example : Dh.Alice_recvAndSendRule.valid .protocol = true := rfl
 open TamaleanCore in
 example : Dh.Bob_recvRule.valid .protocol = true := rfl
+/-- Tripwire: `diffie-hellman-commutation` selects the exponent-commutation fragment. -/
+example : Dh.registry.theory = TamaleanTheories.DH.theory Dh.protocolSig .exp := rfl
 
 /-! Equations become subterm-convergent destructor axioms; the intruder gets the
 matching `kd_*` deduction rules. -/

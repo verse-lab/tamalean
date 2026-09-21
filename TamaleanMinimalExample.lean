@@ -8,6 +8,7 @@ import TamaleanMinimalExample.DHNormalizeDemo
 import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula
+import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NonceSecrecy
