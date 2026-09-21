@@ -841,9 +841,12 @@ theorem honestFreshUse_KU_source_KD {dt : GDetailedTrace protocolSig}
     exact (AttackerRules.genFresh_not_producer
       (registry := registry) (GRuleRegistry.frFromFresh_of_B (by decide))
       htr hfu hp hq hgenFresh hconcl hqcons hqnotGenFresh).elim
-  · exact (AttackerRules.kuApply_not_producer hp hhash hconcl hfresh).elim
-  · exact (AttackerRules.kuApply_not_producer hp hsenc hconcl hfresh).elim
-  · exact (AttackerRules.kuApply_not_producer hp hpair hconcl hfresh).elim
+  · exact (AttackerRules.kuApply_not_producer hp hhash
+      (registry.step_freshSafe htr hp (GTheory.freshSafe_of_flag _ rfl)) hconcl hfresh).elim
+  · exact (AttackerRules.kuApply_not_producer hp hsenc
+      (registry.step_freshSafe htr hp (GTheory.freshSafe_of_flag _ rfl)) hconcl hfresh).elim
+  · exact (AttackerRules.kuApply_not_producer hp hpair
+      (registry.step_freshSafe htr hp (GTheory.freshSafe_of_flag _ rfl)) hconcl hfresh).elim
 
 /-- Sources for construction of the responder's accepted first ciphertext.
 The ciphertext either entered construction knowledge through `KD -> KU`, or

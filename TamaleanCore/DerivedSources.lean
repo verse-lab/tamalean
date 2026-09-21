@@ -54,45 +54,6 @@ deconstruction rule's rhs occurs in its carrier (`GRewriteRule.valid`), so each 
 extracts a subterm.  This is the semantic content behind Tamarin's output-anchored sources,
 and the basis for pruning the `KD` deconstruct cases below. -/
 
-/-- `sub` occurs as a subterm of the ground term `t`. -/
-inductive _root_.TamaleanCore.GTerm.IsSubterm {TSig : GTermSignature} :
-    GTerm TSig → GTerm TSig → Prop
-  | refl (t : GTerm TSig) : GTerm.IsSubterm t t
-  | func {sub : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
-      (ha : a ∈ args) (h : GTerm.IsSubterm sub a) : GTerm.IsSubterm sub (.func f args)
-
-theorem _root_.TamaleanCore.GTerm.IsSubterm.trans {TSig : GTermSignature}
-    {a b c : GTerm TSig} (h1 : GTerm.IsSubterm a b) (h2 : GTerm.IsSubterm b c) :
-    GTerm.IsSubterm a c := by
-  induction h2 with
-  | refl => exact h1
-  | func ha _ ih => exact .func ha ih
-
-/-- **Freshness is structural.**  A compound term is never a subterm of a fresh atom —
-`GTerm.fresh` has no arguments to recurse into.  This is the ground-term (dependent-type)
-form of the sort information: a bare-variable output that is fresh cannot contain a compound,
-with no separate predicate needed. -/
-theorem _root_.TamaleanCore.GTerm.IsSubterm.not_fresh {TSig : GTermSignature}
-    {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Nat} :
-    ¬ GTerm.IsSubterm (.func f args) (.fresh n) := by
-  intro h; cases h
-
-/-- Dually, a compound is never a subterm of a constant. -/
-theorem _root_.TamaleanCore.GTerm.IsSubterm.not_const {TSig : GTermSignature}
-    {f : TSig.FunSym} {args : List (GTerm TSig)} {c : String} :
-    ¬ GTerm.IsSubterm (.func f args) (.const c) := by
-  intro h; cases h
-
-/-- A compound term is a subterm only of a compound term (the leaf cases of the self-anchoring
-induction): if `func …` is a subterm of `o`, then `o` is itself a `func`. -/
-theorem _root_.TamaleanCore.GTerm.IsSubterm.compound_of {TSig : GTermSignature}
-    {f : TSig.FunSym} {args : List (GTerm TSig)} {o : GTerm TSig}
-    (h : GTerm.IsSubterm (.func f args) o) : ∃ g oargs, o = .func g oargs := by
-  cases o with
-  | fresh n => exact absurd h GTerm.IsSubterm.not_fresh
-  | const c => exact absurd h GTerm.IsSubterm.not_const
-  | func g oargs => exact ⟨g, oargs, rfl⟩
-
 /-- Evaluating preserves the pattern subterm relation: if `sub` syntactically occurs in
 `carrier`, then `sub.eval` is a subterm of `carrier.eval`. -/
 theorem eval_isSubterm_of_occursIn {TSig : GTermSignature} (tv : TermValuation TSig)

@@ -1233,6 +1233,7 @@ def derivedFreshKUFlat (registry : GRuleRegistry Sig)
         GFactPattern.eval] using hKU
     obtain ⟨j, hj, statej, hprej, hKDj⟩ :=
       AtomicSources.honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU'
+        (GTheory.freshSafe_of_syntactic _ hsyn)
     have hKDj' : (GFactPattern.KD t).evalT registry.theory tv ∈ statej := by
       simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
         GFactPattern.eval,

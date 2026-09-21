@@ -192,7 +192,8 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let closer := mkConst ``Closer.contra
-    unless (← kernelWhnf (← mkAppM ``checkCloser #[ctx, closer])).isConstOf ``Bool.true do
+    unless (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, closer])).isConstOf
+        ``Bool.true do
       throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
         in the current context{indentExpr ctx}"
     g.withContext do
@@ -237,7 +238,8 @@ the successor obligation mvars (empty if the node closed).  Assumes `g.withConte
 def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr memoExpr : Expr) : TacticM (List MVarId) := do
   -- 1. direct closer
-  if (← kernelWhnf (← mkAppM ``checkCloser #[ctx, mkConst ``Closer.contra])).isConstOf ``Bool.true then
+  if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
+      ``Bool.true then
     dischargeWithPlan g registry ctx htr hfu refsExpr
       (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
     return []
@@ -284,7 +286,8 @@ partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     -- close directly or via the suffix
-    if (← kernelWhnf (← mkAppM ``checkCloser #[ctx, mkConst ``Closer.contra])).isConstOf ``Bool.true then
+    if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
+        ``Bool.true then
       dischargeWithPlan g registry ctx htr hfu refsExpr
         (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
       return []
@@ -795,6 +798,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .rewriteObserved A s d => do
       return mkAppN (mkConst ``Reduction.rewriteObserved)
         #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
+  | .rewriteFact F s d => do
+      return mkAppN (mkConst ``Reduction.rewriteFact)
+        #[sc.sig, ← factE sc F, ← patE sc s, ← patE sc d]
   | .decomposeTermEq a b => do
       return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
   | .openExistsFormula f => do

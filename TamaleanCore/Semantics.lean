@@ -292,6 +292,13 @@ theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig}
   obtain ⟨_, hsteps⟩ := htr
   exact hsteps.step_theory _ (List.getElem_mem hi)
 
+/-- `FreshSafe` of the registry theory transfers to every step of a valid trace. -/
+theorem GRuleRegistry.step_freshSafe {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} (hi : i < dt.length) (h : registry.theory.FreshSafe) :
+    (dt[i]'hi).theory.FreshSafe := by
+  rw [registry.step_theory htr hi]; exact h
+
 /-- Every observable fact and action in a valid detailed trace is normalized
 with the registry theory, and every state reachable along it is normalized as
 well. -/
@@ -340,6 +347,17 @@ membership in the already-normalized trace label. -/
 def GRuleRegistry.actionAtIdx (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) (a : GAction Sig) (i : Nat) : Prop :=
   dt.actionAtIdx (registry.theory.normAction a) i
+
+/-- Registry-aware and raw action occurrence coincide when the selected theory
+declares syntactic matching.  This keeps the legacy certificate interpreters
+usable for free theories while the surface DSL consistently goes through the
+registry-aware query. -/
+theorem GRuleRegistry.actionAtIdx_iff_of_syntacticMatching
+    {registry : GRuleRegistry Sig} (hsyn : registry.theory.syntacticMatching = true)
+    {dt : GDetailedTrace Sig} (a : GAction Sig) (i : Nat) :
+    registry.actionAtIdx dt a i ↔ dt.actionAtIdx a i := by
+  simp [GRuleRegistry.actionAtIdx,
+    registry.theory.normAction_eq_self_of_syntacticMatching hsyn]
 
 /-- The fact `f` is available in the state reached after the first `i` steps. -/
 def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig)

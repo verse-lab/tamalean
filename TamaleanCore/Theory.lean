@@ -1,4 +1,7 @@
-import TamaleanCore.ClashDH
+import TamaleanCore.Clash
+import TamaleanCore.ClashGated
+import TamaleanCore.ACNormalizeSpec
+import TamaleanCore.NormalizationSpec
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -18,16 +21,12 @@ while `normFact_eq` / `normAction_eq` keep them honest against `normTerm`.
 so `decide`/`rfl` facts about concrete traces are unaffected.  It is the generic lemmas
 that this protects.)
 
-`GTheory.free` is the default.  `GTheory.dh` installs the certified `dhNorm`
-(`DHNormalizeSpec.dhNorm_isNormalizingFor`) for the equation
-`exp(exp(b,x),y) = exp(exp(b,y),x)`.  This is the exponent-tower commutativity fragment
-needed by the current DH example, not the full Tamarin DH algebra with exponent
-multiplication, inverse, and unit laws; other function symbols remain opaque.
-
-The second half lifts the routing criterion of `DeterminateMatch.lean` from terms to
-facts and actions, which is the form a source refinement would use: steer the search to
-positions passing `DeterminateFact`, and there inversion pins the valuation exactly as
-it does today (`evalT_determinesFact`).
+`GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC/tower
+spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
+any certified user normalizer.  Concrete equational theories (DH, xor, multiset) are
+instances of these constructors and live in a separate theory library, which imports
+this one and is never imported by it; for example the DH carrier is
+`ofACSpec (AC.towerSpec₁ exp)`.
 
 The operational semantics wires this carrier into `GStep.premise` / `.label` /
 `.conclusion`; valid transitions require the step and registry to use the same theory.
@@ -81,6 +80,23 @@ theorem GTermPattern.clashNormalized_sound (nrm : GTerm TSig → GTerm TSig)
 
 /-! ## The theory carrier -/
 
+/-- The **strong** freshness law: normalizing a function application never yields a fresh
+name.  Holds for the free theory and pure AC, but is falsified by every unit law
+(`x ⊕ 0 = x` at `x := ~n`) and every destructor equation (`extract(sign(m,k)) = m`). -/
+def NormFuncNotFresh {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args, ¬ (nrm (.func f args)).IsFresh
+
+/-- The **weak** freshness law every theory satisfies: normalization may EXPOSE a fresh atom
+already present in an argument; it never INVENTS one. -/
+def NormFreshOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args n, nrm (.func f args) = .fresh n → ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
+
+/-- The strong law implies the weak one. -/
+theorem NormFreshOccurs.of_not_fresh {TSig : GTermSignature} {nrm : GTerm TSig → GTerm TSig}
+    (h : NormFuncNotFresh nrm) : NormFreshOccurs nrm := by
+  intro f args n hn
+  exact absurd (hn ▸ (trivial : (GTerm.fresh n : GTerm TSig).IsFresh)) (h f args)
+
 /-- A protocol's equational theory, as the semantics will consume it.
 
 The fact and action normalizers are **fields, not derived**, on purpose.  Deriving them
@@ -96,10 +112,15 @@ structure GTheory (Sig : GProtocolSignature) where
   /-- Normalization is a projection onto normal forms. -/
   normTerm_idempotent : ∀ t, normTerm (normTerm t) = normTerm t := by
     intro t; rfl
-  /-- Equational normalization cannot turn a constructor application into a
-  fresh name.  The generic attacker uses this to rule out constructor rules as
-  sources of freshly generated atoms. -/
-  normFunc_not_fresh : ∀ f args, ¬(normTerm (.func f args)).IsFresh
+  /-- Normalization may expose a fresh atom already present in an argument, but
+  never invents one.  (The weak law; every equational theory satisfies it.) -/
+  normFreshOccurs : NormFreshOccurs normTerm := by
+    intro f args n h; simp at h
+  /-- The normalizer never collapses a constructor to a fresh atom.  Unlocks closer
+  disjuncts 4 and 7 and the attacker's constructor-freshness argument. -/
+  freshSafe : Bool := false
+  freshSafe_sound : freshSafe = true → NormFuncNotFresh normTerm := by
+    intro h; simp at h
   /-- Equality of normalized arguments is a congruence for function
   application.  This is the exact law needed to rewrite a subterm modulo the
   equational theory while keeping the surrounding term well-defined. -/
@@ -118,7 +139,7 @@ structure GTheory (Sig : GProtocolSignature) where
     simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
   closed-term fallback automatically; theories can install a stronger verified
-  test (as DH does). -/
+  test (as the AC carrier `ofACSpec` does). -/
   clashTerm : Sig.GTermPattern → Sig.GTermPattern → Bool :=
     GTermPattern.clashNormalized normTerm
   clashTerm_sound : ∀ {p q}, clashTerm p q = true → ∀ tv tv',
@@ -128,7 +149,8 @@ namespace GTheory
 
 /-- **The free theory**: no equations, every normalizer definitionally the identity. -/
 def free (Sig : GProtocolSignature) : GTheory Sig where
-  normFunc_not_fresh := by simp [GTerm.IsFresh]
+  freshSafe := true
+  freshSafe_sound := fun _ => by intro f args; simp [GTerm.IsFresh]
   normFunc_congr := by simp_all
   syntacticMatching := true
   syntacticMatching_sound := by simp
@@ -141,27 +163,30 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
 @[simp] theorem free_normFact (f : GFact Sig) : (free Sig).normFact f = f := rfl
 @[simp] theorem free_normAction (a : GAction Sig) : (free Sig).normAction a = a := rfl
 
-/-- **The DH theory**: exponent commutativity, normalized by `dhNorm`. -/
-def dh (Sig : GProtocolSignature) (exp : Sig.FunSym) : GTheory Sig where
-  normTerm := DH.dhNorm exp
-  normFact := GFact.mapTerms (DH.dhNorm exp)
-  normAction := GAction.mapTerms (DH.dhNorm exp)
-  normTerm_idempotent := DH.dhNorm_idempotent exp
-  normFunc_not_fresh := by
-    intro f args hfresh
-    have hshape := DH.topShape_dhNorm exp (GTerm.func f args)
-    cases hnorm : DH.dhNorm exp (GTerm.func f args) with
-    | fresh n => simp [DH.topShape, hnorm] at hshape
-    | const s => simp [GTerm.IsFresh, hnorm] at hfresh
-    | func g ts => simp [GTerm.IsFresh, hnorm] at hfresh
-  normFunc_congr := by
-    intro f as bs h
-    simp only [DH.dhNorm]
-    rw [DH.Fix.dhNormList_eq, DH.Fix.dhNormList_eq, h]
+/-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
+which hardwires the weak closed-term-only `clashNormalized` and would discard the
+gated `acClash`.  Pure AC (and the tower fragment) has no unit law, so the strong
+`normFunc_not_fresh` holds.  `syntacticMatching` stays at its `false` default: the
+gated free-algebra checks must stay closed for a non-trivial theory. -/
+def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
+  normTerm := AC.acNorm A
+  normFact := GFact.mapTerms (AC.acNorm A)
+  normAction := GAction.mapTerms (AC.acNorm A)
+  normTerm_idempotent := AC.acNorm_idempotent A
+  normFreshOccurs := .of_not_fresh (AC.acNorm_not_fresh A)
+  freshSafe := true
+  freshSafe_sound := fun _ => AC.acNorm_not_fresh A
+  normFunc_congr := fun f as bs h => Normalization.norm_func_congr _ f as bs h
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
-  clashTerm := DH.clashDH exp
-  clashTerm_sound := DH.clashDH_sound exp
+  clashTerm := AC.acClash A
+  clashTerm_sound := AC.acClash_sound A
+
+/-- Outside the declared AC/tower symbols, the AC carrier normalizes argumentwise. -/
+theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}
+    (h : A.declFor f = none) (args : List Sig.GTerm) :
+    (ofACSpec A).normTerm (.func f args) = .func f (args.map (ofACSpec A).normTerm) :=
+  AC.acNorm_func_id A f args (Or.inl h)
 
 /-- Build a theory from the one user-facing operation: a certified idempotent
 term normalizer.  The framework lifts it over facts and actions.  Generic
@@ -176,16 +201,55 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
   normFact := GFact.mapTerms nrm
   normAction := GAction.mapTerms nrm
   normTerm_idempotent := idempotent
-  normFunc_not_fresh := func_not_fresh
+  normFreshOccurs := .of_not_fresh func_not_fresh
+  freshSafe := true
+  freshSafe_sound := fun _ => func_not_fresh
   normFunc_congr := func_congr
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashNormalized nrm
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
 
+/-- Like `ofNormalizer`, but only under the **weak** freshness law `NormFreshOccurs`
+(unit laws, destructor equations).  The theory is not `freshSafe`, so the closer
+disjuncts that rest on the strong law stay disabled. -/
+def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
+    (idempotent : ∀ t, nrm (nrm t) = nrm t)
+    (fresh_occurs : NormFreshOccurs nrm)
+    (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
+      nrm (.func f as) = nrm (.func f bs)) : GTheory Sig where
+  normTerm := nrm
+  normFact := GFact.mapTerms nrm
+  normAction := GAction.mapTerms nrm
+  normTerm_idempotent := idempotent
+  normFreshOccurs := fresh_occurs
+  freshSafe := false
+  normFunc_congr := func_congr
+  normFact_eq := fun _ => rfl
+  normAction_eq := fun _ => rfl
+  clashTerm := GTermPattern.clashNormalized nrm
+  clashTerm_sound := GTermPattern.clashNormalized_sound nrm
+
+/-- The theory satisfies the strong freshness law. -/
+def FreshSafe (T : GTheory Sig) : Prop := NormFuncNotFresh T.normTerm
+
+/-- The former structure field, now a theorem requiring `FreshSafe`. -/
+theorem normFunc_not_fresh (T : GTheory Sig) (h : T.FreshSafe) :
+    ∀ f args, ¬(T.normTerm (.func f args)).IsFresh := h
+
+theorem freshSafe_of_flag (T : GTheory Sig) (h : T.freshSafe = true) : T.FreshSafe :=
+  T.freshSafe_sound h
+
+/-- A syntactic theory (normalizer = identity) is `FreshSafe`. -/
+theorem freshSafe_of_syntactic (T : GTheory Sig) (h : T.syntacticMatching = true) :
+    T.FreshSafe := by
+  intro f args hf
+  rw [T.syntacticMatching_sound h] at hf
+  exact hf
+
 /-- Equality modulo a theory is represented operationally by equality of normal
 forms.  For concrete theories this definition is connected to their equation closure
-(see `dh_termEq_iff` below). -/
+(see `ofACSpec_termEq_iff` below). -/
 def TermEq (T : GTheory Sig) (s t : Sig.GTerm) : Prop :=
   T.normTerm s = T.normTerm t
 
@@ -248,12 +312,10 @@ theorem normTerm_eq_self_of_syntacticMatching (T : GTheory Sig)
     (free Sig).TermEq s t ↔ s = t := by
   rfl
 
-/-- The DH carrier represents precisely the certified exponent-commutativity
-closure from `DHNormalizeSpec`. -/
-theorem dh_termEq_iff (exp : Sig.FunSym) (s t : Sig.GTerm) :
-    (dh Sig exp).TermEq s t ↔
-      Normalization.EquationalEq (DH.dhEq exp) s t := by
-  exact (DH.dhNorm_isNormalizingFor exp s t).symm
+/-- The AC carrier represents precisely the equation closure of its spec. -/
+theorem ofACSpec_termEq_iff (A : AC.ACSpec Sig.toGTermSignature) (s t : Sig.GTerm) :
+    (ofACSpec A).TermEq s t ↔ Normalization.EquationalEq A.equations s t :=
+  (AC.acNorm_isNormalizingFor A s t).symm
 
 end GTheory
 
@@ -313,6 +375,25 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
       exact GTermPattern.evalT_replaceP T h p
   | ProtoAction a args =>
       simp only [GActionPattern.replaceP, GActionPattern.eval, GAction.mapTerms,
+        List.map_map]
+      congr 1
+      simpa [Function.comp_def, GTermPattern.evalT] using
+        List.map_congr_left (l := args) (fun p _ => GTermPattern.evalT_replaceP T h p)
+
+/-- Fact-level lifting of `GTermPattern.evalT_replaceP`. -/
+theorem GFactPattern.evalT_replaceP (T : GTheory Sig)
+    {src dst : Sig.GTermPattern} {tv : Sig.TermValuation}
+    (h : T.TermEq (src.eval tv) (dst.eval tv)) (F : GFactPattern Sig) :
+    (F.replaceP src dst).evalT T tv = F.evalT T tv := by
+  unfold GFactPattern.evalT
+  rw [T.normFact_eq, T.normFact_eq]
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p =>
+      simp only [GFactPattern.replaceP, GFactPattern.eval, GFact.mapTerms]
+      congr 1
+      exact GTermPattern.evalT_replaceP T h p
+  | ProtoFact f args =>
+      simp only [GFactPattern.replaceP, GFactPattern.eval, GFact.mapTerms,
         List.map_map]
       congr 1
       simpa [Function.comp_def, GTermPattern.evalT] using
@@ -421,57 +502,5 @@ theorem GActionPattern.evalT_congr (T : GTheory Sig) (A : GActionPattern Sig)
   unfold GActionPattern.evalT
   rw [GActionPattern.eval_congr A h]
 
-
-/-! ## The routing criterion, lifted to facts and actions
-
-This is the form the checker would consume: a source refinement steers the search to
-fact positions that pass `DeterminateFact`, and there inversion still pins the
-valuation exactly as it does today. -/
-
-namespace DH
-
-/-- `Determinate`, at a fact pattern. -/
-def DeterminateFact (exp : Sig.FunSym) : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => Determinate exp t
-  | .ProtoFact _ args => DeterminateList exp args
-
-/-- `Determinate`, at an action pattern. -/
-def DeterminateAction (exp : Sig.FunSym) : GActionPattern Sig → Bool
-  | .Fresh t | .K t | .KU t => Determinate exp t
-  | .ProtoAction _ args => DeterminateList exp args
-
-private theorem det_of_list {exp : Sig.FunSym} {args : List Sig.GTermPattern}
-    {v₁ v₂ : Sig.TermValuation}
-    (h₁ : ∀ id, dhNorm exp (v₁ id) = v₁ id) (h₂ : ∀ id, dhNorm exp (v₂ id) = v₂ id)
-    (hdet : DeterminateList exp args = true)
-    (heq : (args.map (GTermPattern.eval · v₁)).map (dhNorm exp)
-      = (args.map (GTermPattern.eval · v₂)).map (dhNorm exp)) :
-    ∀ id ∈ args.flatMap GTermPattern.metas, v₁ id = v₂ id := by
-  intro id hid
-  simp only [List.mem_flatMap] at hid
-  obtain ⟨q, hq, hqid⟩ := hid
-  refine evalN_determines exp h₁ h₂ q (determinateList_mem exp hdet q hq) ?_ id hqid
-  simp only [List.map_map] at heq
-  exact map_eq_pointwise args heq q hq
-
-/-- **Fact-level determinacy modulo DH.**  At a fact position the criterion accepts,
-two runs explaining the same (normalized) fact agree on its metavariables — which is
-exactly what a backward search needs in order to invert there. -/
-theorem evalT_determinesFact (exp : Sig.FunSym) {v₁ v₂ : Sig.TermValuation}
-    (h₁ : ∀ id, dhNorm exp (v₁ id) = v₁ id) (h₂ : ∀ id, dhNorm exp (v₂ id) = v₂ id)
-    (F : GFactPattern Sig) (hdet : DeterminateFact exp F = true)
-    (heq : F.evalT (GTheory.dh Sig exp) v₁ = F.evalT (GTheory.dh Sig exp) v₂) :
-    ∀ id ∈ F.metas, v₁ id = v₂ id := by
-  cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
-      simp only [GFactPattern.evalT, GTheory.dh, GFact.mapTerms, GFactPattern.eval] at heq
-      injection heq with heq
-      exact evalN_determines exp h₁ h₂ t hdet heq
-  | ProtoFact s args =>
-      simp only [GFactPattern.evalT, GTheory.dh, GFact.mapTerms, GFactPattern.eval] at heq
-      injection heq with _ heq
-      exact det_of_list h₁ h₂ hdet heq
-
-end DH
 
 end TamaleanCore

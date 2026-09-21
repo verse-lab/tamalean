@@ -209,6 +209,46 @@ lemma IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by
   unfold IsFresh IsConst at *
   cases t <;> simp_all
 
+/-- `sub` occurs as a subterm of the ground term `t`. -/
+inductive IsSubterm :
+    GTerm TSig → GTerm TSig → Prop
+  | refl (t : GTerm TSig) : GTerm.IsSubterm t t
+  | func {sub : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
+      (ha : a ∈ args) (h : GTerm.IsSubterm sub a) : GTerm.IsSubterm sub (.func f args)
+
+theorem IsSubterm.trans {a b c : GTerm TSig} (h1 : GTerm.IsSubterm a b) (h2 : GTerm.IsSubterm b c) :
+    GTerm.IsSubterm a c := by
+  induction h2 with
+  | refl => exact h1
+  | func ha _ ih => exact .func ha ih
+
+/-- **Freshness is structural.**  A compound term is never a subterm of a fresh atom —
+`GTerm.fresh` has no arguments to recurse into.  This is the ground-term (dependent-type)
+form of the sort information: a bare-variable output that is fresh cannot contain a compound,
+with no separate predicate needed. -/
+theorem IsSubterm.not_fresh {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Nat} :
+    ¬ GTerm.IsSubterm (.func f args) (.fresh n) := by
+  intro h; cases h
+
+/-- Dually, a compound is never a subterm of a constant. -/
+theorem IsSubterm.not_const {f : TSig.FunSym} {args : List (GTerm TSig)} {c : String} :
+    ¬ GTerm.IsSubterm (.func f args) (.const c) := by
+  intro h; cases h
+
+/-- A compound term is a subterm only of a compound term (the leaf cases of the self-anchoring
+induction): if `func …` is a subterm of `o`, then `o` is itself a `func`. -/
+theorem IsSubterm.compound_of {f : TSig.FunSym} {args : List (GTerm TSig)} {o : GTerm TSig}
+    (h : GTerm.IsSubterm (.func f args) o) : ∃ g oargs, o = .func g oargs := by
+  cases o with
+  | fresh n => exact absurd h GTerm.IsSubterm.not_fresh
+  | const c => exact absurd h GTerm.IsSubterm.not_const
+  | func g oargs => exact ⟨g, oargs, rfl⟩
+
+/-- A direct argument is a subterm. -/
+theorem IsSubterm.of_mem {a : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm TSig)}
+    (h : a ∈ args) : IsSubterm a (.func f args) :=
+  .func h (.refl a)
+
 end GTerm
 
 end TamaleanCore

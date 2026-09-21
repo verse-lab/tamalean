@@ -1,3 +1,4 @@
+import TamaleanCore.ClashCloser
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Constraint
 import TamaleanCore.Freshness
@@ -546,6 +547,20 @@ def checkRewriteObservedReduction (ctx : Ctx Sig) (A : GActionPattern Sig)
         some [Constraint.observed (A.replaceP src dst) slot :: ctx]
       else none
 
+/-- The `rewriteFact F src dst` reduction: a reachable fact plus a context
+equation (either orientation) yields the same state query with `src` replaced
+by `dst`.  The replacement is sound modulo the registry theory because facts
+are interpreted only after normalization. -/
+def checkRewriteFactReduction (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (src dst : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+  match consumedSlot? F ctx with
+  | none => none
+  | some slot =>
+      if ctx.contains (Constraint.eqTerm src dst)
+          || ctx.contains (Constraint.eqTerm dst src) then
+        some [Constraint.factInState (F.replaceP src dst) slot :: ctx]
+      else none
+
 /-- The `decomposeTermEq lhs rhs` reduction: a context equation between two
 same-headed function applications yields the per-argument equations. -/
 def checkDecomposeTermEqReduction (registry : GRuleRegistry Sig)
@@ -625,6 +640,7 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
   | .stepActionEq A₁ A₂ => checkStepActionEqReduction registry ctx A₁ A₂
   | .rewriteObserved A src dst => checkRewriteObservedReduction ctx A src dst
+  | .rewriteFact F src dst => checkRewriteFactReduction ctx F src dst
   | .decomposeTermEq lhs rhs => checkDecomposeTermEqReduction registry ctx lhs rhs
   | .openExistsFormula phi => checkOpenExistsFormula ctx phi
   | .chainUnique A nPat chain off =>
@@ -834,14 +850,14 @@ private theorem isFunctionPattern_not_fresh (t : Sig.GTermPattern)
     ¬ (t.eval tv).IsFresh := by
   cases t <;> simp [isFunctionPattern, GTermPattern.eval, GTerm.IsFresh] at h ⊢
 
-private theorem isFunctionPattern_norm_not_fresh (T : GTheory Sig)
+private theorem isFunctionPattern_norm_not_fresh (T : GTheory Sig) (hfs : T.FreshSafe)
     (t : Sig.GTermPattern) (tv : Sig.TermValuation)
     (h : isFunctionPattern t = true) :
     ¬ (T.normTerm (t.eval tv)).IsFresh := by
   cases t with
   | func f args =>
       simpa [GTermPattern.eval] using
-        T.normFunc_not_fresh f (args.map (GTermPattern.eval · tv))
+        T.normFunc_not_fresh hfs f (args.map (GTermPattern.eval · tv))
   | metaVar _ | concrete _ => simp [isFunctionPattern] at h
 
 /-- A positive message equation contradicts `isFresh fresh` when its other side
@@ -856,6 +872,7 @@ private def checkFreshFunctionEquality (fresh : Sig.GTermPattern) :
 private theorem checkFreshFunctionEquality_sound
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
     (fresh : Sig.GTermPattern) (d : Constraint Sig)
+    (hfs : registry.theory.FreshSafe)
     (hfresh : (GTermCondition.isFresh fresh).evalT registry.theory tv)
     (hd : d.holds registry dt tv iv)
     (hchk : checkFreshFunctionEquality fresh d = true) : False := by
@@ -876,10 +893,10 @@ private theorem checkFreshFunctionEquality_sound
                   simp only [GTermCondition.evalT] at hfresh
                   rcases hchk with ⟨hlhs, hrhs⟩ | ⟨hrhs, hlhs⟩
                   · subst lhs
-                    exact isFunctionPattern_norm_not_fresh registry.theory rhs tv hrhs
+                    exact isFunctionPattern_norm_not_fresh registry.theory hfs rhs tv hrhs
                       (hd ▸ hfresh)
                   · subst rhs
-                    exact isFunctionPattern_norm_not_fresh registry.theory lhs tv hlhs
+                    exact isFunctionPattern_norm_not_fresh registry.theory hfs lhs tv hlhs
                       (hd.symm ▸ hfresh)
               | action _ _ | tLt _ _ | tEq _ _ =>
                   simp [checkFreshFunctionEquality] at hchk
@@ -1230,6 +1247,65 @@ def checkCloser (ctx : Ctx Sig) : Closer → Bool
         | .termCondition (.isFresh fresh) => isFunctionPattern fresh
         | _ => false)
 
+/-- `checkCloser` with disjuncts 4 and 7 — the two that rest on the strong freshness law
+`GTheory.FreshSafe` (a function application never normalizes to a fresh atom) — enabled
+only when `fs`.  The plan checker runs it at `fs := registry.theory.freshSafe`, so under a
+theory with unit laws or destructor equations those disjuncts can neither close a leaf nor
+prune a branch.  At `fs = true` it is definitionally `checkCloser` (`checkCloserF_true`). -/
+def checkCloserF (fs : Bool) (ctx : Ctx Sig) : Closer → Bool
+  | .contra =>
+      (ctx.any fun c => match c with
+        | .formula (.atom polarity atom) =>
+            ctx.contains (.formula (.atom (!polarity) atom))
+        | _ => false)
+      || (ctx.any fun c => match c with
+        | .formula (.atom true (.action A _)) =>
+            ctx.any (checkUniversalNegativeAction A)
+        | _ => false)
+      || (ctx.any fun c => match c with
+        | .ruleAt rule slot =>
+            ctx.any fun d => match d with
+              | .ruleAt other otherSlot =>
+                  decide (otherSlot = slot ∧ other ≠ rule)
+              | _ => false
+        | _ => false)
+      || (fs && (ctx.any fun c => match c with
+        | .termCondition (.isFresh fresh) =>
+            ctx.any (checkFreshFunctionEquality fresh)
+        | _ => false))
+      || checkRuleMismatchAtEqualSlots ctx
+      || ctx.any (checkUniversalNegativeOrEscape ctx)
+      || (fs && (ctx.any fun c => match c with
+        | .termCondition (.isFresh fresh) => isFunctionPattern fresh
+        | _ => false))
+
+theorem checkCloserF_true (ctx : Ctx Sig) (c : Closer) :
+    checkCloserF true ctx c = checkCloser ctx c := by
+  cases c; rfl
+
+/-- The closer **the plan checker actually runs**: `checkCloser`'s theory-blind logical
+disjuncts, plus the one disjunct that needs the registry — a retained equation refuted
+modulo the registry's equational theory (`clashEquation`).
+
+It is a separate definition rather than an eighth disjunct of `checkCloser` because
+`checkCloser` is registry-free by type, and that type is depended on by the untrusted
+search and by the interactive tactics' `mkAppM`.  Keeping `checkCloser` fixed also keeps
+the change strictly *additive*: branch pruning (`checkReductionPruned`) and open-leaf
+collection stay syntactic, so no stored plan changes shape, while `checkPlan` accepts
+strictly more leaves.  Under the free theory `clashEquation` is `GTermPattern.clash` on
+equations that projection matching has already consumed, so nothing is paid there. -/
+def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Bool
+  | .contra => checkCloserF registry.theory.freshSafe ctx .contra || clashEquation registry ctx
+
+/-- The new disjunct fires on a DH-refuted equation … -/
+example : checkCloserT ClashCloserDemo.dhReg ClashCloserDemo.distinctCtx .contra = true := by
+  decide
+
+/-- … and declines on the DH-*satisfiable* exponent-tower swap, which the theory-blind
+`checkCloser` would also decline, but `GTermPattern.clash` would not. -/
+example : checkCloserT ClashCloserDemo.dhReg ClashCloserDemo.towerCtx .contra = false := by
+  decide
+
 /-! Focused computation checks for the two logical forms above. -/
 
 example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
@@ -1283,7 +1359,21 @@ def checkReductionPruned (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
   (checkReduction registry refs ctx r).map
-    (·.filter (fun br => !checkCloser br .contra))
+    (·.filter (fun br => !checkCloserF registry.theory.freshSafe br .contra))
+
+/-! **Tripwires (D3).**  At every registry whose theory is `freshSafe` — every registry
+built with the default free theory, as here at generic rules — the gate reduces away by
+iota, so branch pruning and the plan checker's closer are *definitionally* what they were
+before the gate existed.  Stored plans cannot move.  If either stops being `rfl`, stop. -/
+example (rs : List (GLawfulProtocolRule Sig)) (refs : List (SourceRefinement { rules := rs }))
+    (ctx : Ctx Sig) (r : Reduction Sig) :
+    checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) refs ctx r
+      = (checkReduction { rules := rs } refs ctx r).map
+          (·.filter (fun br => !checkCloser br .contra)) := rfl
+
+example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
+    checkCloserT ({ rules := rs } : GRuleRegistry Sig) ctx .contra
+      = (checkCloser ctx .contra || clashEquation { rules := rs } ctx) := rfl
 
 /-!
 The **structural** plan checker recurses on the `Plan` tree, dispatching per
@@ -1298,7 +1388,7 @@ mutual
 source-refinement schemas; an empty list uses conservative raw sources. -/
 def checkPlan (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Bool
-  | .close c => checkCloser ctx c
+  | .close c => checkCloserT registry ctx c
   | .reduce r cases =>
       match checkReductionPruned registry refs ctx r with
       | none => false
@@ -1314,6 +1404,16 @@ def checkPlanList (registry : GRuleRegistry Sig)
   | ctx :: ctxs, plan :: plans =>
       checkPlan registry refs ctx plan && checkPlanList registry refs ctxs plans
 end
+
+/-! The theory-aware leaf closer, end to end through `checkPlan`: the one-node plan
+`close contra` is accepted exactly on the branch whose retained equation the registry's
+theory refutes. -/
+
+example : checkPlan ClashCloserDemo.dhReg [] ClashCloserDemo.distinctCtx
+    (.close .contra) = true := by decide
+
+example : checkPlan ClashCloserDemo.dhReg [] ClashCloserDemo.towerCtx
+    (.close .contra) = false := by decide
 
 /-!
 ## Open-leaf checking (hybrid mode)
@@ -1335,7 +1435,7 @@ not discharge.  Reduction failure is still rejection (`none`). -/
 def checkPlanLeaves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
     Plan Sig → Option (List (Ctx Sig))
-  | .close c => if checkCloser ctx c then some [] else some [ctx]
+  | .close c => if checkCloserF registry.theory.freshSafe ctx c then some [] else some [ctx]
   | .reduce r cases =>
       match checkReductionPruned registry refs ctx r with
       | none => none
@@ -2469,6 +2569,40 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         · exact henv _ hc
       · simp only [if_neg hcond] at hred
         exact absurd hred (by simp)
+  | rewriteFact F src dst =>
+    simp only [checkReduction, checkRewriteFactReduction] at hred
+    cases hhd : consumedSlot? F ctx with
+    | none => rw [hhd] at hred; simp at hred
+    | some slot =>
+      rw [hhd] at hred
+      by_cases hcond : (ctx.contains (Constraint.eqTerm src dst)
+          || ctx.contains (Constraint.eqTerm dst src)) = true
+      · simp only [if_pos hcond, Option.some.injEq] at hred
+        subst hred
+        have hfact := henv _ (consumedSlot?_mem hhd)
+        have heq : registry.theory.TermEq (src.eval tv) (dst.eval tv) := by
+          simp only [Bool.or_eq_true] at hcond
+          rcases hcond with h | h
+          · have hmem := henv _ (by
+              simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
+            simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
+              FormulaAtom.evalT] using hmem
+          · have hmem := henv _ (by
+              simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
+            exact (by simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
+              FormulaAtom.evalT] using hmem :
+                registry.theory.TermEq (dst.eval tv) (src.eval tv)).symm
+        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+        intro c hc
+        rcases List.mem_cons.mp hc with rfl | hc
+        · simp only [Constraint.holds]
+          obtain ⟨state, hsteps, hmem⟩ := hfact
+          refine ⟨state, hsteps, ?_⟩
+          rw [GFactPattern.evalT_replaceP registry.theory heq F]
+          exact hmem
+        · exact henv _ hc
+      · simp only [if_neg hcond] at hred
+        exact absurd hred (by simp)
   | decomposeTermEq lhs rhs =>
     simp only [checkReduction, checkDecomposeTermEqReduction] at hred
     by_cases hcond : (registry.theory.syntacticMatching &&
@@ -2707,12 +2841,13 @@ theorem checkReduction_step (registry : GRuleRegistry Sig)
 /-- **The contra closer is sound**: a context the syntactic closer discharges is
 unrealizable.  Extracted from `checkPlan_sound`'s leaf case so that branch pruning
 (a reduce node may omit sub-plans for contra-closable branches) can reuse it. -/
-theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
-    (hchk : checkCloser ctx .contra = true)
+theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (fs : Bool)
+    (hfs : fs = true → registry.theory.FreshSafe)
+    (hchk : checkCloserF fs ctx .contra = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, henv⟩ := hreal
-  simp only [checkCloser, Bool.or_eq_true] at hchk
+  simp only [checkCloserF, Bool.or_eq_true] at hchk
   rcases hchk with (((((hcomp | hforall) | hrules) | hfreshFunction) |
     hequalSlotRules) | horEscape) | hfreshPattern
   · rw [List.any_eq_true] at hcomp
@@ -2788,7 +2923,10 @@ theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
         obtain ⟨hrlen, hrule⟩ := henv _ hc0mem
         obtain ⟨holen, hother⟩ := henv _ hdmem
         exact hne (hother.symm.trans hrule)
-  · rw [List.any_eq_true] at hfreshFunction
+  · rw [Bool.and_eq_true] at hfreshFunction
+    obtain ⟨hfs4, hfreshFunction⟩ := hfreshFunction
+    have hsafe := hfs hfs4
+    rw [List.any_eq_true] at hfreshFunction
     obtain ⟨c0, hc0mem, hc0⟩ := hfreshFunction
     cases c0 with
     | formula _ => simp at hc0
@@ -2802,13 +2940,16 @@ theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
       | isFresh fresh =>
         rw [List.any_eq_true] at hc0
         obtain ⟨d, hdmem, hd⟩ := hc0
-        exact checkFreshFunctionEquality_sound dt tv iv fresh d
+        exact checkFreshFunctionEquality_sound dt tv iv fresh d hsafe
           (henv _ hc0mem) (henv _ hdmem) hd
   · exact checkRuleMismatchAtEqualSlots_sound dt tv iv ctx henv hequalSlotRules
   · rw [List.any_eq_true] at horEscape
     obtain ⟨d0, hd0mem, hd0⟩ := horEscape
     exact checkUniversalNegativeOrEscape_sound dt tv iv ctx henv d0 hd0mem hd0
-  · rw [List.any_eq_true] at hfreshPattern
+  · rw [Bool.and_eq_true] at hfreshPattern
+    obtain ⟨hfs7, hfreshPattern⟩ := hfreshPattern
+    have hsafe := hfs hfs7
+    rw [List.any_eq_true] at hfreshPattern
     obtain ⟨c0, hc0mem, hc0⟩ := hfreshPattern
     cases c0 with
     | formula _ => simp at hc0
@@ -2822,7 +2963,37 @@ theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
       | isFresh fresh =>
         have hfresh := henv _ hc0mem
         simp only [Constraint.holds, GTermCondition.evalT] at hfresh
-        exact isFunctionPattern_norm_not_fresh registry.theory fresh tv hc0 hfresh
+        exact isFunctionPattern_norm_not_fresh registry.theory hsafe fresh tv hc0 hfresh
+
+/-- **The gated closer is sound at the registry's own `freshSafe` flag** — the instance the
+plan checker runs.  Disjuncts 4 and 7 fire only when the flag certifies `FreshSafe`. -/
+theorem checkCloserF_contra_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
+    (hchk : checkCloserF registry.theory.freshSafe ctx .contra = true)
+    (hreal : CtxRealized registry dt ctx) : False :=
+  checkCloserF_contra_sound' registry ctx _ registry.theory.freshSafe_of_flag hchk hreal
+
+/-- **The ungated contra closer is sound under a `FreshSafe` theory.**  Without
+`FreshSafe` it is not: see the weak-theory counterexample to disjunct 4. -/
+theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
+    (hfs : registry.theory.FreshSafe)
+    (hchk : checkCloser ctx .contra = true)
+    (hreal : CtxRealized registry dt ctx) : False :=
+  checkCloserF_contra_sound' registry ctx true (fun _ => hfs)
+    (by rw [checkCloserF_true]; exact hchk) hreal
+
+/-- **The closer the plan checker runs is sound**: either the theory-blind closer fires
+(`checkCloser_contra_sound`) or the branch retains an equation that is contradictory
+modulo the registry's theory (`clashEquation_sound`). -/
+theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
+    (hchk : checkCloserT registry ctx .contra = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  simp only [checkCloserT, Bool.or_eq_true] at hchk
+  rcases hchk with hsyn | hclash
+  · exact checkCloserF_contra_sound registry ctx hsyn hreal
+  · exact clashEquation_sound registry ctx hclash hreal
 
 
 /-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
@@ -2845,7 +3016,7 @@ theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
   refine ⟨ctx', List.mem_filter.mpr ⟨hmem, ?_⟩, hreal'⟩
   by_contra hcl
   simp only [Bool.not_eq_true', Bool.not_eq_false] at hcl
-  exact checkCloser_contra_sound registry ctx' hcl hreal'
+  exact checkCloserF_contra_sound registry ctx' hcl hreal'
 
 /-- The branch/implication form of `checkReductionPruned_sound`, for the interactive
 per-step tactics: refuting every *surviving* successor refutes the node (the pruned
@@ -2866,10 +3037,11 @@ mutual
 /-- **The structural checker is sound.**  Proved by induction on the `Plan` (mutually
 with `checkPlanList_sound`), mirroring `checkPlan`'s recursion: if `checkPlan` accepts
 a plan in a *realised* context, that context is inconsistent (`False`).
-* `close contra`: `checkCloser` exhibits either complementary formula atoms,
+* `close contra`: `checkCloserT` exhibits either complementary formula atoms,
   an observed action forbidden by a universal negative, two distinct rules
-  assigned to the same or provably equal slots, or a fresh term equated with a
-  function application; their realisations clash.
+  assigned to the same or provably equal slots, a fresh term equated with a
+  function application, or a retained equation refuted modulo the registry's
+  equational theory; their realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/
@@ -2881,7 +3053,7 @@ theorem checkPlan_sound (registry : GRuleRegistry Sig)
   | .close c, ctx, hchk, hreal => by
     cases c with
     | contra =>
-      exact checkCloser_contra_sound registry ctx (by simpa [checkPlan] using hchk) hreal
+      exact checkCloserT_contra_sound registry ctx (by simpa [checkPlan] using hchk) hreal
   | .reduce r cases, ctx, hchk, hreal => by
     -- `checkPlan (reduce r cases) = true` ⟹ `checkReduction = some ctxs`, lengths match,
     -- and `checkPlanList ctxs cases` (every case accepted).
@@ -2934,9 +3106,9 @@ theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
       CtxRealized registry dt ctx → False
   | .close c, ctx, leaves, hchk, hleaves, hreal => by
     simp only [checkPlanLeaves] at hchk
-    by_cases hc : checkCloser ctx c = true
+    by_cases hc : checkCloserF registry.theory.freshSafe ctx c = true
     · exact checkPlan_sound registry refs htr hfu (.close c) ctx
-        (by simpa [checkPlan] using hc) hreal
+        (by simp [checkPlan, checkCloserT, hc]) hreal
     · rw [if_neg hc] at hchk
       simp only [Option.some.injEq] at hchk
       subst hchk
