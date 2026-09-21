@@ -15,8 +15,12 @@ proved inside the signed-DH example and are stated here once, for any AC carrier
   honest-freshness catch-all, `AtomicSources.HeadInjective`).
 * `ku_opaque_sources` — a `KU` fact whose term is headed by a symbol at which the
   theory is argument-wise was either coerced from `KD`, or built from `KU` of its
-  arguments.  A concrete theory instantiates it (the DH library does, at every symbol
-  but `exp`).
+  arguments.  Needs the theory to preserve top shapes, so it is for theories without
+  collapse rules (the DH fragment instantiates it at every symbol but `exp`).
+* `ku_opaque_sources_weak` — the same for theories WITH collapse rules (xor, the full DH
+  group), with a third case: the fact was collapsed out of an earlier-known term that
+  contains it.  Needs the alien-head law `NormOpaqueOccurs`, which each such theory
+  proves once.
 -/
 
 namespace TamaleanCore
@@ -168,5 +172,144 @@ theorem ku_opaque_sources
     have hav := htrans.premise_avail _ hprem
     simpa [registry.theory.normFact_eq, GFact.mapTerms,
       registry.theory.normTerm_idempotent] using hav
+
+end TamaleanCore
+
+namespace TamaleanCore
+
+open TamaleanCore.DerivedSources
+
+variable {Sig : GProtocolSignature}
+
+/-! ## `KU` sources under a theory with collapse rules -/
+
+/-- A `kuApply[g]` step's premises are `KU` of each (normalized) argument value. -/
+private theorem kuApply_premise_mem {g : Sig.FunSym} {dt : GDetailedTrace Sig} {p : Nat}
+    (hp : p < dt.length) (hku : (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule Sig g)
+    {n : Nat} (hn : n < Sig.funArity g) :
+    GFact.KU ((dt[p]'hp).theory.normTerm ((dt[p]'hp).valuation ⟨n⟩)) ∈ (dt[p]'hp).premise := by
+  rw [GStep.mem_premise]
+  refine ⟨GFactPattern.KU (.metaVar ⟨n⟩), ?_, ?_⟩
+  · rw [hku]
+    simp only [AttackerRules.kuApplyRule]
+    exact List.mem_map_of_mem (List.mem_map_of_mem (List.mem_range.mpr hn))
+  · simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms, GFactPattern.eval]
+
+/-- **`KU` of an opaque constructor, for any theory.**  `ku_opaque_sources` assumes
+normalization preserves top shapes, which fails once the theory has collapse rules
+(`exp(x, one) = x`, `(x ⊕ k) ⊕ k = x`).  This version drops that assumption and gains a
+third case: the attacker may have obtained `f(args)` by *collapsing* a term of the theory
+in which `f(args)` already occurred — so some `KU u` with `f(args)` a subterm of `u` was
+available earlier.  (`u` may even be `f(args)` itself, a no-progress step such as
+`exp(x, one)`; the fact is then available at a strictly earlier index.)
+
+What the theory has to supply: its symbols are argument-wise away from the theory
+(`hargwise`, the `RTheory` gate `isOpaque`), and the alien-head law `NormOpaqueOccurs`. -/
+theorem ku_opaque_sources_weak
+    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (inTheory : Sig.FunSym → Bool)
+    (hocc : NormOpaqueOccurs registry.theory.normTerm inTheory)
+    (hargwise : ∀ g, inTheory g = false → ∀ args : List Sig.GTerm,
+      registry.theory.normTerm (.func g args) = .func g (args.map registry.theory.normTerm))
+    (f : Sig.FunSym) (hf : inTheory f = false) (args : List Sig.GTerm)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} {state : GState Sig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
+    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
+      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
+      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧
+        (registry.theory.normTerm (.func f args)).IsSubterm u := by
+  have hfarg := hargwise f hf
+  obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
+  have htheory : (dt[p]'hp).theory = registry.theory := registry.step_theory htr hp
+  obtain ⟨_final, hsteps⟩ := htr
+  obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
+  rcases ku_producer_classification hstd hrule hconcl with
+    hcoerce | hpub | hgenFresh | ⟨g, hconstruct⟩
+  · left
+    refine ⟨p, hpi, state0, hpre0, ?_⟩
+    rw [GStep.conclusion, hcoerce] at hconcl
+    simp only [AttackerRules.coerce, List.map_cons, List.map_nil,
+      Multiset.mem_coe, List.mem_singleton, GFactPattern.evalT,
+      GTheory.normFact_eq, GFact.mapTerms, GFactPattern.eval] at hconcl
+    have harg : registry.theory.normTerm (.func f args) =
+        (dt[p]'hp).theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
+      simpa using hconcl
+    have hprem : GFact.KD (registry.theory.normTerm (.func f args)) ∈
+        (dt[p]'hp).premise := by
+      rw [GStep.mem_premise]
+      refine ⟨GFactPattern.KD AttackerRules.x, ?_, ?_⟩
+      · rw [hcoerce]
+        simp [AttackerRules.coerce]
+      · simp only [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
+          GFactPattern.eval, GTermPattern.eval_metaVar]
+        rw [← harg]
+    have hav := htrans.premise_avail _ hprem
+    simpa [registry.theory.normFact_eq, GFact.mapTerms,
+      registry.theory.normTerm_idempotent] using hav
+  · have hconst := AttackerRules.pub_concludes_const hp hpub hconcl hside
+    rw [hfarg args] at hconst
+    simp [GTerm.IsConst] at hconst
+  · have hFr := htrans.premise_avail _
+      (Multiset.mem_filter.mp
+        (AttackerRules.genFresh_consumes_fresh hp hgenFresh hconcl)).1
+    have hfresh := reachable_Fr_isFresh registry hstd.1 hpre0 hFr
+    exfalso
+    rw [hfarg args] at hfresh
+    simp [GTerm.IsFresh] at hfresh
+  · -- a construction step `kuApply[g]`
+    rw [GStep.conclusion, hconstruct] at hconcl
+    simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil,
+      Multiset.mem_coe, List.mem_singleton, GFactPattern.evalT,
+      GTheory.normFact_eq, GFact.mapTerms, GFactPattern.eval,
+      GTermPattern.eval_func, List.map_map, Function.comp_def] at hconcl
+    have hterm : registry.theory.normTerm (.func f args) =
+        registry.theory.normTerm
+          (.func g ((List.range (Sig.funArity g)).map
+            (fun n => (dt[p]'hp).valuation ⟨n⟩))) := by
+      rw [htheory] at hconcl
+      simpa using hconcl
+    by_cases hg : inTheory g = true
+    · -- `g` is a theory symbol: the alien-head law hands back a premise containing `f(args)`
+      right; right
+      have hocc' := hocc g _ hg f (args.map registry.theory.normTerm)
+        (by rw [← hterm, hfarg args]) hf
+      obtain ⟨v, hv, hsub⟩ := hocc'
+      rw [List.mem_map] at hv
+      obtain ⟨n, hn, rfl⟩ := hv
+      refine ⟨registry.theory.normTerm ((dt[p]'hp).valuation ⟨n⟩), ⟨p, hpi, state0, hpre0, ?_⟩, ?_⟩
+      · have hprem := kuApply_premise_mem hp hconstruct (List.mem_range.mp hn)
+        rw [htheory] at hprem
+        have hav := htrans.premise_avail _ hprem
+        simpa [registry.theory.normFact_eq, GFact.mapTerms,
+          registry.theory.normTerm_idempotent] using hav
+      · rw [hfarg args]; exact hsub
+    · -- `g` is opaque too: both sides are argument-wise, so `g = f` and the arguments match
+      right; left
+      have hg' : inTheory g = false := by simpa using hg
+      rw [hfarg args, hargwise g hg'] at hterm
+      have hfg : f = g := by injection hterm
+      subst hfg
+      have hargs : args.map registry.theory.normTerm =
+          ((List.range (Sig.funArity f)).map
+            (fun n => (dt[p]'hp).valuation ⟨n⟩)).map registry.theory.normTerm := by
+        injection hterm
+      intro a ha
+      have hnormMem : registry.theory.normTerm a ∈
+          ((List.range (Sig.funArity f)).map
+            (fun n => (dt[p]'hp).valuation ⟨n⟩)).map registry.theory.normTerm := by
+        rw [← hargs]
+        exact List.mem_map_of_mem ha
+      rw [List.mem_map] at hnormMem
+      obtain ⟨v, hv, hnorm⟩ := hnormMem
+      rw [List.mem_map] at hv
+      obtain ⟨n, hn, rfl⟩ := hv
+      refine ⟨p, hpi, state0, hpre0, ?_⟩
+      have hprem := kuApply_premise_mem hp hconstruct (List.mem_range.mp hn)
+      rw [htheory, hnorm] at hprem
+      have hav := htrans.premise_avail _ hprem
+      simpa [registry.theory.normFact_eq, GFact.mapTerms,
+        registry.theory.normTerm_idempotent] using hav
 
 end TamaleanCore

@@ -91,6 +91,20 @@ already present in an argument; it never INVENTS one. -/
 def NormFreshOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ f args n, nrm (.func f args) = .fresh n → ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
 
+/-- The weak law, generalized from fresh atoms to every **alien-headed** result.  Applying
+a symbol *of the theory* (`inTheory f = true`) never produces a term headed by a symbol
+*outside* it unless that term already sat inside an argument: rewrite rules mention only
+the theory's own symbols and variables, so an alien head can only come from an argument.
+
+This is what a `KU` source analysis needs once the theory has collapse rules.  With
+`exp(x, one) = x`, or `(h(a) ⊕ k) ⊕ k = h(a)`, a construction step headed by a theory
+symbol can conclude `KU(h(a))`; this law says the only way is that `h(a)` was a subterm of
+a premise.  A proof obligation, discharged per theory. -/
+def NormOpaqueOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig)
+    (inTheory : TSig.FunSym → Bool) : Prop :=
+  ∀ f args, inTheory f = true → ∀ g bs, nrm (.func f args) = .func g bs →
+    inTheory g = false → ∃ a ∈ args, (GTerm.func g bs).IsSubterm (nrm a)
+
 /-- The strong law implies the weak one. -/
 theorem NormFreshOccurs.of_not_fresh {TSig : GTermSignature} {nrm : GTerm TSig → GTerm TSig}
     (h : NormFuncNotFresh nrm) : NormFreshOccurs nrm := by

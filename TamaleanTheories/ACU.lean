@@ -193,6 +193,23 @@ theorem encode_eq_fresh {l : List (GTerm TSig)} {n : Nat}
       · subst hcs; simp only [encode, Spine.rebuild_nil] at h; rw [h]
       · subst hcs; simp [encode, Spine.rebuild_append_one] at h
 
+/-- An encoding headed by neither the operator nor the unit is one of its elements —
+`encode_eq_fresh` with "fresh atom" replaced by "alien-headed term". -/
+theorem encode_eq_alien {l : List (GTerm TSig)} {g : TSig.FunSym} {bs : List (GTerm TSig)}
+    (hg : g ≠ op) (hu : g ≠ u) (h : encode op u l = .func g bs) : GTerm.func g bs ∈ l := by
+  match l with
+  | [] =>
+      simp only [encode, Xor.zeroT] at h
+      injection h with h1
+      exact (hu h1.symm).elim
+  | c :: cs =>
+      rcases List.eq_nil_or_concat cs with hcs | ⟨m, a, hcs⟩
+      · subst hcs; simp only [encode, Spine.rebuild_nil] at h; rw [← h]; simp
+      · subst hcs
+        simp only [encode, List.concat_eq_append, Spine.rebuild_append_one] at h
+        injection h with h1
+        exact (hg h1.symm).elim
+
 end Structure
 
 /-! ## §2  The equational steps, in any theory containing AC and the unit law -/
