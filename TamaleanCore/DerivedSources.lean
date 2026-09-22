@@ -398,18 +398,143 @@ theorem ExtractStep.axiom_inversion {registry : GRuleRegistry Sig}
     have hno := noKD_of_all hps lr hPs ρ.rhs
     exact absurd (by rw [heq]; simp [AttackerRules.kdApplyRule]) hno
 
+/-! ## The carrier gate for the anchoring layer
+
+The anchoring lemma below reads a firing step's parameters straight off its conclusion.  A
+**syntactic** carrier makes that legitimate outright.  A carrier that folds a model's
+`equations:` into itself does not — but it still gives the reading at the step's
+**normalized** valuation, as soon as normalization is *structural at constructors*:
+argument-wise at every non-destructor symbol, and the identity on both kinds of atom.
+
+The gate is therefore the old flag **or** that one.  `true || _` reduces by iota, so every
+model that used to pass passes definitionally unchanged.  This is the same disjunction the
+reduction gates (`Refutation.Checker.sharpFactGate`) and the certificate checker
+(`certFactGate`) already take, minus their `groundedB` conjunct: unlike those, nothing in
+the anchoring argument needs the trace's destructor-freeness invariant — argument-wise
+normalization alone carries a constructor-built pattern through.
+
+`GTheory.ConstructorStructural` and its laws are restated inline because `DestructorFree.lean`
+and `ConstructorLaws.lean` import *this* file — the same reason `CertCheck.lean` inlines
+`GRuleRegistry.groundedB` as `groundedCert`. -/
+
+/-- Normalization fixes the two kinds of atom and is argument-wise at every non-destructor
+symbol.  Definitionally `GTheory.ConstructorStructural`, restated here because that structure
+is declared downstream of this file. -/
+structure Structural (T : GTheory Sig) : Prop where
+  fresh : ∀ n, T.normTerm (.fresh n) = .fresh n
+  const : ∀ c, T.normTerm (.const c) = .const c
+  argwise : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
+    ∀ args : List Sig.GTerm, T.normTerm (.func f args) = .func f (args.map T.normTerm)
+
+/-- **The anchoring gate.**  The old hypothesis first, so a syntactic carrier still reduces
+the disjunction away by iota. -/
+def anchorGate (registry : GRuleRegistry Sig) : Bool :=
+  registry.theory.syntacticMatching || registry.theory.constructorStructural
+
+theorem anchorGate_of_syntacticMatching {registry : GRuleRegistry Sig}
+    (h : registry.theory.syntacticMatching = true) : anchorGate registry = true := by
+  rw [anchorGate, h]; rfl
+
+theorem anchorGate_of_constructorStructural {registry : GRuleRegistry Sig}
+    (h : registry.theory.constructorStructural = true) : anchorGate registry = true := by
+  rw [anchorGate, h, Bool.or_true]
+
+theorem structural_of_anchorGate {registry : GRuleRegistry Sig}
+    (h : anchorGate registry = true) : Structural registry.theory := by
+  rw [anchorGate, Bool.or_eq_true] at h
+  rcases h with h | h
+  · have hid := registry.theory.syntacticMatching_sound h
+    refine ⟨fun n => hid _, fun c => hid _, fun f _ args => ?_⟩
+    rw [hid]
+    congr 1
+    have : args.map registry.theory.normTerm = args.map id :=
+      List.map_congr_left fun t _ => hid t
+    simpa using this.symm
+  · obtain ⟨h1, h2, h3⟩ := registry.theory.constructorStructural_sound h
+    exact ⟨h1, h2, h3⟩
+
+/-- `GTerm.constructorOnlyList_eq`, restated (it too lives downstream). -/
+private theorem constructorOnlyList_all (ts : List Sig.GTerm) :
+    GTerm.constructorOnlyList ts = ts.all GTerm.constructorOnly := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [GTerm.constructorOnlyList, ih]
+
+/-- Normalization is the identity on constructor-only ground terms — the law the reduction
+gates consume as `GTheory.normTerm_id_of_constructorStructural`. -/
+theorem Structural.normTerm_id {T : GTheory Sig} (h : Structural T) :
+    ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _; exact h.fresh n
+  | const c => intro _; exact h.const c
+  | func f args ih =>
+      intro hco
+      rw [show (GTerm.func f args).constructorOnly
+            = (!Sig.isDestructor f && GTerm.constructorOnlyList args) from rfl,
+          constructorOnlyList_all] at hco
+      simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hco
+      rw [h.argwise f hco.1 args]
+      congr 1
+      have : args.map T.normTerm = args.map id :=
+        List.map_congr_left fun a ha => ih a ha ((List.all_eq_true.mp hco.2) a ha)
+      simpa using this
+
+/-- **Normalizing a constructor-built instance is instantiating at the normalized
+valuation.**  No destructor-freeness anywhere — argument-wise normalization at constructors,
+plus the identity on the pattern's own constants, is the whole argument.  This is what lets
+the anchoring induction run on a collapsing carrier. -/
+theorem Structural.normTerm_eval {T : GTheory Sig} (h : Structural T) (ρ : Sig.TermValuation) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true →
+      T.normTerm (p.eval ρ) = p.eval (fun m => T.normTerm (ρ m)) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; rfl
+  | concrete t => intro ht; exact h.normTerm_id t ht
+  | func f args ih =>
+      intro hco
+      rw [GTermPattern.constructorOnly_func] at hco
+      simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hco
+      simp only [GTermPattern.eval_func]
+      rw [h.argwise f hco.1]
+      congr 1
+      simp only [List.map_map]
+      exact List.map_congr_left fun a ha => ih a ha ((List.all_eq_true.mp hco.2) a ha)
+
+/-- The same at fact level: a constructor-built fact pattern evaluates, modulo the theory,
+to its plain instance at the normalized valuation. -/
+theorem Structural.factEvalT {T : GTheory Sig} (h : Structural T) (ρ : Sig.TermValuation)
+    (F : GFactPattern Sig) (hF : F.constructorOnly = true) :
+    F.evalT T ρ = F.eval (fun m => T.normTerm (ρ m)) := by
+  rw [GFactPattern.evalT, T.normFact_eq]
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p =>
+      exact congrArg _ (h.normTerm_eval ρ p hF)
+  | ProtoFact s args =>
+      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      refine congrArg _ (List.map_congr_left fun p hp => h.normTerm_eval ρ p ?_)
+      simp only [GFactPattern.constructorOnly_ProtoFact, List.all_eq_true] at hF
+      exact hF p hp
+
 /-! ## Output anchoring: every reachable `KD` term is extractable from a received `Out` -/
 
-/-- **The anchoring lemma.**  In a standard registry, whenever `KD(c)` is reachable there is
-an output `Out(o)` reachable strictly before it from which `c` is **extractable**.  By strong
-induction on trace position: `irecv` gives `o = c` directly; `kdApply` appends one extraction
-step to the chain that, by induction, already reaches its carrier from an earlier output. -/
-theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
-    (hsyn : registry.theory.syntacticMatching = true)
+/-- **The anchoring lemma.**  In a standard registry whose carrier passes `anchorGate`,
+whenever `KD(c)` is reachable there is an output `Out(o)` reachable strictly before it from
+which `c` is **extractable**.  By strong induction on trace position: `irecv` gives `o = c`
+directly; `kdApply` appends one extraction step to the chain that, by induction, already
+reaches its carrier from an earlier output.
+
+Modulo a collapsing carrier the fired step pins its parameters only through `normTerm`, so
+the chain is realized at the step's *normalized* valuation — which is exactly what
+`Structural.factEvalT` delivers, at no loss of precision: the extraction witness is the
+normalized valuation itself. -/
+theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hgate : anchorGate registry = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
       ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c := by
+  have hstr := structural_of_anchorGate hgate
   intro i
   induction i using Nat.strong_induction_on with
   | _ i ih =>
@@ -417,32 +542,37 @@ theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.St
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hc
     obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-    have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
-      rw [registry.step_theory ⟨_final, hsteps⟩ hp]
-      exact hsyn
-    have hevalT (F : GFactPattern Sig) :
-        F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
-          F.eval (dt[p]'hp).valuation :=
-      GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
+    have hstepTheory : (dt[p]'hp).theory = registry.theory :=
+      registry.step_theory ⟨_final, hsteps⟩ hp
+    -- the one modulo-theory reading: a constructor-built pattern of the fired rule
+    -- evaluates to its plain instance at the step's **normalized** valuation
+    have hevalT : ∀ F : GFactPattern Sig, F.constructorOnly = true →
+        F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation
+          = F.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+      intro F hF
+      rw [hstepTheory]
+      exact hstr.factEvalT _ F hF
+    have hruleco := GProtocolRule.constructorOnly_of_valid (dt[p]'hp).lawfulRule.valid
+    simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hruleco
     rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
-    · -- irecv: KD(c) came from Out(c)
-      have hval : (dt[p]'hp).valuation ⟨0⟩ = c := by
+    · -- irecv: `KD(c)` came from `Out(c)`, and `c` is already in normal form
+      have hKDx := hevalT (.KD AttackerRules.x) rfl
+      have heq : c = registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
         rw [GStep.conclusion, hirecv] at hconcl
-        have heq : c = (dt[p]'hp).valuation ⟨0⟩ := by
-          simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
-            hevalT, GFactPattern.eval]
-            using hconcl
-        exact heq.symm
+        simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
+          hKDx, GFactPattern.eval] using hconcl
       have hOutPrem : GFact.Out c ∈ (dt[p]'hp).premise := by
         rw [GStep.mem_premise]
         refine ⟨.Out AttackerRules.x, ?_, ?_⟩
         · rw [hirecv]; simp [AttackerRules.irecv]
-        · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hval] using
-            (hevalT (.Out AttackerRules.x))
-      exact ⟨c, ⟨p, hpi, state0, hpre0, by
-        simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
-          htrans.premise_avail _ hOutPrem⟩, .refl _⟩
-    · -- kdApply: KD(c) came from KD(carrier), and `c` is one extraction step off the carrier
+        · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, ← heq] using
+            (hevalT (.Out AttackerRules.x) rfl)
+      have hnorm : registry.theory.normTerm c = c := by
+        rw [heq]; exact registry.theory.normTerm_idempotent _
+      refine ⟨c, ⟨p, hpi, state0, hpre0, ?_⟩, .refl _⟩
+      rw [registry.theory.normFact_eq]
+      simpa [GFact.mapTerms, hnorm] using htrans.premise_avail _ hOutPrem
+    · -- kdApply: `KD(c)` came from `KD(carrier)`, and `c` is one extraction step off it
       obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
         rcases hh : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
         · rw [hh] at hcarrier; simp at hcarrier
@@ -451,30 +581,50 @@ theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.St
       have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
         have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
         simpa [List.mem_filter] using hm
-      have hc_eq : c = ρ.rhs.eval (dt[p]'hp).valuation := by
-        rw [GStep.conclusion, hkd] at hconcl
-        simpa [AttackerRules.kdApplyRule, hevalT, GFactPattern.eval] using hconcl
-      have hKDcarrier : GFact.KD (carrier.eval (dt[p]'hp).valuation) ∈ state0 := by
-        apply htrans.premise_avail
-        rw [GStep.mem_premise, hkd]
-        refine ⟨.KD carrier, ?_, hevalT (.KD carrier)⟩
+      have hcarrierPrem : (GFactPattern.KD carrier : GFactPattern Sig)
+          ∈ (dt[p]'hp).lawfulRule.rule.premises := by
+        rw [hkd]
         simp only [AttackerRules.kdApplyRule, List.mem_map]
         exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
-      obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDcarrier
+      have hrhsConcl : (GFactPattern.KD ρ.rhs : GFactPattern Sig)
+          ∈ (dt[p]'hp).lawfulRule.rule.conclusions := by
+        rw [hkd]; simp [AttackerRules.kdApplyRule]
+      have hKDrhs := hevalT (.KD ρ.rhs) (hruleco.2 _ hrhsConcl)
+      have hKDcarrier := hevalT (.KD carrier) (hruleco.1.1 _ hcarrierPrem)
+      have hc_eq : c = ρ.rhs.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+        rw [GStep.conclusion, hkd] at hconcl
+        simpa [AttackerRules.kdApplyRule, hKDrhs, GFactPattern.eval] using hconcl
+      have hKDstate : GFact.KD
+          (carrier.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)) ∈ state0 := by
+        apply htrans.premise_avail
+        rw [GStep.mem_premise]
+        exact ⟨.KD carrier, hcarrierPrem, hKDcarrier⟩
+      obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDstate
       refine ⟨o, ?_, ?_⟩
       · obtain ⟨j, hj, hj_reach⟩ := hOut
         exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
-      · exact hchain.step ⟨ρ, carrier, (dt[p]'hp).valuation,
+      · exact hchain.step ⟨ρ, carrier,
+          (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
           ⟨(dt[p]'hp).lawfulRule, hrule, hkd⟩, hfilter, rfl, hc_eq⟩
+
+/-- The anchoring lemma for a **syntactic** carrier — the degenerate case of the gate, kept
+under its own name so existing callers are unchanged. -/
+theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hsyn : registry.theory.syntacticMatching = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
+    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
+      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c :=
+  kd_extractable_of_out_gated hstd (anchorGate_of_syntacticMatching hsyn) htr
 
 /-- The coarse anchoring lemma, as a corollary: extraction refines containment. -/
 theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
-    (hsyn : registry.theory.syntacticMatching = true)
+    (hgate : anchorGate registry = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
     {c : Sig.GTerm} (hc : GFact.KD c ∈ s) :
     ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ GTerm.IsSubterm c o := by
-  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd hsyn htr i hpre hc
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out_gated hstd hgate htr i hpre hc
   exact ⟨o, hOut, hchain.isSubterm⟩
 
 /-! ## Output-anchored (Tamarin-precise) received refinement -/
@@ -487,19 +637,53 @@ Note the relation is `Extractable`, not `IsSubterm`: a term may well occur insid
 output and still be self-anchored, as long as no destructor chain reaches it — the standard case
 being an occurrence under a hash, or in an encryption **key** position.  With plain
 containment this predicate would be unusable on realistic protocols (any output that carries
-an attacker-supplied component would defeat it). -/
+an attacker-supplied component would defeat it).
+
+The quantification over *every* valuation `tv` is what makes the predicate usable modulo a
+collapsing theory: the anchored source below instantiates it at the **normalized** valuation,
+where the reachable output is actually pinned. -/
 def SelfAnchored (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (t : Sig.GTermPattern) : Prop :=
   ∀ (tv : Sig.TermValuation) (b : Nat) {o : Sig.GTerm},
     ReachableFactBefore registry dt b (GFact.Out o) → Extractable registry o (t.eval tv) →
       o = t.eval tv
 
+/-- The gate for the anchored source: the old flag, or a structural carrier with a
+constructor-built query — exactly the shape of `Refutation.Checker.sharpTermGate`. -/
+def anchoredGate (registry : GRuleRegistry Sig) (t : Sig.GTermPattern) : Bool :=
+  registry.theory.syntacticMatching
+    || (registry.theory.constructorStructural && t.constructorOnly)
+
+theorem anchorGate_of_anchoredGate {registry : GRuleRegistry Sig} {t : Sig.GTermPattern}
+    (h : anchoredGate registry t = true) : anchorGate registry = true := by
+  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | ⟨h, _⟩
+  · exact anchorGate_of_syntacticMatching h
+  · exact anchorGate_of_constructorStructural h
+
+/-- What the gate buys the query: its normalized instance *is* its plain instance at the
+normalized valuation. -/
+theorem normTerm_eval_of_anchoredGate {registry : GRuleRegistry Sig} {t : Sig.GTermPattern}
+    (h : anchoredGate registry t = true) (tv : Sig.TermValuation) :
+    registry.theory.normTerm (t.eval tv)
+      = t.eval fun m => registry.theory.normTerm (tv m) := by
+  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with hsyn | ⟨hcs, hco⟩
+  · have hid := registry.theory.syntacticMatching_sound hsyn
+    have hfun : (fun m => registry.theory.normTerm (tv m)) = tv := funext fun m => hid _
+    rw [hid, hfun]
+  · exact (structural_of_anchorGate (anchorGate_of_constructorStructural hcs)).normTerm_eval
+      tv t hco
+
 /-- **The anchored (Tamarin-precise) `KD` refinement.**  For a **self-anchored** output `t`, `KD(t)`
 is sourced by `[Out t]` alone — no deconstruct branches at all.  Sound via the anchoring lemma:
 `KD(t)` traces to some `Out(o)` exposing `t`, and self-anchoring forces `o = t`.  This is the lean,
-terminating source that matches Tamarin (and the hand-written ciphertext refinements). -/
+terminating source that matches Tamarin (and the hand-written ciphertext refinements).
+
+Modulo a collapsing carrier the whole argument runs at the normalized valuation: the query's
+stored instance is `normTerm (t.eval tv)`, the gate identifies that with `t.eval (normTerm ∘ tv)`,
+and `SelfAnchored` — being quantified over all valuations — applies there verbatim. -/
 theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    (hsyn : registry.theory.syntacticMatching = true)
-    (t : Sig.GTermPattern) :
+    (t : Sig.GTermPattern) (hgate : anchoredGate registry t = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
@@ -512,9 +696,14 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   simp only [Option.some.injEq] at hcases; subst cases
   obtain ⟨tv, iv, henv⟩ := hreal
   obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKD
-  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out hstd hsyn htr (iv querySlot) hpre hKD
-  have ho : o = t.eval tv := hmax tv (iv querySlot) hOut hchain
+  have hnorm := normTerm_eval_of_anchoredGate hgate tv
+  have hKD' : GFact.KD (t.eval fun m => registry.theory.normTerm (tv m)) ∈ state := by
+    rw [GFactPattern.evalT, registry.theory.normFact_eq] at hKD
+    simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hKD
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out_gated hstd
+    (anchorGate_of_anchoredGate hgate) htr (iv querySlot) hpre hKD'
+  have ho : o = t.eval fun m => registry.theory.normTerm (tv m) :=
+    hmax _ (iv querySlot) hOut hchain
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t] }, by simp, ?_⟩
   apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
@@ -522,8 +711,8 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   intro G hG
   simp only [List.mem_singleton] at hG
   subst G
-  simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
-    GFactPattern.eval] using hOut
+  rw [GFactPattern.evalT, registry.theory.normFact_eq]
+  simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
 
 /-! ## The derived alternatives (data) — compound facts only -/
 

@@ -38,6 +38,55 @@ def emitsC (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     a2.metas.all (· ∈ srcMetas) && decide (a2.subst σ.toSubst = C)
 
 -- ============================================================================
+-- The carrier gate
+-- ============================================================================
+
+/-! ### The carrier gate
+
+Coverage — "every registry conclusion either clashes the query or is named by a sibling
+source" — is a statement about *syntactic* matching of patterns, so it needs the step's
+stored (normalized) instance and the pattern's plain instance to agree.  A syntactic
+carrier gives that outright.  A carrier that folds a model's `equations:` into itself does
+not, but it still gives it on **destructor-free** terms, which is all a trace ever
+carries, provided
+
+* the carrier is **structural at constructors** (`constructorStructural`);
+* the registry is **variable-originating** (`groundedCert`), so a step's normalized
+  valuation is destructor-free at every meta a conclusion or an action can mention; and
+* the **query** is constructor-built.
+
+The gate is therefore the old flag *or* that triple — `true || _` reduces, so every model
+that used to pass still passes, definitionally unchanged.  This is literally the gate the
+reduction checker uses (`Refutation.Checker.sharpFactGate`); the two are proved equal by
+`certFactGate_eq` in `CertCheckSound`, which is also where the triple is cashed in.  It is
+re-stated here only because `GRuleRegistry.groundedB` is defined downstream of this file.
+-/
+
+/-- Variable origination for a whole registry.  Definitionally `GRuleRegistry.groundedB`
+(`CertCheckSound.groundedCert_eq`), inlined because `GProtocolRule.grounded` is defined in
+a module that imports this one. -/
+def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr =>
+    (lr.rule.conclusions.flatMap GFactPattern.metas
+        ++ lr.rule.actions.flatMap GActionPattern.metas).all fun m =>
+      decide (m ∈ lr.rule.premises.flatMap GFactPattern.metas ∨
+        m ∈ lr.rule.sideConditions.filterMap fun c =>
+          match c with
+          | .isFresh (.metaVar m') => some m'
+          | .isConst (.metaVar m') => some m'
+          | _ => none)
+
+/-- The carrier gate for a **fact** query. -/
+def certFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig) : Bool :=
+  registry.theory.syntacticMatching
+    || (registry.theory.constructorStructural && registry.groundedCert && F.constructorOnly)
+
+/-- The carrier gate for an **action** query. -/
+def certActionGate (registry : GRuleRegistry Sig) (Q : GActionPattern Sig) : Bool :=
+  registry.theory.syntacticMatching
+    || (registry.theory.constructorStructural && registry.groundedCert && Q.constructorOnly)
+
+-- ============================================================================
 -- Coverage: every non-clashing producer is named by some sibling source
 -- ============================================================================
 
@@ -53,7 +102,7 @@ def ActionSource.covers (j : Nat) (ap : GActionPattern Sig) : ActionSource Sig �
 matches it and is covered by some source in `cert`. -/
 def factCoverage (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
     (cert : FactCert Sig) : Bool :=
-  registry.theory.syntacticMatching &&
+  certFactGate registry F &&
   (List.range registry.rules.length).all fun j =>
     match registry.rules[j]? with
     | none => true
@@ -64,7 +113,7 @@ def factCoverage (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
 is covered by some source in `cert`. -/
 def actionCoverage (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
     (cert : ActionCert Sig) : Bool :=
-  registry.theory.syntacticMatching &&
+  certActionGate registry Q &&
   (List.range registry.rules.length).all fun j =>
     match registry.rules[j]? with
     | none => true

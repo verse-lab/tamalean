@@ -21,15 +21,18 @@ namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-- **Action→premise bridge** (unification check).  Every rule action that can
-emit `A` (does not `clash`) must match `A` and the rule must have `L` as a
-premise.  `L` need *not* be fully determined by `A`: a premise's undetermined
-parameters are renamed to fresh metas at offset `off` (above `A`'s metas — see
-`hoff`), so `L = fp.subst (σ.toSubstOffset off)` may carry fresh metas `≥ off`,
-threaded by `freshVal` in the soundness statement. -/
-def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+/-- **The registry scan** shared by the two action→premise checks: every rule action
+that can emit `A` (does not `clash`) must match `A`, and the rule must then have `L`
+among its premises.  `L` need *not* be fully determined by `A`: a premise's
+undetermined parameters are renamed to fresh metas at offset `off` (above `A`'s metas
+— see `hoff`), so `L = fp.subst (σ.toSubstOffset off)` may carry fresh metas `≥ off`,
+threaded by `freshVal` in the soundness statement.
+
+The scan is purely syntactic (`GActionPattern.clash`, `matchActionPat`), so on its own
+it is sound only where syntactic and normalized evaluation agree; that is exactly what
+the two gates below decide. -/
+def actionConsumesScan (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
     (L : GFactPattern Sig) (off : Nat) : Bool :=
-  registry.theory.syntacticMatching &&
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
     | none => true
@@ -39,6 +42,61 @@ def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern 
          | none => false
          | some σ =>
            lr.rule.premises.any fun fp => decide (fp.subst (σ.toSubstOffset off) = L))
+
+/-- **Action→premise bridge** (unification check), gated on an *identity-normalizing*
+carrier.  This is the legacy check the reduction checker's `consumes`/`freshUnique`/
+`chainUnique` arms still call: their soundness proofs cash the first conjunct in as
+`syntacticMatching = true`, so the flag cannot be weakened here without generalizing
+those proofs to normalized valuations.  A carrier that folds a model's `equations:`
+into itself (`syntacticMatching = false`) should use `actionConsumesFactCheckCS`. -/
+def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (L : GFactPattern Sig) (off : Nat) : Bool :=
+  registry.theory.syntacticMatching && actionConsumesScan registry A L off
+
+/-- **Action→premise bridge**, gated on the *conditional* law instead of the flag:
+the old flag **or** (carrier structural at constructors ∧ registry variable-originating
+∧ query constructor-built) — the gate `certActionGate`/`sharpActionGate` already use.
+`true || _` reduces, so every model that passed `actionConsumesFactCheckU` passes this
+one definitionally unchanged (`actionConsumesFactCheckCS_of_U`), while a carrier with
+destructor equations now passes too.
+
+Its soundness (`actionConsumes_premiseCS`, in `ReplayTactic`) concludes about the
+**normalized** valuations, which is all a collapsing carrier pins — see
+`GStep.normValuation_destructorFree` and `CollapseCounterexample`. -/
+def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+    (L : GFactPattern Sig) (off : Nat) : Bool :=
+  certActionGate registry A && actionConsumesScan registry A L off
+
+theorem actionConsumesFactCheckCS_of_U {registry : GRuleRegistry Sig}
+    {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
+    (h : actionConsumesFactCheckU registry A L off = true) :
+    actionConsumesFactCheckCS registry A L off = true := by
+  rw [actionConsumesFactCheckU, Bool.and_eq_true] at h
+  rw [actionConsumesFactCheckCS, Bool.and_eq_true]
+  exact ⟨by rw [certActionGate, h.1, Bool.true_or], h.2⟩
+
+/-- Evaluating a fact pattern under a fresh-extended valuation, modulo the theory. -/
+theorem GFactPattern.evalT_freshVal (T : GTheory Sig) {off : Nat}
+    {qv val : Sig.TermValuation} {p : GFactPattern Sig} (h : metaCeil p.metas ≤ off) :
+    p.evalT T (freshVal off qv val) = p.evalT T qv :=
+  congrArg T.normFact (GFactPattern.eval_freshVal h)
+
+/-- A linear fact pattern evaluates — modulo the theory — to a non-persistent fact:
+normalization is term-wise, so it preserves the fact's constructor and symbol. -/
+theorem GFactPattern.isPersistent_evalT_eq_false (T : GTheory Sig)
+    {L : GFactPattern Sig} (h : L.isLinear = true) (tv : Sig.TermValuation) :
+    (L.evalT T tv).isPersistent = false := by
+  unfold GFactPattern.evalT
+  rw [T.normFact_eq]
+  cases L with
+  | In t => rfl
+  | Out t => rfl
+  | Fr t => rfl
+  | KD t => simp [GFactPattern.isLinear] at h
+  | KU t => simp [GFactPattern.isLinear] at h
+  | ProtoFact s args =>
+      have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
+      simpa [GFactPattern.eval, GFact.mapTerms, GFact.isPersistent] using hs
 
 /-- **Action→premise bridge (core).**  Observing `A @ i` means step `i` consumes
 `L`, evaluated under the **extended** valuation `freshVal off qv val_i` which fills
@@ -56,6 +114,7 @@ theorem actionConsumes_premise (registry : GRuleRegistry Sig) {A : GActionPatter
     L.eval (freshVal off qv (dt[i]'hobs.1).valuation) ∈ (dt[i]'hobs.1).premise := by
   rw [actionConsumesFactCheckU, Bool.and_eq_true] at hchk
   obtain ⟨hsyn, hchk⟩ := hchk
+  rw [actionConsumesScan] at hchk
   obtain ⟨hi, hL, hrule, _, _, _, _⟩ := actionAtIdx_origin htr hobs
   have htheory := registry.step_theory htr hi
   have hsynStep : dt[i].theory.syntacticMatching = true := by

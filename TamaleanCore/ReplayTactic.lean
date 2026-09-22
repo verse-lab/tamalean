@@ -45,6 +45,11 @@ sub-plans, or replay errors with a count mismatch.
 Truly unsupported reductions/closers still `throwError` (no `sorry`).
 -/
 
+/-! The theory-aware action→premise bridges `actionConsumes_premiseCS` /
+`actionConsumesFactCS_sound` — the `consumes` reduction's verified primitive for a
+carrier that folds a model's `equations:` into itself — live in `RefutationChecker`,
+beside the `sharpActionGate` lemmas they are proved from. -/
+
 namespace TamaleanCore.Refutation.Checker
 
 open TamaleanCore
@@ -814,12 +819,23 @@ elab "replay" planStx:term : tactic => do
     let registry := htrArgs[1]!
     let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
     let registryTheory ← mkAppM ``GRuleRegistry.theory #[registry]
-    let hsynTy ← mkEq (← mkAppM ``GTheory.syntacticMatching #[registryTheory])
-      (mkConst ``Bool.true)
-    let hsyn ← try
-      mkDecideProof hsynTy
-    catch _ =>
+    let synExpr ← mkAppM ``GTheory.syntacticMatching #[registryTheory]
+    let hsynTy ← mkEq synExpr (mkConst ``Bool.true)
+    -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))` — it performs
+    -- no reduction, so a `false` flag used to slip past this guard and surface as a kernel
+    -- type mismatch at the end of the declaration.  Reduce the flag ourselves.
+    --
+    -- Replay is legacy for a reason: every lemma it dispatches to (`rawObservation`'s
+    -- `actionAtIdx_iff_of_syntacticMatching`, the `evalT_eq_eval_of_syntacticMatching`
+    -- rewrites in the `actionOrigin`/`producer` arms, `collectTermBinds`' recovered
+    -- `valuation m = t` equations) works at the *raw* valuation.  Under a carrier with
+    -- collapse rules only the **normalized** valuation is pinned, so porting `replay` is
+    -- not a gate flip: the whole interpreter has to move to normalized valuations, as
+    -- `actionOrigin_sound` and `actionConsumes_premiseCS` did.  `check`/`certify` already
+    -- run there.
+    unless (← withDefault <| whnf synExpr).isConstOf ``Bool.true do
       throwError "replay: legacy replay requires a syntactic (identity-normalizing) theory; use `check`/`certify` for theory-aware plans"
+    let hsyn ← mkDecideProof hsynTy
     let (hsynId, g2) ← g2.note `hReplayRegistrySyn hsyn
     -- The antecedent has one observation per `consumes`/`actionOrigin` in the plan.
     let obsPats ← collectObsPatterns planExpr

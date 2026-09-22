@@ -1,4 +1,5 @@
 import TamaleanCore.CertCheck
+import TamaleanCore.RefutationChecker
 
 /-!
 # Soundness of the certificate checker
@@ -11,6 +12,26 @@ by a certificate source whose `emit`/`chase` obligation is discharged by the
 `Bridge` lemmas (the `chase` case recursing at lower fuel).  Per-node reasoning
 mirrors `checkFactQuery_sound`; only the source is now obtained from the
 certificate's coverage rather than an all-rules scan.
+
+## What the carrier gate buys
+
+`factCoverage`/`actionCoverage` used to demand `registry.theory.syntacticMatching`
+outright, and the proof below then rewrote every `evalT` to `eval` in one step.  The
+gate is now the disjunction `certFactGate`/`certActionGate` (see `CertCheck`), so the
+proof runs in the two branches the gate opens, packaged as `CertGate`:
+
+* **syntactic** — `evalT = eval` everywhere, exactly as before; or
+* **structural** — the carrier is the identity on destructor-free terms and the registry
+  is variable-originating, so `evalT = eval` holds at the *normalized* valuation, which
+  is all the argument ever needs (the WLOG lemma `evalT_normalize_valuation` moves it
+  there, and `GStep.normValuation_destructorFree` supplies destructor-freeness).
+
+Because the normalized valuation is the only one a general carrier pins, the statements
+speak about `evalT` rather than `eval`: the query observed is `Q.evalT registry.theory qv`
+(definitionally `registry.actionAtIdx dt (Q.eval qv) i`, the surface DSL's own reading),
+and so is the witness.  Under `syntacticMatching` the two coincide, so nothing that used
+to be provable is lost — `checkActionCert_sound_of_syntacticMatching` restates the old
+form verbatim.
 -/
 
 namespace TamaleanCore
@@ -64,37 +85,188 @@ theorem checkFactSourceList_mem (registry : GRuleRegistry Sig) (C : GActionPatte
     · exact ih h.2 hm'
 
 -- ============================================================================
+-- The carrier gate, cashed in
+-- ============================================================================
+
+/-- The inlined origination check of `CertCheck` is the one the reduction gates use. -/
+theorem GRuleRegistry.groundedCert_eq (registry : GRuleRegistry Sig) :
+    registry.groundedCert = registry.groundedB := rfl
+
+/-- The certificate checker's fact gate **is** the reduction checker's. -/
+theorem certFactGate_eq (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+    certFactGate registry F = Refutation.Checker.sharpFactGate registry F := rfl
+
+/-- The certificate checker's action gate **is** the reduction checker's. -/
+theorem certActionGate_eq (registry : GRuleRegistry Sig) (Q : GActionPattern Sig) :
+    certActionGate registry Q = Refutation.Checker.sharpActionGate registry Q := rfl
+
+/-- What a passing gate hands the soundness proof: either the carrier is syntactic, or it
+is structural at constructors **and** the registry is variable-originating.  Both branches
+give "normalized evaluation is plain evaluation" on everything a trace carries; the
+lemmas below are the two-branch form of that. -/
+def CertGate (registry : GRuleRegistry Sig) : Prop :=
+  registry.theory.syntacticMatching = true ∨
+    (registry.theory.ConstructorStructural ∧ registry.Grounded)
+
+theorem CertGate.of_factGate {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (h : certFactGate registry F = true) : CertGate registry := by
+  rw [certFactGate_eq] at h
+  rcases Refutation.Checker.sharpFactGate_cases h with hsyn | ⟨hgr, _⟩
+  · exact Or.inl hsyn
+  · exact Or.inr ⟨Refutation.Checker.sharpFactGate_structural h, hgr⟩
+
+theorem CertGate.of_actionGate {registry : GRuleRegistry Sig} {Q : GActionPattern Sig}
+    (h : certActionGate registry Q = true) : CertGate registry := by
+  rw [certActionGate_eq] at h
+  rcases Refutation.Checker.sharpActionGate_cases h with hsyn | ⟨hgr, _⟩
+  · exact Or.inl hsyn
+  · exact Or.inr ⟨Refutation.Checker.sharpActionGate_structural h, hgr⟩
+
+/-- **Query side, facts.**  Under the gate, a fact query available in a reachable state
+evaluates without normalization at the normalized valuation. -/
+theorem certFactGate_query {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (hgate : certFactGate registry F = true)
+    {s : GState Sig} {tr : GDetailedTrace Sig}
+    (hsteps : GSteps registry initialState tr s)
+    (tv : Sig.TermValuation) (hmem : F.evalT registry.theory tv ∈ s) :
+    F.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
+      = F.eval (fun m => registry.theory.normTerm (tv m)) := by
+  rw [certFactGate_eq] at hgate
+  exact Refutation.Checker.sharpFactGate_query hgate hsteps tv hmem
+
+/-- **Query side, actions.** -/
+theorem certActionGate_query {registry : GRuleRegistry Sig} {Q : GActionPattern Sig}
+    (hgate : certActionGate registry Q = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (tv : Sig.TermValuation) {i : Nat}
+    (hobs : dt.actionAtIdx (Q.evalT registry.theory tv) i) :
+    Q.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
+      = Q.eval (fun m => registry.theory.normTerm (tv m)) := by
+  rw [certActionGate_eq] at hgate
+  exact Refutation.Checker.sharpActionGate_query hgate htr tv hobs
+
+/-- **Source side, conclusions.** -/
+theorem CertGate.source_conclusion {registry : GRuleRegistry Sig} (hg : CertGate registry)
+    {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)
+    (htheory : ra.theory = registry.theory) (hside : ra.sideConditionsHold)
+    {s₀ : GState Sig} {tr : GDetailedTrace Sig}
+    (hpre : GSteps registry initialState tr s₀) (hprem : ∀ f ∈ ra.premise, f ∈ s₀)
+    {fp : GFactPattern Sig} (hfp : fp ∈ ra.lawfulRule.rule.conclusions) :
+    fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
+      = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
+  rcases hg with hsyn | ⟨hstr, hgr⟩
+  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside
+      (fun f hf t ht =>
+        reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hfp
+
+/-- **Source side, actions.** -/
+theorem CertGate.source_action {registry : GRuleRegistry Sig} (hg : CertGate registry)
+    {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)
+    (htheory : ra.theory = registry.theory) (hside : ra.sideConditionsHold)
+    {s₀ : GState Sig} {tr : GDetailedTrace Sig}
+    (hpre : GSteps registry initialState tr s₀) (hprem : ∀ f ∈ ra.premise, f ∈ s₀)
+    {ap : GActionPattern Sig} (hap : ap ∈ ra.lawfulRule.rule.actions) :
+    ap.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
+      = ap.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
+  rcases hg with hsyn | ⟨hstr, hgr⟩
+  · exact GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  · exact GStep.action_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside
+      (fun f hf t ht =>
+        reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hap
+
+/-- **Source side, premises.**  A rule's premise is constructor-built and its instance is
+available in the reachable pre-state, hence destructor-free — so it too evaluates without
+normalization at the step's normalized valuation. -/
+theorem CertGate.source_premise {registry : GRuleRegistry Sig} (hg : CertGate registry)
+    {ra : GStep Sig} (htheory : ra.theory = registry.theory)
+    {s₀ : GState Sig} {tr : GDetailedTrace Sig}
+    (hpre : GSteps registry initialState tr s₀) (hprem : ∀ f ∈ ra.premise, f ∈ s₀)
+    {p : GFactPattern Sig} (hp : p ∈ ra.lawfulRule.rule.premises) :
+    p.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
+      = p.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
+  rcases hg with hsyn | ⟨hstr, hgr⟩
+  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  · have hco := GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid
+    simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+    have hmem : p.evalT registry.theory ra.valuation ∈ ra.premise := by
+      rw [← htheory]; exact GStep.mem_premise.mpr ⟨p, hp, rfl⟩
+    exact GFactPattern.evalT_eq_eval_normTv _ hstr p (hco.1.1 p hp) ra.valuation
+      (fun t ht => reachable_destructorFree_of_structural hstr hgr hpre _ (hprem _ hmem) t ht)
+
+/-- Extending a normalized valuation with a normalized one stays normalized. -/
+theorem freshVal_normalized (T : GTheory Sig) (off : Nat) {qv val : Sig.TermValuation}
+    (hqv : ∀ m, T.normTerm (qv m) = qv m) (hval : ∀ m, T.normTerm (val m) = val m) :
+    ∀ m, T.normTerm (freshVal off qv val m) = freshVal off qv val m := by
+  intro m
+  by_cases h : off ≤ m.val
+  · rw [show freshVal off qv val m = val ⟨m.val - off⟩ from by simp [freshVal, h]]
+    exact hval _
+  · rw [show freshVal off qv val m = qv m from by simp [freshVal, h]]
+    exact hqv _
+
+/-- A normalized instance is a fixed point of the carrier (fact level). -/
+theorem GFactPattern.normFact_evalT (T : GTheory Sig) (F : GFactPattern Sig)
+    (ρ : Sig.TermValuation) : T.normFact (F.evalT T ρ) = F.evalT T ρ :=
+  T.normFact_idempotent _
+
+/-- A normalized instance is a fixed point of the carrier (action level). -/
+theorem GActionPattern.normAction_evalT (T : GTheory Sig) (A : GActionPattern Sig)
+    (ρ : Sig.TermValuation) : T.normAction (A.evalT T ρ) = A.evalT T ρ :=
+  T.normAction_idempotent _
+
+/-- The surface DSL's registry-aware occurrence **is** occurrence of the normalized
+instance — definitionally, so the statements below are the DSL's own reading. -/
+theorem GRuleRegistry.actionAtIdx_eq_evalT (registry : GRuleRegistry Sig)
+    (dt : GDetailedTrace Sig) (A : GActionPattern Sig) (tv : Sig.TermValuation) (i : Nat) :
+    registry.actionAtIdx dt (A.eval tv) i = dt.actionAtIdx (A.evalT registry.theory tv) i := rfl
+
+-- ============================================================================
 -- Fact-certificate soundness (recursion on the fuel bound)
 -- ============================================================================
 
-theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
+/-- The fact-certificate core, run at an **already normalized** valuation — the only shape
+a general carrier pins down.  `checkFactCert_sound` is this lemma with the query
+valuation normalized first (which the WLOG lemma says changes nothing). -/
+theorem checkFactCert_sound_norm (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
     (fuel : Nat) :
     ∀ (cert : FactCert Sig) (F : GFactPattern Sig),
       factCertDepth cert ≤ fuel → checkFactCert registry C F cert = true →
       ∀ {dt : GDetailedTrace Sig} (_htr : registry.DetailedTraces dt)
-        (qv : Sig.TermValuation) {i : Nat} {s₁ : GState Sig},
+        (qv : Sig.TermValuation)
+        (_hqv : ∀ m, registry.theory.normTerm (qv m) = qv m)
+        {i : Nat} {s₁ : GState Sig},
         GSteps registry initialState (dt.take i) s₁ → F.eval qv ∈ s₁ →
-        ∃ k, k < i ∧ dt.actionAtIdx (C.eval qv) k := by
-  intro cert F hd hchk dt htr qv i s₁ hpre hf
-  obtain ⟨j, hjlen, hji, hc, hrule, _hside⟩ := fact_origin hpre hf
+        ∃ k, k < i ∧ dt.actionAtIdx (C.evalT registry.theory qv) k := by
+  intro cert F hd hchk dt htr qv hqv i s₁ hpre hf
+  obtain ⟨j, hjlen, hji, hc, hrule, hside⟩ := fact_origin hpre hf
   rw [GStep.mem_conclusion] at hc
   obtain ⟨fp', hfp', hcev⟩ := hc
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
   have hchk' := Bool.and_eq_true_iff.mp (by simpa only [checkFactCert] using hchk)
   obtain ⟨hcovFull, hlist⟩ := hchk'
   have hcov' := Bool.and_eq_true_iff.mp (by simpa only [factCoverage] using hcovFull)
-  obtain ⟨hsyn, hcov⟩ := hcov'
+  obtain ⟨hgate, hcov⟩ := hcov'
+  have hg : CertGate registry := CertGate.of_factGate hgate
   have htheory := registry.step_theory htr hjlen
-  have hsynStep : dt[j].theory.syntacticMatching = true := by
-    rw [htheory]
-    exact hsyn
-  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at hcev
+  -- the producing step's own prefix run, and its premises in the state it reached
+  have hjtake : j < (dt.take i).length := by simp only [List.length_take]; omega
+  obtain ⟨t₁, t₂, hprej, htj⟩ := hpre.decompose hjtake
+  rw [List.getElem_take] at htj
+  have hmin : min j i = j := by omega
+  rw [List.take_take, hmin] at hprej
+  have hpremAvail : ∀ f ∈ dt[j].premise, f ∈ t₁ := htj.premise_avail
+  -- the producing conclusion, at the step's *normalized* valuation
+  have hcevN : fp'.eval (fun m => registry.theory.normTerm (dt[j].valuation m)) = F.eval qv := by
+    rw [← hcev, htheory,
+      GFactPattern.evalT_normalize_valuation registry.theory fp' dt[j].valuation,
+      hg.source_conclusion hrule htheory hside hprej hpremAvail hfp']
   have hcj := (List.all_eq_true.mp hcov) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
   have hcfp := (List.all_eq_true.mp hcj) fp' hfp'
   rw [Bool.or_eq_true] at hcfp
   rcases hcfp with hclash | hmatch
-  · exact absurd hcev (GFactPattern.clash_sound hclash dt[j].valuation qv)
+  · exact absurd hcevN (GFactPattern.clash_sound hclash _ qv)
   · rw [Bool.and_eq_true] at hmatch
     obtain ⟨_, hcovered⟩ := hmatch
     rw [List.any_eq_true] at hcovered
@@ -116,14 +288,22 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
         rw [Bool.and_eq_true] at ha2cond
         obtain ⟨ha2metas, ha2subst⟩ := ha2cond
         have hsubstEq : a2.subst σ.toSubst = C := of_decide_eq_true ha2subst
-        have hagree := val_agree_of_matchFact hm hcev
-        have hcovm : ∀ id ∈ a2.metas, dt[j].valuation id = (σ.toSubst id).eval qv := by
+        have hagree := val_agree_of_matchFact hm hcevN
+        have hcovm : ∀ id ∈ a2.metas,
+            registry.theory.normTerm (dt[j].valuation id) = (σ.toSubst id).eval qv := by
           intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp ha2metas id hid))
+        have hchain : a2.evalT dt[j].theory dt[j].valuation = C.eval qv := by
+          rw [htheory,
+            GActionPattern.evalT_normalize_valuation registry.theory a2 dt[j].valuation,
+            hg.source_action hrule htheory hside hprej hpremAvail ha2mem,
+            actionTarget_eval hcovm, hsubstEq]
+        have hCnorm : C.evalT registry.theory qv = C.eval qv := by
+          show registry.theory.normAction (C.eval qv) = C.eval qv
+          rw [← hchain, htheory]
+          exact registry.theory.normAction_idempotent _
         refine ⟨j, hji, GDetailedTrace.actionAtIdx_intro hjlen ?_⟩
-        rw [GStep.mem_label]
-        exact ⟨a2, ha2mem, by
-          rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep,
-            actionTarget_eval hcovm, hsubstEq]⟩
+        rw [hCnorm, GStep.mem_label]
+        exact ⟨a2, ha2mem, hchain⟩
     | chase ix src premise sub =>
       rw [FactSource.covers, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hscov
       obtain ⟨hix, hsrc⟩ := hscov; subst ix; subst src
@@ -137,71 +317,117 @@ theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern S
         have hdsub : 1 + factCertDepth sub ≤ fuel :=
           le_trans (FactSource.depth_le_depthMax (cert := cert) hsmem) hd
         obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
-        have hjtake : j < (dt.take i).length := by simp only [List.length_take]; omega
-        obtain ⟨t₁, t₂, hprej, htj⟩ := hpre.decompose hjtake
-        rw [List.getElem_take] at htj
-        have hmin : min j i = j := by omega
-        rw [List.take_take, hmin] at hprej
-        -- The extended valuation `qv'`: `qv` below the fresh offset, the
-        -- producing step's values at the renamed fresh metas above it.
-        -- The fact query is unchanged below the offset, so the producing
-        -- conclusion still matches it under `qv'`.
-        have hFqv : fp'.eval dt[j].valuation
-            = F.eval (freshVal (freshOffset F C) qv dt[j].valuation) := by
-          rw [hcev]; exact (GFactPattern.eval_freshVal (off := freshOffset F C)
+        -- The extended valuation: `qv` below the fresh offset, the producing step's
+        -- *normalized* values at the renamed fresh metas above it.  The fact query is
+        -- unchanged below the offset, so the producing conclusion still matches it.
+        have hFqv : fp'.eval (fun m => registry.theory.normTerm (dt[j].valuation m))
+            = F.eval (freshVal (freshOffset F C) qv
+                (fun m => registry.theory.normTerm (dt[j].valuation m))) := by
+          rw [hcevN]; exact (GFactPattern.eval_freshVal (off := freshOffset F C)
             (Nat.le_max_left _ _)).symm
         have hagree := val_agree_of_matchFact hm hFqv
-        -- Bridge: the chased premise under `qv'` is the actual trace premise.
+        -- Bridge: the chased premise under the extended valuation is the actual premise.
         have hbridge : (chaseFactQuery C F σ premise).eval
-            (freshVal (freshOffset F C) qv dt[j].valuation) = premise.eval dt[j].valuation :=
-          toSubstOffset_eval σ (freshOffset F C) qv dt[j].valuation premise
+            (freshVal (freshOffset F C) qv
+              (fun m => registry.theory.normTerm (dt[j].valuation m)))
+            = premise.eval (fun m => registry.theory.normTerm (dt[j].valuation m)) :=
+          toSubstOffset_eval σ (freshOffset F C) qv
+            (fun m => registry.theory.normTerm (dt[j].valuation m)) premise
             (fun id _ hsome => hagree id (matchFactPat_dom hm id hsome))
-        have hmemprem : premise.eval dt[j].valuation ∈ dt[j].premise := by
+        have hmemprem : premise.eval (fun m => registry.theory.normTerm (dt[j].valuation m))
+            ∈ dt[j].premise := by
           rw [GStep.mem_premise]
-          exact ⟨premise, of_decide_eq_true hpremmem,
-            GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep _ _⟩
+          exact ⟨premise, of_decide_eq_true hpremmem, by
+            rw [htheory,
+              GFactPattern.evalT_normalize_valuation registry.theory premise dt[j].valuation,
+              hg.source_premise htheory hprej hpremAvail (of_decide_eq_true hpremmem)]⟩
         have hmemt1 : (chaseFactQuery C F σ premise).eval
-            (freshVal (freshOffset F C) qv dt[j].valuation) ∈ t₁ := by
+            (freshVal (freshOffset F C) qv
+              (fun m => registry.theory.normTerm (dt[j].valuation m))) ∈ t₁ := by
           rw [hbridge]; exact htj.premise_avail _ hmemprem
+        have hqv2 : ∀ m, registry.theory.normTerm
+            (freshVal (freshOffset F C) qv
+              (fun m => registry.theory.normTerm (dt[j].valuation m)) m)
+            = freshVal (freshOffset F C) qv
+              (fun m => registry.theory.normTerm (dt[j].valuation m)) m :=
+          freshVal_normalized registry.theory _ hqv
+            (fun m => registry.theory.normTerm_idempotent _)
         have hsubchk : checkFactCert registry C (chaseFactQuery C F σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        obtain ⟨k, hki, hk⟩ := checkFactCert_sound registry C n sub (chaseFactQuery C F σ premise)
-          (by omega) hsubchk htr (freshVal (freshOffset F C) qv dt[j].valuation) hprej hmemt1
+        obtain ⟨k, hki, hk⟩ := checkFactCert_sound_norm registry C n sub
+          (chaseFactQuery C F σ premise) (by omega) hsubchk htr
+          (freshVal (freshOffset F C) qv
+            (fun m => registry.theory.normTerm (dt[j].valuation m))) hqv2 hprej hmemt1
         -- the witness `k < j < i`; `C`'s metas lie below the offset, so its value is the same.
-        exact ⟨k, Nat.lt_trans hki hji, by rwa [GActionPattern.eval_freshVal
-          (off := freshOffset F C) (Nat.le_max_right _ _)] at hk⟩
+        have hCsame : C.evalT registry.theory
+            (freshVal (freshOffset F C) qv
+              (fun m => registry.theory.normTerm (dt[j].valuation m)))
+            = C.evalT registry.theory qv := by
+          show registry.theory.normAction (C.eval _) = registry.theory.normAction (C.eval qv)
+          rw [GActionPattern.eval_freshVal (off := freshOffset F C) (Nat.le_max_right _ _)]
+        exact ⟨k, Nat.lt_trans hki hji, by rwa [hCsame] at hk⟩
   termination_by fuel
+
+/-- **Fact-certificate soundness.**  A validated fact certificate turns "the query's
+normalized instance is available after `i` steps" into "the consequent's normalized
+instance is observed strictly earlier". -/
+theorem checkFactCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
+    (fuel : Nat) :
+    ∀ (cert : FactCert Sig) (F : GFactPattern Sig),
+      factCertDepth cert ≤ fuel → checkFactCert registry C F cert = true →
+      ∀ {dt : GDetailedTrace Sig} (_htr : registry.DetailedTraces dt)
+        (qv : Sig.TermValuation) {i : Nat} {s₁ : GState Sig},
+        GSteps registry initialState (dt.take i) s₁ →
+        F.evalT registry.theory qv ∈ s₁ →
+        ∃ k, k < i ∧ dt.actionAtIdx (C.evalT registry.theory qv) k := by
+  intro cert F hd hchk dt htr qv i s₁ hpre hf
+  have hcov' := Bool.and_eq_true_iff.mp
+    (by simpa only [factCoverage] using
+      (Bool.and_eq_true_iff.mp (by simpa only [checkFactCert] using hchk)).1)
+  have hgate : certFactGate registry F = true := hcov'.1
+  have hFn : F.eval (fun m => registry.theory.normTerm (qv m)) ∈ s₁ := by
+    rw [← certFactGate_query hgate hpre qv hf,
+      ← GFactPattern.evalT_normalize_valuation registry.theory F qv]
+    exact hf
+  obtain ⟨k, hki, hk⟩ := checkFactCert_sound_norm registry C fuel cert F hd hchk htr
+    (fun m => registry.theory.normTerm (qv m))
+    (fun m => registry.theory.normTerm_idempotent _) hpre hFn
+  refine ⟨k, hki, ?_⟩
+  rwa [← GActionPattern.evalT_normalize_valuation registry.theory C qv] at hk
 
 -- ============================================================================
 -- Top-level (antecedent action) soundness
 -- ============================================================================
 
-theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
+/-- The action-certificate core, at an already normalized valuation. -/
+theorem checkActionCert_sound_norm (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
     (Q : GActionPattern Sig) (cert : ActionCert Sig)
     (hchk : checkActionCert registry C Q cert = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    (hqv : ∀ m, registry.theory.normTerm (qv m) = qv m)
     {i : Nat} (hobs : dt.actionAtIdx (Q.eval qv) i) :
-    ∃ k, k ≤ i ∧ dt.actionAtIdx (C.eval qv) k ∧
+    ∃ k, k ≤ i ∧ dt.actionAtIdx (C.evalT registry.theory qv) k ∧
       (cert.all ActionSource.isChase = true → k < i) := by
-  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
+  obtain ⟨hi, hL, hrule, hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hobs
   rw [GStep.mem_label] at hL
   obtain ⟨ap', hap', haev⟩ := hL
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hrule
   have hchk' := Bool.and_eq_true_iff.mp (by simpa only [checkActionCert] using hchk)
   obtain ⟨hcovFull, hlist⟩ := hchk'
   have hcov' := Bool.and_eq_true_iff.mp (by simpa only [actionCoverage] using hcovFull)
-  obtain ⟨hsyn, hcov⟩ := hcov'
+  obtain ⟨hgate, hcov⟩ := hcov'
+  have hg : CertGate registry := CertGate.of_actionGate hgate
   have htheory := registry.step_theory htr hi
-  have hsynStep : dt[i].theory.syntacticMatching = true := by
-    rw [htheory]
-    exact hsyn
-  rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep] at haev
+  have haevN : ap'.eval (fun m => registry.theory.normTerm (dt[i].valuation m)) = Q.eval qv := by
+    rw [← haev, htheory,
+      GActionPattern.evalT_normalize_valuation registry.theory ap' dt[i].valuation,
+      hg.source_action hrule htheory hside hpre hprem hap']
   have hcj := (List.all_eq_true.mp hcov) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
   have hcap := (List.all_eq_true.mp hcj) ap' hap'
   rw [Bool.or_eq_true] at hcap
   rcases hcap with hclash | hmatch
-  · exact absurd haev (GActionPattern.clash_sound hclash dt[i].valuation qv)
+  · exact absurd haevN (GActionPattern.clash_sound hclash _ qv)
   · rw [Bool.and_eq_true] at hmatch
     obtain ⟨_, hcovered⟩ := hmatch
     rw [List.any_eq_true] at hcovered
@@ -223,15 +449,23 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
         rw [Bool.and_eq_true] at ha2cond
         obtain ⟨ha2metas, ha2subst⟩ := ha2cond
         have hsubstEq : a2.subst σ.toSubst = C := of_decide_eq_true ha2subst
-        have hagree := val_agree_of_matchAction hm haev
-        have hcovm : ∀ id ∈ a2.metas, dt[i].valuation id = (σ.toSubst id).eval qv := by
+        have hagree := val_agree_of_matchAction hm haevN
+        have hcovm : ∀ id ∈ a2.metas,
+            registry.theory.normTerm (dt[i].valuation id) = (σ.toSubst id).eval qv := by
           intro id hid; exact hagree id (of_decide_eq_true (List.all_eq_true.mp ha2metas id hid))
+        have hchain : a2.evalT dt[i].theory dt[i].valuation = C.eval qv := by
+          rw [htheory,
+            GActionPattern.evalT_normalize_valuation registry.theory a2 dt[i].valuation,
+            hg.source_action hrule htheory hside hpre hprem ha2mem,
+            actionTarget_eval hcovm, hsubstEq]
+        have hCnorm : C.evalT registry.theory qv = C.eval qv := by
+          show registry.theory.normAction (C.eval qv) = C.eval qv
+          rw [← hchain, htheory]
+          exact registry.theory.normAction_idempotent _
         refine ⟨i, le_refl i, GDetailedTrace.actionAtIdx_intro hi ?_,
           fun h => absurd (List.all_eq_true.mp h _ hsmem) (by simp [ActionSource.isChase])⟩
-        rw [GStep.mem_label]
-        exact ⟨a2, ha2mem, by
-          rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep,
-            actionTarget_eval hcovm, hsubstEq]⟩
+        rw [hCnorm, GStep.mem_label]
+        exact ⟨a2, ha2mem, hchain⟩
     | chase ix src premise sub =>
       rw [ActionSource.covers, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hscov
       obtain ⟨hix, hsrc⟩ := hscov; subst ix; subst src
@@ -242,32 +476,89 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
       | some σ =>
         rw [hm, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hsvalid
         obtain ⟨⟨⟨_, hpremmem⟩, hsubcov⟩, hsublist⟩ := hsvalid
-        -- The extended valuation, with offset above the antecedent query `Q`
-        -- and the consequent `C` (the offset used by `chaseFactQueryA`).
-        have hQqv : ap'.eval dt[i].valuation
-            = Q.eval (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) := by
-          rw [haev]; exact (GActionPattern.eval_freshVal
+        -- The extended valuation, with offset above the antecedent query `Q` and the
+        -- consequent `C` (the offset used by `chaseFactQueryA`).
+        have hQqv : ap'.eval (fun m => registry.theory.normTerm (dt[i].valuation m))
+            = Q.eval (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+                (fun m => registry.theory.normTerm (dt[i].valuation m))) := by
+          rw [haevN]; exact (GActionPattern.eval_freshVal
             (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_left _ _)).symm
         have hagree := val_agree_of_matchAction hm hQqv
         have hbridge : (chaseFactQueryA C Q σ premise).eval
-            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation)
-            = premise.eval dt[i].valuation :=
-          toSubstOffset_eval σ (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation premise
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+              (fun m => registry.theory.normTerm (dt[i].valuation m)))
+            = premise.eval (fun m => registry.theory.normTerm (dt[i].valuation m)) :=
+          toSubstOffset_eval σ (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+            (fun m => registry.theory.normTerm (dt[i].valuation m)) premise
             (fun id _ hsome => hagree id (matchActionPat_dom hm id hsome))
-        have hmemprem : premise.eval dt[i].valuation ∈ dt[i].premise := by
+        have hmemprem : premise.eval (fun m => registry.theory.normTerm (dt[i].valuation m))
+            ∈ dt[i].premise := by
           rw [GStep.mem_premise]
-          exact ⟨premise, of_decide_eq_true hpremmem,
-            GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynStep _ _⟩
+          exact ⟨premise, of_decide_eq_true hpremmem, by
+            rw [htheory,
+              GFactPattern.evalT_normalize_valuation registry.theory premise dt[i].valuation,
+              hg.source_premise htheory hpre hprem (of_decide_eq_true hpremmem)]⟩
         have hmems1 : (chaseFactQueryA C Q σ premise).eval
-            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) ∈ s₁ := by
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+              (fun m => registry.theory.normTerm (dt[i].valuation m))) ∈ s₁ := by
           rw [hbridge]; exact hprem _ hmemprem
+        have hqv2 : ∀ m, registry.theory.normTerm
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+              (fun m => registry.theory.normTerm (dt[i].valuation m)) m)
+            = freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+              (fun m => registry.theory.normTerm (dt[i].valuation m)) m :=
+          freshVal_normalized registry.theory _ hqv
+            (fun m => registry.theory.normTerm_idempotent _)
         have hsubchk : checkFactCert registry C (chaseFactQueryA C Q σ premise) sub = true := by
           rw [checkFactCert, Bool.and_eq_true]; exact ⟨hsubcov, hsublist⟩
-        obtain ⟨k, hki, hk⟩ := checkFactCert_sound registry C (factCertDepth sub) sub
+        obtain ⟨k, hki, hk⟩ := checkFactCert_sound_norm registry C (factCertDepth sub) sub
           (chaseFactQueryA C Q σ premise) (le_refl _) hsubchk htr
-          (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv dt[i].valuation) hpre hmems1
-        exact ⟨k, Nat.le_of_lt hki, by rwa [GActionPattern.eval_freshVal
-          (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_right _ _)] at hk,
-          fun _ => hki⟩
+          (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+            (fun m => registry.theory.normTerm (dt[i].valuation m))) hqv2 hpre hmems1
+        have hCsame : C.evalT registry.theory
+            (freshVal (max (metaCeil Q.metas) (metaCeil C.metas)) qv
+              (fun m => registry.theory.normTerm (dt[i].valuation m)))
+            = C.evalT registry.theory qv := by
+          show registry.theory.normAction (C.eval _) = registry.theory.normAction (C.eval qv)
+          rw [GActionPattern.eval_freshVal
+            (off := max (metaCeil Q.metas) (metaCeil C.metas)) (Nat.le_max_right _ _)]
+        exact ⟨k, Nat.le_of_lt hki, by rwa [hCsame] at hk, fun _ => hki⟩
+
+/-- **Top-level certificate soundness.**  `hobs`/the witness are stated on the *normalized*
+instance — definitionally `registry.actionAtIdx dt (Q.eval qv) i`, the surface DSL's own
+reading (`GRuleRegistry.actionAtIdx_eq_evalT`). -/
+theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern Sig)
+    (Q : GActionPattern Sig) (cert : ActionCert Sig)
+    (hchk : checkActionCert registry C Q cert = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    {i : Nat} (hobs : dt.actionAtIdx (Q.evalT registry.theory qv) i) :
+    ∃ k, k ≤ i ∧ dt.actionAtIdx (C.evalT registry.theory qv) k ∧
+      (cert.all ActionSource.isChase = true → k < i) := by
+  have hgate : certActionGate registry Q = true :=
+    (Bool.and_eq_true_iff.mp (by simpa only [actionCoverage] using
+      (Bool.and_eq_true_iff.mp (by simpa only [checkActionCert] using hchk)).1)).1
+  have hobsN : dt.actionAtIdx (Q.eval (fun m => registry.theory.normTerm (qv m))) i := by
+    rw [← certActionGate_query hgate htr qv hobs,
+      ← GActionPattern.evalT_normalize_valuation registry.theory Q qv]
+    exact hobs
+  obtain ⟨k, hki, hk, hlt⟩ := checkActionCert_sound_norm registry C Q cert hchk htr
+    (fun m => registry.theory.normTerm (qv m))
+    (fun m => registry.theory.normTerm_idempotent _) hobsN
+  refine ⟨k, hki, ?_, hlt⟩
+  rwa [← GActionPattern.evalT_normalize_valuation registry.theory C qv] at hk
+
+/-- **Nothing is lost.**  For a syntactic carrier the statement above *is* the one this
+file used to prove, verbatim. -/
+theorem checkActionCert_sound_of_syntacticMatching (registry : GRuleRegistry Sig)
+    (hsyn : registry.theory.syntacticMatching = true)
+    (C : GActionPattern Sig) (Q : GActionPattern Sig) (cert : ActionCert Sig)
+    (hchk : checkActionCert registry C Q cert = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
+    {i : Nat} (hobs : dt.actionAtIdx (Q.eval qv) i) :
+    ∃ k, k ≤ i ∧ dt.actionAtIdx (C.eval qv) k ∧
+      (cert.all ActionSource.isChase = true → k < i) := by
+  rw [← GActionPattern.evalT_eq_eval_of_syntacticMatching registry.theory hsyn Q qv] at hobs
+  obtain ⟨k, hki, hk, hlt⟩ := checkActionCert_sound registry C Q cert hchk htr qv hobs
+  exact ⟨k, hki, by rwa [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hk, hlt⟩
 
 end TamaleanCore
