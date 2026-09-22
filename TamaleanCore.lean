@@ -23,11 +23,15 @@ import TamaleanCore.ConsumeBridge
 import TamaleanCore.CyclicCover
 import TamaleanCore.Deduction
 import TamaleanCore.DestructorLayer
+import TamaleanCore.DestructorFree
+import TamaleanCore.DestructorConservative
+import TamaleanCore.ConstructorLaws
+import TamaleanCore.RTheoryFresh
+import TamaleanCore.DestructorAlienHead
 import TamaleanCore.DestructorMatch
 import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
-import TamaleanCore.DSLDeep
 import TamaleanCore.Freshness
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck

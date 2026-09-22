@@ -151,6 +151,22 @@ structure GTheory (Sig : GProtocolSignature) where
   syntacticMatching_sound : syntacticMatching = true → ∀ t, normTerm t = t := by
     intro h
     simp at h
+  /-- **The conditional law.**  Normalization fixes the atoms and is argument-wise at every
+  non-destructor symbol.  Two consequences the checker lives on: it is the *identity* on
+  destructor-free terms, and — by the trace invariant (`DestructorFree.lean`) — every term
+  the checker ever sees is destructor-free.  This is what the reduction gates really ask for;
+  `syntacticMatching` is the degenerate case where it holds for all terms.  A destructor
+  layer over a free base sets it `true`; an AC carrier cannot (`pair(b,a)` reorders).
+
+  Stated inline rather than as `GTheory.ConstructorStructural`, which is downstream. -/
+  constructorStructural : Bool := false
+  constructorStructural_sound : constructorStructural = true →
+      (∀ n, normTerm (.fresh n) = .fresh n)
+        ∧ (∀ c, normTerm (.const c) = .const c)
+        ∧ (∀ f : Sig.FunSym, Sig.isDestructor f = false → ∀ args : List Sig.GTerm,
+            normTerm (.func f args) = .func f (args.map normTerm)) := by
+    intro h
+    simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
   closed-term fallback automatically; theories can install a stronger verified
   test (as the AC carrier `ofACSpec` does). -/
@@ -168,6 +184,9 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
   normFunc_congr := by simp_all
   syntacticMatching := true
   syntacticMatching_sound := by simp
+  constructorStructural := true
+  constructorStructural_sound := fun _ =>
+    ⟨fun _ => rfl, fun _ => rfl, fun _ _ args => by simp⟩
   clashTerm := GTermPattern.clash
   clashTerm_sound := by
     intro p q h tv tv'
