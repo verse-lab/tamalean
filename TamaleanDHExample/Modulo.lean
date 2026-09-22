@@ -41,13 +41,23 @@ open TamaleanCore TamaleanDHExample.DH
 def dhSyms : TamaleanTheories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
 
-/-- **The equational theory the statements below mention**: Tamarin's `diffie-hellman`,
-i.e. AC multiplication of exponents together with Lankford's thirteen rules. -/
+/-- **The equational theory the statements below mention**: Tamarin's `diffie-hellman`
+(AC multiplication of exponents together with Lankford's thirteen rules) **together with this
+model's own `equations:`** — `extract(sign(m,k)) = m` and the five `format` projections.  The
+two layers are combined by `RTheory.withDestructors`, which certifies the union with a single
+certificate. -/
 abbrev dhE : Normalization.Equations protocolSig.toGTermSignature :=
-  TamaleanTheories.DHGroup.eqs dhSyms
+  rtheory.equations
+
+/-- The builtin half of it is Tamarin's own DH theory… -/
+example : (TamaleanTheories.DHGroup.rtheory theorySymbols).equations
+    = TamaleanTheories.DHGroup.eqs dhSyms := rfl
+
+/-- …and `dhE` is that together with the model's six destructor equations. -/
+example : dhE = TamaleanTheories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
 
 /-- It is exactly the registry's theory. -/
-example : registry.theory = TamaleanTheories.DHGroup.theory protocolSig dhSyms := rfl
+example : registry.theory = GTheory.ofRTheory rtheory := rfl
 
 /-- A sample of what that contains: rule 1 of the thirteen, `exp(x, one) = x` — an
 equation the exponent-commutation fragment does not have. -/
@@ -59,7 +69,7 @@ the same normal form exactly when they are equal modulo those equations.  This i
 `DHGroup.theory_termEq_iff`, which rests on the certificate `DHGroup.top_cert`. -/
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
-  fun s t => (TamaleanTheories.DHGroup.theory_termEq_iff dhSyms s t).symm
+  fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm
 
 /-! ## `exec` as a trace formula -/
 

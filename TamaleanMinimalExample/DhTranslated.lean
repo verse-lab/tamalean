@@ -97,7 +97,10 @@ example : Dh.Alice_recvAndSendRule.valid .protocol = true := rfl
 open TamaleanCore in
 example : Dh.Bob_recvRule.valid .protocol = true := rfl
 /-- Tripwire: `diffie-hellman-commutation` selects the exponent-commutation fragment. -/
-example : Dh.registry.theory = TamaleanTheories.DH.theory Dh.protocolSig .exp := rfl
+example : Dh.registry.theory = TamaleanCore.GTheory.ofRTheory Dh.rtheory := rfl
+example : Dh.rtheory.equations
+    = (TamaleanCore.RTheory.ofAC (TamaleanCore.AC.towerSpec₁ Dh.Fun.exp)).equations
+        ++ Dh.destructors.equations := rfl
 
 /-! Equations become subterm-convergent destructor axioms; the intruder gets the
 matching `kd_*` deduction rules. -/

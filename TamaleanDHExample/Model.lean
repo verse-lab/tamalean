@@ -132,9 +132,13 @@ def protocolRules : List (GLawfulProtocolRule protocolSig) :=
 
 /- The whole translated model is a lawful registry using the DH theory. -/
 example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
-example : registry.theory =
-    TamaleanTheories.DHGroup.theory protocolSig
-      ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩ := rfl
+/- The carrier is Tamarin's full DH theory with this model's own `equations:` layered on top
+as destructors, so `E` is the union of the two. -/
+example : registry.theory = GTheory.ofRTheory rtheory := rfl
+example : rtheory.equations
+    = (TamaleanTheories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
+example : theorySymbols
+    = ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩ := rfl
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 

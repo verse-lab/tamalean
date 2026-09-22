@@ -1,7 +1,7 @@
 import TamaleanDHExample.Modulo
 import TamaleanCore.DerivedSources
 import TamaleanCore.Deduction
-import TamaleanTheories.DHGroup.Sources
+import TamaleanCore.DestructorAlienHead
 
 /-!
 # Source refinements for the signed-DH model, over Tamarin's full DH theory
@@ -9,8 +9,29 @@ import TamaleanTheories.DHGroup.Sources
 The counterpart of `Sources.lean` (which is stated over the exponent-commutation fragment)
 for `Model.lean`.  Over the full theory the one-step analysis "learned via `KD`, or built
 from the arguments" is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
-construction step *collapse* to an earlier-known term.  `DHGroup.ku_opaque_sources` adds
-the third case, and this file packages all three as a `RefinedSources`.
+construction step *collapse* to an earlier-known term.  The source lemma adds a third case,
+and this file packages all three as a `RefinedSources`.
+
+**What the carrier is now.**  A model's `equations:` block is no longer only a set of
+attacker rewrite rules: it is also folded into the registry's equational carrier, so
+
+    registry.theory = GTheory.ofRTheory rtheory
+    rtheory         = RTheory.withDestructors (DHGroup.rtheory theorySymbols) destructors …
+
+i.e. `E` is Tamarin's own `diffie-hellman` theory *together with* this model's six
+destructor equations (`extract`, `ex1`–`ex5`).  So the theory-specific
+`DHGroup.ku_opaque_sources`, which asks for `registry.theory = DHGroup.theory …`, no longer
+applies; its generic replacement for combined carriers is
+`TamaleanCore.ku_opaque_sources_withDestructors`, packaged as `ku_opaque_sources_weak`
+below.  Its conclusion is the same three-way one, and its side condition is the *combined*
+gate `rtheory.isOpaque f = true` — normalization is argument-wise at `f` — which holds away
+from the five DH symbols **and** the six destructor heads.  The old gate
+`DHGroup.opaqueGate dhSyms f = true` is no longer sufficient: it admits `f = .extract`,
+where `norm (extract (sign m k)) = m` refutes the argument-wise reading.
+
+Unlike `Sources.lean`, the collapse case is *not* eliminated here: the fragment's argument
+(no `kuApply` at a destructor, and every non-destructor head is shape-safe) fails over the
+full theory, where `kuApply[exp]` is a genuine collapse step.
 
 **What the third case can and cannot say.**  Its witness is some earlier-known `u` having
 the queried term as a subterm.  A precise DH cover would list the shapes `u` can take —
@@ -36,9 +57,32 @@ the generic producer classifiers. -/
 theorem registry_standard : registry.Standard :=
   ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
 
+/-- Normalization is argument-wise at a combined-opaque head — the carrier's own gate. -/
+theorem norm_argwise {f : Fun} (hf : rtheory.isOpaque f = true) (args : List Term) :
+    registry.theory.normTerm (.func f args) = .func f (args.map registry.theory.normTerm) :=
+  rtheory.gated.argwise f hf args
+
+/-- **`KU` sources at a combined-opaque constructor, over `diffie-hellman ⊎ destructors`.**
+Straight from the core lemma for such carriers: a reachable `KU(norm (f args))` was coerced
+from a reachable `KD(f args)`, or built from a reachable `KU a` for every argument `a`, or
+*collapsed out of* an earlier-known term `u` that contains it — e.g. `u = (f args)^x`
+together with `inv(x)`. -/
+theorem ku_opaque_sources_weak (f : Fun) (hf : rtheory.isOpaque f = true) (args : List Term)
+    {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt)
+    {i : Nat} {state : GState protocolSig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
+    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
+      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
+      ∃ u : Term, ReachableFactBefore registry dt i (GFact.KU u) ∧
+        (registry.theory.normTerm (.func f args)).IsSubterm u :=
+  TamaleanCore.ku_opaque_sources_withDestructors registry_standard _ destructors _ _ rfl
+    f hf args htr hpre hKU
+
 /-! ## Checked refinements for signatures and wire formats -/
 
-/-- The source alternatives for any non-DH constructor, over the full theory: three cases. -/
+/-- The source alternatives for any combined-opaque constructor, over the full theory:
+three cases. -/
 def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
     (ctx : Refutation.Checker.Ctx protocolSig) :
     Option (List (FactSourceCase protocolSig)) :=
@@ -50,11 +94,10 @@ def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
     { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
       ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] }]
 
-/-- Package `DHGroup.ku_opaque_sources` in the source-refinement interface consumed by
+/-- Package `ku_opaque_sources_weak` in the source-refinement interface consumed by
 the checked search.  The third case introduces one fresh metavariable (above the
 context's ceiling) for the earlier-known term the query collapsed out of. -/
-def nonExpKURefined (f : Fun) (hf : TamaleanTheories.DHGroup.opaqueGate dhSyms f = true)
-    (args : List TermPattern) :
+def nonExpKURefined (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
     RefinedSources registry (.KU (.func f args)) where
   alternatives := nonExpKUAlternatives f args
   sound := by
@@ -70,7 +113,7 @@ def nonExpKURefined (f : Fun) (hf : TamaleanTheories.DHGroup.opaqueGate dhSyms f
         (registry.theory.normTerm (.func f (args.map (fun a => a.eval tv)))) ∈ state := by
       simpa [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval, GTermPattern.eval_func] using hKU
-    rcases TamaleanTheories.DHGroup.ku_opaque_sources registry_standard rfl f hf _ htr hpre hKU'
+    rcases ku_opaque_sources_weak f hf _ htr hpre hKU'
       with hKD | hargs | ⟨u, hu, hsub⟩
     · refine ⟨
         { description := s!"{protocolSig.funName f} learned via KD"
@@ -112,9 +155,8 @@ def nonExpKURefined (f : Fun) (hf : TamaleanTheories.DHGroup.opaqueGate dhSyms f
         simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
           GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hu
 
-/-- A reusable source schema for an applied non-exponent constructor. -/
-def nonExpKUSources (f : Fun) (hf : TamaleanTheories.DHGroup.opaqueGate dhSyms f = true)
-    (args : List TermPattern) :
+/-- A reusable source schema for an applied combined-opaque constructor. -/
+def nonExpKUSources (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
     SourceRefinement registry where
   pattern := .KU (.func f args)
   sourcesFor := fun σ =>

@@ -25,14 +25,19 @@ def runningImpliesFresh : TraceFormula protocolSig :=
 
 /-- The formula's deep meaning holds — discharged from the shallow theorem,
 witnessing that `⟦·⟧` is exactly the shallow proposition (modulo quantifier
-order). -/
+order).
+
+The carrier is no longer `GTheory.free`, so `evalT` does not collapse to `eval`:
+`.allM` binds the *normal form* of its witness and `.action` observes the
+normalized instance.  Both sides move together — `registry.actionAtIdx` normalizes
+its query too — so the shallow theorem still discharges this, instantiated at the
+witnesses' normal forms. -/
 theorem runningImpliesFresh_holds : runningImpliesFresh.Holds registry := by
   intro dt htr hvalid
-  rw [registry_theory, TraceFormula.evalT_free]
-  simp only [runningImpliesFresh, TraceFormula.eval, VarSort.ok, true_implies,
-    TermValuation.set, TimeValuation.set, GActionPattern.eval, GTermPattern.eval,
-    mv, pairP, constP]
+  simp only [runningImpliesFresh, TraceFormula.evalT, VarSort.ok, true_implies,
+    TermValuation.set, TimeValuation.set, GActionPattern.evalT, GActionPattern.eval,
+    GTermPattern.eval, mv, pairP, constP]
   intro I R n i hrun
-  exact running_implies_fresh I R n i dt htr hvalid hrun
+  exact running_implies_fresh _ _ _ i dt htr hvalid hrun
 
 end TamaleanMinimalExample.Formula

@@ -142,7 +142,9 @@ def protocolRules : List (GLawfulProtocolRule protocolSig) :=
 
 /- The whole translated model is a lawful registry using the DH theory. -/
 example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
-example : registry.theory = TamaleanTheories.DH.theory protocolSig Fun.exp := rfl
+example : registry.theory = GTheory.ofRTheory rtheory := rfl
+example : rtheory.equations
+    = (RTheory.ofAC (AC.towerSpec₁ Fun.exp)).equations ++ destructors.equations := rfl
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 

@@ -1,5 +1,6 @@
 import TamaleanDHExample.Sources
 import TamaleanCore.AtomicSources
+import TamaleanCore.RTheoryFresh
 
 /-!
 # The signed-DH deconstruction kernel (over the FRAGMENT)
@@ -17,10 +18,11 @@ normalizes (`registry.theory.syntacticMatching = false`), so none of that layer
 applies here and the anchoring argument has to be redone theory-aware.
 
 Redoing it is cheap for *this* model for one reason: every destructor carrier
-is headed by `sign` or `format`, and `dhNorm` is argument-wise away from a
-binary `exp` application (`DH.dhNorm_func_id`).  So a normalized carrier is the
-constructor applied to normalized arguments, and one deconstruction step still
-reads off one argument.  `ExtractionPath` below is therefore stated directly on
+is headed by `sign` or `format`, and the registry's carrier — the exponent-commutation
+base with the model's own `equations:` layered on top — is argument-wise at every
+**opaque** head, i.e. away from `exp` and away from the six destructor heads
+(`Sources.norm_argwise`).  So a normalized carrier is the constructor applied to
+normalized arguments, and one deconstruction step still reads off one argument.  `ExtractionPath` below is therefore stated directly on
 normalized terms, with one constructor per registered axiom, and the anchoring
 lemma is proved by the same strong induction on trace position.
 
@@ -57,23 +59,27 @@ def gT : Term := .const "g"
 
 /-! ## Normalization is argument-wise on this model's constructors -/
 
-/-- The DH registry's term normalizer, named. -/
+/-- The DH registry's term normalizer, named.  It is **not** `DH.dhNorm` any more: the
+model's own `equations:` are folded into the carrier, so the normalizer is the combined
+one — exponent commutation with the six destructor rules layered on top. -/
 theorem normTerm_eq (t : Term) :
-    registry.theory.normTerm t = TamaleanTheories.DH.dhNorm Fun.exp t := rfl
+    registry.theory.normTerm t = rtheory.rNorm t := rfl
 
-/-- Away from a binary `exp` application, `dhNorm` distributes over arguments;
-this is the instance used for every constructor of this model. -/
-theorem norm_func {f : Fun} (hf : f ≠ .exp) (args : List Term) :
+/-- **Tripwire, replacing the old local `norm_func`.**  Normalization is argument-wise at
+an **opaque** head — one that is neither `exp` (where the AC base merges exponents) nor one
+of the six destructor heads (where the destructor layer projects).  This is exactly
+`Sources.norm_argwise`; the former side condition `f ≠ .exp` no longer suffices, because
+`norm (extract (sign m k)) = m` is not `extract` applied to normalized arguments. -/
+example {f : Fun} (hf : rtheory.isOpaque f = true) (args : List Term) :
     registry.theory.normTerm (.func f args) =
       .func f (args.map registry.theory.normTerm) :=
-  GTheory.ofACSpec_normFunc_argwise (Sig := protocolSig) (AC.towerSpec₁ Fun.exp)
-    (TamaleanTheories.DH.spec_declFor_ne (TSig := protocolSig.toGTermSignature) Fun.exp f hf) args
+  norm_argwise hf args
 
 /-- Normalization of a signature is argument-wise. -/
 theorem norm_sign (m k : Term) :
     registry.theory.normTerm (signT m k) =
       signT (registry.theory.normTerm m) (registry.theory.normTerm k) := by
-  simpa [signT] using norm_func (f := Fun.sign) (by decide) [m, k]
+  simpa [signT] using norm_argwise (f := Fun.sign) (by decide) [m, k]
 
 /-- Normalization of a wire message is field-wise. -/
 theorem norm_format (a₁ a₂ a₃ a₄ a₅ : Term) :
@@ -81,12 +87,12 @@ theorem norm_format (a₁ a₂ a₃ a₄ a₅ : Term) :
       formatT (registry.theory.normTerm a₁) (registry.theory.normTerm a₂)
         (registry.theory.normTerm a₃) (registry.theory.normTerm a₄)
         (registry.theory.normTerm a₅) := by
-  simpa [formatT] using norm_func (f := Fun.format) (by decide) [a₁, a₂, a₃, a₄, a₅]
+  simpa [formatT] using norm_argwise (f := Fun.format) (by decide) [a₁, a₂, a₃, a₄, a₅]
 
 /-- Normalization of a public key is argument-wise. -/
 theorem norm_pk (s : Term) :
     registry.theory.normTerm (pkT s) = pkT (registry.theory.normTerm s) := by
-  simpa [pkT] using norm_func (f := Fun.pk) (by decide) [s]
+  simpa [pkT] using norm_argwise (f := Fun.pk) (by decide) [s]
 
 /-! ## Extraction paths -/
 
@@ -820,19 +826,39 @@ theorem stAlice1_const {dt : GDetailedTrace protocolSig}
 
 /-! ## What the network can carry -/
 
-/-- `dhNorm` is argument-wise on `"g"^e` too: a constant base cannot absorb an
-exponent, so nothing merges. -/
+/-- Normalization is argument-wise on `"g"^e` too: a constant base cannot absorb an
+exponent, so nothing merges.
+
+`exp` is the one head the gates of `norm_argwise` exclude, because it is where the AC base
+normalizes; so this is the one place the layered carrier has to be taken apart.  It comes
+apart in two steps: `exp` carries no destructor rule, so the combined constructor *is* the
+base's there (`destrTop_of_none`); and the base merges nothing over a constant base
+(`DH.dhNorm_exp_of_base`).  The recursive calls push through the layer untouched, because
+a combined normal form is already AC-normal (`RTheory.rNorm_ac`). -/
 theorem norm_exp_g (e : Term) :
     registry.theory.normTerm (expT gT e) =
       expT gT (registry.theory.normTerm e) := by
+  -- `exp` is not a destructor head, so the destructor layer is transparent there.
+  have hnone : destructors.ruleFor Fun.exp = none :=
+    ruleFor_none_of_nonDestructor (by decide)
+  -- the generator cannot itself be an exponentiation …
   have hbase : ¬ TamaleanTheories.DH.Fix.IsExpApp Fun.exp
       (TamaleanTheories.DH.dhNorm Fun.exp (gT : Term)) := by
     intro h
     obtain ⟨a, b, hab⟩ := h
     simp [gT, TamaleanTheories.DH.dhNorm] at hab
-  simpa [expT] using
-    TamaleanTheories.DH.dhNorm_exp_of_base (TSig := protocolSig.toGTermSignature)
-      Fun.exp gT e hbase
+  -- … and the exponent's combined normal form is already AC-normal, so the base's
+  -- normalizer fixes it.
+  have hac : AC.acNorm (AC.towerSpec₁ Fun.exp) (rtheory.rNorm e) = rtheory.rNorm e :=
+    rtheory.rNorm_ac e
+  have key := TamaleanTheories.DH.dhNorm_exp_of_base
+    (TSig := protocolSig.toGTermSignature) Fun.exp gT (rtheory.rNorm e) hbase
+  simp only [TamaleanTheories.DH.dhNorm, AC.acNorm_func, List.map_cons, List.map_nil] at key
+  rw [show AC.acNorm (AC.towerSpec₁ Fun.exp) (gT : Term) = gT from rfl, hac] at key
+  show destrTop (RTheory.ofAC (AC.towerSpec₁ Fun.exp)) destructors Fun.exp
+      [gT, rtheory.rNorm e] = GTerm.func Fun.exp [gT, rtheory.rNorm e]
+  rw [destrTop_of_none _ _ hnone]
+  exact key
 
 /-- Normalization fixes constants. -/
 theorem norm_const (c : String) :
@@ -1106,10 +1132,10 @@ private theorem map_eq_self_pointwise {g : Term → Term} :
       · exact ihl h.2 a ha'
 
 /-- Subterms of a normalized constructor application are normalized. -/
-theorem norm_args_of_norm {f : Fun} (hf : f ≠ .exp) {args : List Term}
+theorem norm_args_of_norm {f : Fun} (hf : rtheory.isOpaque f = true) {args : List Term}
     (h : registry.theory.normTerm (.func f args) = .func f args) :
     ∀ a ∈ args, registry.theory.normTerm a = a := by
-  rw [norm_func hf] at h
+  rw [norm_argwise hf] at h
   have hargs : args.map registry.theory.normTerm = args := by
     injection h
   exact map_eq_self_pointwise hargs
@@ -1144,7 +1170,7 @@ theorem deconstruction_bound {dt : GDetailedTrace protocolSig}
     · exact .inr ⟨i, Nat.lt_succ_self i, state, hpre, hKU⟩
     · -- the attacker deconstructed a term he built or coerced
       obtain ⟨f, args, hf, rfl, hmid⟩ :
-          ∃ (f : Fun) (args : List Term), f ≠ .exp ∧ t = .func f args ∧
+          ∃ (f : Fun) (args : List Term), rtheory.isOpaque f = true ∧ t = .func f args ∧
             mid ∈ args := by
         rcases hchild with ⟨k, hk⟩ | ⟨a₂, a₃, a₄, a₅, hk⟩ |
             ⟨a₁, a₃, a₄, a₅, hk⟩ | ⟨a₁, a₂, a₄, a₅, hk⟩ |
@@ -1324,6 +1350,14 @@ def signedKDSources : SourceRefinement registry where
     { registry.rawSources (.KD (.func Fun.sign [m, k])) with
       refined := some (signedKDRefined m k) }
 
+/-- **The constructor-head freshness law.**  `registry.theory.freshSafe` is `false` (the
+carrier has rules), but the *conditional* law still holds: the AC base never normalizes to
+a fresh atom, and no non-destructor head carries a destructor rule.  This is what the
+`_of_constructors` variants of the atomic `KU` source analysis ask for. -/
+theorem freshSafeOnConstructors : registry.theory.FreshSafeOnConstructors :=
+  GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors (registry := registry)
+    rfl (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+
 /-! ### The atomic `KU` catch-all, made theory-aware
 
 `AtomicSources.honestFreshKUSources` is theory-agnostic in its *soundness* but
@@ -1443,8 +1477,9 @@ def dhHonestFreshKURefined (t : TermPattern) : RefinedSources registry (.KU t) w
         have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
           simpa [GFactPattern.evalT, registry.theory.normFact_eq,
             GFactPattern.eval, GFact.mapTerms] using hKU
-        have hKD := AtomicSources.honestFresh_KU_source_KD registry_standard
-          (GRuleRegistry.frFromFresh_of_B (by decide)) htr hfu hpre huse hKU'
+        have hKD := AtomicSources.honestFresh_KU_source_KD_of_constructors
+          registry_standard (GRuleRegistry.frFromFresh_of_B (by decide)) htr hfu hpre
+          huse hKU' freshSafeOnConstructors
         refine ⟨{ description := "honest fresh value learned via KD"
                   ingredientFacts := [.KD t] }, by simp, ?_⟩
         apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
@@ -1471,8 +1506,8 @@ It is the single `KU` catch-all of the list below: it matches every `KU` query
 and declines (falling back to the raw producer split) unless the context pins
 the term to an honest `Fr` consumption. -/
 def honestFreshKUSources : SourceRefinement registry :=
-  AtomicSources.honestFreshKUSources registry registry_standard
-    (GRuleRegistry.frFromFresh_of_B (by decide))
+  AtomicSources.honestFreshKUSources_of_constructors registry registry_standard
+    (GRuleRegistry.frFromFresh_of_B (by decide)) freshSafeOnConstructors
 
 /-! ### The alias-aware catch-all
 
@@ -1488,22 +1523,27 @@ recorded between two `pk` applications rather than between their arguments.
 `registry.theory.syntacticMatching &&`, which is `false` for `TamaleanTheories.DH.theory`, so no
 reduction ever puts `?21 = ?20` into the context.  `AtomicSources`' closure peels
 congruences itself, at the symbols a flag marks — and the flag needs the side
-condition below, which is exactly what fails at `exp`. -/
+condition below, which is exactly what fails at `exp` and at the six destructor heads. -/
 
-/-- Every constructor but `exp` is injective modulo DH (`TamaleanTheories.DH.theory_headInjective`). -/
+/-- **Every opaque head is injective modulo the combined theory.**  `rtheory.isOpaque`
+is the carrier's own gate: true away from `exp` (where the AC base merges exponents) and
+away from the six destructor heads (where `extract(sign(m,k))` collapses).  The former
+flag `fun f => decide (f ≠ Fun.exp)` is no longer sound — at `f = .extract` two equal
+normal forms say nothing about the arguments. -/
 theorem headInjective_nonExp :
-    AtomicSources.HeadInjective registry.theory (fun f => decide (f ≠ Fun.exp)) :=
-  TamaleanTheories.DH.theory_headInjective _ _
+    AtomicSources.HeadInjective registry.theory rtheory.isOpaque :=
+  TamaleanCore.GTheory.ofRTheory_headInjective rtheory
 
 /-- The generic **alias-aware** honest-freshness `KU` source, instantiated for
-this registry with `exp` excluded from congruence peeling.  It is the single
+this registry with `exp` and the six destructor heads excluded from congruence peeling
+(the carrier's own `isOpaque` gate).  It is the single
 `KU` catch-all of the list below: it matches every `KU` query and declines
 (falling back to the raw producer split) unless the context joins the term to an
 honest `Fr` consumption. -/
 def honestFreshKUAliasedSources : SourceRefinement registry :=
-  AtomicSources.honestFreshKUAliasedSources registry registry_standard
+  AtomicSources.honestFreshKUAliasedSources_of_constructors registry registry_standard
     (GRuleRegistry.frFromFresh_of_B (by decide))
-    (fun f => decide (f ≠ Fun.exp)) headInjective_nonExp
+    rtheory.isOpaque headInjective_nonExp freshSafeOnConstructors
 
 /-! ### Regression: the guard on the chain the search actually produces
 
@@ -1531,7 +1571,7 @@ example : honestFreshSlotEq? (mvP 7) aliasChainCtx = none := by decide
 /-- The alias-aware guard fires — and it reduces in the **kernel** (`decide`, not
 `native_decide`), which is what plan acceptance needs. -/
 example :
-    AtomicSources.honestFreshSlotAliased? (fun f => decide (f ≠ Fun.exp)) (mvP 7)
+    AtomicSources.honestFreshSlotAliased? rtheory.isOpaque (mvP 7)
       aliasChainCtx = some ⟨4⟩ := by decide
 
 /-- **The source refinements of the signed-DH model**, in resolution order:

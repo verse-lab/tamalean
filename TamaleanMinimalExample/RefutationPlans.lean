@@ -55,11 +55,17 @@ def registerPlan : Refutation.Plan protocolSig :=
       [.reduce (.freshUnique (mv 2)) []]]
 
 /-- **Replaying `registerPlan` by hand** through the framework's verified
-reduction/closer lemmas — `actionConsumesFactU_sound` (the `consumes` reduction),
+reduction/closer lemmas — `actionConsumesFactCS_sound` (the `consumes` reduction),
 `fresh_consumed_unique` (the `freshUnique` reduction), `omega`-via-`exact` (the
-`contra` closer). No new infrastructure: the refutation vocabulary alone proves it. -/
+`contra` closer). No new infrastructure: the refutation vocabulary alone proves it.
+
+MinimalPSK's carrier folds the model's `equations:` in, so `syntacticMatching = false`
+and the *legacy* bridge `actionConsumesFactU_sound` no longer applies; the theory-aware
+`actionConsumesFactCS_sound` does (same scan, the conditional law in place of the flag).
+The consumed fact it surfaces is the normalized one, `Fr(normTerm n)` — all a collapsing
+carrier pins — which is exactly what `fresh_consumed_unique` needs, at that term. -/
 theorem register_fresh_unique_refute :
-    tamarinProperty
+    tamarinCheckerProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   intro a b c d n i j dt htr hfu hAnd
@@ -73,27 +79,25 @@ theorem register_fresh_unique_refute :
     simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
   rw [← hAi] at hi
   rw [← hAj] at hj
+  -- the checker's own reading of an observation *is* `evalT` of the query pattern
+  have hi' : dt.actionAtIdx (regQ_ab.evalT registry.theory qv) i := hi
+  have hj' : dt.actionAtIdx (regQ_cd.evalT registry.theory qv) j := hj
   -- `consumes` ×2 : each `Register` emitter consumes `Fr n` (linear)
-  have hci := actionConsumesFactU_sound registry (A := regQ_ab) (L := .Fr (mv 2)) (off := 3)
-    (by decide) (by decide) (by decide) htr qv hi
-  have hcj := actionConsumesFactU_sound registry (A := regQ_cd) (L := .Fr (mv 2)) (off := 5)
-    (by decide) (by decide) (by decide) htr qv hj
-  rw [GFactPattern.eval_freshVal (by decide)] at hci
-  rw [GFactPattern.eval_freshVal (by decide)] at hcj
-  have hFr : (GFactPattern.Fr (mv 2)).eval qv = GFact.Fr n := by
-    simp [GFactPattern.eval, mv, qv]
+  have hci := actionConsumesFactCS_sound registry (A := regQ_ab) (L := .Fr (mv 2)) (off := 3)
+    (by decide) (by decide) (by decide) htr qv hi'
+  have hcj := actionConsumesFactCS_sound registry (A := regQ_cd) (L := .Fr (mv 2)) (off := 5)
+    (by decide) (by decide) (by decide) htr qv hj'
+  rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hci
+  rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hcj
+  have hFr : (GFactPattern.Fr (mv 2)).evalT registry.theory
+      (fun m => registry.theory.normTerm (qv m))
+      = GFact.Fr (registry.theory.normTerm n) := by
+    simp [GFactPattern.evalT, GFactPattern.eval, mv, qv, GTheory.normTerm_idempotent]
   rw [hFr] at hci hcj
   -- `freshUnique` : both consume the same `Fr n`, so the steps coincide → `#i = #j`
   -- (`contra` would refute `#i ≠ #j`; here the goal is the equality directly)
   have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
-  exact fresh_consumed_unique hwf htr hfu hi.1 hj.1 hci hcj
-
-/-- The collision lemma, proved by replaying the `registerPlan` value. -/
-theorem register_fresh_unique_replay :
-    tamarinProperty
-      All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
-  replay registerPlan
+  exact fresh_consumed_unique hwf htr hfu hi'.1 hj'.1 hci hcj
 
 /-!
 The **same** collision lemma, this time via the **structural** `checkPlan` /
@@ -152,7 +156,7 @@ emits `Fresh(n)@j`, which is the `Fresh` witness (and the contradiction the plan
 reachability counterpart of `register_fresh_unique_refute`; the proof body is the
 same backward chase as the manual `running_implies_fresh`, no checker tactic. -/
 theorem running_implies_fresh_refute :
-    tamarinProperty
+    tamarinCheckerProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   intro I R n i dt htr _hvalid hrun
@@ -165,11 +169,13 @@ theorem running_implies_fresh_refute :
   -- `actionOrigin` reduction: the observed action was emitted by step `i`
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
   have htheory := registry.step_theory htr hi
-  have hsyn : dt[i].theory.syntacticMatching = true := by
-    rw [htheory]
-    rfl
+  -- the carrier is no longer identity-normalizing, so the observation stays at `evalT`
+  -- and every parameter below is recovered only up to `normTerm` (`Properties`'s
+  -- `running_only_i1Send` says the same thing about this very query)
   have hLT : runningQ.evalT dt[i].theory qv ∈ dt[i].label := by
-    simpa [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] using hL
+    unfold GActionPattern.evalT
+    rw [htheory]
+    exact hL
   rw [Properties.registry_rules] at hrule
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
   rcases hrule with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
@@ -179,68 +185,71 @@ theorem running_implies_fresh_refute :
       | exact (not_emitter_of_clash hi hLT
           (by rw [h, htheory, Properties.registry_theory]; decide)).elim
       -- `i1Send` is the emitter: chase `Fr(n)`, `producer` it to `fr`, which emits Fresh(n)
-      | (have hn : dt[i].valuation ⟨4⟩ = n := by
-           rw [GStep.mem_label] at hL
-           obtain ⟨ap, hap, hev⟩ := hL
+      | (have hn : registry.theory.normTerm (dt[i].valuation ⟨4⟩)
+             = registry.theory.normTerm n := by
+           rw [GStep.mem_label] at hLT
+           obtain ⟨ap, hap, hev⟩ := hLT
            rw [h] at hap
            simp only [i1Send, i1SendRule, List.mem_cons,
              List.not_mem_nil, or_false] at hap
            subst hap
-           rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hev
-           rw [hAeq] at hev
-           simp_all [GActionPattern.eval, GTermPattern.eval]
-         have hFr : GFact.Fr n ∈ s₁ := by
+           rw [htheory] at hev
+           simp only [runningQ, GActionPattern.evalT, Properties.registry_theory,
+             GTheory.ofRTheoryCS_normAction, GActionPattern.eval,
+             mv, pairP, constP, qv, Properties.normAction_ProtoAction] at hev
+           simp_all
+         have hFr : GFact.Fr (registry.theory.normTerm n) ∈ s₁ := by
            apply hprem
            rw [GStep.mem_premise]
            refine ⟨.Fr (mv 4), ?_, ?_⟩
            · rw [h]; simp [i1Send, i1SendRule, mv]
-           · simp [GFactPattern.evalT, GFactPattern.eval, htheory,
-               Properties.registry_theory, mv, hn]
+           · rw [htheory]
+             show registry.theory.normFact (GFact.Fr (dt[i].valuation ⟨4⟩)) = _
+             rw [registry.theory.normFact_eq]
+             show GFact.Fr (registry.theory.normTerm (dt[i].valuation ⟨4⟩)) = _
+             rw [hn]
          -- `producer` reduction on `Fr n`: it was concluded by an earlier step
          obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
          have htheoryj := registry.step_theory htr hj
-         have hsynj : dt[j].theory.syntacticMatching = true := by
-           rw [htheoryj]
+         have hfrQ : frQ.evalT registry.theory qv
+             = GFact.Fr (registry.theory.normTerm n) := by
+           show registry.theory.normFact (GFact.Fr (qv ⟨2⟩)) = _
+           rw [registry.theory.normFact_eq]
            rfl
-         have hFrQ : frQ.eval qv = GFact.Fr n := by simp [frQ, GFactPattern.eval, mv, qv]
-         rw [← hFrQ] at hCj
-         rw [← GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj] at hCj
+         have hCjT : frQ.evalT dt[j].theory qv ∈ dt[j].conclusion := by
+           rw [htheoryj, hfrQ]; exact hCj
          rw [Properties.registry_rules] at hrulej
          simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
          rcases hrulej with h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'
          all_goals
            first
-             | exact (not_producer_of_clash hj hCj
+             | exact (not_producer_of_clash hj hCjT
                  (by rw [h', htheoryj, Properties.registry_theory]; decide)).elim
              -- surviving branch: `fr` emits `Fresh(n)@j` — the existential witness (contra leaf)
-             | (have hn0 : dt[j].valuation ⟨0⟩ = n := by
-                  rw [GStep.mem_conclusion] at hCj
-                  obtain ⟨fp, hfp, hcev⟩ := hCj
+             | (have hn0 : registry.theory.normTerm (dt[j].valuation ⟨0⟩)
+                    = registry.theory.normTerm n := by
+                  rw [GStep.mem_conclusion] at hCjT
+                  obtain ⟨fp, hfp, hcev⟩ := hCjT
                   rw [h'] at hfp
                   simp only [AttackerRules.fr, List.mem_cons,
                     List.not_mem_nil, or_false] at hfp
                   subst hfp
-                  rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj,
-                    GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsynj] at hcev
-                  rw [hFrQ] at hcev
-                  simp_all [GFactPattern.eval, GTermPattern.eval, AttackerRules.x_id]
+                  rw [htheoryj] at hcev
+                  rw [hfrQ] at hcev
+                  simpa [GFactPattern.evalT, GFactPattern.eval, AttackerRules.x,
+                    AttackerRules.x_id, registry.theory.normFact_eq] using hcev
                 refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
                 rw [GStep.mem_label]
                 refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
                 · rw [h']; simp [AttackerRules.fr]
-                · rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsynj]
-                  simp [GActionPattern.eval, AttackerRules.x, AttackerRules.x_id, hn0]))
-
-/-- The reachability lemma, proved by replaying the `runningPlan` value: the
-interpreter mechanises `running_implies_fresh_refute` — `actionOrigin runningQ`
-(with the per-rule clash rule-outs auto-discharged via `not_emitter_of_clash`),
-`producer frQ` (rule-outs via `not_producer_of_clash`), then the `contra` leaf
-exhibiting the `Fresh(n)@j` witness the surviving `fr` branch emitted. -/
-theorem running_implies_fresh_replay :
-    tamarinProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  replay runningPlan
+                · rw [htheoryj]
+                  show registry.theory.normAction
+                    (GAction.Fresh (dt[j].valuation AttackerRules.x_id)) = _
+                  rw [registry.theory.normAction_eq, registry.theory.normAction_eq]
+                  show GAction.Fresh (registry.theory.normTerm
+                    (dt[j].valuation AttackerRules.x_id)) = _
+                  rw [hn0]
+                  rfl))
 
 /-!
 The **same** reachability lemma, this time via the **structural** `checkPlan` /
@@ -1000,8 +1009,11 @@ example :
         GFactPattern protocolSig)] = true := by
   native_decide
 
+/- The gated form is the one the plan checker runs (`checkChainUniqueReduction`).  Its
+ungated twin `actionConsumesFactCheckU` is pinned to `syntacticMatching`, which this
+registry's folded carrier no longer has. -/
 example :
-    actionConsumesFactCheckU registry commitQA
+    actionConsumesFactCheckCS registry commitQA
       (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]) 3 = true := by
   native_decide
 

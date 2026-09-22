@@ -127,8 +127,19 @@ private def stateAfterSeed : GState Dh.protocolSig :=
 private def finalState : GState Dh.protocolSig :=
   ⟨{.Out canonicalKey}, {normalizedSessionFact}⟩
 
--- The registry generated from `builtins: diffie-hellman` carries the DH theory.
-example : Dh.registry.theory = TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp := rfl
+-- The registry generated from `builtins: diffie-hellman-commutation` carries the DH theory
+-- — now *composed* with the model's own `equations:`, which are folded into the carrier as
+-- destructor rules (`RTheory.withDestructors`).  So the carrier is the combined rewrite
+-- theory, not the builtin on its own.
+example : Dh.registry.theory = GTheory.ofRTheory Dh.rtheory := rfl
+
+-- The composition is conservative over the builtin: on destructor-free terms — every term
+-- this file exhibits, and every term a trace ever exhibits — the combined normalizer *is*
+-- the DH one, so everything below still reads as DH normalization.
+example (t : Dh.protocolSig.GTerm) (ht : destrFree Dh.destructors t = true) :
+    Dh.registry.theory.normTerm t
+      = (TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t :=
+  withDestructors_rNorm_eq _ Dh.destructors _ _ t ht
 
 -- `TamaleanTheories.DH.theory` is the AC-engine instance `AC.towerSpec₁`, definitionally, at a generic term.
 example (t : Dh.protocolSig.GTerm) :
