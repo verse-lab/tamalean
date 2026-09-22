@@ -82,11 +82,31 @@ theorem sat_of_checker {φ : TraceFormula Sig} (h : φ.Sat registry) : Sat regis
 
 end ModuloTheory
 
+/-- Transport a carrier's faithfulness along `registry.theory = T`: how a theory library
+turns its own `IsNormalizingFor` into the instance a generated model registers. -/
+def ModuloTheory.ofCarrier (registry : GRuleRegistry Sig) (E : Equations Sig.toGTermSignature)
+    (T : GTheory Sig) (hth : registry.theory = T) (hT : IsNormalizingFor E T.normTerm)
+    (hfresh : ∀ n, T.normTerm (.fresh n) = .fresh n)
+    (hconst : ∀ c, T.normTerm (.const c) = .const c) : ModuloTheory registry where
+  equations := E
+  faithful := by rw [hth]; exact hT
+  fresh_fixed := by rw [hth]; exact hfresh
+  const_fixed := by rw [hth]; exact hconst
+
 /-- The free carrier is faithful to the empty theory: the instance a registry with no
 equations at all gets. -/
 def ModuloTheory.free (rules : List (GLawfulProtocolRule Sig)) :
     ModuloTheory { rules := rules, theory := GTheory.free Sig } where
   equations := []
   faithful := GTheory.free_isNormalizingFor
+
+/-- …transported along `registry.theory = free`, which is how a generated model registers
+it (`rfl`). -/
+def ModuloTheory.ofFree (registry : GRuleRegistry Sig)
+    (hth : registry.theory = GTheory.free Sig) : ModuloTheory registry where
+  equations := []
+  faithful := by rw [hth]; exact GTheory.free_isNormalizingFor
+  fresh_fixed := by rw [hth]; intro _; rfl
+  const_fixed := by rw [hth]; intro _; rfl
 
 end TamaleanCore

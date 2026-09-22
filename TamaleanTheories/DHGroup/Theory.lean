@@ -1,4 +1,5 @@
 import TamaleanTheories.DHGroup.NormalizeSpec
+import TamaleanCore.ModuloTheory
 
 open TamaleanCore
 
@@ -56,5 +57,12 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
     ¬ (theory Sig syms).FreshSafe := by
   intro h
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
+
+
+/-- Tamarin's full DH theory, as a `ModuloTheory`. -/
+def moduloTheory (registry : GRuleRegistry Sig) {syms : Symbols Sig.toGTermSignature}
+    (hth : registry.theory = theory Sig syms) : ModuloTheory registry :=
+  ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
+    (fun _ => rfl) (fun _ => rfl)
 
 end TamaleanTheories.DHGroup

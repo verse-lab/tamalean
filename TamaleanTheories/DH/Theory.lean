@@ -1,5 +1,6 @@
 import TamaleanTheories.DH.Clash
 import TamaleanCore.Theory
+import TamaleanCore.ModuloTheory
 
 open TamaleanCore
 
@@ -86,5 +87,13 @@ theorem evalT_determinesFact (exp : Sig.FunSym) {v₁ v₂ : Sig.TermValuation}
       injection heq with _ heq
       exact det_of_list h₁ h₂ hdet heq
 
+
+
+/-- The exponent-commutation fragment, as a `ModuloTheory`: what a model over this carrier
+states its theorems modulo. -/
+def moduloTheory (registry : GRuleRegistry Sig) {exp : Sig.FunSym}
+    (hth : registry.theory = theory Sig exp) : ModuloTheory registry :=
+  ModuloTheory.ofCarrier registry (dhEq exp) _ hth
+    (fun s t => (theory_termEq_iff exp s t).symm) (fun _ => rfl) (fun _ => rfl)
 
 end TamaleanTheories.DH
