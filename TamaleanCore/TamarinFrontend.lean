@@ -1,5 +1,9 @@
 import TamaleanCore.Registry
 import TamaleanCore.Attacker
+import TamaleanCore.ModuloTheory
+import TamaleanCore.DestructorLayer
+import TamaleanCore.ACComposable
+import TamaleanCore.ConstructorLaws
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -448,6 +452,23 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
   | "multiset" => some ([("mun", 2)], [])
   | _ => none
 
+/-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
+`equations:` are layered on top of by `RTheory.withDestructors`.  The AC-only carriers go
+through `RTheory.ofAC`, whose normalizer is definitionally the `ofACSpec` one
+(`GTheory.ofRTheory_ofAC_normTerm`). -/
+def builtinRTheory : Option String → String × String
+  | some "diffie-hellman" =>
+      ("TamaleanTheories.DHGroup.rtheory theorySymbols",
+       "TamaleanTheories.DHGroup.rtheory_composable theorySymbols")
+  | some "diffie-hellman-commutation" =>
+      ("RTheory.ofAC (AC.towerSpec₁ .exp)", "AC.ofAC_composable _")
+  | some "xor" =>
+      ("TamaleanTheories.Xor.xorTheory .xor .zero",
+       "TamaleanTheories.Xor.xorTheory_composable")
+  | some "multiset" =>
+      ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
+  | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
+
 elab_rules : command
   | `(command| tamarin_theory $nm:ident $items:tamitem* end) => do
       let gen : GenM (Array (String × String × String) × Array (String × String)) := do
@@ -496,16 +517,59 @@ elab_rules : command
       let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
       emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
       let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
-      let theoryField := match tables.theory with
-        | some "diffie-hellman" => "  theory := TamaleanTheories.DHGroup.theory protocolSig \
-            ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩\n"
-        | some "diffie-hellman-commutation" =>
-            "  theory := TamaleanTheories.DH.theory protocolSig .exp\n"
-        | some "xor" => "  theory := TamaleanTheories.Xor.theory protocolSig .xor .zero\n"
-        | some "multiset" => "  theory := TamaleanTheories.Multiset.theory protocolSig .mun\n"
-        | _ => ""
+      if tables.theory == some "diffie-hellman" then
+        emitCmd "def theorySymbols : TamaleanTheories.DHGroup.Symbols \
+          protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
+      -- **The model's equational theory.**  A builtin below, the model's own `equations:`
+      -- layered on top as destructors (`RTheory.withDestructors`): `E` is the union, and one
+      -- certificate covers it.  With no `equations:` the builtin's carrier is used unchanged,
+      -- so those models are byte-identical to before.
+      let hasDestructors := !axiomDefs.isEmpty
+      let theoryField ←
+        if hasDestructors then do
+          let (base, composable) := builtinRTheory tables.theory
+          emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+            "  rules := axioms.map (·.rule)\n" ++
+            "  rhs_var := by decide\n" ++
+            "  heads_nodup := by decide")
+          emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+            s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+              ⟨by decide, by decide⟩")
+          -- With no equational builtin the combined normalizer is *structural*: it fixes the
+          -- atoms and is argument-wise at every non-destructor symbol.  That is what keeps the
+          -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base
+          -- is deliberately non-argwise (at `exp`/`mult`/`xor`), so the plain carrier is used
+          -- and those models keep the conditional reductions they already had.
+          if tables.theory.isNone then
+            pure ("  theory := GTheory.ofRTheoryCS rtheory\n" ++
+              "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n")
+          else pure "  theory := GTheory.ofRTheory rtheory\n"
+        else pure (match tables.theory with
+          | some "diffie-hellman" =>
+              "  theory := TamaleanTheories.DHGroup.theory protocolSig theorySymbols\n"
+          | some "diffie-hellman-commutation" =>
+              "  theory := TamaleanTheories.DH.theory protocolSig .exp\n"
+          | some "xor" => "  theory := TamaleanTheories.Xor.theory protocolSig .xor .zero\n"
+          | some "multiset" => "  theory := TamaleanTheories.Multiset.theory protocolSig .mun\n"
+          | _ => "")
       emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
         s!"  rules := defaultAttackerRules protocolSig axioms ++ [{ruleNames}]\n" ++ theoryField)
+      -- What this model's theorems are about: the equations, with the proof that the
+      -- registry's normalizer decides exactly them.  `tamarinProperty` states
+      -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.
+      let moduloInstance :=
+        if hasDestructors then
+          "TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
+            (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+            (fun _ => rfl) (fun _ => rfl)"
+        else match tables.theory with
+        | some "diffie-hellman" =>
+            "TamaleanTheories.DHGroup.moduloTheory registry rfl"
+        | some "diffie-hellman-commutation" => "TamaleanTheories.DH.moduloTheory registry rfl"
+        | some "xor" => "TamaleanTheories.Xor.moduloTheory registry rfl"
+        | some "multiset" => "TamaleanTheories.Multiset.moduloTheory registry rfl"
+        | _ => "TamaleanCore.ModuloTheory.ofFree registry rfl"
+      emitCmd s!"instance : TamaleanCore.ModuloTheory registry := {moduloInstance}"
       emitCmd s!"end {nm.getId}"
 
 end TamaleanCore.Frontend
