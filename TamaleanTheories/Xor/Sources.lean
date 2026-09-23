@@ -1,4 +1,5 @@
 import TamaleanTheories.Xor.Theory
+import TamaleanTheories.Xor.Composable
 import TamaleanCore.TheorySources
 
 /-!
@@ -6,9 +7,9 @@ import TamaleanCore.TheorySources
 
 Like the DH group, xor has collapse rules, and its one-step `KU` source analysis fails
 in the same way: from `KU(h(a) ⊕ k)` and `KU(k)` the attacker concludes `KU(h(a))`.  The
-alien-head law `NormOpaqueOccurs` holds — an `xr` node normalizes to a non-xor-headed term
-only when the parity list is that single atom, which came from flattening an argument —
-and the theory-generic `ku_opaque_sources_weak` then gives the three-way analysis.
+alien-head law `NormOpaqueOccurs` holds, and needs no bespoke proof: it is the generic
+`RTheory.Composable.opaque_occurs`, read off `xorTheory_composable`.  The theory-generic
+`ku_opaque_sources_weak` then gives the three-way analysis.
 -/
 
 namespace TamaleanTheories.Xor
@@ -17,40 +18,12 @@ open TamaleanCore TamaleanCore.Normalization TamaleanCore.Sorted
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
-/-- `xorTop` yields an alien-headed term only by exposing it. -/
-theorem xorTop_alien {f : TSig.FunSym} {args : List (GTerm TSig)} {g : TSig.FunSym}
-    {bs : List (GTerm TSig)} (hf : f = xr ∨ f = zr) (hgx : g ≠ xr) (hgz : g ≠ zr)
-    (h : xorTop xr zr f args = .func g bs) : ∃ a ∈ args, (GTerm.func g bs).IsSubterm a := by
-  by_cases hfx : f = xr ∧ args.length = 2
-  · obtain ⟨rfl, hl⟩ := hfx
-    match args, hl with
-    | [a, b], _ =>
-        rw [xorTop_xr] at h
-        have hmem := mem_of_mem_parity (ACU.encode_eq_alien hgx hgz h)
-        rcases List.mem_append.mp hmem with h' | h'
-        · exact ⟨a, by simp, isSubterm_of_mem_xflat h'⟩
-        · exact ⟨b, by simp, isSubterm_of_mem_xflat h'⟩
-  · rw [xorTop_id f args hfx] at h
-    injection h with h1
-    subst h1
-    rcases hf with rfl | rfl
-    · exact (hgx rfl).elim
-    · exact (hgz rfl).elim
-
-/-- **The alien-head law** for xor, with "in the theory" read off the clash gate. -/
+/-- **The alien-head law** for xor, with "in the theory" read off the clash gate.  Generic:
+`(xorTheory xr zr).isOpaque` *is* the gate and `(xorTheory xr zr).top` *is* `xorTop xr zr`,
+so composability already carries the law. -/
 theorem xorTop_opaque_occurs :
-    NormOpaqueOccurs (norm (xorTop xr zr)) (fun f => !(xorTheory xr zr).isOpaque f) := by
-  intro f args hf g bs h hg
-  rw [norm_func] at h
-  have hf' : f = xr ∨ f = zr := by
-    simp only [xorTheory, Bool.not_eq_true', Bool.and_eq_false_iff, Bool.not_eq_false',
-      decide_eq_true_eq] at hf
-    exact hf
-  have hg' : g ≠ xr ∧ g ≠ zr := by
-    simpa [xorTheory] using hg
-  obtain ⟨a', ha', hsub⟩ := xorTop_alien xr zr hf' hg'.1 hg'.2 h
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
-  exact ⟨a, ha, hsub⟩
+    NormOpaqueOccurs (norm (xorTop xr zr)) (fun f => !(xorTheory xr zr).isOpaque f) :=
+  (xorTheory_composable xr zr).opaque_occurs
 
 variable {Sig : GProtocolSignature}
 

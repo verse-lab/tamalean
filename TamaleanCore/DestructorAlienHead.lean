@@ -1,8 +1,6 @@
 import TamaleanCore.DestructorLayer
 import TamaleanCore.TheorySources
 import TamaleanCore.ACComposable
-import TamaleanTheories.Xor.Composable
-import TamaleanTheories.DHGroup.Composable
 
 /-!
 # L4: the alien-head law for the combined (builtin + destructors) carrier
@@ -121,45 +119,3 @@ theorem ku_opaque_sources_withDestructors
     exact withDestructors_theory_argwise R D hc hd g hg as
 
 end TamaleanCore
-
-/-! ## Sanity: the law now holds for every composable builtin, with no per-theory proof -/
-
-namespace TamaleanCore.L4Sanity
-
-open TamaleanCore
-
-/-- Any AC builtin (including the free theory, `ACSpec.empty`) plus the model's
-destructors. -/
-example {TSig : GTermSignature} (A : AC.ACSpec TSig) (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (RTheory.ofAC A)) :
-    NormOpaqueOccurs
-        (RTheory.withDestructors (RTheory.ofAC A) D (AC.ofAC_composable A) hd).rNorm
-        (fun f =>
-          !(RTheory.withDestructors (RTheory.ofAC A) D (AC.ofAC_composable A) hd).isOpaque f) :=
-  withDestructors_opaque_occurs _ _ _ _
-
-/-- xor plus the model's destructors. -/
-example {TSig : GTermSignature} (xr zr : TSig.FunSym) (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (TamaleanTheories.Xor.xorTheory xr zr)) :
-    NormOpaqueOccurs
-        (RTheory.withDestructors (TamaleanTheories.Xor.xorTheory xr zr) D
-          (TamaleanTheories.Xor.xorTheory_composable xr zr) hd).rNorm
-        (fun f =>
-          !(RTheory.withDestructors (TamaleanTheories.Xor.xorTheory xr zr) D
-            (TamaleanTheories.Xor.xorTheory_composable xr zr) hd).isOpaque f) :=
-  withDestructors_opaque_occurs _ _ _ _
-
-/-- Tamarin's full DH theory plus the model's destructors. -/
-example {TSig : GTermSignature} (S : TamaleanTheories.DHGroup.Symbols TSig)
-    (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (TamaleanTheories.DHGroup.rtheory S)) :
-    NormOpaqueOccurs
-        (RTheory.withDestructors (TamaleanTheories.DHGroup.rtheory S) D
-          (TamaleanTheories.DHGroup.rtheory_composable S) hd).rNorm
-        (fun f =>
-          !(RTheory.withDestructors (TamaleanTheories.DHGroup.rtheory S) D
-            (TamaleanTheories.DHGroup.rtheory_composable S) hd).isOpaque f) :=
-  withDestructors_opaque_occurs _ _ _ _
-
-end TamaleanCore.L4Sanity
-

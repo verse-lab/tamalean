@@ -162,6 +162,21 @@ structure RTheory.Composable (R : RTheory TSig) : Prop where
   equations_inTheory : ∀ e ∈ R.equations,
     patInTheory R.isOpaque e.1 = true ∧ patInTheory R.isOpaque e.2 = true
 
+/-- **The alien-head law, generically.**  `Composable.alien_subterm` already says that a
+symbol *of the theory* never manufactures foreign structure; `NormOpaqueOccurs` is that
+statement specialized to the whole result being foreign-headed.  No theory needs its own
+proof. -/
+theorem RTheory.Composable.opaque_occurs {R : RTheory TSig} (hc : R.Composable) :
+    NormOpaqueOccurs (norm R.top) (fun f => !R.isOpaque f) := by
+  intro f args hf g bs h hg
+  have hf' : R.isOpaque f = false := by simpa using hf
+  have hg' : R.isOpaque g = true := by simpa using hg
+  rw [norm_func] at h
+  obtain ⟨c, hcm, hsub⟩ := hc.alien_subterm f hf' _ (.func g bs) (by rw [h]; exact .refl _)
+    (fun _ _ heq => by cases heq; exact hg')
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
+  exact ⟨a, ha, hsub⟩
+
 /-- The destructor rules are foreign to `R`: heads opaque, argument patterns built from
 constructors (opaque symbols without rules) and atoms. -/
 structure DestructorRules.DisjointFrom (D : DestructorRules TSig) (R : RTheory TSig) : Prop where
