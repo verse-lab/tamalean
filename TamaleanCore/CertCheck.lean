@@ -318,6 +318,15 @@ def GTheory.ArgwiseFuncs (T : GTheory Sig) (argwise : Sig.FunSym → Bool) : Pro
 theorem GTheory.argwiseFuncs_none (T : GTheory Sig) : T.ArgwiseFuncs (fun _ => false) :=
   fun _ h => by simp at h
 
+/-- **The carrier's own gate.**  Every theory carries the symbols at which its normalizer
+is argument-wise, together with the proof; `argwise` is what the pattern-local reduction
+gates should default to, rather than the vacuous `fun _ => false`. -/
+theorem GTheory.argwiseFuncs_self (T : GTheory Sig) : T.ArgwiseFuncs T.argwise :=
+  T.argwise_sound
+
+@[simp] theorem GTheory.free_argwise (f : Sig.FunSym) : (GTheory.free Sig).argwise f = true :=
+  rfl
+
 /-- The AC carrier is argument-wise outside its declared symbols. -/
 theorem GTheory.ofACSpec_argwiseFuncs (A : AC.ACSpec Sig.toGTermSignature) :
     (GTheory.ofACSpec A).ArgwiseFuncs (fun f => (A.declFor f).isNone) :=

@@ -88,6 +88,19 @@ end
         = (argwise f && argwiseAlongList argwise args) from rfl,
       argwiseAlongList_eq]
 
+/-- **Admitting every symbol makes the check vacuous.**  This is the precise sense in which
+the pattern-local route subsumes `GTheory.syntacticMatching`: at a carrier whose `argwise`
+is `fun _ => true` — the free theory — every pattern passes, so a gate reading the carrier's
+own `argwise` is never narrower than the flag's short-circuit. -/
+theorem argwiseAlong_all : ∀ t : GTerm TSig, t.argwiseAlong (fun _ => true) = true := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => rfl
+  | const c => rfl
+  | func f args ih =>
+      rw [GTerm.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true]
+      exact ⟨rfl, fun a ha => ih a ha⟩
+
 end GTerm
 
 namespace GTermPattern
@@ -128,6 +141,15 @@ end
   rw [show (func f args).argwiseAlong argwise
         = (argwise f && argwiseAlongList argwise args) from rfl,
       argwiseAlongList_eq]
+
+/-- The class is closed under taking arguments: what a `construct` branch needs, since it reads
+the query's arguments off the producing step. -/
+theorem argwiseAlong_of_mem (argwise : TSig.FunSym → Bool) {f : TSig.FunSym}
+    {args : List (GTermPattern TSig)}
+    (h : (func f args).argwiseAlong argwise = true) :
+    ∀ a ∈ args, a.argwiseAlong argwise = true := by
+  rw [argwiseAlong_func, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2
 
 end GTermPattern
 
@@ -650,6 +672,16 @@ theorem Structural.argwiseAt {T : GTheory Sig} (h : Structural T) :
     ArgwiseAt T (fun f => !Sig.isDestructor f) :=
   ⟨h.fresh, h.const, fun f hf args => h.argwise f (by simpa using hf) args⟩
 
+/-- **The carrier's own gate, at the free theory.**  `GTheory.free` admits every symbol
+(`GTheory.free_argwise`), and its normalizer is the identity, so the pattern-local route
+asks nothing of it.  Together with `GTerm.argwiseAlong_all` this is what makes
+`GTheory.syntacticMatching` redundant: every gate that reads `registry.theory.argwise`
+fires on a free carrier exactly where the flag used to short-circuit it. -/
+theorem GTheory.free_argwiseAt :
+    ArgwiseAt (GTheory.free Sig) (GTheory.free Sig).argwise :=
+  ⟨fun _ => rfl, fun _ => rfl,
+    fun f _ args => congrArg (GTerm.func f) (List.map_id args).symm⟩
+
 /-- Normalization is the identity on a ground term built from argwise symbols and atoms. -/
 theorem ArgwiseAt.normTerm_id {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
     (h : ArgwiseAt T argwise) :
@@ -758,6 +790,185 @@ theorem kdPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
   rcases hp with hp | hp
   · exact hco.1.1 _ hp
   · exact hco.2 _ hp
+
+/-! ### Fact patterns the law covers, the `KU` patterns, and argument closure
+
+The anchoring lemma only ever reads `KD`/`Out` patterns, so `KDPatternsOK` / `OutPatternsOK`
+suffice there.  The **message-deduction** derivation below reads more: a `coerce` step's `KU`
+conclusion, a `kuApply f` step's `KU` conclusion `f(x₁,…,xₙ)` (this is the one that really
+bites — over a carrier where `f` collapses, `KU(f …)` need not have been *constructed* from
+the query's own arguments, so the `construct` branch would be unsound), and a `kdApply` step's
+`KU` key premises.  `KUPatternsOK` is that promise; `kuPatternsB` decides it.  And since the
+`construct` branch hands back the query's *arguments*, the class must be closed under them
+(`ArgClosed`). -/
+
+/-- A fact pattern every term pattern of which lies in the class `ok`. -/
+def okFact (ok : Sig.GTermPattern → Bool) : GFactPattern Sig → Bool
+  | .In p | .Out p | .Fr p | .KD p | .KU p => ok p
+  | .ProtoFact _ args => args.all ok
+
+@[simp] theorem okFact_In (ok : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    okFact ok (.In p) = ok p := rfl
+@[simp] theorem okFact_Out (ok : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    okFact ok (.Out p) = ok p := rfl
+@[simp] theorem okFact_Fr (ok : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    okFact ok (.Fr p) = ok p := rfl
+@[simp] theorem okFact_KD (ok : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    okFact ok (.KD p) = ok p := rfl
+@[simp] theorem okFact_KU (ok : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    okFact ok (.KU p) = ok p := rfl
+
+theorem okFact_trivial (F : GFactPattern Sig) : okFact (fun _ => true) F = true := by
+  cases F <;> simp [okFact]
+
+/-- Normalizing an instance is idempotent — so a `ReachableFactBefore` goal whose fact is an
+`evalT` instance reduces to plain membership. -/
+theorem _root_.TamaleanCore.GTheory.normFact_evalT (T : GTheory Sig) (F : GFactPattern Sig)
+    (ρ : Sig.TermValuation) : T.normFact (F.evalT T ρ) = F.evalT T ρ := by
+  rw [GFactPattern.evalT, T.normFact_eq, T.normFact_eq]
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p =>
+      simp only [GFactPattern.eval, GFact.mapTerms, T.normTerm_idempotent]
+  | ProtoFact s args =>
+      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map, Function.comp_def,
+        T.normTerm_idempotent]
+
+/-- **Normalizing the valuation first does not change the normalized instance.**  Restated
+here because `GTermPattern.evalT_normalize_valuation` lives downstream (`DestructorFree.lean`
+imports *this* file); `normTerm_idempotent` and `normFunc_congr` are the whole proof. -/
+theorem _root_.TamaleanCore.GTheory.normTerm_eval_normalizeTv (T : GTheory Sig)
+    (p : Sig.GTermPattern) (ρ : Sig.TermValuation) :
+    T.normTerm (p.eval ρ) = T.normTerm (p.eval fun id => T.normTerm (ρ id)) := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => exact (T.normTerm_idempotent (ρ m)).symm
+  | concrete t => rfl
+  | func f args ih =>
+      simp only [GTermPattern.eval_func]
+      refine T.normFunc_congr f _ _ ?_
+      simp only [List.map_map]
+      exact List.map_congr_left fun q hq => ih q hq
+
+/-- **The reading the derived arguments use.**  An `ok` fact pattern's normalized instance is
+its plain instance at the **normalized** valuation — the drop-in replacement for
+`GFactPattern.evalT_eq_eval_of_syntacticMatching`, with the valuation normalized. -/
+theorem PatternLaw.factEvalT {T : GTheory Sig} {ok : Sig.GTermPattern → Bool}
+    (h : PatternLaw T ok) (ρ : Sig.TermValuation) (F : GFactPattern Sig)
+    (hF : okFact ok F = true) :
+    F.evalT T ρ = F.eval (fun m => T.normTerm (ρ m)) := by
+  rw [GFactPattern.evalT, T.normFact_eq]
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p =>
+      exact congrArg _ (h.normTerm_eval ρ p (by simpa using hF))
+  | ProtoFact s args =>
+      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      refine congrArg _ (List.map_congr_left fun p hp => h.normTerm_eval ρ p ?_)
+      simp only [okFact, List.all_eq_true] at hF
+      exact hF p hp
+
+/-- An instance at the normalized valuation is already in normal form. -/
+theorem PatternLaw.normTerm_evalN {T : GTheory Sig} {ok : Sig.GTermPattern → Bool}
+    (h : PatternLaw T ok) (ρ : Sig.TermValuation) {p : Sig.GTermPattern} (hp : ok p = true) :
+    T.normTerm (p.eval fun m => T.normTerm (ρ m)) = p.eval fun m => T.normTerm (ρ m) := by
+  rw [h.normTerm_eval _ p hp]
+  exact GTermPattern.eval_congr p fun m _ => T.normTerm_idempotent _
+
+/-- Every `KU` premise or conclusion pattern of every rule of the registry is `ok`. -/
+def KUPatternsOK (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Prop :=
+  ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
+    (GFactPattern.KU p ∈ lr.rule.premises ∨ GFactPattern.KU p ∈ lr.rule.conclusions) →
+      ok p = true
+
+/-- `KUPatternsOK`, decided on the registry. -/
+def kuPatternsB (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Bool :=
+  registry.rules.all fun lr =>
+    (lr.rule.premises ++ lr.rule.conclusions).all fun
+      | .KU p => ok p
+      | _ => true
+
+theorem kuPatternsOK_of_kuPatternsB {registry : GRuleRegistry Sig} {ok : Sig.GTermPattern → Bool}
+    (h : kuPatternsB registry ok = true) : KUPatternsOK registry ok := by
+  intro lr hlr p hp
+  simp only [kuPatternsB, List.all_eq_true, List.mem_append] at h
+  exact h lr hlr (GFactPattern.KU p) hp
+
+theorem kuPatternsOK_trivial (registry : GRuleRegistry Sig) :
+    KUPatternsOK registry (fun _ => true) :=
+  fun _ _ _ _ => rfl
+
+/-- Every rule of a registry is valid, hence constructor-only — so the old gate's class
+satisfies the `KU` promise unconditionally.  (This is why `kuApplyRules` ranging over
+constructors only is load-bearing.) -/
+theorem kuPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+    KUPatternsOK registry GTermPattern.constructorOnly := by
+  intro lr hlr p hp
+  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+  rcases hp with hp | hp
+  · exact hco.1.1 _ hp
+  · exact hco.2 _ hp
+
+/-- **Every** fact pattern of every rule of the registry is `ok`.  The keyed derivation reads
+more than `KD`/`KU`/`Out`: a pinned `ProtoFact` premise view is matched against the firing
+rule's own premise pattern, and that match is only faithful modulo the theory when the pattern
+is in the class too. -/
+def RulePatternsOK (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Prop :=
+  ∀ lr ∈ registry.rules, ∀ F : GFactPattern Sig,
+    (F ∈ lr.rule.premises ∨ F ∈ lr.rule.conclusions) → okFact ok F = true
+
+/-- `RulePatternsOK`, decided on the registry. -/
+def rulePatternsB (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Bool :=
+  registry.rules.all fun lr =>
+    (lr.rule.premises ++ lr.rule.conclusions).all (okFact ok)
+
+theorem rulePatternsOK_of_rulePatternsB {registry : GRuleRegistry Sig}
+    {ok : Sig.GTermPattern → Bool} (h : rulePatternsB registry ok = true) :
+    RulePatternsOK registry ok := by
+  intro lr hlr F hF
+  simp only [rulePatternsB, List.all_eq_true, List.mem_append] at h
+  exact h lr hlr F hF
+
+theorem rulePatternsOK_trivial (registry : GRuleRegistry Sig) :
+    RulePatternsOK registry (fun _ => true) :=
+  fun _ _ F _ => okFact_trivial F
+
+/-- Every rule of a registry is valid, hence constructor-only — so the carrier-wide gate's
+class satisfies the promise unconditionally. -/
+theorem rulePatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+    RulePatternsOK registry GTermPattern.constructorOnly := by
+  intro lr hlr F hF
+  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+  have hFco : F.constructorOnly = true := by
+    rcases hF with hF | hF
+    · exact hco.1.1 _ hF
+    · exact hco.2 _ hF
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p => simpa using hFco
+  | ProtoFact s args => simpa [okFact] using hFco
+
+theorem RulePatternsOK.kdPatterns {registry : GRuleRegistry Sig} {ok : Sig.GTermPattern → Bool}
+    (h : RulePatternsOK registry ok) : KDPatternsOK registry ok :=
+  fun lr hlr p hp => by simpa using h lr hlr (.KD p) (hp.imp id id)
+
+theorem RulePatternsOK.kuPatterns {registry : GRuleRegistry Sig} {ok : Sig.GTermPattern → Bool}
+    (h : RulePatternsOK registry ok) : KUPatternsOK registry ok :=
+  fun lr hlr p hp => by simpa using h lr hlr (.KU p) (hp.imp id id)
+
+/-- The class is closed under taking arguments. -/
+def ArgClosed (ok : Sig.GTermPattern → Bool) : Prop :=
+  ∀ (f : Sig.FunSym) (args : List Sig.GTermPattern), ok (.func f args) = true →
+    ∀ a ∈ args, ok a = true
+
+theorem argClosed_trivial : ArgClosed (Sig := Sig) (fun _ => true) := fun _ _ _ _ _ => rfl
+
+theorem argClosed_constructorOnly : ArgClosed (Sig := Sig) GTermPattern.constructorOnly := by
+  intro f args h a ha
+  rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2 a ha
+
+theorem argClosed_argwiseAlong (argwise : Sig.FunSym → Bool) :
+    ArgClosed (GTermPattern.argwiseAlong argwise) :=
+  fun _ _ h a ha => GTermPattern.argwiseAlong_of_mem argwise h a ha
 
 /-- **The pattern-local anchoring gate, registry side.**  The old gate first, so a syntactic
 or structural carrier still reduces the disjunction away by iota; else every `KD` pattern the
@@ -1117,13 +1328,23 @@ def derivedAlternatives (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
 
 /-! ## The generic soundness theorem -/
 
-/-- **The prove-once theorem.**  For a standard registry and a compound attacker fact `F`,
-the derived alternatives satisfy the `RefinedSources.sound` obligation: whenever a realised
-context holds `F` at `querySlot`, one derived source case's ingredient facts are all
-reachable strictly before it, so materializing that case keeps the context realised. -/
-theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hsyn : registry.theory.syntacticMatching = true)
-    (F : GFactPattern Sig) :
+/-- **The prove-once theorem, at the law level.**  For a standard registry and a compound
+attacker fact `F`, the derived alternatives satisfy the `RefinedSources.sound` obligation:
+whenever a realised context holds `F` at `querySlot`, one derived source case's ingredient
+facts are all reachable strictly before it, so materializing that case keeps the context
+realised.
+
+Modulo a collapsing carrier every reading runs at the **normalized** valuation, which is what
+`PatternLaw.factEvalT` delivers.  Three promises pin the patterns that are read there:
+`KDPatternsOK` (the deconstruction carriers), `KUPatternsOK` (the construction conclusions —
+`kuApply f`'s `f(x₁,…,xₙ)` above all, without which a `KU(f …)` produced by construction need
+not decompose into the query's own arguments) and `ArgClosed` (the `construct` branch hands
+those arguments back). -/
+theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
+    (hstd : registry.Standard) {ok : Sig.GTermPattern → Bool}
+    (hlaw : PatternLaw registry.theory ok) (harg : ArgClosed ok)
+    (hkdOK : KDPatternsOK registry ok) (hkuOK : KUPatternsOK registry ok)
+    (F : GFactPattern Sig) (hF : okFact ok F = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       derivedAlternatives registry F ctx = some cases →
@@ -1142,17 +1363,20 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
     | func f args =>
       simp only [derivedAlternatives, Option.some.injEq] at hcases
       subst cases
+      have hokq : ok (GTermPattern.func f args : Sig.GTermPattern) = true := by simpa using hF
+      have hokargs : ∀ a ∈ args, ok a = true := harg f args hokq
       obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKU
+      rw [hlaw.factEvalT tv _ hF] at hKU
       simp only [GFactPattern.eval, GTermPattern.eval_func] at hKU
       obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
-      have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
-        rw [registry.step_theory htr hp]
-        exact hsyn
-      have hevalT (F : GFactPattern Sig) :
-          F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
-            F.eval (dt[p]'hp).valuation :=
-        GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
+      have hstepTheory : (dt[p]'hp).theory = registry.theory :=
+        registry.step_theory htr hp
+      have hevalT : ∀ G : GFactPattern Sig, okFact ok G = true →
+          G.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
+            G.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+        intro G hG
+        rw [hstepTheory]
+        exact hlaw.factEvalT _ G hG
       rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
       · -- coerce: KD(func …) reachable
         refine ⟨{ description := "coerce", ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
@@ -1162,26 +1386,26 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         subst G
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-        have hvalEq : (dt[p]'hp).valuation ⟨0⟩ =
-            GTerm.func f (args.map (fun a => a.eval tv)) := by
+        have hvalEq : registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) =
+            GTerm.func f (args.map fun a => a.eval fun m => registry.theory.normTerm (tv m)) := by
           rw [GStep.conclusion, hco] at hconcl
-          have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
-              (dt[p]'hp).valuation ⟨0⟩ := by
+          have heq : GTerm.func f (args.map fun a =>
+                a.eval fun m => registry.theory.normTerm (tv m)) =
+              registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
             simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
-              hevalT, GFactPattern.eval] using hconcl
+              hevalT (.KU AttackerRules.x) (hlaw.metaVar _), GFactPattern.eval] using hconcl
           exact heq.symm
-        have hKDPrem : GFact.KD (GTerm.func f (args.map (fun a => a.eval tv))) ∈
-            (dt[p]'hp).premise := by
+        have hKDPrem : GFact.KD (GTerm.func f (args.map fun a =>
+            a.eval fun m => registry.theory.normTerm (tv m))) ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
           refine ⟨.KD AttackerRules.x, ?_, ?_⟩
           · rw [hco]; simp [AttackerRules.coerce]
           · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
-              using hevalT (.KD AttackerRules.x)
-        simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
-          GFactPattern.eval, GTermPattern.eval_func]
-        exact ⟨p, hpi, state0, hpre0, by
-          simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
-            htrans.premise_avail _ hKDPrem⟩
+              using hevalT (.KD AttackerRules.x) (hlaw.metaVar _)
+        refine ⟨p, hpi, state0, hpre0, ?_⟩
+        rw [GTheory.normFact_evalT, hlaw.factEvalT tv _ (by simpa using hokq)]
+        simpa [GFactPattern.eval, GTermPattern.eval_func] using
+          htrans.premise_avail _ hKDPrem
       · -- pub: a compound term is not a constant
         exact absurd (AttackerRules.pub_concludes_const hp hpub hconcl hside)
           (by simp [GTerm.IsConst])
@@ -1190,42 +1414,50 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         have hFrPrem := AttackerRules.genFresh_consumes_fresh hp hgf hconcl
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-        have hFrState : GFact.Fr (GTerm.func f (args.map (fun a => a.eval tv))) ∈ state0 :=
+        have hFrState : GFact.Fr (GTerm.func f (args.map fun a =>
+            a.eval fun m => registry.theory.normTerm (tv m))) ∈ state0 :=
           htrans.premise_avail _ (Multiset.mem_filter.mp hFrPrem).1
         have hIsFresh := reachable_Fr_isFresh registry hfresh hpre0 hFrState
         simp [GTerm.IsFresh] at hIsFresh
       · -- kuApply: construct from the parts
+        have hkuConcl : (GFactPattern.KU (.func g ((List.range (Sig.funArity g)).map
+            fun i => GTermPattern.metaVar ⟨i⟩)) : GFactPattern Sig)
+            ∈ (dt[p]'hp).lawfulRule.rule.conclusions := by
+          rw [hku]; simp [AttackerRules.kuApplyRule]
+        have hokKU : okFact ok (GFactPattern.KU (.func g ((List.range (Sig.funArity g)).map
+            fun i => GTermPattern.metaVar ⟨i⟩)) : GFactPattern Sig) = true := by
+          simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
         refine ⟨{ description := "construct", ingredientFacts := args.map GFactPattern.KU },
           by simp, ?_⟩
         apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
         intro G hG
         rw [List.mem_map] at hG
         obtain ⟨a, ha, rfl⟩ := hG
-        rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn]
-        simp only [GFactPattern.eval]
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
         rw [GStep.conclusion, hku] at hconcl
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-          List.mem_singleton, hevalT, GFactPattern.eval, GTermPattern.eval_func,
+          List.mem_singleton, hevalT _ hokKU, GFactPattern.eval, GTermPattern.eval_func,
           GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl
         injection hconcl with hfunc
         injection hfunc with hfg hargsEq
         subst hfg
-        have hmem_v : a.eval tv ∈ (List.range (Sig.funArity f)).map
-            (fun i => (dt[p]'hp).valuation ⟨i⟩) := by
+        have hmem_v : (a.eval fun m => registry.theory.normTerm (tv m)) ∈
+            (List.range (Sig.funArity f)).map
+              (fun i => registry.theory.normTerm ((dt[p]'hp).valuation ⟨i⟩)) := by
           rw [← hargsEq]; exact List.mem_map_of_mem ha
         rw [List.mem_map] at hmem_v
         obtain ⟨i, hi, hiEq⟩ := hmem_v
-        refine ⟨p, hpi, state0, hpre0, htrans.premise_avail _ ?_⟩
+        refine ⟨p, hpi, state0, hpre0, ?_⟩
+        rw [GTheory.normFact_evalT, hlaw.factEvalT tv _ (by simpa using hokargs a ha)]
+        refine htrans.premise_avail _ ?_
         rw [GStep.mem_premise]
         refine ⟨.KU (.metaVar ⟨i⟩), ?_, ?_⟩
         · rw [hku]
           simp only [AttackerRules.kuApplyRule]
           exact List.mem_map_of_mem (List.mem_map_of_mem hi)
-        · simpa only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq,
-            registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
-            hevalT (.KU (.metaVar ⟨i⟩))
+        · simpa only [GFactPattern.eval, GTermPattern.eval_metaVar, hiEq] using
+            hevalT (.KU (.metaVar ⟨i⟩)) (hlaw.metaVar _)
     | metaVar _ => simp [derivedAlternatives] at hcases
     | concrete _ => simp [derivedAlternatives] at hcases
   | KD tq =>
@@ -1233,17 +1465,19 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
     | func f args =>
       simp only [derivedAlternatives, Option.some.injEq] at hcases
       subst cases
+      have hokq : ok (GTermPattern.func f args : Sig.GTermPattern) = true := by simpa using hF
       obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
-      rw [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn] at hKD
+      rw [hlaw.factEvalT tv _ hF] at hKD
       simp only [GFactPattern.eval, GTermPattern.eval_func] at hKD
       obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKD
-      have hstepSyn : (dt[p]'hp).theory.syntacticMatching = true := by
-        rw [registry.step_theory htr hp]
-        exact hsyn
-      have hevalT (F : GFactPattern Sig) :
-          F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
-            F.eval (dt[p]'hp).valuation :=
-        GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn F _
+      have hstepTheory : (dt[p]'hp).theory = registry.theory :=
+        registry.step_theory htr hp
+      have hevalT : ∀ G : GFactPattern Sig, okFact ok G = true →
+          G.evalT (dt[p]'hp).theory (dt[p]'hp).valuation =
+            G.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+        intro G hG
+        rw [hstepTheory]
+        exact hlaw.factEvalT _ G hG
       rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
       · -- irecv: received directly from the network
         refine ⟨{ description := "received", ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
@@ -1253,26 +1487,26 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         subst G
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-        have hvalEq : (dt[p]'hp).valuation ⟨0⟩ =
-            GTerm.func f (args.map (fun a => a.eval tv)) := by
+        have hvalEq : registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) =
+            GTerm.func f (args.map fun a => a.eval fun m => registry.theory.normTerm (tv m)) := by
           rw [GStep.conclusion, hirecv] at hconcl
-          have heq : GTerm.func f (args.map (fun a => a.eval tv)) =
-              (dt[p]'hp).valuation ⟨0⟩ := by
+          have heq : GTerm.func f (args.map fun a =>
+                a.eval fun m => registry.theory.normTerm (tv m)) =
+              registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
             simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
-              hevalT, GFactPattern.eval] using hconcl
+              hevalT (.KD AttackerRules.x) (hlaw.metaVar _), GFactPattern.eval] using hconcl
           exact heq.symm
-        have hOutPrem : GFact.Out (GTerm.func f (args.map (fun a => a.eval tv))) ∈
-            (dt[p]'hp).premise := by
+        have hOutPrem : GFact.Out (GTerm.func f (args.map fun a =>
+            a.eval fun m => registry.theory.normTerm (tv m))) ∈ (dt[p]'hp).premise := by
           rw [GStep.mem_premise]
           refine ⟨.Out AttackerRules.x, ?_, ?_⟩
           · rw [hirecv]; simp [AttackerRules.irecv]
           · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq]
-              using hevalT (.Out AttackerRules.x)
-        simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
-          GFactPattern.eval, GTermPattern.eval_func]
-        exact ⟨p, hpi, state0, hpre0, by
-          simpa [registry.theory.normFact_eq_self_of_syntacticMatching hsyn] using
-            htrans.premise_avail _ hOutPrem⟩
+              using hevalT (.Out AttackerRules.x) (hlaw.metaVar _)
+        refine ⟨p, hpi, state0, hpre0, ?_⟩
+        rw [GTheory.normFact_evalT, hlaw.factEvalT tv _ (by simpa using hokq)]
+        simpa [GFactPattern.eval, GTermPattern.eval_func] using
+          htrans.premise_avail _ hOutPrem
       · -- kdApply: deconstruction from a single-carrier, variable-rhs destructor.
         obtain ⟨rid, hrhs⟩ := hvar
         obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
@@ -1280,34 +1514,61 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           · rw [h] at hcarrier; simp at hcarrier
           · exact ⟨a, rfl⟩
           · rw [h] at hcarrier; simp at hcarrier
+        have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
+          have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
+          simpa [List.mem_filter] using hm
+        have hcarrierMem : (GFactPattern.KD carrier : GFactPattern Sig)
+            ∈ (dt[p]'hp).lawfulRule.rule.premises := by
+          rw [hkd]
+          simp only [AttackerRules.kdApplyRule, List.mem_map]
+          exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+        have hrhsMem : (GFactPattern.KD ρ.rhs : GFactPattern Sig)
+            ∈ (dt[p]'hp).lawfulRule.rule.conclusions := by
+          rw [hkd]; simp [AttackerRules.kdApplyRule]
+        have hokCarrier : ok carrier = true := hkdOK _ hrule carrier (Or.inl hcarrierMem)
+        have hokRhs : ok ρ.rhs = true := hkdOK _ hrule ρ.rhs (Or.inr hrhsMem)
+        have hkeyMem : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a),
+            (GFactPattern.KU k : GFactPattern Sig) ∈ (dt[p]'hp).lawfulRule.rule.premises := by
+          intro k hk
+          have hkin : k ∈ ρ.args ∧ ρ.rhs.occursIn k = false := by
+            simpa [List.mem_filter] using hk
+          rw [hkd]
+          simp only [AttackerRules.kdApplyRule, List.mem_map]
+          exact ⟨k, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
+        have hokKey : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a), ok k = true :=
+          fun k hk => hkuOK _ hrule k (Or.inl (hkeyMem k hk))
         obtain ⟨_final, hsteps⟩ := htr
         obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
         set ceil := ctxTermCeil ctx with hceildef
-        set val := (dt[p]'hp).valuation with hvaldef
+        set val : Sig.TermValuation :=
+          fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) with hvaldef
         set tv' : Sig.TermValuation :=
           fun id => if ceil ≤ id.val then val ⟨id.val - ceil⟩ else tv id with htv'def
         -- (A) the producer's rhs valuation is the query term
-        have hridEq : val rid = GTerm.func f (args.map (fun a => a.eval tv)) := by
+        have hridEq : val rid =
+            GTerm.func f (args.map fun a => a.eval fun m => registry.theory.normTerm (tv m)) := by
           have hc := hconcl
           rw [GStep.conclusion, hkd] at hc
-          simp only [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hstepSyn] at hc
-          have heq : GTerm.func f (args.map (fun a => a.eval tv)) = val rid := by
-            simpa [AttackerRules.kdApplyRule, hrhs, GFactPattern.eval, GTermPattern.eval_metaVar]
-              using hc
+          have heq : GTerm.func f (args.map fun a =>
+              a.eval fun m => registry.theory.normTerm (tv m)) = val rid := by
+            simpa [AttackerRules.kdApplyRule, hrhs, GFactPattern.eval, GTermPattern.eval_metaVar,
+              hevalT (.KD (GTermPattern.metaVar rid)) (by simpa using hlaw.metaVar rid),
+              hvaldef] using hc
           exact heq.symm
         -- the query term's metavariables live below `ceil`, so `tv'` agrees with `tv` there
-        have htEval : (GTermPattern.func f args : Sig.GTermPattern).eval tv' =
-            GTerm.func f (args.map (fun a => a.eval tv)) := by
-          have h1 : (GTermPattern.func f args : Sig.GTermPattern).eval tv' =
-              (GTermPattern.func f args : Sig.GTermPattern).eval tv :=
-            GTermPattern.eval_congr _ (fun id hid => by
-              have : id.val < ceil :=
-                le_ctxTermCeil_of_mem hknowledge (by
-                  simpa [Constraint.termMetas, GFactPattern.metas] using hid)
-              simp only [htv'def]; rw [if_neg (by omega)])
-          rw [h1, GTermPattern.eval_func]
-        -- (B) `shift` composed with the match substitution `θ`, evaluated at `tv'`,
-        -- recovers evaluation at the producer's valuation.
+        have htEvalRaw : (GTermPattern.func f args : Sig.GTermPattern).eval tv' =
+            (GTermPattern.func f args : Sig.GTermPattern).eval tv :=
+          GTermPattern.eval_congr _ (fun id hid => by
+            have : id.val < ceil :=
+              le_ctxTermCeil_of_mem hknowledge (by
+                simpa [Constraint.termMetas, GFactPattern.metas] using hid)
+            simp only [htv'def]; rw [if_neg (by omega)])
+        have htEval : registry.theory.normTerm
+            ((GTermPattern.func f args : Sig.GTermPattern).eval tv') =
+            GTerm.func f (args.map fun a => a.eval fun m => registry.theory.normTerm (tv m)) := by
+          rw [htEvalRaw, hlaw.normTerm_eval tv _ hokq, GTermPattern.eval_func]
+        -- (B) `shift` composed with the match substitution `θ`, normalized at `tv'`,
+        -- recovers evaluation at the producer's normalized valuation.
         set shift : TermMetaId → Sig.GTermPattern := fun id => .metaVar ⟨id.val + ceil⟩ with hshiftdef
         set θ : TermMetaId → Sig.GTermPattern :=
           Bindings.toSubst [(⟨rid.val + ceil⟩, (GTermPattern.func f args : Sig.GTermPattern))]
@@ -1317,7 +1578,8 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
         have hθ_other : ∀ j : TermMetaId, j ≠ ⟨rid.val + ceil⟩ → θ j = GTermPattern.metaVar j := by
           intro j hj
           simp [hθdef, Bindings.toSubst, Bindings.lookup, Ne.symm hj]
-        have hcompose : ∀ id : TermMetaId, ((shift id).subst θ).eval tv' = val id := by
+        have hcompose : ∀ id : TermMetaId,
+            registry.theory.normTerm (((shift id).subst θ).eval tv') = val id := by
           intro id
           simp only [hshiftdef, GTermPattern.subst_metaVar]
           by_cases hir : id = rid
@@ -1327,15 +1589,20 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
               have hv : id.val = rid.val := by simpa using congrArg TermMetaId.val h
               cases id; cases rid; simp_all
             rw [hθ_other _ hjne, GTermPattern.eval_metaVar]
-            show tv' ⟨id.val + ceil⟩ = val id
+            show registry.theory.normTerm (tv' ⟨id.val + ceil⟩) = val id
             simp only [htv'def]
             rw [if_pos (Nat.le_add_left ceil id.val)]
-            simp [Nat.add_sub_cancel]
-        have hbridge : ∀ x : Sig.GTermPattern, ((x.subst shift).subst θ).eval tv' = x.eval val := by
-          intro x
-          rw [GTermPattern.eval_subst, GTermPattern.eval_subst]
-          exact GTermPattern.eval_congr x (fun id _ => by
-            have h := hcompose id; rwa [GTermPattern.eval_subst] at h)
+            simp only [Nat.add_sub_cancel, hvaldef]
+            exact registry.theory.normTerm_idempotent _
+        have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
+            registry.theory.normTerm (((x.subst shift).subst θ).eval tv') = x.eval val := by
+          intro x hx
+          have h1 : ((x.subst shift).subst θ).eval tv' =
+              x.eval fun id => ((shift id).subst θ).eval tv' := by
+            rw [GTermPattern.eval_subst, GTermPattern.eval_subst]
+            exact GTermPattern.eval_congr x fun id _ => (GTermPattern.eval_subst _ _ _).symm
+          rw [h1, hlaw.normTerm_eval _ x hx]
+          exact GTermPattern.eval_congr x fun id _ => hcompose id
         -- (C) the parsed DeconRule for this rule is in deconstructionRules
         have hfmKD : ∀ (l : List (Sig.GTermPattern)) (P : Sig.GTermPattern → Bool),
             l.filterMap (fun a => if P a then some a else none) = l.filter P := by
@@ -1364,24 +1631,17 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           rw [hfilter]
         -- (D) the producer's premises: KD(carrier) and KU(each key)
         have hcarrierPrem : GFact.KD (carrier.eval val) ∈ (dt[p]'hp).premise := by
-          have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
-            have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
-            simpa [List.mem_filter] using hm
-          rw [GStep.mem_premise, hkd]
-          refine ⟨.KD carrier, ?_, ?_⟩
-          simp only [AttackerRules.kdApplyRule, List.mem_map]
-          exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
-          simpa [GFactPattern.eval, hvaldef] using hevalT (.KD carrier)
+          rw [GStep.mem_premise]
+          exact ⟨.KD carrier, hcarrierMem,
+            by simpa [GFactPattern.eval, hvaldef] using
+              hevalT (.KD carrier) (by simpa using hokCarrier)⟩
         have hkeyPrem : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a),
             GFact.KU (k.eval val) ∈ (dt[p]'hp).premise := by
           intro k hk
-          have hkin : k ∈ ρ.args ∧ ρ.rhs.occursIn k = false := by
-            simpa [List.mem_filter] using hk
-          rw [GStep.mem_premise, hkd]
-          refine ⟨.KU k, ?_, ?_⟩
-          simp only [AttackerRules.kdApplyRule, List.mem_map]
-          exact ⟨k, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
-          simpa [GFactPattern.eval, hvaldef] using hevalT (.KU k)
+          rw [GStep.mem_premise]
+          exact ⟨.KU k, hkeyMem k hk,
+            by simpa [GFactPattern.eval, hvaldef] using
+              hevalT (.KU k) (by simpa using hokKey k hk)⟩
         -- (E) the matching deconstruct case is present in deconCases, and is realized
         refine ⟨{ description := "deconstruct",
                   ingredientFacts :=
@@ -1398,25 +1658,85 @@ theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
           · intro c hc id hid
             simp only [htv'def]
             rw [if_neg (by have := le_ctxTermCeil_of_mem hc hid; omega)]
-          · intro F hF
-            simp only [List.mem_cons, List.mem_map] at hF
-            rcases hF with rfl | ⟨k, hk, rfl⟩
-            · exact ⟨p, hpi, state0, hpre0, by
-                simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
-                  registry.theory.normFact_eq_self_of_syntacticMatching hsyn,
-                  GFactPattern.eval, hbridge carrier] using
-                    htrans.premise_avail _ hcarrierPrem⟩
-            · exact ⟨p, hpi, state0, hpre0, by
-                simpa [GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn,
-                  registry.theory.normFact_eq_self_of_syntacticMatching hsyn,
-                  GFactPattern.eval, hbridge k] using
-                    htrans.premise_avail _ (hkeyPrem k hk)⟩
+          · intro G hG
+            simp only [List.mem_cons, List.mem_map] at hG
+            rcases hG with rfl | ⟨k, hk, rfl⟩
+            · refine ⟨p, hpi, state0, hpre0, ?_⟩
+              rw [GTheory.normFact_evalT]
+              show (GFactPattern.KD ((carrier.subst shift).subst θ)).evalT
+                registry.theory tv' ∈ state0
+              rw [GFactPattern.evalT, registry.theory.normFact_eq]
+              simpa [GFactPattern.eval, GFact.mapTerms, hbridge carrier hokCarrier] using
+                htrans.premise_avail _ hcarrierPrem
+            · refine ⟨p, hpi, state0, hpre0, ?_⟩
+              rw [GTheory.normFact_evalT]
+              show (GFactPattern.KU ((k.subst shift).subst θ)).evalT
+                registry.theory tv' ∈ state0
+              rw [GFactPattern.evalT, registry.theory.normFact_eq]
+              simpa [GFactPattern.eval, GFact.mapTerms, hbridge k (hokKey k hk)] using
+                htrans.premise_avail _ (hkeyPrem k hk)
     | metaVar _ => simp [derivedAlternatives] at hcases
     | concrete _ => simp [derivedAlternatives] at hcases
   | In _ => simp [derivedAlternatives] at hcases
   | Out _ => simp [derivedAlternatives] at hcases
   | Fr _ => simp [derivedAlternatives] at hcases
   | ProtoFact _ _ => simp [derivedAlternatives] at hcases
+
+/-- **The prove-once theorem** for a **syntactic** carrier — the signature existing callers
+use, now a corollary of the law-level statement. -/
+theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
+    (hstd : registry.Standard) (hsyn : registry.theory.syntacticMatching = true)
+    (F : GFactPattern Sig) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      derivedAlternatives registry F ctx = some cases →
+      ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
+  derivedAlternatives_sound_law registry hstd (.ofSyntacticMatching hsyn) argClosed_trivial
+    (kdPatternsOK_trivial registry) (kuPatternsOK_trivial registry) F (okFact_trivial F)
+
+/-! ### The pattern-local gate for the derived alternatives -/
+
+/-- **The gate.**  The old flag first (iota for the carriers that used to pass); else the three
+things the derivation reads modulo the theory are built from symbols the carrier is
+argument-wise at: every `KD` pattern of the registry (the deconstruction carriers), every `KU`
+pattern of the registry (the construction conclusions and the destruction keys), and the query
+itself. -/
+def derivedGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
+    (F : GFactPattern Sig) : Bool :=
+  registry.theory.syntacticMatching
+    || (kdPatternsB registry (GTermPattern.argwiseAlong argwise)
+        && kuPatternsB registry (GTermPattern.argwiseAlong argwise)
+        && okFact (GTermPattern.argwiseAlong argwise) F)
+
+theorem derivedGateAlong_of_syntacticMatching {registry : GRuleRegistry Sig}
+    {argwise : Sig.FunSym → Bool} {F : GFactPattern Sig}
+    (h : registry.theory.syntacticMatching = true) :
+    derivedGateAlong registry argwise F = true := by
+  rw [derivedGateAlong, h]; rfl
+
+/-- **The prove-once theorem under the pattern-local gate.**  Sound for any carrier that is
+argument-wise at the symbols `argwise` admits — a certified rewrite theory at
+`argwise := R.isOpaque` — whenever the gate decides. -/
+theorem derivedAlternatives_sound_along (registry : GRuleRegistry Sig)
+    (hstd : registry.Standard) {argwise : Sig.FunSym → Bool}
+    (hal : ArgwiseAt registry.theory argwise) (F : GFactPattern Sig)
+    (hgate : derivedGateAlong registry argwise F = true) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      derivedAlternatives registry F ctx = some cases →
+      ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  rw [derivedGateAlong, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with hsyn | ⟨⟨hkd, hku⟩, hFok⟩
+  · exact derivedAlternatives_sound registry hstd hsyn F
+  · exact derivedAlternatives_sound_law registry hstd hal.patternLaw
+      (argClosed_argwiseAlong argwise) (kdPatternsOK_of_kdPatternsB hkd)
+      (kuPatternsOK_of_kuPatternsB hku) F hFok
 
 /-! ## Packaging + per-fact composability -/
 
@@ -1426,6 +1746,16 @@ def derivedRefinement (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     (F : GFactPattern Sig) : RefinedSources registry F where
   alternatives := derivedAlternatives registry F
   sound := derivedAlternatives_sound registry hstd hsyn F
+
+/-- **The derived refinement under the pattern-local gate** — the drop-in for
+`derivedRefinement` over a carrier that is not syntactic but is argument-wise at the symbols
+the derivation reads (`ArgwiseAt`), with the gate decided on the registry and the query. -/
+def derivedRefinement_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (F : GFactPattern Sig) (hgate : derivedGateAlong registry argwise F = true) :
+    RefinedSources registry F where
+  alternatives := derivedAlternatives registry F
+  sound := derivedAlternatives_sound_along registry hstd hal F hgate
 
 /-- Derived sources for `F`: the `rawSources` covering, refined **only when `F` grounds**
 (otherwise `refined = none`, so `hasRefinement` stays false and the fact is flagged, not
@@ -1448,5 +1778,44 @@ def resolveSourcesDerived (registry : GRuleRegistry Sig) (hstd : registry.Standa
   match (registry.resolveSources refs F).refined with
   | some _ => registry.resolveSources refs F   -- a user refinement matched
   | none => derivedSources registry hstd F      -- else use the derived refinement
+
+/-- **Derived sources under the pattern-local gate.**  Same as `derivedSources`, with its
+`syntacticMatching` guard widened to `derivedGateAlong`.
+
+This is not a convenience wrapper: `derivedSources` switches the derived refinement off
+entirely the moment the carrier folds a model's `equations:` in, because it asks the
+normalizer to be the identity *everywhere*.  Here the carrier enters only through its
+`ArgwiseAt` law, and the gate asks about the `KD`/`KU` patterns the derivation actually reads
+plus the query — so a model with equations keeps its derived refinement for every fact built
+from symbols the carrier is argument-wise at, and declines (to `rawSources`) only for the
+facts that genuinely mention a collapsing symbol. -/
+def derivedSources_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (F : GFactPattern Sig) : Sources registry F :=
+  if hgate : derivedGateAlong registry argwise F = true then
+    if factGrounds registry F then
+      { registry.rawSources F with
+          refined := some (derivedRefinement_along registry hstd hal F hgate) }
+    else
+      registry.rawSources F
+  else
+    registry.rawSources F
+
+/-- `resolveSourcesDerived` with the pattern-local derived refinement as the middle
+fallback. -/
+def resolveSourcesDerived_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) : Sources registry F :=
+  match (registry.resolveSources refs F).refined with
+  | some _ => registry.resolveSources refs F          -- a user refinement matched
+  | none => derivedSources_along registry hstd hal F  -- else use the derived refinement
+
+/-- A syntactic carrier passes the widened gate at every `argwise`, so `derivedSources_along`
+subsumes `derivedSources`: whenever the old guard fires, the new one does too. -/
+theorem derivedGateAlong_of_derivedSources_guard {registry : GRuleRegistry Sig}
+    {argwise : Sig.FunSym → Bool} {F : GFactPattern Sig}
+    (h : registry.theory.syntacticMatching = true) :
+    derivedGateAlong registry argwise F = true :=
+  derivedGateAlong_of_syntacticMatching h
 
 end TamaleanCore.DerivedSources

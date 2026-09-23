@@ -167,6 +167,19 @@ structure GTheory (Sig : GProtocolSignature) where
             normTerm (.func f args) = .func f (args.map normTerm)) := by
     intro h
     simp at h
+  /-- **The argument-wise gate.**  The symbols at which normalization commutes with the
+  arguments.  This is what the pattern-local reduction gates actually read, so a carrier
+  that admits its constructors here keeps the sharp reductions without having to claim
+  that normalization is the identity.  The free theory admits every symbol; an AC carrier
+  admits everything outside its declared symbols; a rewrite carrier admits its opaque
+  symbols.  Defaults to admitting nothing, which asks the carrier for nothing.
+
+  Stated inline rather than as `GTheory.ArgwiseFuncs`, which is downstream. -/
+  argwise : Sig.FunSym → Bool := fun _ => false
+  argwise_sound : ∀ f : Sig.FunSym, argwise f = true → ∀ args : List Sig.GTerm,
+      normTerm (.func f args) = .func f (args.map normTerm) := by
+    intro f h
+    simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
   closed-term fallback automatically; theories can install a stronger verified
   test (as the AC carrier `ofACSpec` does). -/
@@ -187,6 +200,8 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
   constructorStructural := true
   constructorStructural_sound := fun _ =>
     ⟨fun _ => rfl, fun _ => rfl, fun _ _ args => by simp⟩
+  argwise := fun _ => true
+  argwise_sound := fun _ _ _ => by simp
   clashTerm := GTermPattern.clash
   clashTerm_sound := by
     intro p q h tv tv'
@@ -212,6 +227,9 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   normFunc_congr := fun f as bs h => Normalization.norm_func_congr _ f as bs h
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
+  argwise := fun f => (A.declFor f).isNone
+  argwise_sound := fun f hf args =>
+    AC.acNorm_func_id A f args (Or.inl (by simpa using hf))
   clashTerm := AC.acClash A
   clashTerm_sound := AC.acClash_sound A
 

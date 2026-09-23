@@ -116,6 +116,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normFunc_congr := R.rNorm_func_congr
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
+  argwise := R.isOpaque
+  argwise_sound := R.gated.argwise
   clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
 

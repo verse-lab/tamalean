@@ -332,9 +332,10 @@ is the generic modulo-theory anchoring lemma, and it belongs in `TamaleanCore`. 
 `anchoredReceived_sound` instantiated at the proved self-anchoring.  This is the source Tamarin
 computes, obtained here with no protocol-specific source machinery.
 
-`hsyn` is the upstream gap described above: it holds of a free carrier and is *false* of
-MinimalPSK's, so under the folded equations this statement has no content yet.  Deleting the
-hypothesis is the first thing that should happen once `DerivedSources` is ported. -/
+`hs`/`hk` are what the gate asks of the *query*: the pattern must be constructor-built, so
+that its normalized instance is its plain instance at the normalized valuation.  They are
+discharged by any caller that supplies constructor-only arguments (a metavariable is one), and
+nothing carrier-wide is assumed — `syntacticMatching` is gone. -/
 theorem firstCipher_anchored (s k : protocolSig.GTermPattern)
     (hs : s.constructorOnly = true) (hk : k.constructorOnly = true) :
     ∀ {dt : GDetailedTrace protocolSig}, registry.DetailedTraces dt → dt.FreshUnique →
@@ -361,8 +362,11 @@ theorem firstCipher_anchored (s k : protocolSig.GTermPattern)
 
 The hand proofs above walk MinimalPSK's extraction chains explicitly.  The generic
 `TamaleanCore.Anchoring` check does that walk *as a computation* over the registry; all the
-protocol has to supply is its sorting fact — the `AtomicOracle` — which here is one lemma: a
-registered PSK is a fresh name. -/
+protocol has to supply is its sorting fact — the oracle at the normalized valuation,
+`AtomicOracleNorm` — which here is one lemma: a registered PSK is a fresh name.  Since the
+carrier-side conjunct is now the pattern-local `outputsGateAlong`, the two decided theorems
+below really are decided: they go through `selfAnchored_of_outputsSafeAlong`, not through the
+hand proofs. -/
 
 open TamaleanCore.Anchoring in
 /-- The protocol's atomicity flags: a metavariable is an atom when the rule side-conditions it
@@ -394,31 +398,22 @@ theorem psk_key_isFresh {dt : GDetailedTrace protocolSig} {i : Nat} {state : GSt
   simpa [GTermCondition.evalT, GTermCondition.eval, hqtheory,
     registry_theory, mv] using hfresh
 
-/-- The trace's recorded valuations hold no stuck term.
-
-`DestructorFree.lean` proves this of every term a reachable *state* or *label* holds
-(`reachable_destructorFree_of_structural`), but a `GStep`'s valuation is recorded data that a
-rule's premises constrain only up to normalization: `sdec(senc(~n, k), k)` is a perfectly legal
-value for a metavariable the rule side-conditions fresh, because the side condition is checked
-on the normal form.  The `AtomicOracle` below is a statement about the *raw* valuation, so it
-needs this as an explicit hypothesis — under a syntactic carrier it was free. -/
-def ValuationsDestructorFree (dt : GDetailedTrace protocolSig) : Prop :=
-  ∀ (p : Nat) (hp : p < dt.length) (x : TermMetaId), ((dt[p]'hp).valuation x).DestructorFree
-
 open TamaleanCore.Anchoring in
-/-- The oracle discharged: a flagged metavariable never holds a compound term.  Both branches
-end the same way — the flag makes the metavariable's *normal form* fresh, and a destructor-free
-application never normalizes to an atom (`ConstructorStructural.normFunc_not_fresh_of_destructorFree`). -/
+/-- **The oracle discharged, downstairs.**  A flagged metavariable's *normal form* is never a
+compound term.  Stating the oracle at the normalized valuation (`AtomicOracleNorm`) is exactly
+what a rule's `isFresh` side condition delivers — side conditions are checked on the normal
+form — so nothing has to be known about the raw recording: `sdec(senc(~n, k), k)` is a
+perfectly legal value for a metavariable the rule side-conditions fresh, and only its normal
+form is pinned.  Both branches then end the same way: the flag makes that normal form fresh,
+and a `func`-headed term is not fresh. -/
 theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
-    (htr : registry.DetailedTraces dt) (hdf : ValuationsDestructorFree dt) :
-    AtomicOracle registry atomicMeta dt := by
+    (htr : registry.DetailedTraces dt) :
+    AtomicOracleNorm registry atomicMeta dt := by
   intro p hp _hrule x hx g gargs hcontra
   obtain ⟨_final, hsteps⟩ := htr
   obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
   have htheory := htrans.theory_eq
-  have hnotfresh : ¬ (registry.theory.normTerm (GTerm.func g gargs)).IsFresh :=
-    theory_constructorStructural.normFunc_not_fresh_of_destructorFree
-      (hcontra ▸ hdf p hp x)
+  have hnotfresh : ¬ (GTerm.func g gargs).IsFresh := by simp [GTerm.IsFresh]
   rw [atomicMeta, Bool.or_eq_true] at hx
   rcases hx with hside | hprem
   · -- an `isFresh` side condition pins it directly
@@ -459,50 +454,44 @@ theorem atomicMeta_oracle {dt : GDetailedTrace protocolSig}
       all_goals simp at hfpx
     all_goals simp at hfpx
 
-open TamaleanCore.Anchoring in
-/-- The registry walk itself: `outputsSafe` minus its theory-side conjunct.  Splitting the two
-is what keeps the check meaningful now that MinimalPSK's carrier fails the conjunct — the walk
-is the part that says something about the *protocol*. -/
-def outConclusionsSafe (atomic : GProtocolRule protocolSig → TermMetaId → Bool)
-    (f : protocolSig.FunSym) : Bool :=
-  registry.rules.all fun lr =>
-    lr.rule.conclusions.all fun fp =>
-      match fp with
-      | .Out op => outSafe (movesOf (Sig := protocolSig) axioms) (atomic lr.rule) f op
-      | _ => true
+/-- The carrier is argument-wise at every non-destructor symbol — `ConstructorStructural`,
+read as the pattern-local law the decision procedure's gate consumes. -/
+theorem theory_argwiseAt :
+    ArgwiseAt registry.theory (fun f => !protocolSig.isDestructor f) :=
+  (structural_of_anchorGate (anchorGate_of_constructorStructural (by decide))).argwiseAt
 
 open TamaleanCore.Anchoring in
-/-- …and exactly what the split drops. -/
-theorem outputsSafe_eq (atomic : GProtocolRule protocolSig → TermMetaId → Bool)
-    (f : protocolSig.FunSym) :
-    outputsSafe registry axioms atomic f
-      = (registry.theory.syntacticMatching && outConclusionsSafe atomic f) := rfl
+/-- **The registry check accepts the `senc` head** — a single `decide` that covers *both*
+ciphertexts, since the check depends only on the queried head symbol.  Carrier side included:
+`outputsSafeAlong` gates on `outputsGateAlong`, the pattern-local widening of the old
+`syntacticMatching` conjunct, which MinimalPSK's folded carrier passes although it is not
+syntactic — every `KD` carrier, every `Out` conclusion and the queried head are built from
+non-destructor symbols, and the carrier is argument-wise there (`theory_argwiseAt`). -/
+theorem senc_outputs_safe :
+    outputsSafeAlong registry axioms atomicMeta Fun.senc
+      (fun f => !protocolSig.isDestructor f) = true := by decide
 
 open TamaleanCore.Anchoring in
-/-- The registry walk accepts every `Out` conclusion for the `senc` head — a single `decide`
-that covers **both** ciphertexts, since the check depends only on the queried head symbol. -/
-theorem senc_outputs_safe : outConclusionsSafe atomicMeta Fun.senc = true := by decide
-
-open TamaleanCore.Anchoring in
-/-- `firstCipher_selfAnchored`, restated where the decision procedure delivers it.
-
-The decision procedure's own bridge, `selfAnchored_of_outputsSafe`, consumes
-`outputsSafe`, hence `syntacticMatching`, hence does not apply to MinimalPSK's folded carrier
-(`outputsSafe_eq` isolates the missing conjunct).  The walk still passes — `senc_outputs_safe`
-— and the oracle is still discharged — `atomicMeta_oracle` — so only the generic bridge is
-missing, and it is the same `TamaleanCore` gap as `firstCipher_anchored`'s.  Until it is
-ported, this is the hand proof under its decided name. -/
+/-- **The first ciphertext is self-anchored — decided.**  Not the hand proof under another
+name: `selfAnchored_of_outputsSafeAlong` derives it from the registry computation
+(`senc_outputs_safe`) plus the protocol's one sorting fact (`atomicMeta_oracle`), with the
+carrier entering only through `theory_argwiseAt`.  The three remaining arguments are registry
+`decide`s: the rule split, that no protocol rule concludes an attacker fact, and that every
+declared axiom has a flat carrier. -/
 theorem firstCipher_selfAnchored_decided {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) (s k : protocolSig.GTermPattern) :
     SelfAnchored registry dt (sencP (pairP (constP "1") s) k) :=
-  firstCipher_selfAnchored htr s k
+  selfAnchored_of_outputsSafeAlong (ps := protocolRules) rfl (by decide) (by decide)
+    theory_argwiseAt (atomicMeta_oracle htr) senc_outputs_safe
 
 open TamaleanCore.Anchoring in
-/-- `secondCipher_selfAnchored`, likewise — same check, same missing bridge. -/
+/-- **The second ciphertext is self-anchored — decided**, by the *same* computation: the check
+depends only on the queried head symbol, so `senc_outputs_safe` serves both. -/
 theorem secondCipher_selfAnchored_decided {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) (s k : protocolSig.GTermPattern) :
     SelfAnchored registry dt (sencP (pairP (constP "2") (hashP s)) k) :=
-  secondCipher_selfAnchored htr s k
+  selfAnchored_of_outputsSafeAlong (ps := protocolRules) rfl (by decide) (by decide)
+    theory_argwiseAt (atomicMeta_oracle htr) senc_outputs_safe
 
 /-! ### The check is not vacuous
 
@@ -510,20 +499,23 @@ theorem secondCipher_selfAnchored_decided {dt : GDetailedTrace protocolSig}
 either output, and `snd` then exposes `h(n)`.  Dropping the PSK sorting fact fails too, since
 `revealPsk`'s bare `Out(?2)` becomes an unbounded wildcard.  So each ingredient is load-bearing.
 
-These run on `outConclusionsSafe`, not `outputsSafe`: after the migration `outputsSafe` is
-`false` for *every* head, so stating them there would have made the regression pass for the
-wrong reason.  The last example records that fact. -/
+They run on the same `outputsSafeAlong` the two decided theorems consume, so a failure here
+is a failure of the real check. -/
 
 section Regression
 open TamaleanCore.Anchoring
 
-example : outConclusionsSafe atomicMeta Fun.pair = false := by decide
-example : outConclusionsSafe atomicMeta Fun.h = false := by decide
-example : outConclusionsSafe
+example : outputsSafeAlong registry axioms atomicMeta Fun.pair
+    (fun f => !protocolSig.isDestructor f) = false := by decide
+example : outputsSafeAlong registry axioms atomicMeta Fun.h
+    (fun f => !protocolSig.isDestructor f) = false := by decide
+example : outputsSafeAlong registry axioms
     (fun R x => R.sideConditions.any (fun c => match c with
-      | .isFresh (.metaVar y) => decide (y = x) | _ => false)) Fun.senc = false := by decide
+      | .isFresh (.metaVar y) => decide (y = x) | _ => false)) Fun.senc
+    (fun f => !protocolSig.isDestructor f) = false := by decide
 
-/-- The migrated carrier is not syntactic — which is why `outputsSafe` had to be split. -/
+/-- The migrated carrier is not syntactic: the *old* carrier-wide check fails for every head,
+and it is the pattern-local gate — not a split-off half of it — that carries the decision. -/
 example : registry.theory.syntacticMatching = false := by decide
 example : outputsSafe registry axioms atomicMeta Fun.senc = false := by decide
 

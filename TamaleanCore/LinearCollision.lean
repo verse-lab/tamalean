@@ -16,7 +16,8 @@ single non-`clash`ing conclusion forces the two instances equal, then
 `linearCollision`.
 
 The action→premise bridge it builds on (`actionConsumesFactCheckU` /
-`actionConsumesFactU_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
+`actionConsumesFactU_sound`, and its theory-aware twin `actionConsumesFactCheckCS` /
+`actionConsumesFactCS_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
 at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct ground
 terms) are reconciled through the *producer*, not the consumer.
 -/
@@ -251,7 +252,7 @@ theorem chainCollision_sound (registry : GRuleRegistry Sig) (hwf : registry.frFr
       hcb htr qv hob
 
 -- ============================================================================
--- Untrusted depth-`k` chain search + reconstruction (for `tamarin_check`)
+-- Untrusted depth-`k` chain search + reconstruction (plan synthesis / `tamarin_check`)
 -- ============================================================================
 
 /-- One chase step from an **action** `A`: rule `ri`'s premise `pi`, with `A`'s
@@ -320,13 +321,23 @@ def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 /-- Untrusted depth-`k` search: find a fresh meta `nPat` and chase indices such
 that the reconstructed chain bottoms at `Fr nPat` and both `A`, `B` consume its
 top.  Depth 0 (`A`, `B` consume `Fr nPat` directly) is the `[]` chain; deeper
-chains recurse via `factChainToFr`.  Everything is re-checked by `decide`. -/
+chains recurse via `factChainToFr`.  Everything is re-checked by `decide`.
+
+The consumption gate is the **theory-aware** `actionConsumesFactCheckCS`, matching
+what the trusted `chainUnique` arm re-checks (`checkChainUniqueReduction`, whose
+soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links, whose
+`lineageCoverCheck` is already `certFactGate`-gated.  `actionConsumesFactCheckCS_of_U`
+says this only ever *widens*: on a `syntacticMatching` carrier `certActionGate` reduces
+by `true || _` and the two checks are the same scan, so such a model's search result is
+unchanged; a carrier that folds a model's `equations:` in (`syntacticMatching = false`)
+now gets candidates where the flag-pinned check returned none at all.  The search itself
+carries no soundness obligation — every proposal is re-checked by `decide` downstream. -/
 def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   -- depth 0: direct consumption of `Fr nPat`
   match A.metas.findSome? fun m =>
-      if actionConsumesFactCheckU registry A (.Fr (.metaVar m)) off
-          && actionConsumesFactCheckU registry B (.Fr (.metaVar m)) off
+      if actionConsumesFactCheckCS registry A (.Fr (.metaVar m)) off
+          && actionConsumesFactCheckCS registry B (.Fr (.metaVar m)) off
           && decide (m.val < off) then some m.val else none with
   | some mval => some (mval, [])
   | none =>
@@ -337,8 +348,8 @@ def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
       | some lr =>
         (List.range lr.rule.premises.length).findSome? fun pi =>
           let Lk := chaseLevelA registry A ri pi off
-          if actionConsumesFactCheckU registry A Lk off
-              && actionConsumesFactCheckU registry B Lk off && Lk.isLinear then
+          if actionConsumesFactCheckCS registry A Lk off
+              && actionConsumesFactCheckCS registry B Lk off && Lk.isLinear then
             (factChainToFr registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 
