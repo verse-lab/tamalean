@@ -27,7 +27,7 @@ which the recursive `checkPlan` will dispatch to and the tactic can call directl
 ## Conditional reduction gates
 
 The sharp branch bodies below (projected matcher bindings instead of freshened rule
-parameters plus argument equations) used to be gated on `syntacticMatching`, i.e. on the
+parameters plus argument equations) used to be gated on a carrier-wide flag, i.e. on the
 normalizer being the identity *everywhere*.  What they actually need is far weaker: the
 normalizer is the identity on **destructor-free** terms, and every term the checker sees
 in a trace is destructor-free (`DestructorFree.lean`).  This section proves what such a
@@ -177,8 +177,7 @@ every rule parameter and carrying per-argument equations — is sound as soon as
 and *normalized* evaluation agree on the two patterns involved.  That does not need the
 normalizer to be the identity everywhere; it needs
 
-* the carrier to be the identity on **destructor-free** terms
-  (`constructorStructural`, or the degenerate `syntacticMatching`);
+* the carrier to be the identity on **destructor-free** terms (`constructorStructural`);
 * the registry to be **variable-originating** (`groundedB`), so a step's normalized
   valuation is destructor-free at every meta a conclusion or an action can mention; and
 * the **query** to be constructor-built, so its occurrence in the trace pins its own
@@ -189,9 +188,10 @@ takes with `DerivedSources.anchoredGateAlong`): the query and the registry patte
 its head are built from symbols the carrier is argument-wise at, with normal-form concrete
 subterms (`argwiseNormal`).  On a carrier that genuinely normalizes
 (`constructorStructural = false`) the first two disjuncts refuse *every* query; the third
-admits `Gen(?0, ?1)`, `K(?1)`, `!Exp(?6, ?3)` — every pattern that mentions no theory
-symbol — already at the default `argwise`, which is where the reduction checker evaluates
-the gates and whose carrier law holds for every theory (`GTheory.argwiseFuncs_none`).
+admits `Gen(?0, ?1)`, `K(?1)`, `!Exp(?6, ?3)` — every pattern that mentions no symbol the
+carrier normalizes at — already at the default `argwise`, the carrier's own, which is where
+the reduction checker evaluates the gates and whose law is the theory's `argwise_sound`
+field (`GTheory.argwiseFuncs_self`).
 
 Everything the soundness proofs need is *derived* from the gate being `true`; the one
 hypothesis a theorem below grows is the carrier law at the chosen `argwise`, trivial at
@@ -200,61 +200,48 @@ the default. -/
 /-- The sharp-branch gate for an action query.  Definitionally `certActionGate`
 (`CertCheckSound.certActionGate_eq`). -/
 def sharpActionGate (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (argwise : Sig.FunSym → Bool := fun _ => false) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && registry.groundedB && A.constructorOnly)
+    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
+  (registry.theory.constructorStructural && registry.groundedB && A.constructorOnly)
     || (A.argwiseNormal registry.theory.normTerm argwise
           && registry.actionsArgwiseNormal argwise A)
 
-/-- The sharp-branch gate for a fact query: `certFactGate` — which `lineageCoverCheck`
-keeps carrier-wide — or the pattern-local condition on the query and the same-head
-conclusions. -/
+/-- The sharp-branch gate for a fact query.  Definitionally `certFactGate`
+(`CertCheckSound.sharpFactGate_eq`), which `lineageCoverCheck` also consumes. -/
 def sharpFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
-    (argwise : Sig.FunSym → Bool := fun _ => false) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && registry.groundedB && F.constructorOnly)
+    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
+  (registry.theory.constructorStructural && registry.groundedB && F.constructorOnly)
     || (F.argwiseNormal registry.theory.normTerm argwise
           && registry.conclusionsArgwiseNormal argwise F)
 
 theorem sharpActionGate_cases {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
     {argwise : Sig.FunSym → Bool} (h : sharpActionGate registry A argwise = true) :
-    registry.theory.syntacticMatching = true ∨
       (registry.theory.ConstructorStructural ∧ registry.Grounded ∧ A.constructorOnly = true) ∨
       (A.argwiseNormal registry.theory.normTerm argwise = true
         ∧ registry.actionsArgwiseNormal argwise A = true) := by
-  rw [sharpActionGate, Bool.or_eq_true, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true,
+  rw [sharpActionGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true,
     Bool.and_eq_true] at h
-  rcases h with (h | ⟨⟨hcs, hgr⟩, hA⟩) | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inl ⟨registry.theory.constructorStructural_spec hcs,
-      GRuleRegistry.grounded_of_groundedB hgr, hA⟩)
-  · exact Or.inr (Or.inr h)
+  rcases h with ⟨⟨hcs, hgr⟩, hA⟩ | h
+  · exact Or.inl ⟨registry.theory.constructorStructural_spec hcs,
+      GRuleRegistry.grounded_of_groundedB hgr, hA⟩
+  · exact Or.inr h
 
 theorem sharpFactGate_cases {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     {argwise : Sig.FunSym → Bool} (h : sharpFactGate registry F argwise = true) :
-    registry.theory.syntacticMatching = true ∨
       (registry.theory.ConstructorStructural ∧ registry.Grounded ∧ F.constructorOnly = true) ∨
       (F.argwiseNormal registry.theory.normTerm argwise = true
         ∧ registry.conclusionsArgwiseNormal argwise F = true) := by
-  rw [sharpFactGate, Bool.or_eq_true, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true,
+  rw [sharpFactGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true,
     Bool.and_eq_true] at h
-  rcases h with (h | ⟨⟨hcs, hgr⟩, hF⟩) | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inl ⟨registry.theory.constructorStructural_spec hcs,
-      GRuleRegistry.grounded_of_groundedB hgr, hF⟩)
-  · exact Or.inr (Or.inr h)
-
-/-- The old carrier-wide gate still passes the widened one. -/
-theorem sharpFactGate_of_certFactGate {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    {argwise : Sig.FunSym → Bool} (h : certFactGate registry F = true) :
-    sharpFactGate registry F argwise = true := by
-  rw [sharpFactGate]
-  exact Bool.or_eq_true_iff.mpr (Or.inl h)
+  rcases h with ⟨⟨hcs, hgr⟩, hF⟩ | h
+  · exact Or.inl ⟨registry.theory.constructorStructural_spec hcs,
+      GRuleRegistry.grounded_of_groundedB hgr, hF⟩
+  · exact Or.inr h
 
 /-- **Query side.**  Under the gate, an action query that actually occurs in the trace
 evaluates without normalization at the normalized valuation.  The `_along` forms take
 the carrier law at an arbitrary `argwise`; the plain forms are their instances at the
-default, where the law is free (`GTheory.argwiseFuncs_none`). -/
+carrier's own `argwise`, where the law is its `argwise_sound` field
+(`GTheory.argwiseFuncs_self`). -/
 theorem sharpActionGate_query_along {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     (hgate : sharpActionGate registry A argwise = true)
@@ -263,8 +250,7 @@ theorem sharpActionGate_query_along {registry : GRuleRegistry Sig} {A : GActionP
     (hobs : dt.actionAtIdx (A.evalT registry.theory tv) i) :
     A.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
       = A.eval (fun m => registry.theory.normTerm (tv m)) := by
-  rcases sharpActionGate_cases hgate with hsyn | ⟨hstr, hgr, hA⟩ | ⟨hA, _⟩
-  · exact GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  rcases sharpActionGate_cases hgate with ⟨hstr, hgr, hA⟩ | ⟨hA, _⟩
   · refine GActionPattern.evalT_eq_eval_normTv _ hstr A hA tv ?_
     obtain ⟨hi, hmem⟩ := hobs
     obtain ⟨final, hsteps⟩ := htr
@@ -278,7 +264,7 @@ theorem sharpActionGate_query {registry : GRuleRegistry Sig} {A : GActionPattern
     (hobs : dt.actionAtIdx (A.evalT registry.theory tv) i) :
     A.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
       = A.eval (fun m => registry.theory.normTerm (tv m)) :=
-  sharpActionGate_query_along registry.theory.argwiseFuncs_none hgate htr tv hobs
+  sharpActionGate_query_along registry.theory.argwiseFuncs_self hgate htr tv hobs
 
 /-- **Query side, facts.**  Under the gate, a fact query available in a reachable state
 evaluates without normalization at the normalized valuation. -/
@@ -290,8 +276,7 @@ theorem sharpFactGate_query_along {registry : GRuleRegistry Sig} {F : GFactPatte
     (tv : Sig.TermValuation) (hmem : F.evalT registry.theory tv ∈ s) :
     F.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
       = F.eval (fun m => registry.theory.normTerm (tv m)) := by
-  rcases sharpFactGate_cases hgate with hsyn | ⟨hstr, hgr, hF⟩ | ⟨hF, _⟩
-  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  rcases sharpFactGate_cases hgate with ⟨hstr, hgr, hF⟩ | ⟨hF, _⟩
   · exact GFactPattern.evalT_eq_eval_normTv _ hstr F hF tv
       (reachable_destructorFree_of_structural hstr hgr hsteps _ hmem)
   · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun F hF tv
@@ -303,7 +288,7 @@ theorem sharpFactGate_query {registry : GRuleRegistry Sig} {F : GFactPattern Sig
     (tv : Sig.TermValuation) (hmem : F.evalT registry.theory tv ∈ s) :
     F.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
       = F.eval (fun m => registry.theory.normTerm (tv m)) :=
-  sharpFactGate_query_along registry.theory.argwiseFuncs_none hgate hsteps tv hmem
+  sharpFactGate_query_along registry.theory.argwiseFuncs_self hgate hsteps tv hmem
 
 /-- **Source side.**  Under the gate, an emitting step's action pattern — one with the
 query's head, as the emitter of an observed instance always is
@@ -322,8 +307,7 @@ theorem sharpActionGate_source_along {registry : GRuleRegistry Sig} {A : GAction
     (hhead : ap.sameHead A = true) :
     ap.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = ap.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
-  rcases sharpActionGate_cases hgate with hsyn | ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
-  · exact GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  rcases sharpActionGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
   · exact GStep.action_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside (fun f hf t ht =>
         reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hap
   · exact GActionPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun ap
@@ -341,7 +325,7 @@ theorem sharpActionGate_source {registry : GRuleRegistry Sig} {A : GActionPatter
     (hhead : ap.sameHead A = true) :
     ap.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = ap.eval (fun m => registry.theory.normTerm (ra.valuation m)) :=
-  sharpActionGate_source_along registry.theory.argwiseFuncs_none hgate hmem htheory hside
+  sharpActionGate_source_along registry.theory.argwiseFuncs_self hgate hmem htheory hside
     hpre hprem hap hhead
 
 /-- **Source side, facts.**  Under the gate, a producing step's conclusion pattern — one
@@ -360,8 +344,7 @@ theorem sharpFactGate_source_along {registry : GRuleRegistry Sig} {F : GFactPatt
     (hhead : fp.sameHead F = true) :
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
-  rcases sharpFactGate_cases hgate with hsyn | ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
-  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
+  rcases sharpFactGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
   · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside (fun f hf t ht =>
         reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hfp
   · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun fp
@@ -379,7 +362,7 @@ theorem sharpFactGate_source {registry : GRuleRegistry Sig} {F : GFactPattern Si
     (hhead : fp.sameHead F = true) :
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) :=
-  sharpFactGate_source_along registry.theory.argwiseFuncs_none hgate hmem htheory hside
+  sharpFactGate_source_along registry.theory.argwiseFuncs_self hgate hmem htheory hside
     hpre hprem hfp hhead
 
 
@@ -389,30 +372,29 @@ namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-! ## The action→premise bridge for a non-syntactic carrier
+/-! ## The action→premise bridge for a normalizing carrier
 
-`actionConsumes_premise` (`ConsumeBridge`) is gated on `syntacticMatching`, because its
-scan is syntactic: the rule action's *stored* (normalized) instance is compared with the
-query's *plain* instance.  The gated check `actionConsumesFactCheckCS` replaces that flag
-by the conditional law — structural carrier, variable-originating registry, constructor-
-built query — or by the pattern-local condition along `argwise`, and the proofs below
-cash it in exactly as `actionOrigin_sound` does: everything runs on the **normalized**
-valuations, which is all a carrier with collapse rules pins
-(`GStep.normValuation_destructorFree`; `CollapseCounterexample` shows the raw valuation
-genuinely fails).  The carrier law `hfun` is the one hypothesis the widening adds, in the
-`_along` forms; the plain forms are their instances at the default `argwise`, where the
-law is free (`GTheory.argwiseFuncs_none`) — those are what the reduction checker's
-`consumes`/`freshUnique`/`chainUnique` arms consume, with their statements unchanged.
+`actionConsumesScan` (`ConsumeBridge`) is syntactic: the rule action's *stored*
+(normalized) instance is compared with the query's *plain* instance.  The gated check
+`actionConsumesFactCheckCS` licenses that by the conditional law — structural carrier,
+variable-originating registry, constructor-built query — or by the pattern-local condition
+along `argwise`, and the proofs below cash it in exactly as `actionOrigin_sound` does:
+everything runs on the **normalized** valuations, which is all a carrier with collapse
+rules pins (`GStep.normValuation_destructorFree`; `CollapseCounterexample` shows the raw
+valuation genuinely fails).  The carrier law `hfun` is the one hypothesis the `_along`
+forms take; the plain forms are their instances at the default `argwise`, the carrier's
+own, where the law is its `argwise_sound` field (`GTheory.argwiseFuncs_self`) — those are
+what the reduction checker's `consumes`/`freshUnique`/`chainUnique` arms consume.
 
-These belong beside `actionConsumes_premise` in `ConsumeBridge.lean` but cannot live
+These belong beside `actionConsumesScan` in `ConsumeBridge.lean` but cannot live
 there: `sharpActionGate_source`/`_query` (just above) are downstream of that file. -/
 
 open TamaleanCore.Refutation.Checker in
 /-- **Action→premise bridge, modulo the theory.**  Observing `A @ i` — as the checker
 reads it, `A.evalT` — means step `i` consumes `L`, evaluated under the extended
-*normalized* valuation, landing in the (full) premise multiset.  Same statement as
-`actionConsumes_premise`, with `eval` replaced by `evalT` at normalized valuations; under
-`syntacticMatching` the two coincide. -/
+*normalized* valuation, landing in the (full) premise multiset.  `eval` is replaced by
+`evalT` at normalized valuations; on a carrier whose normalizer is the identity the two
+coincide. -/
 theorem actionConsumes_premiseCS_along (registry : GRuleRegistry Sig)
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {A : GActionPattern Sig}
@@ -491,7 +473,7 @@ theorem actionConsumes_premiseCS (registry : GRuleRegistry Sig) {A : GActionPatt
         (freshVal off (fun m => registry.theory.normTerm (qv m))
           (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
       ∈ (dt[i]'hobs.1).premise :=
-  actionConsumes_premiseCS_along registry registry.theory.argwiseFuncs_none hoff hchk htr qv hobs
+  actionConsumes_premiseCS_along registry registry.theory.argwiseFuncs_self hoff hchk htr qv hobs
 
 /-- Bridge into the **linear** premise, modulo the theory: `actionConsumes_premiseCS`
 plus `L`'s linearity — the theory-aware counterpart of `actionConsumesFactU_sound`. -/
@@ -522,7 +504,7 @@ theorem actionConsumesFactCS_sound (registry : GRuleRegistry Sig) {A : GActionPa
         (freshVal off (fun m => registry.theory.normTerm (qv m))
           (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
       ∈ filterLinear (dt[i]'hobs.1).premise :=
-  actionConsumesFactCS_sound_along registry registry.theory.argwiseFuncs_none hoff hlin hchk
+  actionConsumesFactCS_sound_along registry registry.theory.argwiseFuncs_self hoff hlin hchk
     htr qv hobs
 
 /-- **Action→premise→state bridge, modulo the theory.**  The theory-aware counterpart of
@@ -555,7 +537,7 @@ theorem actionConsumes_stateCS (registry : GRuleRegistry Sig) {A : GActionPatter
           (freshVal off (fun m => registry.theory.normTerm (qv m))
             (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
         ∈ s₀ :=
-  actionConsumes_stateCS_along registry registry.theory.argwiseFuncs_none hoff hchk htr qv hobs
+  actionConsumes_stateCS_along registry registry.theory.argwiseFuncs_self hoff hchk htr qv hobs
 
 /-- **Depth-`k` collision, modulo the theory.**  The theory-aware counterpart of
 `chainCollision_sound`: two actions consuming the top of a well-formed chain coincide,
@@ -601,7 +583,7 @@ theorem chainCollisionCS_sound (registry : GRuleRegistry Sig) (hwf : registry.fr
     (hoa : dt.actionAtIdx (A.evalT registry.theory qv) i)
     (hob : dt.actionAtIdx (B.evalT registry.theory qv) j) :
     i = j :=
-  chainCollisionCS_sound_along registry hwf registry.theory.argwiseFuncs_none hoffA hoffB hnoff
+  chainCollisionCS_sound_along registry hwf registry.theory.argwiseFuncs_self hoffA hoffB hnoff
     hlinks hca hcb htr hfu qv hoa hob
 
 end TamaleanCore
@@ -623,9 +605,8 @@ argument-wise at the common head symbol.  The pattern-local disjunct asks exactl
 `argwise` at the head — since the decomposition (`sharpTermGate_decompose`) reads nothing
 else; the two sides share the head by the reduction's own check. -/
 def sharpTermGate (registry : GRuleRegistry Sig) (lhs : Sig.GTermPattern)
-    (argwise : Sig.FunSym → Bool := fun _ => false) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && lhs.constructorOnly)
+    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
+  (registry.theory.constructorStructural && lhs.constructorOnly)
     || headArgwise argwise lhs
 
 theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
@@ -634,14 +615,8 @@ theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
     (hgate : sharpTermGate registry (.func f as) argwise = true) (args : List Sig.GTerm) :
     registry.theory.normTerm (.func f args)
       = .func f (args.map registry.theory.normTerm) := by
-  rw [sharpTermGate, Bool.or_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hgate
-  rcases hgate with (hsyn | ⟨hcs, hco⟩) | hf
-  · have hid := registry.theory.syntacticMatching_sound hsyn
-    have hmap : args.map registry.theory.normTerm = args := by
-      have : args.map registry.theory.normTerm = args.map id :=
-        List.map_congr_left fun t _ => hid t
-      simpa using this
-    rw [hid, hmap]
+  rw [sharpTermGate, Bool.or_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with ⟨hcs, hco⟩ | hf
   · have hstr := registry.theory.constructorStructural_spec hcs
     have hf : Sig.isDestructor f = false := by
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
@@ -654,7 +629,7 @@ theorem sharpTermGate_argwise {registry : GRuleRegistry Sig}
     (hgate : sharpTermGate registry (.func f as) = true) (args : List Sig.GTerm) :
     registry.theory.normTerm (.func f args)
       = .func f (args.map registry.theory.normTerm) :=
-  sharpTermGate_argwise_along registry.theory.argwiseFuncs_none hgate args
+  sharpTermGate_argwise_along registry.theory.argwiseFuncs_self hgate args
 
 /-- **Decomposition.**  Under the gate, an equality of two same-headed instances modulo
 the theory is an argument-wise equality modulo the theory. -/
@@ -679,7 +654,7 @@ theorem sharpTermGate_decompose {registry : GRuleRegistry Sig}
       ((GTermPattern.func f bs).eval tv)) :
     as.map (fun q => registry.theory.normTerm (q.eval tv))
       = bs.map (fun q => registry.theory.normTerm (q.eval tv)) :=
-  sharpTermGate_decompose_along registry.theory.argwiseFuncs_none hgate tv heq
+  sharpTermGate_decompose_along registry.theory.argwiseFuncs_self hgate tv heq
 
 /-- `zip_eval_eq_of_map_eval_eq`, for an arbitrary pair of interpretations. -/
 private theorem zip_apply_eq_of_map_eq {α β : Type _} (h₁ h₂ : α → β) :
@@ -906,10 +881,10 @@ example :
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
-/-- A theory that certifies neither carrier-wide flag keeps an emitter's freshened
-parameter explicit and relates it to the observed query with a checked argument
-equation — as soon as the query mentions a function symbol, which the default `argwise`
-does not admit. -/
+/-- A theory that certifies neither carrier-wide law, and is argument-wise nowhere, keeps
+an emitter's freshened parameter explicit and relates it to the observed query with a
+checked argument equation — as soon as the query mentions a function symbol, which such a
+carrier's `argwise` does not admit. -/
 example (f : Sig.FunSym) :
     let t : Sig.GTermPattern := .func f [.concrete (.const "m")]
     let x : Sig.GTermPattern := .metaVar ⟨0⟩
@@ -917,10 +892,10 @@ example (f : Sig.FunSym) :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
       { GTheory.free Sig with
-        syntacticMatching := false
-        syntacticMatching_sound := by simp
         constructorStructural := false
-        constructorStructural_sound := by simp }
+        constructorStructural_sound := by simp
+        argwise := fun _ => false
+        argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
@@ -929,20 +904,21 @@ example (f : Sig.FunSym) :
         .eqTerm x t, .observed A ⟨0⟩]] := by
   rfl
 
-/-- **The pattern-local capability.**  The same theory — neither flag — gets the **sharp**
-branch body for a query that mentions no function symbol: the class `argwiseNormal` at the
-default `argwise` is the metavariable-and-normal-atom patterns, and `pub`'s action `KU x`
-is in it.  This is the `Gen(?0, ?1)`/`K(?1)` case over a genuinely normalizing carrier. -/
+/-- **The pattern-local capability.**  The same theory — neither carrier-wide law, and
+argument-wise nowhere — gets the **sharp** branch body for a query that mentions no
+function symbol: the class `argwiseNormal` at an empty `argwise` is the
+metavariable-and-normal-atom patterns, and `pub`'s action `KU x` is in it.  This is the
+`Gen(?0, ?1)`/`K(?1)` case over a genuinely normalizing carrier. -/
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
       { GTheory.free Sig with
-        syntacticMatching := false
-        syntacticMatching_sound := by simp
         constructorStructural := false
-        constructorStructural_sound := by simp }
+        constructorStructural_sound := by simp
+        argwise := fun _ => false
+        argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
@@ -951,8 +927,8 @@ example :
   rfl
 
 /-- **The new capability.**  A carrier that is the identity only on *destructor-free*
-terms (`constructorStructural`, the second gate disjunct) now gets the **sharp** branch
-body — the same one the free theory gets — where before it fell back to freshened rule
+terms (`constructorStructural`, the first gate disjunct) gets the **sharp** branch body —
+the same one the free theory gets — where before it fell back to freshened rule
 parameters plus argument equations. -/
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
@@ -960,8 +936,8 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
       { GTheory.free Sig with
-        syntacticMatching := false
-        syntacticMatching_sound := by simp }
+        argwise := fun _ => false
+        argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
@@ -969,14 +945,18 @@ example :
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
-/-- **Behaviour is preserved.**  A carrier whose normalizer is the identity satisfies
-every gate outright, whatever the registry and the query, so the shipped models keep
-exactly the branch bodies they had. -/
+/-- **Behaviour is preserved.**  The free carrier — whose normalizer is the identity and
+which is argument-wise at every symbol — satisfies every gate outright, whatever the
+registry and the query, so the shipped models keep exactly the branch bodies they had.
+This is what the deleted identity-normalizing carrier flag used to assert. -/
 example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (F : GFactPattern Sig)
-    (lhs : Sig.GTermPattern) (h : registry.theory.syntacticMatching = true) :
+    (f : Sig.FunSym) (as : List Sig.GTermPattern)
+    (h : registry.theory = GTheory.free Sig) :
     sharpActionGate registry A = true ∧ sharpFactGate registry F = true
-      ∧ sharpTermGate registry lhs = true := by
-  simp [sharpActionGate, sharpFactGate, sharpTermGate, h]
+      ∧ sharpTermGate registry (.func f as) = true := by
+  refine ⟨certActionGate_free registry h A, certFactGate_free registry h F, ?_⟩
+  rw [sharpTermGate, Bool.or_eq_true]
+  exact Or.inr (by rw [headArgwise, h]; rfl)
 
 /-- Conditional evidence for a non-projectable producer.  Every source-rule
 parameter is shifted into a fresh namespace, and equalities retain the relation

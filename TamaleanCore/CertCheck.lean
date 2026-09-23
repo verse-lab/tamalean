@@ -45,10 +45,9 @@ def emitsC (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
 
 Coverage — "every registry conclusion either clashes the query or is named by a sibling
 source" — is a statement about *syntactic* matching of patterns, so it needs the step's
-stored (normalized) instance and the pattern's plain instance to agree.  A syntactic
-carrier gives that outright.  A carrier that folds a model's `equations:` into itself does
-not, but it still gives it on **destructor-free** terms, which is all a trace ever
-carries, provided
+stored (normalized) instance and the pattern's plain instance to agree.  A carrier that
+folds a model's `equations:` into itself gives that on **destructor-free** terms, which is
+all a trace ever carries, provided
 
 * the carrier is **structural at constructors** (`constructorStructural`);
 * the registry is **variable-originating** (`groundedCert`), so a step's normalized
@@ -65,8 +64,8 @@ query and in the registry patterns the soundness proof reads at the normalized v
 * The carrier is argument-wise at every symbol `argwise` admits — the carrier-side law
   `GTheory.ArgwiseFuncs`, supplied per theory (`GTheory.ofRTheory_argwiseFuncs` at
   `R.isOpaque`, `GTheory.ofACSpec_argwiseFuncs` at the spec's undeclared symbols).  The
-  default `argwise := fun _ => false` admits no symbol, so its law holds for *every*
-  carrier (`GTheory.argwiseFuncs_none`) and the gate stays a plain `Bool` on the registry,
+  gate reads the carrier's own `argwise`, whose law is the theory's `argwise_sound` field
+  (`GTheory.argwiseFuncs_self`), so the gate stays a plain `Bool` on the registry,
   evaluated by `decide` inside stored plans with every call site and arity unchanged.
 * A pattern is in the class (`GTermPattern.argwiseNormal`) when every symbol it mentions
   is admitted **and every `concrete` subterm is a normal form of the carrier** — decided by
@@ -78,13 +77,14 @@ query and in the registry patterns the soundness proof reads at the normalized v
   with the query's head** (the emitter of an observed instance has that head, since
   `normAction` is term-wise), for a fact query the conclusions with its head.
 
-The gate is therefore the old flag *or* the destructor-free triple *or* that pattern-local
-condition — `true || _` reduces, so every model that used to pass still passes,
-definitionally unchanged.  `certActionGate` **is** the gate the reduction checker uses
-(`Refutation.Checker.sharpActionGate`, `certActionGate_eq` in `CertCheckSound`, by `rfl`),
-which is also where the disjuncts are cashed in.  `certFactGate` keeps the carrier-wide
-form: `lineageCoverCheck` (`LineageCheck`) still consumes it as `ConstructorStructural`;
-the fact-side pattern-local widening is `Refutation.Checker.sharpFactGate`.  The checks
+The gate is therefore the destructor-free triple *or* that pattern-local condition.  The
+free theory is argument-wise at every symbol and normalizes to the identity, so the second
+disjunct is `true` there for every query (`certActionGate_free`, `certFactGate_free`) — a
+free model passes exactly as it did under the deleted identity-normalizing flag.
+`certActionGate`/`certFactGate` **are** the gates the reduction checker uses
+(`Refutation.Checker.sharpActionGate`/`sharpFactGate`, `certActionGate_eq`/
+`sharpFactGate_eq` in `CertCheckSound`, by `rfl`), which is also where the disjuncts are
+cashed in; `lineageCoverCheck` (`LineageCheck`) consumes `certFactGate` too.  The checks
 are re-stated here rather than imported because `GRuleRegistry.groundedB` and
 `GTermPattern.argwiseAlong` are defined downstream of this file.
 -/
@@ -103,10 +103,7 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
           | .isConst (.metaVar m') => some m'
           | _ => none)
 
-/-- The carrier gate for a **fact** query (carrier-wide; see the section docstring). -/
-def certFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && registry.groundedCert && F.constructorOnly)
+
 
 /-! #### The pattern-local class
 
@@ -290,15 +287,25 @@ def GRuleRegistry.conclusionsArgwiseNormal (registry : GRuleRegistry Sig)
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     !fp.sameHead F || fp.argwiseNormal registry.theory.normTerm argwise
 
-/-- The carrier gate for an **action** query: the old flag, or the destructor-free triple,
-or the pattern-local condition along `argwise` (see the section docstring).  The trailing
-parameter defaults to admitting no symbol, so every existing call site is unchanged. -/
+/-- The carrier gate for an **action** query: the destructor-free triple, or the
+pattern-local condition along `argwise` (see the section docstring).  The trailing parameter
+defaults to the carrier's own `argwise`, which is `fun _ => true` for the free theory — so
+the gate is vacuously open exactly where the deleted identity-normalizing flag used to
+short-circuit it (`GTermPattern.argwiseAlongCert_all`). -/
 def certActionGate (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
-    (argwise : Sig.FunSym → Bool := fun _ => false) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && registry.groundedCert && Q.constructorOnly)
+    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
+  (registry.theory.constructorStructural && registry.groundedCert && Q.constructorOnly)
     || (Q.argwiseNormal registry.theory.normTerm argwise
           && registry.actionsArgwiseNormal argwise Q)
+
+/-- The carrier gate for a **fact** query: the same disjunction, with the registry side
+reading the same-head *conclusions*.  `lineageCoverCheck` (`LineageCheck`) and the
+certificate checker's `factCoverage` both consume it. -/
+def certFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
+  (registry.theory.constructorStructural && registry.groundedCert && F.constructorOnly)
+    || (F.argwiseNormal registry.theory.normTerm argwise
+          && registry.conclusionsArgwiseNormal argwise F)
 
 /-! #### What the pattern-local class buys
 
@@ -459,6 +466,83 @@ theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}
   simp only [GRuleRegistry.actionsArgwiseNormal, List.all_eq_true] at h
   have := h lr hlr ap hap
   rwa [hhead, Bool.not_true, Bool.false_or] at this
+
+/-! #### The free carrier opens the pattern-local disjunct outright
+
+`GTheory.free` admits every symbol and normalizes to the identity, so the pattern-local
+class is *everything* there.  These are the lemmas that make the gates above no narrower
+than the deleted identity-normalizing short-circuit: wherever that flag used to reduce a
+gate by iota, `free_argwise` plus `argwiseAlongCert_all` now do. -/
+
+theorem GTerm.argwiseAlongCert_all {TSig : GTermSignature} :
+    ∀ t : GTerm TSig, t.argwiseAlongCert (fun _ => true) = true := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh _ => rfl
+  | const _ => rfl
+  | func f args ih =>
+      rw [GTerm.argwiseAlongCert_func, Bool.and_eq_true, List.all_eq_true]
+      exact ⟨rfl, fun a ha => ih a ha⟩
+
+theorem GTermPattern.argwiseAlongCert_all {TSig : GTermSignature} :
+    ∀ p : GTermPattern TSig, p.argwiseAlongCert (fun _ => true) = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => rfl
+  | concrete t => exact GTerm.argwiseAlongCert_all t
+  | func f args ih =>
+      rw [GTermPattern.argwiseAlongCert_func, Bool.and_eq_true, List.all_eq_true]
+      exact ⟨rfl, fun a ha => ih a ha⟩
+
+theorem GTermPattern.concreteNormal_id {TSig : GTermSignature} :
+    ∀ p : GTermPattern TSig, p.concreteNormal (fun t => t) = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => rfl
+  | concrete t => simp
+  | func f args ih => rw [GTermPattern.concreteNormal_func, List.all_eq_true]; exact ih
+
+theorem GTermPattern.argwiseNormal_free (p : Sig.GTermPattern) :
+    p.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
+  show (p.argwiseAlongCert (fun _ => true) && p.concreteNormal (fun t => t)) = true
+  rw [GTermPattern.argwiseAlongCert_all, GTermPattern.concreteNormal_id]; rfl
+
+theorem GFactPattern.argwiseNormal_free (F : GFactPattern Sig) :
+    F.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
+  cases F <;>
+    simp [GFactPattern.argwiseNormal, GTermPattern.argwiseNormal_free, List.all_eq_true]
+
+theorem GActionPattern.argwiseNormal_free (A : GActionPattern Sig) :
+    A.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
+  cases A <;>
+    simp [GActionPattern.argwiseNormal, GTermPattern.argwiseNormal_free, List.all_eq_true]
+
+/-- **No gate is narrower than the old flag.**  On a registry carrying the free theory, the
+pattern-local disjunct of `certActionGate` is `true` for *every* query. -/
+theorem certActionGate_free (registry : GRuleRegistry Sig)
+    (h : registry.theory = GTheory.free Sig) (Q : GActionPattern Sig) :
+    certActionGate registry Q = true := by
+  refine Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨?_, ?_⟩))
+  · rw [h]; exact GActionPattern.argwiseNormal_free Q
+  · rw [GRuleRegistry.actionsArgwiseNormal, List.all_eq_true]
+    intro lr _
+    rw [List.all_eq_true]
+    intro ap _
+    rw [h]
+    simp [GActionPattern.argwiseNormal_free]
+
+/-- The same for `certFactGate`. -/
+theorem certFactGate_free (registry : GRuleRegistry Sig)
+    (h : registry.theory = GTheory.free Sig) (F : GFactPattern Sig) :
+    certFactGate registry F = true := by
+  refine Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨?_, ?_⟩))
+  · rw [h]; exact GFactPattern.argwiseNormal_free F
+  · rw [GRuleRegistry.conclusionsArgwiseNormal, List.all_eq_true]
+    intro lr _
+    rw [List.all_eq_true]
+    intro fp _
+    rw [h]
+    simp [GFactPattern.argwiseNormal_free]
 
 /-- What the registry side of the fact gate says about one rule conclusion. -/
 theorem GRuleRegistry.conclusionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}

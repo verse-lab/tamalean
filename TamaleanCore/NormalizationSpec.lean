@@ -47,9 +47,9 @@ ordinary syntactic equality of the resulting normal forms.
 
 One free-algebra operation deliberately cannot be inherited unchanged:
 `Determinacy.eval_determines` is false modulo a non-trivial theory.  Reductions that
-recover a valuation from syntactic pattern matching are therefore guarded by
-`GTheory.syntacticMatching`; theory-aware reductions instead compare normalized
-evaluations or emit normalized argument equations for the kernel checker.
+recover a valuation from syntactic pattern matching are therefore guarded by the carrier's
+`constructorStructural` and `argwise` declarations; theory-aware reductions instead compare
+normalized evaluations or emit normalized argument equations for the kernel checker.
 -/
 
 namespace TamaleanCore.Normalization

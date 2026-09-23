@@ -34,8 +34,8 @@ therefore gated (`outputsGateAlong`) on the carrier being argument-wise — `Arg
 same law `DerivedSources.anchoredGateAlong` consumes — at exactly the symbols the proof reads
 modulo the theory: every `KD` carrier, every `Out` conclusion, and the queried head.  Under
 that gate the raw extraction chain is pushed down to normal forms, where the walk decides.
-`syntacticMatching` remains the first disjunct, so the syntactic case reduces by iota and the
-original statement (`selfAnchored_of_outputsSafe`, raw-valuation oracle) is a corollary.
+A free carrier admits every symbol (`GTheory.free_argwise`), so the gate is vacuous there
+(`GTerm.argwiseAlong_all`) and a free model decides exactly what it always did.
 
 Conservative by design (a failing check never means "not self-anchored"): a non-flat carrier, or a
 compound `.concrete` subterm inside an output, makes the check return `false`.
@@ -331,15 +331,6 @@ def AtomicOracleNorm (registry : GRuleRegistry Sig)
     ∀ x, atomic (dt[p]'hp).lawfulRule.rule x = true →
       ∀ g gargs, registry.theory.normTerm ((dt[p]'hp).valuation x) ≠ .func g gargs
 
-/-- Under a syntactic carrier the two oracles coincide. -/
-theorem AtomicOracleNorm.of_syntacticMatching
-    {atomic : GProtocolRule Sig → TermMetaId → Bool} {dt : GDetailedTrace Sig}
-    (hsyn : registry.theory.syntacticMatching = true) (h : AtomicOracle registry atomic dt) :
-    AtomicOracleNorm registry atomic dt := by
-  intro p hp hrule x hx g gargs
-  rw [registry.theory.normTerm_eq_self_of_syntacticMatching hsyn]
-  exact h p hp hrule x hx g gargs
-
 /-- **The walk over the registry**: every `Out` conclusion passes `outSafe`.  This is the part
 of the check that says something about the *protocol*; the carrier-side gate is separate. -/
 def outWalk (registry : GRuleRegistry Sig)
@@ -350,13 +341,6 @@ def outWalk (registry : GRuleRegistry Sig)
       match fp with
       | .Out op => outSafe (movesOf (Sig := Sig) axioms) (atomic lr.rule) f op
       | _ => true
-
-/-- Every `Out` conclusion in the registry passes the walk, under a syntactic carrier.  The
-original check; `outputsSafeAlong` is its pattern-local widening. -/
-def outputsSafe (registry : GRuleRegistry Sig)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (atomic : GProtocolRule Sig → TermMetaId → Bool) (f : Sig.FunSym) : Bool :=
-  registry.theory.syntacticMatching && outWalk registry axioms atomic f
 
 /-! ### The `Out` patterns the proof reads at the normalized valuation -/
 
@@ -488,34 +472,36 @@ theorem selfAnchored_of_outWalk_law
     rw [GTermPattern.eval_func, hf] at hfinal
     exact absurd hfinal.symm (safeBelow_not_head hat hq' _)
 
-/-- **The pattern-local gate for the decider.**  The old flag first (iota for the carriers that
-used to pass); else the three things the proof reads modulo the theory are built from symbols
-the carrier is argument-wise at: every `KD` pattern of the registry (the extraction carriers),
-every `Out` pattern of the registry (the producing steps' conclusions), and the queried head. -/
+/-- **The pattern-local gate for the decider.**  The three things the proof reads modulo the
+theory are built from symbols the carrier is argument-wise at: every `KD` pattern of the
+registry (the extraction carriers), every `Out` pattern of the registry (the producing steps'
+conclusions), and the queried head.  At the free carrier (`argwise = fun _ => true`) all three
+are vacuous (`GTerm.argwiseAlong_all`), which is what the deleted identity-normalizing
+short-circuit used to provide. -/
 def outputsGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
     (f : Sig.FunSym) : Bool :=
-  registry.theory.syntacticMatching
-    || (kdPatternsB registry (GTermPattern.argwiseAlong argwise)
-        && outPatternsB registry (GTermPattern.argwiseAlong argwise)
-        && argwise f)
+  kdPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && outPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && argwise f
 
-/-- `outputsSafe` with its carrier-side conjunct widened to the pattern-local gate. -/
+/-- **No narrower than the deleted flag.**  At the free theory's own `argwise` the gate is
+`true` for every registry and every queried head — a compiled tripwire. -/
+theorem outputsGateAlong_free (registry : GRuleRegistry Sig) (f : Sig.FunSym) :
+    outputsGateAlong registry (GTheory.free Sig).argwise f = true := by
+  rw [outputsGateAlong, Bool.and_eq_true, Bool.and_eq_true]
+  refine ⟨⟨kdPatternsB_free registry _ pat_argwiseAlong_free, ?_⟩, rfl⟩
+  rw [outPatternsB, List.all_eq_true]
+  intro lr _
+  rw [List.all_eq_true]
+  intro fp _
+  cases fp <;> simp [pat_argwiseAlong_free]
+
+/-- The registry walk gated on the pattern-local carrier condition. -/
 def outputsSafeAlong (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (atomic : GProtocolRule Sig → TermMetaId → Bool) (f : Sig.FunSym)
     (argwise : Sig.FunSym → Bool) : Bool :=
   outputsGateAlong registry argwise f && outWalk registry axioms atomic f
-
-theorem outputsGateAlong_of_syntacticMatching {argwise : Sig.FunSym → Bool} {f : Sig.FunSym}
-    (h : registry.theory.syntacticMatching = true) : outputsGateAlong registry argwise f = true := by
-  rw [outputsGateAlong, h]; rfl
-
-theorem outputsSafeAlong_of_outputsSafe
-    {atomic : GProtocolRule Sig → TermMetaId → Bool} {f : Sig.FunSym}
-    {argwise : Sig.FunSym → Bool} (h : outputsSafe registry axioms atomic f = true) :
-    outputsSafeAlong registry axioms atomic f argwise = true := by
-  rw [outputsSafe, Bool.and_eq_true] at h
-  rw [outputsSafeAlong, outputsGateAlong_of_syntacticMatching h.1, h.2]; rfl
 
 /-- **The decision procedure for self-anchoring, pattern-locally.**  For a carrier argument-wise
 at the symbols `argwise` admits — a certified rewrite theory at `argwise := R.isOpaque`
@@ -533,35 +519,10 @@ theorem selfAnchored_of_outputsSafeAlong
     SelfAnchored registry dt (.func f targs) := by
   rw [outputsSafeAlong, Bool.and_eq_true] at hcheck
   obtain ⟨hgate, hwalk⟩ := hcheck
-  simp only [outputsGateAlong, Bool.or_eq_true, Bool.and_eq_true] at hgate
-  rcases hgate with hsyn | ⟨⟨hkd, hout⟩, hf⟩
-  · have hfun : registry.theory.normTerm = id :=
-      funext (registry.theory.syntacticMatching_sound hsyn)
-    exact selfAnchored_of_outWalk_law hrules hps hflat (PatternLaw.ofSyntacticMatching hsyn)
-      (kdPatternsOK_trivial registry) (outPatternsOK_trivial registry) horacle
-      (fun args => by simp [hfun]) hwalk
-  · exact selfAnchored_of_outWalk_law hrules hps hflat hal.patternLaw
-      (kdPatternsOK_of_kdPatternsB hkd) (outPatternsOK_of_outPatternsB hout) horacle
-      (hal.argwise f hf) hwalk
-
-/-- **The decision procedure for self-anchoring under a syntactic carrier** — the original
-statement, with the oracle at the raw valuation, as a corollary. -/
-theorem selfAnchored_of_outputsSafe
-    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
-    (hps : ps.all protoConcludesNoAttacker = true)
-    (hflat : axioms.all (fun ax => (moveOf (Sig := Sig) ax).isSome) = true)
-    {atomic : GProtocolRule Sig → TermMetaId → Bool} {dt : GDetailedTrace Sig}
-    (horacle : AtomicOracle registry atomic dt)
-    {f : Sig.FunSym} {targs : List Sig.GTermPattern}
-    (hcheck : outputsSafe registry axioms atomic f = true) :
-    SelfAnchored registry dt (.func f targs) := by
-  have hsyn : registry.theory.syntacticMatching = true :=
-    (Bool.and_eq_true _ _ |>.mp hcheck).1
-  have hfun : registry.theory.normTerm = id :=
-    funext (registry.theory.syntacticMatching_sound hsyn)
-  exact selfAnchored_of_outWalk_law hrules hps hflat (PatternLaw.ofSyntacticMatching hsyn)
-    (kdPatternsOK_trivial registry) (outPatternsOK_trivial registry)
-    (AtomicOracleNorm.of_syntacticMatching hsyn horacle)
-    (fun args => by simp [hfun]) (Bool.and_eq_true _ _ |>.mp hcheck).2
+  simp only [outputsGateAlong, Bool.and_eq_true] at hgate
+  obtain ⟨⟨hkd, hout⟩, hf⟩ := hgate
+  exact selfAnchored_of_outWalk_law hrules hps hflat hal.patternLaw
+    (kdPatternsOK_of_kdPatternsB hkd) (outPatternsOK_of_outPatternsB hout) horacle
+    (hal.argwise f hf) hwalk
 
 end TamaleanCore.Anchoring

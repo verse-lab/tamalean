@@ -20,9 +20,10 @@ otherwise.
 
 Both ingredients are statements about *syntactic* matching of patterns, so they need
 the step's stored (normalized) instances and the patterns' plain instances to agree.
-A syntactic carrier gives that outright; a carrier that folds a model's `equations:`
-into itself gives it on **destructor-free** terms, which is all a trace ever carries.
-The gate is therefore `certFactGate` — the old flag *or* that conditional law — and the
+A carrier that folds a model's `equations:` into itself gives that on **destructor-free**
+terms, which is all a trace ever carries; a carrier that genuinely normalizes gives it
+pattern-locally, on the symbols it is argument-wise at.  The gate is therefore
+`certFactGate` — that conditional law *or* the pattern-local condition — and the
 identity-law infrastructure it is cashed in with lives in the first section below (it
 used to sit in `RefutationChecker`, which is downstream of this file).
 -/
@@ -34,20 +35,6 @@ variable {Sig : GProtocolSignature}
 -- ============================================================================
 -- The identity law, at a valuation that is destructor-free where it matters
 -- ============================================================================
-
-/-- A carrier whose normalizer is the identity is in particular structural at
-constructors. -/
-theorem GTheory.constructorStructural_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) : T.ConstructorStructural where
-  fresh := fun _ => T.syntacticMatching_sound h _
-  const := fun _ => T.syntacticMatching_sound h _
-  argwise := by
-    intro f _ args
-    have hid := T.syntacticMatching_sound h
-    have hmap : args.map T.normTerm = args := by
-      have : args.map T.normTerm = args.map id := List.map_congr_left fun t _ => hid t
-      simpa using this
-    rw [hid, hmap]
 
 /-- Variable origination for a whole registry, as a `Bool` the gates can test. -/
 def GRuleRegistry.groundedB (registry : GRuleRegistry Sig) : Bool :=
@@ -240,47 +227,79 @@ theorem GStep.conclusion_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
 -- What a passing `certFactGate` hands a soundness proof
 -- ============================================================================
 
-/-! The fact gate (`CertCheck.certFactGate`) is `syntacticMatching` **or** the triple
-(carrier structural at constructors ∧ registry variable-originating ∧ query
-constructor-built).  `true || _` reduces by iota, so a syntactic model passes exactly as
-before; the second branch is cashed in through the identity law above.  The reduction
-checker's `sharpFactGate` is the very same function (`CertCheckSound.certFactGate_eq`
-proves it by `rfl`), so these four lemmas serve both checkers. -/
-
-theorem factGate_structural {registry : GRuleRegistry Sig}
-    {F : GFactPattern Sig} (h : certFactGate registry F = true) :
-    registry.theory.ConstructorStructural := by
-  rw [certFactGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
-  rcases h with h | ⟨⟨h, _⟩, _⟩
-  · exact registry.theory.constructorStructural_of_syntacticMatching h
-  · exact registry.theory.constructorStructural_spec h
+/-! The fact gate (`CertCheck.certFactGate`) is the triple (carrier structural at
+constructors ∧ registry variable-originating ∧ query constructor-built) **or** the
+pattern-local condition along `argwise` (query and same-head registry conclusions in
+`argwiseNormal`).  The first branch is cashed in through the identity law above; the
+second through `GFactPattern.evalT_eq_eval_norm_of_argwiseNormal`, whose carrier-side
+obligation is the theory's own `argwise_sound` (`GTheory.argwiseFuncs_self`), so the plain
+forms below grow no hypothesis.  The reduction checker's `sharpFactGate` is the very same
+function, so these lemmas serve both checkers. -/
 
 theorem factGate_cases {registry : GRuleRegistry Sig}
-    {F : GFactPattern Sig} (h : certFactGate registry F = true) :
-    registry.theory.syntacticMatching = true ∨
-      (registry.Grounded ∧ F.constructorOnly = true) := by
-  rw [certFactGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
-  rcases h with h | ⟨⟨_, hgr⟩, hF⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨GRuleRegistry.grounded_of_groundedB hgr, hF⟩
+    {F : GFactPattern Sig} {argwise : Sig.FunSym → Bool}
+    (h : certFactGate registry F argwise = true) :
+    (registry.theory.ConstructorStructural ∧ registry.Grounded ∧ F.constructorOnly = true) ∨
+      (F.argwiseNormal registry.theory.normTerm argwise = true
+        ∧ registry.conclusionsArgwiseNormal argwise F = true) := by
+  rw [certFactGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true,
+    Bool.and_eq_true] at h
+  rcases h with ⟨⟨hcs, hgr⟩, hF⟩ | h
+  · exact Or.inl ⟨registry.theory.constructorStructural_spec hcs,
+      GRuleRegistry.grounded_of_groundedB hgr, hF⟩
+  · exact Or.inr h
 
 /-- **Query side.**  Under the gate, a fact query available in a reachable state
 evaluates without normalization at the normalized valuation. -/
+theorem factGate_query_along {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
+    (hgate : certFactGate registry F argwise = true)
+    {s : GState Sig} {tr : GDetailedTrace Sig}
+    (hsteps : GSteps registry initialState tr s)
+    (tv : Sig.TermValuation) (hmem : F.evalT registry.theory tv ∈ s) :
+    F.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
+      = F.eval (fun m => registry.theory.normTerm (tv m)) := by
+  rcases factGate_cases hgate with ⟨hstr, hgr, hF⟩ | ⟨hF, _⟩
+  · exact GFactPattern.evalT_eq_eval_normTv _ hstr F hF tv
+      (reachable_destructorFree_of_structural hstr hgr hsteps _ hmem)
+  · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun F hF tv
+
+/-- `factGate_query_along` at the carrier's own `argwise`, where the law is its
+`argwise_sound` field. -/
 theorem factGate_query {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (hgate : certFactGate registry F = true)
     {s : GState Sig} {tr : GDetailedTrace Sig}
     (hsteps : GSteps registry initialState tr s)
     (tv : Sig.TermValuation) (hmem : F.evalT registry.theory tv ∈ s) :
     F.evalT registry.theory (fun m => registry.theory.normTerm (tv m))
-      = F.eval (fun m => registry.theory.normTerm (tv m)) := by
-  rcases factGate_cases hgate with hsyn | ⟨hgr, hF⟩
-  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
-  · exact GFactPattern.evalT_eq_eval_normTv _ (factGate_structural hgate) F hF tv
-      (reachable_destructorFree_of_structural (factGate_structural hgate) hgr hsteps
-        _ hmem)
+      = F.eval (fun m => registry.theory.normTerm (tv m)) :=
+  factGate_query_along registry.theory.argwiseFuncs_self hgate hsteps tv hmem
 
-/-- **Source side.**  Under the gate, a producing step's conclusion pattern evaluates
-without normalization at the step's normalized valuation. -/
+/-- **Source side.**  Under the gate, a producing step's conclusion pattern — one with the
+query's head, as the producer of an observed instance always is
+(`GFactPattern.sameHead_of_evalT_eq`) — evaluates without normalization at the step's
+normalized valuation. -/
+theorem factGate_source_along {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
+    (hgate : certFactGate registry F argwise = true) {ra : GStep Sig}
+    (hmem : ra.lawfulRule ∈ registry.rules)
+    (htheory : ra.theory = registry.theory)
+    (hside : ra.sideConditionsHold)
+    {s₀ : GState Sig} {tr : GDetailedTrace Sig}
+    (hpre : GSteps registry initialState tr s₀)
+    (hprem : ∀ f ∈ ra.premise, f ∈ s₀)
+    {fp : GFactPattern Sig} (hfp : fp ∈ ra.lawfulRule.rule.conclusions)
+    (hhead : fp.sameHead F = true) :
+    fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
+      = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
+  rcases factGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
+  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside
+      (fun f hf t ht =>
+        reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hfp
+  · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun fp
+      (GRuleRegistry.conclusionsArgwiseNormal_of_mem hreg hmem hfp hhead) _
+
+/-- `factGate_source_along` at the carrier's own `argwise`. -/
 theorem factGate_source {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (hgate : certFactGate registry F = true) {ra : GStep Sig}
     (hmem : ra.lawfulRule ∈ registry.rules)
@@ -289,15 +308,12 @@ theorem factGate_source {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     {s₀ : GState Sig} {tr : GDetailedTrace Sig}
     (hpre : GSteps registry initialState tr s₀)
     (hprem : ∀ f ∈ ra.premise, f ∈ s₀)
-    {fp : GFactPattern Sig} (hfp : fp ∈ ra.lawfulRule.rule.conclusions) :
+    {fp : GFactPattern Sig} (hfp : fp ∈ ra.lawfulRule.rule.conclusions)
+    (hhead : fp.sameHead F = true) :
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
-      = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
-  rcases factGate_cases hgate with hsyn | ⟨hgr, _⟩
-  · exact GFactPattern.evalT_eq_eval_of_syntacticMatching _ hsyn _ _
-  · refine GStep.conclusion_evalT_eq_eval_norm (factGate_structural hgate)
-      (hgr _ hmem) htheory hside (fun f hf t ht =>
-        reachable_destructorFree_of_structural (factGate_structural hgate) hgr hpre
-          f (hprem f hf) t ht) hfp
+      = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) :=
+  factGate_source_along registry.theory.argwiseFuncs_self hgate hmem htheory hside hpre
+    hprem hfp hhead
 
 /-- A step's conclusions are available in its post-state (the dual of
 `GTransition.premise_mem`): linear conclusions join the linear multiset, persistent
@@ -334,9 +350,13 @@ theorem factGate_conclusion_eval {registry : GRuleRegistry Sig} {L : GFactPatter
   have htheory : ra.theory = registry.theory := htrans.theory_eq
   have hmemc : L.evalT registry.theory v ∈ ra.conclusion :=
     GStep.mem_conclusion.mpr ⟨q, hq, hev⟩
+  have hhead : q.sameHead L = true := by
+    have h := hev
+    rw [htheory] at h
+    exact GFactPattern.sameHead_of_evalT_eq _ h
   have hqry := factGate_query hgate (hpre.ext htrans) v (htrans.conclusion_mem hmemc)
   have hsrc := factGate_source hgate htrans.rule_mem htheory htrans.side hpre
-    (fun f hf => htrans.premise_mem hf) hq
+    (fun f hf => htrans.premise_mem hf) hq hhead
   rw [htheory] at hev
   rw [← hsrc, ← hqry,
     ← GFactPattern.evalT_normalize_valuation registry.theory q ra.valuation,
@@ -362,14 +382,14 @@ private theorem count_map_le_countP {α β : Type*} [DecidableEq β] (f : α →
 /-- One lineage link, as a registry check: at most one conclusion can produce
 `Lm` (`prod≤1`), and any such conclusion matches `Lm` while the rule consumes the
 lineage premise `Lprev` (`cover`/`cons≥1`).  Decidable; `Lprev`'s linearity is a
-separate hypothesis of the soundness lemma (as for `actionConsumesFactCheckU`).
+separate hypothesis of the soundness lemma (as for `actionConsumesFactCheckCS`).
 
-The leading conjunct is the **carrier gate** `certFactGate`: the old
-`syntacticMatching` flag *or* the conditional law (structural carrier,
-variable-originating registry, constructor-built `Lm`).  `true || _` reduces, so a
-syntactic model passes exactly as before, and a carrier that folds a model's
-`equations:` into itself now passes too — its soundness (below) concluding about the
-**normalized** instances, which is all such a carrier pins. -/
+The leading conjunct is the **carrier gate** `certFactGate`: the conditional law
+(structural carrier, variable-originating registry, constructor-built `Lm`) *or* the
+pattern-local condition on `Lm` and the same-head registry conclusions.  A free carrier
+passes outright (`certFactGate_free`), and so does a carrier that folds a model's
+`equations:` into itself — its soundness (below) concluding about the **normalized**
+instances, which is all such a carrier pins. -/
 def lineageCoverCheck (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) : Bool :=
   certFactGate registry Lm &&
   (List.range registry.rules.length).all fun k =>

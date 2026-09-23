@@ -12,9 +12,9 @@ not survive collapse rules.
 
 `DerivedSources` proves output anchoring — "every reachable `KD(c)` is
 extractable from an earlier reachable `Out(o)`" — only for a registry whose
-theory is syntactic, because its proof turns `evalT` into `eval` everywhere
-(`kd_extractable_of_out`, `DerivedSources.lean:447`).  The DH registry
-normalizes (`registry.theory.syntacticMatching = false`), so none of that layer
+theory is structural at constructors, because its proof turns `evalT` into `eval`
+everywhere (`kd_extractable_of_out_gated`, `DerivedSources.lean`).  The DH registry
+genuinely normalizes, so none of that layer
 applies here and the anchoring argument has to be redone theory-aware.
 
 Redoing it is cheap for *this* model for one reason: every destructor carrier
@@ -1364,8 +1364,8 @@ theorem freshSafeOnConstructors : registry.theory.FreshSafeOnConstructors :=
 not in its *guard*: `honestFreshSlot?` looks for a `frPremise t slot`
 constraint carrying the query term **syntactically**.  Under a normalizing
 theory the checker never gets to bind a producer's parameters to the query's
-terms (`producerBranches` only calls `matchFactPat` when
-`theory.syntacticMatching`, `RefutationChecker.lean:292`); it freshens the rule's
+terms (`producerBranches` only calls `matchFactPat` under
+`Refutation.Checker.sharpFactGate`); it freshens the rule's
 metavariables and records an equation instead.  So for this registry the
 context says `frPremise ?5 @1` together with `?5 = ?4`, and the generic guard
 never fires on a `KU(?4)` query.
@@ -1520,7 +1520,7 @@ signing key reaches a context holding
 with the query `KU(?7)`: a three-link chain whose first link is a **congruence**,
 recorded between two `pk` applications rather than between their arguments.
 `checkDecomposeTermEqReduction` would peel it, but it opens with
-`registry.theory.syntacticMatching &&`, which is `false` for `TamaleanTheories.DH.theory`, so no
+`Refutation.Checker.sharpTermGate`, which `TamaleanTheories.DH.theory` fails at `pk`, so no
 reduction ever puts `?21 = ?20` into the context.  `AtomicSources`' closure peels
 congruences itself, at the symbols a flag marks — and the flag needs the side
 condition below, which is exactly what fails at `exp` and at the six destructor heads. -/

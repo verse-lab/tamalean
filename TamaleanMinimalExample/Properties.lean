@@ -57,8 +57,8 @@ the registry's equational theory (`RTheory.withDestructors` over the empty base)
 carrier is `GTheory.ofRTheoryCS rtheory _`, not `GTheory.free`.  Two consequences run
 through everything below:
 
-* `syntacticMatching` is now `false` — `sdec(senc(m, k), k)` really does normalize to `m`,
-  so normalization is *not* the identity;
+* `sdec(senc(m, k), k)` really does normalize to `m`, so normalization is *not* the
+  identity;
 * but the carrier is `constructorStructural`: it fixes both kinds of atom and descends
   argument-wise through every constructor, hence *is* the identity on destructor-free
   terms — and every term a trace ever exhibits is destructor-free.

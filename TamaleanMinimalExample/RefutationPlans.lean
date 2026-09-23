@@ -59,8 +59,8 @@ reduction/closer lemmas — `actionConsumesFactCS_sound` (the `consumes` reducti
 `fresh_consumed_unique` (the `freshUnique` reduction), `omega`-via-`exact` (the
 `contra` closer). No new infrastructure: the refutation vocabulary alone proves it.
 
-MinimalPSK's carrier folds the model's `equations:` in, so `syntacticMatching = false`
-and the *legacy* bridge `actionConsumesFactU_sound` no longer applies; the theory-aware
+MinimalPSK's carrier folds the model's `equations:` in, so normalization is not the
+identity and the *legacy* identity-gated bridge no longer applies; the theory-aware
 `actionConsumesFactCS_sound` does (same scan, the conditional law in place of the flag).
 The consumed fact it surfaces is the normalized one, `Fr(normTerm n)` — all a collapsing
 carrier pins — which is exactly what `fresh_consumed_unique` needs, at that term. -/
@@ -1010,8 +1010,8 @@ example :
   native_decide
 
 /- The gated form is the one the plan checker runs (`checkChainUniqueReduction`).  Its
-ungated twin `actionConsumesFactCheckU` is pinned to `syntacticMatching`, which this
-registry's folded carrier no longer has. -/
+former identity-normalizing twin is gone; this registry's folded carrier passes the
+conditional law instead. -/
 example :
     actionConsumesFactCheckCS registry commitQA
       (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]) 3 = true := by

@@ -8,15 +8,15 @@ The unified `#i = #j` argument from two observations, for a lineage chain of **a
 depth `k`** — direct (`k = 0`, the action consumes `Fr n`) and indirect (`k ≥ 1`,
 the action consumes a state fact whose lineage bottoms at `Fr n`) are two points
 on one induction.  Two actions consuming the top of a well-formed chain coincide
-(`chainCollision_sound`): by induction on the chain, the base (`Fr n`) is
+(`chainCollisionCS_sound`, `RefutationChecker`): by induction on the chain, the base
+(`Fr n`) is
 `fresh_consumed_unique`; the step routes each consumed instance to its producer
 (`fact_origin`), uses the lineage cover to show those producers consume the next
 fact down, applies the **IH to the producers** to collapse them to one step, whose
 single non-`clash`ing conclusion forces the two instances equal, then
 `linearCollision`.
 
-The action→premise bridge it builds on (`actionConsumesFactCheckU` /
-`actionConsumesFactU_sound`, and its theory-aware twin `actionConsumesFactCheckCS` /
+The action→premise bridge it builds on (`actionConsumesFactCheckCS` /
 `actionConsumesFactCS_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
 at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct ground
 terms) are reconciled through the *producer*, not the consumer.
@@ -216,40 +216,7 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
     rw [hCxy] at hgx
     exact registry.linearCollision ⟨sf, hsteps⟩ (hCxy ▸ hprod) hx hy hgx hgy
 
-/-- **Depth-`k` collision, top level.**  Two actions `A`, `B` each consuming the
-top of a well-formed chain (via `actionConsumesFactCheckU`) coincide.  Subsumes
-both the direct case (empty chain, `k = 0`: the action consumes `Fr n`) and any
-indirect depth (`k ≥ 1`);
-the consumed fact may carry hidden parameters at every level.
 
-This is the **legacy** (syntactic-carrier) entry point: `actionConsumesFactCheckU`
-pins `syntacticMatching`, under which normalized evaluation *is* evaluation, so the
-`eval`-shaped observations feed the `evalT`-shaped core unchanged.  A carrier that
-folds a model's `equations:` into itself uses `chainCollisionCS_sound`
-(`RefutationChecker`), which runs the same core on the normalized valuations. -/
-theorem chainCollision_sound (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
-    {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
-    {chain : List (GFactPattern Sig)}
-    (hoffA : metaCeil A.metas ≤ off) (hoffB : metaCeil B.metas ≤ off)
-    (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-    (hlinks : chainLinks registry nPat chain = true)
-    (hca : actionConsumesFactCheckU registry A (chainTop nPat chain) off = true)
-    (hcb : actionConsumesFactCheckU registry B (chainTop nPat chain) off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (qv : Sig.TermValuation) {i j : Nat}
-    (hoa : dt.actionAtIdx (A.eval qv) i) (hob : dt.actionAtIdx (B.eval qv) j) :
-    i = j := by
-  have hsyn : registry.theory.syntacticMatching = true :=
-    (Bool.and_eq_true_iff.mp (by simpa only [actionConsumesFactCheckU] using hca)).1
-  refine chainConsumersCollide registry hwf hnoff htr hfu qv chain hlinks
-    (freshVal off qv (dt[i]'hoa.1).valuation) (freshVal off qv (dt[j]'hob.1).valuation)
-    (fun _ h => freshVal_lt h) (fun _ h => freshVal_lt h) hoa.1 hob.1 ?_ ?_
-  · rw [GFactPattern.evalT_eq_eval_of_syntacticMatching registry.theory hsyn]
-    exact actionConsumesFactU_sound registry hoffA (chainTop_isLinear registry hlinks)
-      hca htr qv hoa
-  · rw [GFactPattern.evalT_eq_eval_of_syntacticMatching registry.theory hsyn]
-    exact actionConsumesFactU_sound registry hoffB (chainTop_isLinear registry hlinks)
-      hcb htr qv hob
 
 -- ============================================================================
 -- Untrusted depth-`k` chain search + reconstruction (plan synthesis / `tamarin_check`)
@@ -280,7 +247,7 @@ def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 
 /-- Reconstruct the lineage chain `[L_k, …, L_1]` from the per-level chase indices
 (top first), starting from action `A`.  Identical to what the search uses, so the
-`chain` fed to `chainCollision_sound` is well-defined; `decide` re-checks it. -/
+`chain` fed to `chainCollisionCS_sound` is well-defined; `decide` re-checks it. -/
 def buildChainF (registry : GRuleRegistry Sig) (off : Nat) :
     GFactPattern Sig → List (Nat × Nat) → List (GFactPattern Sig)
   | _, [] => []
@@ -326,11 +293,10 @@ chains recurse via `factChainToFr`.  Everything is re-checked by `decide`.
 The consumption gate is the **theory-aware** `actionConsumesFactCheckCS`, matching
 what the trusted `chainUnique` arm re-checks (`checkChainUniqueReduction`, whose
 soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links, whose
-`lineageCoverCheck` is already `certFactGate`-gated.  `actionConsumesFactCheckCS_of_U`
-says this only ever *widens*: on a `syntacticMatching` carrier `certActionGate` reduces
-by `true || _` and the two checks are the same scan, so such a model's search result is
-unchanged; a carrier that folds a model's `equations:` in (`syntacticMatching = false`)
-now gets candidates where the flag-pinned check returned none at all.  The search itself
+`lineageCoverCheck` is already `certFactGate`-gated.  A free carrier passes
+`certActionGate` outright (`certActionGate_free`), so such a model's search result is
+what it always was; a carrier that folds a model's `equations:` in gets candidates where
+an identity-normalizing check would have returned none at all.  The search itself
 carries no soundness obligation — every proposal is re-checked by `decide` downstream. -/
 def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=

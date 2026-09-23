@@ -18,12 +18,12 @@ specific), so those keep falling back to a user `SourceRefinement`.
 
 ## Why `_along`
 
-MinimalPSK's carrier folds the model's `equations:` in, so it is no longer syntactic
-(`registry.theory.syntacticMatching = false`) and the carrier-wide `resolveSourcesDerived`
-— which asks the normalizer to be the identity everywhere — switches the derived refinement
-off for *every* fact.  The pattern-local `resolveSourcesDerived_along` asks instead that the
-`KD`/`KU` patterns the derivation reads, and the query itself, be built from symbols the
-carrier is argument-wise at (`theory_argwiseAt`), which is decided per query.
+MinimalPSK's carrier folds the model's `equations:` in, so its normalizer is no longer the
+identity: a carrier-wide route — one asking the normalizer to be the identity everywhere —
+would switch the derived refinement off for *every* fact.  The pattern-local
+`resolveSourcesDerived_along` asks instead that the `KD`/`KU` patterns the derivation reads,
+and the query itself, be built from symbols the carrier is argument-wise at
+(`theory_argwiseAt`), which is decided per query.
 -/
 
 namespace TamaleanMinimalExample.DerivedSourcesDemo
@@ -45,11 +45,11 @@ theorem theory_argwiseAt :
     ArgwiseAt registry.theory (fun f => !protocolSig.isDestructor f) :=
   (structural_of_anchorGate (anchorGate_of_constructorStructural (by decide))).argwiseAt
 
-/-- The carrier really is not syntactic any more — so the carrier-wide `derivedSources`
-declines on every fact and the `_along` route below is what carries the demo. -/
-example : registry.theory.syntacticMatching = false := by decide
-example : (derivedSources registry registry_standard
-    (.KU (sencP (pairP (constP "1") (mv 0)) (mv 1)))).refined.isSome = false := by decide +kernel
+/-- The carrier really does normalize now — `sdec(senc(m,k),k)` reduces — so the `_along`
+route below is what carries the demo. -/
+example : registry.theory.normTerm
+    (.func Fun.sdec [.func Fun.senc [.const "m", .const "k"], .const "k"]) = .const "m" := by
+  decide
 
 /-- The protocol's first and second ciphertexts (compound attacker facts). -/
 def firstCipher : protocolSig.GTermPattern := sencP (pairP (constP "1") (mv 0)) (mv 1)

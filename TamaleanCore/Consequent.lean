@@ -17,10 +17,10 @@ constructors without touching the `∧`/`∨` proofs.  Today the only leaf is
 `reach C` (backward reachability), delegated to `checkActionCert`.
 
 Leaves are `registry.actionAtIdx` — the **registry-aware** occurrence the surface DSL
-states, i.e. occurrence of the query's *normalized* instance.  For a syntactic carrier
-that is the raw occurrence (`GRuleRegistry.actionAtIdx_iff_of_syntacticMatching`); for a
-carrier that folds a model's `equations:` into itself it is the only reading a trace
-pins down, and it is what `checkActionCert_sound` now delivers.
+states, i.e. occurrence of the query's *normalized* instance.  For a carrier whose
+normalizer is the identity that is the raw occurrence; for a carrier that folds a model's
+`equations:` into itself it is the only reading a trace pins down, and it is what
+`checkActionCert_sound` now delivers.
 -/
 
 namespace TamaleanCore

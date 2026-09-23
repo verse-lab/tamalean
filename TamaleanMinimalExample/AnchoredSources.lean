@@ -318,11 +318,11 @@ theorem secondCipher_selfAnchored {dt : GDetailedTrace protocolSig}
 
 /-! ## The anchored source, derived
 
-`DerivedSources.anchoredReceived_sound` — and the anchoring lemma `kd_extractable_of_out`
-under it — used to assume `registry.theory.syntacticMatching = true`, because they read a
-step's parameters straight off its conclusion, which is only legitimate when normalization is
-the identity.  They now take the weaker `anchoredGate`, which also admits a *structural*
-carrier: one that fixes the atoms and is argument-wise at every non-destructor symbol.
+`DerivedSources.anchoredReceived_sound` — and the anchoring lemma `kd_extractable_of_out_gated`
+under it — used to assume an identity-normalizing carrier, because they read a step's
+parameters straight off its conclusion, which is only legitimate when normalization is the
+identity.  They now take the weaker `anchoredGate`, which admits a *structural* carrier: one
+that fixes the atoms and is argument-wise at every non-destructor symbol.
 MinimalPSK's folded carrier is structural, so the gate is discharged here from
 `constructorStructural` together with the query pattern being constructor-only.  Everything the
 *protocol* owes remains proved unconditionally (`firstCipher_selfAnchored`); what is missing
@@ -335,7 +335,7 @@ computes, obtained here with no protocol-specific source machinery.
 `hs`/`hk` are what the gate asks of the *query*: the pattern must be constructor-built, so
 that its normalized instance is its plain instance at the normalized valuation.  They are
 discharged by any caller that supplies constructor-only arguments (a metavariable is one), and
-nothing carrier-wide is assumed — `syntacticMatching` is gone. -/
+no identity-normalizing carrier is assumed. -/
 theorem firstCipher_anchored (s k : protocolSig.GTermPattern)
     (hs : s.constructorOnly = true) (hk : k.constructorOnly = true) :
     ∀ {dt : GDetailedTrace protocolSig}, registry.DetailedTraces dt → dt.FreshUnique →
@@ -352,9 +352,9 @@ theorem firstCipher_anchored (s k : protocolSig.GTermPattern)
   exact anchoredReceived_sound registry
     ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩ _
     (by
-      simp [TamaleanCore.DerivedSources.anchoredGate, GTermPattern.constructorOnly,
-        sencP, pairP, constP, hs, hk]
-      exact Or.inr ⟨rfl, rfl, rfl⟩)
+      refine Bool.or_eq_true_iff.mpr (Or.inl ?_)
+      simp [GTermPattern.constructorOnly, sencP, pairP, constP, hs, hk]
+      exact ⟨by decide, by decide, by decide⟩)
     htr hfu (firstCipher_selfAnchored htr s k)
 
 
@@ -463,10 +463,10 @@ theorem theory_argwiseAt :
 open TamaleanCore.Anchoring in
 /-- **The registry check accepts the `senc` head** — a single `decide` that covers *both*
 ciphertexts, since the check depends only on the queried head symbol.  Carrier side included:
-`outputsSafeAlong` gates on `outputsGateAlong`, the pattern-local widening of the old
-`syntacticMatching` conjunct, which MinimalPSK's folded carrier passes although it is not
-syntactic — every `KD` carrier, every `Out` conclusion and the queried head are built from
-non-destructor symbols, and the carrier is argument-wise there (`theory_argwiseAt`). -/
+`outputsSafeAlong` gates on `outputsGateAlong`, the pattern-local carrier condition, which
+MinimalPSK's folded carrier passes although it does not normalize to the identity — every `KD`
+carrier, every `Out` conclusion and the queried head are built from non-destructor symbols,
+and the carrier is argument-wise there (`theory_argwiseAt`). -/
 theorem senc_outputs_safe :
     outputsSafeAlong registry axioms atomicMeta Fun.senc
       (fun f => !protocolSig.isDestructor f) = true := by decide
@@ -514,10 +514,12 @@ example : outputsSafeAlong registry axioms
       | .isFresh (.metaVar y) => decide (y = x) | _ => false)) Fun.senc
     (fun f => !protocolSig.isDestructor f) = false := by decide
 
-/-- The migrated carrier is not syntactic: the *old* carrier-wide check fails for every head,
-and it is the pattern-local gate — not a split-off half of it — that carries the decision. -/
-example : registry.theory.syntacticMatching = false := by decide
-example : outputsSafe registry axioms atomicMeta Fun.senc = false := by decide
+/-- The migrated carrier does **not** normalize to the identity: `sdec(senc(m,k),k)` really
+reduces, so the pattern-local gate — not an identity-normalizing short-circuit — is what
+carries the decision. -/
+example : registry.theory.normTerm
+    (.func Fun.sdec [.func Fun.senc [.const "m", .const "k"], .const "k"]) = .const "m" := by
+  decide
 
 end Regression
 

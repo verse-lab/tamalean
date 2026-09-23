@@ -293,8 +293,8 @@ In the signed-DH model the chain that pins a signing key is
 
 — three links, and the first of them is a *congruence*: the equation the search recorded
 is between two `pk` applications, not between the arguments.  `checkDecomposeTermEqReduction`
-would peel it, but it is guarded by `registry.theory.syntacticMatching`, which is `false`
-for DH, so no reduction puts `?21 = ?20` into the context.  The closure below therefore
+would peel it, but it is guarded by `Refutation.Checker.sharpTermGate`, which DH's carrier
+fails at `pk`, so no reduction puts `?21 = ?20` into the context.  The closure below therefore
 peels congruences itself, for the function symbols a `inj` flag marks — see
 `HeadInjective` for the side condition that makes the peel sound, and why it cannot be
 discharged generically.

@@ -17,9 +17,9 @@ layer changes nothing.
   model with no equational builtin) the combined normalizer is the **identity** on
   destructor-free terms.
 
-The second is what replaces `GTheory.syntacticMatching` for a builtin-free model: the
-carrier's `normTerm`/`normFact`/`normAction` are pointwise the identity exactly where the
-free-algebra arguments used to be needed.
+The second is what replaces an identity-normalizing carrier flag for a builtin-free model:
+the carrier's `normTerm`/`normFact`/`normAction` are pointwise the identity exactly where
+the free-algebra arguments used to be needed.
 -/
 
 namespace TamaleanCore

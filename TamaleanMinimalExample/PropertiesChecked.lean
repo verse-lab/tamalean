@@ -20,8 +20,8 @@ Re-proves `running_implies_fresh` with the registry case-split discharged by the
 general proof checker will follow.
 
 **Matching is modulo the theory now.**  MinimalPSK's `equations:` are folded into the
-registry's carrier (`GTheory.ofRTheoryCS rtheory _`), so `registry.theory.syntacticMatching`
-is `false` and `GActionPattern.evalT_eq_eval_of_syntacticMatching` is unavailable.  The
+registry's carrier (`GTheory.ofRTheoryCS rtheory _`), so its normalizer is not the identity
+and no carrier-wide `evalT = eval` rewrite is available.  The
 by-hand proof below needs no replacement for it: the label a step stores *is* the
 pattern's `evalT`, so the query's normalized instance feeds `not_emitter_of_clash`
 directly, and the registry scan pins down only the **normal forms** of the matched rule's
@@ -30,32 +30,29 @@ in `Properties.running_only_i1Send`.  `clashAction`/`clashFact` are already theo
 (`RTheory`'s gated `clashTerm`), so every refuted branch still closes by `decide`.
 
 **The certificate checker is migrated.**  `factCoverage`/`actionCoverage`
-(`TamaleanCore/CertCheck.lean`) no longer demand `registry.theory.syntacticMatching`; they
+(`TamaleanCore/CertCheck.lean`) no longer demand an identity-normalizing carrier; they
 ask the same disjunction the reduction gates ask (`certFactGate`/`certActionGate`, literally
 `Refutation.Checker.sharpFactGate`/`sharpActionGate`):
 
-    syntacticMatching || (constructorStructural && groundedCert && <query>.constructorOnly)
+    (constructorStructural && groundedCert && <query>.constructorOnly)
+      || (<query> and the same-head registry patterns are `argwiseNormal`)
 
-`true || _` reduces, so a syntactic model is definitionally unchanged, while MinimalPSK's
-structural carrier now passes too.  `checkActionCert_sound`/`checkGoal_sound` accordingly
+The free theory is argument-wise everywhere, so the second disjunct is `true` there for
+every query, while MinimalPSK's structural carrier passes on the first.
+`checkActionCert_sound`/`checkGoal_sound` accordingly
 speak about the **normalized** occurrence `registry.actionAtIdx` — which is exactly what
 `tamarinCheckerProperty` states — instead of the raw `GDetailedTrace.actionAtIdx`; for a
-syntactic carrier the two coincide (`checkActionCert_sound_of_syntacticMatching` restates
-the old form verbatim, so nothing is lost).
+carrier whose normalizer is the identity the two coincide, so nothing is lost.
 
 **Still blocked: the linear-fact collision.**  The four uniqueness theorems at the end of
 this file (`register_fresh_unique`, `running_nonce_unique`, `commit_injective`,
-`commit_injective_forall`) go through a *different* kernel, and its two registry checks are
-still hard-gated on the syntactic carrier:
+`commit_injective_forall`) go through a *different* kernel, whose two registry checks are
 
-* `actionConsumesFactCheckU` (`TamaleanCore/ConsumeBridge.lean`), and
-* `lineageCoverCheck` (`TamaleanCore/LineageCheck.lean`),
+* `actionConsumesFactCheckCS` (`TamaleanCore/ConsumeBridge.lean`), and
+* `lineageCoverCheck` (`TamaleanCore/LineageCheck.lean`).
 
-both of which open with `registry.theory.syntacticMatching &&`.  They need the same
-disjunction treatment (and their soundness proofs the same normalized-valuation
-restatement) before `findChainCollision` can find a chain here at all; until then
-`tamarin_check` reports "no lineage chain".  The four statements are kept verbatim below,
-commented out, so that the follow-up edit to those two files restores them unchanged.
+Both now open with `certActionGate`/`certFactGate`, but the four statements are still kept
+verbatim below, commented out, pending a re-run of `findChainCollision` on this model.
 -/
 
 namespace TamaleanMinimalExample.PropertiesChecked
@@ -85,7 +82,7 @@ theorem running_implies_fresh :
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
   have htheory := registry.step_theory htr hi
   -- The label the checker stores is the *normalized* instance, which is literally
-  -- `runningQ.evalT` at the step's theory — no `syntacticMatching` needed.
+  -- `runningQ.evalT` at the step's theory — no identity-normalizing carrier needed.
   have hLT : runningQ.evalT dt[i].theory qv ∈ dt[i].label := by
     rw [htheory]; exact hL
   rw [Properties.registry_rules] at hrule
@@ -248,19 +245,17 @@ A different reduction mode: not reachability, but the `NonInjectiveFactInstance`
 closing rule.  `Register(_,_,n)` is emitted only by `registerPsk`, which consumes
 `Fr n`; so two registrations of the *same* fresh `n` must be the same step — a
 given fresh value is registered at most once.  `tamarin_check` discharges it via
-the linear-consumption kernel + `FreshUnique` (`chainCollision_sound`, with the
+the linear-consumption kernel + `FreshUnique` (`chainCollisionCS_sound`, with the
 empty chain — the `k = 0` direct case), with no backward search; deeper lineages
 (`St_I_1 ← Fr n`) are the `k = 1` case.
 
 **Why these four are commented out.**  That kernel's two registry checks —
-`actionConsumesFactCheckU` (`TamaleanCore/ConsumeBridge.lean`) and `lineageCoverCheck`
-(`TamaleanCore/LineageCheck.lean`) — still open with `registry.theory.syntacticMatching &&`,
-which is `false` for MinimalPSK's folded carrier, so `findChainCollision` finds no chain
-at all and `tamarin_check` fails before any proof term is built.  They need the same
-`syntacticMatching || (constructorStructural && groundedCert && …)` disjunction the
-certificate checker just got, plus the matching normalized-valuation restatement of
-`chainCollision_sound`.  Nothing here is weakened — the four statements are preserved
-verbatim, and uncommenting them is the whole of the follow-up once those two files move.
+`actionConsumesFactCheckCS` (`TamaleanCore/ConsumeBridge.lean`) and `lineageCoverCheck`
+(`TamaleanCore/LineageCheck.lean`) — used to be hard-gated on an identity-normalizing
+carrier, which MinimalPSK's folded carrier is not, so `findChainCollision` found no chain
+at all and `tamarin_check` failed before any proof term was built.  Both are now gated on
+`certActionGate`/`certFactGate` instead; re-running the search on this model is the whole
+of the follow-up.  Nothing here is weakened — the four statements are preserved verbatim.
 
 ```lean
 theorem register_fresh_unique :

@@ -22,7 +22,7 @@ attacker rewrite rules: it is also folded into the registry's equational carrier
     registry.theory = GTheory.ofRTheory rtheory
     rtheory         = RTheory.withDestructors (RTheory.ofAC (AC.towerSpec₁ .exp)) destructors …
 
-Two consequences matter here.  `registry.theory.syntacticMatching = false`: normalization
+Two consequences matter here.  Normalization
 is no longer the identity, because `extract(sign(m, k))` reduces to `m`.  And the carrier
 now *does* have collapse rules, so the theory-generic `ku_opaque_sources` — which needs
 normalization to preserve top shapes — no longer applies, and the generic replacement

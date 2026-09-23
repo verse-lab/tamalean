@@ -178,7 +178,7 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
 /-- Close an equality goal `#i = #j` from two observations `hoaExpr : A @ i`,
 `hobExpr : B @ j` by the unified depth-`k` lineage collision: search a chain
 (empty = direct `Fr n`, deeper = `St ← … ← Fr n`) bottoming at a shared fresh
-fact, reconstruct it, re-check by `decide`, and apply `chainCollision_sound`.
+fact, reconstruct it, re-check by `decide`, and apply `chainCollisionCS_sound`.
 Both the `&` antecedent and the nested-`∀` consequent feed through here. -/
 private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Expr)
     (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (hoaExpr hobExpr : Expr) :
@@ -216,10 +216,10 @@ private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Exp
       let hlinks ← mkDecideProof (← mkEq
         (← mkAppM ``chainLinks #[registry, nPat, chain]) (mkConst ``Bool.true))
       let hca ← mkDecideProof (← mkEq
-        (← mkAppM ``actionConsumesFactCheckU #[registry, qA, ctop, off]) (mkConst ``Bool.true))
+        (← mkAppM ``actionConsumesFactCheckCS #[registry, qA, ctop, off]) (mkConst ``Bool.true))
       let hcb ← mkDecideProof (← mkEq
-        (← mkAppM ``actionConsumesFactCheckU #[registry, qB, ctop, off]) (mkConst ``Bool.true))
-      let proof ← mkAppM ``chainCollision_sound
+        (← mkAppM ``actionConsumesFactCheckCS #[registry, qB, ctop, off]) (mkConst ``Bool.true))
+      let proof ← mkAppM ``chainCollisionCS_sound
         #[registry, hwf, hoffA, hoffB, hnoff, hlinks, hca, hcb, htr, hfu, qv, hoaExpr, hobExpr]
       unless ← isDefEq (← g.getType) (← inferType proof) do
         throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\

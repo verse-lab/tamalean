@@ -37,10 +37,11 @@ queries before membership, and formula/constraint equality compares normal forms
 reasoning modulo the theory reduces to ordinary syntactic reasoning over canonical
 terms.
 
-The exception is valuation recovery by legacy syntactic pattern matching.  That
-free-algebra argument is unsound for non-trivial theories, so `syntacticMatching`
-explicitly gates it; theory-aware reductions use normalized evaluation, normalized
-argument equations, and `clashTerm` instead.
+The exception is valuation recovery by syntactic pattern matching.  That free-algebra
+argument is unsound for non-trivial theories, so the reduction gates read
+`constructorStructural` and `argwise` to decide where it *is* sound; theory-aware
+reductions use normalized evaluation, normalized argument equations, and `clashTerm`
+instead.
 -/
 
 namespace TamaleanCore
@@ -144,19 +145,12 @@ structure GTheory (Sig : GProtocolSignature) where
     intro f; cases f <;> simp [GFact.mapTerms]
   normAction_eq : ∀ a, normAction a = a.mapTerms normTerm := by
     intro a; cases a <;> simp [GAction.mapTerms]
-  /-- Legacy projection matching is sound only when normalization is the
-  identity.  General theories default to `false`; theory-aware reductions may
-  still operate independently. -/
-  syntacticMatching : Bool := false
-  syntacticMatching_sound : syntacticMatching = true → ∀ t, normTerm t = t := by
-    intro h
-    simp at h
   /-- **The conditional law.**  Normalization fixes the atoms and is argument-wise at every
   non-destructor symbol.  Two consequences the checker lives on: it is the *identity* on
   destructor-free terms, and — by the trace invariant (`DestructorFree.lean`) — every term
-  the checker ever sees is destructor-free.  This is what the reduction gates really ask for;
-  `syntacticMatching` is the degenerate case where it holds for all terms.  A destructor
-  layer over a free base sets it `true`; an AC carrier cannot (`pair(b,a)` reorders).
+  the checker ever sees is destructor-free.  This is what the reduction gates really ask for.
+  A destructor layer over a free base sets it `true`; an AC carrier cannot (`pair(b,a)`
+  reorders).
 
   Stated inline rather than as `GTheory.ConstructorStructural`, which is downstream. -/
   constructorStructural : Bool := false
@@ -195,8 +189,6 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
   freshSafe := true
   freshSafe_sound := fun _ => by intro f args; simp [GTerm.IsFresh]
   normFunc_congr := by simp_all
-  syntacticMatching := true
-  syntacticMatching_sound := by simp
   constructorStructural := true
   constructorStructural_sound := fun _ =>
     ⟨fun _ => rfl, fun _ => rfl, fun _ _ args => by simp⟩
@@ -214,8 +206,9 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
 /-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
 which hardwires the weak closed-term-only `clashNormalized` and would discard the
 gated `acClash`.  Pure AC (and the tower fragment) has no unit law, so the strong
-`normFunc_not_fresh` holds.  `syntacticMatching` stays at its `false` default: the
-gated free-algebra checks must stay closed for a non-trivial theory. -/
+`normFunc_not_fresh` holds.  `constructorStructural` stays at its `false` default: the
+carrier-wide free-algebra checks must stay closed for a non-trivial theory, and `argwise`
+admits exactly the symbols outside the declared AC/tower ones. -/
 def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   normTerm := AC.acNorm A
   normFact := GFact.mapTerms (AC.acNorm A)
@@ -291,13 +284,6 @@ theorem normFunc_not_fresh (T : GTheory Sig) (h : T.FreshSafe) :
 theorem freshSafe_of_flag (T : GTheory Sig) (h : T.freshSafe = true) : T.FreshSafe :=
   T.freshSafe_sound h
 
-/-- A syntactic theory (normalizer = identity) is `FreshSafe`. -/
-theorem freshSafe_of_syntactic (T : GTheory Sig) (h : T.syntacticMatching = true) :
-    T.FreshSafe := by
-  intro f args hf
-  rw [T.syntacticMatching_sound h] at hf
-  exact hf
-
 /-- Equality modulo a theory is represented operationally by equality of normal
 forms.  For concrete theories this definition is connected to their equation closure
 (see `ofACSpec_termEq_iff` below). -/
@@ -341,22 +327,6 @@ theorem normFact_normalized (T : GTheory Sig) (f : GFact Sig) :
 theorem normAction_normalized (T : GTheory Sig) (a : GAction Sig) :
     T.ActionNormalized (T.normAction a) :=
   T.normAction_idempotent a
-
-theorem normFact_eq_self_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (f : GFact Sig) : T.normFact f = f := by
-  have hn : T.normTerm = id := funext (T.syntacticMatching_sound h)
-  rw [T.normFact_eq]
-  cases f <;> simp [GFact.mapTerms, hn]
-
-theorem normAction_eq_self_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (a : GAction Sig) : T.normAction a = a := by
-  have hn : T.normTerm = id := funext (T.syntacticMatching_sound h)
-  rw [T.normAction_eq]
-  cases a <;> simp [GAction.mapTerms, hn]
-
-theorem normTerm_eq_self_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (t : Sig.GTerm) : T.normTerm t = t :=
-  T.syntacticMatching_sound h t
 
 /-- The free carrier really represents ordinary syntactic equality. -/
 @[simp] theorem free_termEq_iff (s t : Sig.GTerm) :
@@ -449,21 +419,6 @@ theorem GFactPattern.evalT_replaceP (T : GTheory Sig)
       congr 1
       simpa [Function.comp_def, GTermPattern.evalT] using
         List.map_congr_left (l := args) (fun p _ => GTermPattern.evalT_replaceP T h p)
-
-theorem GTermPattern.evalT_eq_eval_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (p : Sig.GTermPattern)
-    (tv : Sig.TermValuation) : p.evalT T tv = p.eval tv :=
-  T.normTerm_eq_self_of_syntacticMatching h _
-
-theorem GFactPattern.evalT_eq_eval_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (F : GFactPattern Sig)
-    (tv : Sig.TermValuation) : F.evalT T tv = F.eval tv :=
-  T.normFact_eq_self_of_syntacticMatching h _
-
-theorem GActionPattern.evalT_eq_eval_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) (A : GActionPattern Sig)
-    (tv : Sig.TermValuation) : A.evalT T tv = A.eval tv :=
-  T.normAction_eq_self_of_syntacticMatching h _
 
 def GTheory.clashTermList (T : GTheory Sig) :
     List Sig.GTermPattern → List Sig.GTermPattern → Bool

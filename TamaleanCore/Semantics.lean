@@ -331,33 +331,11 @@ def GDetailedTrace.actionAtIdx (dt : GDetailedTrace Sig) (a : GAction Sig)
     (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ dt[i].label
 
-/-- For a syntactic theory, normalized and ordinary action queries coincide.
-General theories deliberately do not get this bridge: callers use `evalT` (or
-the registry-aware wrapper below) and membership then remains purely syntactic. -/
-theorem GRuleRegistry.actionAtIdx_evalT_iff {registry : GRuleRegistry Sig}
-    (hsyn : registry.theory.syntacticMatching = true)
-    {dt : GDetailedTrace Sig}
-    (A : GActionPattern Sig) (tv : Sig.TermValuation) (i : Nat) :
-    dt.actionAtIdx (A.evalT registry.theory tv) i ↔
-      dt.actionAtIdx (A.eval tv) i := by
-  rw [GActionPattern.evalT_eq_eval_of_syntacticMatching _ hsyn]
-
 /-- Theory-aware occurrence: normalize a query, then use ordinary syntactic
 membership in the already-normalized trace label. -/
 def GRuleRegistry.actionAtIdx (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) (a : GAction Sig) (i : Nat) : Prop :=
   dt.actionAtIdx (registry.theory.normAction a) i
-
-/-- Registry-aware and raw action occurrence coincide when the selected theory
-declares syntactic matching.  This keeps the legacy certificate interpreters
-usable for free theories while the surface DSL consistently goes through the
-registry-aware query. -/
-theorem GRuleRegistry.actionAtIdx_iff_of_syntacticMatching
-    {registry : GRuleRegistry Sig} (hsyn : registry.theory.syntacticMatching = true)
-    {dt : GDetailedTrace Sig} (a : GAction Sig) (i : Nat) :
-    registry.actionAtIdx dt a i ↔ dt.actionAtIdx a i := by
-  simp [GRuleRegistry.actionAtIdx,
-    registry.theory.normAction_eq_self_of_syntacticMatching hsyn]
 
 /-- The fact `f` is available in the state reached after the first `i` steps. -/
 def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig)

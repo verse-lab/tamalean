@@ -223,14 +223,6 @@ def GTheory.ReflectsDestructorFreeAtMetas (T : GTheory Sig) : Prop :=
     (T.normTerm (p.eval ρ)).DestructorFree →
       ∀ m ∈ p.metas, (T.normTerm (ρ m)).DestructorFree
 
-theorem GTheory.preservesDestructorFree_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) : T.PreservesDestructorFree := by
-  intro t ht; rwa [T.syntacticMatching_sound h]
-
-theorem GTheory.reflectsDestructorFree_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) : T.ReflectsDestructorFree := by
-  intro t ht; rwa [T.syntacticMatching_sound h] at ht
-
 /-- **The old law implies the new one** — so every instance L2.lean could discharge is
 still covered. -/
 theorem GTheory.reflectsAtMetas_of_reflects (T : GTheory Sig)
@@ -1015,7 +1007,7 @@ theorem nrm_congr : ∀ (f : Fun) (as bs : List (GTerm tsig)), as.map nrm = bs.m
   · rfl
   · rw [nrm, nrm, nrmList_eq, nrmList_eq, h]
 
-/-- The carrier.  `syntacticMatching` stays `false`; `freshSafe` stays `false`. -/
+/-- The carrier.  It is not argument-wise anywhere; `freshSafe` stays `false`. -/
 def theory : GTheory sig := GTheory.ofNormalizerWeak nrm nrm_idem nrm_fresh_occurs nrm_congr
 
 /-- **It does satisfy `PreservesDestructorFree`**: the only thing it rewrites is `h(_)`,

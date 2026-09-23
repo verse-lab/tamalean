@@ -89,9 +89,9 @@ end
       argwiseAlongList_eq]
 
 /-- **Admitting every symbol makes the check vacuous.**  This is the precise sense in which
-the pattern-local route subsumes `GTheory.syntacticMatching`: at a carrier whose `argwise`
-is `fun _ => true` — the free theory — every pattern passes, so a gate reading the carrier's
-own `argwise` is never narrower than the flag's short-circuit. -/
+the pattern-local route subsumes the deleted identity-normalizing flag: at a carrier whose
+`argwise` is `fun _ => true` — the free theory — every pattern passes, so a gate reading the
+carrier's own `argwise` is never narrower than that flag's short-circuit was. -/
 theorem argwiseAlong_all : ∀ t : GTerm TSig, t.argwiseAlong (fun _ => true) = true := by
   intro t
   induction t using GTerm.inductionOn with
@@ -545,32 +545,18 @@ structure Structural (T : GTheory Sig) : Prop where
   argwise : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
     ∀ args : List Sig.GTerm, T.normTerm (.func f args) = .func f (args.map T.normTerm)
 
-/-- **The anchoring gate.**  The old hypothesis first, so a syntactic carrier still reduces
-the disjunction away by iota. -/
+/-- **The anchoring gate.**  The carrier is structural at constructors.  The free theory
+sets the flag, so a free carrier still reduces the gate away by iota. -/
 def anchorGate (registry : GRuleRegistry Sig) : Bool :=
-  registry.theory.syntacticMatching || registry.theory.constructorStructural
-
-theorem anchorGate_of_syntacticMatching {registry : GRuleRegistry Sig}
-    (h : registry.theory.syntacticMatching = true) : anchorGate registry = true := by
-  rw [anchorGate, h]; rfl
+  registry.theory.constructorStructural
 
 theorem anchorGate_of_constructorStructural {registry : GRuleRegistry Sig}
-    (h : registry.theory.constructorStructural = true) : anchorGate registry = true := by
-  rw [anchorGate, h, Bool.or_true]
+    (h : registry.theory.constructorStructural = true) : anchorGate registry = true := h
 
 theorem structural_of_anchorGate {registry : GRuleRegistry Sig}
     (h : anchorGate registry = true) : Structural registry.theory := by
-  rw [anchorGate, Bool.or_eq_true] at h
-  rcases h with h | h
-  · have hid := registry.theory.syntacticMatching_sound h
-    refine ⟨fun n => hid _, fun c => hid _, fun f _ args => ?_⟩
-    rw [hid]
-    congr 1
-    have : args.map registry.theory.normTerm = args.map id :=
-      List.map_congr_left fun t _ => hid t
-    simpa using this.symm
-  · obtain ⟨h1, h2, h3⟩ := registry.theory.constructorStructural_sound h
-    exact ⟨h1, h2, h3⟩
+  obtain ⟨h1, h2, h3⟩ := registry.theory.constructorStructural_sound h
+  exact ⟨h1, h2, h3⟩
 
 /-- `GTerm.constructorOnlyList_eq`, restated (it too lives downstream). -/
 private theorem constructorOnlyList_all (ts : List Sig.GTerm) :
@@ -674,9 +660,9 @@ theorem Structural.argwiseAt {T : GTheory Sig} (h : Structural T) :
 
 /-- **The carrier's own gate, at the free theory.**  `GTheory.free` admits every symbol
 (`GTheory.free_argwise`), and its normalizer is the identity, so the pattern-local route
-asks nothing of it.  Together with `GTerm.argwiseAlong_all` this is what makes
-`GTheory.syntacticMatching` redundant: every gate that reads `registry.theory.argwise`
-fires on a free carrier exactly where the flag used to short-circuit it. -/
+asks nothing of it.  Together with `GTerm.argwiseAlong_all` this is what made the old
+identity-normalizing flag redundant: every gate that reads `registry.theory.argwise` fires
+on a free carrier exactly where that flag used to short-circuit it. -/
 theorem GTheory.free_argwiseAt :
     ArgwiseAt (GTheory.free Sig) (GTheory.free Sig).argwise :=
   ⟨fun _ => rfl, fun _ => rfl,
@@ -726,13 +712,22 @@ structure PatternLaw (T : GTheory Sig) (ok : Sig.GTermPattern → Bool) : Prop w
   normTerm_eval : ∀ (ρ : Sig.TermValuation) (p : Sig.GTermPattern), ok p = true →
     T.normTerm (p.eval ρ) = p.eval (fun m => T.normTerm (ρ m))
 
-/-- A syntactic carrier satisfies the law on every pattern. -/
-theorem PatternLaw.ofSyntacticMatching {T : GTheory Sig} (h : T.syntacticMatching = true) :
-    PatternLaw T (fun _ => true) := by
-  have hid := T.syntacticMatching_sound h
-  refine ⟨fun _ => rfl, fun ρ p _ => ?_⟩
-  have hfun : (fun m => T.normTerm (ρ m)) = ρ := funext fun m => hid _
-  rw [hid, hfun]
+/-- **The law every carrier satisfies, on its own pattern-local class.**  `argwiseNormal`
+(`CertCheck`) asks each symbol of the pattern to be one the carrier is argument-wise at and
+each `concrete` subterm to be a normal form; that is exactly `normTerm_eval`, with no atom
+law and no carrier-wide hypothesis.  At the free theory the class is *everything*
+(`GTermPattern.argwiseNormal_free`), which is what the deleted identity-normalizing flag
+used to provide. -/
+theorem PatternLaw.ofArgwiseNormal (T : GTheory Sig) {argwise : Sig.FunSym → Bool}
+    (hfun : T.ArgwiseFuncs argwise) :
+    PatternLaw T (GTermPattern.argwiseNormal T.normTerm argwise) :=
+  ⟨fun _ => rfl, fun ρ p hp => GTermPattern.normTerm_eval_of_argwiseNormal T hfun ρ p hp⟩
+
+/-- `PatternLaw.ofArgwiseNormal` at the carrier's own `argwise`, where the law is the
+theory's `argwise_sound` field. -/
+theorem PatternLaw.ofSelf (T : GTheory Sig) :
+    PatternLaw T (GTermPattern.argwiseNormal T.normTerm T.argwise) :=
+  PatternLaw.ofArgwiseNormal T T.argwiseFuncs_self
 
 theorem Structural.patternLaw {T : GTheory Sig} (h : Structural T) :
     PatternLaw T GTermPattern.constructorOnly :=
@@ -849,8 +844,8 @@ theorem _root_.TamaleanCore.GTheory.normTerm_eval_normalizeTv (T : GTheory Sig)
       exact List.map_congr_left fun q hq => ih q hq
 
 /-- **The reading the derived arguments use.**  An `ok` fact pattern's normalized instance is
-its plain instance at the **normalized** valuation — the drop-in replacement for
-`GFactPattern.evalT_eq_eval_of_syntacticMatching`, with the valuation normalized. -/
+its plain instance at the **normalized** valuation — the drop-in replacement for the
+deleted identity-normalizing rewrite, with the valuation normalized. -/
 theorem PatternLaw.factEvalT {T : GTheory Sig} {ok : Sig.GTermPattern → Bool}
     (h : PatternLaw T ok) (ρ : Sig.TermValuation) (F : GFactPattern Sig)
     (hF : okFact ok F = true) :
@@ -1101,16 +1096,6 @@ theorem kd_extractable_of_out_along {registry : GRuleRegistry Sig} (hstd : regis
   · exact kd_extractable_of_out_gated hstd h htr
   · exact kd_extractable_of_out_law hstd hal.patternLaw (kdPatternsOK_of_kdPatternsB h) htr
 
-/-- The anchoring lemma for a **syntactic** carrier — the degenerate case of the gate, kept
-under its own name so existing callers are unchanged. -/
-theorem kd_extractable_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
-    (hsyn : registry.theory.syntacticMatching = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
-    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
-      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c :=
-  kd_extractable_of_out_gated hstd (anchorGate_of_syntacticMatching hsyn) htr
-
 /-- The coarse anchoring lemma, as a corollary: extraction refines containment. -/
 theorem kd_subterm_of_out {registry : GRuleRegistry Sig} (hstd : registry.Standard)
     (hgate : anchorGate registry = true)
@@ -1141,18 +1126,16 @@ def SelfAnchored (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (t : S
     ReachableFactBefore registry dt b (GFact.Out o) → Extractable registry o (t.eval tv) →
       o = t.eval tv
 
-/-- The gate for the anchored source: the old flag, or a structural carrier with a
-constructor-built query — exactly the shape of `Refutation.Checker.sharpTermGate`. -/
+/-- The gate for the anchored source: a structural carrier with a constructor-built query —
+the shape of `Refutation.Checker.sharpTermGate` — or the carrier's **own** pattern-local
+class, on the registry's `KD` patterns and on the query.  The free theory admits every
+symbol, so the second disjunct is open for every query there
+(`GTermPattern.argwiseNormal_free`). -/
 def anchoredGate (registry : GRuleRegistry Sig) (t : Sig.GTermPattern) : Bool :=
-  registry.theory.syntacticMatching
-    || (registry.theory.constructorStructural && t.constructorOnly)
-
-theorem anchorGate_of_anchoredGate {registry : GRuleRegistry Sig} {t : Sig.GTermPattern}
-    (h : anchoredGate registry t = true) : anchorGate registry = true := by
-  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with h | ⟨h, _⟩
-  · exact anchorGate_of_syntacticMatching h
-  · exact anchorGate_of_constructorStructural h
+  (registry.theory.constructorStructural && t.constructorOnly)
+    || (kdPatternsB registry
+          (GTermPattern.argwiseNormal registry.theory.normTerm registry.theory.argwise)
+        && t.argwiseNormal registry.theory.normTerm registry.theory.argwise)
 
 /-- What the gate buys the query: its normalized instance *is* its plain instance at the
 normalized valuation. -/
@@ -1160,13 +1143,11 @@ theorem normTerm_eval_of_anchoredGate {registry : GRuleRegistry Sig} {t : Sig.GT
     (h : anchoredGate registry t = true) (tv : Sig.TermValuation) :
     registry.theory.normTerm (t.eval tv)
       = t.eval fun m => registry.theory.normTerm (tv m) := by
-  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with hsyn | ⟨hcs, hco⟩
-  · have hid := registry.theory.syntacticMatching_sound hsyn
-    have hfun : (fun m => registry.theory.normTerm (tv m)) = tv := funext fun m => hid _
-    rw [hid, hfun]
+  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+  rcases h with ⟨hcs, hco⟩ | ⟨_, ht⟩
   · exact (structural_of_anchorGate (anchorGate_of_constructorStructural hcs)).normTerm_eval
       tv t hco
+  · exact (PatternLaw.ofSelf registry.theory).normTerm_eval tv t ht
 
 /-- **The anchored (Tamarin-precise) `KD` refinement.**  For a **self-anchored** output `t`, `KD(t)`
 is sourced by `[Out t]` alone — no deconstruct branches at all.  Sound via the anchoring lemma:
@@ -1219,13 +1200,13 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
         CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at hgate
-  rcases hgate with hsyn | ⟨hcs, hco⟩
-  · exact anchoredReceived_sound_law registry hstd (.ofSyntacticMatching hsyn)
-      (kdPatternsOK_trivial registry) t rfl
+  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with ⟨hcs, hco⟩ | ⟨hkd, ht⟩
   · exact anchoredReceived_sound_law registry hstd
       (structural_of_anchorGate (anchorGate_of_constructorStructural hcs)).patternLaw
       (kdPatternsOK_constructorOnly registry) t hco
+  · exact anchoredReceived_sound_law registry hstd (PatternLaw.ofSelf registry.theory)
+      (kdPatternsOK_of_kdPatternsB hkd) t ht
 
 /-- **The pattern-local gate for the anchored source.**  The old gate first (iota for the
 carriers that used to pass); else every `KD` pattern of the registry *and the query* are built
@@ -1241,14 +1222,6 @@ theorem anchoredGateAlong_of_anchoredGate {registry : GRuleRegistry Sig}
     (h : anchoredGate registry t = true) : anchoredGateAlong registry argwise t = true := by
   rw [anchoredGateAlong, h]; rfl
 
-theorem anchorGateAlong_of_anchoredGateAlong {registry : GRuleRegistry Sig}
-    {argwise : Sig.FunSym → Bool} {t : Sig.GTermPattern}
-    (h : anchoredGateAlong registry argwise t = true) : anchorGateAlong registry argwise = true := by
-  rw [anchoredGateAlong, Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with h | ⟨h, _⟩
-  · exact anchorGateAlong_of_anchorGate (anchorGate_of_anchoredGate h)
-  · rw [anchorGateAlong, h, Bool.or_true]
-
 /-- What the pattern-local gate buys the query, given the carrier's `ArgwiseAt` law. -/
 theorem normTerm_eval_of_anchoredGateAlong {registry : GRuleRegistry Sig}
     {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise) {t : Sig.GTermPattern}
@@ -1259,6 +1232,60 @@ theorem normTerm_eval_of_anchoredGateAlong {registry : GRuleRegistry Sig}
   rcases h with h | ⟨_, ht⟩
   · exact normTerm_eval_of_anchoredGate h tv
   · exact hal.normTerm_eval tv t ht
+
+/-! ### No gate is narrower than the deleted identity-normalizing flag
+
+Compiled tripwires: on a registry carrying `GTheory.free`, every gate in this file is `true`
+for every registry and every query — exactly what the deleted flag's `true || _`
+short-circuit used to guarantee.  If a later edit narrows one of these gates, the
+corresponding theorem stops compiling. -/
+
+theorem pat_argwiseAlong_free : ∀ p : Sig.GTermPattern,
+    p.argwiseAlong (GTheory.free Sig).argwise = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => rfl
+  | concrete t => exact GTerm.argwiseAlong_all t
+  | func f args ih =>
+      rw [GTermPattern.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true]
+      exact ⟨rfl, fun a ha => ih a ha⟩
+
+theorem kdPatternsB_free (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool)
+    (hok : ∀ p : Sig.GTermPattern, ok p = true) : kdPatternsB registry ok = true := by
+  rw [kdPatternsB, List.all_eq_true]
+  intro lr _
+  rw [List.all_eq_true]
+  intro fp _
+  cases fp <;> simp [hok]
+
+theorem kuPatternsB_free (registry : GRuleRegistry Sig)
+    (ok : Sig.GTermPattern → Bool) (hok : ∀ p : Sig.GTermPattern, ok p = true) :
+    kuPatternsB registry ok = true := by
+  rw [kuPatternsB, List.all_eq_true]
+  intro lr _
+  rw [List.all_eq_true]
+  intro fp _
+  cases fp <;> simp [hok]
+
+theorem okFact_of_all {ok : Sig.GTermPattern → Bool} (hok : ∀ p : Sig.GTermPattern, ok p = true)
+    (F : GFactPattern Sig) : okFact ok F = true := by
+  cases F <;> simp [okFact, hok, List.all_eq_true]
+
+/-- The carrier-wide anchoring gate is open at the free theory. -/
+theorem anchorGate_free {registry : GRuleRegistry Sig}
+    (h : registry.theory = GTheory.free Sig) : anchorGate registry = true := by
+  rw [anchorGate, h]; rfl
+
+/-- The anchored-source gate is open at the free theory, for **every** query — including
+one carrying destructors, which the `constructorOnly` disjunct alone would refuse. -/
+theorem anchoredGate_free {registry : GRuleRegistry Sig}
+    (h : registry.theory = GTheory.free Sig) (t : Sig.GTermPattern) :
+    anchoredGate registry t = true := by
+  have hcls : ∀ p : Sig.GTermPattern,
+      p.argwiseNormal registry.theory.normTerm registry.theory.argwise = true := by
+    intro p; rw [h]; exact GTermPattern.argwiseNormal_free p
+  refine Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨?_, hcls t⟩))
+  exact kdPatternsB_free registry _ hcls
 
 /-- **The anchored refinement under the pattern-local gate.**  Sound for any carrier that is
 argument-wise at the symbols `argwise` admits — a certified rewrite theory at
@@ -1682,21 +1709,6 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
   | Fr _ => simp [derivedAlternatives] at hcases
   | ProtoFact _ _ => simp [derivedAlternatives] at hcases
 
-/-- **The prove-once theorem** for a **syntactic** carrier — the signature existing callers
-use, now a corollary of the law-level statement. -/
-theorem derivedAlternatives_sound (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hsyn : registry.theory.syntacticMatching = true)
-    (F : GFactPattern Sig) :
-    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      derivedAlternatives registry F ctx = some cases →
-      ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
-      CtxRealized registry dt ctx →
-      ∃ sourceCase ∈ cases,
-        CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
-  derivedAlternatives_sound_law registry hstd (.ofSyntacticMatching hsyn) argClosed_trivial
-    (kdPatternsOK_trivial registry) (kuPatternsOK_trivial registry) F (okFact_trivial F)
-
 /-! ### The pattern-local gate for the derived alternatives -/
 
 /-- **The gate.**  The old flag first (iota for the carriers that used to pass); else the three
@@ -1706,16 +1718,9 @@ pattern of the registry (the construction conclusions and the destruction keys),
 itself. -/
 def derivedGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
     (F : GFactPattern Sig) : Bool :=
-  registry.theory.syntacticMatching
-    || (kdPatternsB registry (GTermPattern.argwiseAlong argwise)
-        && kuPatternsB registry (GTermPattern.argwiseAlong argwise)
-        && okFact (GTermPattern.argwiseAlong argwise) F)
-
-theorem derivedGateAlong_of_syntacticMatching {registry : GRuleRegistry Sig}
-    {argwise : Sig.FunSym → Bool} {F : GFactPattern Sig}
-    (h : registry.theory.syntacticMatching = true) :
-    derivedGateAlong registry argwise F = true := by
-  rw [derivedGateAlong, h]; rfl
+  kdPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && kuPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && okFact (GTermPattern.argwiseAlong argwise) F
 
 /-- **The prove-once theorem under the pattern-local gate.**  Sound for any carrier that is
 argument-wise at the symbols `argwise` admits — a certified rewrite theory at
@@ -1731,25 +1736,26 @@ theorem derivedAlternatives_sound_along (registry : GRuleRegistry Sig)
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
         CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  rw [derivedGateAlong, Bool.or_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hgate
-  rcases hgate with hsyn | ⟨⟨hkd, hku⟩, hFok⟩
-  · exact derivedAlternatives_sound registry hstd hsyn F
-  · exact derivedAlternatives_sound_law registry hstd hal.patternLaw
-      (argClosed_argwiseAlong argwise) (kdPatternsOK_of_kdPatternsB hkd)
-      (kuPatternsOK_of_kuPatternsB hku) F hFok
+  rw [derivedGateAlong, Bool.and_eq_true, Bool.and_eq_true] at hgate
+  obtain ⟨⟨hkd, hku⟩, hFok⟩ := hgate
+  exact derivedAlternatives_sound_law registry hstd hal.patternLaw
+    (argClosed_argwiseAlong argwise) (kdPatternsOK_of_kdPatternsB hkd)
+    (kuPatternsOK_of_kuPatternsB hku) F hFok
+
+/-- The pattern-local derived gate is open at the free theory's own `argwise`, for every
+registry and every query — the tripwire for this file's last gate. -/
+theorem derivedGateAlong_free (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+    derivedGateAlong registry (GTheory.free Sig).argwise F = true := by
+  rw [derivedGateAlong, Bool.and_eq_true, Bool.and_eq_true]
+  exact ⟨⟨kdPatternsB_free registry _ pat_argwiseAlong_free,
+    kuPatternsB_free registry _ pat_argwiseAlong_free⟩,
+    okFact_of_all pat_argwiseAlong_free F⟩
 
 /-! ## Packaging + per-fact composability -/
 
-/-- The derived refinement for `F` under a standard registry. -/
-def derivedRefinement (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    (hsyn : registry.theory.syntacticMatching = true)
-    (F : GFactPattern Sig) : RefinedSources registry F where
-  alternatives := derivedAlternatives registry F
-  sound := derivedAlternatives_sound registry hstd hsyn F
-
-/-- **The derived refinement under the pattern-local gate** — the drop-in for
-`derivedRefinement` over a carrier that is not syntactic but is argument-wise at the symbols
-the derivation reads (`ArgwiseAt`), with the gate decided on the registry and the query. -/
+/-- **The derived refinement under the pattern-local gate** — for a carrier that is
+argument-wise at the symbols the derivation reads (`ArgwiseAt`), with the gate decided on
+the registry and the query. -/
 def derivedRefinement_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
     (F : GFactPattern Sig) (hgate : derivedGateAlong registry argwise F = true) :
@@ -1757,38 +1763,16 @@ def derivedRefinement_along (registry : GRuleRegistry Sig) (hstd : registry.Stan
   alternatives := derivedAlternatives registry F
   sound := derivedAlternatives_sound_along registry hstd hal F hgate
 
-/-- Derived sources for `F`: the `rawSources` covering, refined **only when `F` grounds**
-(otherwise `refined = none`, so `hasRefinement` stays false and the fact is flagged, not
-chased into a loop). -/
-def derivedSources (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    (F : GFactPattern Sig) : Sources registry F :=
-  if hsyn : registry.theory.syntacticMatching = true then
-    if factGrounds registry F then
-      { registry.rawSources F with refined := some (derivedRefinement registry hstd hsyn F) }
-    else
-      registry.rawSources F
-  else
-    registry.rawSources F
+/-- **Derived sources under the pattern-local gate**: the `rawSources` covering, refined
+**only when `F` grounds** (otherwise `refined = none`, so `hasRefinement` stays false and the
+fact is flagged, not chased into a loop) *and* the gate decides.
 
-/-- Source resolution with the derived refinement as a **middle fallback**: a matching
-user refinement wins; else the derived one (where the fact grounds); else raw sources.
-So manual `SourceRefinement`s are needed only for atomic / open-chain facts. -/
-def resolveSourcesDerived (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) : Sources registry F :=
-  match (registry.resolveSources refs F).refined with
-  | some _ => registry.resolveSources refs F   -- a user refinement matched
-  | none => derivedSources registry hstd F      -- else use the derived refinement
-
-/-- **Derived sources under the pattern-local gate.**  Same as `derivedSources`, with its
-`syntacticMatching` guard widened to `derivedGateAlong`.
-
-This is not a convenience wrapper: `derivedSources` switches the derived refinement off
-entirely the moment the carrier folds a model's `equations:` in, because it asks the
-normalizer to be the identity *everywhere*.  Here the carrier enters only through its
-`ArgwiseAt` law, and the gate asks about the `KD`/`KU` patterns the derivation actually reads
-plus the query — so a model with equations keeps its derived refinement for every fact built
-from symbols the carrier is argument-wise at, and declines (to `rawSources`) only for the
-facts that genuinely mention a collapsing symbol. -/
+The carrier enters only through its `ArgwiseAt` law, and the gate asks about the `KD`/`KU`
+patterns the derivation actually reads plus the query — so a model with equations keeps its
+derived refinement for every fact built from symbols the carrier is argument-wise at, and
+declines (to `rawSources`) only for the facts that genuinely mention a collapsing symbol.
+A free carrier is argument-wise everywhere (`GTheory.free_argwiseAt`, `argwiseAlong_all`), so
+it keeps the refinement for every grounding fact. -/
 def derivedSources_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
     (F : GFactPattern Sig) : Sources registry F :=
@@ -1801,21 +1785,14 @@ def derivedSources_along (registry : GRuleRegistry Sig) (hstd : registry.Standar
   else
     registry.rawSources F
 
-/-- `resolveSourcesDerived` with the pattern-local derived refinement as the middle
-fallback. -/
+/-- Source resolution with the pattern-local derived refinement as a **middle fallback**: a
+matching user refinement wins; else the derived one (where the fact grounds); else raw
+sources.  So manual `SourceRefinement`s are needed only for atomic / open-chain facts. -/
 def resolveSourcesDerived_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
     (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) : Sources registry F :=
   match (registry.resolveSources refs F).refined with
   | some _ => registry.resolveSources refs F          -- a user refinement matched
   | none => derivedSources_along registry hstd hal F  -- else use the derived refinement
-
-/-- A syntactic carrier passes the widened gate at every `argwise`, so `derivedSources_along`
-subsumes `derivedSources`: whenever the old guard fires, the new one does too. -/
-theorem derivedGateAlong_of_derivedSources_guard {registry : GRuleRegistry Sig}
-    {argwise : Sig.FunSym → Bool} {F : GFactPattern Sig}
-    (h : registry.theory.syntacticMatching = true) :
-    derivedGateAlong registry argwise F = true :=
-  derivedGateAlong_of_syntacticMatching h
 
 end TamaleanCore.DerivedSources

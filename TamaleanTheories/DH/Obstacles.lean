@@ -45,7 +45,7 @@ have to invert.
 
 `decompose_unsound` records the second casualty: splitting `f(as) = f(bs)`
 argument-wise fails at `exp`.  Accordingly `checkDecomposeTermEqReduction` is guarded
-by `syntacticMatching` and is never accepted for the DH registry.
+by `Refutation.Checker.sharpTermGate`, which the DH carrier fails at `exp`.
 
 ## How the checker handles this
 
@@ -56,7 +56,8 @@ the connection to the query as checked equality-of-normal-form constraints.  Tha
 sound and complete for retaining the actual source branch without solving E-matching.
 
 Some older certificate and convenience reductions genuinely require a projected
-substitution.  They remain guarded by `GTheory.syntacticMatching`; supporting those
+substitution.  They remain guarded by the carrier gates (`certActionGate`/`certFactGate`),
+which the DH carrier opens only pattern-locally; supporting the remaining
 paths for DH would require a complete set of E-matchers (Tamarin-style variants), or a
 theory-specific determinacy proof at the selected position.  This is an automation
 precision limitation, not a gap in normalized trace/state semantics.
