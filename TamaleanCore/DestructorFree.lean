@@ -894,6 +894,41 @@ theorem GTheory.withDestructors_constructorStructural
     obtain ⟨h1, h2⟩ := hop f hf
     simp [RTheory.withDestructors, destrOpaque, h1, h2]
 
+/-- **A certified rewrite theory is argument-wise at its opacity gate** — `R.gated` verbatim.
+This is the carrier-side obligation of the pattern-local anchoring gate
+(`DerivedSources.anchoredGateAlong`), discharged once for every `ofRTheory` carrier; a
+destructor layer (`RTheory.withDestructors`) is one, at `destrOpaque`.  Nothing is assumed
+about symbols the gate rejects — over the full DH carrier `exp`/`mult` genuinely normalize,
+and the anchored source for `sign(format(…))` never asks about them. -/
+theorem GTheory.ofRTheory_argwiseAt (R : RTheory Sig.toGTermSignature) :
+    DerivedSources.ArgwiseAt (GTheory.ofRTheory R) R.isOpaque :=
+  ⟨R.gated.fresh, R.gated.const, R.gated.argwise⟩
+
+section
+
+open TamaleanCore.Refutation.Checker TamaleanCore.RawSources
+
+/-- The anchored `KD` refinement stated on a certified rewrite theory's **own data**: with
+`registry.theory = GTheory.ofRTheory R` (by `rfl` for a frontend model), the pattern-local
+gate at `R.isOpaque` — decided by `decide` — is all a model owes. -/
+theorem DerivedSources.anchoredReceived_sound_ofRTheory {registry : GRuleRegistry Sig}
+    (hstd : registry.Standard) {R : RTheory Sig.toGTermSignature}
+    (hT : registry.theory = GTheory.ofRTheory R) (t : Sig.GTermPattern)
+    (hgate : DerivedSources.anchoredGateAlong registry R.isOpaque t = true) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+      DerivedSources.SelfAnchored registry dt t →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+        Option (List (FactSourceCase Sig))) = some cases →
+    ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
+  DerivedSources.anchoredReceived_sound_along registry hstd
+    (hT ▸ GTheory.ofRTheory_argwiseAt R) t hgate
+
+end
+
 /-- **L2 for a model whose theory is "a certified base plus destructor equations".** -/
 theorem reachable_destructorFree_of_destructorLayer {registry : GRuleRegistry Sig}
     {R : RTheory Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}

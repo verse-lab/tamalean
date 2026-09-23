@@ -41,6 +41,98 @@ structurally on a compound term); `KD` reduces to received (`irecv`) or deconstr
 extending the trace valuation onto freshly-shifted carrier/key metavariables.
 -/
 
+namespace TamaleanCore
+
+/-! ## `argwiseAlong`: the pattern-local carrier check
+
+`t.argwiseAlong argwise` holds iff every function symbol occurring in `t` — inside a
+`.concrete` subterm too — satisfies `argwise`; metavariables and both kinds of atom pass.
+Decidable by `decide`.  It is the pattern side of the pattern-local anchoring gate
+(`DerivedSources.anchoredGateAlong`): where `constructorOnly` asks "no destructor anywhere",
+this asks "nothing but symbols the carrier is argument-wise at". -/
+
+namespace GTerm
+
+variable {TSig : GTermSignature}
+
+mutual
+
+/-- Every function symbol in the ground term satisfies `argwise`; atoms pass. -/
+def argwiseAlong (argwise : TSig.FunSym → Bool) : GTerm TSig → Bool
+  | .fresh _ => true
+  | .const _ => true
+  | .func f args => argwise f && argwiseAlongList argwise args
+
+def argwiseAlongList (argwise : TSig.FunSym → Bool) : List (GTerm TSig) → Bool
+  | [] => true
+  | t :: ts => argwiseAlong argwise t && argwiseAlongList argwise ts
+
+end
+
+@[simp] lemma argwiseAlongList_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
+    argwiseAlongList argwise ts = ts.all (argwiseAlong argwise) := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [argwiseAlongList, ih]
+
+@[simp] lemma argwiseAlong_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
+    (fresh (TSig := TSig) n).argwiseAlong argwise = true := rfl
+
+@[simp] lemma argwiseAlong_const (argwise : TSig.FunSym → Bool) (s : String) :
+    (const (TSig := TSig) s).argwiseAlong argwise = true := rfl
+
+@[simp] lemma argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+    (args : List (GTerm TSig)) :
+    (func f args).argwiseAlong argwise = (argwise f && args.all (argwiseAlong argwise)) := by
+  rw [show (func f args).argwiseAlong argwise
+        = (argwise f && argwiseAlongList argwise args) from rfl,
+      argwiseAlongList_eq]
+
+end GTerm
+
+namespace GTermPattern
+
+variable {TSig : GTermSignature}
+
+mutual
+
+/-- Every function symbol in the pattern — inside `.concrete` subterms too — satisfies
+`argwise`; metavariables and atoms pass. -/
+def argwiseAlong (argwise : TSig.FunSym → Bool) : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete t => t.argwiseAlong argwise
+  | .func f args => argwise f && argwiseAlongList argwise args
+
+def argwiseAlongList (argwise : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => argwiseAlong argwise p && argwiseAlongList argwise ps
+
+end
+
+@[simp] lemma argwiseAlongList_eq (argwise : TSig.FunSym → Bool)
+    (ps : List (GTermPattern TSig)) :
+    argwiseAlongList argwise ps = ps.all (argwiseAlong argwise) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [argwiseAlongList, ih]
+
+@[simp] lemma argwiseAlong_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
+    (metaVar (TSig := TSig) id).argwiseAlong argwise = true := rfl
+
+@[simp] lemma argwiseAlong_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
+    (concrete t).argwiseAlong argwise = t.argwiseAlong argwise := rfl
+
+@[simp] lemma argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+    (args : List (GTermPattern TSig)) :
+    (func f args).argwiseAlong argwise = (argwise f && args.all (argwiseAlong argwise)) := by
+  rw [show (func f args).argwiseAlong argwise
+        = (argwise f && argwiseAlongList argwise args) from rfl,
+      argwiseAlongList_eq]
+
+end GTermPattern
+
+end TamaleanCore
+
 namespace TamaleanCore.DerivedSources
 
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.RawSources
@@ -415,7 +507,12 @@ normalization alone carries a constructor-built pattern through.
 
 `GTheory.ConstructorStructural` and its laws are restated inline because `DestructorFree.lean`
 and `ConstructorLaws.lean` import *this* file — the same reason `CertCheck.lean` inlines
-`GRuleRegistry.groundedB` as `groundedCert`. -/
+`GRuleRegistry.groundedB` as `groundedCert`.
+
+Both disjuncts are carrier-wide.  The **pattern-local** gate below (`anchoredGateAlong`) is the
+third, sharper alternative: it asks only about the symbols that actually occur in the query and
+in the registry's `KD` patterns, which is what admits `sign(format(…))` over a carrier where
+`exp`/`mult` normalize. -/
 
 /-- Normalization fixes the two kinds of atom and is argument-wise at every non-destructor
 symbol.  Definitionally `GTheory.ConstructorStructural`, restated here because that structure
@@ -516,6 +613,162 @@ theorem Structural.factEvalT {T : GTheory Sig} (h : Structural T) (ρ : Sig.Term
       simp only [GFactPattern.constructorOnly_ProtoFact, List.all_eq_true] at hF
       exact hF p hp
 
+/-! ## The pattern-local gate
+
+`Structural` asks for argument-wise normalization at *every* non-destructor symbol — far more
+than the anchoring argument uses.  What it reads off a step is one term pattern at a time, and
+`normTerm (p.eval ρ) = p.eval (normTerm ∘ ρ)` holds as soon as every symbol *occurring in `p`*
+is argument-wise.  Over the full DH carrier `exp`/`mult` genuinely normalize, so the carrier is
+not structural — yet `sign(format(…))` never mentions them.
+
+`ArgwiseAt T argwise` records at which symbols the carrier is argument-wise, together with the
+two atom laws; for a certified rewrite theory `R.gated` supplies it verbatim at
+`argwise := R.isOpaque` (`GTheory.ofRTheory_argwiseAt`, downstream).  The pattern side is
+`GTermPattern.argwiseAlong argwise`.  A `.concrete` subterm is checked recursively rather than
+excluded: that is sound *because* `ArgwiseAt` also fixes both kinds of atom, so such a term is
+its own normal form (`ArgwiseAt.normTerm_id`) — exactly as `constructorOnly` treats it under
+`Structural`.
+
+What the anchoring induction itself consumes is abstracted as `PatternLaw`: any decidable class
+of patterns, containing every metavariable, on which normalization commutes with instantiation —
+plus (`KDPatternsOK`) the promise that every `KD` pattern the registry's rules carry is in the
+class, since a `kdApply` step's *carrier* is read off at the normalized valuation too.  The old
+gate is the instance `ok := constructorOnly` (every rule is valid, hence constructor-only); the
+pattern-local gate is `ok := argwiseAlong argwise`, with the `KD` promise decided on the registry
+(`kdPatternsB`). -/
+
+/-- Normalization fixes both kinds of atom and is argument-wise at every symbol `argwise`
+admits.  `Structural` is the instance at the signature's constructor predicate;
+`GTermPattern.GatedShape`'s `fresh`/`const`/`argwise` are exactly this at `R.isOpaque`. -/
+structure ArgwiseAt (T : GTheory Sig) (argwise : Sig.FunSym → Bool) : Prop where
+  fresh : ∀ n, T.normTerm (.fresh n) = .fresh n
+  const : ∀ c, T.normTerm (.const c) = .const c
+  argwise : ∀ f : Sig.FunSym, argwise f = true →
+    ∀ args : List Sig.GTerm, T.normTerm (.func f args) = .func f (args.map T.normTerm)
+
+theorem Structural.argwiseAt {T : GTheory Sig} (h : Structural T) :
+    ArgwiseAt T (fun f => !Sig.isDestructor f) :=
+  ⟨h.fresh, h.const, fun f hf args => h.argwise f (by simpa using hf) args⟩
+
+/-- Normalization is the identity on a ground term built from argwise symbols and atoms. -/
+theorem ArgwiseAt.normTerm_id {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
+    (h : ArgwiseAt T argwise) :
+    ∀ t : Sig.GTerm, t.argwiseAlong argwise = true → T.normTerm t = t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _; exact h.fresh n
+  | const c => intro _; exact h.const c
+  | func f args ih =>
+      intro ha
+      rw [GTerm.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true] at ha
+      rw [h.argwise f ha.1 args]
+      congr 1
+      have : args.map T.normTerm = args.map id :=
+        List.map_congr_left fun a ha' => ih a ha' (ha.2 a ha')
+      simpa using this
+
+/-- **The key lemma.**  Normalizing an instance of a pattern built from argwise symbols is
+instantiating at the normalized valuation — the identity the anchoring argument needs, now
+pattern-local: nothing is assumed about symbols the pattern does not mention. -/
+theorem ArgwiseAt.normTerm_eval {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
+    (h : ArgwiseAt T argwise) (ρ : Sig.TermValuation) :
+    ∀ p : Sig.GTermPattern, p.argwiseAlong argwise = true →
+      T.normTerm (p.eval ρ) = p.eval (fun m => T.normTerm (ρ m)) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; rfl
+  | concrete t => intro ht; exact h.normTerm_id t ht
+  | func f args ih =>
+      intro ha
+      rw [GTermPattern.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true] at ha
+      simp only [GTermPattern.eval_func]
+      rw [h.argwise f ha.1]
+      congr 1
+      simp only [List.map_map]
+      exact List.map_congr_left fun a ha' => ih a ha' (ha.2 a ha')
+
+/-- What the anchoring induction consumes from the carrier: a class `ok` of term patterns,
+containing every metavariable, on which normalization commutes with instantiation. -/
+structure PatternLaw (T : GTheory Sig) (ok : Sig.GTermPattern → Bool) : Prop where
+  metaVar : ∀ m, ok (.metaVar m) = true
+  normTerm_eval : ∀ (ρ : Sig.TermValuation) (p : Sig.GTermPattern), ok p = true →
+    T.normTerm (p.eval ρ) = p.eval (fun m => T.normTerm (ρ m))
+
+/-- A syntactic carrier satisfies the law on every pattern. -/
+theorem PatternLaw.ofSyntacticMatching {T : GTheory Sig} (h : T.syntacticMatching = true) :
+    PatternLaw T (fun _ => true) := by
+  have hid := T.syntacticMatching_sound h
+  refine ⟨fun _ => rfl, fun ρ p _ => ?_⟩
+  have hfun : (fun m => T.normTerm (ρ m)) = ρ := funext fun m => hid _
+  rw [hid, hfun]
+
+theorem Structural.patternLaw {T : GTheory Sig} (h : Structural T) :
+    PatternLaw T GTermPattern.constructorOnly :=
+  ⟨fun _ => rfl, fun ρ p hp => h.normTerm_eval ρ p hp⟩
+
+theorem ArgwiseAt.patternLaw {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
+    (h : ArgwiseAt T argwise) : PatternLaw T (GTermPattern.argwiseAlong argwise) :=
+  ⟨fun _ => rfl, fun ρ p hp => h.normTerm_eval ρ p hp⟩
+
+/-- The law at fact level, for the two fact shapes the anchoring induction reads. -/
+theorem PatternLaw.factEvalT_KD {T : GTheory Sig} {ok : Sig.GTermPattern → Bool}
+    (h : PatternLaw T ok) (ρ : Sig.TermValuation) {q : Sig.GTermPattern} (hq : ok q = true) :
+    (GFactPattern.KD q).evalT T ρ = (GFactPattern.KD q).eval (fun m => T.normTerm (ρ m)) := by
+  rw [GFactPattern.evalT, T.normFact_eq]
+  exact congrArg _ (h.normTerm_eval ρ q hq)
+
+theorem PatternLaw.factEvalT_Out {T : GTheory Sig} {ok : Sig.GTermPattern → Bool}
+    (h : PatternLaw T ok) (ρ : Sig.TermValuation) {q : Sig.GTermPattern} (hq : ok q = true) :
+    (GFactPattern.Out q).evalT T ρ = (GFactPattern.Out q).eval (fun m => T.normTerm (ρ m)) := by
+  rw [GFactPattern.evalT, T.normFact_eq]
+  exact congrArg _ (h.normTerm_eval ρ q hq)
+
+/-- Every `KD` premise or conclusion pattern of every rule of the registry is `ok`.  The
+`kdApply` steps' carriers are what the anchoring induction reads off at the normalized
+valuation, and `Standard` alone does not pin their shape. -/
+def KDPatternsOK (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Prop :=
+  ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
+    (GFactPattern.KD p ∈ lr.rule.premises ∨ GFactPattern.KD p ∈ lr.rule.conclusions) →
+      ok p = true
+
+/-- `KDPatternsOK`, decided on the registry. -/
+def kdPatternsB (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Bool :=
+  registry.rules.all fun lr =>
+    (lr.rule.premises ++ lr.rule.conclusions).all fun
+      | .KD p => ok p
+      | _ => true
+
+theorem kdPatternsOK_of_kdPatternsB {registry : GRuleRegistry Sig} {ok : Sig.GTermPattern → Bool}
+    (h : kdPatternsB registry ok = true) : KDPatternsOK registry ok := by
+  intro lr hlr p hp
+  simp only [kdPatternsB, List.all_eq_true, List.mem_append] at h
+  exact h lr hlr (GFactPattern.KD p) hp
+
+theorem kdPatternsOK_trivial (registry : GRuleRegistry Sig) :
+    KDPatternsOK registry (fun _ => true) :=
+  fun _ _ _ _ => rfl
+
+/-- Every rule of a registry is valid, hence constructor-only — so the old gate's class
+satisfies the `KD` promise unconditionally. -/
+theorem kdPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+    KDPatternsOK registry GTermPattern.constructorOnly := by
+  intro lr hlr p hp
+  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+  rcases hp with hp | hp
+  · exact hco.1.1 _ hp
+  · exact hco.2 _ hp
+
+/-- **The pattern-local anchoring gate, registry side.**  The old gate first, so a syntactic
+or structural carrier still reduces the disjunction away by iota; else every `KD` pattern the
+registry's rules carry is built from symbols the carrier is argument-wise at. -/
+def anchorGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool) : Bool :=
+  anchorGate registry || kdPatternsB registry (GTermPattern.argwiseAlong argwise)
+
+theorem anchorGateAlong_of_anchorGate {registry : GRuleRegistry Sig} {argwise : Sig.FunSym → Bool}
+    (h : anchorGate registry = true) : anchorGateAlong registry argwise = true := by
+  rw [anchorGateAlong, h]; rfl
+
 /-! ## Output anchoring: every reachable `KD` term is extractable from a received `Out` -/
 
 /-- **The anchoring lemma.**  In a standard registry whose carrier passes `anchorGate`,
@@ -528,13 +781,13 @@ Modulo a collapsing carrier the fired step pins its parameters only through `nor
 the chain is realized at the step's *normalized* valuation — which is exactly what
 `Structural.factEvalT` delivers, at no loss of precision: the extraction witness is the
 normalized valuation itself. -/
-theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : registry.Standard)
-    (hgate : anchorGate registry = true)
+theorem kd_extractable_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
+    (hok : KDPatternsOK registry ok)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
       ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c := by
-  have hstr := structural_of_anchorGate hgate
   intro i
   induction i using Nat.strong_induction_on with
   | _ i ih =>
@@ -544,19 +797,23 @@ theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : regis
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     have hstepTheory : (dt[p]'hp).theory = registry.theory :=
       registry.step_theory ⟨_final, hsteps⟩ hp
-    -- the one modulo-theory reading: a constructor-built pattern of the fired rule
-    -- evaluates to its plain instance at the step's **normalized** valuation
-    have hevalT : ∀ F : GFactPattern Sig, F.constructorOnly = true →
-        F.evalT (dt[p]'hp).theory (dt[p]'hp).valuation
-          = F.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
-      intro F hF
+    -- the one modulo-theory reading: a `KD`/`Out` pattern of the fired rule that the law
+    -- covers evaluates to its plain instance at the step's **normalized** valuation
+    have hevalKD : ∀ q : Sig.GTermPattern, ok q = true →
+        (GFactPattern.KD q).evalT (dt[p]'hp).theory (dt[p]'hp).valuation
+          = (GFactPattern.KD q).eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+      intro q hq
       rw [hstepTheory]
-      exact hstr.factEvalT _ F hF
-    have hruleco := GProtocolRule.constructorOnly_of_valid (dt[p]'hp).lawfulRule.valid
-    simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hruleco
-    rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
+      exact hlaw.factEvalT_KD _ hq
+    have hevalOut : ∀ q : Sig.GTermPattern, ok q = true →
+        (GFactPattern.Out q).evalT (dt[p]'hp).theory (dt[p]'hp).valuation
+          = (GFactPattern.Out q).eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+      intro q hq
+      rw [hstepTheory]
+      exact hlaw.factEvalT_Out _ hq
+    rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, _hvar⟩
     · -- irecv: `KD(c)` came from `Out(c)`, and `c` is already in normal form
-      have hKDx := hevalT (.KD AttackerRules.x) rfl
+      have hKDx := hevalKD AttackerRules.x (hlaw.metaVar _)
       have heq : c = registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
         rw [GStep.conclusion, hirecv] at hconcl
         simpa [AttackerRules.irecv, AttackerRules.x, AttackerRules.x_id,
@@ -566,7 +823,7 @@ theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : regis
         refine ⟨.Out AttackerRules.x, ?_, ?_⟩
         · rw [hirecv]; simp [AttackerRules.irecv]
         · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, ← heq] using
-            (hevalT (.Out AttackerRules.x) rfl)
+            (hevalOut AttackerRules.x (hlaw.metaVar _))
       have hnorm : registry.theory.normTerm c = c := by
         rw [heq]; exact registry.theory.normTerm_idempotent _
       refine ⟨c, ⟨p, hpi, state0, hpre0, ?_⟩, .refl _⟩
@@ -589,8 +846,8 @@ theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : regis
       have hrhsConcl : (GFactPattern.KD ρ.rhs : GFactPattern Sig)
           ∈ (dt[p]'hp).lawfulRule.rule.conclusions := by
         rw [hkd]; simp [AttackerRules.kdApplyRule]
-      have hKDrhs := hevalT (.KD ρ.rhs) (hruleco.2 _ hrhsConcl)
-      have hKDcarrier := hevalT (.KD carrier) (hruleco.1.1 _ hcarrierPrem)
+      have hKDrhs := hevalKD ρ.rhs (hok _ hrule _ (Or.inr hrhsConcl))
+      have hKDcarrier := hevalKD carrier (hok _ hrule _ (Or.inl hcarrierPrem))
       have hc_eq : c = ρ.rhs.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
         rw [GStep.conclusion, hkd] at hconcl
         simpa [AttackerRules.kdApplyRule, hKDrhs, GFactPattern.eval] using hconcl
@@ -606,6 +863,32 @@ theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : regis
       · exact hchain.step ⟨ρ, carrier,
           (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
           ⟨(dt[p]'hp).lawfulRule, hrule, hkd⟩, hfilter, rfl, hc_eq⟩
+
+/-- The anchoring lemma under the carrier-wide gate: the old gate yields `Structural`, whose
+class is `constructorOnly`, and every rule is constructor-only by validity. -/
+theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (hgate : anchorGate registry = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
+    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
+      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c :=
+  kd_extractable_of_out_law hstd (structural_of_anchorGate hgate).patternLaw
+    (kdPatternsOK_constructorOnly registry) htr
+
+/-- The anchoring lemma under the **pattern-local** gate: the carrier is argument-wise at the
+symbols `argwise` admits (`ArgwiseAt`), and either the old gate holds or every `KD` pattern of
+the registry is built from those symbols. -/
+theorem kd_extractable_of_out_along {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (hgate : anchorGateAlong registry argwise = true)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
+    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
+      ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c := by
+  rw [anchorGateAlong, Bool.or_eq_true] at hgate
+  rcases hgate with h | h
+  · exact kd_extractable_of_out_gated hstd h htr
+  · exact kd_extractable_of_out_law hstd hal.patternLaw (kdPatternsOK_of_kdPatternsB h) htr
 
 /-- The anchoring lemma for a **syntactic** carrier — the degenerate case of the gate, kept
 under its own name so existing callers are unchanged. -/
@@ -682,8 +965,9 @@ terminating source that matches Tamarin (and the hand-written ciphertext refinem
 Modulo a collapsing carrier the whole argument runs at the normalized valuation: the query's
 stored instance is `normTerm (t.eval tv)`, the gate identifies that with `t.eval (normTerm ∘ tv)`,
 and `SelfAnchored` — being quantified over all valuations — applies there verbatim. -/
-theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    (t : Sig.GTermPattern) (hgate : anchoredGate registry t = true) :
+theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
+    (hok : KDPatternsOK registry ok) (t : Sig.GTermPattern) (ht : ok t = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
@@ -696,12 +980,11 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   simp only [Option.some.injEq] at hcases; subst cases
   obtain ⟨tv, iv, henv⟩ := hreal
   obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-  have hnorm := normTerm_eval_of_anchoredGate hgate tv
+  have hnorm := hlaw.normTerm_eval tv t ht
   have hKD' : GFact.KD (t.eval fun m => registry.theory.normTerm (tv m)) ∈ state := by
     rw [GFactPattern.evalT, registry.theory.normFact_eq] at hKD
     simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hKD
-  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out_gated hstd
-    (anchorGate_of_anchoredGate hgate) htr (iv querySlot) hpre hKD'
+  obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out_law hstd hlaw hok htr (iv querySlot) hpre hKD'
   have ho : o = t.eval fun m => registry.theory.normTerm (tv m) :=
     hmax _ (iv querySlot) hOut hchain
   subst ho
@@ -713,6 +996,78 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   subst G
   rw [GFactPattern.evalT, registry.theory.normFact_eq]
   simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
+
+/-- The anchored refinement under the carrier-wide gate — the signature existing callers use. -/
+theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    (t : Sig.GTermPattern) (hgate : anchoredGate registry t = true) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+        Option (List (FactSourceCase Sig))) = some cases →
+    ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  rw [anchoredGate, Bool.or_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with hsyn | ⟨hcs, hco⟩
+  · exact anchoredReceived_sound_law registry hstd (.ofSyntacticMatching hsyn)
+      (kdPatternsOK_trivial registry) t rfl
+  · exact anchoredReceived_sound_law registry hstd
+      (structural_of_anchorGate (anchorGate_of_constructorStructural hcs)).patternLaw
+      (kdPatternsOK_constructorOnly registry) t hco
+
+/-- **The pattern-local gate for the anchored source.**  The old gate first (iota for the
+carriers that used to pass); else every `KD` pattern of the registry *and the query* are built
+from symbols the carrier is argument-wise at.  Over the full DH carrier this admits
+`sign(format(…))` — no DH symbol occurs in it — although the carrier is not structural. -/
+def anchoredGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
+    (t : Sig.GTermPattern) : Bool :=
+  anchoredGate registry t
+    || (kdPatternsB registry (GTermPattern.argwiseAlong argwise) && t.argwiseAlong argwise)
+
+theorem anchoredGateAlong_of_anchoredGate {registry : GRuleRegistry Sig}
+    {argwise : Sig.FunSym → Bool} {t : Sig.GTermPattern}
+    (h : anchoredGate registry t = true) : anchoredGateAlong registry argwise t = true := by
+  rw [anchoredGateAlong, h]; rfl
+
+theorem anchorGateAlong_of_anchoredGateAlong {registry : GRuleRegistry Sig}
+    {argwise : Sig.FunSym → Bool} {t : Sig.GTermPattern}
+    (h : anchoredGateAlong registry argwise t = true) : anchorGateAlong registry argwise = true := by
+  rw [anchoredGateAlong, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | ⟨h, _⟩
+  · exact anchorGateAlong_of_anchorGate (anchorGate_of_anchoredGate h)
+  · rw [anchorGateAlong, h, Bool.or_true]
+
+/-- What the pattern-local gate buys the query, given the carrier's `ArgwiseAt` law. -/
+theorem normTerm_eval_of_anchoredGateAlong {registry : GRuleRegistry Sig}
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise) {t : Sig.GTermPattern}
+    (h : anchoredGateAlong registry argwise t = true) (tv : Sig.TermValuation) :
+    registry.theory.normTerm (t.eval tv)
+      = t.eval fun m => registry.theory.normTerm (tv m) := by
+  rw [anchoredGateAlong, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | ⟨_, ht⟩
+  · exact normTerm_eval_of_anchoredGate h tv
+  · exact hal.normTerm_eval tv t ht
+
+/-- **The anchored refinement under the pattern-local gate.**  Sound for any carrier that is
+argument-wise at the symbols `argwise` admits — a certified rewrite theory at
+`argwise := R.isOpaque` — whenever the gate decides. -/
+theorem anchoredReceived_sound_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (t : Sig.GTermPattern) (hgate : anchoredGateAlong registry argwise t = true) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+        Option (List (FactSourceCase Sig))) = some cases →
+    ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+  rw [anchoredGateAlong, Bool.or_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with h | ⟨hkd, ht⟩
+  · exact anchoredReceived_sound registry hstd t h
+  · exact anchoredReceived_sound_law registry hstd hal.patternLaw
+      (kdPatternsOK_of_kdPatternsB hkd) t ht
 
 /-! ## The derived alternatives (data) — compound facts only -/
 
