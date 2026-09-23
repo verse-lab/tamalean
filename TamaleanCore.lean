@@ -32,7 +32,10 @@ import TamaleanCore.DestructorMatch
 import TamaleanCore.DerivedSources
 import TamaleanCore.Determinacy
 import TamaleanCore.DSL
+import TamaleanCore.FreshChase
 import TamaleanCore.Freshness
+import TamaleanCore.FreshSubterm
+import TamaleanCore.FreshSourcesWeak
 import TamaleanCore.Lineage
 import TamaleanCore.LineageCheck
 import TamaleanCore.KeyedExtraction
