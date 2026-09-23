@@ -1,3 +1,4 @@
+import TamaleanCore.DSL
 import TamaleanCore.TamarinFrontend
 import TamaleanCore.RefutationInteractive
 import TamaleanTheories.DH
@@ -44,7 +45,10 @@ open TamaleanCore DhLeaf
 /- The carrier really is Tamarin's DH group, and it is NOT the identity: that is the whole
 point of the benchmark. -/
 example : registry.theory.constructorStructural = false := rfl
-example : registry.theory.syntacticMatching = false := rfl
+example : registry.theory.normTerm
+    (.func .exp [.func .exp [.const "g", .fresh 0], .fresh 1])
+  = registry.theory.normTerm
+      (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 0]) := rfl
 
 
 /-- The generated registry has the standard attacker-prefix shape the generic source
@@ -124,14 +128,14 @@ problem, while coping with a non-identity `normTerm` is the general one.
 
 `certify` stops on this model with "no source refinement engages for `KU(?1)`".  Writing
 the refutation by hand shows why, and it is a property of the *carrier*, not of the
-model: on a carrier with `syntacticMatching = false` and `constructorStructural = false`
+model: on a carrier that genuinely normalizes and has `constructorStructural = false`
 every rule instantiation (`actionOrigin`, `producer`) **freshens** the rule's own
 variables and records *equations* to the query, where MinimalPSK's syntactic carrier
 would have substituted.  Four consequences shape the plan below.
 
 1. **`consumes` is refused.**  Its bridge `actionConsumesFactCheckCS` is gated on
-   `certActionGate` (syntactic matching, or a constructor-structural carrier), both false
-   here, at every offset.  The `K(x) ⇝ KU(x)` step therefore goes through
+   `certActionGate` (a constructor-structural carrier with a constructor-built query, or
+   the pattern-local `argwiseNormal` condition), refused here at every offset.  The `K(x) ⇝ KU(x)` step therefore goes through
    `actionOrigin (K ?1)` instead, which surfaces `isend` at `#3` with premise `KU(?2)`
    and `?2 = ?1`, followed by a `rewriteFact` along that equation.
 2. **The honest-fresh guard reads `frPremise` literally.**  `actionOrigin genQ` records
