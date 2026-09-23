@@ -1,4 +1,3 @@
-import TamaleanCore.ReplayTactic
 import TamaleanCore.RefutationChecker
 import TamaleanCore.ModuloTheory
 
@@ -9,8 +8,8 @@ import TamaleanCore.ModuloTheory
 seeded constraint context and applying the verified Phase-B function checker
 `checkPlan_sound` + `decide` — eliminating the per-proof boilerplate (the `set qv`,
 the `pat.eval qv = …` rewrites, the seed context, and the `CtxRealized`
-realisation).  Unlike `replay` (which *interprets* the plan interactively), `check`
-builds a kernel proof term whose correctness rests entirely on `checkPlan_sound`.
+realisation).  Rather than *interpreting* the plan interactively, `check` builds a
+kernel proof term whose correctness rests entirely on `checkPlan_sound`.
 
 It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
 `CtxRealized` witness (via `List.forall_mem_cons`), the `not_exists` transport, the
@@ -24,8 +23,9 @@ blanket instance until a protocol registers its own list.  `check planTerm
 using refs` supplies exactly `refs` instead; producer queries not matched by
 any schema always fall back to `rawSources`.
 
-It reuses `ReplayTactic`'s reflection helpers (`collectObsPatterns`/`buildReplayQv`/
-`collectActionBinds`/`splitAnd`/`rewriteWith`/`getListExprs`).  The complete
+The plan-term reflection helpers it runs on (`collectObsPatterns`/`buildReplayQv`/
+`collectActionBinds`/`rewriteWith`/`getListExprs`) are defined below; they used to
+be shared with the `replay` interpreter, which has been retired.  The complete
 consequent is reflected to a `TraceFormula`, negated by `TraceFormula.toNNF false`,
 and inserted as one formula constraint.  Consequently, logical case splitting is
 recorded explicitly by `decomposeFormula` nodes in the supplied plan instead of
@@ -36,6 +36,103 @@ namespace TamaleanCore.Refutation.Checker
 
 open TamaleanCore
 open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
+
+-- ----------------------------------------------------------------------------
+-- Plan-term reading helpers
+--
+-- These `Expr`-level reflection helpers were the shared front end of the retired
+-- `replay` interpreter and this tactic; `check` is now their only consumer, so
+-- they live here.
+-- ----------------------------------------------------------------------------
+
+/-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
+partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
+  match (← whnf e).getAppFnArgs with
+  | (``List.cons, #[_, a, tl]) => return #[a] ++ (← getListExprs tl)
+  | (``List.nil, _) => return #[]
+  | _ => throwError "check: expected a concrete list{indentExpr e}"
+
+/-- Pre-order collect the *observation* action patterns of a plan — the `A` of
+each `consumes` and `actionOrigin` reduction.  These are matched against the
+antecedent conjuncts to recover the valuation `qv`. -/
+partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
+    MetaM (Array Expr) := do
+  match (← whnf e).getAppFnArgs with
+  | (``Refutation.Plan.reduce, args) =>
+    let r ← whnf args[args.size - 2]!
+    let cases := args[args.size - 1]!
+    let acc ← match r.getAppFnArgs with
+      | (``Refutation.Reduction.consumes, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 3]!))
+      | (``Refutation.Reduction.actionOrigin, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 1]!))
+      | _ => pure acc
+    let mut acc := acc
+    for s in ← getListExprs cases do
+      acc ← collectObsPatterns s acc
+    return acc
+  | _ => return acc
+
+-- ----------------------------------------------------------------------------
+-- Valuation recovery (match plan patterns against the observed actions)
+-- ----------------------------------------------------------------------------
+
+/-- Match a (reduced) `GTermPattern` `Expr` against a concrete `GTerm`, collecting
+the bindings `metaId ↦ term` it induces.  Recurses through `func` patterns (e.g.
+the nested `⟨⟨I,R⟩,n⟩` pairs of the `Running` query) so the metas buried inside
+structured arguments are recovered. -/
+private partial def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Expr)) := do
+  match (← whnf pat).getAppFnArgs with
+  | (``GTermPattern.metaVar, args) =>
+    let idExpr ← whnf args[args.size - 1]!
+    let valExpr := idExpr.getAppArgs.back!
+    match ← Lean.Meta.getNatValue? (← whnf valExpr) with
+    | some k => return #[(k, term)]
+    | none => throwError "check: non-literal meta index{indentExpr idExpr}"
+  | (``GTermPattern.func, pargs) =>
+    -- `func f argPats` against `GTerm.func f args`: recurse element-wise
+    let argPats ← getListExprs pargs.back!
+    match (← whnf term).getAppFnArgs with
+    | (``GTerm.func, targs) =>
+      let args ← getListExprs targs.back!
+      let mut acc : Array (Nat × Expr) := #[]
+      for p in argPats, t in args do
+        acc := acc ++ (← collectTermBinds p t)
+      return acc
+    | _ => return #[]
+  | _ => return #[]
+
+/-- Match a (reduced) `GActionPattern` `Expr` against a concrete `GAction`,
+collecting the `metaId ↦ term` bindings from the argument lists. -/
+def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr)) := do
+  let pats ← getListExprs (← whnf pat).getAppArgs.back!
+  let terms ← getListExprs (← whnfR observed).getAppArgs.back!
+  let mut acc : Array (Nat × Expr) := #[]
+  for p in pats, t in terms do
+    acc := acc ++ (← collectTermBinds p t)
+  return acc
+
+/-- Build `qv := fun id => [t₀, t₁, …].getD id.val (.const "")` from a binding map. -/
+def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
+  let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
+  let size := binds.foldl (fun m (k, _) => max m (k + 1)) 0
+  let mut elems : Array Expr := Array.replicate size dflt
+  for (k, t) in binds do
+    elems := elems.set! k t
+  let valList ← mkListLit (← mkAppM ``GTerm #[tsig]) elems.toList
+  withLocalDeclD `id (mkConst ``TermMetaId) fun idVar => do
+    let idVal ← mkAppM ``TermMetaId.val #[idVar]
+    mkLambdaFVars #[idVar] (← mkAppM ``List.getD #[valList, idVal, dflt])
+
+-- ----------------------------------------------------------------------------
+-- Context / hypothesis plumbing
+-- ----------------------------------------------------------------------------
+
+/-- Rewrite the type of `h` along `heq : lhs = rhs`, returning a proof of the
+rewritten type. -/
+def rewriteWith (g : MVarId) (h heq : Expr) : MetaM Expr := g.withContext do
+  let r ← g.rewrite (← inferType h) heq
+  mkAppM ``Eq.mp #[r.eqProof, h]
 
 /-- Run a `MetaM` action with the elaborator limits lifted: plan-spine
 evaluation is the same computation the kernel performs for `check`'s `decide`,
@@ -98,7 +195,8 @@ private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e 
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
 metavariable with `simp` — the *only* localized tactic in `check`, used as a
-sub-lemma exactly as `replay`'s `consumes`/`actionOrigin` do.  Returns the proof. -/
+sub-lemma for each observation the plan's `consumes`/`actionOrigin` reductions
+name.  Returns the proof. -/
 private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
   let goalTy ← mkEq lhs observed
   let mv ← mkFreshExprMVar goalTy
@@ -391,8 +489,7 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
 surface syntaxes below. -/
 elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent
-  -- exactly as `replay` does.
+  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent.
   let g ← getMainGoal
   let (fvars, hAnd, g2) ← enterPropertyGoal g
   let fvars1 := fvars

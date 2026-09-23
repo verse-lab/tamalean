@@ -71,8 +71,6 @@ theorem ofRTheoryFresh_normAction :
 theorem ofRTheoryFresh_clashTerm :
     (ofRTheoryFresh R hfs).clashTerm = (ofRTheory R).clashTerm := rfl
 
-theorem ofRTheoryFresh_syntacticMatching :
-    (ofRTheoryFresh R hfs).syntacticMatching = (ofRTheory R).syntacticMatching := rfl
 
 /-- …so the carrier still represents precisely the equation closure of the whole theory. -/
 theorem ofRTheoryFresh_termEq_iff (s t : Sig.GTerm) :

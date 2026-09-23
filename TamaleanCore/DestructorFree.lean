@@ -702,26 +702,6 @@ theorem GTerm.destructorFree_of_no_destructors
         Bool.true_and, List.all_eq_true]
       exact fun a ha => ih a ha
 
-/-- The free-algebra specialization `L2.lean` ends on, unchanged. -/
-theorem reachable_destructorFree_of_syntacticMatching {registry : GRuleRegistry Sig}
-    (hsyn : registry.theory.syntacticMatching = true) (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ F ∈ state, ∀ t ∈ F.terms, t.DestructorFree :=
-  reachable_destructorFree (GTheory.preservesDestructorFree_of_syntacticMatching _ hsyn)
-    (GTheory.reflectsAtMetas_of_reflects _
-      (GTheory.preservesDestructorFree_of_syntacticMatching _ hsyn)
-      (GTheory.reflectsDestructorFree_of_syntacticMatching _ hsyn)) hgr hpre
-
-theorem trace_destructorFree_of_syntacticMatching {registry : GRuleRegistry Sig}
-    (hsyn : registry.theory.syntacticMatching = true) (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ ra ∈ tr, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree :=
-  trace_destructorFree (GTheory.preservesDestructorFree_of_syntacticMatching _ hsyn)
-    (GTheory.reflectsAtMetas_of_reflects _
-      (GTheory.preservesDestructorFree_of_syntacticMatching _ hsyn)
-      (GTheory.reflectsDestructorFree_of_syntacticMatching _ hsyn)) hgr hpre
 
 /-- Trace-level form. -/
 theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig}

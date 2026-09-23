@@ -59,7 +59,6 @@ import TamaleanCore.RefutationTactic
 import TamaleanCore.RefutationVisualize
 import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
-import TamaleanCore.ReplayTactic
 import TamaleanCore.Rewrite
 import TamaleanCore.RTheory
 import TamaleanCore.Semantics

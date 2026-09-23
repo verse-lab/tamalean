@@ -101,12 +101,6 @@ lemma evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
     (c.subst σ).evalT T tv ↔ c.evalT T (fun id => (σ id).eval tv) := by
   cases c <;> simp [subst, evalT, GTermPattern.eval_subst]
 
-lemma evalT_iff_eval_of_syntacticMatching {Sig : GProtocolSignature}
-    (T : GTheory Sig) (h : T.syntacticMatching = true)
-    (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
-    c.evalT T tv ↔ c.eval tv := by
-  cases c <;>
-    simp [evalT, eval, T.normTerm_eq_self_of_syntacticMatching h]
 
 lemma eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
     (tv : TermValuation TSig) :

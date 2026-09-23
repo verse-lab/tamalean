@@ -108,10 +108,6 @@ variable {Sig : GProtocolSignature}
 theorem GTheory.free_normFreshSubterm : NormFreshSubterm (GTheory.free Sig).normTerm :=
   NormFreshSubterm.id
 
-/-- Every carrier with `syntacticMatching` on. -/
-theorem GTheory.normFreshSubterm_of_syntacticMatching (T : GTheory Sig)
-    (h : T.syntacticMatching = true) : NormFreshSubterm T.normTerm :=
-  .of_syntactic (T.syntacticMatching_sound h)
 
 /-! ## 3. Every composable rewrite theory modulo AC, hence the AC engine
 
