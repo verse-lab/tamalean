@@ -165,52 +165,41 @@ def revealQ (a : protocolSig.GTermPattern) : GActionPattern protocolSig :=
 def expF (a x : protocolSig.GTermPattern) : GFactPattern protocolSig :=
   .ProtoFact .Exp [a, x]
 
-/-- The compromise branch: `reveal` fired on `!Exp(?6, ?7)`.  Chase the exponent
-registration (pinned to `?3` first, so the equation to the second `gen`'s fresh meta is
-direct), then rewrite the `Reveal` observation onto that instance's agent `?9`.  The
-leaf is open: see the block below. -/
-def compromisePlan : Refutation.Plan protocolSig :=
-  .reduce (.rewriteFact (expF (mv 6) (mv 7)) (mv 7) (mv 3))
-    [.reduce (.producer (expF (mv 6) (mv 3)))
-      [.reduce (.rewriteObserved (revealQ (mv 6)) (mv 6) (mv 9))
-        [.close .contra]]]
+/-- **The plan.**  With the checker's reduction gates pattern-local, the sharp reductions are
+live on this carrier: `consumes` relates the `K` observation to `KU` directly, the honest-fresh
+refinement engages on `KU ?1` without a rewrite, and the two `gen` instances are collided by
+`freshUnique` + `stepActionEq` inside the checker rather than being left to the leaf closer.
 
-/-- The full refutation plan for `expSecrecy`.  Decompose, open the knowledge witness,
-`K ⇝ KU` through `isend`'s origin, surface the honest `gen`, pin `KU` to its fresh meta
-so the honest-fresh refinement engages, coerce to `KD`, receive from `Out`, and split
-the output: the honest `gen` branch is pruned by `contra`, the `reveal` branch is
-`compromisePlan`. -/
+The trailing `[]` is deliberate: after `rewriteObserved`, `Reveal(?0) @ #6` meets the negated
+escape `∀k, ¬Reveal(?0)@k` and the branch is pruned by `contra`, so there is no sub-plan. -/
 def expSecrecyPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and knowledge noReveal))
     [.reduce (.openExistsAction knowledge)
-      [.reduce (.actionOrigin kQ)
-        [.reduce (.rewriteFact (.KU (mv 2)) (mv 2) (mv 1))
-          [.reduce (.actionOrigin genQ)
-            [.reduce (.rewriteFact (.KU (mv 1)) (mv 1) (mv 3))
-              [.reduce (.producer (.KU (mv 3)))
-                [.reduce (.producer (.KD (mv 3)))
-                  [.reduce (.rewriteFact (.Out (mv 5)) (mv 5) (mv 3))
-                    [.reduce (.producer (.Out (mv 3)))
-                      [compromisePlan]]]]]]]]]]
+      [.reduce (.consumes kQ (.KU (mv 1)) 2)
+        [.reduce (.actionOrigin genQ)
+          [.reduce (.producer (.KU (mv 1)))
+            [.reduce (.producer (.KD (mv 1)))
+              [.reduce (.producer (.Out (mv 1)))
+                [.reduce (.rewriteFact (expF (mv 2) (mv 3)) (mv 3) (mv 1))
+                  [.reduce (.producer (expF (mv 2) (mv 1)))
+                    [.reduce (.freshUnique (mv 1))
+                      [.reduce (.stepActionEq genQ (.ProtoAction .Gen [mv 2, mv 1]))
+                        [.reduce (.rewriteObserved (revealQ (mv 2)) (mv 2) (mv 0)) []]]]]]]]]]]]
 
-/-- The negated consequent, as the `check` tactics seed it. -/
-def expSecrecyConsequent : TraceFormula protocolSig :=
-  .or (.neg (.exT ⟨2⟩ (.action (.K (mv 1)) ⟨2⟩)))
-      (.exT ⟨2⟩ (.action (.ProtoAction .Reveal [mv 0]) ⟨2⟩))
-
-example : expSecrecyConsequent.toNNF false = .and knowledge noReveal := by rfl
-
-/-- The seed `check_open` builds for `expSecrecy` (dumped from the tactic). -/
 def expSecrecySeed : Refutation.Checker.Ctx protocolSig :=
   [.observed genQ ⟨0⟩, .observed (.Fresh (mv 1)) ⟨1⟩, .formula (.and knowledge noReveal)]
 
-/-- Kernel-checked, without `native_decide`: the spine of `expSecrecyPlan` is accepted,
-the honest `gen` output is pruned by the syntactic closer, and **exactly one** leaf is
-left open -- the compromise leaf, carrying the rewritten `Reveal(?9) @ #6`. -/
+/-- Kernel-checked, without `native_decide`: the plan's spine is accepted and **no leaf is
+left open** -- the refutation is complete. -/
 example :
-    (Refutation.Checker.checkPlanLeaves registry sources expSecrecySeed expSecrecyPlan).map
-      (List.map (·.contains (Refutation.Checker.Constraint.observed (revealQ (mv 9)) ⟨6⟩))) = some [true] := by
+    Refutation.Checker.checkPlanLeaves registry sources expSecrecySeed expSecrecyPlan
+      = some [] := by
   decide +kernel
+
+/-- **The benchmark property, proved.**  Over a carrier that genuinely normalizes. -/
+theorem expSecrecy_check_open : expSecrecy := by
+  unfold expSecrecy
+  check_open expSecrecyPlan using sources
 
 /-! ### The compromise leaf
 

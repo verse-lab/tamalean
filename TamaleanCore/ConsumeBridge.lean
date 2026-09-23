@@ -55,17 +55,22 @@ def actionConsumesFactCheckU (registry : GRuleRegistry Sig) (A : GActionPattern 
 
 /-- **Action→premise bridge**, gated on the *conditional* law instead of the flag:
 the old flag **or** (carrier structural at constructors ∧ registry variable-originating
-∧ query constructor-built) — the gate `certActionGate`/`sharpActionGate` already use.
-`true || _` reduces, so every model that passed `actionConsumesFactCheckU` passes this
-one definitionally unchanged (`actionConsumesFactCheckCS_of_U`), while a carrier with
-destructor equations now passes too.
+∧ query constructor-built) **or** the pattern-local condition along `argwise` — the gate
+`certActionGate`/`sharpActionGate` already use.  `true || _` reduces, so every model that
+passed `actionConsumesFactCheckU` passes this one definitionally unchanged
+(`actionConsumesFactCheckCS_of_U`), while a carrier with destructor equations now passes
+too, and so does a carrier that genuinely normalizes whenever the query and the same-head
+rule actions mention no symbol it normalizes at — `Gen(?0, ?1)` consuming `Fr(?1)` over
+the DH carrier.  The trailing `argwise` defaults to admitting no symbol, which is where
+the reduction checker evaluates it; the default is sound for every carrier
+(`GTheory.argwiseFuncs_none`).
 
-Its soundness (`actionConsumes_premiseCS`, in `ReplayTactic`) concludes about the
+Its soundness (`actionConsumes_premiseCS`, in `RefutationChecker`) concludes about the
 **normalized** valuations, which is all a collapsing carrier pins — see
 `GStep.normValuation_destructorFree` and `CollapseCounterexample`. -/
 def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (L : GFactPattern Sig) (off : Nat) : Bool :=
-  certActionGate registry A && actionConsumesScan registry A L off
+    (L : GFactPattern Sig) (off : Nat) (argwise : Sig.FunSym → Bool := fun _ => false) : Bool :=
+  certActionGate registry A argwise && actionConsumesScan registry A L off
 
 theorem actionConsumesFactCheckCS_of_U {registry : GRuleRegistry Sig}
     {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
@@ -73,7 +78,7 @@ theorem actionConsumesFactCheckCS_of_U {registry : GRuleRegistry Sig}
     actionConsumesFactCheckCS registry A L off = true := by
   rw [actionConsumesFactCheckU, Bool.and_eq_true] at h
   rw [actionConsumesFactCheckCS, Bool.and_eq_true]
-  exact ⟨by rw [certActionGate, h.1, Bool.true_or], h.2⟩
+  exact ⟨by simp only [certActionGate, h.1, Bool.true_or], h.2⟩
 
 /-- Evaluating a fact pattern under a fresh-extended valuation, modulo the theory. -/
 theorem GFactPattern.evalT_freshVal (T : GTheory Sig) {off : Nat}
