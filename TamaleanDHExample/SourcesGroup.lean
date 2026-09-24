@@ -45,7 +45,12 @@ and normal-form conditions do their work.
 
 namespace TamaleanDHExample.SourcesGroup
 
-open TamaleanCore TamaleanCore.DerivedSources TamaleanDHExample.DH TamaleanDHExample.Modulo
+open TamaleanCore TamaleanCore.DerivedSources TamaleanDHExample.Modulo
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 private abbrev Term := protocolSig.GTerm
 private abbrev TermPattern := protocolSig.GTermPattern

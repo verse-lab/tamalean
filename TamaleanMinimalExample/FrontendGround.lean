@@ -1,0 +1,161 @@
+import TamaleanCore.TamarinFrontend
+import TamaleanCore.GroundConservative
+import TamaleanTheories.DHGroup
+
+/-!
+# Frontend: equations with a ground right-hand side
+
+`equations: verify(sign(m, k), pk(k)) = true` has a **ground** right-hand side, a declared
+nullary function (`true/0`).  The frontend accepts it and handles it as Tamarin does.  It is
+an equation only.  `verify` and `true` stay attacker constructors, and no deconstruction rule
+is generated: the equation is not among `axioms`, and `verify` is not a destructor.  It
+becomes a `GroundRules` layer (`RTheory.withGround`) over the rest of the theory.
+
+The block emits two registries with the same rules:
+
+* `baseRegistry` is the model without its ground equations;
+* `registry` is the model with all its equations.
+
+`GroundConservative.lean` relates them.  Each model below instantiates its
+`GroundExtension` with every side condition by `decide`.  The three models cover the three
+shapes the base can have:
+
+* `GrFree`: no builtin, no destructor.  The base is the empty AC theory, and its alien law
+  comes from `Composable`.
+* `GrDestr`: no builtin, with a destructor.  The base carrier is `ofRTheoryCS`, as for any
+  destructor model without a builtin.
+* `GrDH`: `diffie-hellman` with a destructor, the shape of `TamaleanDHExample/Model.lean`.
+
+The rejection test pins the error for an equation that is neither a destructor equation nor
+a ground one.
+-/
+
+open TamaleanCore TamaleanCore.Frontend
+
+namespace FrontendGround
+
+/-- The verify redex `verify(sign(~0, ~1), pk(~1))`, over any signature with those symbols. -/
+def redex {Sig : GProtocolSignature} (verify sign pk : Sig.FunSym) : Sig.GTerm :=
+  .func verify [.func sign [.fresh 0, .fresh 1], .func pk [.fresh 1]]
+
+/-! ## No builtin, no destructor -/
+
+tamarin_theory GrFree
+functions: sign/2, pk/1, verify/2, true/0
+equations: verify(sign(m, k), pk(k)) = true
+rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
+end
+
+namespace GrFree
+example : groundRules.rules = [verifyGroundAxiom] := rfl
+example : axioms = [] := rfl
+example : protocolSig.isDestructor Fun.verify = false := rfl
+example : registry.rules = baseRegistry.rules := rfl
+example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
+  withGround_equations _ _ _ _
+/-- The redex collapses in the model, and stays stuck in the base. -/
+example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
+    .func .«true» [] := by decide
+example : baseRegistry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
+    redex (Sig := protocolSig) .verify .sign .pk := by decide
+
+/-- The conservativity setup, every check by `decide`. -/
+def groundExtension : GroundExtension baseRegistry registry where
+  base := baseRtheory
+  ground := groundRules
+  alien := RTheory.Composable.toAlienSubterm (AC.ofAC_composable _)
+  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  rules_eq := rfl
+  normB := rfl
+  normV := rfl
+  admissible := by decide
+  rhs_constructible := by decide
+end GrFree
+
+/-! ## No builtin, with a destructor, and the `true()` spelling -/
+
+tamarin_theory GrDestr
+functions: sign/2, pk/1, verify/2, extract/1, true/0
+equations: extract(sign(m, k)) = m, verify(sign(m, k), pk(k)) = true()
+rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
+end
+
+namespace GrDestr
+example : groundRules.rules = [verifyGroundAxiom] := rfl
+example : axioms = [extractAxiom] := rfl
+example : protocolSig.isDestructor Fun.extract = true := rfl
+example : protocolSig.isDestructor Fun.verify = false := rfl
+example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
+    .func .«true» [] := by decide
+/-- A redex exposed by the destructor collapses too. -/
+example : registry.theory.normTerm (.func .verify
+    [.func .extract [.func .sign [.func .sign [.fresh 0, .fresh 1], .fresh 2]],
+     .func .pk [.fresh 1]]) = .func .«true» [] := by decide
+
+def groundExtension : GroundExtension baseRegistry registry where
+  base := baseRtheory
+  ground := groundRules
+  alien := withDestructors_alienSubterm _ _ _ _
+  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  rules_eq := rfl
+  normB := rfl
+  normV := rfl
+  admissible := by decide
+  rhs_constructible := by decide
+end GrDestr
+
+/-! ## `diffie-hellman`, with a destructor -/
+
+tamarin_theory GrDH
+builtins: diffie-hellman
+functions: sign/2, pk/1, verify/2, extract/1, true/0
+equations: extract(sign(m, k)) = m
+equations: verify(sign(m, k), pk(k)) = true
+rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign("g"^~m, ~k)), Out(pk(~k)) ]
+end
+
+namespace GrDH
+example : groundRules.rules = [verifyGroundAxiom] := rfl
+example : axioms = [extractAxiom] := rfl
+/-- The key is matched modulo DH. -/
+example : registry.theory.normTerm (.func .verify [
+    .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],
+    .func .pk [.func .exp [.func .exp [.const "g", .fresh 2], .fresh 1]]]) =
+      .func .«true» [] := by decide
+
+def groundExtension : GroundExtension baseRegistry registry where
+  base := baseRtheory
+  ground := groundRules
+  alien := withDestructors_alienSubterm _ _ _ _
+  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  rules_eq := rfl
+  normB := rfl
+  normV := rfl
+  admissible := by decide
+  rhs_constructible := by decide
+end GrDH
+
+/-! ## Rejection -/
+
+/--
+error: tamarin_theory: equation `f(…) = …` is not representable — the framework represents destructor equations whose right-hand side is a variable occurring in an argument, and ground equations whose right-hand side is a declared nullary function (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be silently dropped).
+  g
+-/
+#guard_msgs in
+tamarin_theory GrErrNotNullary
+functions: f/1, g/1
+equations: f(x) = g
+rule R: [ Fr(~k) ] ==> [ Out(f(~k)) ]
+end
+
+/--
+error: tamarin_theory: `verify` heads both a destructor equation and a ground equation; the ground layer needs its heads to be constructors
+-/
+#guard_msgs in
+tamarin_theory GrErrBoth
+functions: sign/2, pk/1, verify/2, true/0
+equations: verify(sign(m, k), pk(k)) = true, verify(sign(m, k), k) = m
+rule R: [ Fr(~k) ] ==> [ Out(pk(~k)) ]
+end
+
+end FrontendGround

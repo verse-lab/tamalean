@@ -7,8 +7,9 @@ import TamaleanDHExample.KeyAlgebra
 The authentication lemmas of `dh.spthy` rest on one fact about the model's signatures: a
 signature under an honest key can only have been *made* by the honest role that signs such
 messages, unless the attacker holds the key.  This file proves that fact for `Model.lean`'s
-registry (`DH.registry`: Tamarin's full DH group — AC `mult`, `inv`, `one`, `DH_neutral`,
-Lankford's thirteen rules — together with the model's six destructor equations), and derives
+base registry (`DH.baseRegistry`: the model's rules over Tamarin's full DH group — AC `mult`,
+`inv`, `one`, `DH_neutral`, Lankford's thirteen rules — together with the model's six
+destructor equations, i.e. every equation except the ground verify equation), and derives
 from it the four agreement lemmas of `dh.spthy` **conditionally on one hypothesis**,
 long-term-key secrecy (`LtkSecrecy`).
 
@@ -67,8 +68,9 @@ logged.  Given it, `KU(peer key)` yields the `Corrupt` disjunct, and the rest is
   `Alice_send` and a `Bob_recvAndSend` step (`fresh_consumed_unique`) — impossible
   (`alice_commit_unique`, `bob_commit_unique`).
 
-All four are exactly the `Properties` statements (modulo the equations), transported from
-the checker's reading by `ModuloTheory.holds_of_checker`.  `LtkSecrecy` is what
+All four are exactly the `Properties` statements (modulo all of `dh.spthy`'s equations).
+They are transported from the checker's reading over the base model `DH.baseRegistry` by
+`Modulo.holds_of_base`.  `LtkSecrecy` is what
 `KeySecrecy.lean` proves: with its `Registered dt a n` (literally `Registered dt a (.fresh n)`
 here), `fun _ htr hfu _ _ hreg _ hj hKU => let ⟨c, hc, _, hl⟩ :=
 KeySecrecy.ltk_secrecy_logged htr hfu hreg hj hKU; ⟨c, hc, hl⟩` discharges it; the knowledge
@@ -77,7 +79,12 @@ form `LtkSecrecyKnown` (`KeySecrecy.ltk_secrecy`) implies it by `ltkSecrecy_of_k
 
 namespace TamaleanDHExample.SignatureOrigin
 
-open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.KnowledgeInvariant
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 open TamaleanDHExample.Types (registry_standard registry_split norm_argwise alien_subterm
   fun_cases axiom_carrier rhs_sub_carrier stAlice1_key_fresh setupBob_facts)
 
@@ -1669,7 +1676,7 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-example : Properties.niAgreementInit = ModuloTheory.Holds registry niAgreementInitFormula := rfl
+example : Properties.niAgreementInit = ModuloTheory.Holds DH.registry niAgreementInitFormula := rfl
 
 /-- **`ni_agreement_init`, in the checker's reading — CONDITIONAL on `LtkSecrecy`.** -/
 theorem niAgreementInit_checker_of_ltkSecrecy (hsec : LtkSecrecy) :
@@ -1695,7 +1702,7 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-example : Properties.niAgreementResp = ModuloTheory.Holds registry niAgreementRespFormula := rfl
+example : Properties.niAgreementResp = ModuloTheory.Holds DH.registry niAgreementRespFormula := rfl
 
 /-- **`ni_agreement_resp`, in the checker's reading — CONDITIONAL on `LtkSecrecy`.** -/
 theorem niAgreementResp_checker_of_ltkSecrecy (hsec : LtkSecrecy) :
@@ -1724,7 +1731,7 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-example : Properties.iAgreementInit = ModuloTheory.Holds registry iAgreementInitFormula := rfl
+example : Properties.iAgreementInit = ModuloTheory.Holds DH.registry iAgreementInitFormula := rfl
 
 /-- **`i_agreement_init`, in the checker's reading — CONDITIONAL on `LtkSecrecy`.** -/
 theorem iAgreementInit_checker_of_ltkSecrecy (hsec : LtkSecrecy) :
@@ -1771,7 +1778,7 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-example : Properties.iAgreementResp = ModuloTheory.Holds registry iAgreementRespFormula := rfl
+example : Properties.iAgreementResp = ModuloTheory.Holds DH.registry iAgreementRespFormula := rfl
 
 /-- **`i_agreement_resp`, in the checker's reading — CONDITIONAL on `LtkSecrecy`.** -/
 theorem iAgreementResp_checker_of_ltkSecrecy (hsec : LtkSecrecy) :
@@ -1811,24 +1818,25 @@ theorem iAgreementResp_checker_of_ltkSecrecy (hsec : LtkSecrecy) :
 /-! ### The upstream statements, modulo the equations -/
 
 /-- **`lemma ni_agreement_init` of `dh.spthy` — CONDITIONAL on `LtkSecrecy`** (long-term-key
-secrecy, the one hypothesis), over Tamarin's full DH theory with the model's destructor
-equations: exactly `Properties.niAgreementInit`, a statement modulo those equations. -/
+secrecy, the one hypothesis, a statement about the base model's traces), modulo all of
+`dh.spthy`'s equations: exactly `Properties.niAgreementInit`.  The checker-level proof over
+the base model is carried to `DH.registry` by `Modulo.holds_of_base`. -/
 theorem niAgreementInit_of_ltkSecrecy (hsec : LtkSecrecy) : Properties.niAgreementInit :=
-  ModuloTheory.holds_of_checker registry (niAgreementInit_checker_of_ltkSecrecy hsec)
+  Modulo.holds_of_base (by decide) (niAgreementInit_checker_of_ltkSecrecy hsec)
 
 /-- **`lemma ni_agreement_resp` of `dh.spthy` — CONDITIONAL on `LtkSecrecy`** (long-term-key
 secrecy, the one hypothesis): exactly `Properties.niAgreementResp`. -/
 theorem niAgreementResp_of_ltkSecrecy (hsec : LtkSecrecy) : Properties.niAgreementResp :=
-  ModuloTheory.holds_of_checker registry (niAgreementResp_checker_of_ltkSecrecy hsec)
+  Modulo.holds_of_base (by decide) (niAgreementResp_checker_of_ltkSecrecy hsec)
 
 /-- **`lemma i_agreement_init` of `dh.spthy` — CONDITIONAL on `LtkSecrecy`** (long-term-key
 secrecy, the one hypothesis): exactly `Properties.iAgreementInit`. -/
 theorem iAgreementInit_of_ltkSecrecy (hsec : LtkSecrecy) : Properties.iAgreementInit :=
-  ModuloTheory.holds_of_checker registry (iAgreementInit_checker_of_ltkSecrecy hsec)
+  Modulo.holds_of_base (by decide) (iAgreementInit_checker_of_ltkSecrecy hsec)
 
 /-- **`lemma i_agreement_resp` of `dh.spthy` — CONDITIONAL on `LtkSecrecy`** (long-term-key
 secrecy, the one hypothesis): exactly `Properties.iAgreementResp`. -/
 theorem iAgreementResp_of_ltkSecrecy (hsec : LtkSecrecy) : Properties.iAgreementResp :=
-  ModuloTheory.holds_of_checker registry (iAgreementResp_checker_of_ltkSecrecy hsec)
+  Modulo.holds_of_base (by decide) (iAgreementResp_checker_of_ltkSecrecy hsec)
 
 end TamaleanDHExample.SignatureOrigin

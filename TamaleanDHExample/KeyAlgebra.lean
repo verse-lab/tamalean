@@ -13,7 +13,7 @@ equations.  Nothing here is over the exponent-commutation fragment `DHComm`.
   normal form, for *all* terms `x y`.  In the protocol Alice commits on
   `N(exp(Y, x))` with `Y = N(exp('g', y))` taken from Bob's message, and Bob on
   `N(exp(X, y))` with `X = N(exp('g', x))`; `key_comm_normalized` is exactly that.
-  Route: faithfulness (`Modulo.registry_faithful`) with the tower rule
+  Route: faithfulness (`Modulo.baseRegistry_faithful`) with the tower rule
   `exp(exp(b, x), y) = exp(b, mult(x, y))` (rule 3 of the thirteen), plus the fact that
   the carrier's product `gmul` is commutative on all terms.
 * **Exponent uniqueness** (`gpow_mult_fresh_inj`, `key_fresh_inj`,
@@ -48,7 +48,12 @@ about the normalizer and the rules' shapes only.
 
 namespace TamaleanDHExample.KeyAlgebra
 
-open TamaleanCore TamaleanCore.Normalization TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.Normalization
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 /-- The registry's normalizer: the DH group with the model's destructors on top. -/
 local notation "N" => registry.theory.normTerm
@@ -111,13 +116,13 @@ theorem normTerm_exp (b e : protocolSig.GTerm) :
 /-! ## Equational facts, through faithfulness -/
 
 /-- The DH group's equations are among the model's. -/
-theorem group_sub_dhE : TamaleanTheories.DHGroup.eqs theorySymbols ⊆ Modulo.dhE :=
+theorem group_sub_dhE : TamaleanTheories.DHGroup.eqs theorySymbols ⊆ Modulo.baseE :=
   List.subset_append_left _ _
 
 /-- **The tower rule on normal forms**: `N((b^x)^y) = N(b^(x*y))`, for all terms. -/
 theorem normTerm_tower (b x y : protocolSig.GTerm) :
     N (expT (expT b x) y) = N (expT b (multT x y)) :=
-  (Modulo.registry_faithful _ _).mp
+  (Modulo.baseRegistry_faithful _ _).mp
     ((TamaleanTheories.DHGroup.eq_exp_exp theorySymbols b x y).mono group_sub_dhE)
 
 /-- **Commutativity of `mult` on normal forms**, for all terms. -/

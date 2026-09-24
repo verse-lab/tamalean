@@ -12,18 +12,22 @@ conclusions, and `let`-bound messages follow that file.  Only the frontend's
 necessary lexical substitutions are made: Tamarin `'c'` is Lean `"c"`, `$A`
 is `%A`, `-->` is `==>`, and `--[...]->` is `-[...]->`.
 
-The upstream signature also declares `verify/2` and `true/0` together with
+Every upstream equation is registered, including the ground one
 
     verify(sign(m, k), pk(k)) = true.
 
-Those two symbols are retained below, but that equation is deliberately not
-registered as a rewrite axiom.  Tamalean currently accepts only
-subterm-convergent destructor equations whose right-hand side is a variable
-from the left-hand side; a rewrite to the constant `true` is outside that
-fragment.  No protocol rule uses `verify` or `true`: signature verification in
-this model is expressed by matching `In(sign(message, signingKey))`.  Thus the
-omission does not change any protocol step or any property stated by the
-upstream model.
+The frontend handles it as Tamarin does.  `verify` and `true` stay attacker constructors
+(`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
+The equation is a `GroundRules` layer (`RTheory.withGround`) on top of the DH group and
+the six destructor equations.  The block therefore emits two registries with the **same
+rules**:
+
+* `registry` over `rtheory`, the whole upstream theory.  This is the model, and every
+  statement in `Properties.lean` is about it.
+* `baseRegistry` over `baseRtheory`, the same model without the verify equation.
+
+The checker-level proofs run over `baseRegistry`.  `GroundConservative.lean` transfers
+them to `registry` (`Modulo.groundExtension`).
 
 `builtins: diffie-hellman` selects Tamarin's own DH theory,
 `TamaleanTheories.DHGroup.theory`: AC multiplication of exponents with `inv`, `one` and
@@ -49,6 +53,7 @@ builtins: diffie-hellman
 
 functions: sign/2, pk/1, verify/2, extract/1, true/0
 equations: extract(sign(m, k)) = m
+equations: verify(sign(m, k), pk(k)) = true
 
 /- `format` is the transparent constructor used for wire messages. -/
 functions: format/5, ex1/1, ex2/1, ex3/1, ex4/1, ex5/1
@@ -135,17 +140,33 @@ example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbol
   rfl
 /- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
 example : builtinSymbols = [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral] := rfl
-/- The carrier is Tamarin's full DH theory with this model's own `equations:` layered on top
-as destructors, so `E` is the union of the two. -/
+/- The carrier is Tamarin's full DH theory.  The model's destructor equations are layered on
+top of it (`baseRtheory`), and the ground verify equation on top of that (`rtheory`).  So `E`
+is the union of the three. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
-example : rtheory.equations
+example : baseRtheory.equations
     = (TamaleanTheories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
+example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
+  withGround_equations _ _ _ _
+/- The ground layer holds exactly the upstream equation, and nothing else. -/
+example : groundRules.rules = [verifyGroundAxiom] := rfl
+example : groundRules.equations =
+    [(.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
+      .func Fun.«true» [])] := rfl
+/- The base registry is the same model without the verify equation: same rules, and the
+previous carrier. -/
+example : baseRegistry.rules = registry.rules := rfl
+example : baseRegistry.theory = GTheory.ofRTheory baseRtheory := rfl
+/- `verify` and `true` stay constructors: the attacker keeps `c_verify` and `c_true`. -/
+example : protocolSig.isDestructor Fun.verify = false := rfl
+example : protocolSig.isDestructor Fun.«true» = false := rfl
 example : theorySymbols
     = ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩ := rfl
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 
-/- The six supported upstream destructor equations are present. -/
+/- The six upstream destructor equations are the attacker's `axioms`.  The ground equation is
+not one of them, so it gives no deconstruction rule. -/
 example : axioms.length = 6 := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
