@@ -9,10 +9,10 @@ import TamaleanCore.KnowledgeInvariant
       "All y m #i. IN_ALICE(y, m) @ #i ==>
          (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)"
 
-proved for `Model.lean`'s registry — `builtins: diffie-hellman`, i.e. AC multiplication of
-exponents with `inv`, `one`, `DH_neutral` and Lankford's thirteen rules, together with the
-model's six destructor equations — and stated exactly as `Properties.types`, modulo those
-equations.
+proved for `Model.lean`'s registry and stated exactly as `Properties.types`, modulo all of
+`dh.spthy`'s equations.  Those are `builtins: diffie-hellman` (AC multiplication of exponents
+with `inv`, `one`, `DH_neutral` and Lankford's thirteen rules), the model's six destructor
+equations, and `verify(sign(m, k), pk(k)) = true`.
 
 ## The argument
 
@@ -50,15 +50,22 @@ which is an instance of `KnowledgeInvariant.knowledge_induction`.  Its cases:
     payload — and that step logged `OUT_BOB(m)` — or `m` sits in `X`, which Bob received, so
     it was known before (induction); `A`, `B` are public names, `skB` and `~y` fresh.
 
-The result is proved in the checker's (normalized) reading and transported to the statement
-modulo the equations by `ModuloTheory.holds_of_checker`, i.e.
-`TraceFormula.holds_iff_holdsE_of_registry` with the registry's faithfulness to its
-equations (the same fact as `Modulo.registry_faithful`).
+The result is proved in the checker's (normalized) reading over the base model
+`DH.baseRegistry`.  That model has the same rules, and a carrier for the DH group and the
+destructor equations only.  `Modulo.holds_of_base` carries the result to the statement
+modulo all the equations.  It is the conservativity of the ground layer
+(`GroundExtension.holds`) followed by the faithfulness of `DH.registry`'s carrier
+(`ModuloTheory.holds_of_checker`).
 -/
 
 namespace TamaleanDHExample.Types
 
-open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.KnowledgeInvariant
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 private abbrev Term := protocolSig.GTerm
 
@@ -696,7 +703,7 @@ abbrev typesFormula : TraceFormula protocolSig :=
       IN_ALICE(y, m) @ #i
         ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
 
-example : Properties.types = ModuloTheory.Holds registry typesFormula := rfl
+example : Properties.types = ModuloTheory.Holds DH.registry typesFormula := rfl
 
 /-- **`types`, in the checker's (normalized) reading.** -/
 theorem types_checker : typesFormula.Holds registry := by
@@ -735,16 +742,17 @@ theorem types_checker : typesFormula.Holds registry := by
   · exact .inl ⟨k, ⟨hk, by rw [hy]; exact hl⟩, Nat.lt_trans hkj hji⟩
   · exact .inr ⟨k, hk, hl⟩
 
-/-- **`lemma types [sources]` of `dh.spthy`, over Tamarin's full DH theory together with the
-model's destructor equations** — exactly `Properties.types`, a statement modulo those
-equations.  Transported from `types_checker` by the registry's faithfulness to its equations
-(`ModuloTheory.holds_of_checker`, i.e. `TraceFormula.holds_iff_holdsE_of_registry`). -/
+/-- **`lemma types [sources]` of `dh.spthy`, modulo all its equations** (the DH group, the six
+destructor equations and the verify equation): exactly `Properties.types`.  It is
+transported from `types_checker` (over the base model) by `Modulo.holds_of_base`.  The
+formula's shape is checked by `decide`. -/
 theorem types_proved : Properties.types :=
-  ModuloTheory.holds_of_checker registry types_checker
+  Modulo.holds_of_base (by decide) types_checker
 
-/-- The same transport, spelled with `Modulo.registry_faithful` directly. -/
-example : Properties.types :=
-  (TraceFormula.holds_iff_holdsE_of_registry registry Modulo.registry_faithful
+/-- The base model's own statement, modulo its equations (without the verify equation),
+through `Modulo.baseRegistry_faithful`. -/
+example : ModuloTheory.Holds registry typesFormula :=
+  (TraceFormula.holds_iff_holdsE_of_registry registry Modulo.baseRegistry_faithful
     (fun _ => rfl) (fun _ => rfl) typesFormula).mp types_checker
 
 example : Properties.types := types_proved

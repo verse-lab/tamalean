@@ -63,7 +63,12 @@ half (which honest `Out`s can expose a long-term key) and fresh-name uniqueness.
 
 namespace TamaleanDHExample.KeyExposure
 
-open TamaleanCore TamaleanCore.Normalization TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.Normalization
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 open TamaleanTheories.DHGroup (dhLayer dhAtoms layerAtoms mem_layerAtoms_func_in
   layerAtoms_func_out top_layerAtomsClosed)
 

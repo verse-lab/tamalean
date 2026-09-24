@@ -4,6 +4,7 @@ import TamaleanCore.ModuloTheory
 import TamaleanCore.DestructorLayer
 import TamaleanCore.ACComposable
 import TamaleanCore.ConstructorLaws
+import TamaleanCore.GroundLayer
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -41,6 +42,16 @@ Lean's):
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
+  An equation whose right-hand side is **ground**, a declared nullary function
+  (`verify(sign(m, k), pk(k)) = true`, or `true()`), is also accepted.  Tamarin
+  treats such an equation as an equation only: its symbols stay attacker constructors
+  (`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
+  So it is neither a destructor nor an entry of `axioms`.  It becomes a `GroundRules` layer
+  over the rest of the theory (`RTheory.withGround`, `GroundLayer.lean`).  The block then
+  emits two registries with the **same rules**.  `registry` is the model, with the whole
+  theory, and `baseRegistry` is the same model without the ground equations.
+  `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.  A model
+  without ground equations emits exactly the text it did before.
 
 A variable's *sort marker* is what generates the rule's side conditions: `~x` yields
 `.isFresh`, `%x` yields `.isConst`, a bare `x` yields neither.  Metavariable ids are
@@ -373,23 +384,55 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   let lawfulDef := s!"def {name} : GLawfulProtocolRule protocolSig := ⟨{name}Rule, .protocol, by rfl⟩"
   return (name, ruleDef, lawfulDef)
 
-/-- Generate a `GLawfulRewriteRule` for one equation `f(args) = rhs`.  The framework's
-only representable equational form is a subterm-convergent destructor rule: `rhs` a
-variable occurring in an argument, `f` a destructor.  A non-representable equation
-(e.g. `verify(sign(m,k), pk(k)) = true`) is a hard ERROR — it must be handled
-explicitly rather than silently dropped. -/
-def genEq (lhs rhs : Syntax) : GenM (String × String) := do
+/-- The two representable kinds of equation. -/
+inductive EqKind where
+  /-- `f(args) = x` with `x` a variable of an argument: a destructor axiom. -/
+  | destructor
+  /-- `f(args) = c` with `c` a declared nullary function: a ground equation. -/
+  | ground
+  deriving BEq, Inhabited
+
+/-- The nullary function a ground right-hand side names, if it is one: `c` or `c()` for a
+declared `c/0` that is neither an argument variable nor a builtin constant. -/
+def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) := do
+  let t ← get
+  let isNullary (c : String) : Bool :=
+    t.funArity.get? c == some 0 && !t.builtinConsts.contains c
+  if rhs.getKind == ``varT then
+    let c := rhs[0].getId.toString
+    return if !argVars.contains c && isNullary c then some c else none
+  else if rhs.getKind == ``appT && rhs[2].getSepArgs.isEmpty then
+    let c := rhs[0].getId.toString
+    return if isNullary c then some c else none
+  else return none
+
+/-- Generate the definition for one equation `f(args) = rhs`: a `GLawfulRewriteRule`
+destructor axiom when `rhs` is a variable occurring in an argument (`f` a destructor), or a
+plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (see the
+module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
+silently dropped. -/
+def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := lhs[0].getId.toString
   let args := lhs[2].getSepArgs
   let bc := (← get).builtinConsts
   let argVars := (args.foldl (fun a s => foldVarsTerm bc {} s a) #[]).map (·.1)
+  if let some c ← groundRhs? argVars rhs then
+    let (_order, vars, _sorts) := orderVars bc {} args
+    let argStrs ← args.mapM (genTerm {} vars ·)
+    noteFun f args.size
+    let axName := s!"{f}GroundAxiom"
+    let axDef := s!"def {axName} : GRewriteRule protocolSig.toGTermSignature := " ++
+      "{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
+      "], rhs := .func ." ++ ctorId c ++ " [] }"
+    return (.ground, axName, axDef)
   unless rhs.getKind == ``varT && argVars.contains rhs[0].getId.toString do
-    throwError "tamarin_theory: equation `{f}(…) = …` is not subterm-convergent — the framework \
-      only represents destructor equations whose right-hand side is a variable occurring in an \
-      argument. Rewrite it in that form or remove it from the theory (it cannot be silently \
-      dropped).{indentD rhs}"
+    throwError "tamarin_theory: equation `{f}(…) = …` is not representable — the framework \
+      represents destructor equations whose right-hand side is a variable occurring in an \
+      argument, and ground equations whose right-hand side is a declared nullary function \
+      (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be \
+      silently dropped).{indentD rhs}"
   let (_order, vars, _sorts) := orderVars bc {} args
   let argStrs ← args.mapM (genTerm {} vars ·)
   let rhsStr ← genTerm {} vars rhs
@@ -399,7 +442,7 @@ def genEq (lhs rhs : Syntax) : GenM (String × String) := do
   let axDef := s!"def {axName} : GLawfulRewriteRule protocolSig.toGTermSignature := " ++
     "⟨{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
     "], rhs := " ++ rhsStr ++ " }, by rfl⟩"
-  return (axName, axDef)
+  return (.destructor, axName, axDef)
 
 /-! ## Signature / registry generation -/
 
@@ -476,9 +519,70 @@ def builtinRTheory : Option String → String × String
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
+/-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
+destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
+(`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
+
+* `baseRtheory` and `baseRegistry` are the model without its ground equations.  With
+  destructor equations, this is exactly the theory and registry the block would emit if the
+  ground equations were deleted (renamed).  Without them, the base carrier is the builtin's
+  rewrite theory through `GTheory.ofRTheory`, which has the same equations as the builtin's
+  own carrier.
+* `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
+  same rules.
+
+Each registry gets its `ModuloTheory` instance.  The ground equations are neither
+destructors nor `axioms` (so they give no `kdApply` rule), and their symbols keep their
+construction rules, as in Tamarin.  Every side condition of the layer is re-checked by
+`decide`. -/
+def emitGroundModel (tables : Tables) (axiomDefs groundDefs : Array (String × String))
+    (attackerRules ruleNames : String) : CommandElabM Unit := do
+  for (_, axDef) in groundDefs do emitCmd axDef
+  emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
+    "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
+    "  rhs_ground := by decide\n" ++
+    "  heads_nodup := by decide")
+  let (base, composable) := builtinRTheory tables.theory
+  let (alien, baseTheoryField) ←
+    if !axiomDefs.isEmpty then do
+      emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+        "  rules := axioms.map (·.rule)\n" ++
+        "  rhs_var := by decide\n" ++
+        "  heads_nodup := by decide")
+      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+        s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+          ⟨by decide, by decide⟩")
+      let field :=
+        if tables.theory.isNone then
+          "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
+            "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
+        else "  theory := GTheory.ofRTheory baseRtheory\n"
+      pure ("withDestructors_alienSubterm _ _ _ _", field)
+    else do
+      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++ s!"  {base}")
+      pure (s!"RTheory.Composable.toAlienSubterm ({composable})",
+        "  theory := GTheory.ofRTheory baseRtheory\n")
+  emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+    s!"  RTheory.withGround baseRtheory groundRules ({alien}) \
+      ⟨by decide, by decide, by decide, by decide⟩")
+  emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField)
+  emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++
+    "  theory := GTheory.ofRTheory rtheory\n")
+  emitCmd ("instance : TamaleanCore.ModuloTheory baseRegistry := \
+    TamaleanCore.ModuloTheory.ofCarrier baseRegistry baseRtheory.equations _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)")
+  emitCmd ("instance : TamaleanCore.ModuloTheory registry := \
+    TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)")
+
 elab_rules : command
   | `(command| tamarin_theory $nm:ident $items:tamitem* end) => do
-      let gen : GenM (Array (String × String × String) × Array (String × String)) := do
+      let gen : GenM (Array (String × String × String) × Array (String × String) ×
+          Array (String × String)) := do
         -- Builtins/functions first, then rules, then `equations:` → axioms.
         for it in items do
           if it.raw.getKind == ``itemBuiltin then
@@ -506,13 +610,30 @@ elab_rules : command
         for it in items do
           if it.raw.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it.raw[0])
         let mut axiomDefs : Array (String × String) := #[]
+        let mut groundDefs : Array (String × String) := #[]
+        let mut groundHeads : Array String := #[]
         for it in items do
           if it.raw.getKind == ``itemEqs then
             expectKeyword "equations" it.raw[0]
             for eq in it.raw[2].getSepArgs do
-              axiomDefs := axiomDefs.push (← genEq eq[0] eq[2])
-        return (ruleDefs, axiomDefs)
-      let ((ruleDefs, axiomDefs), tables) ← gen.run {}
+              let (kind, axName, axDef) ← genEq eq[0] eq[2]
+              if kind == .ground then
+                let f := eq[0][0].getId.toString
+                if groundHeads.contains f then
+                  throwErrorAt eq "tamarin_theory: a second ground equation for `{f}` — at most \
+                    one ground equation per head symbol is supported"
+                groundHeads := groundHeads.push f
+                groundDefs := groundDefs.push (axName, axDef)
+              else
+                axiomDefs := axiomDefs.push (axName, axDef)
+        -- A ground equation's head must stay a constructor: it cannot also head a destructor
+        -- equation.  (Everything else the layer needs is re-checked by `decide` below.)
+        for f in groundHeads do
+          if (← get).destructors.contains f then
+            throwError "tamarin_theory: `{f}` heads both a destructor equation and a ground \
+              equation; the ground layer needs its heads to be constructors"
+        return (ruleDefs, axiomDefs, groundDefs)
+      let ((ruleDefs, axiomDefs, groundDefs), tables) ← gen.run {}
       emitCmd s!"namespace {nm.getId}"
       emitCmd "open TamaleanCore"
       emitCmd s!"inductive Fun {sanitizeCtors tables.funOrder} deriving DecidableEq"
@@ -547,6 +668,12 @@ elab_rules : command
       -- certificate covers it.  With no `equations:` the builtin's carrier is used unchanged,
       -- so those models are byte-identical to before.
       let hasDestructors := !axiomDefs.isEmpty
+      -- A model with ground equations takes its own path (`emitGroundModel`); every other model
+      -- continues below, exactly as before.
+      unless groundDefs.isEmpty do
+        emitGroundModel tables axiomDefs groundDefs attackerRules ruleNames
+        emitCmd s!"end {nm.getId}"
+        return
       let theoryField ←
         if hasDestructors then do
           let (base, composable) := builtinRTheory tables.theory

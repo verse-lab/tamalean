@@ -9,6 +9,7 @@ import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.Formula
 import TamaleanMinimalExample.FrontendBuiltins
+import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NonceSecrecy

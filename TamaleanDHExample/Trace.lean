@@ -21,7 +21,12 @@ membership checks are ordinary syntactic checks over normalized actions.
 
 namespace TamaleanDHExample.Trace
 
-open TamaleanCore TamaleanDHExample.DH
+open TamaleanCore
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 private abbrev Term := protocolSig.GTerm
 
@@ -297,19 +302,28 @@ Tamarin-style trace. -/
 theorem honestTrace_freshUnique : honestTrace.FreshUnique :=
   GDetailedTrace.freshUnique_of_occ (by decide)
 
-/-- The exact upstream `exec` property, proved by the concrete trace above. -/
+/-- Both commits on one key occur in the honest trace itself. -/
+theorem honestTrace_commits :
+    ∃ (i j : Nat) (a b k : Term),
+      registry.actionAtIdx honestTrace
+        (.ProtoAction .Commit [.const "R", .const "I", pair a (pair b k)]) i ∧
+      registry.actionAtIdx honestTrace
+        (.ProtoAction .Commit [.const "I", .const "R", pair a (pair b k)]) j := by
+  refine ⟨22, 18, A, B, sharedKey, ?_, ?_⟩
+  · unfold GRuleRegistry.actionAtIdx GDetailedTrace.actionAtIdx
+    exact ⟨by decide, by decide⟩
+  · unfold GRuleRegistry.actionAtIdx GDetailedTrace.actionAtIdx
+    exact ⟨by decide, by decide⟩
+
+/-- The upstream `exec` property over the base model, proved by the concrete trace above.
+`Modulo.exec` carries it to `DH.registry` (the whole upstream theory). -/
 theorem exec :
     registry.existsTrace (fun dt =>
       ∃ (i j : Nat) (a b k : Term),
         registry.actionAtIdx dt
           (.ProtoAction .Commit [.const "R", .const "I", pair a (pair b k)]) i ∧
         registry.actionAtIdx dt
-          (.ProtoAction .Commit [.const "I", .const "R", pair a (pair b k)]) j) := by
-  refine ⟨honestTrace, honestTrace_traces, honestTrace_freshUnique,
-    22, 18, A, B, sharedKey, ?_, ?_⟩
-  · unfold GRuleRegistry.actionAtIdx GDetailedTrace.actionAtIdx
-    exact ⟨by decide, by decide⟩
-  · unfold GRuleRegistry.actionAtIdx GDetailedTrace.actionAtIdx
-    exact ⟨by decide, by decide⟩
+          (.ProtoAction .Commit [.const "I", .const "R", pair a (pair b k)]) j) :=
+  ⟨honestTrace, honestTrace_traces, honestTrace_freshUnique, honestTrace_commits⟩
 
 end TamaleanDHExample.Trace

@@ -12,7 +12,10 @@ The upstream lemma (`dh.spthy`):
     All #i A B m. Secret(A, B, m)@i ==>
       (not (Ex #j. K(m)@j)) | (Ex #j. Corrupt(A)@j & j < i) | (Ex #j. Corrupt(B)@j & j < i)
 
-over Tamarin's full DH group (`builtins: diffie-hellman`) plus the model's destructors.
+modulo all of `dh.spthy`'s equations.  It is proved in the checker's reading over the base
+model `DH.baseRegistry`: Tamarin's full DH group (`builtins: diffie-hellman`) plus the model's
+destructors.  `Modulo.holds_of_base` then carries it to `DH.registry`, which adds the ground
+verify equation.
 
 Two halves.  **Authentication before `i`:** if neither endpoint was corrupted before the
 session, the peer share is honest — signature origin (`SignatureOrigin`) plus long-term-key
@@ -25,7 +28,12 @@ alike — under the KD-side theory rules (`d_exp`, …) too.
 -/
 
 namespace TamaleanDHExample.ForwardSecrecy
-open TamaleanCore TamaleanDHExample.DH
+open TamaleanCore
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 abbrev Term := protocolSig.GTerm
 
@@ -874,7 +882,12 @@ end TamaleanDHExample.ForwardSecrecy
 
 namespace TamaleanDHExample.ForwardSecrecy.Assembly
 
-open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.KnowledgeInvariant
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 open TamaleanDHExample.Types (registry_split)
 open TamaleanDHExample.ForwardSecrecy (EphUse dh_key_secret)
 
@@ -937,7 +950,8 @@ abbrev fsFormula : TraceFormula protocolSig :=
           | (Ex #j. Corrupt(A) @ #j & #j < #i)
           | (Ex #k. Corrupt(B) @ #k & #k < #i)
 
-example : TamaleanDHExample.Properties.forwardSecrecy = ModuloTheory.Holds registry fsFormula := rfl
+example : TamaleanDHExample.Properties.forwardSecrecy = ModuloTheory.Holds DH.registry fsFormula :=
+  rfl
 
 theorem fs_checker : fsFormula.Holds registry := by
   intro dt htr hfu
@@ -1042,9 +1056,11 @@ theorem fs_checker : fsFormula.Holds registry := by
         htr hfu hi h (.inl (TamaleanDHExample.SignatureOrigin.kuAt_of_label htr hk hl))
       exact ⟨c, ⟨hc, by rw [hA]; exact hl'⟩, by omega⟩
 
-/-- **`lemma forward_secrecy` of `dh.spthy`**, over Tamarin's full DH theory with the model's
-destructor equations: exactly `Properties.forwardSecrecy`. -/
+/-- **`lemma forward_secrecy` of `dh.spthy`**, modulo all its equations (the DH group, the six
+destructor equations and the verify equation): exactly `Properties.forwardSecrecy`.  The
+checker-level proof over the base model is carried to `DH.registry` by
+`Modulo.holds_of_base`. -/
 theorem forward_secrecy_proved : TamaleanDHExample.Properties.forwardSecrecy :=
-  ModuloTheory.holds_of_checker registry fs_checker
+  TamaleanDHExample.Modulo.holds_of_base (by decide) fs_checker
 
 end TamaleanDHExample.ForwardSecrecy.Assembly

@@ -12,8 +12,9 @@ and hands it to the attacker only through
 
     rule Corrupt_Ltk: [ !Sk($A, ~skA) ] --[ Corrupt($A) ]-> [ Out(~skA) ]
 
-This file proves, for `Model.lean`'s registry (`DH.registry`: Tamarin's full DH group
-together with the model's six destructor equations), that this is the *only* way:
+This file proves, for `Model.lean`'s base registry (`DH.baseRegistry`: the model's rules over
+Tamarin's full DH group together with the model's six destructor equations, i.e. every
+equation except the ground verify equation), that this is the *only* way:
 
 * **`ltk_secrecy`** — if `Register_key` registered `~n` for `A` (`Registered dt A ~n`) and the
   attacker knows `~n` after `p` steps (`KnownAt`, i.e. a `KU` or `KD` fact), then
@@ -66,9 +67,9 @@ goal "`Corrupt(A)` was logged before `p`".  The cases:
   hypothesis serve every earlier position.  `pub` concludes a constant; `gen_fresh` consumes
   `Fr(~n)`, which only the registering step consumes.
 
-The result is a statement about the checker's (normalized) traces; that is also the reading
-in which the agreement lemmas are proved before their transport modulo `E`
-(`ModuloTheory.holds_of_checker`).
+The result is a statement about the checker's (normalized) traces of the base model; that is
+also the reading in which the agreement lemmas are proved before their transport modulo `E`
+(`Modulo.holds_of_base`).
 
 ## When the KD-side theory rules land
 
@@ -87,7 +88,12 @@ reason it is closed under construction at a DH head.
 
 namespace TamaleanDHExample.KeySecrecy
 
-open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanDHExample.DH
+open TamaleanCore TamaleanCore.KnowledgeInvariant
+-- This file works over the model **without** the ground verify equation: `registry` and
+-- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
+-- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
+open TamaleanDHExample.DH hiding registry rtheory
+open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 open TamaleanDHExample.KeyExposure (Term Exposed exposed_construct_opaque exposed_construct_dh
   exposed_construct_dh_of_normal exposed_deconstruct exposed_sign_iff not_exposed_pk
   not_exposed_const exposed_nrm_func exposed_func_offLayer)

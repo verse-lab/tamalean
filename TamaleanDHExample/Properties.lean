@@ -9,7 +9,7 @@ import TamaleanTheories.DH.DeterminateMatch
 [`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/main/dh/model/dh.spthy).
 This file states that theory's source lemma and six trace lemmas in the
 framework's own vocabulary, one `def … : Prop` per upstream `lemma`.  The proofs
-live in `Proofs.lean` (trace lemmas) and `Trace.lean` (`exec`); this file is the
+are assembled in `Lemmas.lean`; this file is the
 statement surface, so that what is proved downstream can be read against the
 upstream text without a proof script in the way.
 
@@ -43,13 +43,9 @@ normal-form conditions have no counterpart here, so proof automation over this t
 weaker, and the source/agreement development still runs over the exponent-commutation
 fragment in `ModelComm.lean`.
 
-One translation note: `verify/2` and `true/0` with `verify(sign(m,k), pk(k)) =
-true` are declared but their equation is not registered.  No rule of the model
-uses `verify` — signature checking happens by matching `In(sign(…, skB))` — and
-the framework represents only destructor axioms whose right-hand side is a
-variable of an argument, so a `true`-valued equation is rejected by construction
-(`GRewriteRule.valid`).  Dropping an unused destructor that yields a public
-constant does not strengthen or weaken the attacker.
+The model registers every upstream equation, including `verify(sign(m, k), pk(k)) = true`
+(`Modulo.verifyEq_mem`).  `registry` below is the model with the whole theory, so every
+statement here is modulo all of `dh.spthy`'s equations.
 -/
 
 namespace TamaleanDHExample.Properties
@@ -230,8 +226,8 @@ def forwardSecrecy : Prop :=
 
 /-- `lemma exec` — executability, an *exists-trace* lemma: some run makes both
 roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces
-shape); this is the `existsTrace` form.  Proved in `Trace.lean` by an explicit
-23-step witness. -/
+shape); this is the `existsTrace` form.  Proved in `Modulo.lean` from the explicit
+23-step witness of `Trace.lean`. -/
 def exec : Prop :=
   registry.existsTrace (fun dt =>
     ∃ (i j : Nat) (a b k : protocolSig.GTerm),

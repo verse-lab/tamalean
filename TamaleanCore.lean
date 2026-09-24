@@ -78,3 +78,4 @@ import TamaleanCore.Unify
 import TamaleanCore.ValuationsBridge
 import TamaleanCore.KnowledgeInvariant
 import TamaleanCore.GroundLayer
+import TamaleanCore.GroundConservative
