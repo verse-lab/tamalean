@@ -109,7 +109,7 @@ theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTra
 of construction knowledge is the `KD → KU` coercion: `pub` needs a constant, `kuApply` needs a
 function application, and `gen_fresh` would have to consume a freshness resource that the honest
 step already consumed. -/
-theorem honestFresh_KU_source_KD {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+theorem honestFresh_KU_source_KD {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
@@ -168,7 +168,7 @@ This is the twin of `honestFresh_KU_source_KD` that holds for **every** `GTheory
 hypothesis on the normalizer at all.  A `FreshSafe` theory recovers the one-disjunct
 statement, because there the `kuApply` branch is impossible outright. -/
 theorem honestFresh_KU_source_KD_or_super {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
     {t : Sig.GTerm} (huse : HonestFreshUse dt t) (hKU : GFact.KU t ∈ state) :
@@ -236,7 +236,7 @@ def honestFreshKUAlternatives (t : Sig.GTermPattern) (ctx : Ctx Sig) :
       some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] }]
 
 /-- The derived refinement for an atomic `KU` query. -/
-def honestFreshKURefined (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKURefined (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hfs : registry.theory.FreshSafe) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUAlternatives t
@@ -268,7 +268,7 @@ def honestFreshKURefined (registry : GRuleRegistry Sig) (hstd : registry.Standar
 
 /-- **The plug-in refinement.**  Matches any `KU` query; declines (falls back to raw sources)
 unless the context pins the term to an honest freshness consumption. -/
-def honestFreshKUSources (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUSources (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh)
     (hfs : registry.theory.FreshSafe := by exact GTheory.freshSafe_of_flag _ rfl) :
     SourceRefinement registry where
@@ -657,7 +657,7 @@ def honestFreshKUAliasedAlternatives (inj : Sig.FunSym → Bool) (t : Sig.GTermP
       some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] }]
 
 /-- The alias-aware refinement for an atomic `KU` query. -/
-def honestFreshKUAliasedRefined (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUAliasedRefined (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hfs : registry.theory.FreshSafe) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
@@ -692,7 +692,7 @@ def honestFreshKUAliasedRefined (registry : GRuleRegistry Sig) (hstd : registry.
 context pins the term — up to the closure of its term equations — to an honest freshness
 consumption.  Opt-in: a protocol names this *instead of* `honestFreshKUSources`, never
 both, since a source list holds at most one `KU` catch-all. -/
-def honestFreshKUAliasedSources (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUAliasedSources (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj)
     (hfs : registry.theory.FreshSafe := by exact GTheory.freshSafe_of_flag _ rfl) :

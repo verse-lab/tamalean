@@ -42,7 +42,9 @@ way the attacker learns a term, that an exposing conclusion had an exposing prem
 * **(ii) construction at a DH symbol**: `exposed_construct_dh`, from the layer-atom law;
 * **(iii) deconstruction**: `exposed_deconstruct` — for each of the six destructor axioms, an
   exposing result came from an exposing **`KD` carrier** (the premise the rule deconstructs);
-  as a statement about the generated attacker rule, `exposed_kdApply`.
+  as a statement about the generated attacker rule, `exposed_kdApply`;
+* **(iv) theory deconstruction** (`d_exp`, …: `KD` of a DH symbol over known arguments): again
+  `exposed_nrm_func`, since every argument is a `KD` or `KU` premise.
 
 (i) and (ii), and the destructor heads as well, combine into one law with no side condition on
 the head: `exposed_nrm_func` — **normalization never invents exposure**; as a statement about
@@ -465,7 +467,8 @@ This is the step case of the secrecy induction for the attacker rules, all at on
 premises go to the induction hypothesis, `Fr` to fresh-name uniqueness, `Out` to the protocol's
 output analysis. -/
 theorem exposed_attacker_premise {n : Nat} {lr : GLawfulProtocolRule protocolSig}
-    (hlr : lr ∈ defaultAttackerRules protocolSig axioms) (ρ : protocolSig.TermValuation)
+    (hlr : lr ∈ defaultAttackerRules protocolSig axioms builtinSymbols)
+    (ρ : protocolSig.TermValuation)
     (hside : ∀ sc ∈ lr.rule.sideConditions, sc.evalT registry.theory ρ)
     {c : TermPattern}
     (hc : GFactPattern.KU c ∈ lr.rule.conclusions ∨ GFactPattern.KD c ∈ lr.rule.conclusions)
@@ -475,7 +478,7 @@ theorem exposed_attacker_premise {n : Nat} {lr : GLawfulProtocolRule protocolSig
       Exposed n (nrm (p.eval ρ)) := by
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
-  rcases hlr with ((rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hku) | hkd
+  rcases hlr with (((rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hku) | hkd) | hkdt
   · -- fr: concludes `Fr`
     simp [AttackerRules.fr] at hc
   · -- coerce: `KD x → KU x`
@@ -520,6 +523,26 @@ theorem exposed_attacker_premise {n : Nat} {lr : GLawfulProtocolRule protocolSig
       subst hc
       obtain ⟨p, hp, hexp⟩ := exposed_kdApply hax ρ h
       exact ⟨p, Or.inr (Or.inl hp), hexp⟩
+  · -- theory deconstruction (`d_exp`, …): normalization never invents exposure, and every
+    -- argument is a `KD` (position `i`) or `KU` (the others) premise
+    obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules protocolSig hkdt
+    rw [hr] at hc ⊢
+    rcases hc with hc | hc
+    · simp [AttackerRules.kdTheoryRule] at hc
+    · simp only [AttackerRules.kdTheoryRule, List.mem_singleton, GFactPattern.KD.injEq] at hc
+      subst hc
+      rw [GTermPattern.eval_func] at h
+      obtain ⟨t, ht, hexp⟩ := exposed_nrm_func f _ h
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ht
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hq
+      refine ⟨.metaVar ⟨k⟩, ?_, hexp⟩
+      have hmem : (if k = i then GFactPattern.KD (.metaVar ⟨k⟩) else .KU (.metaVar ⟨k⟩)) ∈
+          (AttackerRules.kdTheoryRule protocolSig f i).premises := by
+        simp only [AttackerRules.kdTheoryRule]
+        exact List.mem_map_of_mem hk
+      by_cases hki : k = i
+      · rw [if_pos hki] at hmem; exact Or.inr (Or.inl hmem)
+      · rw [if_neg hki] at hmem; exact Or.inl hmem
 
 /-- Reading a `K` fact of an instantiated fact list back to its pattern. -/
 private theorem mem_evalT_KU {l : List (GFactPattern protocolSig)} {ρ : protocolSig.TermValuation}
@@ -544,7 +567,7 @@ premise fact — `KU u`, `KD u`, `Fr u` or `Out u` — with `u` exposing `~n`.  
 beyond the transition itself: the side conditions and the carrier come from `GTransition`. -/
 theorem exposed_attacker_step {n : Nat} {s s' : GState protocolSig} {ra : GStep protocolSig}
     (htr : GTransition registry s ra s')
-    (hatt : ra.lawfulRule ∈ defaultAttackerRules protocolSig axioms) {t : Term}
+    (hatt : ra.lawfulRule ∈ defaultAttackerRules protocolSig axioms builtinSymbols) {t : Term}
     (ht : GFact.KU t ∈ ra.conclusion ∨ GFact.KD t ∈ ra.conclusion) (h : Exposed n t) :
     ∃ u, (GFact.KU u ∈ ra.premise ∨ GFact.KD u ∈ ra.premise ∨ GFact.Fr u ∈ ra.premise ∨
       GFact.Out u ∈ ra.premise) ∧ Exposed n u := by

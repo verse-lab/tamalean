@@ -35,7 +35,7 @@ theorem theory_opaque_occurs (xr zr : Sig.FunSym) :
 arguments, or collapsed out of an earlier-known term containing it (`f(args) ⊕ k` with
 `k` known). -/
 theorem ku_opaque_sources
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     {xr zr : Sig.FunSym} (hth : registry.theory = theory Sig xr zr)
     (f : Sig.FunSym) (hf : (xorTheory xr zr).isOpaque f = true) (args : List Sig.GTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)

@@ -240,7 +240,7 @@ theorem out_producer_protocol_law {registry : GRuleRegistry Sig}
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · exfalso
-    rw [defaultAttackerRules, List.mem_append, List.mem_append] at hAtt
+    rw [defaultAttackerRules_nil, List.mem_append, List.mem_append] at hAtt
     rcases hAtt with (hBase | hKu) | hKd
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with h | h | h | h | h | h | h
@@ -375,7 +375,7 @@ theorem extractStepKeys_move {registry : GRuleRegistry Sig}
   -- but keeps the step's own valuation so the keys carry over)
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
-  · rw [defaultAttackerRules, List.mem_append, List.mem_append] at hAtt
+  · rw [defaultAttackerRules_nil, List.mem_append, List.mem_append] at hAtt
     rcases hAtt with (hBase | hKu) | hKd
     · -- the seven signature-independent rules: none of them is a kdApply
       exfalso

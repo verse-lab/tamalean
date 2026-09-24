@@ -802,14 +802,32 @@ lemma kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
   · rw [GTermPattern.metas_eq_nil_of_publicGround hpg] at hm
     simp at hm
 
+lemma kdTheoryRule_grounded (f : Sig.FunSym) (i : Nat) :
+    (kdTheoryRule Sig f i).grounded = true := by
+  rw [GProtocolRule.grounded, List.all_eq_true]
+  intro m hm
+  refine decide_eq_true (Or.inl ?_)
+  -- the conclusion `KD f(x₁,…,xₙ)` carries exactly the argument metas, and every argument is
+  -- a premise (`KD` at position `i`, `KU` elsewhere)
+  simp only [GProtocolRule.outputMetas, kdTheoryRule, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, GFactPattern.metas_KD, GTermPattern.metas_func] at hm
+  simp only [GProtocolRule.premiseMetas, kdTheoryRule, List.flatMap_map, List.mem_flatMap,
+    apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
+    ite_self] at hm ⊢
+  exact hm
+
 /-- Every framework-generated attacker rule is variable-originating. -/
 theorem defaultAttackerRules_grounded
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
-    ∀ lr ∈ defaultAttackerRules Sig axioms, lr.rule.grounded = true := by
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (thys : List Sig.FunSym := []) :
+    ∀ lr ∈ defaultAttackerRules Sig axioms thys, lr.rule.grounded = true := by
   intro lr hlr
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
-  rcases hlr with (hlr | hlr) | hlr
+  rcases hlr with ((hlr | hlr) | hlr) | hlr
+  rotate_left 3
+  · obtain ⟨f, -, -, i, -, hr, -⟩ := mem_kdTheoryRules Sig hlr
+    rw [hr]
+    exact kdTheoryRule_grounded Sig f i
   · rcases hlr with h | h | h | h | h | h | h <;> subst h
     · exact fr_grounded Sig
     · exact coerce_grounded Sig
@@ -830,14 +848,14 @@ end AttackerRules
 /-- A registry built the standard way is variable-originating as soon as the protocol's
 own rules are (a `decide` per protocol). -/
 theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig}
-    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
-    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ protoRules)
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys ++ protoRules)
     (hproto : ∀ lr ∈ protoRules, lr.rule.grounded = true) : registry.Grounded := by
   intro lr hlr
   rw [hrules, List.mem_append] at hlr
   rcases hlr with h | h
-  · exact AttackerRules.defaultAttackerRules_grounded Sig axioms lr h
+  · exact AttackerRules.defaultAttackerRules_grounded Sig axioms thys lr h
   · exact hproto lr h
 
 -- ============================================================================

@@ -29,7 +29,14 @@ The function-dependent capabilities are generic as well:
   containing `rhs` is deconstruction knowledge, the remaining arguments
   construction knowledge.  This replaces the classic
   `kd_fst`/`kd_snd`/`kd_sdec` rules; protocol authors state *axioms*, never
-  intruder rules.
+  intruder rules;
+* **theory deconstruction** (`kdTheory`): for every symbol `f` of the model's
+  *equational builtin* (`exp`, `mult`, `inv` for Diffie-Hellman, `xor`, multiset
+  union) and every argument position `i`,
+  `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁,…,xₙ)]`, conclusion normalized as usual.
+  This is Tamarin's `d_exp`/`d_xor` family; see `kdTheoryRule` for why it is
+  needed and why it is faithful.  A free-algebra model passes no theory symbols
+  and gets no such rule.
 -/
 
 namespace TamaleanCore
@@ -217,19 +224,130 @@ def kdApplyRules (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
   axioms.map (kdApply Sig)
 
+/-- **Theory deconstruction** at one symbol `f` of the model's equational theory and one
+argument position `i`:
+`[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁,…,xₙ)]`, no action label, conclusion normalized as
+every conclusion is.
+
+**Why it is needed.**  Destructors fire only on *deconstruction* (`KD`) knowledge, and
+without this rule theory algebra happens only on the construction side (`kuApply`).  Then
+a message that surfaces only through a theory cancellation can never be taken apart: from
+`KD(<~s,~t> ⊕ ~m)` and `KD(~m)` the attacker can build `KU(<~s,~t>)`, but `fst` needs
+`KD(<~s,~t>)`, so it never learns `~s`.  Tamarin's attacker does learn it (it falsifies
+`secret_s` of the five-line model in `TamaleanMinimalExample/XorGap.lean`), so without the
+rule Tamalean would prove lemmas Tamarin refutes.
+
+**Why it is faithful.**
+* *It is what Tamarin does.*  Tamarin's deconstruction rules for its builtin theories are
+  the variants of exactly this shape: `d_exp` is `[KD x, KU y] --> [KD x^y]` (position 0 of
+  `exp`), taken modulo the DH equations; for xor, `[KD x, KU y] --> [KD x ⊕ y]` (Tamarin's
+  `d_xor` variants).  Each of those is the instance of this rule at its symbol and
+  position, and a *variant* is nothing but the instance at a particular valuation, which
+  the semantics already quantifies over and then normalizes.
+* *It adds no knowledge.*  Its premises contain `KU`/`KD` of every argument, and every
+  theory symbol is a constructor (`kuApply f` exists), so `KU f(x₁,…,xₙ)` is already
+  derivable from them.  The rule only makes the *same* term available as deconstruction
+  knowledge, so that destructors can reach what the theory's equations expose.  It
+  concludes no `KU`, emits no label, and consumes nothing (all premises are persistent
+  attacker facts).  Any symbol or position for which Tamarin has no deconstruction rule
+  (the exponent of `exp`, say, or `mult`) is covered by the same argument: the rule can
+  only produce `KD` of a term the attacker already constructs, so it changes neither the
+  attacker's knowledge nor any label.
+* *Free models are unaffected.*  The generator takes the theory's symbol list, which is
+  `[]` for a model without an equational builtin (`defaultAttackerRules`' default), and
+  then produces no rule at all. -/
+def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
+  let args : List Sig.GTermPattern :=
+    (List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩
+  { name := s!"d_{Sig.funName f}_{i}"
+    params := (List.range (Sig.funArity f)).map (⟨·⟩)
+    premises := (List.range (Sig.funArity f)).map fun k =>
+      if k = i then .KD (.metaVar ⟨k⟩) else .KU (.metaVar ⟨k⟩)
+    actions := []
+    conclusions := [.KD (.func f args)]
+    sideConditions := [] }
+
+lemma kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) (hf : Sig.isDestructor f = false) :
+    (kdTheoryRule Sig f i).valid .attacker = true := by
+  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · -- wellScoped: every meta ⟨k⟩ with k < arity f is a declared param
+    apply List.all_eq_true.mpr
+    intro id hid
+    apply List.elem_eq_true_of_mem
+    simp only [kdTheoryRule, GProtocolRule.metas, List.flatMap_map,
+      apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self,
+      GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
+      List.append_nil, List.flatMap_cons,
+      List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
+      List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
+    grind
+  · -- wellFormed: only metaVar args, and the conclusion respects the arity
+    simp [kdTheoryRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
+      apply_ite GFactPattern.wellFormed, ite_self]
+  · -- constructorOnly: f is a constructor and all args are metas
+    simp [kdTheoryRule, GProtocolRule.constructorOnly, List.all_map,
+      Function.comp_def, apply_ite GFactPattern.constructorOnly, ite_self, hf]
+
+/-- The theory-deconstruction rules for the symbols `thys` of the model's equational theory:
+one per symbol and argument position (so none for a constant such as `one` or `zero`).
+Destructor symbols are skipped, exactly as in `kuApplyRules` — no theory symbol is one. -/
+def kdTheoryRules (thys : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
+  (thys.filter (fun f => !Sig.isDestructor f)).attach.flatMap fun ⟨f, hf⟩ =>
+    (List.range (Sig.funArity f)).map fun i =>
+      { rule := kdTheoryRule Sig f i
+        role := .attacker
+        valid := kdTheoryRule_valid Sig f i (by simpa using (List.mem_filter.mp hf).2) }
+
+@[simp] theorem kdTheoryRules_nil : kdTheoryRules Sig [] = [] := rfl
+
+/-- A theory-deconstruction rule is the rule of one listed constructor symbol at one of its
+argument positions. -/
+theorem mem_kdTheoryRules {thys : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
+    (h : lr ∈ kdTheoryRules Sig thys) :
+    ∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
+      lr.rule = kdTheoryRule Sig f i ∧ lr.role = .attacker := by
+  rw [kdTheoryRules, List.mem_flatMap] at h
+  obtain ⟨⟨f, hf⟩, -, hmem⟩ := h
+  rw [List.mem_map] at hmem
+  obtain ⟨i, hi, rfl⟩ := hmem
+  obtain ⟨hf1, hf2⟩ := List.mem_filter.mp hf
+  exact ⟨f, hf1, by simpa using hf2, i, List.mem_range.mp hi, rfl, rfl⟩
+
 end AttackerRules
 
 /-- The default attacker: the signature-independent Dolev-Yao steps, the
-construction rules for every declared constructor symbol, and the destruction
-steps derived from the protocol's rewrite rules — every protocol registry
-prepends these. -/
+construction rules for every declared constructor symbol, the destruction
+steps derived from the protocol's rewrite rules, and the theory-deconstruction
+steps for the symbols `thys` of the model's equational builtin — every protocol
+registry prepends these.
+
+`thys` defaults to `[]`: a free-algebra model (no equational builtin) gets no
+theory-deconstruction rule, and its list is *exactly* the one without the
+parameter (the trailing `kdTheoryRules Sig []` is `[]`).  Every lemma stated over
+`defaultAttackerRules Sig axioms` is therefore a lemma about registries *without*
+theory rules — that is the "no theory rules" hypothesis, carried by the default. -/
 def defaultAttackerRules (Sig : GProtocolSignature)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (thys : List Sig.FunSym := []) :
     List (GLawfulProtocolRule Sig) :=
   [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
    AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
    AttackerRules.iequality Sig]
     ++ AttackerRules.kuApplyRules Sig
     ++ AttackerRules.kdApplyRules Sig axioms
+    ++ AttackerRules.kdTheoryRules Sig thys
+
+/-- Without theory symbols the default attacker is the Dolev-Yao core, construction and
+axiom destruction — the list before theory deconstruction existed. -/
+theorem defaultAttackerRules_nil (Sig : GProtocolSignature)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
+    defaultAttackerRules Sig axioms =
+      [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
+       AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
+       AttackerRules.iequality Sig]
+        ++ AttackerRules.kuApplyRules Sig
+        ++ AttackerRules.kdApplyRules Sig axioms := by
+  simp [defaultAttackerRules]
 
 end TamaleanCore

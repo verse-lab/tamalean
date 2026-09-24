@@ -20,3 +20,4 @@ import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.SpthyLemmas
 import TamaleanMinimalExample.SynthesizedPlans
 import TamaleanMinimalExample.TacticShowcase
+import TamaleanMinimalExample.XorGap

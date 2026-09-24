@@ -34,7 +34,7 @@ theorem theory_headInjective (Sig : GProtocolSignature) (exp : Sig.FunSym) :
 
 /-- `ku_opaque_sources` at the DH theory: every constructor but `exp`. -/
 theorem ku_nonExp_sources
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     {exp : Sig.FunSym} (hth : registry.theory = theory Sig exp)
     (f : Sig.FunSym) (hf : f ≠ exp) (args : List Sig.GTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)

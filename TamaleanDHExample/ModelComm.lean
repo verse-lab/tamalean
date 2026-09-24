@@ -141,7 +141,10 @@ def protocolRules : List (GLawfulProtocolRule protocolSig) :=
    Bob_init, Bob_recvAndSend, Bob_recv]
 
 /- The whole translated model is a lawful registry using the DH theory. -/
-example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
+example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbols ++ protocolRules :=
+  rfl
+/- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
+example : builtinSymbols = [Fun.exp] := rfl
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : rtheory.equations
     = (RTheory.ofAC (AC.towerSpec₁ Fun.exp)).equations ++ destructors.equations := rfl

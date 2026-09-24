@@ -53,7 +53,11 @@ and the Lean constructors are named *exactly* as the theory names them (`Fact.St
 When an equational builtin is present, the emitted registry's `theory` field selects its
 carrier (e.g. `TamaleanTheories.DHGroup.theory protocolSig ⟨.exp, .mult, .inv, .one,
 .DH_neutral, by decide⟩`); the framework then normalizes rule projections and query
-boundaries without protocol-specific calls to the normalizer.  The frontend only generates
+boundaries without protocol-specific calls to the normalizer.  The builtin's symbols are
+also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which gives the
+attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); a
+model without an equational builtin emits `defaultAttackerRules protocolSig axioms` exactly
+as before.  The frontend only generates
 that text, so core does not import the theory library: a module using a builtin must itself
 import the theory module (`TamaleanTheories.DHGroup`, `.DH`, `.Xor` or `.Multiset`).
 
@@ -463,8 +467,11 @@ def builtinRTheory : Option String → String × String
   | some "diffie-hellman-commutation" =>
       ("RTheory.ofAC (AC.towerSpec₁ .exp)", "AC.ofAC_composable _")
   | some "xor" =>
-      ("TamaleanTheories.Xor.xorTheory .xor .zero",
-       "TamaleanTheories.Xor.xorTheory_composable")
+      -- `_root_`: a model block whose namespace shadows `TamaleanTheories.Xor` (a workaround
+      -- once needed when this name was emitted without its two explicit arguments) must not
+      -- capture it.
+      ("_root_.TamaleanTheories.Xor.xorTheory .xor .zero",
+       "_root_.TamaleanTheories.Xor.xorTheory_composable _ _")
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
@@ -517,6 +524,21 @@ elab_rules : command
       let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
       emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
       let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
+      -- **The builtin's symbols reach the attacker.**  Under an equational builtin the default
+      -- attacker also gets the theory-deconstruction rules `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]`
+      -- for its symbols (`AttackerRules.kdTheoryRule`: Tamarin's `d_exp`/`d_xor`), so the
+      -- registry passes them to `defaultAttackerRules`.  A model without a builtin passes
+      -- nothing: its registry text, and so its rule list, is exactly as before.
+      let builtinSyms : List String :=
+        match tables.theory.bind equationalBuiltin with
+        | some (syms, _) => syms.map (·.1)
+        | none => []
+      let attackerRules ←
+        if builtinSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms"
+        else do
+          emitCmd ("def builtinSymbols : List Fun := [" ++
+            String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
+          pure "defaultAttackerRules protocolSig axioms builtinSymbols"
       if tables.theory == some "diffie-hellman" then
         emitCmd "def theorySymbols : TamaleanTheories.DHGroup.Symbols \
           protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
@@ -553,7 +575,7 @@ elab_rules : command
           | some "multiset" => "  theory := TamaleanTheories.Multiset.theory protocolSig .mun\n"
           | _ => "")
       emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-        s!"  rules := defaultAttackerRules protocolSig axioms ++ [{ruleNames}]\n" ++ theoryField)
+        s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField)
       -- What this model's theorems are about: the equations, with the proof that the
       -- registry's normalizer decides exactly them.  `tamarinProperty` states
       -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.

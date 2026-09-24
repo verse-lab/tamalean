@@ -53,8 +53,9 @@ private abbrev TermPattern := protocolSig.GTermPattern
 private abbrev mv (i : Nat) : TermPattern := .metaVar ⟨i⟩
 
 /-- The generated registry has the standard attacker-prefix shape required by
-the generic producer classifiers. -/
-theorem registry_standard : registry.Standard :=
+the generic producer classifiers — over the builtin's symbols, whose theory-deconstruction
+rules (`d_exp`) the attacker also has. -/
+theorem registry_standard : registry.StandardWith builtinSymbols :=
   ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
 
 /-- Normalization is argument-wise at a combined-opaque head — the carrier's own gate. -/

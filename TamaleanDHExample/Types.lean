@@ -38,6 +38,8 @@ which is an instance of `KnowledgeInvariant.knowledge_induction`.  Its cases:
 * **`pub` / `gen_fresh`**: an atom has no `format` subterm.
 * **deconstruction**: all six axioms (`extract`, `ex1`–`ex5`) project a direct argument of an
   argument-wise carrier (`sign`, `format`), so `m` sits in the carrier (induction).
+* **theory deconstruction** (`d_exp`, …: `KD` of a DH symbol applied to known arguments): the
+  collapse case again (`theory_head_closure`, shared with construction).
 * **network receipt** of a protocol `Out`:
   - `Register_key`, `Corrupt_Ltk`, `Alice_send` send `pk(~k)`, `~k`, `'g'^~x`: no `format`
     subterm (the last by the alien law again);
@@ -62,10 +64,10 @@ private abbrev Term := protocolSig.GTerm
 
 /-! ## The registry -/
 
-theorem registry_standard : registry.Standard :=
+theorem registry_standard : registry.StandardWith builtinSymbols :=
   ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
 
-theorem registry_split : ProtocolSplit registry axioms protocolRules :=
+theorem registry_split : ProtocolSplit registry axioms protocolRules builtinSymbols :=
   ⟨rfl, by decide⟩
 
 /-! ## The carrier -/
@@ -410,6 +412,21 @@ theorem case_atom : ∀ p q (hq : q < dt.length), q < p → ∀ T,
   intro p q hq hqp T hsub hT _
   exact absurd hsub (not_sub_atom hT)
 
+/-- **The collapse argument at a DH head, factored out.**  The payload is `format`-headed,
+foreign to the DH theory, so if it sits in the normal form of `f(as)` at a DH symbol `f` it
+sits in the normal form of an argument (the alien law); an argument known after `q` steps then
+hands the invariant back.  Shared by construction at a DH head (`case_ctor`) and by the
+attacker's theory deconstruction (`case_kdTheory`, Tamarin's `d_exp`). -/
+theorem theory_head_closure {dt : GDetailedTrace protocolSig} {b a x y : Term} {p q : Nat}
+    (below : Below registry dt (fun T => (fmt0 b a x y).IsSubterm T)
+      (Goal dt (fmt0 b a x y) y) p) (hqp : q < p)
+    {f : Fun} (hop : dhR.isOpaque f = false) (as : List Term)
+    (hknown : ∀ c ∈ as, KnownAt registry dt q (registry.theory.normTerm c))
+    (hsub : (fmt0 b a x y).IsSubterm (registry.theory.normTerm (.func f as))) :
+    Goal dt (fmt0 b a x y) y p := by
+  obtain ⟨c, hc, hsub'⟩ := alien_subterm hop as hsub fmt0_alien
+  exact below q hqp _ hsub' (hknown c hc)
+
 /-- **Construction.**  At an argument-wise head the payload is the constructed term — then its
 fifth argument normalizes to `y`, which the step consumed as `KU`, logged earlier — or sits in
 an argument.  At a DH head it sits in an argument by the alien law. -/
@@ -434,8 +451,26 @@ theorem case_ctor : ∀ p, Below registry dt (fun T => (fmt0 b a x y).IsSubterm 
       exact .inl ⟨j, hj, Nat.lt_trans hjq hqp, hlab⟩
     · obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
       exact below q hqp _ hsub' (.inl (hargs c' hc'))
-  · obtain ⟨c, hc, hsub'⟩ := alien_subterm hop as hsub fmt0_alien
-    exact below q hqp _ hsub' (.inl (hargs c hc))
+  · exact theory_head_closure below hqp hop as (fun c hc => .inl (hargs c hc)) hsub
+
+/-- **Theory deconstruction** (`d_exp` and its siblings at `mult`, `inv`): the conclusion is
+the normal form of a DH symbol applied to arguments all known before, so the payload sits in
+one of them — the collapse argument of `case_ctor`, verbatim. -/
+theorem case_kdTheory : ∀ p, Below registry dt (fun T => (fmt0 b a x y).IsSubterm T)
+      (Goal dt (fmt0 b a x y) y) p → ∀ q, q < dt.length → q < p →
+    ∀ f ∈ builtinSymbols, protocolSig.isDestructor f = false →
+    ∀ (as : List Term) (i : Nat) (hi : i < as.length),
+    KDAt registry dt q (registry.theory.normTerm (as[i]'hi)) →
+    (∀ j (hj : j < as.length), j ≠ i →
+      KUAt registry dt q (registry.theory.normTerm (as[j]'hj))) →
+    (∀ c ∈ as, KnownAt registry dt q (registry.theory.normTerm c)) →
+    (fmt0 b a x y).IsSubterm (registry.theory.normTerm (.func f as)) →
+    Goal dt (fmt0 b a x y) y p := by
+  intro p below q _ hqp f hf _ as _ _ _ _ hknown hsub
+  have hop : dhR.isOpaque f = false := by
+    simp only [builtinSymbols, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl <;> decide
+  exact theory_head_closure below hqp hop as hknown hsub
 
 /-- Every axiom projects a direct argument of an argument-wise carrier. -/
 theorem axiom_carrier : ∀ ax ∈ axioms, ∃ (h : Fun) (ps : List protocolSig.GTermPattern),
@@ -650,7 +685,7 @@ theorem invariant {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTrac
     ∀ p T, (fmt0 b a x y).IsSubterm T → KnownAt registry dt p T →
       Goal dt (fmt0 b a x y) y p :=
   knowledge_induction registry_standard registry_split htr _ _ Goal.mono case_atom
-    case_ctor (case_out htr) case_kd
+    case_ctor (case_out htr) case_kd case_kdTheory
 
 /-! ## `types` -/
 

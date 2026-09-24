@@ -68,7 +68,7 @@ producer, because `norm (f args)` is then an application, never a fresh atom.  S
 holds for **weak** theories too (xor, the full DH group), where the strong freshness law
 is false. -/
 theorem ku_opaque_sources
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hshape : ∀ t : Sig.GTerm,
       Spine.topShape (registry.theory.normTerm t) = Spine.topShape t)
     (f : Sig.FunSym)
@@ -206,7 +206,7 @@ available earlier.  (`u` may even be `f(args)` itself, a no-progress step such a
 What the theory has to supply: its symbols are argument-wise away from the theory
 (`hargwise`, the `RTheory` gate `isOpaque`), and the alien-head law `NormOpaqueOccurs`. -/
 theorem ku_opaque_sources_weak
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (inTheory : Sig.FunSym → Bool)
     (hocc : NormOpaqueOccurs registry.theory.normTerm inTheory)
     (hargwise : ∀ g, inTheory g = false → ∀ args : List Sig.GTerm,

@@ -159,6 +159,18 @@ example : registry.names =
 
 example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
 
+/-- **No theory, no theory deconstruction.**  The model has no equational builtin, so the
+attacker gets no `AttackerRules.kdTheoryRules`: the rule list is *exactly* the Dolev-Yao core,
+construction and axiom destruction followed by the protocol — the list as it was before theory
+deconstruction existed, so every stored plan over this registry reads the same rules. -/
+example : registry.rules =
+    [AttackerRules.fr protocolSig, AttackerRules.coerce protocolSig,
+     AttackerRules.pub protocolSig, AttackerRules.genFresh protocolSig,
+     AttackerRules.isend protocolSig, AttackerRules.irecv protocolSig,
+     AttackerRules.iequality protocolSig]
+      ++ AttackerRules.kuApplyRules protocolSig
+      ++ AttackerRules.kdApplyRules protocolSig axioms ++ protocolRules := rfl
+
 example : i1SendRule.valid .protocol = true := rfl
 example : i1SendRule.wellScoped = true := rfl
 example : i1SendRule.premisesProtocolOnly = true := rfl

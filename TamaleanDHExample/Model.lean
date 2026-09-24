@@ -131,7 +131,10 @@ def protocolRules : List (GLawfulProtocolRule protocolSig) :=
    Bob_init, Bob_recvAndSend, Bob_recv]
 
 /- The whole translated model is a lawful registry using the DH theory. -/
-example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
+example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbols ++ protocolRules :=
+  rfl
+/- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
+example : builtinSymbols = [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral] := rfl
 /- The carrier is Tamarin's full DH theory with this model's own `equations:` layered on top
 as destructors, so `E` is the union of the two. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl

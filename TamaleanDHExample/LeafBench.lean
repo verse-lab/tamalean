@@ -52,8 +52,9 @@ example : registry.theory.normTerm
 
 
 /-- The generated registry has the standard attacker-prefix shape the generic source
-classifiers need. -/
-theorem registry_standard : registry.Standard :=
+classifiers need — over the builtin's symbols, whose theory-deconstruction rules (`d_exp`)
+the attacker also has. -/
+theorem registry_standard : registry.StandardWith builtinSymbols :=
   ⟨by decide, axioms, [gen, reveal], rfl, by decide, by decide⟩
 
 /-- The one source refinement this benchmark needs: a fresh value the attacker knows was
@@ -175,7 +176,17 @@ refinement engages on `KU ?1` without a rewrite, and the two `gen` instances are
 `freshUnique` + `stepActionEq` inside the checker rather than being left to the leaf closer.
 
 The trailing `[]` is deliberate: after `rewriteObserved`, `Reveal(?0) @ #6` meets the negated
-escape `∀k, ¬Reveal(?0)@k` and the branch is pruned by `contra`, so there is no sub-plan. -/
+escape `∀k, ¬Reveal(?0)@k` and the branch is pruned by `contra`, so there is no sub-plan.
+
+**The attacker's theory deconstruction.**  The `KD(?1)` producer step now also offers the
+attacker's `d_exp` rules (`[KD x, KU y] --> [KD x^y]` at either position,
+`AttackerRules.kdTheoryRule`).  Both branches are pruned on the spot — `exp(?a, ?b) = ?1`
+against `isFresh(?1)` — so the step still has the single `irecv` case.  But a `KD`
+conclusion at the non-argwise head `exp` now exists in the registry, so the sharp fact gate
+(`registry.conclusionsArgwiseNormal`) refuses to substitute at `KD` queries: `irecv` is
+instantiated with a fresh `Out(?2)` and the equation `?2 = ?1`.  One `rewriteFact` puts the
+output back on `?1`, and every later freshened meta moves up by one (`reveal` at `#6` now
+carries `!Exp(?3, ?4)`, the second `gen`'s agent is `?3`). -/
 def expSecrecyPlan : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and knowledge noReveal))
     [.reduce (.openExistsAction knowledge)
@@ -183,12 +194,14 @@ def expSecrecyPlan : Refutation.Plan protocolSig :=
         [.reduce (.actionOrigin genQ)
           [.reduce (.producer (.KU (mv 1)))
             [.reduce (.producer (.KD (mv 1)))
-              [.reduce (.producer (.Out (mv 1)))
-                [.reduce (.rewriteFact (expF (mv 2) (mv 3)) (mv 3) (mv 1))
-                  [.reduce (.producer (expF (mv 2) (mv 1)))
-                    [.reduce (.freshUnique (mv 1))
-                      [.reduce (.stepActionEq genQ (.ProtoAction .Gen [mv 2, mv 1]))
-                        [.reduce (.rewriteObserved (revealQ (mv 2)) (mv 2) (mv 0)) []]]]]]]]]]]]
+              [.reduce (.rewriteFact (.Out (mv 2)) (mv 2) (mv 1))
+                [.reduce (.producer (.Out (mv 1)))
+                  [.reduce (.rewriteFact (expF (mv 3) (mv 4)) (mv 4) (mv 1))
+                    [.reduce (.producer (expF (mv 3) (mv 1)))
+                      [.reduce (.freshUnique (mv 1))
+                        [.reduce (.stepActionEq genQ (.ProtoAction .Gen [mv 3, mv 1]))
+                          [.reduce (.rewriteObserved (revealQ (mv 3)) (mv 3) (mv 0))
+                            []]]]]]]]]]]]]
 
 def expSecrecySeed : Refutation.Checker.Ctx protocolSig :=
   [.observed genQ ⟨0⟩, .observed (.Fresh (mv 1)) ⟨1⟩, .formula (.and knowledge noReveal)]

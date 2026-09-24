@@ -98,7 +98,7 @@ theorem withDestructors_theory_argwise
 
 /-- **`KU` sources at any combined-opaque constructor, over builtin ⊎ destructors.** -/
 theorem ku_opaque_sources_withDestructors
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)
     (hth : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))

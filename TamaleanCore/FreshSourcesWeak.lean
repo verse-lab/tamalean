@@ -99,7 +99,7 @@ no hypothesis on the theory.  In the "super" case the fresh metavariable is valu
 earlier-known superterm; every context metavariable lies below the ceiling, so the
 context's own valuation is undisturbed. -/
 theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
@@ -145,7 +145,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
 /-! ## The literal-guard refinement -/
 
 /-- The derived weak refinement for an atomic `KU` query.  No `FreshSafe` hypothesis. -/
-def honestFreshKURefinedWeak (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKURefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUWeakAlternatives t
@@ -166,7 +166,7 @@ def honestFreshKURefinedWeak (registry : GRuleRegistry Sig) (hstd : registry.Sta
 sources) unless the context pins the term to an honest freshness consumption.  Unlike
 `honestFreshKUSources` it is available for every carrier, at the price of the second,
 open "super" case. -/
-def honestFreshKUSourcesWeak (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUSourcesWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) : SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
   sourcesFor := fun σ =>
@@ -177,7 +177,7 @@ def honestFreshKUSourcesWeak (registry : GRuleRegistry Sig) (hstd : registry.Sta
 /-! ## The alias-aware refinement -/
 
 /-- The alias-aware weak refinement for an atomic `KU` query. -/
-def honestFreshKUAliasedRefinedWeak (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUAliasedRefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
@@ -199,7 +199,7 @@ def honestFreshKUAliasedRefinedWeak (registry : GRuleRegistry Sig) (hstd : regis
 term — up to the closure of its term equations — to an honest freshness consumption.
 Opt-in like `honestFreshKUAliasedSources`: a source list holds at most one `KU`
 catch-all. -/
-def honestFreshKUAliasedSourcesWeak (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUAliasedSourcesWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) : SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
@@ -244,7 +244,7 @@ is realized at the context's own valuation; otherwise the second, with the fresh
 metavariable valued at `u` — every context metavariable lies below the ceiling, so the
 context's own valuation is undisturbed. -/
 theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -291,7 +291,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
         GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hKD
 
 /-- The derived chased refinement for an atomic `KU` query. -/
-def honestFreshKURefinedChased (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKURefinedChased (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
   alternatives := honestFreshKUChasedAlternatives t
@@ -313,7 +313,7 @@ sources) unless the context pins the term to an honest freshness consumption.  L
 `honestFreshKUSourcesWeak` it is available without `FreshSafe`; unlike it, its second case
 is a `KD` fact — the input of the output-anchoring layer — at the price of the carrier's
 subterm freshness law. -/
-def honestFreshKUSourcesChased (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def honestFreshKUSourcesChased (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm) :
     SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
@@ -324,7 +324,7 @@ def honestFreshKUSourcesChased (registry : GRuleRegistry Sig) (hstd : registry.S
 
 /-- The alias-aware chased refinement for an atomic `KU` query. -/
 def honestFreshKUAliasedRefinedChased (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
@@ -345,7 +345,7 @@ def honestFreshKUAliasedRefinedChased (registry : GRuleRegistry Sig)
 /-- **The alias-aware plug-in chased refinement.**  Opt-in like the other `KU` catch-alls:
 a source list holds at most one. -/
 def honestFreshKUAliasedSourcesChased (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) : SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)

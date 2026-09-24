@@ -625,7 +625,7 @@ variable {Sig : GProtocolSignature}
 consumed fresh atom the only immediate source of construction knowledge is the `KD → KU`
 coercion. -/
 theorem honestFresh_KU_source_KD_of_constructors {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
     {t : Sig.GTerm} (huse : HonestFreshUse dt t) (hKU : GFact.KU t ∈ state)
@@ -676,7 +676,7 @@ theorem honestFresh_KU_source_KD_of_constructors {registry : GRuleRegistry Sig}
 
 /-- The derived refinement for an atomic `KU` query, under the conditional law. -/
 def honestFreshKURefined_of_constructors (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hfs : registry.theory.FreshSafeOnConstructors) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUAlternatives t
@@ -709,7 +709,7 @@ def honestFreshKURefined_of_constructors (registry : GRuleRegistry Sig)
 
 /-- **The plug-in refinement**, under the conditional law. -/
 def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hfs : registry.theory.FreshSafeOnConstructors := by
       exact GTheory.ConstructorStructural.freshSafeOnConstructors
         (GTheory.constructorStructural_spec _ rfl)) :
@@ -722,7 +722,7 @@ def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)
 
 /-- The alias-aware refinement for an atomic `KU` query, under the conditional law. -/
 def honestFreshKUAliasedRefined_of_constructors (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hfs : registry.theory.FreshSafeOnConstructors) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
@@ -756,7 +756,7 @@ def honestFreshKUAliasedRefined_of_constructors (registry : GRuleRegistry Sig)
 
 /-- **The alias-aware plug-in refinement**, under the conditional law. -/
 def honestFreshKUAliasedSources_of_constructors (registry : GRuleRegistry Sig)
-    (hstd : registry.Standard) (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj)
     (hfs : registry.theory.FreshSafeOnConstructors := by
       exact GTheory.ConstructorStructural.freshSafeOnConstructors

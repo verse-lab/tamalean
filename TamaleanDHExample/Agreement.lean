@@ -375,20 +375,47 @@ private theorem axiom_carrier {ax : GLawfulRewriteRule protocolSig.toGTermSignat
   · exact .inr ⟨⟨3, by decide⟩, rfl, rfl⟩
   · exact .inr ⟨⟨4, by decide⟩, rfl, rfl⟩
 
-/-- **The DH anchoring lemma.**  Whenever `KD(c)` is reachable, some `Out(o)` is
-reachable strictly earlier and `c` is extractable from `o`.
+/-- A theory-deconstruction step of this registry concludes an exponentiation: its
+symbol is `exp` (the builtin's only symbol), and the carrier keeps the head and arity of a
+non-destructor application (`shapeSafe_of_nonDestructor`). -/
+theorem kdTheory_conclusion_exp {f : Fun} (hf : f ∈ builtinSymbols) (as : List Term)
+    (hlen : as.length = protocolSig.funArity f) :
+    ∃ b e, registry.theory.normTerm (.func f as) = expT b e := by
+  simp only [builtinSymbols, List.mem_singleton] at hf
+  subst hf
+  have hsh := norm_shape (shapeSafe_of_nonDestructor (g := Fun.exp) rfl) as
+  rw [hlen, show protocolSig.funArity Fun.exp = 2 from rfl] at hsh
+  generalize registry.theory.normTerm (.func Fun.exp as) = t at hsh ⊢
+  match t, hsh with
+  | .func g [b, e], hsh =>
+      have hg : g = Fun.exp := by simpa [Spine.topShape] using hsh
+      exact ⟨b, e, by rw [hg]; rfl⟩
+  | .func _ [], hsh => simp [Spine.topShape] at hsh
+  | .func _ [_], hsh => simp [Spine.topShape] at hsh
+  | .func _ (_ :: _ :: _ :: _), hsh => simp [Spine.topShape] at hsh
+  | .fresh _, hsh => simp [Spine.topShape] at hsh
+  | .const _, hsh => simp [Spine.topShape] at hsh
+
+/-- **The DH anchoring lemma.**  Whenever `KD(c)` is reachable, either some `Out(o)` is
+reachable strictly earlier and `c` is extractable from `o`, or `c` is an exponentiation.
 
 This is `DerivedSources.kd_extractable_of_out` redone for a normalizing theory:
 `irecv` gives `o = c`, and a `kdApply` step prepends one destructor to the chain
 that, by induction on trace position, already reaches its carrier.  The step
 that the syntactic proof gets for free — the carrier's normal form is the
-constructor applied to normalized arguments — is `norm_sign`/`norm_format`. -/
+constructor applied to normalized arguments — is `norm_sign`/`norm_format`.
+
+The second disjunct is the attacker's theory deconstruction (`d_exp`, Tamarin's rule of
+the same name): from `KD(x)` and `KU(y)` it has `KD(x^y)`, which no output need contain.
+It is harmless for every use below — an exponentiation is not `Peelable`, so no destructor
+takes it apart, and no signature or wire message is one. -/
 theorem kd_anchored {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState protocolSig},
       GSteps registry initialState (dt.take i) s →
       ∀ {c : Term}, GFact.KD c ∈ s →
-        ∃ o, ReachableRaw dt i (GFact.Out o) ∧ ExtractionPath c o := by
+        (∃ o, ReachableRaw dt i (GFact.Out o) ∧ ExtractionPath c o) ∨
+          ∃ b e, c = expT b e := by
   intro i
   induction i using Nat.strong_induction_on with
   | _ i ih =>
@@ -398,8 +425,20 @@ theorem kd_anchored {dt : GDetailedTrace protocolSig}
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     have htheory : (dt[p]'hp).theory = registry.theory :=
       registry.step_theory ⟨_final, hsteps⟩ hp
-    rcases kd_producer_classification registry_standard hrule hconcl with
-        hirecv | ⟨rho, hkd, hcarrier1, _id, _hrhs⟩
+    rcases kd_producer_classification_with registry_standard hrule hconcl with
+        hirecv | ⟨rho, hkd, hcarrier1, _id, _hrhs⟩ | ⟨f, hf, _hnd, idx, hidx, hkdt⟩
+    rotate_left 2
+    · -- `d_exp`: the conclusion is an exponentiation
+      right
+      rw [GStep.conclusion, hkdt] at hconcl
+      simp only [AttackerRules.kdTheoryRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+        List.mem_singleton, GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
+        GFactPattern.eval, GFact.KD.injEq, GTermPattern.eval_func, List.map_map,
+        Function.comp_def, GTermPattern.eval_metaVar, htheory] at hconcl
+      obtain ⟨b, e, h⟩ := kdTheory_conclusion_exp hf
+        ((List.range (protocolSig.funArity f)).map fun n => (dt[p]'hp).valuation ⟨n⟩)
+        (by simp)
+      exact ⟨b, e, hconcl.trans h⟩
     · -- `irecv`: the output itself
       have hval : registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) = c := by
         rw [GStep.conclusion, hirecv] at hconcl
@@ -416,7 +455,7 @@ theorem kd_anchored {dt : GDetailedTrace protocolSig}
             GFact.mapTerms, GFactPattern.eval, AttackerRules.x,
             AttackerRules.x_id, GTermPattern.eval_metaVar]
           rw [hval]
-      exact ⟨c, ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl c⟩
+      exact .inl ⟨c, ⟨p, hpi, state0, hpre0, htrans.premise_avail _ hOutPrem⟩, .refl c⟩
     · -- `kdApply ρ`: prepend one destructor step
       obtain ⟨carrier, hfilter⟩ :
           ∃ a, rho.args.filter (rho.rhs.occursIn ·) = [a] := by
@@ -464,8 +503,10 @@ theorem kd_anchored {dt : GDetailedTrace protocolSig}
           rw [hpar]
           simpa [signT] using norm_sign (tv' ⟨0⟩) (tv' ⟨1⟩)
         rw [hparN] at hKDcarrier
-        obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDcarrier
-        refine ⟨o, ?_, ?_⟩
+        obtain ⟨o, hOut, hchain⟩ | ⟨b, e, hbe⟩ := ih p hpi hpre0 hKDcarrier
+        rotate_left
+        · exact absurd hbe (by simp [signT, expT])
+        refine .inl ⟨o, ?_, ?_⟩
         · obtain ⟨q, hq, hrest⟩ := hOut
           exact ⟨q, Nat.lt_trans hq hpi, hrest⟩
         · have hcv : c = registry.theory.normTerm (tv' ⟨0⟩) := by
@@ -490,14 +531,16 @@ theorem kd_anchored {dt : GDetailedTrace protocolSig}
           simpa [formatT] using
             norm_format (tv' ⟨0⟩) (tv' ⟨1⟩) (tv' ⟨2⟩) (tv' ⟨3⟩) (tv' ⟨4⟩)
         rw [hparN] at hKDcarrier
-        obtain ⟨o, hOut, hchain⟩ := ih p hpi hpre0 hKDcarrier
+        obtain ⟨o, hOut, hchain⟩ | ⟨b, e, hbe⟩ := ih p hpi hpre0 hKDcarrier
+        rotate_left
+        · exact absurd hbe (by simp [formatT, expT])
         have hbound : ReachableRaw dt i (GFact.Out o) := by
           obtain ⟨q, hq, hrest⟩ := hOut
           exact ⟨q, Nat.lt_trans hq hpi, hrest⟩
         have hcv : c = registry.theory.normTerm (tv' ⟨j.val⟩) := by
           rw [hc_eq, hchi]; rfl
         rw [hcv]
-        refine ⟨o, hbound, ?_⟩
+        refine .inl ⟨o, hbound, ?_⟩
         match j with
         | ⟨0, _⟩ => exact .ex1 hchain
         | ⟨1, _⟩ => exact .ex2 hchain
@@ -1188,8 +1231,13 @@ theorem deconstruction_bound {dt : GDetailedTrace protocolSig}
         obtain ⟨j, hj, sj, hprej, hmem⟩ := hKD
         have hmem' : GFact.KD (.func f args) ∈ sj := by
           simpa [registry.theory.normFact_eq, GFact.mapTerms, hnt] using hmem
-        obtain ⟨o, ⟨j', hj', sj', hprej', hOut'⟩, hto⟩ :=
+        obtain ⟨o, ⟨j', hj', sj', hprej', hOut'⟩, hto⟩ | ⟨b, e, hbe⟩ :=
           kd_anchored htr j hprej hmem'
+        rotate_left
+        · -- an exponentiation has an opaque head only if it is not `exp`
+          simp only [expT, GTerm.func.injEq] at hbe
+          rw [hbe.1] at hf
+          exact absurd hf (by decide)
         have hlt : j' < i := Nat.lt_trans hj' hj
         exact Known.mono (by omega)
           ((ih j' hlt).2 sj' hprej' o u hOut' (path.trans hto) hsign)
@@ -1255,7 +1303,9 @@ theorem signed_kd_sources {dt : GDetailedTrace protocolSig}
   induction i using Nat.strong_induction_on with
   | _ i ih =>
     intro state hpre m k hKD
-    obtain ⟨o, ⟨j, hj, sj, hprej, hOut⟩, hpath⟩ := kd_anchored htr i hpre hKD
+    obtain ⟨o, ⟨j, hj, sj, hprej, hOut⟩, hpath⟩ | ⟨b, e, hbe⟩ := kd_anchored htr i hpre hKD
+    rotate_left
+    · exact absurd hbe (by simp [signT, expT])
     rcases (deconstruction_bound htr j).2 sj hprej o (signT m k) hOut hpath
         ⟨m, k, rfl⟩ with hrecv | hbuilt
     · exact .inl (ReachableFactBefore.mono (by omega)

@@ -46,7 +46,7 @@ theorem theory_opaque_occurs (syms : Symbols Sig.toGTermSignature) :
 *collapsed out of* an earlier-known term `u` that contains `f args` — e.g. `u = f(args)^x`
 together with `inv(x)`. -/
 theorem ku_opaque_sources
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms)
     (f : Sig.FunSym) (hf : opaqueGate syms f = true) (args : List Sig.GTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)

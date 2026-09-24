@@ -63,8 +63,9 @@ def bobPayloadP (B A X Y : TermPattern) : TermPattern :=
   appP .format [constP "0", B, A, X, Y]
 
 /-- The generated registry has the standard attacker-prefix shape required by
-the generic producer classifiers. -/
-theorem registry_standard : registry.Standard :=
+the generic producer classifiers — over the builtin's symbols, whose theory-deconstruction
+rules (`d_exp`) the attacker also has. -/
+theorem registry_standard : registry.StandardWith builtinSymbols :=
   ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
 
 /-! ## The combined carrier: gates and their consequences

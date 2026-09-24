@@ -107,7 +107,7 @@ standard registry:
 
 The `KD u` is reachable strictly before `i` — `ReachableFactBefore` is strict — so the derived
 source case gets its ordering edge as usual. -/
-theorem honestFresh_KU_chase {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+theorem honestFresh_KU_chase {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {n : Nat} (huse : HonestFreshUse dt (.fresh n))
@@ -188,7 +188,7 @@ term containing it, strictly earlier.  This is `honestFresh_KU_source_KD_or_supe
 open-ended second disjunct closed off — over any theory satisfying `NormFreshSubterm`, and
 without `FreshSafe`. -/
 theorem honestFresh_KU_source_KD_chased {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {n : Nat} (huse : HonestFreshUse dt (.fresh n))
@@ -201,7 +201,7 @@ theorem honestFresh_KU_source_KD_chased {registry : GRuleRegistry Sig}
 /-- The same, phrased over an arbitrary honestly consumed term `t` — the interface of
 `honestFresh_KU_source_KD_or_super`.  (`t` is a fresh atom by `HonestFreshUse.isFresh`.) -/
 theorem honestFresh_KU_source_KD_chased' {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) (hwf : registry.frFromFresh)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)

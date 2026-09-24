@@ -210,20 +210,40 @@ def axiomDeconWF (ax : GLawfulRewriteRule Sig.toGTermSignature) : Bool :=
   decide ((ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1) &&
     (match ax.rule.rhs with | .metaVar _ => true | _ => false)
 
-/-- A **standard** registry: the default attacker rules for some rewrite axioms, followed
-by protocol rules that conclude no `KU`/`KD` fact directly, with well-formed destructor
-axioms.  This is what lets us classify the producers of an attacker fact (any `KU`-producer
-is `coerce`/`pub`/`genFresh`/`kuApply`; any `KD`-producer is `irecv`/`kdApply`).
+/-- A **standard registry over the theory symbols `thys`**: the default attacker rules for
+some rewrite axioms and the theory-deconstruction rules for `thys`
+(`AttackerRules.kdTheoryRules`), followed by protocol rules that conclude no `KU`/`KD` fact
+directly, with well-formed destructor axioms.  The `KU` producers are the same for every
+`thys` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`); the `KD`
+producers are `irecv`/`kdApply` and, when `thys ≠ []`, the theory-deconstruction rules.
+
+Decidable for a concrete registry — `⟨by decide, _, _, _, rfl, by decide, by decide⟩`, or
+`by decide` outright. -/
+def _root_.TamaleanCore.GRuleRegistry.StandardWith (registry : GRuleRegistry Sig)
+    (thys : List Sig.FunSym) : Prop :=
+  registry.freshPayloadCheck = true ∧
+  ∃ (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig)),
+    registry.rules = defaultAttackerRules Sig axioms thys ++ ps ∧
+    ps.all protoConcludesNoAttacker = true ∧
+    axioms.all axiomDeconWF = true
+
+/-- A **standard** registry: the default attacker rules for some rewrite axioms, **without
+theory-deconstruction rules**, followed by protocol rules that conclude no `KU`/`KD` fact
+directly, with well-formed destructor axioms.  This is what lets us classify the producers
+of an attacker fact (any `KU`-producer is `coerce`/`pub`/`genFresh`/`kuApply`; any
+`KD`-producer is `irecv`/`kdApply`).
+
+It is `StandardWith registry []`: every free-algebra registry is standard, a registry over an
+equational builtin (whose theory symbols generate `kdTheory` rules) is `StandardWith` its
+symbols instead.  The anchoring, keyed-extraction and derived-source layers — which read
+every `KD` fact as a deconstruction of an output — are stated for `Standard` registries:
+over a theory, `KD x^y` can be *built* by `d_exp`, and those layers' conclusions are false.
 
 The conditions are **decidable** — `by decide` discharges `Standard` for any concrete
 registry of the `defaultAttackerRules ++ ps` shape. -/
 def _root_.TamaleanCore.GRuleRegistry.Standard (registry : GRuleRegistry Sig) : Prop :=
-  registry.freshPayloadCheck = true ∧
-  ∃ (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (ps : List (GLawfulProtocolRule Sig)),
-    registry.rules = defaultAttackerRules Sig axioms ++ ps ∧
-    ps.all protoConcludesNoAttacker = true ∧
-    axioms.all axiomDeconWF = true
+  registry.StandardWith []
 
 /-- `protoConcludesNoAttacker` rules out `KU` conclusions (Bool → Prop). -/
 theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
@@ -264,9 +284,10 @@ private theorem deconWF_of_all {axms : List (GLawfulRewriteRule Sig.toGTermSigna
 
 /-- In a standard registry, any step concluding a `KU` fact fired one of the fixed
 construction rules: `coerce`, `pub`, `genFresh`, or some `kuApply f`.  (Protocol rules
-conclude no `KU`; the other attacker rules conclude `Fr`/`In`/`KD`/nothing.) -/
-theorem ku_producer_classification {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) {step : GStep Sig}
+conclude no `KU`; the other attacker rules conclude `Fr`/`In`/`KD`/nothing.)  This holds
+over any theory symbols: the theory-deconstruction rules conclude `KD`. -/
+theorem ku_producer_classification {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
+    (hstd : registry.StandardWith thys) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.coerce Sig ∨
@@ -292,8 +313,8 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
-    rw [List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with (hBase | hKu) | hKd
+    rw [List.mem_append, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with ((hBase | hKu) | hKd) | hKdT
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with h | h | h | h | h | h | h
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.fr])
@@ -310,19 +331,24 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
       obtain ⟨ax, _, haxeq⟩ := hKd
       exact absurd (haxeq ▸ hfpmem)
         (by simp [AttackerRules.kdApply, AttackerRules.kdApplyRule])
+    · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
+      exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdTheoryRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
 
-/-- In a standard registry, any step concluding a `KD` fact fired `irecv` (network
-receipt) or some `kdApply ρ` (deconstruction).  (Protocol rules conclude no `KD`; the
-other attacker rules conclude `Fr`/`KU`/`In`/nothing.) -/
-theorem kd_producer_classification {registry : GRuleRegistry Sig}
-    (hstd : registry.Standard) {step : GStep Sig}
+/-- Over a registry that is standard for the theory symbols `thys`, any step concluding a
+`KD` fact fired `irecv` (network receipt), some `kdApply ρ` (deconstruction), or the
+theory-deconstruction rule of some `f ∈ thys` at some position `i` (`d_exp`, `d_xor`, …).
+(Protocol rules conclude no `KD`; the other attacker rules conclude `Fr`/`KU`/`In`/nothing.) -/
+theorem kd_producer_classification_with {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
+    (hstd : registry.StandardWith thys) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KD t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.irecv Sig ∨
-    ∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ ∧
+    (∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ ∧
       (ρ.args.filter (ρ.rhs.occursIn ·)).length = 1 ∧
-      ∃ id : TermMetaId, ρ.rhs = GTermPattern.metaVar id := by
+      ∃ id : TermMetaId, ρ.rhs = GTermPattern.metaVar id) ∨
+    ∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
+      step.lawfulRule.rule = AttackerRules.kdTheoryRule Sig f i := by
   obtain ⟨_, axioms, ps, hrules, hnoKUKD, hdeconB⟩ := hstd
   have hnoKD := noKD_of_all hnoKUKD
   have hdecon := deconWF_of_all hdeconB
@@ -343,8 +369,8 @@ theorem kd_producer_classification {registry : GRuleRegistry Sig}
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
-    rw [List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with (hBase | hKu) | hKd
+    rw [List.mem_append, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with ((hBase | hKu) | hKd) | hKdT
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with h | h | h | h | h | h | h
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.fr])
@@ -360,8 +386,25 @@ theorem kd_producer_classification {registry : GRuleRegistry Sig}
     · rw [AttackerRules.kdApplyRules, List.mem_map] at hKd
       obtain ⟨ax, hax_mem, haxeq⟩ := hKd
       obtain ⟨hcarrier, hvar⟩ := hdecon ax hax_mem
-      exact Or.inr ⟨ax.rule, by rw [← haxeq]; rfl, hcarrier, hvar⟩
+      exact Or.inr (Or.inl ⟨ax.rule, by rw [← haxeq]; rfl, hcarrier, hvar⟩)
+    · obtain ⟨f, hf, hnd, i, hi, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
+      exact Or.inr (Or.inr ⟨f, hf, hnd, i, hi, hr⟩)
   · exact absurd hfpmem (hnoKD _ hPs p)
+
+/-- In a standard registry, any step concluding a `KD` fact fired `irecv` (network
+receipt) or some `kdApply ρ` (deconstruction).  (Protocol rules conclude no `KD`; the
+other attacker rules conclude `Fr`/`KU`/`In`/nothing.)  This is where "no theory rules"
+is used: a `Standard` registry has no theory-deconstruction rule. -/
+theorem kd_producer_classification {registry : GRuleRegistry Sig}
+    (hstd : registry.Standard) {step : GStep Sig}
+    (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
+    (hC : GFact.KD t ∈ step.conclusion) :
+    step.lawfulRule = AttackerRules.irecv Sig ∨
+    ∃ ρ, step.lawfulRule.rule = AttackerRules.kdApplyRule Sig ρ ∧
+      (ρ.args.filter (ρ.rhs.occursIn ·)).length = 1 ∧
+      ∃ id : TermMetaId, ρ.rhs = GTermPattern.metaVar id :=
+  (kd_producer_classification_with hstd hmem hC).imp_right fun h =>
+    h.resolve_right (by simp)
 
 /-! ## Extractability: the attacker's deconstruction chain
 
@@ -451,6 +494,31 @@ theorem kdPrem_map_inj {r : Sig.GTermPattern} :
         by_cases ha : r.occursIn a <;> by_cases hb : r.occursIn b <;>
           simp [ha, hb] at hhd <;> simp [hhd]
 
+/-- A theory-deconstruction rule is no `kdApply` rule: its `KD` premise is the bare argument
+`xᵢ`, while a `kdApply` rule's `KD` premises are the arguments its rhs occurs in — and the rhs
+would have to be the conclusion `f(x₁,…,xₙ)`, which occurs in no metavariable. -/
+theorem kdTheoryRule_ne_kdApplyRule {f : Sig.FunSym} {i : Nat} (hi : i < Sig.funArity f)
+    (ρ : GRewriteRule Sig.toGTermSignature) :
+    AttackerRules.kdTheoryRule Sig f i ≠ AttackerRules.kdApplyRule Sig ρ := by
+  intro heq
+  have hrhs : ρ.rhs = .func f ((List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩) := by
+    have := congrArg GProtocolRule.conclusions heq
+    simp [AttackerRules.kdTheoryRule, AttackerRules.kdApplyRule] at this
+    exact this.symm
+  have hprem : GFactPattern.KD (.metaVar ⟨i⟩) ∈ (AttackerRules.kdApplyRule Sig ρ).premises := by
+    rw [← heq]
+    simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range]
+    exact ⟨i, hi, by simp⟩
+  simp only [AttackerRules.kdApplyRule, List.mem_map] at hprem
+  obtain ⟨a, _, ha⟩ := hprem
+  by_cases hocc : ρ.rhs.occursIn a = true
+  · rw [if_pos hocc, GFactPattern.KD.injEq] at ha
+    subst ha
+    rw [hrhs] at hocc
+    simp [GTermPattern.occursIn] at hocc
+  · rw [if_neg hocc] at ha
+    cases ha
+
 /-- **Extraction steps come from the declared rewrite axioms.**  In a standard registry the
 only rules that conclude `KD` from a `KD` premise are the generated `kdApply` rules, so every
 extraction step is one destructor axiom in action: its carrier matched the parent, and the
@@ -458,7 +526,8 @@ child is the corresponding instance of its rhs.  Case-splitting on the (concrete
 axiom list is how a protocol discharges `SelfAnchored`. -/
 theorem ExtractStep.axiom_inversion {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    {thys : List Sig.FunSym}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys ++ ps)
     (hps : ps.all protoConcludesNoAttacker = true)
     {parent child : Sig.GTerm} (h : ExtractStep registry parent child) :
     ∃ ax ∈ axioms, ∃ carrier : Sig.GTermPattern, ∃ tv : Sig.TermValuation,
@@ -467,8 +536,12 @@ theorem ExtractStep.axiom_inversion {registry : GRuleRegistry Sig}
   obtain ⟨ρ, carrier, tv, ⟨lr, hmem, heq⟩, hfilter, hparent, hchild⟩ := h
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
-  · rw [defaultAttackerRules, List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with (hBase | hKu) | hKd
+  · rw [defaultAttackerRules, List.mem_append, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with ((hBase | hKu) | hKd) | hKdT
+    rotate_left 3
+    · -- theory deconstruction is not a `kdApply`
+      obtain ⟨f, -, -, i, hi, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
+      exact absurd (hr.symm.trans heq) (kdTheoryRule_ne_kdApplyRule hi ρ)
     · -- the seven signature-independent rules: none of them is a `kdApply`
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with hr | hr | hr | hr | hr | hr | hr
