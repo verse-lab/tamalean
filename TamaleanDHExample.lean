@@ -7,3 +7,6 @@ import TamaleanDHExample.RoutingComm
 import TamaleanDHExample.Sources
 import TamaleanDHExample.SourcesGroup
 import TamaleanDHExample.Trace
+import TamaleanDHExample.Types
+import TamaleanDHExample.KeyExposure
+import TamaleanDHExample.KeyAlgebra
