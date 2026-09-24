@@ -2,6 +2,7 @@ import TamaleanCore.AtomicSources
 import TamaleanCore.KeyedExtraction
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.HybridChecks
 
 /-!
 # The derived anchored source, integrated into MinimalPSK

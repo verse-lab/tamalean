@@ -730,6 +730,12 @@ def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
       -- surfaced observations; unfolded, they are ordinary equations between the very
       -- `normTerm` terms the rest of the leaf is phrased in.
       GTheory.TermEq,
+      -- The modulo-`E` statement normalizes a quantified message variable on the way in,
+      -- and `evalT` normalizes it again, so a negated universal arrives quantified over
+      -- `normTerm (normTerm t)` while the surfaced observations carry a single `normTerm`.
+      -- Instantiating one from the other is then a semantic step no leaf tactic will take.
+      -- Idempotence collapses the two and the shapes line up again.
+      GTheory.normTerm_idempotent,
       List.getD] at $henv:ident)))
 
 /-- The fixed leaf-discharge closer, run after the prelude. -/
