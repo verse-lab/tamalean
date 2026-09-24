@@ -776,8 +776,11 @@ lemma kuApplyRule_grounded (f : Sig.FunSym) : (kuApplyRule Sig f).grounded = tru
   rw [GProtocolRule.grounded, List.all_eq_true]
   intro m hm
   refine decide_eq_true (Or.inl ?_)
+  -- the step's outputs are its conclusion *and* its `KU` label; both carry exactly the
+  -- argument metas, so the two membership disjuncts are one and the same
   simp only [GProtocolRule.outputMetas, kuApplyRule, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil, GFactPattern.metas_KU, GTermPattern.metas_func] at hm
+    List.append_nil, GFactPattern.metas_KU, GActionPattern.metas_KU, GTermPattern.metas_func,
+    List.mem_append, or_self] at hm
   simp only [GProtocolRule.premiseMetas, kuApplyRule, List.flatMap_map, List.mem_flatMap,
     GFactPattern.metas_KU] at hm ⊢
   exact hm

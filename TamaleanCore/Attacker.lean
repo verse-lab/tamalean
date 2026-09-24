@@ -117,15 +117,22 @@ def iequality : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- Attacker construction for one constructor symbol:
-`[KU x₁, …, KU xₙ] --> [KU f(x₁,…,xₙ)]` — the attacker can apply any function
-to known values. -/
+`[KU x₁, …, KU xₙ] --[KU f(x₁,…,xₙ)]-> [KU f(x₁,…,xₙ)]` — the attacker can apply any
+function to known values.
+
+The step is labelled with the constructed term, exactly like Tamarin's construction rules
+(`c_f`) and like this file's own `coerce`, `pub` and `gen_fresh`.  The label is what a
+lemma's `KU(t) @ #j` atom reads.  Without it, `KU(t)` could never hold for a term the
+attacker *built*, and a Tamarin `[sources]` lemma of the usual shape
+`… ==> (Ex #j. KU(y) @ #j & #j < #i) | …` would be false here while true in Tamarin: an
+attacker who constructs its own share `'g'^~a` would leave no `KU` action behind. -/
 def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
   { name := s!"ku_{Sig.funName f}"
     params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := args.map .KU
-    actions := []
+    actions := [.KU (.func f args)]
     conclusions := [.KU (.func f args)]
     sideConditions := [] }
 
@@ -138,13 +145,14 @@ lemma kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
     intro id hid
     apply List.elem_eq_true_of_mem
     simp only [kuApplyRule, GProtocolRule.metas, GFactPattern.metas_KU,
-      GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
+      GActionPattern.metas_KU, GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
       List.append_nil, List.flatMap_cons, List.flatMap_map,
       List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
       List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
     grind
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
-    simp [kuApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def]
+    simp [kuApplyRule, GProtocolRule.wellFormed, GActionPattern.wellFormed,
+      List.all_map, Function.comp_def]
   · -- constructorOnly: f is a constructor and all args are metas
     simp [kuApplyRule, GProtocolRule.constructorOnly, List.all_map,
       Function.comp_def, hf]
