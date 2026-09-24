@@ -736,7 +736,24 @@ def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
       -- Instantiating one from the other is then a semantic step no leaf tactic will take.
       -- Idempotence collapses the two and the shapes line up again.
       GTheory.normTerm_idempotent,
-      List.getD] at $henv:ident)))
+      List.getD] at $henv:ident
+    -- `enterPropertyGoal` *folds* the property's own action atoms into
+    -- `registry.actionAtIdx dt a i`, while leaf realization produces the raw
+    -- `dt.actionAtIdx (normAction a) i`.  The two are definitionally equal --
+    -- `GRuleRegistry.actionAtIdx_eq` is `rfl` -- so the kernel never sees a
+    -- difference, but `grind` compares syntactically and does not unfold a
+    -- semireducible `def`.  Unroll the folded form so both halves of the leaf
+    -- agree; without this, a leaf whose contradiction needs the antecedent
+    -- cannot see it.
+    --
+    -- The antecedent also still carries the slot renaming as `if {val := i} = {val := j}`
+    -- chains: `henv` goes through a full `simp`, whose literal simprocs decide them, but
+    -- the antecedent is only ever touched by `simp only`, which runs no simprocs it is not
+    -- given.  `TermMetaId.mk.injEq` + `Nat.reduceEqDiff` + `reduceIte` decide them.
+    try simp only [← TamaleanCore.GRuleRegistry.actionAtIdx_eq,
+      GTheory.normAction_eq, GAction.mapTerms, List.map_cons, List.map_nil,
+      TermMetaId.mk.injEq, Nat.reduceEqDiff, reduceIte,
+      GTheory.normTerm_idempotent] at *)))
 
 /-- The fixed leaf-discharge closer, run after the prelude. -/
 def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
