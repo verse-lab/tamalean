@@ -77,4 +77,6 @@ import TamaleanCore.TraceFormula
 import TamaleanCore.Unify
 import TamaleanCore.ValuationsBridge
 import TamaleanCore.KnowledgeInvariant
+import TamaleanCore.KnowledgeAtom
+import TamaleanCore.FreshOrigin
 import TamaleanCore.GroundLayer
