@@ -201,7 +201,8 @@ private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
   let goalTy ← mkEq lhs observed
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD]))
+    (← `(tactic| simp [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD,
+      TermValuation.set]))
   unless rem.isEmpty do
     throwError "check: could not prove the eval equation{indentExpr goalTy}"
   instantiateMVars mv
@@ -626,7 +627,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
       -- Re-check the supplied plan against this exact normalized seed in the kernel.
       let chk ← mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
-      let hchk ← withOptions (·.setNat ``maxRecDepth 8000) do
+      let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
         -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
         -- reduction of its own, so a plan that does **not** check slipped through here and
         -- surfaced as an opaque `(kernel) application type mismatch` when the declaration was

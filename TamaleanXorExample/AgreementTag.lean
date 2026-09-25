@@ -322,7 +322,6 @@ theorem TagSession.caseB {k'' r0'' : Nat} {r1'' : Term} (hr1'' : nrm r1'' = r1''
   have hc0 : ∀ u, cnt r0 u = if u = .fresh r0'' then 1 else 0 := by
     intro u
     have h1 := congrArg (fun T => cnt T u) hX
-    simp only at h1
     rw [cnt_Xc S.r0_norm, cnt_Xr, ← hY] at h1
     have hb : cnt r0 u ≤ 1 := by have := cnt_le_one r0 u; rwa [S.r0_norm] at this
     split_ifs at h1 ⊢ <;> omega
@@ -335,7 +334,6 @@ theorem TagSession.caseB {k'' r0'' : Nat} {r1'' : Term} (hr1'' : nrm r1'' = r1''
   have hc1 : ∀ u, cnt r1'' u = if u = .fresh rn then 1 else 0 := by
     intro u
     have h1 := congrArg (fun T => cnt T u) hY
-    simp only at h1
     rw [cnt_Yc S.r0_norm, cnt_Yr hr1'', hc0 u] at h1
     have hb : cnt r1'' u ≤ 1 := by have := cnt_le_one r1'' u; rwa [hr1''] at this
     split_ifs at h1 ⊢ <;> omega

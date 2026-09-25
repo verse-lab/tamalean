@@ -828,21 +828,24 @@ theorem premisePin?_spec {R : GLawfulProtocolRule Sig} {F' : GFactPattern Sig}
       matchFactPat P F' [] = some σ ∧
       σ.all (fun b => b.2.metas.all (· ∈ F'.metas)) = true := by
   rw [premisePin?.eq_def] at h
-  rcases F' with _ | _ | _ | _ | _ | ⟨sym, args⟩ <;> try simp at h
+  -- `simp` closes the non-`ProtoFact` cases; the `ProtoFact` case only needs its `match`
+  -- reduced (`dsimp only`), leaving the `if` condition and its `Decidable` instance intact.
+  rcases F' with _ | _ | _ | _ | _ | ⟨sym, args⟩ <;> try (simp at h; done)
+  dsimp only at h
   rcases hfil : R.rule.premises.filter (fun fp => !fp.clash (.ProtoFact sym args)) with
       _ | ⟨P, _ | _⟩ <;> rw [hfil] at h
-  · exact Option.noConfusion h
+  · exact Option.noConfusion rfl (heq_of_eq h)
   · dsimp only at h
     rcases hm : matchFactPat P (.ProtoFact sym args) [] with _ | σ' <;>
       rw [hm] at h <;> dsimp only at h
-    · exact Option.noConfusion h
+    · exact Option.noConfusion rfl (heq_of_eq h)
     · split at h
       next hall =>
         injection h with h2
         subst h2
         exact ⟨P, hfil, hm, hall⟩
-      next _ => exact Option.noConfusion h
-  · exact Option.noConfusion h
+      next _ => exact Option.noConfusion rfl (heq_of_eq h)
+  · exact Option.noConfusion rfl (heq_of_eq h)
 
 /-- **Pin soundness, at the law level.**  If the recorded fact is a premise instance of the
 step firing `R`, the step's valuation agrees with the pin's bindings — modulo the theory, at
@@ -1517,7 +1520,7 @@ private theorem freshKUFlat_analysis_law (registry : GRuleRegistry Sig)
   have hKDj' : (GFactPattern.KD t).evalT registry.theory tv ∈ statej := by
     rw [hlaw.factEvalT tv (.KD t) (by simpa using hokt)]
     simpa [registry.theory.normFact_eq, GFact.mapTerms,
-      hlaw.normTerm_evalN tv hokt] using hKDj
+      hlaw.normTerm_evalN tv hokt] using! hKDj
   exact freshKD_analysis_law registry axioms ps hrules hps hdecon hpayload hflat hlaw harg hpat
     hwalk atomic hatomOK horacle hwf t hokt htr hfu henv hguard hpinok
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
@@ -1558,10 +1561,10 @@ def derivedFreshKD_along (registry : GRuleRegistry Sig)
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
     rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion hcases
+    · exact Option.noConfusion rfl (heq_of_eq hcases)
     simp only [Option.bind_some] at hcases
     split at hcases
-    case isFalse => exact Option.noConfusion hcases
+    case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
     case isTrue hpinok =>
     simp only [Option.some.injEq] at hcases
     subst hcases
@@ -1606,10 +1609,10 @@ def derivedFreshKUFlat_along (registry : GRuleRegistry Sig)
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
     rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion hcases
+    · exact Option.noConfusion rfl (heq_of_eq hcases)
     simp only [Option.bind_some] at hcases
     split at hcases
-    case isFalse => exact Option.noConfusion hcases
+    case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
     case isTrue hpinok =>
     simp only [Option.some.injEq] at hcases
     subst hcases

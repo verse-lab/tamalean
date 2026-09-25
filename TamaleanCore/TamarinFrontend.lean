@@ -463,7 +463,7 @@ def genSig (t : Tables) : String :=
       ++ String.intercalate ""
           ((t.funOrder.toList.filter t.destructors.contains).map (fun c => s!" | .{ctorId c} => true"))
       ++ " | _ => false\n"
-  "def protocolSig : GProtocolSignature where\n" ++
+  "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++

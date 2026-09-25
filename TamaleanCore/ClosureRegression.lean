@@ -78,7 +78,7 @@ theorem top_normalizes (f : Fun) (args : List T) (h : ∀ a ∈ args, nrm a = a)
     rw [this]
     unfold top
     split
-    · simp_all
+    · rename_i hne; exact (hne _ _ rfl rfl).elim
     · rfl
 
 theorem nrm_idempotent (t : T) : nrm (nrm t) = nrm t := by
@@ -86,7 +86,7 @@ theorem nrm_idempotent (t : T) : nrm (nrm t) = nrm t := by
   | fresh n => rfl
   | const s => rfl
   | func f args ih =>
-      rw [nrm_func]
+      rw [nrm_func f]
       refine top_normalizes f _ ?_
       intro a ha
       simp only [List.mem_map] at ha
@@ -101,7 +101,7 @@ theorem nrm_congr (f : Fun) (as bs : List T) (h : as.map nrm = bs.map nrm) :
 already sitting in an argument, never invent one. -/
 theorem nrm_weak : NormFreshOccurs nrm := by
   intro f args n hn
-  rw [nrm_func] at hn
+  rw [nrm_func f] at hn
   unfold top at hn
   split at hn
   · next m k heq =>

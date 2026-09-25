@@ -62,6 +62,6 @@ theorem ku_opaque_sources
   · rw [hth]; exact theory_opaque_occurs syms
   · intro g hg as
     rw [hth]
-    exact (rtheory syms).gated.argwise g (by simpa using hg) as
+    exact (rtheory syms).gated.argwise g (by simpa using! hg) as
 
 end TamaleanTheories.DHGroup

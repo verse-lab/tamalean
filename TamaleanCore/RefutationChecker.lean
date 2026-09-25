@@ -1191,7 +1191,7 @@ private theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
   rw [T.normAction_eq, T.normAction_eq] at heval
   cases source <;> cases query <;>
     simp only [GActionPattern.eval, GAction.mapTerms] at heval
-  all_goals try { exact False.elim (GAction.noConfusion heval) }
+  all_goals try { exact False.elim (GAction.noConfusion rfl (heq_of_eq heval)) }
   all_goals try { exact ⟨_, rfl⟩ }
   case ProtoAction.ProtoAction s as t bs =>
     injection heval with hst hargs
@@ -3831,7 +3831,7 @@ theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   rw [checkReductionPruned] at hred
   rcases hfull : checkReduction registry refs ctx r with _ | full <;> rw [hfull] at hred
-  · exact Option.noConfusion hred
+  · exact Option.noConfusion rfl (heq_of_eq hred)
   simp only [Option.map_some, Option.some.injEq] at hred
   subst hred
   obtain ⟨ctx', hmem, hreal'⟩ :=

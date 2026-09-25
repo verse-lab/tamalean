@@ -274,11 +274,11 @@ lemma not_expApp_of_ne {exp f : TSig.FunSym} (hf : f ≠ exp) {args : List (GTer
 
 lemma not_expApp_fresh {exp : TSig.FunSym} (n : Nat) :
     ¬ IsApp exp (.fresh (TSig := TSig) n) := by
-  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion hb
+  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion rfl (heq_of_eq hb)
 
 lemma not_expApp_const {exp : TSig.FunSym} (s : String) :
     ¬ IsApp exp (.const (TSig := TSig) s) := by
-  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion hb
+  rintro ⟨b, e, hb⟩; exact GTerm.noConfusion rfl (heq_of_eq hb)
 
 /-- Right-to-left list recursor (`List.reverseRecOn` is not available at these imports). -/
 theorem snocRec {α : Type _} {motive : List α → Prop} (nil : motive [])

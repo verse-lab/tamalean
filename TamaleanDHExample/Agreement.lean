@@ -1326,7 +1326,7 @@ theorem signed_kd_sources {dt : GDetailedTrace protocolSig}
             .func Fun.sign [m, k] := hnorm
         have hmem''' : GFact.KD (signT m k) ∈ sj'' := by
           simpa [registry.theory.normFact_eq, GFact.mapTerms, hnormU]
-            using hmem''
+            using! hmem''
         have hlt : j'' < i := by omega
         exact (ih j'' hlt hprej'' hmem''').imp
           (ReachableFactBefore.mono (by omega))
@@ -1381,7 +1381,7 @@ def signedKDRefined (m k : TermPattern) :
       subst F
       simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval, GTermPattern.eval_func, signT, hshape,
-        registry.theory.normTerm_idempotent] using hOut
+        registry.theory.normTerm_idempotent] using! hOut
     · refine ⟨{ description := "signature forged with a known signing key"
                 ingredientFacts := [.KU k] }, by simp, ?_⟩
       apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
@@ -1490,11 +1490,11 @@ private theorem honestFreshUse_of_eq {dt : GDetailedTrace protocolSig}
         registry.theory.normTerm (t'.eval tv) := by
       rcases eqStep_mem hstep with hc | hc
       · simpa [Refutation.Checker.Constraint.holds, NNFFormula.evalT,
-          FormulaAtom.evalT, GTheory.TermEq] using henv _ hc
+          FormulaAtom.evalT, GTheory.TermEq] using! henv _ hc
       · have hsym : registry.theory.normTerm (t'.eval tv) =
             registry.theory.normTerm (t.eval tv) := by
           simpa [Refutation.Checker.Constraint.holds, NNFFormula.evalT,
-            FormulaAtom.evalT, GTheory.TermEq] using henv _ hc
+            FormulaAtom.evalT, GTheory.TermEq] using! henv _ hc
         exact hsym.symm
     rw [heq]
     exact huse

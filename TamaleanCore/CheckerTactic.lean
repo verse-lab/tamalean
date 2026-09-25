@@ -205,7 +205,7 @@ private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Exp
       #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit mval])]
     let ctop ← mkAppM ``chainTop #[nPat, chain]
     let frNPat ← mkAppOptM ``GFactPattern.Fr #[some sig, some nPat]
-    withOptions (·.setNat `maxRecDepth 8000) do
+    withOptions (·.set `maxRecDepth (8000 : Nat)) do
       let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
         #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
           (mkConst ``Bool.true))]
@@ -274,7 +274,7 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
           The property may not hold on this protocol, or it may be outside the \
           projection matcher's/fragment's reach (try a larger bound: \
           `tamarin_check {2 * fuelN}`)."
-      let hchk ← withOptions (·.setNat `maxRecDepth 8000) do
+      let hchk ← withOptions (·.set `maxRecDepth (8000 : Nat)) do
         mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
       let proof ← mkAppM ``checkGoal_sound
         #[registry, q, htr, qv, Expr.fvar h, goal, cert, hchk]

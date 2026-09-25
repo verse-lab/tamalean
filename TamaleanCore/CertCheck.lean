@@ -428,7 +428,7 @@ theorem GActionPattern.sameHead_of_evalT_eq (T : GTheory Sig) {A B : GActionPatt
   rw [T.normAction_eq, T.normAction_eq] at h
   cases A <;> cases B <;> simp only [GActionPattern.eval, GAction.mapTerms] at h <;>
     first
-      | exact GAction.noConfusion h
+      | exact GAction.noConfusion rfl (heq_of_eq h)
       | rfl
       | (injection h with hs _
          simp [GActionPattern.sameHead, hs])
@@ -440,7 +440,7 @@ theorem GActionPattern.sameHead_of_evalT_eq_eval (T : GTheory Sig) {A B : GActio
   rw [T.normAction_eq] at h
   cases A <;> cases B <;> simp only [GActionPattern.eval, GAction.mapTerms] at h <;>
     first
-      | exact GAction.noConfusion h
+      | exact GAction.noConfusion rfl (heq_of_eq h)
       | rfl
       | (injection h with hs _
          simp [GActionPattern.sameHead, hs])
@@ -451,7 +451,7 @@ theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern 
   rw [T.normFact_eq, T.normFact_eq] at h
   cases F <;> cases G <;> simp only [GFactPattern.eval, GFact.mapTerms] at h <;>
     first
-      | exact GFact.noConfusion h
+      | exact GFact.noConfusion rfl (heq_of_eq h)
       | rfl
       | (injection h with hs _
          simp [GFactPattern.sameHead, hs])

@@ -86,7 +86,7 @@ theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
   | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
       rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
       simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
-      exact GFact.noConfusion hfpeval
+      exact GFact.noConfusion rfl (heq_of_eq hfpeval)
 
 /-! ## Honest fresh uses -/
 
@@ -138,15 +138,15 @@ theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
       simp only [GActionPattern.eval, GAction.mapTerms, hpt]
     · rw [GStep.linProduces, GStep.conclusion, hcncl]
       simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
-        GFact.mapTerms, hpt, filterLinear]
+        GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
   | In p | Out p | KD p | KU p =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
       simp only [GFactPattern.eval, GFact.mapTerms] at hev
-      exact GFact.noConfusion hev
+      exact GFact.noConfusion rfl (heq_of_eq hev)
   | ProtoFact s args =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
       simp only [GFactPattern.eval, GFact.mapTerms] at hev
-      exact GFact.noConfusion hev
+      exact GFact.noConfusion rfl (heq_of_eq hev)
 
 /-- **Freshness base case.**  A fresh fact is produced at most once: two
 producers would be two `Fresh t` actions at distinct timepoints, contradicting

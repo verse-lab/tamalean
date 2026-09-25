@@ -1016,6 +1016,10 @@ theorem nrm_idem : ∀ t : GTerm tsig, nrm (nrm t) = nrm t
   | .func .d args => by
       rw [nrm, nrm, nrmList_eq, nrmList_eq, List.map_map]
       exact congrArg _ (List.map_congr_left fun a ha => nrm_idem a)
+decreasing_by
+  have := List.sizeOf_lt_of_mem ha
+  have := GTerm.func.sizeOf_spec (TSig := tsig) Fun.d args
+  omega
 
 theorem nrm_fresh_occurs : NormFreshOccurs nrm := by
   intro f args n h
@@ -1041,7 +1045,7 @@ theorem theory_preserves : theory.PreservesDestructorFree := by
   | .func .h _ => rfl
   | .func .d args =>
       have hd : (GTerm.func Fun.d args : sig.GTerm).constructorOnly = false := by
-        rw [GTerm.constructorOnly_func]; rfl
+        rfl
       exact absurd ht (by rw [GTerm.DestructorFree, hd]; simp)
 
 /-- …but not `ConstructorStructural`: `h` is not a destructor, yet normalization is not

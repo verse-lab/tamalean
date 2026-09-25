@@ -434,7 +434,7 @@ theorem sourceFactEquations_complete_of_eval_eq
     ∃ equations, sourceFactEquations source query = some equations := by
   cases source <;> cases query <;>
     simp only [GFactPattern.eval] at heval
-  all_goals try { exact False.elim (GFact.noConfusion heval) }
+  all_goals try { exact False.elim (GFact.noConfusion rfl (heq_of_eq heval)) }
   all_goals try { exact ⟨_, rfl⟩ }
   case ProtoFact.ProtoFact s as t bs =>
     injection heval with hst hargs
@@ -455,7 +455,7 @@ theorem sourceFactEquations_complete_of_evalT_eq (T : GTheory Sig)
   rw [T.normFact_eq, T.normFact_eq] at heval
   cases source <;> cases query <;>
     simp only [GFactPattern.eval, GFact.mapTerms] at heval
-  all_goals try { exact False.elim (GFact.noConfusion heval) }
+  all_goals try { exact False.elim (GFact.noConfusion rfl (heq_of_eq heval)) }
   all_goals try { exact ⟨_, rfl⟩ }
   case ProtoFact.ProtoFact s as t bs =>
     injection heval with hst hargs

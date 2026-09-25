@@ -182,7 +182,7 @@ private theorem first_ciphertext_cases {result nonce key : Term}
       intro m k h
       rcases h with h | h | h | h
       · have hmk : m = payload := by
-          simpa [cipher, sencT] using congrArg
+          simpa [cipher, sencT] using congrArg (β := Term)
             (fun t => match t with
               | .func .senc (message :: _key :: []) => message
               | _ => t) h
@@ -251,7 +251,7 @@ private theorem second_ciphertext_cases {result nonce key : Term}
       intro m k h
       rcases h with h | h | h | h
       · have hmk : m = payload := by
-          simpa [cipher, sencT] using congrArg
+          simpa [cipher, sencT] using congrArg (β := Term)
             (fun t => match t with
               | .func .senc (message :: _key :: []) => message
               | _ => t) h
@@ -689,7 +689,7 @@ theorem i1Send_psk_of_setupI_premise {dt : GDetailedTrace protocolSig}
     exact hk
   · simp only [GFactPattern.evalT, htheory, registry_theory,
       GTheory.ofRTheoryCS_normFact, normFact_Fr, GFactPattern.eval] at hfpeval
-    exact GFact.noConfusion hfpeval
+    exact GFact.noConfusion rfl (heq_of_eq hfpeval)
 
 /-- Pinned variant of `fresh_KD_sources_firstCipher`: when the fresh atom is
 known to be consumed by a concrete `i1Send` step, the honest carrier's key is

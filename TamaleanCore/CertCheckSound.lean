@@ -558,7 +558,7 @@ theorem checkActionCert_sound (registry : GRuleRegistry Sig) (C : GActionPattern
       (cert.all ActionSource.isChase = true → k < i) := by
   have hgate : certActionGate registry Q = true :=
     (Bool.and_eq_true_iff.mp (by simpa only [actionCoverage] using
-      (Bool.and_eq_true_iff.mp (by simpa only [checkActionCert] using hchk)).1)).1
+      (Bool.and_eq_true_iff.mp (by simpa only [checkActionCert] using! hchk)).1)).1
   have hobsN : dt.actionAtIdx (Q.eval (fun m => registry.theory.normTerm (qv m))) i := by
     rw [← certActionGate_query hgate htr qv hobs,
       ← GActionPattern.evalT_normalize_valuation registry.theory Q qv]

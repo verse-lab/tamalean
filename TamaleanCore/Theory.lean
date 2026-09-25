@@ -460,7 +460,7 @@ theorem GTheory.clashFact_sound (T : GTheory Sig) {F G : GFactPattern Sig}
   rw [T.normFact_eq, T.normFact_eq] at he
   cases F <;> cases G <;> simp only [GFactPattern.eval, GFact.mapTerms] at he <;>
     first
-      | exact GFact.noConfusion he
+      | exact GFact.noConfusion rfl (heq_of_eq he)
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashFact] using h) tv tv' he')
       | (simp only [clashFact, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs
@@ -477,7 +477,7 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
   rw [T.normAction_eq, T.normAction_eq] at he
   cases A <;> cases B <;> simp only [GActionPattern.eval, GAction.mapTerms] at he <;>
     first
-      | exact GAction.noConfusion he
+      | exact GAction.noConfusion rfl (heq_of_eq he)
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashAction] using h) tv tv' he')
       | (simp only [clashAction, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs

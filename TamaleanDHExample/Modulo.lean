@@ -74,7 +74,7 @@ theorem dhE_eq :
     dhE = TamaleanTheories.DHGroup.eqs dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
-  rw [rtheory, withGround_equations]
+  erw [rtheory, withGround_equations]
   rfl
 
 /-- It is exactly the registry's theory, and the equations its statements are about. -/
