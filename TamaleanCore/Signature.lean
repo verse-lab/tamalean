@@ -26,33 +26,50 @@ well-formed schemas and never match anything.
 
 namespace TamaleanCore
 
-/-- A protocol's vocabulary: function symbols (via `GTermSignature`) plus
-state-fact and action-fact symbols.
+/-- The observable vocabulary shared by protocol models that differ only in
+their state-fact vocabulary. Interface transformations reuse this structure
+definitionally, so their ground action traces have the same Lean type. -/
+structure GActionSignature extends GTermSignature where
+  -- protocol-specific actions
+  ActionSym : Type
+  actionArity : ActionSym → Nat
+  actionName : ActionSym → String
+  [deqAction : DecidableEq ActionSym]
+
+structure GFactSignature extends GActionSignature where
+  -- protocol-specific facts
+  FactSym : Type
+  factArity : FactSym → Nat
+  persistent : FactSym → Bool
+  /-- Display name, also used by DSL/server layers later. -/
+  factName : FactSym → String
+  [deqFact : DecidableEq FactSym]
+
+/-- A protocol's vocabulary: observable terms and actions (via
+`GActionSignature`) plus state-fact symbols.
 
 The symbol types are typically small enums defined by the protocol author.
 `persistent` classifies state facts as Tamarin's `!`-facts (checked, not
 consumed, by premises); built-in facts have fixed persistence (`KD`/`KU`
 persistent, `In`/`Out`/`Fr` linear). -/
-structure GProtocolSignature extends GTermSignature where
-  -- protocol-specific facts
-  FactSym : Type
-  -- protocol-specific actions
-  ActionSym : Type
-  factArity : FactSym → Nat
-  actionArity : ActionSym → Nat
-  persistent : FactSym → Bool
-  /-- Display name, also used by DSL/server layers later. -/
-  factName : FactSym → String
-  actionName : ActionSym → String
-  [deqFact : DecidableEq FactSym]
-  [deqAction : DecidableEq ActionSym]
+structure GProtocolSignature extends GActionSignature, GFactSignature
+
+instance : Coe GProtocolSignature GActionSignature :=
+  ⟨GProtocolSignature.toGActionSignature⟩
+
+instance : Coe GProtocolSignature GFactSignature :=
+  ⟨GProtocolSignature.toGFactSignature⟩
 
 instance (Sig : GProtocolSignature) : DecidableEq Sig.FactSym := Sig.deqFact
-instance (Sig : GProtocolSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
+instance (Sig : GActionSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
+
+/-- The action signature's term type. -/
+abbrev GActionSignature.GTerm (Sig : GActionSignature) : Type :=
+  TamaleanCore.GTerm Sig.toGTermSignature
 
 /-- The protocol's term type. -/
 abbrev GProtocolSignature.GTerm (Sig : GProtocolSignature) : Type :=
-  TamaleanCore.GTerm Sig.toGTermSignature
+  Sig.toGActionSignature.GTerm
 
 -- ============================================================================
 -- Facts
@@ -113,9 +130,9 @@ end GFact
 -- Action facts
 -- ============================================================================
 
-/-- An action fact (trace label) over a protocol signature: framework built-ins
+/-- An action fact (trace label) over an action signature: framework built-ins
 plus the protocol's action facts. -/
-inductive GAction (Sig : GProtocolSignature) where
+inductive GAction (Sig : GActionSignature) where
   | Fresh : Sig.GTerm → GAction Sig
   | K : Sig.GTerm → GAction Sig
   | KU : Sig.GTerm → GAction Sig
@@ -124,7 +141,7 @@ inductive GAction (Sig : GProtocolSignature) where
 
 namespace GAction
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GActionSignature}
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument terms themselves well-formed. -/

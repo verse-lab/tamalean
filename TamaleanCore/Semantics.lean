@@ -1,6 +1,7 @@
 import TamaleanCore.Registry
 import Mathlib.Data.Multiset.Basic
 import Mathlib.Data.Finset.Basic
+import Mathlib.Data.Set.Basic
 
 /-!
 # Trace semantics
@@ -31,8 +32,8 @@ variable {Sig : GProtocolSignature}
 
 abbrev Premise (Sig : GProtocolSignature) := Multiset (GFact Sig)
 abbrev Conclusion (Sig : GProtocolSignature) := Multiset (GFact Sig)
-abbrev ActionLabel (Sig : GProtocolSignature) := Multiset (GAction Sig)
-abbrev GTrace (Sig : GProtocolSignature) := List (ActionLabel Sig)
+abbrev ActionLabel (Sig : GActionSignature) := Multiset (GAction Sig)
+abbrev GTrace (Sig : GActionSignature) := List (ActionLabel Sig)
 
 /-- The persistent facts of a multiset, as a set (persistent facts have
 multiplicity at most one in states). -/
@@ -247,8 +248,14 @@ lemma GTransition.fires {registry : GRuleRegistry Sig}
 abbrev GDetailedTrace (Sig : GProtocolSignature) := List (GStep Sig)
 
 /-- Project a detailed trace to its action labels. -/
-def GDetailedTrace.toTrace (dt : GDetailedTrace Sig) : GTrace Sig :=
+def GDetailedTrace.toTrace (dt : GDetailedTrace Sig) :
+    GTrace Sig.toGActionSignature :=
   dt.map (·.label)
+
+/-- Remove silent (empty) action labels from a trace. -/
+def GTrace.filterEmpty {ActionSig : GActionSignature}
+    (trace : GTrace ActionSig) : GTrace ActionSig :=
+  trace.filter (· ≠ 0)
 
 inductive GSteps (registry : GRuleRegistry Sig) :
     GState Sig → GDetailedTrace Sig → GState Sig → Prop where
@@ -356,6 +363,75 @@ def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
     (∃ hi : i < dt.length, GAction.Fresh t ∈ dt[i].label) →
     (∃ hj : j < dt.length, GAction.Fresh t ∈ dt[j].label) → i = j
 
+/-- Observable freshness discipline: the same fresh value does not occur in
+two distinct action labels. -/
+def GTrace.FreshUnique {ActionSig : GActionSignature}
+    (trace : GTrace ActionSig) : Prop :=
+  trace.Pairwise fun left right =>
+    ∀ t : ActionSig.GTerm,
+      GAction.Fresh t ∈ left → GAction.Fresh t ∈ right → False
+
+/-- `FreshUnique` is equivalently pairwise uniqueness across action labels. -/
+lemma GDetailedTrace.freshUnique_iff_toTrace
+    {dt : GDetailedTrace Sig} :
+    dt.FreshUnique ↔ dt.toTrace.FreshUnique := by
+  constructor
+  · intro hunique
+    rw [GTrace.FreshUnique, List.pairwise_iff_getElem]
+    intro i j hi hj hij t hleft hright
+    have hi' : i < dt.length := by
+      simpa [GDetailedTrace.toTrace] using hi
+    have hj' : j < dt.length := by
+      simpa [GDetailedTrace.toTrace] using hj
+    have heq := hunique t i j
+      ⟨hi', by simpa [GDetailedTrace.toTrace] using hleft⟩
+      ⟨hj', by simpa [GDetailedTrace.toTrace] using hright⟩
+    exact (Nat.ne_of_lt hij) heq
+  · intro hunique t i j hi hj
+    obtain ⟨hi', hleft⟩ := hi
+    obtain ⟨hj', hright⟩ := hj
+    rw [GTrace.FreshUnique, List.pairwise_iff_getElem] at hunique
+    rcases Nat.lt_trichotomy i j with hij | hij | hij
+    · exfalso
+      exact hunique i j (by simpa [GDetailedTrace.toTrace])
+        (by simpa [GDetailedTrace.toTrace]) hij t
+        (by simpa [GDetailedTrace.toTrace] using hleft)
+        (by simpa [GDetailedTrace.toTrace] using hright)
+    · exact hij
+    · exfalso
+      exact hunique j i (by simpa [GDetailedTrace.toTrace])
+        (by simpa [GDetailedTrace.toTrace]) hij t
+        (by simpa [GDetailedTrace.toTrace] using hright)
+        (by simpa [GDetailedTrace.toTrace] using hleft)
+
+lemma GTrace.pairwise_fresh_of_filterEmpty {ActionSig : GActionSignature}
+    {trace : GTrace ActionSig}
+    (hunique : trace.filterEmpty.FreshUnique) :
+    trace.FreshUnique := by
+  induction trace with
+  | nil => simp [GTrace.FreshUnique]
+  | cons label tail ih =>
+      by_cases hempty : label = 0
+      · subst label
+        rw [GTrace.FreshUnique, List.pairwise_cons]
+        refine ⟨?_, ih ?_⟩
+        · intro right _ t hmem _
+          simp at hmem
+        · simpa [GTrace.filterEmpty] using hunique
+      · have hcons : GTrace.filterEmpty (label :: tail) =
+            label :: GTrace.filterEmpty tail := by
+          simp [GTrace.filterEmpty, hempty]
+        rw [hcons, GTrace.FreshUnique, List.pairwise_cons] at hunique
+        rw [GTrace.FreshUnique, List.pairwise_cons]
+        refine ⟨?_, ih hunique.2⟩
+        intro right hright
+        by_cases hrightEmpty : right = 0
+        · subst right
+          intro t _ hmem
+          simp at hmem
+        · apply hunique.1 right
+          simp [GTrace.filterEmpty, hright, hrightEmpty]
+
 /-- The `Fresh`-action occurrences of a trace, with their indices.  Computed
 from the rules' action patterns (lists), so it stays kernel-computable. -/
 def GDetailedTrace.freshOccurrences (dt : GDetailedTrace Sig) :
@@ -410,6 +486,50 @@ def GRuleRegistry.forallTraces (registry : GRuleRegistry Sig)
 def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
     (P : GDetailedTrace Sig → Prop) : Prop :=
   ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧ P dt
+
+/-- The observable traces admitted by a registry, restricted to detailed
+traces satisfying the global freshness discipline. Empty labels are silent. -/
+def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
+    Set (GTrace Sig.toGActionSignature) :=
+  { trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
+      dt.toTrace.filterEmpty = trace }
+
+/-- The observable traces admitted by a registry without imposing the global
+freshness discipline. Empty labels are silent. -/
+def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
+    Set (GTrace Sig.toGActionSignature) :=
+  { trace | ∃ dt, registry.DetailedTraces dt ∧
+      dt.toTrace.filterEmpty = trace }
+
+theorem GRuleRegistry.Traces_subset_Traces'
+    (registry : GRuleRegistry Sig) :
+    registry.Traces ⊆ registry.Traces' := by
+  rintro trace ⟨dt, htrace, _, hproject⟩
+  exact ⟨dt, htrace, hproject⟩
+
+theorem GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique
+    {registry : GRuleRegistry Sig} {trace : GTrace Sig.toGActionSignature}
+    (htrace : trace ∈ registry.Traces') (hfresh : trace.FreshUnique) :
+    trace ∈ registry.Traces := by
+  obtain ⟨dt, hdetailed, hproject⟩ := htrace
+  refine ⟨dt, hdetailed, ?_, hproject⟩
+  rw [GDetailedTrace.freshUnique_iff_toTrace]
+  apply GTrace.pairwise_fresh_of_filterEmpty
+  rwa [hproject]
+
+theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
+    {registryA registryB : GRuleRegistry Sig}
+    (hinclusion : registryA.Traces' ⊆ registryB.Traces') :
+    registryA.Traces ⊆ registryB.Traces := by
+  rintro trace ⟨traceA, htraceA, hfreshA, hprojectA⟩
+  obtain ⟨traceB, htraceB, hprojectB⟩ :=
+    hinclusion ⟨traceA, htraceA, hprojectA⟩
+  refine ⟨traceB, htraceB, ?_, hprojectB⟩
+  rw [GDetailedTrace.freshUnique_iff_toTrace]
+  apply GTrace.pairwise_fresh_of_filterEmpty
+  rw [hprojectB, ← hprojectA]
+  exact List.Pairwise.filter (fun label => label ≠ 0)
+    (GDetailedTrace.freshUnique_iff_toTrace.mp hfreshA)
 
 -- ============================================================================
 -- Consequences of the validity checks

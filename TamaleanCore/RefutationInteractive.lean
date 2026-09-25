@@ -381,7 +381,7 @@ private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   | GActionPattern.K _ _ => return some `K
   | GActionPattern.KU _ _ => return some `KU
   | GActionPattern.ProtoAction sig sym _ => do
-      match ← evalString? (← mkAppM ``GProtocolSignature.actionName #[sig, sym]) with
+      match ← evalString? (← mkAppM ``GActionSignature.actionName #[sig, sym]) with
       | some s => return some (Name.mkSimple s)
       | none => ctorSuffix? sym
   | _ => return none
@@ -471,7 +471,8 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
-    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
     replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
@@ -688,6 +689,7 @@ private def listE (ty : Expr) (es : List Expr) : Expr :=
 private structure SymCtx where
   tacticName : String
   sig : Expr
+  actionSig : Expr
   tsig : Expr
   funs : Expr
   facts : Expr
@@ -741,12 +743,12 @@ private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
         #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
 
 private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
-  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.sig, ← patE sc t]
-  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.sig, ← patE sc t]
-  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.sig, ← patE sc t]
+  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.actionSig, ← patE sc t]
+  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.actionSig, ← patE sc t]
+  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.actionSig, ← patE sc t]
   | .proto a args => do
       return mkAppN (mkConst ``GActionPattern.ProtoAction)
-        #[sc.sig, ← symAt sc 2 sc.actions a, ← patsE sc args]
+        #[sc.actionSig, ← symAt sc 2 sc.actions a, ← patsE sc args]
 
 private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
   | .action A i => do
@@ -836,10 +838,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
           (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
         throwError "{tacticName}: {if msg.isEmpty then "the search found no plan" else msg}\n\
 {failureHint}"
+    let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
+    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
     let sc : SymCtx := {
-      tacticName, sig, tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
+      tacticName, sig, actionSig, tsig
       funs := mkApp (mkConst ``GTermSignature.funSymbols)
-        (mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig)
+        tsig
       facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
       actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
       cache := ← IO.mkRef {} }

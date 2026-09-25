@@ -61,18 +61,19 @@ private partial def termToPat (univ : Array FVarId) (sig tsig : Expr) (e : Expr)
 /-- Reflect a concrete `GAction` into a `GActionPattern`. -/
 private def actionToPat (univ : Array FVarId) (sig tsig : Expr) (e : Expr) :
     MetaM Expr := do
+  let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
   match e.getAppFnArgs with
   | (``GAction.Fresh, #[_, t]) =>
-    mkAppOptM ``GActionPattern.Fresh #[some sig, some (← termToPat univ sig tsig t)]
+    mkAppOptM ``GActionPattern.Fresh #[some actionSig, some (← termToPat univ sig tsig t)]
   | (``GAction.K, #[_, t]) =>
-    mkAppOptM ``GActionPattern.K #[some sig, some (← termToPat univ sig tsig t)]
+    mkAppOptM ``GActionPattern.K #[some actionSig, some (← termToPat univ sig tsig t)]
   | (``GAction.KU, #[_, t]) =>
-    mkAppOptM ``GActionPattern.KU #[some sig, some (← termToPat univ sig tsig t)]
+    mkAppOptM ``GActionPattern.KU #[some actionSig, some (← termToPat univ sig tsig t)]
   | (``GAction.ProtoAction, #[_, a, args]) =>
     let elems ← getListElems args
     let pats ← elems.mapM (termToPat univ sig tsig)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
-    mkAppOptM ``GActionPattern.ProtoAction #[some sig, some a, some patList]
+    mkAppOptM ``GActionPattern.ProtoAction #[some actionSig, some a, some patList]
   | _ => throwError "tamarin_check: unsupported action{indentExpr e}"
 
 /-- Extract the queried action from either the registry-aware surface DSL or
@@ -321,7 +322,8 @@ elab "tamarin_check" fuelStx:(num)? : tactic => do
     let htrArgs := (← htr.getType).getAppArgs
     let sig := htrArgs[0]!
     let registry := htrArgs[1]!
-    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     let qv ← buildQv tsig univ
     let fuel := mkNatLit fuelN
     -- Eliminate any antecedent disjunction (`Or.elim`) and, per observation,

@@ -448,13 +448,21 @@ instance : ToString (GTermPattern TSig) := ⟨toString⟩
 
 end GTermPattern
 
+/-- The action signature's term-pattern type. -/
+abbrev GActionSignature.GTermPattern (Sig : GActionSignature) : Type :=
+  TamaleanCore.GTermPattern Sig.toGTermSignature
+
+/-- The action signature's term-valuation type. -/
+abbrev GActionSignature.TermValuation (Sig : GActionSignature) : Type :=
+  TamaleanCore.TermValuation Sig.toGTermSignature
+
 /-- The protocol's term-pattern type. -/
 abbrev GProtocolSignature.GTermPattern (Sig : GProtocolSignature) : Type :=
-  TamaleanCore.GTermPattern Sig.toGTermSignature
+  Sig.toGActionSignature.GTermPattern
 
 /-- The protocol's term-valuation type. -/
 abbrev GProtocolSignature.TermValuation (Sig : GProtocolSignature) : Type :=
-  TamaleanCore.TermValuation Sig.toGTermSignature
+  Sig.toGActionSignature.TermValuation
 
 -- ============================================================================
 -- Fact patterns
@@ -618,7 +626,7 @@ end GFactPattern
 -- ============================================================================
 
 /-- An action fact with pattern arguments: mirrors `GAction`. -/
-inductive GActionPattern (Sig : GProtocolSignature) where
+inductive GActionPattern (Sig : GActionSignature) where
   | Fresh : Sig.GTermPattern → GActionPattern Sig
   | K : Sig.GTermPattern → GActionPattern Sig
   | KU : Sig.GTermPattern → GActionPattern Sig
@@ -627,7 +635,7 @@ inductive GActionPattern (Sig : GProtocolSignature) where
 
 namespace GActionPattern
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GActionSignature}
 
 def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
   match ap with
