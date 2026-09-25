@@ -29,12 +29,12 @@ builtins: diffie-hellman-commutation
 
 rule gen:
   [ Fr(~x) ]
-  -[ Gen(%A, ~x) ]->
-  [ !Exp(%A, ~x), Out("g"^~x) ]
+  --[ Gen($A, ~x) ]->
+  [ !Exp($A, ~x), Out('g'^~x) ]
 
 rule reveal:
-  [ !Exp(%A, x) ]
-  -[ Reveal(%A) ]->
+  [ !Exp($A, x) ]
+  --[ Reveal($A) ]->
   [ Out(x) ]
 end
 

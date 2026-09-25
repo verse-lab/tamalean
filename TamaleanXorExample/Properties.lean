@@ -15,9 +15,9 @@ nested under `&`, which the property DSL cannot express.  So it is built as a `T
 by hand and stated with `ModuloTheory.Sat`, the exists-trace statement modulo the same
 equations.
 
-Lexical correspondence: `'T'` is `"T"`, and Tamarin's `<'T','R',t>` is the right-nested pair
-`⟨"T", ⟨"R", t⟩⟩` (the property DSL has binary `⟨_, _⟩` only; the rule frontend builds the
-same nesting from `<"T", "R", t>`).
+Lexical correspondence of the property DSL: `'T'` is `"T"`, and Tamarin's `<'T','R',t>` is
+the right-nested pair `⟨"T", ⟨"R", t⟩⟩` (the property DSL has binary `⟨_, _⟩` only; the rule
+frontend builds the same nesting from `<'T', 'R', t>`).
 
 ## Where xor matters
 

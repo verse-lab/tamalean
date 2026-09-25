@@ -43,7 +43,7 @@ def redex {Sig : GProtocolSignature} (verify sign pk : Sig.FunSym) : Sig.GTerm :
 tamarin_theory GrFree
 functions: sign/2, pk/1, verify/2, true/0
 equations: verify(sign(m, k), pk(k)) = true
-rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
+rule Sign: [ Fr(~k), Fr(~m) ] --> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
 end
 
 namespace GrFree
@@ -77,7 +77,7 @@ end GrFree
 tamarin_theory GrDestr
 functions: sign/2, pk/1, verify/2, extract/1, true/0
 equations: extract(sign(m, k)) = m, verify(sign(m, k), pk(k)) = true()
-rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
+rule Sign: [ Fr(~k), Fr(~m) ] --> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
 end
 
 namespace GrDestr
@@ -111,7 +111,7 @@ builtins: diffie-hellman
 functions: sign/2, pk/1, verify/2, extract/1, true/0
 equations: extract(sign(m, k)) = m
 equations: verify(sign(m, k), pk(k)) = true
-rule Sign: [ Fr(~k), Fr(~m) ] ==> [ Out(sign("g"^~m, ~k)), Out(pk(~k)) ]
+rule Sign: [ Fr(~k), Fr(~m) ] --> [ Out(sign('g'^~m, ~k)), Out(pk(~k)) ]
 end
 
 namespace GrDH
@@ -145,7 +145,7 @@ error: tamarin_theory: equation `f(…) = …` is not representable — the fram
 tamarin_theory GrErrNotNullary
 functions: f/1, g/1
 equations: f(x) = g
-rule R: [ Fr(~k) ] ==> [ Out(f(~k)) ]
+rule R: [ Fr(~k) ] --> [ Out(f(~k)) ]
 end
 
 /--
@@ -155,7 +155,7 @@ error: tamarin_theory: `verify` heads both a destructor equation and a ground eq
 tamarin_theory GrErrBoth
 functions: sign/2, pk/1, verify/2, true/0
 equations: verify(sign(m, k), pk(k)) = true, verify(sign(m, k), k) = m
-rule R: [ Fr(~k) ] ==> [ Out(pk(~k)) ]
+rule R: [ Fr(~k) ] --> [ Out(pk(~k)) ]
 end
 
 end FrontendGround

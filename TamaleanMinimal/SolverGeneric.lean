@@ -150,9 +150,9 @@ def SearchState.applyFr (ss : SearchState Proto) (t : Term) (hfr : IsFresh t)
       Step.mk r ss.state hPers
     -- Simplify: Fr is linear, so filterLinear gives {Fr t} and filterPersistent gives ∅
     have hFrLin : ({TamarinFact.Fr t} : Multiset TamarinFact).filterLinear = {TamarinFact.Fr t} := by
-      simp [Multiset.filterLinear, TamarinFact.isPersistent]
+      exact filterLinear_singleton_linear (Fr_isPersistent t)
     have hFrPers : ({TamarinFact.Fr t} : Multiset TamarinFact).filterPersistent = ∅ := by
-      simp [Multiset.filterPersistent, TamarinFact.isPersistent]
+      exact filterPersistent_singleton_linear (Fr_isPersistent t)
     have hEmptyLin : (∅ : Multiset TamarinFact).filterLinear = 0 := by simp [Multiset.filterLinear]
     simp only [hFrLin, hFrPers, hEmptyLin, Multiset.add_zero, Multiset.toFinset_zero] at hstep
     have hunion : ss.state.persistent ∪ ∅ = ss.state.persistent := by

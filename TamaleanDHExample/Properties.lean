@@ -13,7 +13,8 @@ are assembled in `Lemmas.lean`; this file is the
 statement surface, so that what is proved downstream can be read against the
 upstream text without a proof script in the way.
 
-Lexical correspondence with `dh.spthy`: `$A` is `A`, `'c'` is `"c"`, and
+Lexical correspondence of the property DSL with `dh.spthy`'s lemmas (the rules in
+`Model.lean` keep Tamarin's own spelling): `$A` is `A`, `'c'` is `"c"`, and
 Tamarin's `<A, B, k>` is the right-nested pair the rule frontend builds, spelled
 `⟨A, ⟨B, k⟩⟩` (the property DSL has binary `⟨_, _⟩` only).
 

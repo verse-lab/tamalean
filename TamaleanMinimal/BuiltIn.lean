@@ -62,7 +62,8 @@ instance : Membership TamarinFact TamarinState where
 /-- Fr facts pass through filterLinear unchanged -/
 lemma Fr_filterLinear_count (f : Term) (m : Multiset TamarinFact) :
     m.filterLinear.count (TamarinFact.Fr f) = m.count (TamarinFact.Fr f) := by
-  simp [Multiset.filterLinear]
+  unfold Multiset.filterLinear
+  exact Multiset.count_filter_of_pos (Fr_isPersistent f)
 
 /-- Linear facts are not in filterPersistent -/
 lemma linear_not_in_filterPersistent {fact : TamarinFact} (hlin : fact.isPersistent = false)
@@ -361,9 +362,7 @@ lemma detailedAtIdx_to_atIdx : detailedAtIdx (Proto := Proto) dt f i → atIdx P
   · have hlen : (dt.toTrace).length = dt.length := by unfold DetailedTrace.toTrace; simp
     have hidx' : i < (dt.toTrace).length := by rw [hlen]; exact hidx
     apply Exists.intro hidx'
-    unfold DetailedTrace.toTrace
-    rw [List.getElem_map]
-    exact hf
+    simpa only [DetailedTrace.toTrace, List.getElem_map] using hf
 
 -- Helper: Valid on projected trace implies DetailedValid
 lemma Valid_to_DetailedValid (_hdt : DetailedTraces (Proto := Proto) dt) (heq : dt.toTrace = tr)
@@ -1454,7 +1453,6 @@ lemma Fr_consumed {r : Rule Proto P L Q}
         have h := congrArg List.length hl1
         simp at h ⊢
         omega
-      simp only [hlen_i] at hlen_eq
       -- But |dt_j| = j > i, so j + |l| = i + 1 implies j ≤ i + 1
       -- Combined with j > i, we get j = i + 1 and |l| = 0
       have hj_bound : j ≤ i + 1 := by rw [hlen_j] at hlen_eq; omega

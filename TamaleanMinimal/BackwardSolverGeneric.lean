@@ -1618,12 +1618,12 @@ private lemma mem_of_mem_eraseIdx {α : Type*} {l : List α} {i : Nat} {a : α}
   | nil => simp at h
   | cons x xs ih =>
     cases i with
-    | zero => exact List.Mem.tail _ (by simpa [List.eraseIdx] using h)
+    | zero => exact List.mem_cons_of_mem _ (by simpa [List.eraseIdx] using h)
     | succ i =>
       simp [List.eraseIdx] at h
       cases h with
       | inl h => exact h ▸ List.Mem.head _
-      | inr h => exact List.Mem.tail _ (ih h)
+      | inr h => exact List.mem_cons_of_mem _ (ih h)
 
 /-- Internal: construct a StepResult from a completeness proof.
     If all goals hold under some valuations, some successor is fully satisfied

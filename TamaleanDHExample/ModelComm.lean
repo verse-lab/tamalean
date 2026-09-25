@@ -19,9 +19,9 @@ This is a frontend translation of
 [`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/99938516dfd3612fbb6ec25d43ea88d06822453e/dh/model/dh.spthy)
 from `viperproject/protocol-verification-refinement` (main at commit
 `99938516dfd3612fbb6ec25d43ea88d06822453e`).  Rule names, premises, actions,
-conclusions, and `let`-bound messages follow that file.  Only the frontend's
-necessary lexical substitutions are made: Tamarin `'c'` is Lean `"c"`, `$A`
-is `%A`, `-->` is `==>`, and `--[...]->` is `-[...]->`.
+conclusions, and `let`-bound messages follow that file, in its native `.spthy`
+spelling: `'c'` public constants, `$A` public variables, and the rule arrows `-->` and
+`--[...]->`.
 
 The upstream signature also declares `verify/2` and `true/0` together with
 
@@ -73,60 +73,60 @@ equations:
 
 rule Register_key:
   [ Fr(~skA) ]
-  ==>
-  [ !Sk(%A, ~skA), !Pubk(%A, pk(~skA)), Out(pk(~skA)) ]
+  -->
+  [ !Sk($A, ~skA), !Pubk($A, pk(~skA)), Out(pk(~skA)) ]
 
 rule Corrupt_Ltk:
-  [ !Sk(%A, ~skA) ]
-  -[ Corrupt(%A) ]->
+  [ !Sk($A, ~skA) ]
+  --[ Corrupt($A) ]->
   [ Out(~skA) ]
 
 /- Alice (initiator). -/
 
 rule Alice_init:
   [ Fr(~rid), !Sk(A, skA), !Pubk(B, pk(skB)) ]
-  ==>
+  -->
   [ Setup_Alice(~rid, A, B, skA, skB) ]
 
 rule Alice_send:
   [ Setup_Alice(ridA, A, B, skA, skB), Fr(~x) ]
-  ==>
-  [ St_Alice_1(ridA, A, B, skA, skB, ~x), Out("g"^~x) ]
+  -->
+  [ St_Alice_1(ridA, A, B, skA, skB, ~x), Out('g'^~x) ]
 
 rule Alice_recvAndSend:
   let
-    msgIn = format("0", B, A, "g"^x, Y)
-    mOut = format("1", A, B, Y, "g"^x)
+    msgIn = format('0', B, A, 'g'^x, Y)
+    mOut = format('1', A, B, Y, 'g'^x)
     key = Y^x
   in
   [ St_Alice_1(ridA, A, B, skA, skB, x), In(sign(msgIn, skB)) ]
-  -[ IN_ALICE(Y, msgIn), Secret(A, B, key),
-     Running("R", "I", <A, B, key>), Commit("I", "R", <A, B, key>) ]->
+  --[ IN_ALICE(Y, msgIn), Secret(A, B, key),
+     Running('R', 'I', <A, B, key>), Commit('I', 'R', <A, B, key>) ]->
   [ St_Alice_2(ridA, A, B, skA, skB, x, Y), Out(sign(mOut, skA)) ]
 
 /- Bob (responder). -/
 
 rule Bob_init:
   [ Fr(~rid), !Sk(B, skB), !Pubk(A, pk(skA)) ]
-  ==>
+  -->
   [ Setup_Bob(~rid, B, A, skB, skA) ]
 
 rule Bob_recvAndSend:
   let
-    mOut = format("0", B, A, X, "g"^~y)
+    mOut = format('0', B, A, X, 'g'^~y)
     key = X^~y
   in
   [ Setup_Bob(ridB, B, A, skB, skA), Fr(~y), In(X) ]
-  -[ OUT_BOB(mOut), Running("I", "R", <A, B, key>) ]->
+  --[ OUT_BOB(mOut), Running('I', 'R', <A, B, key>) ]->
   [ St_Bob_1(ridB, B, A, skB, skA, ~y, X), Out(sign(mOut, skB)) ]
 
 rule Bob_recv:
   let
-    msgIn = format("1", A, B, "g"^y, X)
+    msgIn = format('1', A, B, 'g'^y, X)
     key = X^y
   in
   [ St_Bob_1(ridB, B, A, skB, skA, y, X), In(sign(msgIn, skA)) ]
-  -[ Commit("R", "I", <A, B, key>), Secret(A, B, key) ]->
+  --[ Commit('R', 'I', <A, B, key>), Secret(A, B, key) ]->
   [ St_Bob_2(ridB, B, A, skB, skA, y, X) ]
 
 end

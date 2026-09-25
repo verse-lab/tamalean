@@ -31,7 +31,7 @@ same xor layer-atom law as construction at `xor` (`TamaleanTheories.Xor.theory_h
 
 **Model fidelity.**  The model matches upstream up to the lexical deviations listed in
 `Model.lean`: `hashing` and Tamarin's built-in pairing are declared as `functions:` and
-`equations:`, and `XOR`, `'c'`, `--[`, `>>` are respelled.
+`equations:`, and `XOR` and `>>` are respelled.
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/

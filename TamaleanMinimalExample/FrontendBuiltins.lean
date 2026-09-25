@@ -41,15 +41,15 @@ def nfOut {Sig : GProtocolSignature} (T : GTheory Sig) (r : GProtocolRule Sig) :
 
 tamarin_theory FbDHG
 builtins: diffie-hellman
-rule L1: [Fr(~x), Fr(~y)] ==> [Out("g"^~x^~y)]
-rule R1: [Fr(~x), Fr(~y)] ==> [Out("g"^~y^~x)]
-rule L2: [Fr(~x), Fr(~y)] ==> [Out(("g"^(~x*~y))^inv(~y))]
-rule R2: [Fr(~x), Fr(~y)] ==> [Out("g"^~x)]
-rule L3: [Fr(~x)] ==> [Out("g"^one)]
-rule L4: [Fr(~x)] ==> [Out("g"^1)]
-rule R4: [Fr(~x)] ==> [Out("g")]
-rule L5: [Fr(~x)] ==> [Out(DH_neutral^~x)]
-rule R5: [Fr(~x)] ==> [Out(DH_neutral)]
+rule L1: [Fr(~x), Fr(~y)] --> [Out('g'^~x^~y)]
+rule R1: [Fr(~x), Fr(~y)] --> [Out('g'^~y^~x)]
+rule L2: [Fr(~x), Fr(~y)] --> [Out(('g'^(~x*~y))^inv(~y))]
+rule R2: [Fr(~x), Fr(~y)] --> [Out('g'^~x)]
+rule L3: [Fr(~x)] --> [Out('g'^one)]
+rule L4: [Fr(~x)] --> [Out('g'^1)]
+rule R4: [Fr(~x)] --> [Out('g')]
+rule L5: [Fr(~x)] --> [Out(DH_neutral^~x)]
+rule R5: [Fr(~x)] --> [Out(DH_neutral)]
 end
 
 example : FbDHG.registry.theory =
@@ -75,8 +75,8 @@ end
 
 tamarin_theory FbPrec
 builtins: diffie-hellman
-rule P1: [Fr(~x), Fr(~y)] ==> [Out("g"^~x^~y)]
-rule P2: [Fr(~x), Fr(~y)] ==> [Out("g"^~x * ~y)]
+rule P1: [Fr(~x), Fr(~y)] --> [Out('g'^~x^~y)]
+rule P2: [Fr(~x), Fr(~y)] --> [Out('g'^~x * ~y)]
 end
 
 section
@@ -91,9 +91,9 @@ end
 
 tamarin_theory FbDHC
 builtins: diffie-hellman-commutation
-rule L1: [Fr(~x), Fr(~y)] ==> [Out("g"^~x^~y)]
-rule R1: [Fr(~x), Fr(~y)] ==> [Out("g"^~y^~x)]
-rule R2: [Fr(~x), Fr(~y)] ==> [Out("g"^~x)]
+rule L1: [Fr(~x), Fr(~y)] --> [Out('g'^~x^~y)]
+rule R1: [Fr(~x), Fr(~y)] --> [Out('g'^~y^~x)]
+rule R2: [Fr(~x), Fr(~y)] --> [Out('g'^~x)]
 end
 
 example : FbDHC.registry.theory = TamaleanTheories.DH.theory FbDHC.protocolSig .exp := rfl
@@ -108,14 +108,14 @@ end
 
 tamarin_theory FbXor
 builtins: xor
-rule L1: [Fr(~x), Fr(~y), Fr(~z)] ==> [Out(~x ⊕ ~y ⊕ ~z)]
-rule R1: [Fr(~x), Fr(~y), Fr(~z)] ==> [Out(~z ⊕ (~y ⊕ ~x))]
-rule L2: [Fr(~x), Fr(~y)] ==> [Out(~x ⊕ ~y ⊕ ~x)]
-rule R2: [Fr(~x), Fr(~y)] ==> [Out(~y)]
-rule L3: [Fr(~x)] ==> [Out(~x ⊕ zero)]
-rule R3: [Fr(~x)] ==> [Out(~x)]
-rule L4: [Fr(~x)] ==> [Out(~x ⊕ ~x)]
-rule R4: [Fr(~x)] ==> [Out(zero)]
+rule L1: [Fr(~x), Fr(~y), Fr(~z)] --> [Out(~x ⊕ ~y ⊕ ~z)]
+rule R1: [Fr(~x), Fr(~y), Fr(~z)] --> [Out(~z ⊕ (~y ⊕ ~x))]
+rule L2: [Fr(~x), Fr(~y)] --> [Out(~x ⊕ ~y ⊕ ~x)]
+rule R2: [Fr(~x), Fr(~y)] --> [Out(~y)]
+rule L3: [Fr(~x)] --> [Out(~x ⊕ zero)]
+rule R3: [Fr(~x)] --> [Out(~x)]
+rule L4: [Fr(~x)] --> [Out(~x ⊕ ~x)]
+rule R4: [Fr(~x)] --> [Out(zero)]
 end
 
 example : FbXor.registry.theory = TamaleanTheories.Xor.theory FbXor.protocolSig .xor .zero := rfl
@@ -136,10 +136,10 @@ end
 
 tamarin_theory FbMset
 builtins: multiset
-rule L1: [Fr(~x), Fr(~y), Fr(~z)] ==> [Out(~x + ~y + ~z)]
-rule R1: [Fr(~x), Fr(~y), Fr(~z)] ==> [Out(~z ++ (~y + ~x))]
-rule L2: [Fr(~x), Fr(~y)] ==> [Out(~x + ~x)]
-rule R2: [Fr(~x), Fr(~y)] ==> [Out(~x)]
+rule L1: [Fr(~x), Fr(~y), Fr(~z)] --> [Out(~x + ~y + ~z)]
+rule R1: [Fr(~x), Fr(~y), Fr(~z)] --> [Out(~z ++ (~y + ~x))]
+rule L2: [Fr(~x), Fr(~y)] --> [Out(~x + ~x)]
+rule R2: [Fr(~x), Fr(~y)] --> [Out(~x)]
 end
 
 example : FbMset.registry.theory = TamaleanTheories.Multiset.theory FbMset.protocolSig .mun := rfl
@@ -160,7 +160,7 @@ error: tamarin_theory: builtin `xor` cannot be combined with `diffie-hellman`: a
 #guard_msgs in
 tamarin_theory FbErrTwo
 builtins: diffie-hellman, xor
-rule A: [Fr(~x)] ==> [Out(~x)]
+rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
@@ -169,7 +169,7 @@ error: tamarin_theory: unsupported builtin `signing` (supported: diffie-hellman,
 #guard_msgs in
 tamarin_theory FbErrUnknown
 builtins: signing
-rule A: [Fr(~x)] ==> [Out(~x)]
+rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
@@ -178,7 +178,7 @@ error: tamarin_theory: infix `*` needs `builtins: diffie-hellman`
 #guard_msgs in
 tamarin_theory FbErrMult
 builtins: diffie-hellman-commutation
-rule A: [Fr(~x), Fr(~y)] ==> [Out("g"^(~x*~y))]
+rule A: [Fr(~x), Fr(~y)] --> [Out('g'^(~x*~y))]
 end
 
 /--
@@ -187,7 +187,7 @@ error: tamarin_theory: `exp(…)` is not Tamarin syntax under this builtin; writ
 #guard_msgs in
 tamarin_theory FbErrExpApp
 builtins: diffie-hellman
-rule A: [Fr(~x)] ==> [Out(exp("g", ~x))]
+rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
 end FrontendBuiltins

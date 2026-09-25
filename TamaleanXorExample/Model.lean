@@ -42,8 +42,7 @@ All are lexical or forced by the frontend.  None changes a rule, an equation or 
 * `XOR` is `⊕`.  The frontend does not support the `XOR` spelling, which would have to be a
   global Lean token.  Both are infix xor; a chain `a ⊕ b ⊕ c` parses left-nested, which is
   immaterial modulo associativity and commutativity.
-* `'c'` is `"c"`: public constants use double quotes.
-* `--[ … ]->` is `-[ … ]->`, and the leading-comma layout of the two multi-action rules
+* The leading-comma layout of the two multi-action rules
   (`--[ Commit(…)\n  , Running(…) ]->`) is written with trailing commas.  Same action list.
 * The nested tuple closer `>>` is `> >`, since `>>` lexes as one Lean token.
 * Comments: `//` lines are dropped, and the `/* … */` message sketch is a `/- … -/` comment.
@@ -75,28 +74,28 @@ equations:
 
 rule setup:
   [ Fr(~k) ]
-  -[ OnlyOnce("setup"), Create(~k) ]->
+  --[ OnlyOnce('setup'), Create(~k) ]->
   [ !Reader(~k), !Tag(~k) ]
 
 rule initiatereader:
   [ !Reader(~k), Fr(~r0) ]
-  -[ OnlyOnce("initiareader") ]->
+  --[ OnlyOnce('initiareader') ]->
   [ ReaderState1(~k, ~r0), Out(~r0) ]
 
 rule tag1:
   [ !Tag(~k), Fr(~r1), In(r0) ]
-  -[ Running(<"R", "T", <~k, r0, ~r1> >) ]->
+  --[ Running(<'R', 'T', <~k, r0, ~r1> >) ]->
   [ TagState1(~k, ~r1, r0), Out(<~r1, h(r0 ⊕ ~r1 ⊕ ~k)>) ]
 
 rule acceptreader:
   [ ReaderState1(~k, ~r0), In(<r1, h(~r0 ⊕ r1 ⊕ ~k)>) ]
-  -[ Commit(<"R", "T", <~k, ~r0, r1> >),
-     Running(<"T", "R", <~k, ~r0, r1> >) ]->
+  --[ Commit(<'R', 'T', <~k, ~r0, r1> >),
+     Running(<'T', 'R', <~k, ~r0, r1> >) ]->
   [ Out(h(h(~r0 ⊕ r1 ⊕ ~k) ⊕ ~k ⊕ ~r0)) ]
 
 rule accepttag:
   [ TagState1(~k, ~r1, r0), In(h(h(r0 ⊕ ~r1 ⊕ ~k) ⊕ ~k ⊕ r0)) ]
-  -[ Commit(<"T", "R", <~k, r0, ~r1> >), FinTag() ]->
+  --[ Commit(<'T', 'R', <~k, r0, ~r1> >), FinTag() ]->
   [ ]
 
 end

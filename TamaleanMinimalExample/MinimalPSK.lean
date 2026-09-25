@@ -11,8 +11,8 @@ axioms, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the `GRuleRegist
 rule's `valid` field is discharged by `rfl`, exactly as a hand-written rule's was, and
 the smoke tests at the end pin the generated signature down symbol by symbol.
 
-Lexical deviations from `.spthy` (Lean's parser owns `'`, `$` and `--`):
-`'1'` → `"1"`, `$A` → `%A`, `-->` → `==>`, `--[…]->` → `-[…]->`.
+The block is native `.spthy` spelling: `$A` public variables, `'1'` public constants,
+`-->` and `--[…]->` arrows — all exactly as Tamarin writes them.
 
 The protocol: two agents share a pre-shared key; the initiator sends a fresh nonce
 under it and the responder replies with the nonce's hash under the same key.
@@ -45,43 +45,43 @@ equations:
 
 rule registerPsk:
   [ Fr(~psk) ]
-  -[ Register(%A, %B, ~psk) ]->
-  [ !Psk(%A, %B, ~psk) ]
+  --[ Register($A, $B, ~psk) ]->
+  [ !Psk($A, $B, ~psk) ]
 
 rule revealPsk:
   [ !Psk(A, B, psk) ]
-  -[ Reveal(A), Reveal(B) ]->
+  --[ Reveal(A), Reveal(B) ]->
   [ Out(psk) ]
 
 rule initA:
-  [ Fr(~sid), !Psk(%I, %R, psk) ]
-  ==>
-  [ Setup_I(%I, ~sid, %R, psk) ]
+  [ Fr(~sid), !Psk($I, $R, psk) ]
+  -->
+  [ Setup_I($I, ~sid, $R, psk) ]
 
 rule initB:
-  [ Fr(~sid), !Psk(%I, %R, psk) ]
-  ==>
-  [ Setup_R(%R, ~sid, %I, psk) ]
+  [ Fr(~sid), !Psk($I, $R, psk) ]
+  -->
+  [ Setup_R($R, ~sid, $I, psk) ]
 
 rule i1Send:
   [ Setup_I(I, sid, R, psk), Fr(~n) ]
-  -[ Running("R", "I", <<I, R>, ~n>) ]->
-  [ St_I_1(I, sid, R, psk, ~n), Out(senc(<"1", ~n>, psk)) ]
+  --[ Running('R', 'I', <<I, R>, ~n>) ]->
+  [ St_I_1(I, sid, R, psk, ~n), Out(senc(<'1', ~n>, psk)) ]
 
 rule r1Receive:
-  [ Setup_R(R, sid, I, psk), In(senc(<"1", n>, psk)) ]
-  ==>
+  [ Setup_R(R, sid, I, psk), In(senc(<'1', n>, psk)) ]
+  -->
   [ St_R_1(R, sid, I, psk, n) ]
 
 rule b2Send:
   [ St_R_1(R, sid, I, psk, n) ]
-  -[ Secret(R, I, n), Running("I", "R", <<I, R>, n>), Commit("R", "I", <<I, R>, n>),
+  --[ Secret(R, I, n), Running('I', 'R', <<I, R>, n>), Commit('R', 'I', <<I, R>, n>),
      Honest(R), Honest(I) ]->
-  [ St_R_2(R, sid, I, psk, n), Out(senc(<"2", h(n)>, psk)) ]
+  [ St_R_2(R, sid, I, psk, n), Out(senc(<'2', h(n)>, psk)) ]
 
 rule a2Receive:
-  [ St_I_1(I, sid, R, psk, ~n), In(senc(<"2", h(~n)>, psk)) ]
-  -[ Finish(), Secret(I, R, ~n), Commit("I", "R", <<I, R>, ~n>), Honest(I), Honest(R) ]->
+  [ St_I_1(I, sid, R, psk, ~n), In(senc(<'2', h(~n)>, psk)) ]
+  --[ Finish(), Secret(I, R, ~n), Commit('I', 'R', <<I, R>, ~n>), Honest(I), Honest(R) ]->
   [ St_I_2(I, sid, R, psk, ~n) ]
 
 end
@@ -180,7 +180,7 @@ not (the responder cannot inspect what it decrypts). -/
 example : i1SendRule.sideConditions = [.isFresh (.metaVar ⟨4⟩)] := rfl
 example : r1ReceiveRule.sideConditions = [] := rfl
 
-/-- `%A`/`%B` became public-sort side conditions. -/
+/-- `$A`/`$B` became public-sort side conditions. -/
 example : registerPskRule.sideConditions =
     [.isFresh (.metaVar ⟨0⟩), .isConst (.metaVar ⟨1⟩), .isConst (.metaVar ⟨2⟩)] := rfl
 

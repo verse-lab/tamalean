@@ -50,7 +50,7 @@ equations:
   snd(<x, y>) = y
 rule R:
   [ Fr(~s), Fr(~t), Fr(~m) ]
-  -[ Secret(~s) ]->
+  --[ Secret(~s) ]->
   [ Out(<~s, ~t> ⊕ ~m), Out(~m) ]
 end
 
