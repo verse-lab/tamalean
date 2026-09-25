@@ -15,6 +15,12 @@ co-emitted at the antecedent timepoint (`Honest(X) @ i`), or an
 attacker-knowledge/`Reveal` reachability for the agreement tier — drop in as new
 constructors without touching the `∧`/`∨` proofs.  Today the only leaf is
 `reach C` (backward reachability), delegated to `checkActionCert`.
+
+Leaves are `registry.actionAtIdx` — the **registry-aware** occurrence the surface DSL
+states, i.e. occurrence of the query's *normalized* instance.  For a carrier whose
+normalizer is the identity that is the raw occurrence; for a carrier that folds a model's
+`equations:` into itself it is the only reading a trace pins down, and it is what
+`checkActionCert_sound` now delivers.
 -/
 
 namespace TamaleanCore
@@ -58,13 +64,13 @@ inductive GoalCert (Sig : GProtocolSignature) where
 
 /-- The proposition a `Goal` denotes on a trace under valuation `qv` and
 antecedent timepoint `i`. -/
-def Goal.eval (dt : GDetailedTrace Sig) (qv : Sig.TermValuation) (i : Nat) :
-    Goal Sig → Prop
-  | .reach .free C => ∃ k, dt.actionAtIdx (C.eval qv) k
-  | .reach .le C => ∃ k, dt.actionAtIdx (C.eval qv) k ∧ k ≤ i
-  | .reach .lt C => ∃ k, dt.actionAtIdx (C.eval qv) k ∧ k < i
-  | .and g₁ g₂ => g₁.eval dt qv i ∧ g₂.eval dt qv i
-  | .or g₁ g₂ => g₁.eval dt qv i ∨ g₂.eval dt qv i
+def Goal.eval (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (qv : Sig.TermValuation) (i : Nat) : Goal Sig → Prop
+  | .reach .free C => ∃ k, registry.actionAtIdx dt (C.eval qv) k
+  | .reach .le C => ∃ k, registry.actionAtIdx dt (C.eval qv) k ∧ k ≤ i
+  | .reach .lt C => ∃ k, registry.actionAtIdx dt (C.eval qv) k ∧ k < i
+  | .and g₁ g₂ => g₁.eval registry dt qv i ∧ g₂.eval registry dt qv i
+  | .or g₁ g₂ => g₁.eval registry dt qv i ∨ g₂.eval registry dt qv i
 
 /-- Verify a `GoalCert` against a `Goal` and antecedent query `Q`: a leaf is the
 existing reachability check, plus the bound's certificate condition; `and` needs
@@ -86,9 +92,9 @@ def checkGoal (registry : GRuleRegistry Sig) (Q : GActionPattern Sig) :
 timepoint ordering for a constrained leaf). -/
 theorem checkGoal_sound (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
-    {i : Nat} (hobs : dt.actionAtIdx (Q.eval qv) i) :
+    {i : Nat} (hobs : registry.actionAtIdx dt (Q.eval qv) i) :
     ∀ (g : Goal Sig) (cert : GoalCert Sig),
-      checkGoal registry Q g cert = true → g.eval dt qv i := by
+      checkGoal registry Q g cert = true → g.eval registry dt qv i := by
   intro g
   induction g with
   | reach b C =>

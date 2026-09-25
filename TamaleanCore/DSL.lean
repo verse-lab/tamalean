@@ -1,4 +1,5 @@
 import TamaleanCore.Semantics
+import TamaleanCore.ModuloTheory
 
 /-!
 # Tamarin-style property DSL
@@ -10,17 +11,36 @@ Tamarin lemmas are written:
 theorem running_implies_fresh :
     tamarinProperty
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := …
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  certify
 ```
 
-elaborates to
+The statement it elaborates to is the property **modulo the registry's equational
+theory** — `ModuloTheory.Holds registry φ`, where `φ` is the surface property reflected
+as a `TraceFormula`.  That semantics quantifies over `E`-classes of traces
+(`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem
+says does not depend on how the theory is decided.  It needs a `ModuloTheory registry`
+instance, which names the equations and proves the registry's normalizer faithful to
+them; a model with no instance cannot state a modulo-`E` property at all.
+
+`ModuloTheory.holds_iff` bridges that statement to the checker's own reading over
+normalized traces, and this is the one place faithfulness is spent.  The tactic
+front-ends (`certify`, `check`, `check_open`, the interactive ones) cross the bridge
+themselves, so a proof script sees exactly the goal it saw before.
+
+`tamarinCheckerProperty` states the checker's reading directly:
 
 ```lean
 ∀ (I R n : _) (i : Nat),
   registry.forallTraces fun dt =>
-    dt.actionAtIdx (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
-      ∃ j : Nat, dt.actionAtIdx (GAction.Fresh n) j
+    registry.actionAtIdx dt
+      (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
+      ∃ j : Nat, registry.actionAtIdx dt (GAction.Fresh n) j
 ```
+
+It is for theorems that are *about the checker* — stored refutation plans, hand-written
+backward searches, the legacy `tamarin`/`replay` tactics — not for a protocol's security
+lemmas.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -80,8 +100,12 @@ syntax:40 "not " tamConseq:40 : tamConseq
 syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
 syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
-syntax (name := tamarinPropertyTerm)
-  "tamarinProperty "
+/-- `tamarinCheckerProperty …` — the **checker's own** statement, over normalized traces.
+For files that are about the checker (stored plans, hand-written derivations); a protocol's
+security lemmas say `tamarinProperty`, which is the same property modulo the registry's
+equations. -/
+syntax (name := tamarinCheckerPropertyTerm)
+  "tamarinCheckerProperty "
   "All " ident+ ("#" ident)+ ". "
   tamHyp " ==> "
   tamConseq : term
@@ -135,7 +159,7 @@ partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ide
   match stx with
   | `(tamHyp| $act:tamAction @ #$idx:ident) => do
     let actStx ← elabTamAction vars act
-    `(GDetailedTrace.actionAtIdx $dt $actStx $idx)
+    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt $actStx $idx)
   | `(tamHyp| ($h)) => elabTamHyp vars dt h
   | `(tamHyp| $a & $b) => do
     `($(← elabTamHyp vars dt a) ∧ $(← elabTamHyp vars dt b))
@@ -162,7 +186,8 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
   | `(tamConseq| not $body) => do
     `(¬ $(← elabTamConseq vars dt body))
   | `(tamConseq| $act:tamAction @ #$idx:ident) => do
-    `(GDetailedTrace.actionAtIdx $dt $(← elabTamAction vars act) $idx)
+    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt
+      $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
   | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
   | `(tamConseq| #$a:ident = #$b:ident) => `($a = $b)
@@ -173,8 +198,11 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
     `($(← elabTamConseq vars dt a) ∨ $(← elabTamConseq vars dt b))
   | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
 
-macro_rules (kind := tamarinPropertyTerm)
-  | `(tamarinProperty
+/-- The **checker** reading, over normalized traces: `registry.forallTraces fun dt => …`.
+`tamarinProperty` states the same property modulo the registry's equations; the two are
+bridged by `ModuloTheory.holds_iff`. -/
+macro_rules (kind := tamarinCheckerPropertyTerm)
+  | `(tamarinCheckerProperty
         All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
     let varList := vars.toList.map fun v => (v.getId, v)
     let dt := mkIdent `dt
@@ -186,5 +214,181 @@ macro_rules (kind := tamarinPropertyTerm)
     `(∀ $[$bindersArr]*,
         GRuleRegistry.forallTraces $(mkIdent `registry) fun $dt:ident =>
           $hypStx → $conseqStx)
+
+
+/-! # Stated modulo the registry's equations
+
+The same surface grammar, elaborated into a `TraceFormula` and stated as
+`ModuloTheory.Holds registry φ` — the semantics over `E`-classes, in which no normalizer
+occurs.  `ModuloTheory.holds_iff` bridges it to the checker's statement, and the tactic
+front-ends take either shape. -/
+
+/-! ## Terms and actions, as patterns -/
+
+/-- Elaborate a surface term into a `GTermPattern`, with bound variables as metavariables. -/
+partial def elabTamTermPat (vars : List (Name × Nat)) (stx : Syntax) :
+    MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamTerm| $x:ident) =>
+    match vars.find? (·.1 == x.getId) with
+    | some (_, k) => `(GTermPattern.metaVar ⟨$(Syntax.mkNumLit (toString k))⟩)
+    | none => Macro.throwErrorAt stx s!"unknown variable '{x.getId}' (bind it in the All prefix)"
+  | `(tamTerm| $s:str) => `(GTermPattern.concrete (GTerm.const $s))
+  | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => do
+    `(GTermPattern.func $(mkDotIdent `pair)
+        [$(← elabTamTermPat vars a), $(← elabTamTermPat vars b)])
+  | `(tamTerm| $f:ident($args:tamTerm,*)) => do
+    let es ← args.getElems.mapM (elabTamTermPat vars)
+    `(GTermPattern.func $(mkDotIdent f.getId) [$es,*])
+  | _ => Macro.throwErrorAt stx "unsupported term syntax"
+
+/-- Elaborate a surface action into a `GActionPattern`. -/
+def elabTamActionPat (vars : List (Name × Nat)) (stx : Syntax) : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamAction| $f:ident($args:tamTerm,*)) => do
+    let es ← args.getElems.mapM (elabTamTermPat vars)
+    match f.getId.toString with
+    | "Fresh" =>
+      match es with
+      | #[t] => `(GActionPattern.Fresh $t)
+      | _ => Macro.throwErrorAt stx "Fresh takes exactly one argument"
+    | "K" =>
+      match es with
+      | #[t] => `(GActionPattern.K $t)
+      | _ => Macro.throwErrorAt stx "K takes exactly one argument"
+    | "KU" =>
+      match es with
+      | #[t] => `(GActionPattern.KU $t)
+      | _ => Macro.throwErrorAt stx "KU takes exactly one argument"
+    | other => `(GActionPattern.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
+  | _ => Macro.throwErrorAt stx "unsupported action syntax"
+
+/-! ## Antecedent and consequent, as formulas -/
+
+/-- The time metavariable a surface timepoint name denotes. -/
+def timeId (times : List (Name × Nat)) (t : TSyntax `ident) : MacroM (TSyntax `term) :=
+  match times.find? (·.1 == t.getId) with
+  | some (_, k) => `((⟨$(Syntax.mkNumLit (toString k))⟩ : TimeMetaId))
+  | none => Macro.throwErrorAt t s!"unknown timepoint '#{t.getId}' (bind it first)"
+
+partial def elabTamHypF (vars : List (Name × Nat)) (times : List (Name × Nat))
+    (stx : Syntax) : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamHyp| $act:tamAction @ #$idx:ident) => do
+    `(TraceFormula.action $(← elabTamActionPat vars act) $(← timeId times idx))
+  | `(tamHyp| ($h)) => elabTamHypF vars times h
+  | `(tamHyp| $a & $b) => do
+    `(TraceFormula.and $(← elabTamHypF vars times a) $(← elabTamHypF vars times b))
+  | `(tamHyp| $a | $b) => do
+    `(TraceFormula.or $(← elabTamHypF vars times a) $(← elabTamHypF vars times b))
+  | _ => Macro.throwErrorAt stx "unsupported antecedent syntax"
+
+/-- Elaborate a consequent, threading the next free metavariable ids for the binders it
+introduces. -/
+partial def elabTamConseqF (vars : List (Name × Nat)) (times : List (Name × Nat))
+    (nextVar nextTime : Nat) (stx : Syntax) : MacroM (TSyntax `term) := do
+  match stx with
+  | `(tamConseq| Ex #$idx. $body) => do
+    let body ← elabTamConseqF vars ((idx.getId, nextTime) :: times) nextVar (nextTime + 1) body
+    `(TraceFormula.exT ⟨$(Syntax.mkNumLit (toString nextTime))⟩ $body)
+  | `(tamConseq| Ex $xs:ident* $[#$ts:ident]*. $body) => do
+    let mut vs := vars
+    let mut n := nextVar
+    for x in xs do
+      vs := (x.getId, n) :: vs
+      n := n + 1
+    let mut tms := times
+    let mut m := nextTime
+    for t in ts do
+      tms := (t.getId, m) :: tms
+      m := m + 1
+    let mut result ← elabTamConseqF vs tms n m body
+    for t in ts.toList.reverse do
+      let some (_, k) := tms.find? (·.1 == t.getId) | Macro.throwErrorAt t "binder lost"
+      result ← `(TraceFormula.exT ⟨$(Syntax.mkNumLit (toString k))⟩ $result)
+    for x in xs.toList.reverse do
+      let some (_, k) := vs.find? (·.1 == x.getId) | Macro.throwErrorAt x "binder lost"
+      result ← `(TraceFormula.exM VarSort.msg ⟨$(Syntax.mkNumLit (toString k))⟩ $result)
+    pure result
+  | `(tamConseq| Ex $xs:ident*. $body) => do
+    let mut vs := vars
+    let mut n := nextVar
+    for x in xs do
+      vs := (x.getId, n) :: vs
+      n := n + 1
+    let mut result ← elabTamConseqF vs times n nextTime body
+    for x in xs.toList.reverse do
+      let some (_, k) := vs.find? (·.1 == x.getId) | Macro.throwErrorAt x "binder lost"
+      result ← `(TraceFormula.exM VarSort.msg ⟨$(Syntax.mkNumLit (toString k))⟩ $result)
+    pure result
+  | `(tamConseq| All #$idx. $hyp ==> $body) => do
+    let times' := (idx.getId, nextTime) :: times
+    let hypF ← elabTamConseqF vars times' nextVar (nextTime + 1) hyp
+    let bodyF ← elabTamConseqF vars times' nextVar (nextTime + 1) body
+    `(TraceFormula.allT ⟨$(Syntax.mkNumLit (toString nextTime))⟩ (TraceFormula.imp $hypF $bodyF))
+  | `(tamConseq| not $body) => do
+    `(TraceFormula.neg $(← elabTamConseqF vars times nextVar nextTime body))
+  | `(tamConseq| $act:tamAction @ #$idx:ident) => do
+    `(TraceFormula.action $(← elabTamActionPat vars act) $(← timeId times idx))
+  | `(tamConseq| #$a:ident < #$b:ident) => do
+    `(TraceFormula.tLt $(← timeId times a) $(← timeId times b))
+  | `(tamConseq| #$a:ident <= #$b:ident) => do
+    -- `≤` is `<` or `=`
+    `(TraceFormula.or (TraceFormula.tLt $(← timeId times a) $(← timeId times b))
+        (TraceFormula.tEq $(← timeId times a) $(← timeId times b)))
+  | `(tamConseq| #$a:ident = #$b:ident) => do
+    `(TraceFormula.tEq $(← timeId times a) $(← timeId times b))
+  | `(tamConseq| ($c)) => elabTamConseqF vars times nextVar nextTime c
+  | `(tamConseq| $a & $b) => do
+    `(TraceFormula.and $(← elabTamConseqF vars times nextVar nextTime a)
+        $(← elabTamConseqF vars times nextVar nextTime b))
+  | `(tamConseq| $a | $b) => do
+    `(TraceFormula.or $(← elabTamConseqF vars times nextVar nextTime a)
+        $(← elabTamConseqF vars times nextVar nextTime b))
+  | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
+
+/-! ## The surface -/
+
+/-- `tamarinFormula All x⃗ #i⃗. hyp ==> conseq` — the property as a `TraceFormula`. -/
+syntax (name := tamarinFormulaTerm)
+  "tamarinFormula "
+  "All " ident+ ("#" ident)+ ". "
+  tamHyp " ==> "
+  tamConseq : term
+
+/-- `tamarinProperty …` — the property **modulo the registry's equations**, stated as
+`ModuloTheory.Holds registry φ`: quantified over `E`-classes of traces, with no normalizer
+anywhere in it.  This is what a protocol's security lemmas say. -/
+syntax (name := tamarinPropertyTerm)
+  "tamarinProperty "
+  "All " ident+ ("#" ident)+ ". "
+  tamHyp " ==> "
+  tamConseq : term
+
+/-- Build the closed formula for an `All x⃗ #i⃗. hyp ==> conseq` property. -/
+def buildFormula (vars : Array (TSyntax `ident)) (times : Array (TSyntax `ident))
+    (hyp conseq : Syntax) : MacroM (TSyntax `term) := do
+  let varList := vars.toList.zipIdx.map fun (v, k) => (v.getId, k)
+  let timeList := times.toList.zipIdx.map fun (t, k) => (t.getId, k)
+  let nextVar := vars.size
+  let nextTime := times.size
+  let hypF ← elabTamHypF varList timeList hyp
+  let conseqF ← elabTamConseqF varList timeList nextVar nextTime conseq
+  let mut body ← `(TraceFormula.imp $hypF $conseqF)
+  for t in timeList.reverse do
+    body ← `(TraceFormula.allT ⟨$(Syntax.mkNumLit (toString t.2))⟩ $body)
+  for v in varList.reverse do
+    body ← `(TraceFormula.allM VarSort.msg ⟨$(Syntax.mkNumLit (toString v.2))⟩ $body)
+  pure body
+
+macro_rules (kind := tamarinFormulaTerm)
+  | `(tamarinFormula All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
+    buildFormula vars times hyp conseq
+
+macro_rules (kind := tamarinPropertyTerm)
+  | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
+    let φ ← buildFormula vars times hyp conseq
+    `(ModuloTheory.Holds $(mkIdent `registry) $φ)
+
 
 end TamaleanCore

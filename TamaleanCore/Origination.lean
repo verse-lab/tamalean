@@ -34,23 +34,27 @@ variable {Sig : GProtocolSignature}
   simp
 
 lemma GDetailedTrace.actionAtIdx_intro {dt : GDetailedTrace Sig} {a : GAction Sig}
-    {i : Nat} (hi : i < dt.length) (hmem : a ∈ dt[i].label) :
+    {i : Nat} (hi : i < dt.length)
+    (hmem : a ∈ dt[i].label) :
     dt.actionAtIdx a i :=
   ⟨hi, hmem⟩
 
 lemma GStep.mem_premise {step : GStep Sig} {f : GFact Sig} :
     f ∈ step.premise ↔
-      ∃ fp ∈ step.lawfulRule.rule.premises, fp.eval step.valuation = f := by
+      ∃ fp ∈ step.lawfulRule.rule.premises,
+        fp.evalT step.theory step.valuation = f := by
   simp [GStep.premise]
 
 lemma GStep.mem_label {step : GStep Sig} {a : GAction Sig} :
     a ∈ step.label ↔
-      ∃ ap ∈ step.lawfulRule.rule.actions, ap.eval step.valuation = a := by
+      ∃ ap ∈ step.lawfulRule.rule.actions,
+        ap.evalT step.theory step.valuation = a := by
   simp [GStep.label]
 
 lemma GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
     f ∈ step.conclusion ↔
-      ∃ fp ∈ step.lawfulRule.rule.conclusions, fp.eval step.valuation = f := by
+      ∃ fp ∈ step.lawfulRule.rule.conclusions,
+        fp.evalT step.theory step.valuation = f := by
   simp [GStep.conclusion]
 
 -- ============================================================================
@@ -73,7 +77,7 @@ lemma GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState Si
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ∀ f ∈ ra.premise, f ∈ s := by
   cases h with
-  | mk ra frame hmem hside hpers =>
+  | mk ra frame hmem htheory hside hpers =>
     intro f hf
     by_cases hp : f.isPersistent = true
     · right

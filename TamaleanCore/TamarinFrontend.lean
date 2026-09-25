@@ -1,5 +1,10 @@
 import TamaleanCore.Registry
 import TamaleanCore.Attacker
+import TamaleanCore.ModuloTheory
+import TamaleanCore.DestructorLayer
+import TamaleanCore.ACComposable
+import TamaleanCore.ConstructorLaws
+import TamaleanCore.GroundLayer
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -17,9 +22,35 @@ Surface conventions:
 * facts `Fr(t)`, `In(t)`, `Out(t)`, `!Persistent(a, b)`, `Linear(a, b)`;
 * `rule Name: [prems] --[acts]-> [concls]`, or `-->` for a rule with no action facts —
   Tamarin's own arrows, and only those;
+* `builtins: b1, b2` names Tamarin builtins (hyphenated names allowed).  The equational
+  ones select a certified theory carrier from `TamaleanTheories`:
+  - `diffie-hellman` — Tamarin's FULL DH theory, `TamaleanTheories.DHGroup.theory`
+    (symbols `exp/2`, `mult/2`, `inv/1`, `one/0`, `DH_neutral/0`; surface `a ^ b`,
+    `a * b`, `inv(a)`, `one` or the literal `1`, `DH_neutral`);
+  - `diffie-hellman-commutation` — NOT a Tamarin name: the exponent-commutation fragment
+    `TamaleanTheories.DH.theory` (`exp/2` only, `(b^x)^y = (b^y)^x`);
+  - `xor` — `TamaleanTheories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
+    spelling `XOR` is not supported, since it would have to become a global Lean token);
+  - `multiset` — `TamaleanTheories.Multiset.theory` (`a + b`, or the printed form `a ++ b`).
+  Infix precedence follows Tamarin 1.10, tightest first: `^` > `*` > `⊕` > `+`/`++`, all
+  left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
+  function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one
+  equational builtin (combining certificates is future work), and any other builtin name
+  are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`)
+  are constants, never rule variables;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
+  An equation whose right-hand side is **ground**, a declared nullary function
+  (`verify(sign(m, k), pk(k)) = true`, or `true()`), is also accepted.  Tamarin
+  treats such an equation as an equation only: its symbols stay attacker constructors
+  (`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
+  So it is neither a destructor nor an entry of `axioms`.  It becomes a `GroundRules` layer
+  over the rest of the theory (`RTheory.withGround`, `GroundLayer.lean`).  The block then
+  emits two registries with the **same rules**.  `registry` is the model, with the whole
+  theory, and `baseRegistry` is the same model without the ground equations.
+  `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.  A model
+  without ground equations emits exactly the text it did before.
 
 A variable's *sort marker* is what generates the rule's side conditions: `~x` yields
 `.isFresh`, `$x` yields `.isConst`, a bare `x` yields neither.  Metavariable ids are
@@ -29,9 +60,19 @@ Untrusted front-end: everything it emits is re-checked (`GProtocolRule.valid` by
 exactly as a hand-written protocol would be.  Generated names live in `namespace <Name>`,
 and the Lean constructors are named *exactly* as the theory names them (`Fact.St_R_1`,
 `Action.Running`) — the one spelling the tactics, `visualize` and the panel all print.
+When an equational builtin is present, the emitted registry's `theory` field selects its
+carrier (e.g. `TamaleanTheories.DHGroup.theory protocolSig ⟨.exp, .mult, .inv, .one,
+.DH_neutral, by decide⟩`); the framework then normalizes rule projections and query
+boundaries without protocol-specific calls to the normalizer.  The builtin's symbols are
+also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which gives the
+attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); a
+model without an equational builtin emits `defaultAttackerRules protocolSig axioms` exactly
+as before.  The frontend only generates
+that text, so core does not import the theory library: a module using a builtin must itself
+import the theory module (`TamaleanTheories.DHGroup`, `.DH`, `.Xor` or `.Multiset`).
 
-The Tamarin clause words `rule`, `functions`, and `equations` are parsed as soft
-keywords.  They therefore receive keyword highlighting inside this DSL without being
+The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
+soft keywords.  They therefore receive keyword highlighting inside this DSL without being
 reserved globally; in particular, `rule` remains usable as an ordinary Lean field name.
 
 `TamaleanMinimalExample/MinimalPSK.lean` is the worked example: the whole running
@@ -88,35 +129,48 @@ private def quotedNameParser : Parser where
     collectKinds := (·.insert quotedNameKind)
   }
 
-/-- Parse a frontend term, intercepting Tamarin's arbitrary-length single-quoted
-public names before falling back to the ordinary `tamt` Pratt parser. -/
-private partial def tamarinTermFn : ParserFn := fun c s =>
+/-- Parse a frontend term at the context's precedence, intercepting Tamarin's
+arbitrary-length single-quoted public names before falling back to the ordinary `tamt`
+Pratt parser.  A quoted name is read as a *leading* `tamt` term and then continues
+through `tamt`'s own trailing (infix) parsers, so `'g'^x^y` and `'a' ⊕ x` parse exactly
+like `"g"^x^y` and `"a" ⊕ x`: same precedence, same (left) associativity. -/
+private def tamarinTermFn : ParserFn := fun c s =>
   if c.get s.pos == '\'' then
-    let iniSz := s.stackSize
     let s := quotedNameParser.fn c s
-    if s.hasError || c.prec > 60 || c.get s.pos != '^' then
+    if s.hasError then
       s
     else
-      let s := symbol "^" |>.fn c s
-      let s := tamarinTermFn c s
-      s.mkNode `TamaleanCore.Frontend.expT iniSz
+      let s := { s with lhsPrec := maxPrec }
+      match getCategory (parserExtension.getState c.env).categories `tamt with
+      | some cat => trailingLoop cat.tables c s
+      | none => s
   else
     categoryParserFn `tamt c s
 
-private def tamarinTermParser : Parser where
-  fn := tamarinTermFn
+/-- A frontend term at precedence `prec` (the analogue of `tamt:prec`). -/
+private def tamarinTermAt (prec : Nat) : Parser where
+  fn := adaptCacheableContextFn ({ · with prec }) tamarinTermFn
   info := {
     firstTokens := .unknown
     collectKinds := (·.insert quotedNameKind)
   }
 
-@[combinator_formatter tamarinTermParser]
-private def tamarinTermParser.formatter : PrettyPrinter.Formatter :=
+@[combinator_formatter tamarinTermAt]
+private def tamarinTermAt.formatter (_prec : Nat) : PrettyPrinter.Formatter :=
   PrettyPrinter.Formatter.categoryParser.formatter `tamt
 
-@[combinator_parenthesizer tamarinTermParser]
-private def tamarinTermParser.parenthesizer : PrettyPrinter.Parenthesizer :=
-  PrettyPrinter.Parenthesizer.categoryParser.parenthesizer `tamt 0
+@[combinator_parenthesizer tamarinTermAt]
+private def tamarinTermAt.parenthesizer (prec : Nat) : PrettyPrinter.Parenthesizer :=
+  PrettyPrinter.Parenthesizer.categoryParser.parenthesizer `tamt prec
+
+/-- A full frontend term (`tamt:0`); the argument positions of the grammar use it. -/
+private def tamarinTermParser : Parser := tamarinTermAt 0
+/-- Right operands of the left-associative infix operators, and the `let` body. -/
+private def tamarinTerm61 : Parser := tamarinTermAt 61
+private def tamarinTerm51 : Parser := tamarinTermAt 51
+private def tamarinTerm41 : Parser := tamarinTermAt 41
+private def tamarinTerm31 : Parser := tamarinTermAt 31
+private def tamarinTerm10 : Parser := tamarinTermAt 10
 
 syntax (name := letBind) ident " = " tamarinTermParser : tamletbind   -- one `let` binding (inlined)
 
@@ -134,8 +188,18 @@ syntax:max (name := freshT) "~" ident : tamt                 -- fresh variable
 syntax:max (name := natT) "%" ident : tamt
 syntax:max (name := constT) str : tamt                       -- public constant
 syntax:max (name := tupleT) "<" tamarinTermParser,+ ">" : tamt -- tuple → right-nested pair
-syntax:60 (name := expT) tamt:61 " ^ " tamarinTermParser : tamt -- exponentiation
-syntax:10 (name := letT) "let " ident " = " tamarinTermParser " in " tamarinTermParser : tamt
+syntax:max (name := parenT) "(" tamarinTermParser ")" : tamt -- grouping
+-- Infix operators of the equational builtins, precedence as in Tamarin 1.10 (tightest
+-- first): `^` > `*` > `⊕` > `+`/`++`, each LEFT-associative (`'g'^x^y` is `('g'^x)^y`).
+-- The right operand is `tamarinTermAt (p + 1)` rather than `tamt:(p + 1)` so that it,
+-- too, may be a single-quoted public name.
+syntax:60 (name := expT) tamt:60 " ^ " tamarinTerm61 : tamt   -- exponentiation
+syntax:50 (name := multT) tamt:50 " * " tamarinTerm51 : tamt  -- DH exponent product
+syntax:40 (name := xorT) tamt:40 " ⊕ " tamarinTerm41 : tamt   -- xor (Tamarin also `XOR`)
+syntax:30 (name := munT) tamt:30 " + " tamarinTerm31 : tamt   -- multiset union
+syntax:30 (name := munT') tamt:30 " ++ " tamarinTerm31 : tamt -- multiset union (printed form)
+syntax:max (name := numT) num : tamt                          -- `1`, the DH unit
+syntax:10 (name := letT) "let " ident " = " tamarinTermParser " in " tamarinTerm10 : tamt
 
 syntax (name := factStx) ("!")? ident noWs "(" tamarinTermParser,* ")" : tamfact
 syntax (name := actStx) ident noWs "(" tamarinTermParser,* ")" : tamact
@@ -219,9 +283,12 @@ declare_syntax_cat tameq
 declare_syntax_cat tamitem (behavior := symbol)
 
 syntax (name := funcDeclStx) ident "/" num : tamfuncdecl        -- `sign/2`
-syntax (name := eqStx) tamarinTermParser " = " tamarinTermParser : tameq
+syntax (name := eqStx) tamarinTermParser " = " tamarinTermParser : tameq -- `extract(sign(m,k)) = m`
 syntax (name := itemFuncs) "functions" ":" tamfuncdecl,+ : tamitem
 syntax (name := itemEqs) "equations" ":" tameq,+ : tamitem
+declare_syntax_cat tambuiltin
+syntax (name := builtinName) ident ("-" ident)* : tambuiltin    -- `diffie-hellman-commutation`
+syntax (name := itemBuiltin) "builtins" ":" tambuiltin,+ : tamitem
 syntax (name := itemRule) tamrule : tamitem
 
 @[formatter tamarinQuotedNameT]
@@ -247,6 +314,14 @@ structure Tables where
   funOrder  : Array String := #[]
   factOrder : Array String := #[]
   actOrder  : Array String := #[]
+  /-- the builtins named in `builtins:` lines, in order -/
+  builtins : Array String := #[]
+  /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `diffie-hellman-commutation`,
+  `xor` or `multiset` -/
+  theory : Option String := none
+  /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`) while their
+  builtin is active — applications, never rule variables -/
+  builtinConsts : Std.HashSet String := {}
 
 abbrev GenM := StateT Tables CommandElabM
 
@@ -288,21 +363,23 @@ def noteDestructor (name : String) : GenM Unit :=
 /-- Fold every variable occurrence in a term (in left-to-right order) into `acc`,
 tagging its sort; later occurrences upgrade `msg → fresh`/`pub`.  A `let`-bound name
 is expanded into its definition rather than counted as a variable. -/
-partial def foldVarsTerm (letMap : Std.HashMap String Syntax) (stx : Syntax)
-    (acc : Array (String × VSort)) : Array (String × VSort) :=
+partial def foldVarsTerm (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+    (stx : Syntax) (acc : Array (String × VSort)) : Array (String × VSort) :=
   match stx.getKind with
   | ``varT   =>
       let name := stx[0].getId.toString
       match letMap.get? name with
-      | some t => foldVarsTerm letMap t acc
-      | none   => acc.push (name, .msg)
+      | some t => foldVarsTerm bc letMap t acc
+      | none   => if bc.contains name then acc else acc.push (name, .msg)
   | ``freshT => acc.push (stx[1].getId.toString, .fresh)
   | `tamt.pseudo.antiquot => acc.push (stx[2].getId.toString, .pub)
   | ``constT => acc
-  | ``appT   => stx[2].getSepArgs.foldl (fun a s => foldVarsTerm letMap s a) acc
-  | ``tupleT => stx[1].getSepArgs.foldl (fun a s => foldVarsTerm letMap s a) acc
-  | ``expT   => foldVarsTerm letMap stx[2] (foldVarsTerm letMap stx[0] acc)
-  | ``letT   => foldVarsTerm (letMap.insert stx[1].getId.toString stx[3]) stx[5] acc
+  | ``appT   => stx[2].getSepArgs.foldl (fun a s => foldVarsTerm bc letMap s a) acc
+  | ``tupleT => stx[1].getSepArgs.foldl (fun a s => foldVarsTerm bc letMap s a) acc
+  | ``expT | ``multT | ``xorT | ``munT | ``munT' =>
+      foldVarsTerm bc letMap stx[2] (foldVarsTerm bc letMap stx[0] acc)
+  | ``parenT => foldVarsTerm bc letMap stx[1] acc
+  | ``letT   => foldVarsTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5] acc
   | _ => acc
 
 def factArgs (stx : Syntax) : Array Syntax := stx[3].getSepArgs      -- [!]? ident ( args )
@@ -310,9 +387,10 @@ def actArgs  (stx : Syntax) : Array Syntax := stx[2].getSepArgs      -- ident ( 
 
 /-- From a rule's term list, produce the ordered parameter names, their id map, and
 their sorts (first-occurrence order; sorts upgraded). -/
-def orderVars (letMap : Std.HashMap String Syntax) (terms : Array Syntax) :
+def orderVars (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+    (terms : Array Syntax) :
     Array String × Std.HashMap String Nat × Std.HashMap String VSort :=
-  let occ := terms.foldl (fun a s => foldVarsTerm letMap s a) #[]
+  let occ := terms.foldl (fun a s => foldVarsTerm bc letMap s a) #[]
   Id.run do
     let mut order : Array String := #[]
     let mut idx : Std.HashMap String Nat := {}
@@ -328,6 +406,23 @@ def orderVars (letMap : Std.HashMap String Syntax) (terms : Array Syntax) :
 
 /-! ## Code generation (returns Lean source text) -/
 
+/-- An infix node's symbol, its surface operator, and the builtins that enable it. -/
+def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
+  if k == ``expT then ("exp", "^", ["diffie-hellman", "diffie-hellman-commutation"])
+  else if k == ``multT then ("mult", "*", ["diffie-hellman"])
+  else if k == ``xorT then ("xor", "⊕", ["xor"])
+  else ("mun", "+", ["multiset"])
+
+/-- Under an equational builtin, its binary symbols are written infix only (Tamarin
+rejects `exp(a, b)`, `mult(a, b)`): the operator to suggest instead, if `f` is one. -/
+def infixOnly (theory : Option String) (f : String) : Option String :=
+  match theory, f with
+  | some "diffie-hellman", "exp" | some "diffie-hellman-commutation", "exp" => some "^"
+  | some "diffie-hellman", "mult" => some "*"
+  | some "xor", "xor" => some "⊕"
+  | some "multiset", "mun" => some "+"
+  | _, _ => none
+
 partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
   match stx.getKind with
@@ -336,6 +431,8 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       match letMap.get? name with
       | some t => genTerm letMap vars t   -- inline the `let` binding
       | none =>
+          if (← get).builtinConsts.contains name then
+            return s!".func .{ctorId name} []"   -- `one`, `DH_neutral`, `zero`
           let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
           return s!".metaVar ⟨{k}⟩"
   | ``freshT =>
@@ -360,6 +457,9 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
   | ``appT =>
       let f := stx[0].getId.toString
       let args := stx[2].getSepArgs
+      if let some op := infixOnly (← get).theory f then
+        throwErrorAt stx[0] "tamarin_theory: `{f}(…)` is not Tamarin syntax under this builtin; \
+          write it infix with `{op}`"
       let argStrs ← args.mapM (genTerm letMap vars ·)
       noteFun f args.size
       return s!".func .{ctorId f} [{String.intercalate ", " argStrs.toList}]"
@@ -370,9 +470,17 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
         if i + 1 == elems.size then genTerm letMap vars elems[i]!
         else return s!".func .pair [{← genTerm letMap vars elems[i]!}, {← nest (i + 1)}]"
       nest 0
-  | ``expT =>
-      noteFun "exp" 2
-      return s!".func .exp [{← genTerm letMap vars stx[0]}, {← genTerm letMap vars stx[2]}]"
+  | ``expT | ``multT | ``xorT | ``munT | ``munT' =>
+      let (sym, op, need) := infixInfo stx.getKind
+      unless need.contains ((← get).theory.getD "") do
+        throwErrorAt stx[1] "tamarin_theory: infix `{op}` needs `builtins: {" or ".intercalate need}`"
+      return s!".func .{sym} [{← genTerm letMap vars stx[0]}, {← genTerm letMap vars stx[2]}]"
+  | ``numT =>
+      unless stx[0].isNatLit? == some 1 && (← get).theory == some "diffie-hellman" do
+        throwErrorAt stx "tamarin_theory: the only numeral is `1`, the unit `one` of \
+          `builtins: diffie-hellman`"
+      return ".func .one []"
+  | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
       genTerm (letMap.insert stx[1].getId.toString stx[3]) vars stx[5]
   | k => throwError "tamarin_theory: unsupported term (kind {k}): {stx}"
@@ -417,7 +525,7 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   let concls := (if isAct then stx[10] else stx[8]).getSepArgs
   -- assign metavar ids from all term positions (with `let` names expanded)
   let allTerms := (prems.map factArgs).flatten ++ (acts.map actArgs).flatten ++ (concls.map factArgs).flatten
-  let (order, vars, sorts) := orderVars letMap allTerms
+  let (order, vars, sorts) := orderVars (← get).builtinConsts letMap allTerms
   let premStrs ← prems.mapM (genFact letMap vars ·)
   let actStrs  ← acts.mapM (genAction letMap vars ·)
   let conclStrs ← concls.mapM (genFact letMap vars ·)
@@ -440,23 +548,56 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   let lawfulDef := s!"def {name} : GLawfulProtocolRule protocolSig := ⟨{name}Rule, .protocol, by rfl⟩"
   return (name, ruleDef, lawfulDef)
 
-/-- Generate a `GLawfulRewriteRule` for one equation `f(args) = rhs`.  The framework's
-only representable equational form is a subterm-convergent destructor rule: `rhs` a
-variable occurring in an argument, `f` a destructor.  A non-representable equation
-(e.g. `verify(sign(m,k), pk(k)) = true`) is a hard ERROR — it must be handled
-explicitly rather than silently dropped. -/
-def genEq (lhs rhs : Syntax) : GenM (String × String) := do
+/-- The two representable kinds of equation. -/
+inductive EqKind where
+  /-- `f(args) = x` with `x` a variable of an argument: a destructor axiom. -/
+  | destructor
+  /-- `f(args) = c` with `c` a declared nullary function: a ground equation. -/
+  | ground
+  deriving BEq, Inhabited
+
+/-- The nullary function a ground right-hand side names, if it is one: `c` or `c()` for a
+declared `c/0` that is neither an argument variable nor a builtin constant. -/
+def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) := do
+  let t ← get
+  let isNullary (c : String) : Bool :=
+    t.funArity.get? c == some 0 && !t.builtinConsts.contains c
+  if rhs.getKind == ``varT then
+    let c := rhs[0].getId.toString
+    return if !argVars.contains c && isNullary c then some c else none
+  else if rhs.getKind == ``appT && rhs[2].getSepArgs.isEmpty then
+    let c := rhs[0].getId.toString
+    return if isNullary c then some c else none
+  else return none
+
+/-- Generate the definition for one equation `f(args) = rhs`: a `GLawfulRewriteRule`
+destructor axiom when `rhs` is a variable occurring in an argument (`f` a destructor), or a
+plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (see the
+module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
+silently dropped. -/
+def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := lhs[0].getId.toString
   let args := lhs[2].getSepArgs
-  let argVars := (args.foldl (fun a s => foldVarsTerm {} s a) #[]).map (·.1)
+  let bc := (← get).builtinConsts
+  let argVars := (args.foldl (fun a s => foldVarsTerm bc {} s a) #[]).map (·.1)
+  if let some c ← groundRhs? argVars rhs then
+    let (_order, vars, _sorts) := orderVars bc {} args
+    let argStrs ← args.mapM (genTerm {} vars ·)
+    noteFun f args.size
+    let axName := s!"{f}GroundAxiom"
+    let axDef := s!"def {axName} : GRewriteRule protocolSig.toGTermSignature := " ++
+      "{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
+      "], rhs := .func ." ++ ctorId c ++ " [] }"
+    return (.ground, axName, axDef)
   unless rhs.getKind == ``varT && argVars.contains rhs[0].getId.toString do
-    throwError "tamarin_theory: equation `{f}(…) = …` is not subterm-convergent — the framework \
-      only represents destructor equations whose right-hand side is a variable occurring in an \
-      argument. Rewrite it in that form or remove it from the theory (it cannot be silently \
-      dropped).{indentD rhs}"
-  let (_order, vars, _sorts) := orderVars {} args
+    throwError "tamarin_theory: equation `{f}(…) = …` is not representable — the framework \
+      represents destructor equations whose right-hand side is a variable occurring in an \
+      argument, and ground equations whose right-hand side is a declared nullary function \
+      (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be \
+      silently dropped).{indentD rhs}"
+  let (_order, vars, _sorts) := orderVars bc {} args
   let argStrs ← args.mapM (genTerm {} vars ·)
   let rhsStr ← genTerm {} vars rhs
   noteFun f args.size
@@ -465,7 +606,7 @@ def genEq (lhs rhs : Syntax) : GenM (String × String) := do
   let axDef := s!"def {axName} : GLawfulRewriteRule protocolSig.toGTermSignature := " ++
     "⟨{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
     "], rhs := " ++ rhsStr ++ " }, by rfl⟩"
-  return (axName, axDef)
+  return (.destructor, axName, axDef)
 
 /-! ## Signature / registry generation -/
 
@@ -486,7 +627,7 @@ def genSig (t : Tables) : String :=
       ++ String.intercalate ""
           ((t.funOrder.toList.filter t.destructors.contains).map (fun c => s!" | .{ctorId c} => true"))
       ++ " | _ => false\n"
-  "def protocolSig : GProtocolSignature where\n" ++
+  "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++
@@ -507,24 +648,153 @@ def emitCmd (src : String) : CommandElabM Unit := do
 
 /-! ## The command -/
 
+/-- The hyphenated name of one `builtins:` entry (`diffie-hellman-commutation`). -/
+def builtinNameOf (b : Syntax) : String :=
+  "-".intercalate (b[0].getId.toString :: b[1].getArgs.toList.map (·[1].getId.toString))
+
+/-- The equational builtins: the symbols each declares (name, arity — in `Fun` order)
+and which of them are 0-ary constants written as bare identifiers. -/
+def equationalBuiltin : String → Option (List (String × Nat) × List String)
+  | "diffie-hellman" =>
+      some ([("exp", 2), ("mult", 2), ("inv", 1), ("one", 0), ("DH_neutral", 0)],
+            ["one", "DH_neutral"])
+  | "diffie-hellman-commutation" => some ([("exp", 2)], [])
+  | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
+  | "multiset" => some ([("mun", 2)], [])
+  | _ => none
+
+/-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
+`equations:` are layered on top of by `RTheory.withDestructors`.  The AC-only carriers go
+through `RTheory.ofAC`, whose normalizer is definitionally the `ofACSpec` one
+(`GTheory.ofRTheory_ofAC_normTerm`). -/
+def builtinRTheory : Option String → String × String
+  | some "diffie-hellman" =>
+      ("TamaleanTheories.DHGroup.rtheory theorySymbols",
+       "TamaleanTheories.DHGroup.rtheory_composable theorySymbols")
+  | some "diffie-hellman-commutation" =>
+      ("RTheory.ofAC (AC.towerSpec₁ .exp)", "AC.ofAC_composable _")
+  | some "xor" =>
+      -- `_root_`: a model block whose namespace shadows `TamaleanTheories.Xor` (a workaround
+      -- once needed when this name was emitted without its two explicit arguments) must not
+      -- capture it.
+      ("_root_.TamaleanTheories.Xor.xorTheory .xor .zero",
+       "_root_.TamaleanTheories.Xor.xorTheory_composable _ _")
+  | some "multiset" =>
+      ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
+  | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
+
+/-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
+destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
+(`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
+
+* `baseRtheory` and `baseRegistry` are the model without its ground equations.  With
+  destructor equations, this is exactly the theory and registry the block would emit if the
+  ground equations were deleted (renamed).  Without them, the base carrier is the builtin's
+  rewrite theory through `GTheory.ofRTheory`, which has the same equations as the builtin's
+  own carrier.
+* `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
+  same rules.
+
+Each registry gets its `ModuloTheory` instance.  The ground equations are neither
+destructors nor `axioms` (so they give no `kdApply` rule), and their symbols keep their
+construction rules, as in Tamarin.  Every side condition of the layer is re-checked by
+`decide`. -/
+def emitGroundModel (tables : Tables) (axiomDefs groundDefs : Array (String × String))
+    (attackerRules ruleNames : String) : CommandElabM Unit := do
+  for (_, axDef) in groundDefs do emitCmd axDef
+  emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
+    "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
+    "  rhs_ground := by decide\n" ++
+    "  heads_nodup := by decide")
+  let (base, composable) := builtinRTheory tables.theory
+  let (alien, baseTheoryField) ←
+    if !axiomDefs.isEmpty then do
+      emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+        "  rules := axioms.map (·.rule)\n" ++
+        "  rhs_var := by decide\n" ++
+        "  heads_nodup := by decide")
+      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+        s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+          ⟨by decide, by decide⟩")
+      let field :=
+        if tables.theory.isNone then
+          "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
+            "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
+        else "  theory := GTheory.ofRTheory baseRtheory\n"
+      pure ("withDestructors_alienSubterm _ _ _ _", field)
+    else do
+      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++ s!"  {base}")
+      pure (s!"RTheory.Composable.toAlienSubterm ({composable})",
+        "  theory := GTheory.ofRTheory baseRtheory\n")
+  emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+    s!"  RTheory.withGround baseRtheory groundRules ({alien}) \
+      ⟨by decide, by decide, by decide, by decide⟩")
+  emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField)
+  emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++
+    "  theory := GTheory.ofRTheory rtheory\n")
+  emitCmd ("instance : TamaleanCore.ModuloTheory baseRegistry := \
+    TamaleanCore.ModuloTheory.ofCarrier baseRegistry baseRtheory.equations _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)")
+  emitCmd ("instance : TamaleanCore.ModuloTheory registry := \
+    TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)")
+
 elab_rules : command
   | `(command| tamarin_theory $nm:ident $items:tamitem* end) => do
-      let gen : GenM (Array (String × String × String) × Array (String × String)) := do
-        -- `functions:` first (declared arities), then rules, then `equations:` → axioms
+      let gen : GenM (Array (String × String × String) × Array (String × String) ×
+          Array (String × String)) := do
+        -- Builtins/functions first, then rules, then `equations:` → axioms.
         for it in items do
-          if it.raw.getKind == ``itemFuncs then
+          if it.raw.getKind == ``itemBuiltin then
+            for b in it.raw[2].getSepArgs do
+              let name := builtinNameOf b
+              let some (syms, consts) := equationalBuiltin name
+                | throwErrorAt b "tamarin_theory: unsupported builtin `{name}` (supported: \
+                    diffie-hellman, diffie-hellman-commutation, xor, multiset)"
+              if let some prev := (← get).theory then
+                throwErrorAt b "tamarin_theory: builtin `{name}` cannot be combined with \
+                  `{prev}`: at most one equational builtin per theory (combining their \
+                  certificates is future work)"
+              for (f, n) in syms do noteFun f n
+              let t ← get
+              set { t with
+                theory := some name
+                builtins := t.builtins.push name
+                builtinConsts := consts.foldl (fun acc c => acc.insert c) t.builtinConsts }
+          else if it.raw.getKind == ``itemFuncs then
             for fd in it.raw[2].getSepArgs do
               noteFun fd[0].getId.toString (fd[2].isNatLit?.getD 0)
         let mut ruleDefs : Array (String × String × String) := #[]
         for it in items do
           if it.raw.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it.raw[0])
         let mut axiomDefs : Array (String × String) := #[]
+        let mut groundDefs : Array (String × String) := #[]
+        let mut groundHeads : Array String := #[]
         for it in items do
           if it.raw.getKind == ``itemEqs then
             for eq in it.raw[2].getSepArgs do
-              axiomDefs := axiomDefs.push (← genEq eq[0] eq[2])
-        return (ruleDefs, axiomDefs)
-      let ((ruleDefs, axiomDefs), tables) ← gen.run {}
+              let (kind, axName, axDef) ← genEq eq[0] eq[2]
+              if kind == .ground then
+                let f := eq[0][0].getId.toString
+                if groundHeads.contains f then
+                  throwErrorAt eq "tamarin_theory: a second ground equation for `{f}` — at most \
+                    one ground equation per head symbol is supported"
+                groundHeads := groundHeads.push f
+                groundDefs := groundDefs.push (axName, axDef)
+              else
+                axiomDefs := axiomDefs.push (axName, axDef)
+        -- A ground equation's head must stay a constructor: it cannot also head a destructor
+        -- equation.  (Everything else the layer needs is re-checked by `decide` below.)
+        for f in groundHeads do
+          if (← get).destructors.contains f then
+            throwError "tamarin_theory: `{f}` heads both a destructor equation and a ground \
+              equation; the ground layer needs its heads to be constructors"
+        return (ruleDefs, axiomDefs, groundDefs)
+      let ((ruleDefs, axiomDefs, groundDefs), tables) ← gen.run {}
       emitCmd s!"namespace {nm.getId}"
       emitCmd "open TamaleanCore"
       emitCmd s!"inductive Fun {sanitizeCtors tables.funOrder} deriving DecidableEq"
@@ -536,8 +806,80 @@ elab_rules : command
       let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
       emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
       let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
+      -- **The builtin's symbols reach the attacker.**  Under an equational builtin the default
+      -- attacker also gets the theory-deconstruction rules `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]`
+      -- for its symbols (`AttackerRules.kdTheoryRule`: Tamarin's `d_exp`/`d_xor`), so the
+      -- registry passes them to `defaultAttackerRules`.  A model without a builtin passes
+      -- nothing: its registry text, and so its rule list, is exactly as before.
+      let builtinSyms : List String :=
+        match tables.theory.bind equationalBuiltin with
+        | some (syms, _) => syms.map (·.1)
+        | none => []
+      let attackerRules ←
+        if builtinSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms"
+        else do
+          emitCmd ("def builtinSymbols : List Fun := [" ++
+            String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
+          pure "defaultAttackerRules protocolSig axioms builtinSymbols"
+      if tables.theory == some "diffie-hellman" then
+        emitCmd "def theorySymbols : TamaleanTheories.DHGroup.Symbols \
+          protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
+      -- **The model's equational theory.**  A builtin below, the model's own `equations:`
+      -- layered on top as destructors (`RTheory.withDestructors`): `E` is the union, and one
+      -- certificate covers it.  With no `equations:` the builtin's carrier is used unchanged,
+      -- so those models are byte-identical to before.
+      let hasDestructors := !axiomDefs.isEmpty
+      -- A model with ground equations takes its own path (`emitGroundModel`); every other model
+      -- continues below, exactly as before.
+      unless groundDefs.isEmpty do
+        emitGroundModel tables axiomDefs groundDefs attackerRules ruleNames
+        emitCmd s!"end {nm.getId}"
+        return
+      let theoryField ←
+        if hasDestructors then do
+          let (base, composable) := builtinRTheory tables.theory
+          emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+            "  rules := axioms.map (·.rule)\n" ++
+            "  rhs_var := by decide\n" ++
+            "  heads_nodup := by decide")
+          emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+            s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+              ⟨by decide, by decide⟩")
+          -- With no equational builtin the combined normalizer is *structural*: it fixes the
+          -- atoms and is argument-wise at every non-destructor symbol.  That is what keeps the
+          -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base
+          -- is deliberately non-argwise (at `exp`/`mult`/`xor`), so the plain carrier is used
+          -- and those models keep the conditional reductions they already had.
+          if tables.theory.isNone then
+            pure ("  theory := GTheory.ofRTheoryCS rtheory\n" ++
+              "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n")
+          else pure "  theory := GTheory.ofRTheory rtheory\n"
+        else pure (match tables.theory with
+          | some "diffie-hellman" =>
+              "  theory := TamaleanTheories.DHGroup.theory protocolSig theorySymbols\n"
+          | some "diffie-hellman-commutation" =>
+              "  theory := TamaleanTheories.DH.theory protocolSig .exp\n"
+          | some "xor" => "  theory := TamaleanTheories.Xor.theory protocolSig .xor .zero\n"
+          | some "multiset" => "  theory := TamaleanTheories.Multiset.theory protocolSig .mun\n"
+          | _ => "")
       emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-        s!"  rules := defaultAttackerRules protocolSig axioms ++ [{ruleNames}]")
+        s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField)
+      -- What this model's theorems are about: the equations, with the proof that the
+      -- registry's normalizer decides exactly them.  `tamarinProperty` states
+      -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.
+      let moduloInstance :=
+        if hasDestructors then
+          "TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
+            (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+            (fun _ => rfl) (fun _ => rfl)"
+        else match tables.theory with
+        | some "diffie-hellman" =>
+            "TamaleanTheories.DHGroup.moduloTheory registry rfl"
+        | some "diffie-hellman-commutation" => "TamaleanTheories.DH.moduloTheory registry rfl"
+        | some "xor" => "TamaleanTheories.Xor.moduloTheory registry rfl"
+        | some "multiset" => "TamaleanTheories.Multiset.moduloTheory registry rfl"
+        | _ => "TamaleanCore.ModuloTheory.ofFree registry rfl"
+      emitCmd s!"instance : TamaleanCore.ModuloTheory registry := {moduloInstance}"
       emitCmd s!"end {nm.getId}"
 
 end TamaleanCore.Frontend

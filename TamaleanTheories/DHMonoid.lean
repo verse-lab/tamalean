@@ -1,0 +1,3 @@
+import TamaleanTheories.DHMonoid.Normalize
+import TamaleanTheories.DHMonoid.NormalizeSpec
+import TamaleanTheories.DHMonoid.Theory

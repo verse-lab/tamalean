@@ -1,4 +1,4 @@
-import TamaleanCore.Pattern
+import TamaleanCore.Theory
 
 /-!
 # Protocol rules and the registry
@@ -53,10 +53,23 @@ def eval (c : GTermCondition TSig) (tv : TermValuation TSig) : Prop :=
   | .isFresh t => (t.eval tv).IsFresh
   | .isConst t => (t.eval tv).IsConst
 
+/-- Theory-aware side-condition evaluation.  The condition is checked on the
+same normalized term that can enter a trace or state. -/
+def evalT {Sig : GProtocolSignature} (T : GTheory Sig)
+    (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) : Prop :=
+  match c with
+  | .isFresh t => (T.normTerm (t.eval tv)).IsFresh
+  | .isConst t => (T.normTerm (t.eval tv)).IsConst
+
 instance (c : GTermCondition TSig) (tv : TermValuation TSig) : Decidable (c.eval tv) :=
   match c with
   | .isFresh t => inferInstanceAs (Decidable (t.eval tv).IsFresh)
   | .isConst t => inferInstanceAs (Decidable (t.eval tv).IsConst)
+
+instance {Sig : GProtocolSignature} (T : GTheory Sig)
+    (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
+    Decidable (c.evalT T tv) := by
+  cases c <;> simp only [evalT] <;> infer_instance
 
 def metas : GTermCondition TSig → List TermMetaId
   | .isFresh t | .isConst t => t.metas
@@ -74,6 +87,20 @@ lemma eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
   cases c with
   | isFresh t => rw [eval, eval, GTermPattern.eval_congr t h]
   | isConst t => rw [eval, eval, GTermPattern.eval_congr t h]
+
+lemma evalT_congr {Sig : GProtocolSignature} (T : GTheory Sig)
+    {tv₁ tv₂ : Sig.TermValuation} (c : GTermCondition Sig.toGTermSignature)
+    (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.evalT T tv₁ ↔ c.evalT T tv₂ := by
+  cases c with
+  | isFresh t => rw [evalT, evalT, GTermPattern.eval_congr t h]
+  | isConst t => rw [evalT, evalT, GTermPattern.eval_congr t h]
+
+lemma evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
+    (σ : TermMetaId → Sig.GTermPattern)
+    (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
+    (c.subst σ).evalT T tv ↔ c.evalT T (fun id => (σ id).eval tv) := by
+  cases c <;> simp [subst, evalT, GTermPattern.eval_subst]
+
 
 lemma eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
     (tv : TermValuation TSig) :
@@ -271,6 +298,10 @@ of rules that constitute the protocol, typically the framework's
 semantics and the backward-search lookups are both derived from it. -/
 structure GRuleRegistry (Sig : GProtocolSignature) where
   rules : List (GLawfulProtocolRule Sig)
+  /-- The equational theory used by the forward semantics.  The identity
+  carrier is a default, so existing free-algebra registries remain
+  definitionally unchanged. -/
+  theory : GTheory Sig := GTheory.free Sig
 
 namespace GRuleRegistry
 

@@ -23,8 +23,19 @@ checks that nothing reachable is headed by the queried symbol.  Two things are d
 
 A metavariable the walk does reach must be known to hold an **atom** (otherwise the attacker
 could place a queried term there).  That is a sorting fact about the protocol, supplied here as
-the `AtomicOracle` hypothesis; deriving it from the registry by a fixpoint over protocol-fact
-argument positions is the natural next step.
+the oracle hypothesis — `AtomicOracleNorm`, stated on the *normal form* of the recorded
+valuation, which is what a rule's `isFresh`/`isConst` side condition actually pins; deriving it
+from the registry by a fixpoint over protocol-fact argument positions is the natural next step.
+
+## Modulo a collapsing carrier
+
+The walk is syntactic, but a reachable `Out(o)` pins only `o`'s normal form.  The check is
+therefore gated (`outputsGateAlong`) on the carrier being argument-wise — `ArgwiseAt`, the
+same law `DerivedSources.anchoredGateAlong` consumes — at exactly the symbols the proof reads
+modulo the theory: every `KD` carrier, every `Out` conclusion, and the queried head.  Under
+that gate the raw extraction chain is pushed down to normal forms, where the walk decides.
+A free carrier admits every symbol (`GTheory.free_argwise`), so the gate is vacuous there
+(`GTerm.argwiseAlong_all`) and a free model decides exactly what it always did.
 
 Conservative by design (a failing check never means "not self-anchored"): a non-flat carrier, or a
 compound `.concrete` subterm inside an output, makes the check return `false`.
@@ -279,19 +290,50 @@ private theorem chain_of_safe
           rw [safeBelow, Bool.and_eq_true] at hq'
           rw [outSafe]; exact hq'.2
 
-/-! ## The registry check -/
+/-! ## The registry check
 
-/-- The atomicity oracle: whenever a registered step fires, the metavariables its rule's
-`atomic` flags evaluate to atoms.  This is the protocol's sorting information — for MinimalPSK,
-"a registered PSK is a fresh name". -/
+Modulo a collapsing carrier a reachable `Out(o)` pins only `o`'s **normal form**, and the step
+that produced it pins that normal form only through its `Out` pattern read at the step's
+*normalized* valuation.  So the whole analysis runs downstairs, on normal forms: the raw chain
+out of `o` is either empty — then `o` *is* the queried term — or it is normalized step by step
+(`extractable_normTerm_law`) and the walk runs on `normTerm o`.  Three things are read modulo
+the theory, and the pattern-local gate (`outputsGateAlong`) names exactly those:
+
+* the `KD` carrier of every extraction step (`kdPatternsB`, shared with
+  `DerivedSources.anchoredGateAlong`);
+* the `Out` conclusion pattern of every rule (`outPatternsB`);
+* the queried head `f` itself (`argwise f`) — nothing about the query's arguments, which is
+  what keeps the decision a function of the head symbol alone.
+
+The atomicity oracle is accordingly stated at the normalized valuation
+(`AtomicOracleNorm`): a rule's `isFresh` side condition is checked on the normal form, so
+`valuation x = sdec(senc(~n,k),k)` is a legal recording for a metavariable the rule flags
+fresh — func-headed, with a fresh normal form.  The raw-valuation `AtomicOracle` is kept for
+the syntactic case, where the two coincide. -/
+
+/-- The atomicity oracle at the **raw** valuation: whenever a registered step fires, the
+metavariables its rule's `atomic` flags evaluate to atoms.  This is the protocol's sorting
+information — for MinimalPSK, "a registered PSK is a fresh name".  Dischargeable from the
+rule's side conditions only under a syntactic carrier; see `AtomicOracleNorm`. -/
 def AtomicOracle (registry : GRuleRegistry Sig)
     (atomic : GProtocolRule Sig → TermMetaId → Bool) (dt : GDetailedTrace Sig) : Prop :=
   ∀ (p : Nat) (hp : p < dt.length), (dt[p]'hp).lawfulRule ∈ registry.rules →
     ∀ x, atomic (dt[p]'hp).lawfulRule.rule x = true →
       ∀ g gargs, (dt[p]'hp).valuation x ≠ .func g gargs
 
-/-- Every `Out` conclusion in the registry passes the walk. -/
-def outputsSafe (registry : GRuleRegistry Sig)
+/-- The atomicity oracle at the **normalized** valuation: the flagged metavariables' normal
+forms are atoms.  This is what an `isFresh`/`isConst` side condition delivers directly, since
+side conditions are checked on the normal form (`GTermCondition.evalT`); no destructor-freeness
+of the recorded valuation is needed. -/
+def AtomicOracleNorm (registry : GRuleRegistry Sig)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool) (dt : GDetailedTrace Sig) : Prop :=
+  ∀ (p : Nat) (hp : p < dt.length), (dt[p]'hp).lawfulRule ∈ registry.rules →
+    ∀ x, atomic (dt[p]'hp).lawfulRule.rule x = true →
+      ∀ g gargs, registry.theory.normTerm ((dt[p]'hp).valuation x) ≠ .func g gargs
+
+/-- **The walk over the registry**: every `Out` conclusion passes `outSafe`.  This is the part
+of the check that says something about the *protocol*; the carrier-side gate is separate. -/
+def outWalk (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (atomic : GProtocolRule Sig → TermMetaId → Bool) (f : Sig.FunSym) : Bool :=
   registry.rules.all fun lr =>
@@ -300,41 +342,187 @@ def outputsSafe (registry : GRuleRegistry Sig)
       | .Out op => outSafe (movesOf (Sig := Sig) axioms) (atomic lr.rule) f op
       | _ => true
 
-/-- **The decision procedure for self-anchoring.**  If every declared axiom has a flat carrier and
-every `Out` conclusion passes the walk, then the queried compound term is self-anchored — no reachable
-output exposes it. -/
-theorem selfAnchored_of_outputsSafe
+/-! ### The `Out` patterns the proof reads at the normalized valuation -/
+
+/-- Every `Out` conclusion pattern of every rule of the registry is `ok` — the counterpart of
+`DerivedSources.KDPatternsOK` for the patterns *this* proof reads modulo the theory. -/
+def OutPatternsOK (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Prop :=
+  ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
+    GFactPattern.Out p ∈ lr.rule.conclusions → ok p = true
+
+/-- `OutPatternsOK`, decided on the registry. -/
+def outPatternsB (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Bool :=
+  registry.rules.all fun lr =>
+    lr.rule.conclusions.all fun
+      | .Out p => ok p
+      | _ => true
+
+theorem outPatternsOK_of_outPatternsB {ok : Sig.GTermPattern → Bool}
+    (h : outPatternsB registry ok = true) : OutPatternsOK registry ok := by
+  intro lr hlr p hp
+  simp only [outPatternsB, List.all_eq_true] at h
+  exact h lr hlr (GFactPattern.Out p) hp
+
+theorem outPatternsOK_trivial (registry : GRuleRegistry Sig) :
+    OutPatternsOK registry (fun _ => true) :=
+  fun _ _ _ _ => rfl
+
+/-! ### Extraction commutes with normalization
+
+An extraction step reads its carrier at some valuation; when every `KD` pattern the registry
+carries is in the law's class, the same step reads it at the normalized valuation, so the
+normal form of the parent extracts to the normal form of the child.  This is what lets the
+raw chain out of a reachable output — of which only the normal form is pinned — be pushed
+down to normal forms, where the walk decides. -/
+
+theorem extractStep_normTerm_law {ok : Sig.GTermPattern → Bool}
+    (hlaw : PatternLaw registry.theory ok) (hkd : KDPatternsOK registry ok)
+    {parent child : Sig.GTerm} (h : ExtractStep registry parent child) :
+    ExtractStep registry (registry.theory.normTerm parent) (registry.theory.normTerm child) := by
+  obtain ⟨ρ, carrier, tv, ⟨lr, hlr, hlreq⟩, hfilter, hparent, hchild⟩ := h
+  have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
+    have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
+    simpa [List.mem_filter] using hm
+  have hcarrier : ok carrier = true := by
+    refine hkd lr hlr carrier (Or.inl ?_)
+    rw [hlreq]
+    simp only [AttackerRules.kdApplyRule, List.mem_map]
+    exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
+  have hrhs : ok ρ.rhs = true := by
+    refine hkd lr hlr ρ.rhs (Or.inr ?_)
+    rw [hlreq]; simp [AttackerRules.kdApplyRule]
+  refine ⟨ρ, carrier, fun m => registry.theory.normTerm (tv m), ⟨lr, hlr, hlreq⟩, hfilter,
+    ?_, ?_⟩
+  · rw [hparent]; exact hlaw.normTerm_eval tv carrier hcarrier
+  · rw [hchild]; exact hlaw.normTerm_eval tv ρ.rhs hrhs
+
+theorem extractable_normTerm_law {ok : Sig.GTermPattern → Bool}
+    (hlaw : PatternLaw registry.theory ok) (hkd : KDPatternsOK registry ok)
+    {o c : Sig.GTerm} (h : Extractable registry o c) :
+    Extractable registry (registry.theory.normTerm o) (registry.theory.normTerm c) := by
+  induction h with
+  | refl => exact .refl _
+  | step _ hstep ih => exact ih.step (extractStep_normTerm_law hlaw hkd hstep)
+
+/-! ### The decision procedure -/
+
+/-- **The decision procedure for self-anchoring, at the law level.**  Every declared axiom has a
+flat carrier, every `Out` conclusion passes the walk, and the carrier obeys a pattern law on a
+class containing every `KD` pattern and every `Out` pattern of the registry and argument-wise at
+the queried head: then the queried compound term is self-anchored.
+
+The raw chain out of a reachable `o` is either empty — `o` is the queried term — or normalized
+whole; `normTerm o` is the producing step's `Out` pattern at that step's normalized valuation,
+where the walk (with the oracle stated there) shows the chain can never return to an
+`f`-headed term, while the queried instance's normal form is `f`-headed. -/
+theorem selfAnchored_of_outWalk_law
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
     (hps : ps.all protoConcludesNoAttacker = true)
     (hflat : axioms.all (fun ax => (moveOf (Sig := Sig) ax).isSome) = true)
+    {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
+    (hkd : KDPatternsOK registry ok) (hout : OutPatternsOK registry ok)
     {atomic : GProtocolRule Sig → TermMetaId → Bool} {dt : GDetailedTrace Sig}
-    (horacle : AtomicOracle registry atomic dt)
-    {f : Sig.FunSym} {targs : List Sig.GTermPattern}
-    (hcheck : outputsSafe registry axioms atomic f = true) :
+    (horacle : AtomicOracleNorm registry atomic dt)
+    {f : Sig.FunSym}
+    (hf : ∀ args : List Sig.GTerm,
+      registry.theory.normTerm (.func f args) = .func f (args.map registry.theory.normTerm))
+    {targs : List Sig.GTermPattern}
+    (hwalk : outWalk registry axioms atomic f = true) :
     SelfAnchored registry dt (.func f targs) := by
   intro tv b o hOut hchain
-  -- locate the step that produced the output
+  -- locate the step that produced the output; it pins `o`'s normal form
   obtain ⟨i, _hi, state, hpre, hmem⟩ := hOut
-  obtain ⟨p, hp, _hpi, hconcl, hrule, _hside⟩ := fact_origin hpre hmem
+  obtain ⟨p, hp, hpi, hconcl, hrule, _hside⟩ := fact_origin hpre hmem
   obtain ⟨fp, hfpmem, hfpeval⟩ := GStep.mem_conclusion.mp hconcl
-  obtain ⟨op, rfl, hoeq⟩ : ∃ op, fp = GFactPattern.Out op ∧ op.eval (dt[p]'hp).valuation = o := by
+  have hpTake : p < (dt.take i).length := by simp [List.length_take]; omega
+  have htheory : (dt[p]'hp).theory = registry.theory := by
+    have hmemStep := hpre.step_theory (dt.take i)[p]
+      (List.getElem_mem hpTake)
+    simpa [List.getElem_take] using hmemStep
+  -- the `Out` pattern, read at the step's normalized valuation
+  obtain ⟨op, rfl, hoeq⟩ : ∃ op, fp = GFactPattern.Out op ∧
+      op.eval (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m))
+        = registry.theory.normTerm o := by
     cases fp with
-    | Out op => exact ⟨op, rfl, by simpa [GFactPattern.eval] using hfpeval⟩
-    | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ => simp [GFactPattern.eval] at hfpeval
+    | Out op =>
+        refine ⟨op, rfl, ?_⟩
+        rw [htheory, hlaw.factEvalT_Out _ (hout _ hrule op hfpmem)] at hfpeval
+        simpa [GFactPattern.eval, registry.theory.normFact_eq, GFact.mapTerms] using hfpeval
+    | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ =>
+        simp [GFactPattern.evalT, GFactPattern.eval, htheory,
+          registry.theory.normFact_eq, GFact.mapTerms] at hfpeval
   -- the walk accepted this output pattern
   have hsafe : outSafe (movesOf (Sig := Sig) axioms) (atomic (dt[p]'hp).lawfulRule.rule) f op
       = true := by
-    have h1 := List.all_eq_true.mp hcheck _ hrule
+    have h1 := List.all_eq_true.mp hwalk _ hrule
     exact List.all_eq_true.mp h1 _ hfpmem
-  have hat : AtomicAt (atomic (dt[p]'hp).lawfulRule.rule) (dt[p]'hp).valuation :=
+  have hat : AtomicAt (atomic (dt[p]'hp).lawfulRule.rule)
+      (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)) :=
     fun x hx g gargs => horacle p hp hrule x hx g gargs
-  subst hoeq
-  -- either the chain is empty, or its first step lands below the root and can never come back
+  -- either the raw chain is empty, or — pushed down to normal forms — its first step lands
+  -- below the root and can never come back
   rcases hchain.head_cases with heq | ⟨mid, hstep, hrest⟩
   · exact heq.symm
-  · obtain ⟨q, hq, rfl⟩ := step_of_safe hrules hps hflat hat hsafe hstep
-    obtain ⟨q', hq', hfinal⟩ := chain_of_safe hrules hps hflat hat hq hrest
-    rw [GTermPattern.eval_func] at hfinal
+  · have hstep' := extractStep_normTerm_law hlaw hkd hstep
+    have hrest' := extractable_normTerm_law hlaw hkd hrest
+    rw [← hoeq] at hstep'
+    obtain ⟨q, hq, hmid⟩ := step_of_safe hrules hps hflat hat hsafe hstep'
+    rw [hmid] at hrest'
+    obtain ⟨q', hq', hfinal⟩ := chain_of_safe hrules hps hflat hat hq hrest'
+    rw [GTermPattern.eval_func, hf] at hfinal
     exact absurd hfinal.symm (safeBelow_not_head hat hq' _)
+
+/-- **The pattern-local gate for the decider.**  The three things the proof reads modulo the
+theory are built from symbols the carrier is argument-wise at: every `KD` pattern of the
+registry (the extraction carriers), every `Out` pattern of the registry (the producing steps'
+conclusions), and the queried head.  At the free carrier (`argwise = fun _ => true`) all three
+are vacuous (`GTerm.argwiseAlong_all`), which is what the deleted identity-normalizing
+short-circuit used to provide. -/
+def outputsGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
+    (f : Sig.FunSym) : Bool :=
+  kdPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && outPatternsB registry (GTermPattern.argwiseAlong argwise)
+    && argwise f
+
+/-- **No narrower than the deleted flag.**  At the free theory's own `argwise` the gate is
+`true` for every registry and every queried head — a compiled tripwire. -/
+theorem outputsGateAlong_free (registry : GRuleRegistry Sig) (f : Sig.FunSym) :
+    outputsGateAlong registry (GTheory.free Sig).argwise f = true := by
+  rw [outputsGateAlong, Bool.and_eq_true, Bool.and_eq_true]
+  refine ⟨⟨kdPatternsB_free registry _ pat_argwiseAlong_free, ?_⟩, rfl⟩
+  rw [outPatternsB, List.all_eq_true]
+  intro lr _
+  rw [List.all_eq_true]
+  intro fp _
+  cases fp <;> simp [pat_argwiseAlong_free]
+
+/-- The registry walk gated on the pattern-local carrier condition. -/
+def outputsSafeAlong (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (atomic : GProtocolRule Sig → TermMetaId → Bool) (f : Sig.FunSym)
+    (argwise : Sig.FunSym → Bool) : Bool :=
+  outputsGateAlong registry argwise f && outWalk registry axioms atomic f
+
+/-- **The decision procedure for self-anchoring, pattern-locally.**  For a carrier argument-wise
+at the symbols `argwise` admits — a certified rewrite theory at `argwise := R.isOpaque`
+(`GTheory.ofRTheory_argwiseAt`) — the widened check plus the oracle at the normalized valuation
+decide self-anchoring of every `f`-headed query. -/
+theorem selfAnchored_of_outputsSafeAlong
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    (hflat : axioms.all (fun ax => (moveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    {atomic : GProtocolRule Sig → TermMetaId → Bool} {dt : GDetailedTrace Sig}
+    (horacle : AtomicOracleNorm registry atomic dt)
+    {f : Sig.FunSym} {targs : List Sig.GTermPattern}
+    (hcheck : outputsSafeAlong registry axioms atomic f argwise = true) :
+    SelfAnchored registry dt (.func f targs) := by
+  rw [outputsSafeAlong, Bool.and_eq_true] at hcheck
+  obtain ⟨hgate, hwalk⟩ := hcheck
+  simp only [outputsGateAlong, Bool.and_eq_true] at hgate
+  obtain ⟨⟨hkd, hout⟩, hf⟩ := hgate
+  exact selfAnchored_of_outWalk_law hrules hps hflat hal.patternLaw
+    (kdPatternsOK_of_kdPatternsB hkd) (outPatternsOK_of_outPatternsB hout) horacle
+    (hal.argwise f hf) hwalk
 
 end TamaleanCore.Anchoring

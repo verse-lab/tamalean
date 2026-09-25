@@ -9,7 +9,7 @@ Constructs a `Refutation.Plan` by searching **in the verified checker's own
 state space**: the search state is a context `Ctx Sig`, the sole transition
 function is `Checker.checkReduction` (which computes every successor context,
 including all fresh metavariables and slots — the solver never invents them),
-and the sole leaf test is `Checker.checkCloser`.  Acceptance by `checkPlan` is
+and the sole leaf test is `Checker.checkCloserF registry.theory.freshSafe`.  Acceptance by `checkPlan` is
 therefore **by construction**: every emitted node records a transition the
 checker itself performed.
 
@@ -196,6 +196,28 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
             else none
       | _, _ => none
 
+/-- `rewriteFact F src dst`, oriented from an open metavariable toward a
+structured term (or toward the lower id for two metavariables).  This is the
+bridge from a theory-aware origin equation such as `?m = exp(g,x)` to the
+canonical fact query `KU(exp(g,x))`, on which source refinements operate. -/
+def rewriteFactMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let facts := factInStateList ctx
+  let eqs := eqTermList ctx
+  facts.flatMap fun (F, _) =>
+    eqs.filterMap fun (a, b) =>
+      let oriented : Option (Sig.GTermPattern × Sig.GTermPattern) :=
+        match a, b with
+        | .metaVar i, .metaVar j =>
+            if i.val = j.val then none
+            else if j.val < i.val then some (a, b) else some (b, a)
+        | .metaVar _, _ => some (a, b)
+        | _, .metaVar _ => some (b, a)
+        | _, _ => none
+      match oriented with
+      | some (src, dst) =>
+          if F.replaceP src dst ≠ F then some (.rewriteFact F src dst) else none
+      | none => none
+
 /-- `chainUnique` for an action observed at two distinct slots: the chain
 certificate comes from the existing untrusted lineage search. -/
 def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
@@ -300,6 +322,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   formulaMoves ctx memo
   ++ consumesMoves registry ctx
   ++ actionOriginMoves ctx
+  ++ rewriteFactMoves ctx
   ++ producerMoves registry refs ctx memo
 
 /-! ## Driver -/
@@ -364,7 +387,7 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
   | ctx, r :: rest =>
     match checkReduction registry refs ctx r with
     | some [next] =>
-        if checkCloser next .contra then some (.reduce r [])
+        if checkCloserF registry.theory.freshSafe next .contra then some (.reduce r [])
         else (buildSuffixChain registry refs next rest).map (fun p => .reduce r [p])
     | _ => none
 
@@ -377,7 +400,7 @@ def tryCloseSuffix (registry : GRuleRegistry Sig)
   let (ctx2, ms2) := applyPhaseIter registry refs
     (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
   let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
-  if checkCloser ctx3 .contra then
+  if checkCloserF registry.theory.freshSafe ctx3 .contra then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then some (.close .contra)
     else buildSuffixChain registry refs ctx ms
@@ -443,7 +466,7 @@ partial def goDFS (registry : GRuleRegistry Sig)
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
   | 0, ctx, _ => .error (stuckReason registry refs ctx)
   | depth + 1, ctx, memo =>
-    if checkCloser ctx .contra then .ok (.close .contra)
+    if checkCloserF registry.theory.freshSafe ctx .contra then .ok (.close .contra)
     else match tryCloseSuffix registry refs ctx with
       | some suffix => .ok suffix
       | none =>
@@ -472,7 +495,7 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
   | fuel, ctx, memo =>
-    if checkCloser ctx .contra then .ok (.close .contra)
+    if checkCloserF registry.theory.freshSafe ctx .contra then .ok (.close .contra)
     else match tryCloseSuffix registry refs ctx with
       | some suffix => .ok suffix
       | none =>
@@ -559,6 +582,7 @@ def reductionTag : Reduction Sig → String
   | .decomposeFormula _ => "decomposeFormula"
   | .stepActionEq _ _ => "stepActionEq"
   | .rewriteObserved _ _ _ => "rewriteObserved"
+  | .rewriteFact _ _ _ => "rewriteFact"
   | .decomposeTermEq _ _ => "decomposeTermEq"
   | .openExistsFormula _ => "openExistsFormula"
   | .chainUnique _ _ _ _ => "chainUnique"
@@ -634,7 +658,7 @@ def synthSketch (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Option Sketch
   | fuel, ctx, memo =>
-    if checkCloser ctx .contra then some .close
+    if checkCloserF registry.theory.freshSafe ctx .contra then some .close
     else match tryCloseSuffix registry refs ctx with
       | some _ => some .suffix
       | none =>
@@ -743,7 +767,7 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
   let (ctx2, ms2) := applyPhaseIter registry refs
     (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
   let (ctx3, ms3) := applyPhaseIter registry refs rewriteObservedMoves 4 ctx2
-  if checkCloser ctx3 .contra then
+  if checkCloserF registry.theory.freshSafe ctx3 .contra then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then some (.close .contra)
     else (buildSuffixChain registry refs ctx ms).map (minimizeChain registry refs ctx)
@@ -756,7 +780,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
   | fuel, ctx, memo =>
-    if checkCloser ctx .contra then .ok (.close .contra)
+    if checkCloserF registry.theory.freshSafe ctx .contra then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs ctx with
       | some suffix => .ok suffix
       | none =>

@@ -4,11 +4,10 @@ import TamaleanMinimalExample.AnchoredIntegration
 /-!
 # The tactic language, on MinimalPSK's headline properties
 
-Two properties, each proved twice: **fully automatically** (`check!` — state the
-property, the synthesizer finds the refutation, `native_decide` accepts it against the
-verified checker) and **guided** (the named surface — every step still runs through the
-verified `checkReductionPruned_step`; the names only *select* facts and actions from
-what the goal displays, they never trust anything).
+Two properties, each proved twice: **fully automatically** (state the property and let
+the synthesizer find the refutation) and **guided** (the named surface — every step
+still runs through the verified `checkReductionPruned_step`; the names only *select*
+facts and actions from what the goal displays, they never trust anything).
 
 No tactic below names a source list: `AnchoredIntegration` registers the fully derived
 `minimalPSKSourcesFlat` as the registry's `DefaultSources` instance, so importing it is
@@ -37,12 +36,13 @@ The guided proofs demonstrate the intended workflow:
   each named step as a clickable "try this" suggestion;
 * `saturate` runs the closing suffix (collisions, step equations, rewriting — including
   the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
-* `refute!` finishes a branch the way `check!` finishes a property: compiled search,
-  `native_decide` acceptance — the fast hand-off once the interesting steps are done.
+* `certify_leaf` finishes a branch the way `certify` finishes a property: compiled,
+  untrusted search emits a plan, then the kernel accepts it through the verified
+  checker — the fast, axiom-clean hand-off once the interesting steps are done.
 
-Every automatic piece degrades gracefully: if `check!`/`refute!` fails, its error names
-the exact attacker fact no source engages for, and the named surface continues by hand
-from that very context.
+Every automatic piece degrades gracefully: if `certify`/`certify_leaf` fails, its error
+names the exact attacker fact no source engages for, and the named surface continues by
+hand from that very context.
 -/
 
 namespace TamaleanMinimalExample.TacticShowcase
@@ -65,14 +65,14 @@ set_option maxRecDepth 8000 in
 in one tactic. -/
 theorem nonce_secrecy_auto : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check!
+  certify
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 /-- **Guided**: the responder's story told step by step — recover the session state,
 its setup, the registered key, and the accepted ciphertext; split how the attacker
 came to *know* that ciphertext; refute the impossible case by hand and hand the deep
-branches to the native finisher. -/
+branches to the kernel-certified finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   refute_enter
@@ -85,24 +85,26 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
     chase Setup_R -- whose setup came from `initB`
     chase Psk     -- whose key came from `registerPsk`
     chase In      -- the accepted ciphertext came off the net
-    visualize    -- the story so far, as Tamarin would draw it:
-                 -- registerPsk ─Psk→ initB ─Setup_R→ r1Receive ←In─ isend,
-                 -- r1Receive ─St_R_1→ b2Send, plus the open K(?2) node
     -- `steps?` lists every applicable move as a clickable suggestion, exactly
     -- like Tamarin's interactive mode (`chase KU` alone is ambiguous here —
     -- the listing dictates the `1`):
-    steps?
-    chase KU 1    -- … replayed from an output, or constructed?
-    · -- replayed: the anchored source names the exact output
-      chase Out  -- compromise output | honest `i1Send`
-      · -- a compromised psk is a fresh atom — it cannot be the structured ciphertext
+    origin K 2
+    chase KU 2
+    ·
+      chase Out
+      ·
         chase Psk 1
-      · -- honest replay: the nonce's own knowledge chase (reveal-escape at the bottom)
-        refute!
-    · -- constructed: then the attacker knew the session key — reveal-escape again
-      refute!
-  · -- initiator (`a2Receive`): the mirror story, fully automatic
-    refute!
+      ·
+        chase Setup_I
+        chase Psk 1
+        certify_leaf -- two fresh facts of the same term
+    ·
+      chase KU 2
+      chase Out 1
+      chase Psk 1
+      certify_leaf -- two fresh facts of the same term
+  · -- initiator (`a2Receive`)
+    certify_leaf
 
 /-! ## Injective agreement (initiator) -/
 
@@ -120,7 +122,7 @@ theorem injective_agreement_A_auto :
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
-`Commit` at a different time".  The witness branch is the agreement chase (native
+`Commit` at a different time".  The witness branch is the agreement chase (certified
 finisher); the uniqueness branch opens the second `Commit` and `saturate` collides the
 two commits through the certified linear lineage `St_I_1 ← Fr n` — the `chainUnique`
 close, fueled and kernel-checked. -/
@@ -135,17 +137,17 @@ theorem injective_agreement_A_guided :
   chase  -- decompose the negated consequent's conjunction
   chase  -- split `¬witness ∨ ¬unique`
   · -- no `Running` witness: chase the commit back to the responder's send
-    refute!
+    certify_leaf
   · -- a second `Commit` at `#ii ≠ #i`
     chase    -- open it at a fresh slot
     saturate -- both commits consume the same `St_I_1 ← Fr n`:
              -- `chainUnique` forces `#i = #ii` — contradiction
 
--- Trust: every named/manual step runs through the verified checker and adds nothing;
--- all four proofs end in a native hand-off (`check!`/`refute!`), so all four carry the
--- usual `native_decide` compiler trust (`Lean.ofReduceBool`).  For an axiom-clean
--- interactive proof, replace `refute!` with the kernel-driving `refute` (slower) — see
--- `InteractiveRefutation.lean`'s register/running proofs, which are axiom-clean.
+-- Trust: every named/manual step runs through the verified checker and adds nothing.
+-- `certify` and `certify_leaf` run only their untrusted search natively; their emitted
+-- plans are kernel-checked, so both guided proofs and `nonce_secrecy_auto` are
+-- axiom-clean.  Only `injective_agreement_A_auto`, which still uses `check!`, carries
+-- the usual `native_decide` compiler trust (`Lean.ofReduceBool`).
 #print axioms nonce_secrecy_guided
 #print axioms injective_agreement_A_guided
 #print axioms nonce_secrecy_auto

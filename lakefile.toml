@@ -1,11 +1,11 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanMinimalLoopExample"]
+defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanMinimalLoopExample", "TamaleanDHExample", "TamaleanTheories", "TamaleanXorExample"]
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
-rev = "v4.34.0-rc1"
+rev = "v4.34.1"
 
 [[lean_lib]]
 name = "Tamalean"
@@ -21,3 +21,12 @@ name = "TamaleanMinimalExample"
 
 [[lean_lib]]
 name = "TamaleanMinimalLoopExample"
+
+[[lean_lib]]
+name = "TamaleanDHExample"
+
+[[lean_lib]]
+name = "TamaleanTheories"
+
+[[lean_lib]]
+name = "TamaleanXorExample"

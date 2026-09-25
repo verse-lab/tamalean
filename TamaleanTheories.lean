@@ -1,0 +1,7 @@
+import TamaleanTheories.ACU
+import TamaleanTheories.AlienHeadSanity
+import TamaleanTheories.DH
+import TamaleanTheories.DHGroup
+import TamaleanTheories.DHMonoid
+import TamaleanTheories.Multiset
+import TamaleanTheories.Xor

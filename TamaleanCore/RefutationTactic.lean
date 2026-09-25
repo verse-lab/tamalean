@@ -1,5 +1,5 @@
-import TamaleanCore.ReplayTactic
 import TamaleanCore.RefutationChecker
+import TamaleanCore.ModuloTheory
 
 /-!
 # `check`: prove a `tamarinProperty` via the verified `checkPlan_sound`
@@ -8,8 +8,8 @@ import TamaleanCore.RefutationChecker
 seeded constraint context and applying the verified Phase-B function checker
 `checkPlan_sound` + `decide` — eliminating the per-proof boilerplate (the `set qv`,
 the `pat.eval qv = …` rewrites, the seed context, and the `CtxRealized`
-realisation).  Unlike `replay` (which *interprets* the plan interactively), `check`
-builds a kernel proof term whose correctness rests entirely on `checkPlan_sound`.
+realisation).  Rather than *interpreting* the plan interactively, `check` builds a
+kernel proof term whose correctness rests entirely on `checkPlan_sound`.
 
 It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
 `CtxRealized` witness (via `List.forall_mem_cons`), the `not_exists` transport, the
@@ -23,8 +23,9 @@ blanket instance until a protocol registers its own list.  `check planTerm
 using refs` supplies exactly `refs` instead; producer queries not matched by
 any schema always fall back to `rawSources`.
 
-It reuses `ReplayTactic`'s reflection helpers (`collectObsPatterns`/`buildReplayQv`/
-`collectActionBinds`/`splitAnd`/`rewriteWith`/`getListExprs`).  The complete
+The plan-term reflection helpers it runs on (`collectObsPatterns`/`buildReplayQv`/
+`collectActionBinds`/`rewriteWith`/`getListExprs`) are defined below; they used to
+be shared with the `replay` interpreter, which has been retired.  The complete
 consequent is reflected to a `TraceFormula`, negated by `TraceFormula.toNNF false`,
 and inserted as one formula constraint.  Consequently, logical case splitting is
 recorded explicitly by `decomposeFormula` nodes in the supplied plan instead of
@@ -35,6 +36,121 @@ namespace TamaleanCore.Refutation.Checker
 
 open TamaleanCore
 open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
+
+-- ----------------------------------------------------------------------------
+-- Plan-term reading helpers
+--
+-- These `Expr`-level reflection helpers were the shared front end of the retired
+-- `replay` interpreter and this tactic; `check` is now their only consumer, so
+-- they live here.
+-- ----------------------------------------------------------------------------
+
+/-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
+partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
+  match (← whnf e).getAppFnArgs with
+  | (``List.cons, #[_, a, tl]) => return #[a] ++ (← getListExprs tl)
+  | (``List.nil, _) => return #[]
+  | _ => throwError "check: expected a concrete list{indentExpr e}"
+
+/-- Pre-order collect the *observation* action patterns of a plan — the `A` of
+each `consumes` and `actionOrigin` reduction.  These are matched against the
+antecedent conjuncts to recover the valuation `qv`. -/
+partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
+    MetaM (Array Expr) := do
+  match (← whnf e).getAppFnArgs with
+  | (``Refutation.Plan.reduce, args) =>
+    let r ← whnf args[args.size - 2]!
+    let cases := args[args.size - 1]!
+    let acc ← match r.getAppFnArgs with
+      | (``Refutation.Reduction.consumes, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 3]!))
+      | (``Refutation.Reduction.actionOrigin, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 1]!))
+      | _ => pure acc
+    let mut acc := acc
+    for s in ← getListExprs cases do
+      acc ← collectObsPatterns s acc
+    return acc
+  | _ => return acc
+
+-- ----------------------------------------------------------------------------
+-- Valuation recovery (match plan patterns against the observed actions)
+-- ----------------------------------------------------------------------------
+
+/-- Match a (reduced) `GTermPattern` `Expr` against a concrete `GTerm`, collecting
+the bindings `metaId ↦ term` it induces.  Recurses through `func` patterns (e.g.
+the nested `⟨⟨I,R⟩,n⟩` pairs of the `Running` query) so the metas buried inside
+structured arguments are recovered. -/
+private partial def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Expr)) := do
+  match (← whnf pat).getAppFnArgs with
+  | (``GTermPattern.metaVar, args) =>
+    let idExpr ← whnf args[args.size - 1]!
+    let valExpr := idExpr.getAppArgs.back!
+    match ← Lean.Meta.getNatValue? (← whnf valExpr) with
+    | some k => return #[(k, term)]
+    | none => throwError "check: non-literal meta index{indentExpr idExpr}"
+  | (``GTermPattern.func, pargs) =>
+    -- `func f argPats` against `GTerm.func f args`: recurse element-wise
+    let argPats ← getListExprs pargs.back!
+    match (← whnf term).getAppFnArgs with
+    | (``GTerm.func, targs) =>
+      let args ← getListExprs targs.back!
+      let mut acc : Array (Nat × Expr) := #[]
+      for p in argPats, t in args do
+        acc := acc ++ (← collectTermBinds p t)
+      return acc
+    | _ => return #[]
+  | _ => return #[]
+
+/-- Match a (reduced) `GActionPattern` `Expr` against a concrete `GAction`,
+collecting the `metaId ↦ term` bindings from the argument lists. -/
+def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr)) := do
+  let pats ← getListExprs (← whnf pat).getAppArgs.back!
+  let terms ← getListExprs (← whnfR observed).getAppArgs.back!
+  let mut acc : Array (Nat × Expr) := #[]
+  for p in pats, t in terms do
+    acc := acc ++ (← collectTermBinds p t)
+  return acc
+
+/-- Build `qv := fun id => [t₀, t₁, …].getD id.val (.const "")` from a binding map. -/
+def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
+  let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
+  let size := binds.foldl (fun m (k, _) => max m (k + 1)) 0
+  let mut elems : Array Expr := Array.replicate size dflt
+  for (k, t) in binds do
+    elems := elems.set! k t
+  let valList ← mkListLit (← mkAppM ``GTerm #[tsig]) elems.toList
+  withLocalDeclD `id (mkConst ``TermMetaId) fun idVar => do
+    let idVal ← mkAppM ``TermMetaId.val #[idVar]
+    mkLambdaFVars #[idVar] (← mkAppM ``List.getD #[valList, idVal, dflt])
+
+-- ----------------------------------------------------------------------------
+-- Context / hypothesis plumbing
+-- ----------------------------------------------------------------------------
+
+/-- Rewrite the type of `h` along `heq : lhs = rhs`, returning a proof of the
+rewritten type. -/
+def rewriteWith (g : MVarId) (h heq : Expr) : MetaM Expr := g.withContext do
+  let r ← g.rewrite (← inferType h) heq
+  mkAppM ``Eq.mp #[r.eqProof, h]
+
+/-- Run a `MetaM` action with the elaborator limits lifted: plan-spine
+evaluation is the same computation the kernel performs for `check`'s `decide`,
+so heartbeats are not a meaningful budget for it.  (`withOptions` cannot do
+this — both limits are cached in `Core.Context` when elaboration starts.) -/
+def unlimited (act : MetaM α) : MetaM α :=
+  withTheReader Core.Context
+    (fun ctx => { ctx with maxHeartbeats := 0, maxRecDepth := 10000 }) act
+
+/-- Weak-head normalization through the **kernel's** reducer.  The Meta
+evaluator allocates (and caches) an `Expr` per reduction step, which on
+checker-evaluation workloads costs gigabytes; the kernel runs the same
+computation in native code.  Falls back to the Meta evaluator only if the
+kernel raises (e.g. an over-deep recursion it cannot resume). -/
+def kernelWhnf (e : Expr) : MetaM Expr := do
+  match Kernel.whnf (← getEnv) (← getLCtx) e with
+  | .ok e' => pure e'
+  | .error _ => unlimited <| whnf e
 
 /-- Reflect a concrete `GTerm` `Expr` into a `GTermPattern` `Expr`, matching
 against the recovered bindings `binds : metaId ↦ term`: a sub-term defeq to a
@@ -79,12 +195,14 @@ private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e 
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
 metavariable with `simp` — the *only* localized tactic in `check`, used as a
-sub-lemma exactly as `replay`'s `consumes`/`actionOrigin` do.  Returns the proof. -/
+sub-lemma for each observation the plan's `consumes`/`actionOrigin` reductions
+name.  Returns the proof. -/
 private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
   let goalTy ← mkEq lhs observed
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD]))
+    (← `(tactic| simp [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD,
+      TermValuation.set]))
   unless rem.isEmpty do
     throwError "check: could not prove the eval equation{indentExpr goalTy}"
   instantiateMVars mv
@@ -157,32 +275,79 @@ private def findTimeSlot (times : Array (Expr × Expr)) (e : Expr) : MetaM Expr 
     if ← isDefEq e shallow then return slot
   throwError "check: unbound timepoint in reflected formula{indentExpr e}"
 
+/-- Recognize either the registry-aware action query used by the property DSL or
+the lower-level syntactic trace query retained for hand-written propositions. -/
+private def actionAtIdxArgs? (registry dt e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let parse (e : Expr) : MetaM (Option (Expr × Expr)) := do
+    match e.getAppFnArgs with
+    | (``GRuleRegistry.actionAtIdx, args) =>
+        let reg := args[args.size - 4]!
+        let trace := args[args.size - 3]!
+        unless (← isDefEq reg registry) && (← isDefEq trace dt) do
+          throwError "check: action belongs to an unexpected registry or trace{indentExpr e}"
+        pure (some (args[args.size - 2]!, args[args.size - 1]!))
+    | (``GDetailedTrace.actionAtIdx, args) =>
+        let trace := args[args.size - 3]!
+        unless ← isDefEq trace dt do
+          throwError "check: action belongs to an unexpected trace{indentExpr e}"
+        pure (some (args[args.size - 2]!, args[args.size - 1]!))
+    | _ => pure none
+  match ← parse e with
+  | some result => pure (some result)
+  | none => parse (← whnfR e)
+
+/-- The value a **message quantifier** records in the term valuation.
+
+`TraceFormula.evalT`'s `allM`/`exM` clauses read
+`∀/∃ t, sort.ok (T.normTerm t) ∧ body.evalT T dt (tv.set x (T.normTerm t)) iv`:
+the quantified variable enters the valuation *normalized*.  So in the shallow
+goal the bound variable `x` never occurs bare — every occurrence is
+`registry.theory.normTerm x` (under the `tv.set` lookup).  Reflection must match
+against exactly that expression, otherwise `reflectTermPat` misses the binding
+and its `.concrete` fallback captures the telescope-local `x`, which then escapes
+its scope.  (Under a syntactic, identity-normalizing theory `normTerm x` reduces
+to `x`, so nothing changes for those models.) -/
+private def boundMsgValue (registry x : Expr) : MetaM Expr := do
+  mkAppM ``GTheory.normTerm #[← mkAppM ``GRuleRegistry.theory #[registry], x]
+
+/-- Guard the scope of a quantifier's local: the reflected body is returned out
+of the `lambdaTelescope`/`withLocalDecl` continuation, so it must not mention the
+local any more.  Reporting this is the difference between a readable diagnostic
+and an `unknown free variable` from the kernel at the end of the declaration. -/
+private def ensureAbstracted (quant : String) (xs : Array Expr) (bodyF : Expr) :
+    MetaM Unit := do
+  for x in xs do
+    let .fvar fid := x | pure ()
+    if bodyF.containsFVar fid then
+      throwError "check: the {quant}-bound variable{indentExpr x}\n\
+        still occurs in the reflected body{indentExpr bodyF}\n\
+        (reflection did not recognise one of its occurrences, so it has no meta slot)"
+
 /-- Reflect a shallow trace proposition into the unrestricted deep formula
 language.  Bound timepoints receive fresh `TimeMetaId`s; action terms are
 reflected through the same term valuation as the antecedent observations. -/
-private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × Expr))
+private partial def reflectFormula (sig tsig registry dt : Expr)
+    (binds : Array (Nat × Expr))
     (times : Array (Expr × Expr)) (nextTerm nextTime : Nat) (e : Expr) : MetaM Expr := do
+  if let some (action, time) ← actionAtIdxArgs? registry dt e then
+    let pat ← reflectActionPat sig tsig binds action
+    let slot ← findTimeSlot times time
+    return ← mkAppOptM ``TraceFormula.action #[some sig, some pat, some slot]
   let e ← whnfR e
   match e.getAppFnArgs with
   | (``True, _) => mkAppOptM ``TraceFormula.tt #[some sig]
   | (``False, _) => mkAppOptM ``TraceFormula.ff #[some sig]
   | (``Not, #[p]) =>
       mkAppOptM ``TraceFormula.neg
-        #[some sig, some (← reflectFormula sig tsig dt binds times nextTerm nextTime p)]
+        #[some sig, some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime p)]
   | (``And, #[a, b]) =>
       mkAppOptM ``TraceFormula.and #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime b)]
   | (``Or, #[a, b]) =>
       mkAppOptM ``TraceFormula.or #[some sig,
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime a),
-        some (← reflectFormula sig tsig dt binds times nextTerm nextTime b)]
-  | (``GDetailedTrace.actionAtIdx, args) =>
-      unless ← isDefEq args[1]! dt do
-        throwError "check: action belongs to an unexpected trace{indentExpr e}"
-      let pat ← reflectActionPat sig tsig binds args[2]!
-      let slot ← findTimeSlot times args[3]!
-      mkAppOptM ``TraceFormula.action #[some sig, some pat, some slot]
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime a),
+        some (← reflectFormula sig tsig registry dt binds times nextTerm nextTime b)]
   | (``LT.lt, #[_, _, lhs, rhs]) =>
       mkAppOptM ``TraceFormula.tLt #[some sig,
         some (← findTimeSlot times lhs), some (← findTimeSlot times rhs)]
@@ -201,8 +366,9 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
       if ← isDefEq dom (mkConst ``Nat) then
         let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
         lambdaTelescope lam fun xs body => do
-          let bodyF ← reflectFormula sig tsig dt binds
+          let bodyF ← reflectFormula sig tsig registry dt binds
             (times.push (xs[0]!, slot)) nextTerm (nextTime + 1) body
+          ensureAbstracted "∃ (timepoint)" xs bodyF
           mkAppOptM ``TraceFormula.exT #[some sig, some slot, some bodyF]
       else
         let termTy ← mkAppM ``GTerm #[tsig]
@@ -210,8 +376,10 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
           throwError "check: unsupported existential quantifier domain{indentExpr dom}"
         let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
         lambdaTelescope lam fun xs body => do
-          let bodyF ← reflectFormula sig tsig dt
-            (binds.push (nextTerm, xs[0]!)) times (nextTerm + 1) nextTime body
+          let bound ← boundMsgValue registry xs[0]!
+          let bodyF ← reflectFormula sig tsig registry dt
+            (binds.push (nextTerm, bound)) times (nextTerm + 1) nextTime body
+          ensureAbstracted "∃ (message)" xs bodyF
           mkAppOptM ``TraceFormula.exM
             #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
   | _ =>
@@ -221,8 +389,9 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
             if ← isDefEq dom (mkConst ``Nat) then
               let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
               withLocalDecl `i bi dom fun i => do
-                let bodyF ← reflectFormula sig tsig dt binds
+                let bodyF ← reflectFormula sig tsig registry dt binds
                   (times.push (i, slot)) nextTerm (nextTime + 1) (body.instantiate1 i)
+                ensureAbstracted "∀ (timepoint)" #[i] bodyF
                 mkAppOptM ``TraceFormula.allT #[some sig, some slot, some bodyF]
             else
               let termTy ← mkAppM ``GTerm #[tsig]
@@ -230,44 +399,101 @@ private partial def reflectFormula (sig tsig dt : Expr) (binds : Array (Nat × E
                 throwError "check: unsupported universal quantifier domain{indentExpr dom}"
               let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
               withLocalDecl `x bi dom fun x => do
-                let bodyF ← reflectFormula sig tsig dt
-                  (binds.push (nextTerm, x)) times (nextTerm + 1) nextTime
+                let bound ← boundMsgValue registry x
+                let bodyF ← reflectFormula sig tsig registry dt
+                  (binds.push (nextTerm, bound)) times (nextTerm + 1) nextTime
                   (body.instantiate1 x)
+                ensureAbstracted "∀ (message)" #[x] bodyF
                 mkAppOptM ``TraceFormula.allM
                   #[some sig, some (mkConst ``VarSort.msg), some mid, some bodyF]
           else
             -- A non-dependent `forallE` is implication.
-            let lhs ← reflectFormula sig tsig dt binds times nextTerm nextTime dom
-            let rhs ← reflectFormula sig tsig dt binds times nextTerm nextTime body
+            let lhs ← reflectFormula sig tsig registry dt binds times nextTerm nextTime dom
+            let rhs ← reflectFormula sig tsig registry dt binds times nextTerm nextTime body
             mkAppOptM ``TraceFormula.imp #[some sig, some lhs, some rhs]
       | _ => throwError "check: unsupported proposition in trace formula{indentExpr e}"
 
-/-- Prove that reflection preserves the shallow proposition. -/
-private def proveFormulaEvalIff (formula dt qv iv shallow : Expr) : MetaM Expr := do
-  let eval ← mkAppM ``TraceFormula.eval #[dt, formula, qv, iv]
+/-- Prove that theory-aware reflection preserves the shallow proposition. -/
+private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : MetaM Expr := do
+  let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+  let eval ← mkAppM ``TraceFormula.evalT #[theory, dt, formula, qv, iv]
   let goalTy ← mkAppM ``Iff #[eval, shallow]
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [TraceFormula.eval, FormulaAtom.eval, GActionPattern.eval,
-      GTermPattern.eval, VarSort.ok, TimeValuation.set, TermValuation.set, List.getD,
-      Nat.not_lt]))
+    (← `(tactic| simp [TraceFormula.evalT, FormulaAtom.evalT,
+      GRuleRegistry.actionAtIdx, GActionPattern.evalT, GActionPattern.eval,
+      GTermPattern.evalT, GTermPattern.eval, VarSort.ok, TimeValuation.set,
+      TermValuation.set, List.getD, Nat.not_lt]))
   unless rem.isEmpty do
     throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}\n\
       remaining:{indentExpr (← rem[0]!.getType)}"
   instantiateMVars mv
 
+/-- Enter a property goal, in either of its two shapes.
+
+* the **shallow** shape `∀ x⃗ i⃗, registry.forallTraces fun dt => hyp → conseq`, as
+  `tamarinProperty` produced it: intro the binders, unfold `forallTraces`, intro
+  `dt`/`htr`/`hfu` and the antecedent;
+* the **modulo-`E`** shape `ModuloTheory.Holds registry φ` (`tamarinPropertyE`): rewrite
+  with `ModuloTheory.holds_iff` — this is where the registry's faithfulness to `E` is
+  spent — then unfold the interpreter to the shallow shape and enter it as above.
+
+Returns the introduced free variables (so the caller can find `DetailedTraces`/`FreshUnique`
+by type), the antecedent hypothesis, and the resulting goal. -/
+def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
+  let tgt ← whnfR (← g.getType)
+  match tgt.getAppFnArgs with
+  | (``TamaleanCore.ModuloTheory.Holds, _) | (``TraceFormula.HoldsE, _) =>
+      -- modulo-E shape: spend faithfulness, then unfold the interpreter
+      -- `ModuloTheory.Holds` is an abbreviation for `HoldsE`, so the goal may present as
+      -- either; spend faithfulness in both cases.
+      let g ← do
+        let (gs, _) ← Lean.Elab.runTactic g
+          (← `(tactic| rw [TamaleanCore.ModuloTheory.holds_iff]))
+        match gs with
+        | [g'] => pure g'
+        | _ => throwError "check: the modulo-E bridge did not leave a single goal"
+      let g ← try g.deltaTarget (· == ``TraceFormula.Holds) catch _ => pure g
+      -- exactly the trace binders: `dt`, `htr`, `hfu` (further `intros` would run past
+      -- the antecedent, since `whnfCore` unfolds the interpreter on a literal formula)
+      let (fvars1, g1) ← g.introN 3
+      -- unfold the interpreter if `intros` has not already done so
+      let g2 ← try
+          let (gs, _) ← Lean.Elab.runTactic g1 (← `(tactic|
+            simp only [TraceFormula.evalT, GActionPattern.evalT, GActionPattern.eval,
+              GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_concrete,
+              GTermPattern.eval_func, List.map_cons, List.map_nil, VarSort.ok,
+              TimeValuation.set, TermValuation.set, TraceFormula.dummyTV, TraceFormula.dummyIV,
+              GTheory.TermEq, TamaleanCore.GRuleRegistry.actionAtIdx_eq,
+              true_and, and_true, true_implies]))
+          match gs with
+          | [g'] => pure g'
+          | _ => pure g1
+        catch _ => pure g1
+      let (fvars2, g3) ← g2.intros
+      -- `intros` may already have consumed the antecedent; if so it is the last hypothesis
+      let (fvars2, hAnd, g4) ← match ← (try pure (some (← g3.intro1)) catch _ => pure none) with
+        | some (h, g') => pure (fvars2, h, g')
+        | none =>
+            let some h := fvars2.back? | throwError "check: no antecedent to introduce"
+            pure (fvars2.pop, h, g3)
+      return (fvars1 ++ fvars2, hAnd, g4)
+  | _ =>
+      -- shallow shape, as `tamarinProperty` produces it
+      let (fvars1, g1) ← g.intros
+      let g1u ← try g1.deltaTarget (· == ``GRuleRegistry.forallTraces) catch _ => pure g1
+      let (fvars2, g2a) ← g1u.intros
+      let (hAnd, g2) ← g2a.intro1
+      return (fvars1 ++ fvars2, hAnd, g2)
+
 /-- Internal elaborator shared by the default and refinement-aware `check`
 surface syntaxes below. -/
 elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent
-  -- exactly as `replay` does.
+  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent.
   let g ← getMainGoal
-  let (fvars1, g1) ← g.intros
-  let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
-  let (fvars2, g2a) ← g1u.intros
-  let (hAnd, g2) ← g2a.intro1
-  let fvars := fvars1 ++ fvars2
+  let (fvars, hAnd, g2) ← enterPropertyGoal g
+  let fvars1 := fvars
   g2.withContext do
     let mut htr? : Option FVarId := none
     let mut hfu? : Option FVarId := none
@@ -302,9 +528,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let mut observeds : Array Expr := #[]
     let mut directMatch := obsPats.size == obs.size
     for h in obs do
-      let hty ← whnfR (← inferType h)
-      let observed := hty.getAppArgs[2]!
-      let tp := hty.getAppArgs[3]!
+      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
+        | throwError "check: antecedent is not an action observation{indentExpr (← inferType h)}"
       timepoints := timepoints.push tp
       observeds := observeds.push observed
     if directMatch then
@@ -321,7 +546,13 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let mut nextId := 0
       for f in fvars1 do
         if ← isDefEq (← whnfR (← f.getType)) termTy then
-          binds := binds.push (nextId, .fvar f)
+          -- The property's outer message binders are `allM`s of the reflected
+          -- formula, so — exactly as for an inner quantifier (`boundMsgValue`) —
+          -- the goal never mentions `f` bare: every occurrence is
+          -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
+          -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
+          -- fall back to `.concrete`, which no plan pattern can match.
+          binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
           nextId := nextId + 1
       seedPats := #[]
       for observed in observeds do
@@ -329,8 +560,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let qv ← buildReplayQv tsig binds
     let iv ← mkIv timepoints
     -- For each observation, prove `pat.eval qv = observed`, then rewrite the
-    -- hypothesis to `dt.actionAtIdx (pat.eval qv) tp` (defeq to the `observed`
-    -- constraint's `holds` once `iv ⟨k⟩` reduces to `tp`).
+    -- registry-aware hypothesis.  Its normalized query is definitionally the
+    -- `pat.evalT registry.theory qv` used by the `observed` constraint.
     let mut obsRw : Array Expr := #[]
     let mut obsCons : Array Expr := #[]
     for pat in seedPats, h in obs, k in [0:seedPats.size] do
@@ -346,22 +577,23 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
     let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
+    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
     let seed ← mkSeedCtx sig obsCons tail
-    let hEvalIff ← proveFormulaEvalIff formula dt qv iv goalTy
+    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
     -- `Classical.byContradiction`.
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
-      -- `hne` and the reflection bridge realise `(formula.toNNF false).eval`.
-      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.eval
-          #[dt, formula, qv, iv]) fun heval => do
+      -- `hne` and the theory-aware reflection bridge realise the negated formula.
+      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
+          #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
         mkLambdaFVars #[heval] (.app hne shallowPf)
-      let hnorm ← mkAppM ``TraceFormula.toNNF_eval
-        #[formula, mkConst ``Bool.false, dt, qv, iv]
+      let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
+        #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := obsCons.push tail
       let pfs := obsRw.push tailPf
@@ -394,9 +626,21 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let refTy ← mkAppM ``SourceRefinement #[registry]
       let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
       -- Re-check the supplied plan against this exact normalized seed in the kernel.
-      let hchk ← withOptions (fun opts => maxRecDepth.set opts 8000) do
-        mkDecideProof (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr])
-          (mkConst ``Bool.true))
+      let chk ← mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
+      let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
+        -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
+        -- reduction of its own, so a plan that does **not** check slipped through here and
+        -- surfaced as an opaque `(kernel) application type mismatch` when the declaration was
+        -- added.  Evaluate the check first — through the kernel, which is the same computation
+        -- the `decide` proof will replay — and report the failure where it happened.
+        let v ← kernelWhnf chk
+        if v.isConstOf ``Bool.true then
+          mkDecideProof (← mkEq chk (mkConst ``Bool.true))
+        else if v.isConstOf ``Bool.false then
+          throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
+            (`check_open?` exposes the leaves the plan leaves open)"
+        else
+          throwError "check: plan evaluation got stuck at{indentExpr v}"
       let falsePf ← mkAppM ``checkPlan_sound
         #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
       let proof ← mkLambdaFVars #[hne] falsePf
@@ -420,24 +664,6 @@ The reduction spine is checked exactly as in `check` (kernel evaluation of
 ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
 fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
 -/
-
-/-- Run a `MetaM` action with the elaborator limits lifted: plan-spine
-evaluation is the same computation the kernel performs for `check`'s `decide`,
-so heartbeats are not a meaningful budget for it.  (`withOptions` cannot do
-this — both limits are cached in `Core.Context` when elaboration starts.) -/
-def unlimited (act : MetaM α) : MetaM α :=
-  withTheReader Core.Context
-    (fun ctx => { ctx with maxHeartbeats := 0, maxRecDepth := 10000 }) act
-
-/-- Weak-head normalization through the **kernel's** reducer.  The Meta
-evaluator allocates (and caches) an `Expr` per reduction step, which on
-checker-evaluation workloads costs gigabytes; the kernel runs the same
-computation in native code.  Falls back to the Meta evaluator only if the
-kernel raises (e.g. an over-deep recursion it cannot resume). -/
-def kernelWhnf (e : Expr) : MetaM Expr := do
-  match Kernel.whnf (← getEnv) (← getLCtx) e with
-  | .ok e' => pure e'
-  | .error _ => unlimited <| whnf e
 
 /-- Peel a `List` literal spine, whnf-ing each cons cell. -/
 partial def peelList (e : Expr) (acc : Array Expr := #[]) :
@@ -494,10 +720,41 @@ def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
     simp [List.forall_mem_cons,
       Constraint.holds, Constraint.observed, Constraint.eqIdx, Constraint.neIdx,
       Constraint.ltIdx, Constraint.eqTerm, Constraint.noAction,
-      NNFFormula.eval, FormulaAtom.eval, FormulaAtom.renameSlot,
-      GFactPattern.eval, GActionPattern.eval, GTermPattern.eval,
-      GTermCondition.eval, VarSort.ok, TimeValuation.set, TermValuation.set,
-      List.getD] at $henv:ident)))
+      NNFFormula.evalT, NNFFormula.eval, FormulaAtom.evalT, FormulaAtom.eval,
+      FormulaAtom.renameSlot,
+      GFactPattern.evalT, GFactPattern.eval, GActionPattern.evalT,
+      GActionPattern.eval, GTermPattern.eval,
+      GTermCondition.evalT, GTermCondition.eval, VarSort.ok,
+      TimeValuation.set, TermValuation.set,
+      -- `TermEq` is *definitionally* `normTerm a = normTerm b`.  Left folded it is an
+      -- opaque predicate, so the `stepActionEq` agent equations cannot transport the
+      -- surfaced observations; unfolded, they are ordinary equations between the very
+      -- `normTerm` terms the rest of the leaf is phrased in.
+      GTheory.TermEq,
+      -- The modulo-`E` statement normalizes a quantified message variable on the way in,
+      -- and `evalT` normalizes it again, so a negated universal arrives quantified over
+      -- `normTerm (normTerm t)` while the surfaced observations carry a single `normTerm`.
+      -- Instantiating one from the other is then a semantic step no leaf tactic will take.
+      -- Idempotence collapses the two and the shapes line up again.
+      GTheory.normTerm_idempotent,
+      List.getD] at $henv:ident
+    -- `enterPropertyGoal` *folds* the property's own action atoms into
+    -- `registry.actionAtIdx dt a i`, while leaf realization produces the raw
+    -- `dt.actionAtIdx (normAction a) i`.  The two are definitionally equal --
+    -- `GRuleRegistry.actionAtIdx_eq` is `rfl` -- so the kernel never sees a
+    -- difference, but `grind` compares syntactically and does not unfold a
+    -- semireducible `def`.  Unroll the folded form so both halves of the leaf
+    -- agree; without this, a leaf whose contradiction needs the antecedent
+    -- cannot see it.
+    --
+    -- The antecedent also still carries the slot renaming as `if {val := i} = {val := j}`
+    -- chains: `henv` goes through a full `simp`, whose literal simprocs decide them, but
+    -- the antecedent is only ever touched by `simp only`, which runs no simprocs it is not
+    -- given.  `TermMetaId.mk.injEq` + `Nat.reduceEqDiff` + `reduceIte` decide them.
+    try simp only [← TamaleanCore.GRuleRegistry.actionAtIdx_eq,
+      GTheory.normAction_eq, GAction.mapTerms, List.map_cons, List.map_nil,
+      TermMetaId.mk.injEq, Nat.reduceEqDiff, reduceIte,
+      GTheory.normTerm_idempotent] at *)))
 
 /-- The fixed leaf-discharge closer, run after the prelude. -/
 def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
@@ -522,11 +779,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     (refsStx : Syntax) (planStx? : Option Syntax) :
     Lean.Elab.Tactic.TacticM Unit := do
   let g ← getMainGoal
-  let (fvars1, g1) ← g.intros
-  let g1u ← g1.deltaTarget (· == ``GRuleRegistry.forallTraces)
-  let (fvars2, g2a) ← g1u.intros
-  let (hAnd, g2) ← g2a.intro1
-  let fvars := fvars1 ++ fvars2
+  let (fvars, hAnd, g2) ← enterPropertyGoal g
   let leafGoals ← g2.withContext do
     let mut htr? : Option FVarId := none
     let mut hfu? : Option FVarId := none
@@ -556,9 +809,8 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     let mut observeds : Array Expr := #[]
     let mut directMatch := obsPats.size == obs.size
     for h in obs do
-      let hty ← whnfR (← inferType h)
-      let observed := hty.getAppArgs[2]!
-      let tp := hty.getAppArgs[3]!
+      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
+        | throwError "check_open: antecedent is not an action observation{indentExpr (← inferType h)}"
       timepoints := timepoints.push tp
       observeds := observeds.push observed
     if directMatch then
@@ -573,9 +825,15 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       binds := #[]
       let termTy ← mkAppM ``GTerm #[tsig]
       let mut nextId := 0
-      for f in fvars1 do
+      for f in fvars do
         if ← isDefEq (← whnfR (← f.getType)) termTy then
-          binds := binds.push (nextId, .fvar f)
+          -- The property's outer message binders are `allM`s of the reflected
+          -- formula, so — exactly as for an inner quantifier (`boundMsgValue`) —
+          -- the goal never mentions `f` bare: every occurrence is
+          -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
+          -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
+          -- fall back to `.concrete`, which no plan pattern can match.
+          binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
           nextId := nextId + 1
       seedPats := #[]
       for observed in observeds do
@@ -595,11 +853,12 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
     let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let formula ← reflectFormula sig tsig dt binds timeEnv nextTerm timepoints.size goalTy
+    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
     let seed ← mkSeedCtx sig obsCons tail
-    let hEvalIff ← proveFormulaEvalIff formula dt qv iv goalTy
+    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- refinements + the open-leaf obligation, OUTSIDE the `hne` binder so the
     -- leaf goals do not capture it
     let refTy ← mkAppM ``SourceRefinement #[registry]
@@ -645,12 +904,12 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     -- by_contra wrapper, as in `check`
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
-      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.eval
-          #[dt, formula, qv, iv]) fun heval => do
+      let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
+          #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
         mkLambdaFVars #[heval] (.app hne shallowPf)
-      let hnorm ← mkAppM ``TraceFormula.toNNF_eval
-        #[formula, mkConst ``Bool.false, dt, qv, iv]
+      let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
+        #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := obsCons.push tail
       let pfs := obsRw.push tailPf

@@ -8,15 +8,16 @@ The unified `#i = #j` argument from two observations, for a lineage chain of **a
 depth `k`** — direct (`k = 0`, the action consumes `Fr n`) and indirect (`k ≥ 1`,
 the action consumes a state fact whose lineage bottoms at `Fr n`) are two points
 on one induction.  Two actions consuming the top of a well-formed chain coincide
-(`chainCollision_sound`): by induction on the chain, the base (`Fr n`) is
+(`chainCollisionCS_sound`, `RefutationChecker`): by induction on the chain, the base
+(`Fr n`) is
 `fresh_consumed_unique`; the step routes each consumed instance to its producer
 (`fact_origin`), uses the lineage cover to show those producers consume the next
 fact down, applies the **IH to the producers** to collapse them to one step, whose
 single non-`clash`ing conclusion forces the two instances equal, then
 `linearCollision`.
 
-The action→premise bridge it builds on (`actionConsumesFactCheckU` /
-`actionConsumesFactU_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
+The action→premise bridge it builds on (`actionConsumesFactCheckCS` /
+`actionConsumesFactCS_sound`) lives in `ConsumeBridge`.  Even with hidden parameters
 at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct ground
 terms) are reconciled through the *producer*, not the consumer.
 -/
@@ -39,6 +40,9 @@ theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) {Lm Lprev : GFac
     (hchk : lineageCoverCheck registry Lm Lprev = true) {lr : GLawfulProtocolRule Sig}
     (hmem : lr ∈ registry.rules) :
     (lr.rule.conclusions.filter fun fp => !fp.clash Lm).length ≤ 1 := by
+  have hchk' := Bool.and_eq_true_iff.mp (by
+    simpa only [lineageCoverCheck] using hchk)
+  obtain ⟨_, hchk⟩ := hchk'
   obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hmem
   have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
   simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
@@ -70,22 +74,29 @@ theorem chainTop_isLinear (registry : GRuleRegistry Sig) {nPat : Sig.GTermPatter
   | [], _ => rfl
   | _ :: _, h => by simp only [chainLinks, Bool.and_eq_true] at h; exact h.1.2
 
+/-- The normalized instance of a `Fr` pattern, unfolded once. -/
+private theorem evalT_Fr (T : GTheory Sig) (nPat : Sig.GTermPattern)
+    (ρ : Sig.TermValuation) :
+    (GFactPattern.Fr nPat).evalT T ρ = GFact.Fr (T.normTerm (nPat.eval ρ)) := by
+  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+
 /-- **Chain uniqueness.**  The top of a well-formed chain is uniquely produced:
 fold `uniquelyProduced_link_check` along the chain down to `produced_Fr_le_one`.
 Holds for any valuation `V` agreeing with `qv` below `off` (so `Fr nPat`'s nonce
-is `nPat.eval qv`). -/
+is `nPat.eval qv`).  Read modulo the theory, as `lineageCoverCheck`'s soundness is. -/
 theorem chainUniquelyProduced (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
     {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (qv : Sig.TermValuation) :
     ∀ (chain : List (GFactPattern Sig)), chainLinks registry nPat chain = true →
     ∀ (V : Sig.TermValuation), (∀ id : TermMetaId, id.val < off → V id = qv id) →
-      dt.produced ((chainTop nPat chain).eval V) ≤ 1
+      dt.produced ((chainTop nPat chain).evalT registry.theory V) ≤ 1
   | [], _, V, hV => by
     simp only [chainTop]
-    rw [GFactPattern.eval_congr (GFactPattern.Fr nPat)
-      (fun id hid => hV id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff))]
-    exact produced_Fr_le_one hwf htr hfu (nPat.eval qv)
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hV id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)),
+      evalT_Fr]
+    exact produced_Fr_le_one hwf htr hfu (registry.theory.normTerm (nPat.eval qv))
   | L :: rest, hlinks, V, hV => by
     simp only [chainLinks, Bool.and_eq_true] at hlinks
     obtain ⟨⟨hcov, _⟩, hrest⟩ := hlinks
@@ -107,7 +118,9 @@ with `qv` below `off` — are the same step.  By induction on the chain:
   (with `chainUniquelyProduced`) then gives `x = y`.
 
 `fresh_consumed_unique` is the `k = 0` case; the old direct/indirect split is now
-two points on one induction. -/
+two points on one induction.  Everything is read **modulo the theory**: a carrier that
+folds a model's `equations:` into itself pins only the normalized instances, and those
+are exactly what a step's premise and conclusion multisets hold. -/
 theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
     {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -117,8 +130,8 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
       (∀ id : TermMetaId, id.val < off → vx id = qv id) →
       (∀ id : TermMetaId, id.val < off → vy id = qv id) →
     ∀ {x y : Nat} (hx : x < dt.length) (hy : y < dt.length),
-      (chainTop nPat chain).eval vx ∈ filterLinear (dt[x]'hx).premise →
-      (chainTop nPat chain).eval vy ∈ filterLinear (dt[y]'hy).premise →
+      (chainTop nPat chain).evalT registry.theory vx ∈ filterLinear (dt[x]'hx).premise →
+      (chainTop nPat chain).evalT registry.theory vy ∈ filterLinear (dt[y]'hy).premise →
       x = y := by
   obtain ⟨sf, hsteps⟩ := htr
   intro chain
@@ -126,10 +139,10 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
   | nil =>
     intro _ vx vy hvx hvy x y hx hy hgx hgy
     simp only [chainTop] at hgx hgy
-    rw [GFactPattern.eval_congr (GFactPattern.Fr nPat)
-      (fun id hid => hvx id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff))] at hgx
-    rw [GFactPattern.eval_congr (GFactPattern.Fr nPat)
-      (fun id hid => hvy id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff))] at hgy
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hvx id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)), evalT_Fr] at hgx
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hvy id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)), evalT_Fr] at hgy
     exact fresh_consumed_unique hwf ⟨sf, hsteps⟩ hfu hx hy hgx hgy
   | cons L rest ih =>
     intro hlinks vx vy hvx hvy x y hx hy hgx hgy
@@ -144,41 +157,56 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
     obtain ⟨_, _, hprey, htransy⟩ := hsteps.decompose hy
     obtain ⟨py, hpylen, _, hCyconcl, hpyreg, _⟩ :=
       fact_origin hprey (htransy.premise_avail _ (Multiset.mem_of_mem_filter hgy))
-    have hCxfl : L.eval vx ∈ filterLinear (dt[px]'hpxlen).conclusion :=
-      Multiset.mem_filter.mpr ⟨hCxconcl, GFactPattern.isPersistent_eval_eq_false hLlin _⟩
-    have hCyfl : L.eval vy ∈ filterLinear (dt[py]'hpylen).conclusion :=
-      Multiset.mem_filter.mpr ⟨hCyconcl, GFactPattern.isPersistent_eval_eq_false hLlin _⟩
+    have hCxfl : L.evalT registry.theory vx ∈ filterLinear (dt[px]'hpxlen).conclusion :=
+      Multiset.mem_filter.mpr ⟨hCxconcl,
+        GFactPattern.isPersistent_evalT_eq_false registry.theory hLlin _⟩
+    have hCyfl : L.evalT registry.theory vy ∈ filterLinear (dt[py]'hpylen).conclusion :=
+      Multiset.mem_filter.mpr ⟨hCyconcl,
+        GFactPattern.isPersistent_evalT_eq_false registry.theory hLlin _⟩
+    -- the producing steps, with their own prefixes (what the carrier gate needs)
+    obtain ⟨_, _, hprepx, htranspx⟩ := hsteps.decompose hpxlen
+    obtain ⟨_, _, hprepy, htranspy⟩ := hsteps.decompose hpylen
     -- the producers consume the next fact down (lineage cover: produces ⇒ consumes)
-    have hconsx : (chainTop nPat rest).eval vx ∈ filterLinear (dt[px]'hpxlen).premise := by
-      have h1 : 1 ≤ (dt[px]'hpxlen).linConsumes ((chainTop nPat rest).eval vx) :=
+    have hconsx : (chainTop nPat rest).evalT registry.theory vx
+        ∈ filterLinear (dt[px]'hpxlen).premise := by
+      have h1 : 1 ≤ (dt[px]'hpxlen).linConsumes
+          ((chainTop nPat rest).evalT registry.theory vx) :=
         le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCxfl)
           (linProduces_le_linConsumes_of_lineageCover registry
-            (chainTop_isLinear registry hrest) hcov vx hpxreg)
+            (chainTop_isLinear registry hrest) hcov vx hprepx htranspx)
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
-    have hconsy : (chainTop nPat rest).eval vy ∈ filterLinear (dt[py]'hpylen).premise := by
-      have h1 : 1 ≤ (dt[py]'hpylen).linConsumes ((chainTop nPat rest).eval vy) :=
+    have hconsy : (chainTop nPat rest).evalT registry.theory vy
+        ∈ filterLinear (dt[py]'hpylen).premise := by
+      have h1 : 1 ≤ (dt[py]'hpylen).linConsumes
+          ((chainTop nPat rest).evalT registry.theory vy) :=
         le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCyfl)
           (linProduces_le_linConsumes_of_lineageCover registry
-            (chainTop_isLinear registry hrest) hcov vy hpyreg)
+            (chainTop_isLinear registry hrest) hcov vy hprepy htranspy)
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
     -- IH on the producers: they coincide
     have hpxy : px = py := ih hrest vx vy hvx hvy hpxlen hpylen hconsx hconsy
     subst hpxy
     -- `px` produces both `L`-instances; its single non-clashing `L`-conclusion → equal
-    have hCxy : L.eval vx = L.eval vy := by
+    have hCxy : L.evalT registry.theory vx = L.evalT registry.theory vy := by
       obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCxfl)
       obtain ⟨gp, hgpmem, hgpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCyfl)
+      have hgate : certFactGate registry L = true :=
+        (Bool.and_eq_true_iff.mp (by simpa only [lineageCoverCheck] using hcov)).1
+      -- the gate reads both coincidences plainly, at the normalized valuations
+      have hfpplain := factGate_conclusion_eval hgate hprepx htranspx hfpmem vx hfpev
+      have hgpplain := factGate_conclusion_eval hgate hprepx htranspx hgpmem vy hgpev
       have hncfp : (!fp.clash L) = true := by
         cases hcl : fp.clash L with
         | false => rfl
-        | true => exact absurd hfpev (GFactPattern.clash_sound hcl _ _)
+        | true => exact absurd hfpplain (GFactPattern.clash_sound hcl _ _)
       have hncgp : (!gp.clash L) = true := by
         cases hcl : gp.clash L with
         | false => rfl
-        | true => exact absurd hgpev (GFactPattern.clash_sound hcl _ _)
+        | true => exact absurd hgpplain (GFactPattern.clash_sound hcl _ _)
       have : fp = gp :=
         eq_of_mem_length_le_one
-          (lineageCover_prod_le_one registry hcov (registry.rule_mem_of_traces ⟨sf, hsteps⟩ hpxlen))
+          (lineageCover_prod_le_one registry hcov
+            (registry.rule_mem_of_traces ⟨sf, hsteps⟩ hpxlen))
           (List.mem_filter.mpr ⟨hfpmem, hncfp⟩) (List.mem_filter.mpr ⟨hgpmem, hncgp⟩)
       rw [← hfpev, ← hgpev, this]
     -- both `x`, `y` consume the same uniquely-produced `L`-instance
@@ -188,31 +216,10 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
     rw [hCxy] at hgx
     exact registry.linearCollision ⟨sf, hsteps⟩ (hCxy ▸ hprod) hx hy hgx hgy
 
-/-- **Depth-`k` collision, top level.**  Two actions `A`, `B` each consuming the
-top of a well-formed chain (via `actionConsumesFactCheckU`) coincide.  Subsumes
-both the direct case (empty chain, `k = 0`: the action consumes `Fr n`) and any
-indirect depth (`k ≥ 1`);
-the consumed fact may carry hidden parameters at every level. -/
-theorem chainCollision_sound (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
-    {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
-    {chain : List (GFactPattern Sig)}
-    (hoffA : metaCeil A.metas ≤ off) (hoffB : metaCeil B.metas ≤ off)
-    (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-    (hlinks : chainLinks registry nPat chain = true)
-    (hca : actionConsumesFactCheckU registry A (chainTop nPat chain) off = true)
-    (hcb : actionConsumesFactCheckU registry B (chainTop nPat chain) off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (qv : Sig.TermValuation) {i j : Nat}
-    (hoa : dt.actionAtIdx (A.eval qv) i) (hob : dt.actionAtIdx (B.eval qv) j) :
-    i = j :=
-  chainConsumersCollide registry hwf hnoff htr hfu qv chain hlinks
-    (freshVal off qv (dt[i]'hoa.1).valuation) (freshVal off qv (dt[j]'hob.1).valuation)
-    (fun _ hid => freshVal_lt hid) (fun _ hid => freshVal_lt hid) hoa.1 hob.1
-    (actionConsumesFactU_sound registry hoffA (chainTop_isLinear registry hlinks) hca htr qv hoa)
-    (actionConsumesFactU_sound registry hoffB (chainTop_isLinear registry hlinks) hcb htr qv hob)
+
 
 -- ============================================================================
--- Untrusted depth-`k` chain search + reconstruction (for `tamarin_check`)
+-- Untrusted depth-`k` chain search + reconstruction (plan synthesis / `tamarin_check`)
 -- ============================================================================
 
 /-- One chase step from an **action** `A`: rule `ri`'s premise `pi`, with `A`'s
@@ -240,7 +247,7 @@ def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 
 /-- Reconstruct the lineage chain `[L_k, …, L_1]` from the per-level chase indices
 (top first), starting from action `A`.  Identical to what the search uses, so the
-`chain` fed to `chainCollision_sound` is well-defined; `decide` re-checks it. -/
+`chain` fed to `chainCollisionCS_sound` is well-defined; `decide` re-checks it. -/
 def buildChainF (registry : GRuleRegistry Sig) (off : Nat) :
     GFactPattern Sig → List (Nat × Nat) → List (GFactPattern Sig)
   | _, [] => []
@@ -281,13 +288,22 @@ def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 /-- Untrusted depth-`k` search: find a fresh meta `nPat` and chase indices such
 that the reconstructed chain bottoms at `Fr nPat` and both `A`, `B` consume its
 top.  Depth 0 (`A`, `B` consume `Fr nPat` directly) is the `[]` chain; deeper
-chains recurse via `factChainToFr`.  Everything is re-checked by `decide`. -/
+chains recurse via `factChainToFr`.  Everything is re-checked by `decide`.
+
+The consumption gate is the **theory-aware** `actionConsumesFactCheckCS`, matching
+what the trusted `chainUnique` arm re-checks (`checkChainUniqueReduction`, whose
+soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links, whose
+`lineageCoverCheck` is already `certFactGate`-gated.  A free carrier passes
+`certActionGate` outright (`certActionGate_free`), so such a model's search result is
+what it always was; a carrier that folds a model's `equations:` in gets candidates where
+an identity-normalizing check would have returned none at all.  The search itself
+carries no soundness obligation — every proposal is re-checked by `decide` downstream. -/
 def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   -- depth 0: direct consumption of `Fr nPat`
   match A.metas.findSome? fun m =>
-      if actionConsumesFactCheckU registry A (.Fr (.metaVar m)) off
-          && actionConsumesFactCheckU registry B (.Fr (.metaVar m)) off
+      if actionConsumesFactCheckCS registry A (.Fr (.metaVar m)) off
+          && actionConsumesFactCheckCS registry B (.Fr (.metaVar m)) off
           && decide (m.val < off) then some m.val else none with
   | some mval => some (mval, [])
   | none =>
@@ -298,8 +314,8 @@ def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
       | some lr =>
         (List.range lr.rule.premises.length).findSome? fun pi =>
           let Lk := chaseLevelA registry A ri pi off
-          if actionConsumesFactCheckU registry A Lk off
-              && actionConsumesFactCheckU registry B Lk off && Lk.isLinear then
+          if actionConsumesFactCheckCS registry A Lk off
+              && actionConsumesFactCheckCS registry B Lk off && Lk.isLinear then
             (factChainToFr registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 

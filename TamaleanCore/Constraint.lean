@@ -83,15 +83,18 @@ def eqTerm (a b : Sig.GTermPattern) : Constraint Sig :=
 def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     Constraint Sig → Prop
-  | .formula phi => phi.eval dt tv iv
+  | .formula phi => phi.evalT registry.theory dt tv iv
   | .frPremise n slot =>
       ∃ h : iv slot < dt.length,
-        GFact.Fr (n.eval tv) ∈ filterLinear (dt[iv slot]'h).premise
+        (GFactPattern.Fr n).evalT registry.theory tv ∈
+          filterLinear (dt[iv slot]'h).premise
   | .factInState F slot =>
-      ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧ F.eval tv ∈ s
+      ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧
+        F.evalT registry.theory tv ∈ s
   | .premiseAt F slot =>
-      ∃ h : iv slot < dt.length, F.eval tv ∈ (dt[iv slot]'h).premise
-  | .termCondition c => c.eval tv
+      ∃ h : iv slot < dt.length,
+        F.evalT registry.theory tv ∈ (dt[iv slot]'h).premise
+  | .termCondition c => c.evalT registry.theory tv
   | .ruleAt rule slot =>
       ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = rule
 
@@ -114,7 +117,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
     c.holds registry dt tv iv₁ ↔ c.holds registry dt tv iv₂ := by
   cases c with
-  | formula phi => exact phi.eval_congr_iv dt tv h
+  | formula phi => exact phi.evalT_congr_iv registry.theory dt tv h
   | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | premiseAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
@@ -126,11 +129,17 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
     c.holds registry dt tv₁ iv ↔ c.holds registry dt tv₂ iv := by
   cases c with
-  | formula phi => exact phi.eval_congr_tv dt iv h
-  | frPremise n slot => simp only [holds]; rw [GTermPattern.eval_congr n h]
-  | factInState F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
-  | premiseAt F slot => simp only [holds]; rw [GFactPattern.eval_congr F h]
-  | termCondition condition => exact condition.eval_congr h
+  | formula phi => exact phi.evalT_congr_tv registry.theory dt iv h
+  | frPremise n slot =>
+      simp only [holds]
+      rw [GFactPattern.evalT_congr registry.theory (.Fr n) h]
+  | factInState F slot =>
+      simp only [holds]
+      rw [GFactPattern.evalT_congr registry.theory F h]
+  | premiseAt F slot =>
+      simp only [holds]
+      rw [GFactPattern.evalT_congr registry.theory F h]
+  | termCondition condition => exact condition.evalT_congr registry.theory h
   | ruleAt _ _ => simp [holds]
 
 end Constraint

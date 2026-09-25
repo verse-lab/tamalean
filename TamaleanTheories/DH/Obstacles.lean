@@ -1,14 +1,16 @@
-import TamaleanCore.DHNormalizeSpec
+import TamaleanTheories.DH.NormalizeSpec
 import TamaleanCore.Determinacy
+
+open TamaleanCore
 
 /-!
 # Normalizing the trace: what it buys, and what it does not
 
 The natural next move, and the one Bob DyLean makes: **arrange that only normalized
-terms ever appear on a trace**, and then syntactic equality of trace terms *is*
-equality modulo the theory.  This file records, mechanically, exactly how far that
-gets us — because the answer is "half way", and the half it does not reach is the
-half our automation lives in.
+terms ever appear in observable trace/state data**, and then syntactic equality of
+those terms *is* equality modulo the theory.  This file records, mechanically, both
+what that buys and why it does not by itself justify recovering a unique rule
+valuation.
 
 ## It is right, and here it can be mechanized rather than assumed
 
@@ -41,22 +43,30 @@ mention `Y` and `x` separately — so a proof that inverts the `Commit` cannot p
 without knowing which.  This is not a corner case; it is the rule the agreement lemmas
 have to invert.
 
-`decompose_unsound` records the second casualty: `checkDecomposeTermEqReduction` splits
-`f(as) = f(bs)` argument-wise, which fails at `exp`.
+`decompose_unsound` records the second casualty: splitting `f(as) = f(bs)`
+argument-wise fails at `exp`.  Accordingly `checkDecomposeTermEqReduction` is guarded
+by `Refutation.Checker.sharpTermGate`, which the DH carrier fails at `exp`.
 
-## So what would actually be needed
+## How the checker handles this
 
-Matching must return a *complete set of E-matchers* rather than one substitution, and
-the checker must branch over them — Tamarin's variants, and the reason its DH model
-needs a `sources` lemma at all.  For exponent commutativity that set is small and
-computable (split the sorted exponent list), so this is finite work rather than general
-E-unification; but it is a change to what `matchTermPat` *returns*, not a change behind
-it.
+The general refutation checker does not assume that normalized pattern evaluation
+determines a unique valuation.  Its action-origin and fact-producer reductions branch
+over every non-clashing registered source, freshen the source parameters, and retain
+the connection to the query as checked equality-of-normal-form constraints.  That is
+sound and complete for retaining the actual source branch without solving E-matching.
+
+Some older certificate and convenience reductions genuinely require a projected
+substitution.  They remain guarded by the carrier gates (`certActionGate`/`certFactGate`),
+which the DH carrier opens only pattern-locally; supporting the remaining
+paths for DH would require a complete set of E-matchers (Tamarin-style variants), or a
+theory-specific determinacy proof at the selected position.  This is an automation
+precision limitation, not a gap in normalized trace/state semantics.
 
 DyLean never meets this because it never inverts: proofs are forward Hoare-style with
 human-supplied trace invariants, so "which rule produced this fact, with what
 parameters" is a question its automation does not ask.  Syntactic-equality-is-`≈_E`
-therefore buys them everything and buys us the statements but not the proofs.
+therefore buys that style more directly; backward search must retain the additional
+source-parameter constraints described above.
 
 ## One caveat about the meaning, not the mechanism
 
@@ -67,9 +77,9 @@ this theory is a *weaker claim* than the same lemma in Tamarin.  Matching the ru
 not the same as matching the model.
 -/
 
-namespace TamaleanCore.DH.Obstacles
+namespace TamaleanTheories.DH.Obstacles
 
-open TamaleanCore TamaleanCore.DH TamaleanCore.Normalization
+open TamaleanCore TamaleanTheories.DH TamaleanCore.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -131,4 +141,4 @@ theorem decompose_unsound :
       dhNorm F.e (ex g a) ≠ dhNorm F.e (ex g b) :=
   ⟨by decide, by decide⟩
 
-end TamaleanCore.DH.Obstacles
+end TamaleanTheories.DH.Obstacles

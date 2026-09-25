@@ -31,15 +31,18 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
     (hp : p < dt.length) (hpub : (dt[p]'hp).lawfulRule = AttackerRules.pub Sig) {s : Sig.GTerm}
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hside : (dt[p]'hp).sideConditionsHold) :
     s.IsConst := by
-  have hs : s = AttackerRules.x.eval (dt[p]'hp).valuation := by
+  have hs : s = (dt[p]'hp).theory.normTerm
+      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hpub] at hconcl
     simp only [AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
-      List.mem_singleton, GFactPattern.eval] at hconcl
+      List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+      GFact.mapTerms, GFactPattern.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   have := hside
   rw [GStep.sideConditionsHold, hpub] at this
   have hsc := this (.isConst AttackerRules.x) (by simp [AttackerRules.pub])
-  rw [hs]; simpa [GTermCondition.eval] using hsc
+  rw [hs]
+  simpa [GTermCondition.evalT] using hsc
 
 /-- **`pub` rule-out.**  A `pub` step cannot produce `KU(s)` for a **fresh** `s`:
 it would force `IsConst s`, contradicting `IsFresh s`.  Directly `False` — the
@@ -58,16 +61,19 @@ theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat
     (hp : p < dt.length) (hgf : (dt[p]'hp).lawfulRule = AttackerRules.genFresh Sig) {s : Sig.GTerm}
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) :
     GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
-  have hs : s = AttackerRules.x.eval (dt[p]'hp).valuation := by
+  have hs : s = (dt[p]'hp).theory.normTerm
+      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hgf] at hconcl
     simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
-      List.mem_singleton, GFactPattern.eval] at hconcl
+      List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+      GFact.mapTerms, GFactPattern.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   rw [hs]
   refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
   rw [GStep.premise, hgf]
   simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
-    List.mem_singleton, GFactPattern.eval]
+    List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+    GFact.mapTerms, GFactPattern.eval]
 
 /-- **`gen_fresh` rule-out.**  A `gen_fresh` step concluding `KU(s)` consumes
 `Fr s`; if any *other* (non-`gen_fresh`) step also consumes `Fr s`, that violates
@@ -93,10 +99,49 @@ cannot produce a fresh fact" rule-out (the same shape rules out the protocol's
 `Out(senc …)` for `Out(s)`). -/
 theorem AttackerRules.kuApply_not_producer {f : Sig.FunSym} {dt : GDetailedTrace Sig} {p : Nat}
     (hp : p < dt.length) (hku : (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule Sig f)
+    (hfs : (dt[p]'hp).theory.FreshSafe)
     {s : Sig.GTerm} (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hfresh : s.IsFresh) : False := by
   rw [GStep.conclusion, hku] at hconcl
   simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-    List.mem_singleton, GFactPattern.eval, GTermPattern.eval_func] at hconcl
-  exact hfresh.not_func _ _ (GFact.KU.injEq .. ▸ hconcl)
+    List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+    GFact.mapTerms, GFactPattern.eval, GTermPattern.eval_func] at hconcl
+  have hs := GFact.KU.injEq .. ▸ hconcl
+  rw [hs] at hfresh
+  exact (dt[p]'hp).theory.normFunc_not_fresh hfs _ _ hfresh
+
+/-- **`kuApply` under the weak freshness law.**  When the theory is not `FreshSafe`
+(unit, nilpotence or destructor equations), normalization may *expose* a fresh atom
+that was already sitting in an argument — `x ⊕ 0 = x` at `x := ~n`.  So a `kuApply[f]`
+step really can conclude `KU(~n)`, and the rule-out above is unavailable.
+
+What survives is the weak law `GTheory.normFreshOccurs` ("normalization may expose a
+fresh atom, never invent one"), which hands back a **premise** of that very step
+carrying `~n` as a subterm.  No hypothesis on the theory is needed: every `GTheory`
+satisfies the weak law by construction. -/
+theorem AttackerRules.kuApply_fresh_premise {f : Sig.FunSym} {dt : GDetailedTrace Sig}
+    {p : Nat} (hp : p < dt.length)
+    (hku : (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule Sig f)
+    {n : Nat} (hconcl : GFact.KU (.fresh n) ∈ (dt[p]'hp).conclusion) :
+    ∃ u : Sig.GTerm, GFact.KU u ∈ (dt[p]'hp).premise ∧
+      (GTerm.fresh n : Sig.GTerm).IsSubterm u := by
+  set step := dt[p]'hp with hstep
+  rw [GStep.conclusion, hku] at hconcl
+  simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
+    GFact.mapTerms, GFactPattern.eval, GTermPattern.eval_func] at hconcl
+  have hs : step.theory.normTerm
+      (.func f (((List.range (Sig.funArity f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
+        (GTermPattern.eval · step.valuation)))
+      = GTerm.fresh n := (GFact.KU.injEq .. ▸ hconcl).symm
+  obtain ⟨a, ha, hsub⟩ := step.theory.normFreshOccurs _ _ _ hs
+  refine ⟨step.theory.normTerm a, ?_, hsub⟩
+  rw [GStep.mem_premise, hku]
+  simp only [List.mem_map, List.mem_range] at ha
+  obtain ⟨q, hq, rfl⟩ := ha
+  obtain ⟨i, hi, rfl⟩ := hq
+  refine ⟨GFactPattern.KU (.metaVar ⟨i⟩), ?_, ?_⟩
+  · simp only [AttackerRules.kuApplyRule, List.mem_map, List.map_map]
+    exact ⟨i, List.mem_range.mpr hi, rfl⟩
+  · simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms, GFactPattern.eval]
 
 end TamaleanCore

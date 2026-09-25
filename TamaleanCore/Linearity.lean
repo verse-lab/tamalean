@@ -145,7 +145,7 @@ private theorem exists_pos {l : List ℕ} (h : 1 ≤ l.sum) :
     · subst ha
       obtain ⟨i, hi, hpi⟩ := ih (by omega)
       exact ⟨i + 1, by simpa using hi, by simpa using hpi⟩
-    · exact ⟨0, by simp, Nat.succ_le_iff.mpr ha⟩
+    · exact ⟨0, by simp, by simpa using! ha⟩
 
 /-- A sum `≥ 2` of a list whose entries are each `≤ 1` has two distinct positive
 entries (the converse of the forward bound: the support cannot fit in one slot). -/
@@ -160,13 +160,11 @@ private theorem exists_two_pos {l : List ℕ}
     rcases Nat.eq_zero_or_pos a with ha0 | ha0
     · subst ha0
       obtain ⟨i, j, hi, hj, hij, hpi, hpj⟩ :=
-        ih (fun k hk => by
-          have hle' := hle (k + 1) (by simp only [List.length_cons]; omega)
-          simpa only [List.getElem_cons_succ] using hle') (by omega)
+        ih (fun k hk => by simpa using! hle (k + 1) (by simpa using hk)) (by omega)
       exact ⟨i + 1, j + 1, by simpa using hi, by simpa using hj, by omega,
         by simpa using hpi, by simpa using hpj⟩
     · obtain ⟨j, hj, hpj⟩ := exists_pos (l := t) (by omega)
-      exact ⟨0, j + 1, by simp, by simpa using hj, by omega, Nat.succ_le_iff.mpr ha0,
+      exact ⟨0, j + 1, by simp, by simpa using hj, by omega, by simpa using! ha0,
         by simpa using hpj⟩
 
 /-- Two distinct steps that each consume `f` force total consumption `≥ 2` — the

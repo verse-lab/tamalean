@@ -34,32 +34,50 @@ protocol rules that conclude no attacker fact. -/
 theorem registry_standard : registry.Standard :=
   ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
 
+/-- The symbols MinimalPSK's folded carrier is argument-wise at: every non-destructor.
+`AnchoredSources.theory_argwiseAt` is the carrier law at exactly these, read off the registry's
+`constructorStructural` flag — and it is what the derived sources below consume now that the
+carrier is no longer syntactic. -/
+abbrev constructorArgwise : protocolSig.FunSym → Bool := fun f => !protocolSig.isDestructor f
+
 /-- The anchored alternatives: one case, `Out t`, no deconstruct branches. -/
 def anchoredKDAlternatives (t : protocolSig.GTermPattern) (_ctx : Ctx protocolSig) :
     Option (List (FactSourceCase protocolSig)) :=
   some [{ description := "received (anchored)", ingredientFacts := [.Out t] }]
 
 /-- **The derived `KD` refinement**, for any term the framework can see is self-anchored.  No
-protocol-specific extraction reasoning appears here — `anchoredReceived_sound` supplies it. -/
+protocol-specific extraction reasoning appears here — `anchoredReceived_sound` supplies it.
+
+`hgate` is what the modulo-theory anchoring lemma asks of the *query* now that the carrier is
+no longer syntactic: MinimalPSK's folded carrier is `constructorStructural`, so the gate holds
+of every constructor-built pattern.  It is a computation on `t`, and the two schemas below
+supply it from the query they actually matched. -/
 def anchoredKDRefined (t : protocolSig.GTermPattern)
+    (hgate : anchoredGate registry t = true)
     (hmax : ∀ {dt : GDetailedTrace protocolSig}, registry.DetailedTraces dt →
       SelfAnchored registry dt t) :
     RefinedSources registry (.KD t) where
   alternatives := anchoredKDAlternatives t
   sound := by
     intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact anchoredReceived_sound registry registry_standard t htr hfu (hmax htr)
+    exact anchoredReceived_sound registry registry_standard t hgate htr hfu (hmax htr)
       hcases hknow hreal
 
-/-- The first ciphertext, sourced by the derived refinement at its decided self-anchoring. -/
+/-- The first ciphertext, sourced by the derived refinement at its decided self-anchoring.
+The gate is *decided on the matched query*: for a constructor-built instantiation — every
+instantiation the plans produce, a metavariable included — it holds and the refinement is
+attached; a query carrying a destructor declines to the raw sources rather than claiming an
+anchored source it cannot justify. -/
 def anchoredFirstCipherKDSources : SourceRefinement registry where
   pattern := .KD (firstCipherP (mv 0) (mv 1))
   sourcesFor := fun σ =>
     let s := (mv 0).subst σ.toSubst
     let k := (mv 1).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KD (firstCipherP s k))
-    { raw with refined := some (anchoredKDRefined (firstCipherP s k)
-        (fun htr => firstCipher_selfAnchored_decided htr s k)) }
+    if hgate : anchoredGate registry (firstCipherP s k) = true then
+      { raw with refined := some (anchoredKDRefined (firstCipherP s k) hgate
+          (fun htr => firstCipher_selfAnchored_decided htr s k)) }
+    else raw
 
 /-- The second ciphertext, likewise — the *same* decided check covers it. -/
 def anchoredSecondCipherKDSources : SourceRefinement registry where
@@ -68,8 +86,10 @@ def anchoredSecondCipherKDSources : SourceRefinement registry where
     let s := (mv 0).subst σ.toSubst
     let k := (mv 1).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KD (secondCipherP s k))
-    { raw with refined := some (anchoredKDRefined (secondCipherP s k)
-        (fun htr => secondCipher_selfAnchored_decided htr s k)) }
+    if hgate : anchoredGate registry (secondCipherP s k) = true then
+      { raw with refined := some (anchoredKDRefined (secondCipherP s k) hgate
+          (fun htr => secondCipher_selfAnchored_decided htr s k)) }
+    else raw
 
 /-! ## The derived atomic `KU` refinement
 
@@ -81,7 +101,7 @@ Only the registry facts `Standard` and `frFromFresh` are needed — both by `dec
 
 /-- The generic atomic `KU` refinement, instantiated on MinimalPSK. -/
 def derivedHonestFreshKUSources : SourceRefinement registry :=
-  TamaleanCore.AtomicSources.honestFreshKUSources registry registry_standard
+  TamaleanCore.AtomicSources.honestFreshKUSources_of_constructors registry registry_standard
     (GRuleRegistry.frFromFresh_of_B (by decide))
 
 /-! ## The derived compound `KU` refinement
@@ -102,7 +122,11 @@ def sencKUDerivedSources : SourceRefinement registry where
     let k := (mv 1).subst σ.toSubst
     let query := GFactPattern.KU (sencP s k)
     let raw := registry.rawSources query
-    { raw with refined := some (derivedRefinement registry registry_standard query) }
+    if hgate : derivedGateAlong registry constructorArgwise query = true then
+      { raw with
+          refined := some (derivedRefinement_along registry registry_standard
+            theory_argwiseAt query hgate) }
+    else raw
 
 /-! ## The derived atomic `KD` refinement
 
@@ -123,10 +147,13 @@ def derivedHonestFreshKDSources : SourceRefinement registry where
   sourcesFor := fun σ =>
     let t := (mv 0).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KD t)
-    { raw with refined := some (derivedFreshKD registry axioms protocolRules rfl
-        (by decide) (by decide) (by decide) (by decide) (by decide)
-        atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
-        (GRuleRegistry.frFromFresh_of_B (by decide)) t) }
+    if hokt : t.argwiseAlong constructorArgwise = true then
+      { raw with
+          refined := some (derivedFreshKD_along registry axioms protocolRules rfl
+            (by decide) (by decide) (by decide) (by decide) theory_argwiseAt (by decide)
+            atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
+            (GRuleRegistry.frFromFresh_of_B (by decide)) t hokt) }
+    else raw
 
 section KDRegression
 open TamaleanCore.DerivedSources.Keyed
@@ -234,9 +261,14 @@ def sencKUFlatSources : SourceRefinement registry where
     let s := (mv 0).subst σ.toSubst
     let k := (mv 1).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU (sencP s k))
-    { raw with refined := some (anchoredKUFlat registry registry_standard .senc [s, k]
-        (fun htr => selfAnchored_of_outputsSafe rfl (by decide) (by decide)
-          (atomicMeta_oracle htr) senc_outputs_safe)) }
+    if hgate : derivedGateAlong registry constructorArgwise
+        (.KU (.func Fun.senc [s, k])) = true then
+      { raw with
+          refined := some (anchoredKUFlat_along registry registry_standard theory_argwiseAt
+            Fun.senc [s, k] hgate
+            (fun htr => selfAnchored_of_outputsSafeAlong (ps := protocolRules) rfl (by decide)
+              (by decide) theory_argwiseAt (atomicMeta_oracle htr) senc_outputs_safe)) }
+    else raw
 
 open TamaleanCore.DerivedSources.Keyed in
 /-- Flat atomic `KU`: the `KD`-level cases, directly. -/
@@ -245,10 +277,13 @@ def derivedHonestFreshKUFlatSources : SourceRefinement registry where
   sourcesFor := fun σ =>
     let t := (mv 0).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with refined := some (derivedFreshKUFlat registry axioms protocolRules rfl
-        (by decide) (by decide) (by decide) (by decide) (by decide)
-        atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
-        (GRuleRegistry.frFromFresh_of_B (by decide)) t) }
+    if hokt : t.argwiseAlong constructorArgwise = true then
+      { raw with
+          refined := some (derivedFreshKUFlat_along registry axioms protocolRules rfl
+            (by decide) (by decide) (by decide) (by decide) theory_argwiseAt (by decide)
+            atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
+            (GRuleRegistry.frFromFresh_of_B (by decide)) t hokt) }
+    else raw
 
 /-- The flat source list: all derived, with the knowledge-chase hops fused. -/
 def minimalPSKSourcesFlat : List (SourceRefinement registry) :=

@@ -96,7 +96,7 @@ private def renderFormula : NNFFormula Sig → String
   | .exT i f => s!"(∃#{i.val}. {renderFormula f})"
 
 /-- The head symbol of a rendered fact/action, e.g. `"Psk"` from `"Psk(?1, ?0)"`. -/
-private def headOfStr (s : String) : String := (s.takeWhile (· != '(')).toString
+private def headOfStr (s : String) : String := (s.takeWhile (· != '(')).copy
 
 private structure Raw where
   ruleAts : List (Nat × String × List String) := []
@@ -475,6 +475,8 @@ private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → Str
       ("", s!"equate the step actions {A} and {B}{branchSuffix cs}")
   | (.rewriteObserved A src dst, cs) =>
       ("", s!"rewrite {A} along {src} = {dst}{branchSuffix cs}")
+  | (.rewriteFact F src dst, cs) =>
+      ("", s!"rewrite {F} along {src} = {dst}{branchSuffix cs}")
   | (.decomposeTermEq l r, cs) =>
       ("", s!"split the equation {l} = {r}{branchSuffix cs}")
   | (.openExistsFormula phi, cs) =>
@@ -704,12 +706,12 @@ private def insertionFor (source : String) (pos : Lsp.Position) : Lsp.Range × (
         let l := strip (lines.getD i "")
         if isBlankLine l then none else some l)).getD cur
     else cur
-  let lead := (baseLine.takeWhile fun c => c == ' ' || c == '\t').toString
-  let afterLead := baseLine.drop lead.length
+  let lead := (baseLine.takeWhile fun c => c == ' ' || c == '\t').copy
+  let afterLead := (baseLine.drop lead.length).copy
   -- `· tac` — align the body of the focus block, not the bullet
   let bulletPad :=
     if afterLead.startsWith "·" || afterLead.startsWith "." then
-      "".pushn ' ' (1 + ((afterLead.drop 1).takeWhile (· == ' ')).length)
+      "".pushn ' ' (1 + ((afterLead.drop 1).takeWhile (· == ' ')).copy.length)
     else ""
   let indent := lead ++ bulletPad
   let atCol := fun (c : Nat) => ({ line := pos.line, character := c } : Lsp.Position)

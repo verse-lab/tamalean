@@ -79,12 +79,14 @@ theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
   | Fr pattern =>
       simp only [decide_eq_true_eq] at hfpcheck
       have hfresh := hside (.isFresh pattern) hfpcheck
-      simp only [GFactPattern.eval] at hfpeval
+      rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
+      simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
       injection hfpeval with heq
-      simpa [GTermCondition.eval, heq] using hfresh
+      simpa [GTermCondition.evalT, heq] using hfresh
   | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
-      simp only [GFactPattern.eval] at hfpeval
-      exact nomatch hfpeval
+      rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
+      simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
+      exact GFact.noConfusion rfl (heq_of_eq hfpeval)
 
 /-! ## Honest fresh uses -/
 
@@ -125,29 +127,26 @@ theorem GStep.fresh_of_linProduces {registry : GRuleRegistry Sig}
   obtain ⟨fp, hfp, hev⟩ := hmemc'
   cases fp with
   | Fr p =>
-    simp only [GFactPattern.eval] at hev
+    rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
+    simp only [GFactPattern.eval, GFact.mapTerms] at hev
     injection hev with hpt
     obtain ⟨hcncl, hfresh⟩ := hwf ra.lawfulRule hmem p hfp
     refine ⟨?_, ?_⟩
     · rw [GStep.label, Multiset.mem_coe, List.mem_map]
-      exact ⟨GActionPattern.Fresh p, hfresh, by simp only [GActionPattern.eval, hpt]⟩
-    · have hconclusion : ra.conclusion = {GFact.Fr t} := by
-        rw [GStep.conclusion, hcncl]
-        simp [GFactPattern.eval, hpt]
-      rw [GStep.linProduces, hconclusion]
-      unfold filterLinear
-      calc
-        Multiset.count (GFact.Fr t)
-            (Multiset.filter (fun f : GFact Sig => f.isPersistent = false) {GFact.Fr t}) =
-            Multiset.count (GFact.Fr t) {GFact.Fr t} :=
-          Multiset.count_filter_of_pos (p := fun f : GFact Sig => f.isPersistent = false)
-            (a := GFact.Fr t) (s := {GFact.Fr t}) (GFact.Fr_isPersistent t)
-        _ = 1 := Multiset.count_singleton_self _
-  | In p => simp only [GFactPattern.eval] at hev; exact nomatch hev
-  | Out p => simp only [GFactPattern.eval] at hev; exact nomatch hev
-  | KD p => simp only [GFactPattern.eval] at hev; exact nomatch hev
-  | KU p => simp only [GFactPattern.eval] at hev; exact nomatch hev
-  | ProtoFact s args => simp only [GFactPattern.eval] at hev; exact nomatch hev
+      refine ⟨GActionPattern.Fresh p, hfresh, ?_⟩
+      rw [GActionPattern.evalT, ra.theory.normAction_eq]
+      simp only [GActionPattern.eval, GAction.mapTerms, hpt]
+    · rw [GStep.linProduces, GStep.conclusion, hcncl]
+      simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
+  | In p | Out p | KD p | KU p =>
+      rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
+      simp only [GFactPattern.eval, GFact.mapTerms] at hev
+      exact GFact.noConfusion rfl (heq_of_eq hev)
+  | ProtoFact s args =>
+      rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
+      simp only [GFactPattern.eval, GFact.mapTerms] at hev
+      exact GFact.noConfusion rfl (heq_of_eq hev)
 
 /-- **Freshness base case.**  A fresh fact is produced at most once: two
 producers would be two `Fresh t` actions at distinct timepoints, contradicting

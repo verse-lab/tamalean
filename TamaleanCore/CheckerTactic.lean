@@ -75,6 +75,21 @@ private def actionToPat (univ : Array FVarId) (sig tsig : Expr) (e : Expr) :
     mkAppOptM ``GActionPattern.ProtoAction #[some sig, some a, some patList]
   | _ => throwError "tamarin_check: unsupported action{indentExpr e}"
 
+/-- Extract the queried action from either the registry-aware surface DSL or
+the legacy raw trace occurrence. -/
+private def actionAtIdxAction (e : Expr) : MetaM Expr := do
+  let parse (e : Expr) : Option Expr :=
+    match e.getAppFnArgs with
+    | (``GRuleRegistry.actionAtIdx, args) => some args[args.size - 2]!
+    | (``GDetailedTrace.actionAtIdx, args) => some args[args.size - 2]!
+    | _ => none
+  match parse e with
+  | some action => pure action
+  | none =>
+      match parse (← whnfR e) with
+      | some action => pure action
+      | none => throwError "tamarin_check: unsupported action occurrence{indentExpr e}"
+
 /-- Build `qv := fun id => [univ…].getD id.val (.const "")`. -/
 private def buildQv (tsig : Expr) (univ : Array FVarId) : MetaM Expr := do
   let univList ← mkListLit (← mkAppM ``GTerm #[tsig]) (univ.toList.map Expr.fvar)
@@ -148,9 +163,8 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
           | (``LT.lt, _) => pure ``TimeBound.lt
           | (``LE.le, _) => pure ``TimeBound.le
           | _ => throwError "tamarin_check: unsupported consequent constraint{indentExpr b}"
-        pure (a.getAppArgs[2]!, bnd)
-      | (``GDetailedTrace.actionAtIdx, _) => pure (body.getAppArgs[2]!, ``TimeBound.free)
-      | _ => throwError "tamarin_check: unsupported consequent leaf{indentExpr body}"
+        pure (← actionAtIdxAction a, bnd)
+      | _ => pure (← actionAtIdxAction body, ``TimeBound.free)
     let c ← actionToPat univ sig tsig cons
     let goal ← mkAppM ``Goal.reach #[mkConst boundName, c]
     let searchExpr ← mkAppM ``GRuleRegistry.backwardNameCert #[registry, c, fuel, q]
@@ -164,7 +178,7 @@ private partial def reflectConseq (univ : Array FVarId) (sig tsig registry fuel 
 /-- Close an equality goal `#i = #j` from two observations `hoaExpr : A @ i`,
 `hobExpr : B @ j` by the unified depth-`k` lineage collision: search a chain
 (empty = direct `Fr n`, deeper = `St ← … ← Fr n`) bottoming at a shared fresh
-fact, reconstruct it, re-check by `decide`, and apply `chainCollision_sound`.
+fact, reconstruct it, re-check by `decide`, and apply `chainCollisionCS_sound`.
 Both the `&` antecedent and the nested-`∀` consequent feed through here. -/
 private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Expr)
     (hfu? : Option Expr) (fuel : Expr) (fuelN : Nat) (g : MVarId) (hoaExpr hobExpr : Expr) :
@@ -172,8 +186,8 @@ private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Exp
   g.withContext do
     let some hfu := hfu?
       | throwError "tamarin_check: no `FreshUnique` hypothesis for the freshness argument"
-    let qA ← actionToPat univ sig tsig (← whnfR (← inferType hoaExpr)).getAppArgs[2]!
-    let qB ← actionToPat univ sig tsig (← whnfR (← inferType hobExpr)).getAppArgs[2]!
+    let qA ← actionToPat univ sig tsig (← actionAtIdxAction (← inferType hoaExpr))
+    let qB ← actionToPat univ sig tsig (← actionAtIdxAction (← inferType hobExpr))
     let qAm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qA]]
     let qBm ← mkAppM ``metaCeil #[← mkAppM ``GActionPattern.metas #[qB]]
     let off ← mkAppM ``max #[qAm, qBm]
@@ -191,7 +205,7 @@ private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Exp
       #[some tsig, some (← mkAppM ``TermMetaId.mk #[mkNatLit mval])]
     let ctop ← mkAppM ``chainTop #[nPat, chain]
     let frNPat ← mkAppOptM ``GFactPattern.Fr #[some sig, some nPat]
-    withOptions (fun opts => maxRecDepth.set opts 8000) do
+    withOptions (·.set `maxRecDepth (8000 : Nat)) do
       let hwf ← mkAppM ``GRuleRegistry.frFromFresh_of_B
         #[← mkDecideProof (← mkEq (← mkAppM ``GRuleRegistry.frFromFreshB #[registry])
           (mkConst ``Bool.true))]
@@ -202,10 +216,10 @@ private def proveCollision (univ : Array FVarId) (sig tsig registry qv htr : Exp
       let hlinks ← mkDecideProof (← mkEq
         (← mkAppM ``chainLinks #[registry, nPat, chain]) (mkConst ``Bool.true))
       let hca ← mkDecideProof (← mkEq
-        (← mkAppM ``actionConsumesFactCheckU #[registry, qA, ctop, off]) (mkConst ``Bool.true))
+        (← mkAppM ``actionConsumesFactCheckCS #[registry, qA, ctop, off]) (mkConst ``Bool.true))
       let hcb ← mkDecideProof (← mkEq
-        (← mkAppM ``actionConsumesFactCheckU #[registry, qB, ctop, off]) (mkConst ``Bool.true))
-      let proof ← mkAppM ``chainCollision_sound
+        (← mkAppM ``actionConsumesFactCheckCS #[registry, qB, ctop, off]) (mkConst ``Bool.true))
+      let proof ← mkAppM ``chainCollisionCS_sound
         #[registry, hwf, hoffA, hoffB, hnoff, hlinks, hca, hcb, htr, hfu, qv, hoaExpr, hobExpr]
       unless ← isDefEq (← g.getType) (← inferType proof) do
         throwError "tamarin_check: produced proof of{indentExpr (← inferType proof)}\n\
@@ -247,7 +261,7 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
       return
     -- reachability leaf: `actionAtIdx Sig dt Q i`
     do
-      let ante := hty.getAppArgs[2]!
+      let ante ← actionAtIdxAction (← h.getType)
       let q ← actionToPat univ sig tsig ante
       let (goal, cert?) ← reflectConseq univ sig tsig registry fuel q (← g.getType)
       let some cert := cert?
@@ -260,7 +274,7 @@ private partial def proveImpl (univ : Array FVarId) (sig tsig registry qv htr : 
           The property may not hold on this protocol, or it may be outside the \
           projection matcher's/fragment's reach (try a larger bound: \
           `tamarin_check {2 * fuelN}`)."
-      let hchk ← withOptions (fun opts => maxRecDepth.set opts 8000) do
+      let hchk ← withOptions (·.set `maxRecDepth (8000 : Nat)) do
         mkDecideProof (← mkEq chkExpr (mkConst ``Bool.true))
       let proof ← mkAppM ``checkGoal_sound
         #[registry, q, htr, qv, Expr.fvar h, goal, cert, hchk]
