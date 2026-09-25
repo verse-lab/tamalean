@@ -179,18 +179,19 @@ its argument terms against `binds` (`reflectTermPat`).  Used to turn the negated
 reachability consequent's action `C` into a pattern `Cpat` with `Cpat.eval qv = C`. -/
 private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e : Expr) :
     MetaM Expr := do
+  let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
   match (← whnf e).getAppFnArgs with
   | (``GAction.Fresh, #[_, t]) =>
-    mkAppOptM ``GActionPattern.Fresh #[some sig, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GActionPattern.Fresh #[some actionSig, some (← reflectTermPat tsig binds t)]
   | (``GAction.K, #[_, t]) =>
-    mkAppOptM ``GActionPattern.K #[some sig, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GActionPattern.K #[some actionSig, some (← reflectTermPat tsig binds t)]
   | (``GAction.KU, #[_, t]) =>
-    mkAppOptM ``GActionPattern.KU #[some sig, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GActionPattern.KU #[some actionSig, some (← reflectTermPat tsig binds t)]
   | (``GAction.ProtoAction, #[_, a, args]) =>
     let elems ← getListExprs args
     let pats ← elems.mapM (reflectTermPat tsig binds)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
-    mkAppOptM ``GActionPattern.ProtoAction #[some sig, some a, some patList]
+    mkAppOptM ``GActionPattern.ProtoAction #[some actionSig, some a, some patList]
   | _ => throwError "check: unsupported consequent action{indentExpr e}"
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
@@ -508,7 +509,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let sig := htrArgs[0]!
     let registry := htrArgs[1]!
     let dt := htrArgs[2]!
-    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     -- Split the observations from the actual antecedent.  Some observation-
     -- consuming plan nodes can refer to actions introduced by earlier reductions,
     -- so their number is not in general the number of antecedent conjuncts.
@@ -794,7 +796,8 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     let sig := htrArgs[0]!
     let registry := htrArgs[1]!
     let dt := htrArgs[2]!
-    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
+    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     -- Resolve the plan now that `sig` is known: an explicit plan term, or the
     -- trivial `.close .contra` used by `refute_enter` to expose the raw seed.
     let planExpr ← match planStx? with
