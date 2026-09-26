@@ -22,17 +22,17 @@ This file supplies the model's sources lemma in the form the search can use:
   if the attacker knows `sign(m, k)`, then an honest step output `sign(m, k)` earlier,
   or the attacker knew `k` earlier.
 
-It is the counterpart of `types` in that it is the one *permanent* protocol-specific input
-to the plan search (until long-term-key and DH-key secrecy are derived generically,
-`TemporarySources.lean` supplies a second, temporary one), and like `types` it is proved
-once, by induction over the trace
+It is the counterpart of `types` in that it is the one protocol-specific input to the plan
+search (long-term-key and DH-key secrecy are derived generically), and like `types` it is
+proved once, by induction over the trace
 (`SignatureOrigin.sig_invariant`, which covers Alice's echoed `Y` and Bob's received `X`
 alike).  Unlike `types`, its proof is written by hand; Tamarin proves `types` itself.
 
 The model's sources are this refinement followed by the generic source for formatted
 messages (`SourcesGroup.formatKUSources`); the generic source for signed messages is
-replaced by this one.  With the generic exposure analysis for `KU` of an honest fresh name
-appended, they are the default sources for `DH.baseRegistry` (`ExposureLaw.lean`).
+replaced by this one.  With the generic `KU` refinement appended (the exposure analysis for an
+honest fresh name, then the possibility analysis for an honest DH key), they are the default
+sources for `DH.baseRegistry` (`PossibilityLaw.lean`).
 -/
 
 namespace TamaleanDHExample.SignatureSource

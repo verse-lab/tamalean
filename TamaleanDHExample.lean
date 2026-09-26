@@ -11,7 +11,6 @@ import TamaleanDHExample.SignatureOrigin
 import TamaleanDHExample.SignatureSource
 import TamaleanDHExample.ExposureLaw
 import TamaleanDHExample.PossibilityLaw
-import TamaleanDHExample.TemporarySources
 import TamaleanDHExample.Certified
 import TamaleanDHExample.ForwardSecrecy
 import TamaleanDHExample.GroundVerify
