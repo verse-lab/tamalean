@@ -1,0 +1,256 @@
+import TamaleanMinimalExample.MinimalPSK
+import TamaleanCore.LemmaReuse
+import TamaleanCore.RefutationChecker
+import TamaleanCore.RefutationSearch
+import TamaleanCore.DSL
+
+/-!
+# The reuse steps, evaluated by the kernel
+
+`Reduction.instantiate φ σ ρ` instantiates the leading universals of a context formula at
+plan-supplied bindings and drops every disjunct the context refutes.  These `decide` tests pin
+what it accepts on MinimalPSK's signature: a guard of two actions joined through a definition
+of the context, an exclusion lemma whose every disjunct is refuted (the branch closes), an
+ordering in the antecedent refuted by the context's order, a universal left over from an
+earlier instantiation, whose free metavariables stay fixed, a lemma with a single guard, and
+equations refuted by the context.  They also pin the steps around it (`kuLog`, `kuFact`,
+`inLog`, `openExistsFormula`, `openExistsMsg`), what each rejects, and which instance the
+search takes (`saturationMove?`).
+-/
+
+namespace TamaleanMinimalExample.ReuseChecker
+
+open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.MinimalPSK
+
+abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def cst (s : String) : S.GTermPattern := .concrete (.const s)
+private def pr (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+
+/-- A lemma as it is seeded: its binders moved above the test contexts' variables. -/
+private def seed (f : TraceFormula S) : NNFFormula S :=
+  (f.toNNF true).mapVars (shiftM 50) (shiftT 50)
+
+/-! ## A guard of two actions, joined through a definition -/
+
+private def f2 : TraceFormula S := tamarinFormula
+  All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r
+
+private def secretObs : GActionPattern S := .ProtoAction .Secret [mv 1, mv 2, mv 3]
+private def σ2 : Bindings S := [(⟨50⟩, mv 1), (⟨51⟩, mv 2), (⟨52⟩, mv 3)]
+private def ρ2 : List (TimeMetaId × TimeMetaId) := [(⟨50⟩, ⟨1⟩), (⟨51⟩, ⟨2⟩)]
+private def reveal : NNFFormula S :=
+  .exM .msg ⟨53⟩ (.exT ⟨52⟩ (.atom true (.action (.ProtoAction .Reveal [mv 53]) ⟨52⟩)))
+
+/-- `K(?4)@#2` joins `Secret(…, ?3)@#1` only through the definition `?4 = ?3`. -/
+private def ctx2 : Ctx S :=
+  [.formula (seed f2), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩,
+   .eqTerm (mv 4) (mv 3)]
+
+example : checkInstantiateReduction registry ctx2 (seed f2) σ2 ρ2 =
+    some [.formula reveal :: ctx2] := by decide
+
+/-- Without the definition the `K` guard survives: sound, and of no use to the search. -/
+private def ctx2' : Ctx S :=
+  [.formula (seed f2), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩]
+
+example : checkInstantiateReduction registry ctx2' (seed f2) σ2 ρ2 =
+    some [.formula (.or (.atom false (.action (.K (mv 3)) ⟨2⟩)) reveal) :: ctx2'] := by
+  decide
+
+/-! ## An exclusion lemma, binders interleaved: every disjunct refuted -/
+
+/-- `not (Ex #i A B s #j. Secret(A, B, s)@#i & K(s)@#j)`, a time binder first. -/
+private def f3 : TraceFormula S :=
+  .neg (.exT ⟨0⟩ (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨1⟩
+    (.and (.action (.ProtoAction .Secret [mv 0, mv 1, mv 2]) ⟨0⟩)
+      (.action (.K (mv 2)) ⟨1⟩)))))))
+
+private def ctx3 : Ctx S :=
+  [.formula (seed f3), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩,
+   .eqTerm (mv 4) (mv 3)]
+
+example : checkInstantiateReduction registry ctx3 (seed f3) σ2 ρ2 = some [] := by decide
+
+/-! ## An ordering in the antecedent, refuted by the context's order -/
+
+/-- `K(s)@#i & Reveal(s)@#j & #i < #j ==> Ex #r. Honest(s)@#r`. -/
+private def f4 : TraceFormula S :=
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
+    (.and (.and (.action (.K (mv 0)) ⟨0⟩) (.action (.ProtoAction .Reveal [mv 0]) ⟨1⟩))
+      (.tLt ⟨0⟩ ⟨1⟩))
+    (.exT ⟨2⟩ (.action (.ProtoAction .Honest [mv 0]) ⟨2⟩)))))
+
+private def ctx4 : Ctx S :=
+  [.formula (seed f4), .observed (.K (mv 7)) ⟨3⟩, .observed (.ProtoAction .Reveal [mv 7]) ⟨5⟩,
+   .ltIdx ⟨3⟩ ⟨5⟩]
+
+private def honest : NNFFormula S :=
+  .exT ⟨52⟩ (.atom true (.action (.ProtoAction .Honest [mv 7]) ⟨52⟩))
+
+example : checkInstantiateReduction registry ctx4 (seed f4) [(⟨50⟩, mv 7)]
+    [(⟨50⟩, ⟨3⟩), (⟨51⟩, ⟨5⟩)] = some [.formula honest :: ctx4] := by decide
+
+/-! ## A universal left over from an earlier instantiation -/
+
+/-- `∀#60. ¬Commit('I','R',<?1,<?2,?3>>)@#60 ∨ #7 = #60`: its free `?1 ?2 ?3` stay fixed. -/
+private def commitObs : GActionPattern S :=
+  .ProtoAction .Commit [cst "I", cst "R", pr (mv 1) (pr (mv 2) (mv 3))]
+
+private def inner : NNFFormula S :=
+  .allT ⟨60⟩ (.or (.atom false (.action commitObs ⟨60⟩)) (.atom true (.tEq ⟨7⟩ ⟨60⟩)))
+
+/-- A second `Commit` whose data equals the first only through the definition `?9 = ?2`. -/
+private def ctx5 : Ctx S :=
+  [.formula inner,
+   .observed (.ProtoAction .Commit [cst "I", cst "R", pr (mv 1) (pr (mv 9) (mv 3))]) ⟨8⟩,
+   .eqTerm (mv 9) (mv 2)]
+
+example : checkInstantiateReduction registry ctx5 inner [] [(⟨60⟩, ⟨8⟩)] =
+    some [.formula (.atom true (.tEq ⟨7⟩ ⟨8⟩)) :: ctx5] := by decide
+
+/-- With the goal's `#7 ≠ #8` in the context the residual is refuted as well. -/
+example : checkInstantiateReduction registry (.neIdx ⟨7⟩ ⟨8⟩ :: ctx5) inner [] [(⟨60⟩, ⟨8⟩)] =
+    some [] := by decide
+
+/-! ## A single guard: MinimalPSK's `Running … ⇒ Ex #j. Fresh(n)@#j` -/
+
+private def f10 : TraceFormula S := tamarinFormula
+  All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j
+
+private def runObs : GActionPattern S :=
+  .ProtoAction .Running [cst "R", cst "I", pr (pr (mv 1) (mv 2)) (mv 3)]
+
+private def ctx10 : Ctx S := [.formula (seed f10), .observed runObs ⟨4⟩]
+
+example : checkInstantiateReduction registry ctx10 (seed f10)
+    [(⟨50⟩, mv 1), (⟨51⟩, mv 2), (⟨52⟩, mv 3)] [(⟨50⟩, ⟨4⟩)] =
+    some [.formula (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 3)) ⟨51⟩))) :: ctx10] := by
+  decide
+
+/-! ## A reachable `KU` logged as an action, and a time existential opened whole -/
+
+/-- Every rule of the model that concludes `KU p` logs the action `KU p`. -/
+example : kuLoggedB registry = true := by decide
+
+private def ctxK : Ctx S := [.factInState (.KU (mv 3)) ⟨2⟩, .observed secretObs ⟨1⟩]
+
+example : checkKuLogReduction registry ctxK (mv 3) ⟨2⟩ =
+    some [[.observed (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨3⟩ ⟨2⟩] ++ ctxK] := by decide
+
+/-- `∃#5. Reveal(?1)@#5 ∧ ∀#6. ¬K(?1)@#6`: a body that is not a conjunction of atoms. -/
+private def exBody : NNFFormula S :=
+  .and (.atom true (.action (.ProtoAction .Reveal [mv 1]) ⟨5⟩))
+    (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))
+
+private def ctxE : Ctx S := [.formula (.exT ⟨5⟩ exBody), .observed secretObs ⟨1⟩]
+
+/-- The witness slot is above every time variable of the context, bound ones included. -/
+example : checkReduction registry [] ctxE (.openExistsFormula (.exT ⟨5⟩ exBody)) =
+    some [.formula (.and (.atom true (.action (.ProtoAction .Reveal [mv 1]) ⟨7⟩))
+      (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))) :: ctxE] := by decide
+
+/-! ## A logged `KU` is reachable after its step; a received message was sent -/
+
+example : kuConcludedB registry = true := by decide
+example : inFromSendB registry = true := by decide
+
+private def ctxL : Ctx S := [.observed (.KU (mv 3)) ⟨2⟩]
+
+example : checkReduction registry [] ctxL (.kuFact (mv 3) ⟨2⟩) =
+    some [[.factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨2⟩ ⟨3⟩] ++ ctxL] := by decide
+
+private def ctxI : Ctx S := [.factInState (.In (mv 3)) ⟨2⟩]
+
+example : checkReduction registry [] ctxI (.inLog (mv 3) ⟨2⟩) =
+    some [[.observed (.K (mv 3)) ⟨3⟩, .factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨3⟩ ⟨2⟩] ++ ctxI] := by
+  decide
+
+/-! ## Equations: refuted by the swapped complement, and by a clash of constants -/
+
+/-- `∀#60. ¬Commit(…)@#60 ∨ ?1 = ?2`. -/
+private def eqClause (p q : S.GTermPattern) : NNFFormula S :=
+  .allT ⟨60⟩ (.or (.atom false (.action commitObs ⟨60⟩)) (.atom true (.mEq p q)))
+
+private def ctxQ : Ctx S :=
+  [.observed commitObs ⟨8⟩, .formula (.atom false (.mEq (mv 2) (mv 1)))]
+
+example : checkInstantiateReduction registry (.formula (eqClause (mv 1) (mv 2)) :: ctxQ)
+    (eqClause (mv 1) (mv 2)) [] [(⟨60⟩, ⟨8⟩)] = some [] := by decide
+
+example : checkInstantiateReduction registry (.formula (eqClause (cst "R") (cst "I")) :: ctxQ)
+    (eqClause (cst "R") (cst "I")) [] [(⟨60⟩, ⟨8⟩)] = some [] := by decide
+
+/-! ## A fresh-sorted message existential -/
+
+private def exF : NNFFormula S := .exM .fresh ⟨0⟩ (.atom true (.action (.Fresh (mv 0)) ⟨1⟩))
+
+/-- The witness is a new metavariable, with its sort's condition. -/
+example : checkReduction registry [] [.formula exF] (.openExistsMsg exF) =
+    some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
+      .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
+
+/-! ## Rejected steps -/
+
+/-- `∀?50 #50. ¬Reveal(?50)@#50 ∨ ∃?51 #51. Secret(?50, ?51, ?51)@#51`. -/
+private def capF : NNFFormula S :=
+  .allM .msg ⟨50⟩ (.allT ⟨50⟩ (.or (.atom false (.action (.ProtoAction .Reveal [mv 50]) ⟨50⟩))
+    (.exM .msg ⟨51⟩ (.exT ⟨51⟩
+      (.atom true (.action (.ProtoAction .Secret [mv 50, mv 51, mv 51]) ⟨51⟩))))))
+
+/-- A binding the inner `∃?51` would capture is rejected; a capture-free one is accepted. -/
+example : checkInstantiateReduction registry
+    [.formula capF, .observed (.ProtoAction .Reveal [mv 51]) ⟨1⟩] capF
+    [(⟨50⟩, mv 51)] [(⟨50⟩, ⟨1⟩)] = none := by decide
+example : (checkInstantiateReduction registry
+    [.formula capF, .observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩] capF
+    [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)]).isSome = true := by decide
+
+/-- A formula the context does not hold is not instantiated. -/
+example : checkInstantiateReduction registry [.observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩] capF
+    [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)] = none := by decide
+
+/-- `kuLog` needs a reachable `KU`, `kuFact` a logged one, `inLog` a reachable `In`. -/
+example : checkReduction registry [] [.observed (.KU (mv 3)) ⟨2⟩] (.kuLog (mv 3) ⟨2⟩) = none := by
+  decide
+example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.kuFact (mv 3) ⟨2⟩) =
+    none := by decide
+example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.inLog (mv 3) ⟨2⟩) =
+    none := by decide
+
+/-! ## The instance the search takes
+
+With a lemma seeded (here `f10`, whose guard nothing matches), the search instantiates every
+guarded universal of the context, the universal left over from an earlier instance included.
+It matches `inner` against the second `Commit`, whose data equals the first only through the
+definition `?9 = ?2`; the first `Commit` would only give `#7 = #7`.  A path that has already
+taken `reuseChainBound` instances fed by earlier instances takes no further one at such a slot. -/
+
+open TamaleanCore.Refutation.Search in
+section
+
+private def ctxS : Ctx S :=
+  [.formula (seed f10), .formula inner, .neIdx ⟨7⟩ ⟨8⟩,
+   .observed (.ProtoAction .Commit [cst "I", cst "R", pr (mv 1) (pr (mv 9) (mv 3))]) ⟨8⟩,
+   .eqTerm (mv 9) (mv 2), .observed commitObs ⟨7⟩]
+
+/-- The move is the instance of `φ` at `σ`/`ρ`. -/
+private def isInstance (φ : NNFFormula S) (σ : Bindings S) (ρ : List (TimeMetaId × TimeMetaId)) :
+    Option (Refutation.Reduction S) → Bool
+  | some (.instantiate φ' σ' ρ') => decide (φ' = φ ∧ σ' = σ ∧ ρ' = ρ)
+  | _ => false
+
+example : isInstance inner [] [(⟨60⟩, ⟨8⟩)] (saturationMove? registry ctxS {}) = true := by
+  decide
+
+/-- Without a seeded lemma the search instantiates nothing. -/
+example : (saturationMove? registry ctxS.tail {}).isNone = true := by decide
+
+example : (saturationMove? registry ctxS { chainCount := 1, derivedSlots := [⟨8⟩] }).isSome =
+    true := by decide
+example : (saturationMove? registry ctxS { chainCount := 2, derivedSlots := [⟨8⟩] }).isNone =
+    true := by decide
+
+end
+
+end TamaleanMinimalExample.ReuseChecker

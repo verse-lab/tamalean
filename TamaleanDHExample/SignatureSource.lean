@@ -1,5 +1,6 @@
 import TamaleanDHExample.SignatureOrigin
 import TamaleanDHExample.SourcesGroup
+import TamaleanCore.KuLog
 
 /-!
 # The signature-origin source: this model's counterpart of Tamarin's `types [sources]`
@@ -102,30 +103,6 @@ theorem ku_label_rule {step : GStep protocolSig} (hmem : step.lawfulRule ∈ reg
 section Avail
 
 variable {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt)
-
-/-- A step's conclusions are available after it. -/
-private theorem conclusion_mem' {s s' : GState protocolSig} {ra : GStep protocolSig}
-    (h : GTransition registry s ra s') {f : GFact protocolSig} (hf : f ∈ ra.conclusion) :
-    f ∈ s' := by
-  cases h with
-  | mk ra frame hmem htheory hside hpers =>
-    by_cases hp : f.isPersistent = true
-    · refine GState.mem_def.mpr (Or.inr (Finset.mem_union.mpr (Or.inr ?_)))
-      rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
-      exact ⟨hf, hp⟩
-    · refine GState.mem_def.mpr (Or.inl (Multiset.mem_add.mpr (Or.inr ?_)))
-      rw [filterLinear, Multiset.mem_filter]
-      exact ⟨hf, by simpa using hp⟩
-
-include htr in
-/-- A fact the step at `j` concluded is available after the first `j + 1` steps. -/
-theorem avail_after {j : Nat} (hj : j < dt.length) {f : GFact protocolSig}
-    (hf : f ∈ (dt[j]'hj).conclusion) :
-    ∃ s, GSteps registry initialState (dt.take (j + 1)) s ∧ f ∈ s := by
-  obtain ⟨s0, s1, hpre0, htrans⟩ := htr.choose_spec.decompose hj
-  refine ⟨s1, ?_, conclusion_mem' htrans hf⟩
-  rw [List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some]
-  exact GSteps.ext hpre0 htrans
 
 include htr in
 /-- A step that logs `KU t` concludes `KU t`. -/

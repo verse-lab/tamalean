@@ -11,6 +11,7 @@ import TamaleanMinimalExample.Formula
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.InteractiveRefutation
+import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
@@ -18,6 +19,7 @@ import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.PropertiesChecked
 import TamaleanMinimalExample.RefutationPlans
+import TamaleanMinimalExample.ReuseChecker
 import TamaleanMinimalExample.SpthyLemmas
 import TamaleanMinimalExample.SynthesizedPlans
 import TamaleanMinimalExample.TacticShowcase

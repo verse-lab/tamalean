@@ -57,6 +57,21 @@ lemma GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
         fp.evalT step.theory step.valuation = f := by
   simp [GStep.conclusion]
 
+/-- A step's conclusions are available in its post-state: linear conclusions join the linear
+multiset, persistent ones the persistent set. -/
+lemma GTransition.conclusion_mem {registry : GRuleRegistry Sig}
+    {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
+    {f : GFact Sig} (hf : f ∈ ra.conclusion) : f ∈ s' := by
+  cases h with
+  | mk ra frame hmem htheory hside hpers =>
+    by_cases hp : f.isPersistent = true
+    · refine GState.mem_def.mpr (Or.inr (Finset.mem_union.mpr (Or.inr ?_)))
+      rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
+      exact ⟨hf, hp⟩
+    · refine GState.mem_def.mpr (Or.inl (Multiset.mem_add.mpr (Or.inr ?_)))
+      rw [filterLinear, Multiset.mem_filter]
+      exact ⟨hf, by simpa using hp⟩
+
 -- ============================================================================
 -- Transition inversion
 -- ============================================================================

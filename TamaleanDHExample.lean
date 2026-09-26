@@ -11,3 +11,4 @@ import TamaleanDHExample.PossibilityLaw
 import TamaleanDHExample.Certified
 import TamaleanDHExample.GroundVerify
 import TamaleanDHExample.Lemmas
+import TamaleanDHExample.ReuseChecker

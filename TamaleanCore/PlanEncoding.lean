@@ -112,6 +112,11 @@ inductive RedD where
   | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
   | splitAtoms (l r : PatD)
   | conclusionEq (F G : FactD) (s t : Nat)
+  | instantiate (φ : FmlD) (σ : List (Nat × PatD)) (ρ : List (Nat × Nat))
+  | openExistsMsg (φ : FmlD)
+  | kuLog (t : PatD) (s : Nat)
+  | kuFact (t : PatD) (j : Nat)
+  | inLog (t : PatD) (s : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -218,6 +223,14 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       let x ← encPat Sig l; let y ← encPat Sig r; some (.splitAtoms x y)
   | .conclusionEq F G s t => do
       let x ← encFact registry F; let y ← encFact registry G; some (.conclusionEq x y s.val t.val)
+  | .instantiate φ σ ρ => do
+      let f ← encFml registry φ
+      let σ' ← σ.mapM fun (m, p) => (encPat Sig p).map (m.val, ·)
+      some (.instantiate f σ' (ρ.map fun (i, s) => (i.val, s.val)))
+  | .openExistsMsg φ => (encFml registry φ).map .openExistsMsg
+  | .kuLog t s => (encPat Sig t).map (.kuLog · s.val)
+  | .kuFact t j => (encPat Sig t).map (.kuFact · j.val)
+  | .inLog t s => (encPat Sig t).map (.inLog · s.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -339,6 +352,14 @@ def decRed (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) : RedD → Opti
       let x ← decPat Sig l; let y ← decPat Sig r; some (.splitAtoms x y)
   | .conclusionEq F G s t => do
       let x ← decFact ftab F; let y ← decFact ftab G; some (.conclusionEq x y ⟨s⟩ ⟨t⟩)
+  | .instantiate φ σ ρ => do
+      let f ← decFml atab φ
+      let σ' ← σ.mapM fun (m, p) => (decPat Sig p).map (⟨m⟩, ·)
+      some (.instantiate f σ' (ρ.map fun (i, s) => (⟨i⟩, ⟨s⟩)))
+  | .openExistsMsg φ => (decFml atab φ).map .openExistsMsg
+  | .kuLog t s => (decPat Sig t).map (.kuLog · ⟨s⟩)
+  | .kuFact t j => (decPat Sig t).map (.kuFact · ⟨j⟩)
+  | .inLog t s => (decPat Sig t).map (.inLog · ⟨s⟩)
   | .freshUnique n => (decPat Sig n).map .freshUnique
   | .openExistsAction f => (decFml atab f).map .openExistsAction
   | .decomposeFormula f => (decFml atab f).map .decomposeFormula

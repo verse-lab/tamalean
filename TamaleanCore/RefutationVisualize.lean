@@ -495,6 +495,18 @@ private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → Str
       ("", s!"split {l} = {r} on the ways to identify its nonces{branchSuffix cs}")
   | (.conclusionEq F G s t, cs) =>
       ("", s!"#{s.val} and #{t.val} are one step: {F} = {G}{branchSuffix cs}")
+  | (.instantiate φ σ ρ, cs) =>
+      let bs := σ.map (fun (m, p) => s!"?{m.val} ↦ {p}")
+        ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")
+      ("", s!"instantiate {renderFormula φ} with {", ".intercalate bs}{branchSuffix cs}")
+  | (.openExistsMsg φ, cs) =>
+      ("", s!"open {renderFormula φ}{branchSuffix cs}")
+  | (.kuLog t s, cs) =>
+      ("", s!"KU({t}) at #{s.val} was logged earlier{branchSuffix cs}")
+  | (.kuFact t j, cs) =>
+      ("", s!"KU({t}) logged at #{j.val} is known after it{branchSuffix cs}")
+  | (.inLog t s, cs) =>
+      ("", s!"In({t}) at #{s.val} was sent earlier{branchSuffix cs}")
 
 /-- Tamarin's applicable-steps list at `ctx`: every accepted move, in the order
 the automation tries them.  The head entry is what bare `chase` (and the
