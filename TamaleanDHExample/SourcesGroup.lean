@@ -6,9 +6,8 @@ import TamaleanCore.DestructorAlienHead
 /-!
 # Source refinements for the signed-DH model, over Tamarin's full DH theory
 
-The counterpart of `Sources.lean` (which is stated over the exponent-commutation fragment)
-for `Model.lean`.  Over the full theory the one-step analysis "learned via `KD`, or built
-from the arguments" is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
+For `Model.lean`.  Over the full theory the one-step analysis "learned via `KD`, or built
+from the arguments" (which holds over the exponent-commutation fragment) is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
 construction step *collapse* to an earlier-known term.  The source lemma adds a third case,
 and this file packages all three as a `RefinedSources`.
 
@@ -29,8 +28,8 @@ from the five DH symbols **and** the six destructor heads.  The old gate
 `DHGroup.opaqueGate dhSyms f = true` is no longer sufficient: it admits `f = .extract`,
 where `norm (extract (sign m k)) = m` refutes the argument-wise reading.
 
-Unlike `Sources.lean`, the collapse case is *not* eliminated here: the fragment's argument
-(no `kuApply` at a destructor, and every non-destructor head is shape-safe) fails over the
+The collapse case is *not* eliminated here: over the fragment it could be (no `kuApply` at a
+destructor, and every non-destructor head is shape-safe), but that argument fails over the
 full theory, where `kuApply[exp]` is a genuine collapse step.
 
 **What the third case can and cannot say.**  Its witness is some earlier-known `u` having
