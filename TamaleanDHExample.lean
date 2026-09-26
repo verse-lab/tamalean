@@ -1,10 +1,6 @@
-import TamaleanDHExample.Agreement
 import TamaleanDHExample.Model
-import TamaleanDHExample.ModelComm
 import TamaleanDHExample.Modulo
 import TamaleanDHExample.Properties
-import TamaleanDHExample.RoutingComm
-import TamaleanDHExample.Sources
 import TamaleanDHExample.SourcesGroup
 import TamaleanDHExample.Trace
 import TamaleanDHExample.Types

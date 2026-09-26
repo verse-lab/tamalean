@@ -7,7 +7,7 @@ The agreement lemmas of `dh.spthy` rest on two algebraic facts about the shared 
 both stated here against the registry's own normalizer `registry.theory.normTerm`
 (`N` below) — the combined carrier of Tamarin's `diffie-hellman` theory (AC `mult`,
 `inv`, `one`, `DH_neutral`, Lankford's thirteen rules) and the model's six destructor
-equations.  Nothing here is over the exponent-commutation fragment `DHComm`.
+equations.
 
 * **Commutation** (`key_comm`, `key_comm_normalized`): `(g^x)^y` and `(g^y)^x` have one
   normal form, for *all* terms `x y`.  In the protocol Alice commits on
