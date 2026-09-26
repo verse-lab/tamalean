@@ -405,13 +405,18 @@ def pathToL (x : TermMetaId) (f : TSig.FunSym) (k : Nat) :
       (if x ∈ p.metas then (f, i, k) :: pathTo x p else []) ++ pathToL x f k (i + 1) ps
 end
 
+/-- The positions on the way from the arguments of a destructor rule to its result variable
+(nothing, for a rule whose result is not a variable). -/
+def ruleOpenPositions (r : GRewriteRule TSig) : List (TSig.FunSym × Nat × Nat) :=
+  match r.rhs with
+  | .metaVar x => r.args.flatMap (pathTo x)
+  | _ => []
+
 /-- A position is open when a destructor rule reaches its result through it: the open-position
 table a domain can use at argument-wise heads.  Untrusted for the domains here: a wrong table
 makes the cover check fail, never unsound. -/
 def destructorOpen (axs : List (GLawfulRewriteRule TSig)) : TSig.FunSym → Nat → Nat → Bool :=
-  fun f i k => (axs.flatMap fun ax => match ax.rule.rhs with
-    | .metaVar x => ax.rule.args.flatMap (pathTo x)
-    | _ => []).contains (f, i, k)
+  fun f i k => (axs.flatMap fun ax => ruleOpenPositions ax.rule).contains (f, i, k)
 
 end DestructorOpen
 

@@ -13,7 +13,7 @@ nilpotence, `TamaleanTheories.Xor`), together with the model's two pair projecti
 | upstream lemma                      | Tamarin 1.10.0 | here                                     |
 |-------------------------------------|----------------|------------------------------------------|
 | `executable` (exists-trace)         | verified       | `executable`: a 17-step honest run       |
-| `helpingSecrecy`                    | verified       | `helpingSecrecy`: exposure invariant     |
+| `helpingSecrecy`                    | verified       | `certify`, exposure source               |
 | `noninjectiveagreementTAG`          | verified       | `noninjectiveagreementTAG`               |
 | `noninjectiveagreementREADER`       | **falsified**  | `noninjectiveagreementREADER_falsified`: its negation, by the attack trace |
 
@@ -25,9 +25,11 @@ the checker's normalized reading and transferred by the registry's faithfulness 
 
 **Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU`, as Tamarin's
 `c_f` rules do, and the xor symbols have KD-side deconstruction rules, as Tamarin's `d_xor`
-(`LAK06.registry_rules`).  The two invariant proofs (`helpingSecrecy`,
-`noninjectiveagreementTAG`) handle those rules in their theory-deconstruction case, by the
-same xor layer-atom law as construction at `xor` (`TamaleanTheories.Xor.theory_head_closure`).
+(`LAK06.registry_rules`).  `helpingSecrecy` is found by the plan search: its source, the
+generic exposure analysis (`LAK06.ExposureLaw`), is checked over every rule of the registry,
+those included, with the xor theory's exposure law.  The invariant proof of
+`noninjectiveagreementTAG` handles them in its theory-deconstruction case, by the same xor
+layer-atom law as construction at `xor` (`TamaleanTheories.Xor.theory_head_closure`).
 
 **Model fidelity.**  The model matches upstream up to the lexical deviations listed in
 `Model.lean`: `hashing` and Tamarin's built-in pairing are declared as `functions:` and

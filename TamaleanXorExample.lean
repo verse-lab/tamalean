@@ -1,6 +1,7 @@
 import TamaleanXorExample.Model
 import TamaleanXorExample.Properties
 import TamaleanXorExample.Carrier
+import TamaleanXorExample.ExposureLaw
 import TamaleanXorExample.Secrecy
 import TamaleanXorExample.FreshOrigin
 import TamaleanXorExample.AgreementTag

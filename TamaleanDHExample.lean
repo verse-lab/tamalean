@@ -4,7 +4,6 @@ import TamaleanDHExample.Properties
 import TamaleanDHExample.SourcesGroup
 import TamaleanDHExample.Trace
 import TamaleanDHExample.Types
-import TamaleanDHExample.KeyExposure
 import TamaleanDHExample.SignatureOrigin
 import TamaleanDHExample.SignatureSource
 import TamaleanDHExample.ExposureLaw

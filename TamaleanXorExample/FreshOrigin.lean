@@ -22,7 +22,6 @@ import TamaleanCore.FreshOrigin
 
 open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanCore.Normalization
 open TamaleanTheories.Xor (subterm_theory_head)
-open TamaleanTheories.DHGroup (OffLayer)
 
 namespace TamaleanXorExample.LAK06
 

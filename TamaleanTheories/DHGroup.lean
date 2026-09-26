@@ -9,3 +9,4 @@ import TamaleanTheories.DHGroup.FreshSubterm
 import TamaleanTheories.DHGroup.Atoms
 import TamaleanTheories.DHGroup.Possible
 import TamaleanTheories.DHGroup.PossCover
+import TamaleanTheories.DHGroup.Exposure
