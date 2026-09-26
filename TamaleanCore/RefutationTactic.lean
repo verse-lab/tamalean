@@ -432,14 +432,42 @@ private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : Met
       remaining:{indentExpr (← rem[0]!.getType)}"
   instantiateMVars mv
 
+/-- Introduce a property's universal prefix and then its antecedent, and nothing more.
+
+The prefix binders are the property's message and timepoint quantifiers: binders whose domain
+is a type (`GTerm`, `Nat`).  The first binder whose domain is a proposition is the antecedent;
+it is introduced and the walk stops.  Whatever follows is the consequent and stays the goal,
+even when it is itself a binder: a consequent `¬ ψ` (definitionally `ψ → False`) or a nested
+`∀ #ii. A @ #ii → ψ` must reach the checker's reflection as a formula, not as further
+hypotheses.  Each step looks through reducible definitions and beta redexes first, and through
+`whnf` only when that does not expose a binder. -/
+partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
+    MetaM (Array FVarId × FVarId × MVarId) := g.withContext do
+  let tgt ← whnfR (← instantiateMVars (← g.getType))
+  let tgt ← if tgt.isForall then pure tgt else whnf tgt
+  match tgt with
+  | .forallE _ dom _ _ =>
+      let g ← g.change tgt
+      let isAntecedent ← isProp dom
+      let (x, g') ← g.intro1
+      if isAntecedent then
+        return (acc, x, g')
+      else
+        introPrefixAndAntecedent g' (acc.push x)
+  | _ => throwError "check: no antecedent to introduce{indentExpr tgt}"
+
 /-- Enter a property goal, in either of its two shapes.
 
 * the **shallow** shape `∀ x⃗ i⃗, registry.forallTraces fun dt => hyp → conseq`, as
-  `tamarinProperty` produced it: intro the binders, unfold `forallTraces`, intro
+  `tamarinCheckerProperty` produces it: intro the binders, unfold `forallTraces`, intro
   `dt`/`htr`/`hfu` and the antecedent;
-* the **modulo-`E`** shape `ModuloTheory.Holds registry φ` (`tamarinPropertyE`): rewrite
+* the **modulo-`E`** shape `ModuloTheory.Holds registry φ` (`tamarinProperty`): rewrite
   with `ModuloTheory.holds_iff` — this is where the registry's faithfulness to `E` is
-  spent — then unfold the interpreter to the shallow shape and enter it as above.
+  spent — then unfold the interpreter and enter the formula's universal prefix and its
+  antecedent.
+
+In both shapes exactly the universal prefix and the antecedent are introduced
+(`introPrefixAndAntecedent`): the consequent stays the goal, whatever its shape.
 
 Returns the introduced free variables (so the caller can find `DetailedTraces`/`FreshUnique`
 by type), the antecedent hypothesis, and the resulting goal. -/
@@ -457,10 +485,9 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
         | [g'] => pure g'
         | _ => throwError "check: the modulo-E bridge did not leave a single goal"
       let g ← try g.deltaTarget (· == ``TraceFormula.Holds) catch _ => pure g
-      -- exactly the trace binders: `dt`, `htr`, `hfu` (further `intros` would run past
-      -- the antecedent, since `whnfCore` unfolds the interpreter on a literal formula)
+      -- exactly the trace binders: `dt`, `htr`, `hfu`
       let (fvars1, g1) ← g.introN 3
-      -- unfold the interpreter if `intros` has not already done so
+      -- unfold the interpreter
       let g2 ← try
           let (gs, _) ← Lean.Elab.runTactic g1 (← `(tactic|
             simp only [TraceFormula.evalT, GActionPattern.evalT, GActionPattern.eval,
@@ -473,21 +500,16 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
           | [g'] => pure g'
           | _ => pure g1
         catch _ => pure g1
-      let (fvars2, g3) ← g2.intros
-      -- `intros` may already have consumed the antecedent; if so it is the last hypothesis
-      let (fvars2, hAnd, g4) ← match ← (try pure (some (← g3.intro1)) catch _ => pure none) with
-        | some (h, g') => pure (fvars2, h, g')
-        | none =>
-            let some h := fvars2.back? | throwError "check: no antecedent to introduce"
-            pure (fvars2.pop, h, g3)
-      return (fvars1 ++ fvars2, hAnd, g4)
+      let (fvars2, hAnd, g3) ← introPrefixAndAntecedent g2
+      return (fvars1 ++ fvars2, hAnd, g3)
   | _ =>
-      -- shallow shape, as `tamarinProperty` produces it
+      -- shallow shape, as `tamarinCheckerProperty` produces it: the outer binders stop at
+      -- the (unreduced) `forallTraces` application
       let (fvars1, g1) ← g.intros
       let g1u ← try g1.deltaTarget (· == ``GRuleRegistry.forallTraces) catch _ => pure g1
-      let (fvars2, g2a) ← g1u.intros
-      let (hAnd, g2) ← g2a.intro1
-      return (fvars1 ++ fvars2, hAnd, g2)
+      let (fvars2, g2) ← g1u.introN 3
+      let (fvars3, hAnd, g3) ← introPrefixAndAntecedent g2
+      return (fvars1 ++ fvars2 ++ fvars3, hAnd, g3)
 
 /-- Internal elaborator shared by the default and refinement-aware `check`
 surface syntaxes below. -/

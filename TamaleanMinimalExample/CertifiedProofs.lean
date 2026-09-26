@@ -94,6 +94,19 @@ theorem running_implies_fresh_full :
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
+/-- Commit uniqueness in Tamarin's native injective shape: the consequent is itself a
+universal, `All #ii. Commit(…) @ #ii ==> #i = #ii`.  Entering the goal introduces the
+outer binders and the antecedent only; the nested universal stays part of the consequent
+that the plan refutes. -/
+theorem commit_injective_forall :
+    tamarinProperty
+      All I R n #i.
+        Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i
+          ==> All #ii. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #ii ==> #i = #ii := by
+  certify
+
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** — the headline property, stated and discharged in one
 tactic, with no `native_decide` anywhere in its footprint. -/
 theorem nonce_secrecy : nonceSecrecyProperty := by
@@ -104,6 +117,7 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
 #print axioms running_implies_fresh
 #print axioms register_fresh_unique
 #print axioms injective_agreement_A
+#print axioms commit_injective_forall
 #print axioms nonce_secrecy
 #print axioms noninjective_agreement_A
 #print axioms noninjective_agreement_B
