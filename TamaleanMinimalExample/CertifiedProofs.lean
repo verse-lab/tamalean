@@ -20,9 +20,10 @@ in the proof term; only its *result* — a plan — reaches the kernel, which
 re-derives and checks every step with `checkPlan`.  A plan is untrusted data, so
 a wrong one cannot yield a theorem, only a failure.
 
-Timings here: the two small properties are instant, injective agreement ≈7 s,
-nonce secrecy ≈26 s (its greedy plan is minimized from 217 nodes to 61 before
-transport — the kernel's cost grows steeply with plan length).
+Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
+agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.8–1.5 s; nonce
+secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, except the
+exists-trace `executable` (`SpthyLemmas.lean`).
 -/
 
 namespace TamaleanMinimalExample.CertifiedProofs
@@ -60,6 +61,37 @@ theorem injective_agreement_A :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify
 
+set_option maxRecDepth 8000 in
+/-- **Non-injective agreement (initiator).** -/
+theorem noninjective_agreement_A :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- **Non-injective agreement (responder).** -/
+theorem noninjective_agreement_B :
+    tamarinProperty
+      All A B t #i.
+        Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- `runningImpliesFreshLemma` in `minimal.spthy`'s full form: any roles, and the compromise
+escape. -/
+theorem running_implies_fresh_full :
+    tamarinProperty
+      All S1 S2 I R n #i.
+        Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
+          ==> (Ex #j. Fresh(n) @ #j)
+            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  certify
+
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** — the headline property, stated and discharged in one
@@ -68,10 +100,13 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
--- All four depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.
+-- All depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.
 #print axioms running_implies_fresh
 #print axioms register_fresh_unique
 #print axioms injective_agreement_A
 #print axioms nonce_secrecy
+#print axioms noninjective_agreement_A
+#print axioms noninjective_agreement_B
+#print axioms running_implies_fresh_full
 
 end TamaleanMinimalExample.CertifiedProofs
