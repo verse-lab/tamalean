@@ -962,4 +962,75 @@ def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (tableRefined registry opn hlaw hconst hpayload hwf table htable t) }
 
+/-! ## A name with no terminal site
+
+When the analysis for the names a rule consumes finds no terminal site at all, it proves more
+than a source: such a name is never exposed in any fact the analysis follows, in any reachable
+state.  In particular the attacker never knows (`KU` or `KD`) a term exposing it.  This is the
+knowledge invariant a hand proof of key secrecy would establish by induction over the
+attacker's rules; here it is read off a table entry with no sites. -/
+
+/-- **No terminal site, no exposure.**  If the cover check for `Rs` passes and finds no
+terminal site, a name consumed by an `Rs` step is exposed in no followed fact of any reachable
+state. -/
+theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    {P : List (Sig.FactSym × Nat)} {Rs : GLawfulProtocolRule Sig}
+    (hcheck : coverCheck registry.theory.argwise opn P Rs registry.rules = true)
+    (hnone : terminalSites registry.theory.argwise opn P Rs registry.rules = [])
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {j n : Nat} (hj : j < dt.length) (hrule : (dt[j]'hj).lawfulRule = Rs)
+    (hfr : GFact.Fr (.fresh n) ∈ (dt[j]'hj).premise)
+    (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
+    {f : GFact Sig} (hf : f ∈ s) : ¬ Focused opn P n f := by
+  intro hfocus
+  obtain ⟨p, hp, -, hterm, -⟩ :=
+    exposure_origin registry opn hlaw hconst P Rs hcheck n htr i hpre hf hfocus
+  rcases hterm with ⟨m, hmFr, hne, hme⟩ | ⟨site, hsite, -⟩
+  · -- another rule consumed the name: fresh-name uniqueness
+    have hthy := registry.step_theory htr hp
+    have htr' := htr
+    obtain ⟨_final, hsteps⟩ := htr'
+    obtain ⟨sBefore, _sAfter, hbefore, htrans⟩ := hsteps.decompose hp
+    have hprem : GFact.Fr (registry.theory.normTerm ((dt[p]'hp).valuation m)) ∈
+        (dt[p]'hp).premise := by
+      have := GStep.mem_premise.mpr ⟨_, hmFr, rfl⟩
+      rw [hthy, evalT_Fr] at this
+      simpa using this
+    have hfresh := reachable_Fr_isFresh registry hpayload hbefore
+      (htrans.premise_avail _ hprem)
+    rw [eq_of_exposes_fresh hfresh hme] at hprem
+    have hps := fresh_consumed_unique hwf htr hfu hp hj
+      (Multiset.mem_filter.mpr ⟨hprem, by simp [GFact.isPersistent]⟩)
+      (Multiset.mem_filter.mpr ⟨hfr, by simp [GFact.isPersistent]⟩)
+    subst hps
+    exact hne hrule
+  · rw [hnone] at hsite
+    cases hsite
+
+/-- **A table entry with no sites is a secrecy invariant**: the attacker never knows, by
+construction or deconstruction, a term exposing a name that the entry's rule consumed. -/
+theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    {table : List (ExposureEntry Sig)}
+    (htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true)
+    {e : ExposureEntry Sig} (he : e ∈ table) (hnone : e.sites = [])
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {j n : Nat} (hj : j < dt.length) (hrule : (dt[j]'hj).lawfulRule = e.rule)
+    (hfr : GFact.Fr (.fresh n) ∈ (dt[j]'hj).premise)
+    (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
+    {t : Sig.GTerm} (ht : exposes opn n t = true) :
+    GFact.KU t ∉ s ∧ GFact.KD t ∉ s := by
+  have hvalid := List.all_eq_true.mp htable e he
+  simp only [entryValid, Bool.and_eq_true, decide_eq_true_eq] at hvalid
+  obtain ⟨hcheck, hsites⟩ := hvalid
+  rw [hnone] at hsites
+  have key := fun {f : GFact Sig} (hf : f ∈ s) =>
+    exposure_secret registry opn hlaw hconst hpayload hwf hcheck hsites.symm htr hfu
+      hj hrule hfr i hpre hf
+  exact ⟨fun hK => key hK ⟨t, by simp [focusTerms], ht⟩,
+    fun hK => key hK ⟨t, by simp [focusTerms], ht⟩⟩
+
 end TamaleanCore.Exposure

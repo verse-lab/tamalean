@@ -1,4 +1,5 @@
 import TamaleanTheories.DHGroup.Composable
+import TamaleanCore.LayerAtoms
 
 /-!
 # DH-layer atoms: normalization rearranges and cancels them, never invents one
@@ -24,17 +25,14 @@ not merely its presence.  That is the difference between "`~k` occurs in an argu
 `pk(~k)`) and "`~k` is exposed in an argument" (false of `pk(~k)`).  The strengthening implies
 the old law (`LayerAtomsClosed.alien_subterm`, re-deriving `rtheory_alien_subterm` below).
 
-## Layout
-
-* §1 — layer atoms for an arbitrary layer `inT : FunSym → Bool` (`layerAtoms`), and the
-  generic obligation `LayerAtomsClosed inT top`, with its two consequences: the normalized
-  form (`LayerAtomsClosed.norm_func`) and the alien-subterm law.  It lifts through a destructor
-  layer unchanged (`destrTop_layerAtomsClosed`): destructor heads are not layer symbols.
-* §2 — the DH group: the layer is `dhLayer S = !opaqueGate S`, and the law is proved from the
-  normalizer's structure — a Lankford normal form `genc P Q` is a `mult`/`inv` comb over the
-  bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments
-  (`atoms_of_gflat`), and the exponent layer only ever returns its base, its exponent, or an
-  `exp` node over them (`atoms_expTop`).
+The generic layer-atom machinery (`layerAtoms`, `LayerAtomsClosed`, the normalized form
+`LayerAtomsClosed.norm_func`, the alien-subterm consequence, and the lift through a destructor
+layer `destrTop_layerAtomsClosed`) is in `TamaleanCore.LayerAtoms`.  This file proves the law
+for the DH group: the layer is `dhLayer S = !opaqueGate S`, and the law follows from the
+normalizer's structure — a Lankford normal form `genc P Q` is a `mult`/`inv` comb over the
+bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments
+(`atoms_of_gflat`), and the exponent layer only ever returns its base, its exponent, or an
+`exp` node over them (`atoms_expTop`).
 -/
 
 namespace TamaleanTheories.DHGroup
@@ -44,173 +42,7 @@ open TamaleanTheories.Xor (encode)
 
 variable {TSig : GTermSignature}
 
-/-! ## §1  Layer atoms, for any layer of symbols -/
-
-section Layer
-
-variable (inT : TSig.FunSym → Bool)
-
-mutual
-
-/-- **The layer atoms of a term**: descend through applications of layer symbols (`inT`),
-collecting every maximal subterm whose head is not one — fresh names, constants, and
-foreign-headed applications.  A 0-ary layer symbol (`one`) contributes nothing. -/
-def layerAtoms : GTerm TSig → List (GTerm TSig)
-  | .fresh n => [.fresh n]
-  | .const c => [.const c]
-  | .func f args => if inT f = true then layerAtomsList args else [.func f args]
-
-/-- `layerAtoms` of every element, concatenated. -/
-def layerAtomsList : List (GTerm TSig) → List (GTerm TSig)
-  | [] => []
-  | t :: ts => layerAtoms t ++ layerAtomsList ts
-
-end
-
-/-- `u` is off the layer: not an application of a layer symbol. -/
-def OffLayer (u : GTerm TSig) : Prop := ∀ g bs, u = .func g bs → inT g = false
-
-/-- **The layer-atom law** for a normalizing constructor: at a layer symbol, every layer atom
-of the result is a layer atom of some argument. -/
-def LayerAtomsClosed (top : NormConstructor TSig) : Prop :=
-  ∀ f, inT f = true → ∀ (args : List (GTerm TSig)) (u : GTerm TSig),
-    u ∈ layerAtoms inT (top f args) → ∃ a ∈ args, u ∈ layerAtoms inT a
-
-variable {inT}
-
-theorem layerAtomsList_eq (ts : List (GTerm TSig)) :
-    layerAtomsList inT ts = ts.flatMap (layerAtoms inT) := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [layerAtomsList, ih]
-
-@[simp] theorem layerAtoms_fresh (n : Nat) :
-    layerAtoms inT (.fresh n : GTerm TSig) = [.fresh n] := by
-  simp [layerAtoms]
-
-@[simp] theorem layerAtoms_const (c : String) :
-    layerAtoms inT (.const c : GTerm TSig) = [.const c] := by
-  simp [layerAtoms]
-
-theorem layerAtoms_func_in {f : TSig.FunSym} (hf : inT f = true) (args : List (GTerm TSig)) :
-    layerAtoms inT (.func f args) = args.flatMap (layerAtoms inT) := by
-  simp [layerAtoms, hf, layerAtomsList_eq]
-
-theorem layerAtoms_func_out {f : TSig.FunSym} (hf : inT f = false) (args : List (GTerm TSig)) :
-    layerAtoms inT (.func f args) = [.func f args] := by
-  simp [layerAtoms, hf]
-
-/-- Through a layer symbol, the atoms are the arguments' atoms. -/
-theorem mem_layerAtoms_func_in {f : TSig.FunSym} (hf : inT f = true)
-    {args : List (GTerm TSig)} {u : GTerm TSig} :
-    u ∈ layerAtoms inT (.func f args) ↔ ∃ a ∈ args, u ∈ layerAtoms inT a := by
-  rw [layerAtoms_func_in hf, List.mem_flatMap]
-
-/-- An off-layer term is its own (only) layer atom. -/
-theorem layerAtoms_of_offLayer {t : GTerm TSig} (h : OffLayer inT t) :
-    layerAtoms inT t = [t] := by
-  match t with
-  | .fresh _ => simp
-  | .const _ => simp
-  | .func f args => exact layerAtoms_func_out (h f args rfl) args
-
-/-- Layer atoms are off the layer. -/
-theorem offLayer_of_mem_layerAtoms {u : GTerm TSig} :
-    ∀ {t : GTerm TSig}, u ∈ layerAtoms inT t → OffLayer inT u := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n =>
-      intro h; simp only [layerAtoms_fresh, List.mem_singleton] at h
-      subst h; intro g bs h; cases h
-  | const c =>
-      intro h; simp only [layerAtoms_const, List.mem_singleton] at h
-      subst h; intro g bs h; cases h
-  | func f args ih =>
-      intro h
-      cases hf : inT f with
-      | true =>
-          obtain ⟨a, ha, hu⟩ := (mem_layerAtoms_func_in hf).mp h
-          exact ih a ha hu
-      | false =>
-          rw [layerAtoms_func_out hf, List.mem_singleton] at h
-          subst h
-          intro g bs h
-          cases h
-          exact hf
-
-/-- Layer atoms are subterms. -/
-theorem subterm_of_mem_layerAtoms {u : GTerm TSig} :
-    ∀ {t : GTerm TSig}, u ∈ layerAtoms inT t → u.IsSubterm t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro h; simp only [layerAtoms_fresh, List.mem_singleton] at h; subst h; exact .refl _
-  | const c => intro h; simp only [layerAtoms_const, List.mem_singleton] at h; subst h; exact .refl _
-  | func f args ih =>
-      intro h
-      cases hf : inT f with
-      | true =>
-          obtain ⟨a, ha, hu⟩ := (mem_layerAtoms_func_in hf).mp h
-          exact .func ha (ih a ha hu)
-      | false =>
-          rw [layerAtoms_func_out hf, List.mem_singleton] at h
-          subst h; exact .refl _
-
-/-- An off-layer subterm sits inside some layer atom. -/
-theorem exists_layerAtom_of_subterm {u : GTerm TSig} (hu : OffLayer inT u) :
-    ∀ {t : GTerm TSig}, u.IsSubterm t → ∃ w ∈ layerAtoms inT t, u.IsSubterm w := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro h; exact ⟨_, by simp, h⟩
-  | const c => intro h; exact ⟨_, by simp, h⟩
-  | func f args ih =>
-      intro h
-      cases hf : inT f with
-      | true =>
-          cases h with
-          | refl => exact absurd (hu f args rfl) (by simp [hf])
-          | func ha hsub =>
-              obtain ⟨w, hw, huw⟩ := ih _ ha hsub
-              exact ⟨w, (mem_layerAtoms_func_in hf).mpr ⟨_, ha, hw⟩, huw⟩
-      | false => exact ⟨_, by rw [layerAtoms_func_out hf]; simp, h⟩
-
-/-- **The layer-atom law in normalized form**: at a layer symbol, a layer atom of the normal
-form of the application is a layer atom of the normal form of some argument. -/
-theorem LayerAtomsClosed.norm_func {top : NormConstructor TSig} (h : LayerAtomsClosed inT top)
-    {f : TSig.FunSym} (hf : inT f = true) (args : List (GTerm TSig)) {u : GTerm TSig}
-    (hu : u ∈ layerAtoms inT (norm top (.func f args))) :
-    ∃ a ∈ args, u ∈ layerAtoms inT (norm top a) := by
-  rw [Normalization.norm_func] at hu
-  obtain ⟨c, hc, huc⟩ := h f hf _ u hu
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hc
-  exact ⟨a, ha, huc⟩
-
-/-- **The layer-atom law strengthens the alien-subterm law** (`Composable.alien_subterm`,
-read with `inT = !isOpaque`): an off-layer subterm of the result lies in a layer atom of the
-result, that atom is a layer atom of an argument, hence a subterm of it. -/
-theorem LayerAtomsClosed.alien_subterm {top : NormConstructor TSig}
-    (h : LayerAtomsClosed inT top) :
-    ∀ f, inT f = true → ∀ (args : List (GTerm TSig)) (u : GTerm TSig),
-      u.IsSubterm (top f args) → OffLayer inT u → ∃ a ∈ args, u.IsSubterm a := by
-  intro f hf args u hsub hu
-  obtain ⟨w, hw, huw⟩ := exists_layerAtom_of_subterm hu hsub
-  obtain ⟨a, ha, hwa⟩ := h f hf args w hw
-  exact ⟨a, ha, huw.trans (subterm_of_mem_layerAtoms hwa)⟩
-
-/-- **The law survives a destructor layer.**  The combined constructor `destrTop R D` agrees
-with `R.top` at every symbol of `R` (destructor heads are foreign to `R`), so a layer-atom law
-for `R` read with `inT = !R.isOpaque` is one for the combination. -/
-theorem destrTop_layerAtomsClosed (R : RTheory TSig) (D : DestructorRules TSig)
-    (hc : R.Composable) (hd : D.DisjointFrom R)
-    (h : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
-    LayerAtomsClosed (fun f => !R.isOpaque f) (destrTop R D) := by
-  intro f hf args u hu
-  have hf' : R.isOpaque f = false := by simpa using hf
-  rw [destrTop_of_none R D (ruleFor_of_inTheory R D hc hd hf')] at hu
-  exact h f hf args u hu
-
-end Layer
-
-/-! ## §2  The DH group -/
+/-! ## The DH group -/
 
 variable (S : Symbols TSig)
 

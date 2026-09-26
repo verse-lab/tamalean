@@ -23,8 +23,8 @@ of `TamaleanTheories.Xor.Bag`), with `Y = r0 ⊕ ~r1 ⊕ ~k`:
 
 * `~r1 ∉ r0` (fresh origin: `r0` was known before `t1` consumed `Fr(~r1)`) and `~r1 ≠ ~k`
   (fresh uniqueness), so `~r1 ∈ Y`, so `h(Y) ∉ r0`, so **`h(Y) ∈ X`**;
-* `~k ∉ r0` (`helpingSecrecy`'s invariant: `r0` is known), so **`~k ∈ X`**, i.e. `X` exposes
-  `~k`.
+* `~k ∉ r0` (the key-secrecy invariant `secrecy_invariant`: `r0` is known), so **`~k ∈ X`**,
+  i.e. `X` exposes `~k`.
 
 The cases:
 
@@ -47,7 +47,6 @@ The cases:
 
 open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanCore.Normalization
 open TamaleanTheories.Xor (xflat subterm_theory_head)
-open TamaleanTheories.DHGroup (OffLayer)
 
 namespace TamaleanXorExample.LAK06
 

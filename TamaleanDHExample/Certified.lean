@@ -23,11 +23,11 @@ dropped by the checker), each closed by nonce uniqueness and the linear session 
 All five lemmas use only the model's default sources (`PossibilityLaw.lean`): its sources
 lemma (`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`) and one generic
 refinement of `KU`.  For an honest fresh name, the exposure analysis (`TamaleanCore.Exposure`,
-with this carrier's law from `ExposureLaw.lean`) gives a registered key the single source
-"`Corrupt_Ltk` output it", as Tamarin's precomputed source does.  For an honest DH key
-`('g'^~y)^~x`, the possibility analysis (`TamaleanTheories.DHGroup.PossCover`, an invariant of
-the attacker's knowledge checked over every rule) gives no source at all, which is what closes
-`forward_secrecy`.  Neither is a proof about this protocol: the model supplies tables that
+with the carrier's law from `DHGroup.exposureLaw_withDestructors`) gives a registered key the
+single source "`Corrupt_Ltk` output it", as Tamarin's precomputed source does.  For an honest
+DH key `('g'^~y)^~x`, the possibility analysis (`TamaleanTheories.DHGroup.PossCover`, an
+invariant of the attacker's knowledge checked over every rule) gives no source at all, which is
+what closes `forward_secrecy`.  Neither is a proof about this protocol: the model supplies tables that
 `decide` checks.
 
 This file is also the regression test for the sources, the checker's theory-aware closers

@@ -1,13 +1,13 @@
 import TamaleanTheories.Xor.Composable
-import TamaleanTheories.DHGroup.Atoms
+import TamaleanCore.LayerAtoms
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
 
-The xor analogue of `TamaleanTheories/DHGroup/Atoms.lean` §2, over the generic layer-atom
-machinery of that file's §1 (`layerAtoms`, `LayerAtomsClosed`, `destrTop_layerAtomsClosed`,
-all generic in the layer).  Generic over the xor symbols `xr zr` and any destructor set `D`
-disjoint from xor: nothing here mentions a protocol.
+The xor analogue of `TamaleanTheories/DHGroup/Atoms.lean`, over the generic layer-atom
+machinery of `TamaleanCore.LayerAtoms` (`layerAtoms`, `LayerAtomsClosed`,
+`destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
+and any destructor set `D` disjoint from xor: nothing here mentions a protocol.
 
 The **xor layer** is `{xr, zr}`, exactly the heads at which `xorTheory` is not argument-wise.
 The layer atoms of a term are the maximal subterms reachable through `xr`/`zr` whose head is
@@ -18,22 +18,19 @@ not `xr`/`zr`.
   summands (`mem_of_mem_parity`), and every summand's layer atoms are layer atoms of the term
   it was flattened from (`xorAtoms_of_mem_xflat`).  Cancellation removes atoms; it never
   creates one.  The law passes through the destructor layer unchanged
-  (`withDestructors_xorAtomsClosed`, via `DHGroup.destrTop_layerAtomsClosed`).
+  (`withDestructors_xorAtomsClosed`, via `destrTop_layerAtomsClosed`).
 * `theory_head_closure` is the form a knowledge invariant consumes.  Take a predicate `P` that
   is **transparent through the xor layer** (`P T ↔ ∃ w ∈ layerAtoms T, P w`).  If `P` holds of
   the normal form at an xor symbol, it holds of the normal form of one of the arguments.  This
   is the collapse case shared by construction at `xor`/`zero` and by the attacker's KD-side
-  theory rules (Tamarin's `d_xor`).  Instances: "`H` is a subterm" for an off-layer `H`
-  (`subterm_theory_head`), and exposure predicates that pass through `xr`/`zr` (see
-  `TamaleanXorExample/Secrecy.lean`).
+  theory rules (Tamarin's `d_xor`).  Instance: "`H` is a subterm" for an off-layer `H`
+  (`subterm_theory_head`).  Exposure goes through the generic law instead
+  (`TamaleanTheories.Xor.Exposure`).
 -/
 
 namespace TamaleanTheories.Xor
 
 open TamaleanCore TamaleanCore.Normalization TamaleanCore.Sorted TamaleanCore.Spine
-open TamaleanTheories.DHGroup (layerAtoms LayerAtomsClosed OffLayer mem_layerAtoms_func_in
-  layerAtoms_func_in layerAtoms_func_out layerAtoms_fresh layerAtoms_const
-  exists_layerAtom_of_subterm subterm_of_mem_layerAtoms destrTop_layerAtomsClosed)
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
