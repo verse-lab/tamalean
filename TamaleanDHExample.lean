@@ -5,8 +5,6 @@ import TamaleanDHExample.SourcesGroup
 import TamaleanDHExample.Trace
 import TamaleanDHExample.Types
 import TamaleanDHExample.KeyExposure
-import TamaleanDHExample.KeyAlgebra
-import TamaleanDHExample.KeySecrecy
 import TamaleanDHExample.SignatureOrigin
 import TamaleanDHExample.SignatureSource
 import TamaleanDHExample.ExposureLaw
