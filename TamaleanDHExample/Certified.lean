@@ -1,4 +1,5 @@
-import TamaleanDHExample.TemporarySources
+import TamaleanDHExample.PossibilityLaw
+import TamaleanDHExample.Properties
 import TamaleanDHExample.Modulo
 import TamaleanCore.RefutationInteractive
 
@@ -18,16 +19,17 @@ The injective proofs add the counterpart of Tamarin's split on the unifiers of t
 sessions' keys `(g^y₁)^x₁ = (g^y₂)^x₂`: one case per way of identifying the nonces under
 which the two sides are equal modulo the theory (`Reduction.splitAtoms`; the others are
 dropped by the checker), each closed by nonce uniqueness and the linear session state
-(`freshUnique`, `consumerCollide`).  `forward_secrecy` closes once the DH key's secrecy is
-known, which the temporary source below supplies.
+(`freshUnique`, `consumerCollide`).
 
-The four agreement lemmas use only the model's default sources: its sources lemma
-(`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`) and the generic exposure
-analysis for `KU` of an honest fresh name (`TamaleanCore.Exposure`, with this carrier's law
-from `ExposureLaw.lean`), which gives a registered key the single source "`Corrupt_Ltk`
-output it", as Tamarin's precomputed source does.  `forward_secrecy` also needs the
-temporary closing source of `TemporarySources.lean` for the honest DH key (still
-hand-proved).
+All five lemmas use only the model's default sources (`PossibilityLaw.lean`): its sources
+lemma (`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`) and one generic
+refinement of `KU`.  For an honest fresh name, the exposure analysis (`TamaleanCore.Exposure`,
+with this carrier's law from `ExposureLaw.lean`) gives a registered key the single source
+"`Corrupt_Ltk` output it", as Tamarin's precomputed source does.  For an honest DH key
+`('g'^~y)^~x`, the possibility analysis (`TamaleanTheories.DHGroup.PossCover`, an invariant of
+the attacker's knowledge checked over every rule) gives no source at all, which is what closes
+`forward_secrecy`.  Neither is a proof about this protocol: the model supplies tables that
+`decide` checks.
 
 This file is also the regression test for the sources, the checker's theory-aware closers
 (`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
@@ -83,11 +85,22 @@ theorem i_agreement_resp : Properties.iAgreementResp :=
   Modulo.holds_of_base (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementResp_base)
 
+open TamaleanDHExample.DH in
+/-- `forward_secrecy`'s formula, as `dh.spthy` states it. -/
+abbrev fsFormula : TraceFormula DH.protocolSig :=
+  tamarinFormula
+    All A B m #i.
+      Secret(A, B, m) @ #i
+        ==> (not (Ex #j. K(m) @ #j))
+          | (Ex #j. Corrupt(A) @ #j & #j < #i)
+          | (Ex #k. Corrupt(B) @ #k & #k < #i)
+
+example : Properties.forwardSecrecy = ModuloTheory.Holds DH.registry fsFormula := rfl
+
 set_option maxHeartbeats 1000000 in
 /-- `forward_secrecy`, in the checker's reading over the base model, by plan search. -/
-theorem forwardSecrecy_base :
-    ModuloTheory.Holds DH.baseRegistry ForwardSecrecy.Assembly.fsFormula := by
-  certify using TemporarySources.sources
+theorem forwardSecrecy_base : ModuloTheory.Holds DH.baseRegistry fsFormula := by
+  certify
 
 /-- **`lemma forward_secrecy`** of `dh.spthy`, modulo all of its equations. -/
 theorem forward_secrecy : Properties.forwardSecrecy :=

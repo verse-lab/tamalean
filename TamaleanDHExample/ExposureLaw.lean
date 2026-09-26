@@ -100,13 +100,9 @@ def refined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
   tableRefined registry dhOpen law consts payload KeySecrecy.frFromFresh table table_valid t
 
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
-honest fresh name. -/
+honest fresh name.  (The model's default sources combine this refinement with the DH-key
+one, in `PossibilityLaw.lean`.) -/
 def source : SourceRefinement registry :=
   tableSources registry dhOpen law consts payload KeySecrecy.frFromFresh table table_valid
-
-/-- The default sources for `DH.baseRegistry`: the model's sources lemma
-(`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`), then the generic
-exposure analysis.  `source` matches every `KU` fact, so it comes last. -/
-instance : DefaultSources registry := ⟨SignatureSource.sources ++ [source]⟩
 
 end TamaleanDHExample.ExposureLaw

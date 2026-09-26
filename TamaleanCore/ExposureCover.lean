@@ -928,6 +928,15 @@ def _root_.TamaleanCore.RefinedSources.orElse {registry : GRuleRegistry Sig}
       exact r₁.sound htr hfu h hknow hreal
     · exact r₂.sound htr hfu hcases hknow hreal
 
+/-- A source for every `KU` query: the raw sources, with the given refinement. -/
+def kuSources (registry : GRuleRegistry Sig)
+    (refined : (t : Sig.GTermPattern) → RefinedSources registry (.KU t)) :
+    SourceRefinement registry where
+  pattern := .KU (.metaVar ⟨0⟩)
+  sourcesFor := fun σ =>
+    let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
+    { registry.rawSources (GFactPattern.KU t) with refined := some (refined t) }
+
 /-- **The exposure source**: every `KU` query, refined when the context pins its term as a
 name an honest rule consumed and the analysis succeeds; otherwise the raw sources. -/
 def exposureSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
