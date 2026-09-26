@@ -698,7 +698,7 @@ partial def peelList (e : Expr) (acc : Array Expr := #[]) :
   match_expr e with
   | List.nil _ => return acc
   | List.cons _ hd tl => peelList tl (acc.push hd)
-  | _ => throwError "check_open: leaf evaluation stuck at{indentExpr e}"
+  | _ => throwError "list evaluation stuck at{indentExpr e}"
 
 /-- Normalize a constructor tree through the kernel: whnf the head, then
 recurse into the constructor's *fields* (parameters — e.g. the signature —

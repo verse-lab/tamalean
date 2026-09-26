@@ -190,6 +190,28 @@ inductive Reduction (Sig : GProtocolSignature) where
   of that symbol: they are one fact — adds the equations of their arguments.  This merges two
   instances of a rule found to be one step (Tamarin unifies such rule instances). -/
   | conclusionEq (F G : GFactPattern Sig) (s t : TimeMetaId)
+  /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
+  universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
+  and add the rest; close the branch if none remain (`instantiateE`).  A guard `¬G@#i` of a
+  lemma is dropped when the bindings make it the negation of an observation. -/
+  | instantiate (φ : NNFFormula Sig) (σ : List (TermMetaId × Sig.GTermPattern))
+      (ρ : List (TimeMetaId × TimeMetaId))
+  /-- Open a message existential `∃x. ψ` of the context at a fresh metavariable `?k`:
+  adds `ψ[x := ?k]`, and `?k`'s sort as a side condition when it is fresh or public.  Goals
+  never produce one; the conclusions of instantiated lemmas do (Tamarin's `S_∃`). -/
+  | openExistsMsg (φ : NNFFormula Sig)
+  /-- The context's reachable `KU t` at `#s` was logged as the action `KU t` at a fresh slot
+  before `#s`: every rule concluding `KU p` logs `KU p` (`kuLoggedB`).  Tamarin's rule turning
+  a `KU` premise into a `KU` action; a lemma's `KU` guard matches against it. -/
+  | kuLog (t : Sig.GTermPattern) (s : TimeMetaId)
+  /-- The context's logged `KU t` at `#j` is reachable at a fresh slot after `#j`: every rule
+  logging `KU p` concludes it (`kuConcludedB`).  Tamarin solves a `KU` action like a `KU`
+  premise, through its sources. -/
+  | kuFact (t : Sig.GTermPattern) (j : TimeMetaId)
+  /-- The context's reachable `In t` at `#s` was sent at a fresh slot before `#s`, which logged
+  `K t` and had `KU t` available: only the attacker's `isend` concludes `In` (`inFromSendB`).
+  Tamarin inserts this node as soon as an `In` premise appears. -/
+  | inLog (t : Sig.GTermPattern) (s : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the
