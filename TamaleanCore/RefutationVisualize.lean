@@ -120,6 +120,8 @@ private def collect : Ctx Sig → Raw
     | .frPremise n s => { r with prems := (s.val, s!"Fr({n})") :: r.prems }
     | .factInState F s => { r with facts := (s.val, toString F) :: r.facts }
     | .termCondition c => { r with notes := toString c :: r.notes }
+    -- a step's conclusions are drawn from its rule; the records add nothing to the graph
+    | .conclusionAt _ _ => r
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, toString A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -483,6 +485,16 @@ private def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → Str
       ("", s!"open {renderFormula phi}{branchSuffix cs}")
   | (.chainUnique A n _ _, cs) =>
       ("", s!"collide two {A} through the linear lineage down to Fr({n}){branchSuffix cs}")
+  | (.actionOriginAt A slot, cs) =>
+      ("", s!"the step that emitted {A} at #{slot.val}{branchSuffix cs}")
+  | (.splitEq a b, cs) =>
+      ("", s!"case split on ?{a.val} = ?{b.val}{branchSuffix cs}")
+  | (.consumerCollide n _ _, cs) =>
+      ("", s!"two consumers of one linear fact down to Fr({n}) coincide{branchSuffix cs}")
+  | (.splitAtoms l r, cs) =>
+      ("", s!"split {l} = {r} on the ways to identify its nonces{branchSuffix cs}")
+  | (.conclusionEq F G s t, cs) =>
+      ("", s!"#{s.val} and #{t.val} are one step: {F} = {G}{branchSuffix cs}")
 
 /-- Tamarin's applicable-steps list at `ctx`: every accepted move, in the order
 the automation tries them.  The head entry is what bare `chase` (and the

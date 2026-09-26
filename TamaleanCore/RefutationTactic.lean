@@ -53,7 +53,7 @@ partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
   | _ => throwError "check: expected a concrete list{indentExpr e}"
 
 /-- Pre-order collect the *observation* action patterns of a plan — the `A` of
-each `consumes` and `actionOrigin` reduction.  These are matched against the
+each `consumes`, `actionOrigin` and `actionOriginAt` reduction.  These are matched against the
 antecedent conjuncts to recover the valuation `qv`. -/
 partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     MetaM (Array Expr) := do
@@ -66,6 +66,8 @@ partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
         pure (acc.push (← reduce ra[ra.size - 3]!))
       | (``Refutation.Reduction.actionOrigin, ra) =>
         pure (acc.push (← reduce ra[ra.size - 1]!))
+      | (``Refutation.Reduction.actionOriginAt, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 2]!))
       | _ => pure acc
     let mut acc := acc
     for s in ← getListExprs cases do
@@ -662,7 +664,7 @@ macro "check " planStx:term " using " refsStx:term : tactic =>
 ## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
 
 The reduction spine is checked exactly as in `check` (kernel evaluation of
-`checkPlanLeaves`), but leaves the syntactic closer cannot discharge become
+`checkPlanLeaves`), but leaves the plan checker's closer (`checkCloserT`) cannot discharge become
 ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
 fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
 -/

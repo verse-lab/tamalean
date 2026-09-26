@@ -2,6 +2,7 @@ import TamaleanCore.Clash
 import TamaleanCore.ClashGated
 import TamaleanCore.ACNormalizeSpec
 import TamaleanCore.NormalizationSpec
+import TamaleanCore.FreshSubst
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -181,6 +182,32 @@ structure GTheory (Sig : GProtocolSignature) where
     GTermPattern.clashNormalized normTerm
   clashTerm_sound : ∀ {p q}, clashTerm p q = true → ∀ tv tv',
       normTerm (p.eval tv) ≠ normTerm (q.eval tv')
+  /-- **The open-comparison gate.**  Whether two *open* terms may be compared by
+  normalizing encodings in which each metavariable is a reserved fresh atom
+  (`Refutation.Checker.openEq`).  Sound exactly when equality of normal forms survives
+  putting terms back in for fresh atoms (`Normalization.FreshSubstStable`), which every
+  faithful carrier for fresh-free equations satisfies.  Defaults to off, which asks the
+  carrier for nothing. -/
+  openSubst : Bool := false
+  openSubst_sound : openSubst = true → Normalization.FreshSubstStable normTerm := by
+    intro h
+    simp at h
+  /-- Under the open-comparison gate normalization also fixes atoms, as every `norm`-built
+  carrier does, so an encoding atom stays an atom (`Refutation.Checker.openSortClash`). -/
+  openAtoms_sound : openSubst = true →
+      (∀ n, normTerm (.fresh n) = .fresh n) ∧ ∀ c, normTerm (.const c) = .const c := by
+    intro h
+    simp at h
+  /-- **The alien-head law.**  The symbols foreign to the theory: normalization at a symbol
+  that is not foreign yields a foreign-headed result only by exposing a subterm of a
+  normalized argument (`NormOpaqueOccurs`).  With it, the checker can rule out that a theory
+  term over atoms equals, say, a signature (`Refutation.Checker.sortedClash`).  Defaults to
+  "every symbol is foreign", for which the law says nothing and asks the carrier for
+  nothing. -/
+  alienOpaque : Sig.FunSym → Bool := fun _ => true
+  alienOpaque_sound : NormOpaqueOccurs normTerm (fun f => !alienOpaque f) := by
+    intro f _ hf
+    simp at hf
 
 namespace GTheory
 
@@ -198,6 +225,9 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
   clashTerm_sound := by
     intro p q h tv tv'
     exact GTermPattern.clash_sound h tv tv'
+  openSubst := true
+  openSubst_sound := fun _ => Normalization.freshSubstStable_id
+  openAtoms_sound := fun _ => ⟨fun _ => rfl, fun _ => rfl⟩
 
 @[simp] theorem free_normTerm (t : Sig.GTerm) : (free Sig).normTerm t = t := rfl
 @[simp] theorem free_normFact (f : GFact Sig) : (free Sig).normFact f = f := rfl
@@ -225,6 +255,10 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
     AC.acNorm_func_id A f args (Or.inl (by simpa using hf))
   clashTerm := AC.acClash A
   clashTerm_sound := AC.acClash_sound A
+  openSubst := Normalization.Equations.freshFree A.equations
+  openSubst_sound := fun h =>
+    Normalization.IsNormalizingFor.freshSubstStable (AC.acNorm_isNormalizingFor A) h
+  openAtoms_sound := fun _ => ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
 
 /-- Outside the declared AC/tower symbols, the AC carrier normalizes argumentwise. -/
 theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}

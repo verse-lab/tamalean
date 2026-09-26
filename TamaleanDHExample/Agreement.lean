@@ -1442,7 +1442,7 @@ private theorem eqStep_mem {t t' : TermPattern}
   obtain ⟨c, hc, heq⟩ := h
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | ruleAt _ _ => simp at heq
+  | ruleAt _ _ | conclusionAt _ _ => simp at heq
   | formula phi =>
       cases phi with
       | atom pos atom =>

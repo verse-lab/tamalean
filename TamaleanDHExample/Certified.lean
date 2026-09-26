@@ -1,0 +1,97 @@
+import TamaleanDHExample.TemporarySources
+import TamaleanDHExample.Modulo
+import TamaleanCore.RefutationInteractive
+
+/-!
+# `dh.spthy`'s security lemmas, found by the plan search
+
+`Lemmas.lean` proves these lemmas of `dh.spthy` by hand.  Here `certify` finds their
+refutation plans and the kernel checks them, over `DH.baseRegistry`; the result is then
+transferred to the upstream statements over `DH.registry`, exactly as the hand proofs are
+(`Modulo.holds_of_base`).
+
+The contradiction that closes each non-injective proof is the one Tamarin finds by
+unification: Alice's key `Y^x` and Bob's key `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among
+the branch's equations, are the same DH term.  The checker sees it by substituting the
+equations and comparing the open terms modulo the theory (`Refutation.Checker.openContra`).
+The injective proofs add the counterpart of Tamarin's split on the unifiers of the two
+sessions' keys `(g^y₁)^x₁ = (g^y₂)^x₂`: one case per way of identifying the nonces under
+which the two sides are equal modulo the theory (`Reduction.splitAtoms`; the others are
+dropped by the checker), each closed by nonce uniqueness and the linear session state
+(`freshUnique`, `consumerCollide`).  `forward_secrecy` closes once the DH key's secrecy is
+known, which the temporary source below supplies.
+
+The four agreement lemmas use only the model's default sources: its sources lemma
+(`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`) and the generic exposure
+analysis for `KU` of an honest fresh name (`TamaleanCore.Exposure`, with this carrier's law
+from `ExposureLaw.lean`), which gives a registered key the single source "`Corrupt_Ltk`
+output it", as Tamarin's precomputed source does.  `forward_secrecy` also needs the
+temporary closing source of `TemporarySources.lean` for the honest DH key (still
+hand-proved).
+
+This file is also the regression test for the sources, the checker's theory-aware closers
+(`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
+(`conclusionEq`): if the search or the sources change so that a plan is no longer found, it
+stops building.
+-/
+
+namespace TamaleanDHExample.Certified
+
+open TamaleanCore TamaleanDHExample
+
+set_option maxHeartbeats 1000000 in
+/-- `ni_agreement_init`, in the checker's reading over the base model, by plan search. -/
+theorem niAgreementInit_base :
+    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.niAgreementInitFormula := by
+  certify
+
+set_option maxHeartbeats 1000000 in
+/-- `ni_agreement_resp`, in the checker's reading over the base model, by plan search. -/
+theorem niAgreementResp_base :
+    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.niAgreementRespFormula := by
+  certify
+
+set_option maxHeartbeats 4000000 in
+/-- `i_agreement_init`, in the checker's reading over the base model, by plan search. -/
+theorem iAgreementInit_base :
+    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.iAgreementInitFormula := by
+  certify 60
+
+set_option maxHeartbeats 4000000 in
+/-- `i_agreement_resp`, in the checker's reading over the base model, by plan search. -/
+theorem iAgreementResp_base :
+    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.iAgreementRespFormula := by
+  certify 60
+
+/-- **`lemma ni_agreement_init`** of `dh.spthy`, modulo all of its equations. -/
+theorem ni_agreement_init : Properties.niAgreementInit :=
+  Modulo.holds_of_base (by decide)
+    ((ModuloTheory.holds_iff DH.baseRegistry _).mp niAgreementInit_base)
+
+/-- **`lemma ni_agreement_resp`** of `dh.spthy`, modulo all of its equations. -/
+theorem ni_agreement_resp : Properties.niAgreementResp :=
+  Modulo.holds_of_base (by decide)
+    ((ModuloTheory.holds_iff DH.baseRegistry _).mp niAgreementResp_base)
+
+/-- **`lemma i_agreement_init`** of `dh.spthy`, modulo all of its equations. -/
+theorem i_agreement_init : Properties.iAgreementInit :=
+  Modulo.holds_of_base (by decide)
+    ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementInit_base)
+
+/-- **`lemma i_agreement_resp`** of `dh.spthy`, modulo all of its equations. -/
+theorem i_agreement_resp : Properties.iAgreementResp :=
+  Modulo.holds_of_base (by decide)
+    ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementResp_base)
+
+set_option maxHeartbeats 1000000 in
+/-- `forward_secrecy`, in the checker's reading over the base model, by plan search. -/
+theorem forwardSecrecy_base :
+    ModuloTheory.Holds DH.baseRegistry ForwardSecrecy.Assembly.fsFormula := by
+  certify using TemporarySources.sources
+
+/-- **`lemma forward_secrecy`** of `dh.spthy`, modulo all of its equations. -/
+theorem forward_secrecy : Properties.forwardSecrecy :=
+  Modulo.holds_of_base (by decide)
+    ((ModuloTheory.holds_iff DH.baseRegistry _).mp forwardSecrecy_base)
+
+end TamaleanDHExample.Certified

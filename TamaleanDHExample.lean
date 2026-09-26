@@ -12,6 +12,10 @@ import TamaleanDHExample.KeyExposure
 import TamaleanDHExample.KeyAlgebra
 import TamaleanDHExample.KeySecrecy
 import TamaleanDHExample.SignatureOrigin
+import TamaleanDHExample.SignatureSource
+import TamaleanDHExample.ExposureLaw
+import TamaleanDHExample.TemporarySources
+import TamaleanDHExample.Certified
 import TamaleanDHExample.ForwardSecrecy
 import TamaleanDHExample.GroundVerify
 import TamaleanDHExample.Lemmas

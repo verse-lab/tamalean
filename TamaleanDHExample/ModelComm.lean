@@ -146,6 +146,8 @@ example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbol
 /- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
 example : builtinSymbols = [Fun.exp] := rfl
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
+/- No equation mentions a fresh name: the open-equality closer's gate is on. -/
+example : registry.theory.openSubst = true := by decide
 example : rtheory.equations
     = (RTheory.ofAC (AC.towerSpec₁ Fun.exp)).equations ++ destructors.equations := rfl
 example : Alice_recvAndSendRule.valid .protocol = true := rfl

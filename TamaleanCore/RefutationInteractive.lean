@@ -812,6 +812,19 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainUnique)
         #[sc.sig, ← actE sc A, ← patE sc n,
           listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
+  | .actionOriginAt A slot => do
+      return mkAppN (mkConst ``Reduction.actionOriginAt) #[sc.sig, ← actE sc A, timeE slot]
+  | .splitEq a b => do
+      return mkAppN (mkConst ``Reduction.splitEq) #[sc.sig, termIdE a, termIdE b]
+  | .consumerCollide n chain off => do
+      let cs ← chain.mapM (factE sc)
+      return mkAppN (mkConst ``Reduction.consumerCollide)
+        #[sc.sig, ← patE sc n, listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
+  | .splitAtoms l r => do
+      return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
+  | .conclusionEq F G s t => do
+      return mkAppN (mkConst ``Reduction.conclusionEq)
+        #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]

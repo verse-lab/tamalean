@@ -155,7 +155,7 @@ private theorem honestFreshSlot_mem
         · exact .inl (List.contains_iff_mem.mp hi1)
         · exact .inr (List.contains_iff_mem.mp hregister)
       next _ => simp at heq
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ =>
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ =>
       simp at heq
 
 /-- The honest freshness use the guard witnesses.  Matching is modulo the theory, so what
@@ -427,7 +427,7 @@ private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
     rw [List.mem_filterMap] at hmem
     obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
     cases c0 with
-    | formula _ | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ =>
+    | formula _ | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ =>
         simp at hc0eq
     | premiseAt F slot' =>
         cases F with
