@@ -6,10 +6,9 @@ import TamaleanCore.RefutationInteractive
 /-!
 # `dh.spthy`'s security lemmas, found by the plan search
 
-`Lemmas.lean` proves these lemmas of `dh.spthy` by hand.  Here `certify` finds their
-refutation plans and the kernel checks them, over `DH.baseRegistry`; the result is then
-transferred to the upstream statements over `DH.registry`, exactly as the hand proofs are
-(`Modulo.holds_of_base`).
+`certify` finds the refutation plans of these lemmas of `dh.spthy` and the kernel checks
+them, over `DH.baseRegistry`; the result is then transferred to the upstream statements over
+`DH.registry` (`Modulo.holds_of_base`).  `Lemmas.lean` collects all seven lemmas.
 
 The contradiction that closes each non-injective proof is the one Tamarin finds by
 unification: Alice's key `Y^x` and Bob's key `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among
