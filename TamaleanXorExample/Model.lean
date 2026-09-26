@@ -126,6 +126,8 @@ example : (AttackerRules.kdTheoryRules protocolSig builtinSymbols).map (·.rule.
 
 /-- The carrier: the xor rewrite theory with the two projections layered on top. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
+/- No equation mentions a fresh name: the open-equality closer's gate is on. -/
+example : registry.theory.openSubst = true := by decide
 
 example : rtheory.equations
     = (TamaleanTheories.Xor.xorTheory Fun.xor Fun.zero).equations

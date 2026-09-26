@@ -157,6 +157,10 @@ example : groundRules.equations =
 previous carrier. -/
 example : baseRegistry.rules = registry.rules := rfl
 example : baseRegistry.theory = GTheory.ofRTheory baseRtheory := rfl
+/- No equation mentions a fresh name, so the checker may compare open terms modulo `E`
+(`GTheory.openSubst`, the gate of the open-equality closer). -/
+example : registry.theory.openSubst = true := by decide
+example : baseRegistry.theory.openSubst = true := by decide
 /- `verify` and `true` stay constructors: the attacker keeps `c_verify` and `c_true`. -/
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : protocolSig.isDestructor Fun.«true» = false := rfl

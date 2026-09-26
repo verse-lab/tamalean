@@ -51,7 +51,7 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
     {c : Constraint Sig} (hc : c.holds registry dt tv iv)
     (hchk : clashEqConstraint registry.theory c = true) : False := by
   cases c with
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ =>
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ =>
       simp [clashEqConstraint] at hchk
   | formula phi =>
       cases phi with

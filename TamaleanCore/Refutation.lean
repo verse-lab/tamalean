@@ -48,22 +48,28 @@ unbounded plan tree.
 
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
-There is exactly **one** closer: `contra`. The verified Boolean checker recognizes
-complementary signed NNF atoms, an observed action against a universal negative
-action, incompatible rule identities at equal slots, and a fresh term equated
-with a function application. The interactive replay tactic additionally tries
-`omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
+There is exactly **one** `Closer` constructor: `contra`. The syntactic checker
+(`checkCloser`) recognizes complementary signed NNF atoms, an observed action against
+a universal negative action, incompatible rule identities at equal slots, and a fresh
+term equated with a function application.  The closer the plan checker runs,
+`checkCloserT`, adds tests that need the registry's equational theory: an equation
+refuted modulo the theory, a contradiction once the context's equations are substituted
+and open terms compared modulo the theory, a sort or head clash, an equation distinct
+fresh names cannot satisfy, and an action ordered before a time guard's bound.  The
+interactive replay tactic additionally tries `omega`/`simp_all`, but that does not
+enlarge `checkPlan` acceptance.
 
 Message-deduction rule-outs are exposed by fact-surfacing reductions that add
 side conditions, equations, or fresh-premise facts; `contra` only recognizes
 the resulting inconsistency.
 
-The rule: a verified lemma concluding `False` directly is the only thing that
-would be a closer — and in practice every such lemma decomposes into a
-fact-surfacing reduction plus `contra`.  So **a new impossibility is always a new
-reduction, never a new closer.**  `contra` does not pin the exact contradiction
-proof in the plan, but it is kernel-checked regardless, and the solver only emits
-it where it has already found the inconsistency.
+The rule of thumb: a verified lemma concluding `False` directly is the only thing that
+would be a closer, and most such lemmas decompose into a fact-surfacing reduction plus
+`contra`.  The theory-aware tests above are the exception: each decides a contradiction
+already present among the context's constraints modulo the theory, with nothing to
+surface.  `contra` does not pin the exact contradiction proof in the plan, but it is
+kernel-checked regardless, and the solver only emits it where it has already found the
+inconsistency.
 
 ## Plan = a tree; replay = the checker
 
@@ -160,6 +166,30 @@ inductive Reduction (Sig : GProtocolSignature) where
   bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
   | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
       (chain : List (GFactPattern Sig)) (off : Nat)
+  /-- `actionAtIdx_origin` at a named slot: like `actionOrigin`, for the observation of `A`
+  at `slot`.  `actionOrigin` always takes the newest observation of `A`; this reaches an
+  older, identical one (two `Commit`s with the same data, say). -/
+  | actionOriginAt (A : GActionPattern Sig) (slot : TimeMetaId)
+  /-- Case split on whether two metavariables denote equal terms (modulo the theory).  The
+  equal branch also restates the consumption constraints that mention `a` with `a` replaced
+  by `b`, so that syntactic reductions (`freshUnique`, `consumerCollide`) see the
+  identification. -/
+  | splitEq (a b : TermMetaId)
+  /-- Two steps consuming the top of a certified linear lineage chain that bottoms at
+  `Fr nPat` coincide (`chainConsumersCollide`), read off two `premiseAt` constraints that
+  are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
+  | consumerCollide (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
+  /-- Split the equation `l = r` of the context, whose metavariables all denote fresh names,
+  on the ways to identify them: one case per identification under which the two sides are
+  equal modulo the theory (none: the equation is contradictory).  Each case adds the
+  identifying equations with the restated consumption constraints, and the distinctness of
+  the classes (`fittingAssignments_sound`). -/
+  | splitAtoms (l r : Sig.GTermPattern)
+  /-- Two recorded conclusions `F` (of the step at `s`) and `G` (at `t`) of steps the context
+  identifies (`s = t`, or `#s = #t`), with one fact symbol, of a rule with a single conclusion
+  of that symbol: they are one fact — adds the equations of their arguments.  This merges two
+  instances of a rule found to be one step (Tamarin unifies such rule instances). -/
+  | conclusionEq (F G : GFactPattern Sig) (s t : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

@@ -515,6 +515,54 @@ theorem destrTop_gated :
     simp only [destrOpaque, destrShapeSafe, Bool.and_eq_true] at hf ⊢
     exact ⟨R.gated.opaque_shape f hf.1, hf.2⟩
 
+omit hc hd in
+/-- Unpacking the combined gate. -/
+theorem destrOpaque_iff {f : TSig.FunSym} :
+    destrOpaque R D f = true ↔ R.isOpaque f = true ∧ D.ruleFor f = none := by
+  simp only [destrOpaque, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+    Option.isSome_eq_false_iff, Option.isNone_iff_eq_none]
+
+/-- **The alien-head law for the combined carrier**: a theory or destructor symbol yields an
+opaque-headed result only by exposing a subterm of an argument. -/
+theorem destrTop_opaque_occurs :
+    NormOpaqueOccurs (norm (destrTop R D)) (fun f => !destrOpaque R D f) := by
+  intro f args hf g bs h hg
+  have hgd : destrOpaque R D g = true := by simpa using hg
+  obtain ⟨hgo, hgnone⟩ := (destrOpaque_iff R D).mp hgd
+  rw [norm_func] at h
+  set cs := args.map (norm (destrTop R D)) with hcs
+  have hcsR : ∀ c ∈ cs, Canon R.top c := by
+    intro c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_c_to_r R D hc hd (canon_norm (destrTop_topCanon R D hc hd) a)
+  suffices hsuf : ∃ c ∈ cs, (GTerm.func g bs).IsSubterm c by
+    obtain ⟨c, hcmem, hsub⟩ := hsuf
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
+    exact ⟨a, ha, hsub⟩
+  cases hfr : D.ruleFor f with
+  | some r =>
+      obtain ⟨hr, rfl⟩ := D.ruleFor_some hfr
+      cases hm : dmatchList r.args cs [] with
+      | some σ =>
+          rw [destrTop_of_match R D hfr hm] at h
+          obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
+          exact ⟨c, hcmem, h ▸ hsub⟩
+      | none =>
+          rw [destrTop_of_nomatch R D hfr hm,
+            top_opaque_id R D hc hd (hd.head_opaque r hr) hcsR] at h
+          injection h with h1 _
+          subst h1
+          exact absurd (hfr.symm.trans hgnone) (by simp)
+  | none =>
+      rw [destrTop_of_none R D hfr] at h
+      have hop : R.isOpaque f = false := by
+        have hfd : destrOpaque R D f = false := by simpa using hf
+        simpa [destrOpaque, hfr] using hfd
+      refine hc.alien_subterm f hop cs (.func g bs) (by rw [h]; exact .refl _) ?_
+      intro g' bs' heq
+      cases heq
+      exact hgo
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.TamaleanCore.RTheory.withDestructors : RTheory TSig where
@@ -529,6 +577,8 @@ def _root_.TamaleanCore.RTheory.withDestructors : RTheory TSig where
   isOpaque := destrOpaque R D
   shapeSafe := destrShapeSafe R D
   gated := destrTop_gated R D hc hd
+  alienHead := true
+  alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

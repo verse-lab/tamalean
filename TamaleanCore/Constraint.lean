@@ -46,6 +46,10 @@ inductive Constraint (Sig : GProtocolSignature) where
   | premiseAt (F : GFactPattern Sig) (slot : TimeMetaId)
   | termCondition (c : GTermCondition Sig.toGTermSignature)
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
+  /-- `F` is a conclusion of the step at `slot`.  Recorded for every conclusion of a rule
+  instance the producer and action-origin reductions introduce, so that two instances
+  later identified as the same step (`conclusionEq`) can be merged. -/
+  | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
   deriving DecidableEq
 
 namespace Constraint
@@ -97,6 +101,9 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .termCondition c => c.evalT registry.theory tv
   | .ruleAt rule slot =>
       ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = rule
+  | .conclusionAt F slot =>
+      ∃ h : iv slot < dt.length,
+        F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion
 
 def termMetas : Constraint Sig → List TermMetaId
   | .formula phi => phi.termMetas
@@ -105,12 +112,14 @@ def termMetas : Constraint Sig → List TermMetaId
   | .premiseAt F _ => F.metas
   | .termCondition c => c.metas
   | .ruleAt _ _ => []
+  | .conclusionAt F _ => F.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
   | .frPremise _ s | .factInState _ s | .premiseAt _ s => [s]
   | .termCondition _ => []
   | .ruleAt _ s => [s]
+  | .conclusionAt _ s => [s]
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (c : Constraint Sig)
@@ -123,6 +132,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | premiseAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | termCondition _ => simp [holds]
   | ruleAt rule slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
+  | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (c : Constraint Sig)
@@ -141,6 +151,9 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rw [GFactPattern.evalT_congr registry.theory F h]
   | termCondition condition => exact condition.evalT_congr registry.theory h
   | ruleAt _ _ => simp [holds]
+  | conclusionAt F slot =>
+      simp only [holds]
+      rw [GFactPattern.evalT_congr registry.theory F h]
 
 end Constraint
 
