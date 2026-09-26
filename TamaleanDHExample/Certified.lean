@@ -41,28 +41,82 @@ namespace TamaleanDHExample.Certified
 
 open TamaleanCore TamaleanDHExample
 
+/-! ## The formulas, in the checker's reading -/
+
+section Formulas
+
+open TamaleanDHExample.DH
+
+/-- The upstream `ni_agreement_init` formula. -/
+abbrev niAgreementInitFormula : TraceFormula DH.protocolSig :=
+  tamarinFormula
+    All A B x #i.
+      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+example : Properties.niAgreementInit = ModuloTheory.Holds DH.registry niAgreementInitFormula := rfl
+
+/-- The upstream `ni_agreement_resp` formula. -/
+abbrev niAgreementRespFormula : TraceFormula DH.protocolSig :=
+  tamarinFormula
+    All A B x #i.
+      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> (Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+example : Properties.niAgreementResp = ModuloTheory.Holds DH.registry niAgreementRespFormula := rfl
+
+/-- The upstream `i_agreement_init` formula. -/
+abbrev iAgreementInitFormula : TraceFormula DH.protocolSig :=
+  tamarinFormula
+    All A B x #i.
+      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
+              & (All #ii. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+example : Properties.iAgreementInit = ModuloTheory.Holds DH.registry iAgreementInitFormula := rfl
+
+/-- The upstream `i_agreement_resp` formula. -/
+abbrev iAgreementRespFormula : TraceFormula DH.protocolSig :=
+  tamarinFormula
+    All A B x #i.
+      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
+        ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
+              & (All #ii. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
+          | (Ex #k. Corrupt(A) @ #k)
+          | (Ex #l. Corrupt(B) @ #l)
+
+example : Properties.iAgreementResp = ModuloTheory.Holds DH.registry iAgreementRespFormula := rfl
+
+end Formulas
+
 set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementInit_base :
-    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.niAgreementInitFormula := by
+    ModuloTheory.Holds DH.baseRegistry niAgreementInitFormula := by
   certify
 
 set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_resp`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementResp_base :
-    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.niAgreementRespFormula := by
+    ModuloTheory.Holds DH.baseRegistry niAgreementRespFormula := by
   certify
 
 set_option maxHeartbeats 4000000 in
 /-- `i_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem iAgreementInit_base :
-    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.iAgreementInitFormula := by
+    ModuloTheory.Holds DH.baseRegistry iAgreementInitFormula := by
   certify 60
 
 set_option maxHeartbeats 4000000 in
 /-- `i_agreement_resp`, in the checker's reading over the base model, by plan search. -/
 theorem iAgreementResp_base :
-    ModuloTheory.Holds DH.baseRegistry SignatureOrigin.iAgreementRespFormula := by
+    ModuloTheory.Holds DH.baseRegistry iAgreementRespFormula := by
   certify 60
 
 /-- **`lemma ni_agreement_init`** of `dh.spthy`, modulo all of its equations. -/

@@ -1,4 +1,5 @@
 import TamaleanDHExample.SignatureSource
+import TamaleanDHExample.KeyExposure
 import TamaleanCore.ExposureCover
 
 /-!
@@ -18,7 +19,7 @@ mentions a rule.
 namespace TamaleanDHExample.ExposureLaw
 
 open TamaleanCore TamaleanCore.Exposure TamaleanDHExample
-open TamaleanDHExample.KeyExposure (Exposed exposedB dhSym nrm exposed_iff)
+open TamaleanDHExample.KeyExposure (Exposed dhSym nrm)
 open TamaleanDHExample.DH hiding registry rtheory
 open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
@@ -75,6 +76,9 @@ theorem consts : ConstsFixed registry.theory :=
 
 theorem payload : registry.freshPayloadCheck = true := by decide
 
+/-- The registry produces `Fr` facts only through `fr`. -/
+theorem frFromFresh : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
+
 /-- **The analysis for this model**, computed once: per rule consuming a fresh name, the
 outputs through which the attacker can learn that name.  A registered key only through
 `Corrupt_Ltk`; an ephemeral through `'g'^~x` and the signed message carrying it (every DH
@@ -97,12 +101,12 @@ theorem table_valid :
 
 /-- **The exposure refinement** for this model. -/
 def refined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
-  tableRefined registry dhOpen law consts payload KeySecrecy.frFromFresh table table_valid t
+  tableRefined registry dhOpen law consts payload frFromFresh table table_valid t
 
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
 honest fresh name.  (The model's default sources combine this refinement with the DH-key
 one, in `PossibilityLaw.lean`.) -/
 def source : SourceRefinement registry :=
-  tableSources registry dhOpen law consts payload KeySecrecy.frFromFresh table table_valid
+  tableSources registry dhOpen law consts payload frFromFresh table table_valid
 
 end TamaleanDHExample.ExposureLaw

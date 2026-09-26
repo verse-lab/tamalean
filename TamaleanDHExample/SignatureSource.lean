@@ -1,5 +1,4 @@
 import TamaleanDHExample.SignatureOrigin
-import TamaleanDHExample.KeySecrecy
 import TamaleanDHExample.SourcesGroup
 
 /-!
@@ -54,6 +53,92 @@ theorem norm_sign (a b : Term) :
     N (.func Fun.sign [a, b]) = .func Fun.sign [N a, N b] := by
   simp [Types.norm_argwise (f := Fun.sign) (by decide) [a, b]]
 
+/-! ## Steps that log `KU` -/
+
+/-- A rule that concludes and logs one `KU pat` concludes whatever it logs. -/
+theorem ku_conclusion_of_label {step : GStep protocolSig} {pat : protocolSig.GTermPattern}
+    (hC : step.lawfulRule.rule.conclusions = [.KU pat])
+    (hA : step.lawfulRule.rule.actions = [.KU pat]) {t : Term}
+    (h : GAction.KU t ∈ step.label) : GFact.KU t ∈ step.conclusion := by
+  rw [GStep.label, hA] at h
+  rw [GStep.conclusion, hC]
+  simp only [List.map_cons, List.map_nil, Multiset.mem_coe, List.mem_singleton,
+    evalT_actKU, GAction.KU.injEq] at h
+  simp [h]
+
+/-- **The steps that log `KU`** are `coerce`, `pub`, `gen_fresh` and the construction rules:
+protocol rules log protocol actions only, and the other attacker rules log no `KU`. -/
+theorem ku_label_rule {step : GStep protocolSig} (hmem : step.lawfulRule ∈ registry.rules)
+    {t : Term} (h : GAction.KU t ∈ step.label) :
+    step.lawfulRule = AttackerRules.coerce protocolSig ∨
+      step.lawfulRule = AttackerRules.pub protocolSig ∨
+      step.lawfulRule = AttackerRules.genFresh protocolSig ∨
+      ∃ f, protocolSig.isDestructor f = false ∧
+        step.lawfulRule.rule = AttackerRules.kuApplyRule protocolSig f := by
+  rcases rule_cases Types.registry_split hmem with hb | ⟨f, hf, hku⟩ | ⟨ax, _, hkd⟩ | hps
+  · rcases hb with h' | h' | h' | h' | h' | h' | h'
+    · rw [GStep.label, h'] at h
+      simp [AttackerRules.fr, GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
+        GActionPattern.eval] at h
+    · exact .inl h'
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inl h'))
+    · rw [GStep.label, h'] at h
+      simp [AttackerRules.isend, GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
+        GActionPattern.eval] at h
+    · rw [GStep.label, h'] at h; simp [AttackerRules.irecv] at h
+    · rw [GStep.label, h'] at h; simp [AttackerRules.iequality] at h
+  · exact .inr (.inr (.inr ⟨f, hf, hku⟩))
+  · rw [GStep.label, hkd] at h; simp [AttackerRules.kdApply, AttackerRules.kdApplyRule] at h
+  · rcases hps with ⟨f, -, -, i, -, hkdt⟩ | hps
+    · -- a theory-deconstruction step (`d_exp`, …) logs no action at all
+      obtain ⟨ap, hap, -⟩ := GStep.mem_label.mp h
+      rw [hkdt] at hap; simp [AttackerRules.kdTheoryRule] at hap
+    · obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp h
+      obtain ⟨s, args, rfl⟩ := Types.registry_split.action_shape hps hap
+      simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
+        GActionPattern.eval] at hev
+
+section Avail
+
+variable {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt)
+
+/-- A step's conclusions are available after it. -/
+private theorem conclusion_mem' {s s' : GState protocolSig} {ra : GStep protocolSig}
+    (h : GTransition registry s ra s') {f : GFact protocolSig} (hf : f ∈ ra.conclusion) :
+    f ∈ s' := by
+  cases h with
+  | mk ra frame hmem htheory hside hpers =>
+    by_cases hp : f.isPersistent = true
+    · refine GState.mem_def.mpr (Or.inr (Finset.mem_union.mpr (Or.inr ?_)))
+      rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
+      exact ⟨hf, hp⟩
+    · refine GState.mem_def.mpr (Or.inl (Multiset.mem_add.mpr (Or.inr ?_)))
+      rw [filterLinear, Multiset.mem_filter]
+      exact ⟨hf, by simpa using hp⟩
+
+include htr in
+/-- A fact the step at `j` concluded is available after the first `j + 1` steps. -/
+theorem avail_after {j : Nat} (hj : j < dt.length) {f : GFact protocolSig}
+    (hf : f ∈ (dt[j]'hj).conclusion) :
+    ∃ s, GSteps registry initialState (dt.take (j + 1)) s ∧ f ∈ s := by
+  obtain ⟨s0, s1, hpre0, htrans⟩ := htr.choose_spec.decompose hj
+  refine ⟨s1, ?_, conclusion_mem' htrans hf⟩
+  rw [List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some]
+  exact GSteps.ext hpre0 htrans
+
+include htr in
+/-- A step that logs `KU t` concludes `KU t`. -/
+theorem ku_conclusion_of_ku_label {j : Nat} (hj : j < dt.length) {t : Term}
+    (hlab : GAction.KU t ∈ (dt[j]'hj).label) : GFact.KU t ∈ (dt[j]'hj).conclusion := by
+  rcases ku_label_rule (registry.rule_mem_of_traces htr hj) hlab with h | h | h | ⟨f, _, h⟩
+  · exact ku_conclusion_of_label (pat := AttackerRules.x) (by rw [h]; rfl) (by rw [h]; rfl) hlab
+  · exact ku_conclusion_of_label (pat := AttackerRules.x) (by rw [h]; rfl) (by rw [h]; rfl) hlab
+  · exact ku_conclusion_of_label (pat := AttackerRules.x) (by rw [h]; rfl) (by rw [h]; rfl) hlab
+  · exact ku_conclusion_of_label (by rw [h]; rfl) (by rw [h]; rfl) hlab
+
+end Avail
+
 section SigSource
 variable {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt)
 
@@ -69,7 +154,7 @@ theorem conclusion_unique_of_ku_label {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Term} (h : GAction.KU t ∈ step.label)
     {F G : GFact protocolSig} (hF : F ∈ step.conclusion) (hG : G ∈ step.conclusion) :
     F = G := by
-  rcases KeySecrecy.ku_label_rule hmem h with h' | h' | h' | ⟨f, _, h'⟩
+  rcases ku_label_rule hmem h with h' | h' | h' | ⟨f, _, h'⟩
   · simp only [GStep.conclusion, h', AttackerRules.coerce, Multiset.mem_coe, List.map_cons,
       List.map_nil, List.mem_singleton] at hF hG
     rw [hF, hG]
@@ -139,8 +224,8 @@ theorem sig_source (m k : Term) {q : Nat}
     by_contra hne
     apply hmin (j + 1) (by omega)
     rcases hC with h | h
-    · exact .inl (KeySecrecy.avail_after htr hj h)
-    · exact .inr (KeySecrecy.avail_after htr hj h)
+    · exact .inl (avail_after htr hj h)
+    · exact .inr (avail_after htr hj h)
   rcases SignatureOrigin.sig_invariant htr m k q₀ _ (.refl _) hq₀ with
     ⟨r, hr, hrq₀, hps, hOut⟩ | ⟨j', hj', hj'q₀, hlab⟩
   · have hrj : r ≠ j := by
@@ -150,10 +235,10 @@ theorem sig_source (m k : Term) {q : Nat}
       · exact (proto_no_knowledge hr hps).1 h
       · exact (proto_no_knowledge hr hps).2 h
     left
-    obtain ⟨s, hs, hmem⟩ := KeySecrecy.avail_after htr hr hOut
+    obtain ⟨s, hs, hmem⟩ := avail_after htr hr hOut
     refine ⟨r + 1, by omega, s, hs, ?_⟩
     simpa [GTheory.normFact_eq, GFact.mapTerms, norm_sign, hmn, hkn] using hmem
-  · have hKUk := KeySecrecy.ku_conclusion_of_ku_label htr hj' hlab
+  · have hKUk := ku_conclusion_of_ku_label htr hj' hlab
     by_cases hj'j : j' = j
     · subst hj'j
       exfalso
@@ -165,7 +250,7 @@ theorem sig_source (m k : Term) {q : Nat}
       · have := conclusion_unique_of_ku_label hmem hlab h hKUk
         simp at this
     · right
-      obtain ⟨s, hs, hmem⟩ := KeySecrecy.avail_after htr hj' hKUk
+      obtain ⟨s, hs, hmem⟩ := avail_after htr hj' hKUk
       refine ⟨j' + 1, by omega, s, hs, ?_⟩
       simpa [GTheory.normFact_eq, GFact.mapTerms, hkn] using hmem
 

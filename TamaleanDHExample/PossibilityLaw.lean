@@ -84,7 +84,7 @@ theorem carrier : DHCarrier baseRegistry.theory view.S :=
 /-- **The DH-key refinement** for this model: no case for an honest key. -/
 def keyRefinedFor (t : protocolSig.GTermPattern) : RefinedSources baseRegistry (.KU t) :=
   keyRefined baseRegistry view carrier rfl names table table_valid ExposureLaw.payload
-    KeySecrecy.frFromFresh t
+    ExposureLaw.frFromFresh t
 
 /-- **The `KU` source** for this model: the exposure analysis for an honest name, then the
 possibility analysis for an honest DH key, then the raw sources. -/
