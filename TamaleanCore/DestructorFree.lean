@@ -1033,7 +1033,9 @@ theorem nrm_congr : ∀ (f : Fun) (as bs : List (GTerm tsig)), as.map nrm = bs.m
   · rw [nrm, nrm, nrmList_eq, nrmList_eq, h]
 
 /-- The carrier.  It is not argument-wise anywhere; `freshSafe` stays `false`. -/
-def theory : GTheory sig := GTheory.ofNormalizerWeak nrm nrm_idem nrm_fresh_occurs nrm_congr
+def theory : GTheory sig :=
+  GTheory.ofNormalizerWeak nrm nrm_idem ⟨fun _ => rfl, fun _ => rfl⟩
+    nrm_fresh_occurs nrm_congr
 
 /-- **It does satisfy `PreservesDestructorFree`**: the only thing it rewrites is `h(_)`,
 and it rewrites it to a public constant. -/

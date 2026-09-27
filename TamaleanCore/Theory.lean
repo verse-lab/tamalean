@@ -131,6 +131,16 @@ structure GTheory (Sig : GProtocolSignature) where
   never invents one.  (The weak law; every equational theory satisfies it.) -/
   normFreshOccurs : NormFreshOccurs normTerm := by
     intro f args n h; simp at h
+  /-- **Normalization fixes atoms.**
+
+  Every carrier in this repository is built from `Normalization.norm`, which is
+  structural (`norm nm (.fresh n) = .fresh n` is its first clause), so the
+  default `rfl` discharges it. It is stated separately because the only other
+  place it appears is inside `constructorStructural_sound`, which an AC carrier
+  cannot claim — leaving it unavailable exactly where a destructor-plus-AC
+  theory needs it. -/
+  normTerm_fresh : ∀ n, normTerm (.fresh n) = .fresh n := by intro _; rfl
+  normTerm_const : ∀ c, normTerm (.const c) = .const c := by intro _; rfl
   /-- The normalizer never collapses a constructor to a fresh atom.  Unlocks closer
   disjuncts 4 and 7 and the attacker's constructor-freshness argument. -/
   freshSafe : Bool := false
@@ -238,6 +248,7 @@ projection matching stays disabled unless a separately verified theory-aware
 matcher is installed. -/
 def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c)
     (func_not_fresh : ∀ f args, ¬(nrm (.func f args)).IsFresh)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
       nrm (.func f as) = nrm (.func f bs)) : GTheory Sig where
@@ -245,6 +256,8 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
   normFact := GFact.mapTerms nrm
   normAction := GAction.mapTerms nrm
   normTerm_idempotent := idempotent
+  normTerm_fresh := atoms_fixed.1
+  normTerm_const := atoms_fixed.2
   normFreshOccurs := .of_not_fresh func_not_fresh
   freshSafe := true
   freshSafe_sound := fun _ => func_not_fresh
@@ -259,6 +272,7 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
 disjuncts that rest on the strong law stay disabled. -/
 def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c)
     (fresh_occurs : NormFreshOccurs nrm)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
       nrm (.func f as) = nrm (.func f bs)) : GTheory Sig where
@@ -266,6 +280,8 @@ def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
   normFact := GFact.mapTerms nrm
   normAction := GAction.mapTerms nrm
   normTerm_idempotent := idempotent
+  normTerm_fresh := atoms_fixed.1
+  normTerm_const := atoms_fixed.2
   normFreshOccurs := fresh_occurs
   freshSafe := false
   normFunc_congr := func_congr

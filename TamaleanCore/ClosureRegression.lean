@@ -123,7 +123,8 @@ theorem nrm_not_strong : ¬ NormFuncNotFresh nrm := by
 
 /-- The carrier: a weak theory, so `freshSafe = false`. -/
 def weakTheory : GTheory sig :=
-  GTheory.ofNormalizerWeak nrm nrm_idempotent nrm_weak nrm_congr
+  GTheory.ofNormalizerWeak nrm nrm_idempotent ⟨fun _ => rfl, fun _ => rfl⟩
+    nrm_weak nrm_congr
 
 def weakReg : GRuleRegistry sig := { rules := [], theory := weakTheory }
 
