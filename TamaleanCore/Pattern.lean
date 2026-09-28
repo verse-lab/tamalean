@@ -627,7 +627,6 @@ end GFactPattern
 
 /-- An action fact with pattern arguments: mirrors `GAction`. -/
 inductive GActionPattern (Sig : GActionSignature) where
-  | Fresh : Sig.GTermPattern → GActionPattern Sig
   | K : Sig.GTermPattern → GActionPattern Sig
   | KU : Sig.GTermPattern → GActionPattern Sig
   | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTermPattern) → GActionPattern Sig
@@ -639,14 +638,12 @@ variable {Sig : GActionSignature}
 
 def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
   match ap with
-  | .Fresh t => .Fresh (t.eval tv)
   | .K t => .K (t.eval tv)
   | .KU t => .KU (t.eval tv)
   | .ProtoAction a args => .ProtoAction a (args.map (·.eval tv))
 
 /-- Embed a concrete action as a pattern. -/
 def ofAction : GAction Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (.concrete t)
   | .K t => .K (.concrete t)
   | .KU t => .KU (.concrete t)
   | .ProtoAction a args => .ProtoAction a (args.map .concrete)
@@ -656,10 +653,9 @@ def ofAction : GAction Sig → GActionPattern Sig
   cases a <;> simp [ofAction, eval, List.map_map, Function.comp_def]
 
 def metas : GActionPattern Sig → List TermMetaId
-  | .Fresh t | .K t | .KU t => t.metas
+  | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTermPattern.metas
 
-@[simp] lemma metas_Fresh (t : Sig.GTermPattern) : (Fresh t).metas = t.metas := rfl
 @[simp] lemma metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
 @[simp] lemma metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
 @[simp] lemma metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
@@ -680,7 +676,6 @@ lemma metaLt_mono {ap : GActionPattern Sig} {b1 b2 : TermMetaId}
 lemma eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
     (h : ∀ id ∈ ap.metas, tv₁ id = tv₂ id) : ap.eval tv₁ = ap.eval tv₂ := by
   cases ap with
-  | Fresh t => exact congrArg GAction.Fresh (GTermPattern.eval_congr t h)
   | K t => exact congrArg GAction.K (GTermPattern.eval_congr t h)
   | KU t => exact congrArg GAction.KU (GTermPattern.eval_congr t h)
   | ProtoAction a args =>
@@ -693,7 +688,6 @@ lemma eval_eq_of_metaLt {ap : GActionPattern Sig} {bound : TermMetaId}
   eval_congr ap fun id hid => heq id (hlt id hid)
 
 def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (t.subst σ)
   | .K t => .K (t.subst σ)
   | .KU t => .KU (t.subst σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
@@ -706,7 +700,6 @@ lemma eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig
 /-- Replace every syntactic occurrence of `src` by `dst` in the argument terms. -/
 def replaceP (ap : GActionPattern Sig) (src dst : Sig.GTermPattern) : GActionPattern Sig :=
   match ap with
-  | .Fresh t => .Fresh (t.replaceP src dst)
   | .K t => .K (t.replaceP src dst)
   | .KU t => .KU (t.replaceP src dst)
   | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.replaceP · src dst))
@@ -721,17 +714,15 @@ lemma replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
 /-- Action symbols applied to the declared number of arguments, with all
 argument patterns themselves well-formed. -/
 def wellFormed : GActionPattern Sig → Bool
-  | .Fresh t | .K t | .KU t => t.wellFormed
+  | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTermPattern.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
 def constructorOnly : GActionPattern Sig → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
+  | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTermPattern.constructorOnly
 
-@[simp] lemma constructorOnly_Fresh (t : Sig.GTermPattern) :
-    (Fresh t).constructorOnly = t.constructorOnly := rfl
 @[simp] lemma constructorOnly_K (t : Sig.GTermPattern) :
     (K t).constructorOnly = t.constructorOnly := rfl
 @[simp] lemma constructorOnly_KU (t : Sig.GTermPattern) :
@@ -740,7 +731,6 @@ def constructorOnly : GActionPattern Sig → Bool
     (ProtoAction a args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
 def toString : GActionPattern Sig → String
-  | .Fresh t => s!"Fresh({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>

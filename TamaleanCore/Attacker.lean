@@ -7,7 +7,7 @@ import TamaleanCore.Rewrite
 The signature-independent Dolev-Yao rules, provided once by the framework and
 prepended by every protocol's registry:
 
-* `fr` — freshness generation;
+* `fr` — freshness generation, Tamarin's Fresh rule `[] --[]-> [Fr(~x)]`;
 * `pub` — the attacker knows all public constants;
 * `gen_fresh` — the attacker can generate its own fresh values;
 * `irecv` / `isend` — the network is the attacker: sent messages enter the
@@ -49,14 +49,24 @@ variable (Sig : GProtocolSignature)
 abbrev x_id : TermMetaId := ⟨0⟩
 abbrev x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar x_id
 
-/-- `[] --[Fresh ~x]-> [Fr ~x]` — freshness generation.  Uniqueness of
-generated names is enforced by trace validity, not by the rule itself. -/
+/-- `[] --[]-> [Fr(~x)]` — freshness generation, exactly Tamarin's built-in Fresh rule.
+Tamarin builds its instances in `lib/theory/src/Theory/Constraint/Solver/Reduction.hs` as
+`Rule (ProtoInfo (ProtoRuleACInstInfo FreshRule mempty [])) [] [freshFact m] [] [m]`: no
+premises, the one conclusion `Fr(m)`, and no action.  So the rule logs nothing, and a
+trace carries no label for the names it generates.  The `isFresh` side condition is the
+sort of Tamarin's `~x`.
+
+That a name is generated at most once is not part of the rule.  It is trace validity,
+`GDetailedTrace.FreshUnique`: two steps concluding the same `Fr(t)` are one step.  This is
+Tamarin's constraint rule DG4 (`enforceNodeUniqueness` in
+`lib/theory/src/Theory/Constraint/Solver/Simplify.hs`), which merges any two Fresh-rule
+nodes with the same instance. -/
 def fr : GLawfulProtocolRule Sig where
   rule :=
     { name := "fr"
       params := [x_id]
       premises := []
-      actions := [.Fresh x]
+      actions := []
       conclusions := [.Fr x]
       sideConditions := [.isFresh x] }
   role := .attacker

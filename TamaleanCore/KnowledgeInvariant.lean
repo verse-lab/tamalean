@@ -116,7 +116,7 @@ theorem action_shape (hs : ProtocolSplit registry axioms ps thys) {R : GLawfulPr
   have hcheck := List.all_eq_true.mp hA ap hap
   cases ap with
   | ProtoAction s args => exact ⟨s, args, rfl⟩
-  | Fresh _ | K _ | KU _ => simp at hcheck
+  | K _ | KU _ => simp at hcheck
 
 end ProtocolSplit
 

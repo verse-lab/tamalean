@@ -66,7 +66,7 @@ theorem GActionPattern.evalT_congr_normTerm (T : GTheory Sig) (A : GActionPatter
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | Fresh p | K p | KU p =>
+  | K p | KU p =>
       simp only [GActionPattern.eval, GAction.mapTerms, h p]
   | ProtoAction a args =>
       simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
@@ -104,7 +104,7 @@ theorem GActionPattern.eval_constructorOnly_of_metas (A : GActionPattern Sig)
     (hρ : ∀ m ∈ A.metas, (ρ m).DestructorFree) :
     (A.eval ρ).constructorOnly = true := by
   cases A with
-  | Fresh p | K p | KU p =>
+  | K p | KU p =>
       exact GTermPattern.destructorFree_eval p hA hρ
   | ProtoAction a args =>
       simp only [GActionPattern.eval, GAction.constructorOnly, List.all_eq_true, List.mem_map]

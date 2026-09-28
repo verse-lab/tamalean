@@ -87,7 +87,7 @@ variable {Sig : GProtocolSignature}
 theorem eval_determines (ap : GActionPattern Sig) {v₁ v₂ : Sig.TermValuation}
     (h : ap.eval v₁ = ap.eval v₂) : ∀ id ∈ ap.metas, v₁ id = v₂ id := by
   cases ap with
-  | Fresh t | K t | KU t =>
+  | K t | KU t =>
     simp only [eval] at h
     exact GTermPattern.eval_determines t (by injection h)
   | ProtoAction a args =>

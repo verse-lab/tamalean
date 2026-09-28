@@ -13,9 +13,11 @@ A protocol declares its vocabulary by providing a `ProtocolSignature`:
 The framework contributes the built-in fact/action symbols, yielding the
 protocol's fact and action types `GFact Sig` and `GAction Sig`:
 
-* built-in facts `In`, `Out`, `Fr`, `KD`, `KU` and built-in actions `Fresh`,
-  `K`, `KU` are structural constructors — the built-in rules and the
-  framework's syntactic guarantees refer to them generically;
+* built-in facts `In`, `Out`, `Fr`, `KD`, `KU` and built-in actions `K`, `KU`
+  are structural constructors — the built-in rules and the framework's
+  syntactic guarantees refer to them generically.  As in Tamarin, there is no
+  built-in freshness action: the `fr` rule logs nothing, and a model that
+  wants a `Fresh(~n)` label declares it as its own action;
 * everything protocol-specific is a `proto` fact/action: a declared symbol
   applied to a list of terms.
 
@@ -133,7 +135,6 @@ end GFact
 /-- An action fact (trace label) over an action signature: framework built-ins
 plus the protocol's action facts. -/
 inductive GAction (Sig : GActionSignature) where
-  | Fresh : Sig.GTerm → GAction Sig
   | K : Sig.GTerm → GAction Sig
   | KU : Sig.GTerm → GAction Sig
   | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTerm) → GAction Sig
@@ -146,12 +147,11 @@ variable {Sig : GActionSignature}
 /-- Action symbols applied to the declared number of arguments, with all
 argument terms themselves well-formed. -/
 def wellFormed : GAction Sig → Bool
-  | .Fresh t | .K t | .KU t => t.wellFormed
+  | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
 def toString : GAction Sig → String
-  | .Fresh t => s!"Fresh({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>

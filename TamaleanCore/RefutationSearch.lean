@@ -895,8 +895,8 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
 /-- `producer F` frontmost-first over unchased reachable facts.  Attacker
 facts are chased only when a refinement abstracts them; a fact-skeleton is
 chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
-demoted last (they matter only for Fresh-witness leaves).  Facts whose schema is a last
-resort are left to `lastResortMoves`. -/
+demoted last (their producer is the attacker's `fr`, which logs nothing).  Facts whose
+schema is a last resort are left to `lastResortMoves`. -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=

@@ -99,7 +99,7 @@ variable {Sig : GProtocolSignature}
 different protocol symbol, or a clashing argument.  Different constructors are
 always distinct, hence `true`. -/
 def clash : GActionPattern Sig → GActionPattern Sig → Bool
-  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => a.clash b
+  | .K a, .K b | .KU a, .KU b => a.clash b
   | .ProtoAction s as, .ProtoAction s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true
