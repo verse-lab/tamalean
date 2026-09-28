@@ -89,10 +89,10 @@ theorem alice_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry aliceKeySecr
 def aliceKeySecrecy : ReusableLemma DH.baseRegistry :=
   ReusableLemma.ofModuloHolds alice_key_secrecy_base
 
-/-- The model's sources without the DH-key possibility analysis: the sources lemma and the
-exposure analysis of honest names. -/
+/-- The model's sources without the DH-key possibility analysis: the derived signature source
+and the exposure analysis of honest names. -/
 def noPossibility : List (SourceRefinement DH.baseRegistry) :=
-  SignatureSource.sources ++ [ExposureLaw.source]
+  SignatureCheck.sources ++ [ExposureLaw.source]
 
 set_option maxHeartbeats 1000000 in
 /-- `bob_key_secrecy` over the base model, from `alice_key_secrecy`: its guard meets Bob's
