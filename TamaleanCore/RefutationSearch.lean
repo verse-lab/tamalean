@@ -1141,37 +1141,65 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
     Except (SearchError Sig) (Plan Sig) :=
   goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
 
-/-- `goGreedyKernel` with `synthPlanData`'s fallback passes: with a lemma seeded, a failed search
-runs again with only the instances that do not branch, and then without lemmas.  On failure it
-reports the first pass's reason, or a missing source a later pass found. -/
+/-! ## The search's passes
+
+With a lemma seeded, the search runs in up to three passes: with every useful instance of the
+lemmas; with only the instances that do not branch, and the ranking of the search without
+lemmas; and without lemmas.  A misleading lemma thus cannot cost a plan the search finds without
+it.  `synthPlanData` (behind `certify`) runs them with `goGreedyMin`, `check?` and `check!` with
+`goGreedyKernel`. -/
+
+/-- The memos of the search's passes, in order.  A context without a seeded lemma has one. -/
+def searchPasses (ctx : Ctx Sig) : List (Memo Sig) :=
+  if hasSeededLemma ctx then [{}, { cautious := true }, { saturate := false }] else [{}]
+
+/-- The memo of pass `i` (from `0`) of `searchPasses`. -/
+def passMemo (ctx : Ctx Sig) (i : Nat) : Memo Sig := (searchPasses ctx).getD i {}
+
+/-- Run `search` on the passes in order: the first plan found, with the index of its pass, or
+the failure to report, the first pass's, or a missing source a later pass found. -/
+def firstPass (search : Memo Sig → Except (SearchError Sig) (Plan Sig)) :
+    List (Memo Sig) → Except (SearchError Sig) (Nat × Plan Sig)
+  | [] => .error .exhausted
+  | memo :: rest =>
+      match search memo with
+      | .ok plan => .ok (0, plan)
+      | .error e =>
+          match firstPass search rest with
+          | .ok (i, plan) => .ok (i + 1, plan)
+          | .error e' => .error (e.pick e')
+
+/-- `goGreedyKernel` on the search's passes (`searchPasses`), run compiled: by `check!`'s
+`synthPlan`, and by `check?`'s precheck, which hands the kernel only the pass that succeeds. -/
 def goGreedyKernelPasses (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Except (SearchError Sig) (Plan Sig) :=
-  match goGreedyKernel registry refs fuel ctx {} with
-  | .ok plan => .ok plan
-  | .error e =>
-      if hasSeededLemma ctx then
-        match goGreedyKernel registry refs fuel ctx { cautious := true } with
-        | .ok plan => .ok plan
-        | .error e2 =>
-            match goGreedyKernel registry refs fuel ctx { saturate := false } with
-            | .ok plan => .ok plan
-            | .error e3 => .error (e.pick (e2.pick e3))
-      else .error e
+    Except (SearchError Sig) (Nat × Plan Sig) :=
+  firstPass (goGreedyKernel registry refs fuel ctx) (searchPasses ctx)
 
-/-- Render a `goGreedyKernel` outcome (`""` = success).  `check?` evaluates this
-through the **compiler** first — same code path as the kernel run, so a clean fast
-error report with no divergence risk. -/
-def synthOutcome (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
-  match goGreedyKernelPasses registry refs fuel ctx with
-  | .ok _ => ""
-  | .error (.missingSource F) =>
+/-- The message a failed search reports. -/
+def searchErrorMessage (fuel : Nat) : SearchError Sig → String
+  | .missingSource F =>
       s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
 context so its guard fires) and pass it via `using`"
-  | .error .exhausted =>
+  | .exhausted =>
       s!"search exhausted at the fuel bound {fuel} — no accepted move at some node, or the \
 bound ran out; raise it (`check? {fuel * 2}` / `check! {fuel * 2}`) or continue by hand"
+
+/-- `check?`'s compiled precheck: the pass whose `goGreedyKernel` search finds a plan (an index
+into `searchPasses`), or the failure to report.  The kernel then runs that pass alone. -/
+def synthPass (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Except String Nat :=
+  match goGreedyKernelPasses registry refs fuel ctx with
+  | .ok (i, _) => .ok i
+  | .error e => .error (searchErrorMessage fuel e)
+
+/-- Render a `goGreedyKernelPasses` outcome (`""` = success), through the **compiler**: a clean
+fast error report for `check!`, `refute!` and a failed `certify`. -/
+def synthOutcome (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
+  match synthPass registry refs fuel ctx with
+  | .ok _ => ""
+  | .error msg => msg
 
 /-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
 checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
@@ -1180,7 +1208,7 @@ and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
 def synthPlan (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
   match goGreedyKernelPasses registry refs fuel ctx with
-  | .ok p => p
+  | .ok (_, p) => p
   | .error _ => .close .contra
 
 /-- Synthesize a refutation plan for a seeded context: greedy pass first,
@@ -1259,125 +1287,6 @@ def planRenderList : List (Plan Sig) → String
   | [p] => planRender p
   | p :: ps => s!"{planRender p} | {planRenderList ps}"
 end
-
-
-
-/-! ## Certified synthesis: search in the elaborator, verify in the kernel
-
-`check?` pays for synthesis twice over: the kernel evaluates every *candidate*
-reduction the greedy search considers (≈13× the checker work of the plan it
-finally emits), and it does so through `whnf`, where each intermediate context
-is an allocated term.  `check!` avoids that by running the search compiled —
-but it leaves the plan symbolic, so `native_decide` evaluates
-`checkPlan … (synthPlan …)`, putting the *search itself* inside the trusted
-evaluation.
-
-Neither is necessary.  A plan is untrusted data: anything may produce it as
-long as `checkPlan` verifies it, and computation performed during elaboration
-leaves no trace in the proof term.  So the search can run compiled in the
-elaborator and hand the kernel its result — costing no axiom at all.
-
-The obstacle is reification: `Plan Sig` is signature-dependent, so a
-meta-program cannot name its type statically, and protocol symbols have no
-enumeration to print them from.  A **sketch** sidesteps both: it records only
-the search's *choices* — the index of the move taken at each node — and is
-signature-independent, so it evaluates and reifies as ordinary data.  The
-kernel replays those choices (`materialize`) and checks the plan they build
-(`checkPlan`), which is the same verified checker as always. -/
-
-/-- The choices a greedy run made, with no reference to the signature: the
-index (into `chaseMoves`) of the move taken at each node, or how the node
-closed.  Untrusted — `checkSketchPlan` re-derives and verifies everything. -/
-inductive Sketch where
-  /-- The node closed syntactically (`contra`). -/
-  | close
-  /-- The node closed through the saturation suffix. -/
-  | suffix
-  /-- Take move `move` of `chaseMoves`, then continue with one sub-sketch per
-  surviving branch. -/
-  | node (move : Nat) (subs : List Sketch)
-  deriving Inhabited, Repr
-
-/-- The first move `chaseMoves` offers that the checker accepts with progress,
-as an index into that list, with `acceptedMoves`' winners-first ranking (a move whose
-branches all close is taken before one that merely progresses).  It does not propose the
-nonce splits (`splitAtoms`, `splitEq`) that `acceptedMoves` puts next, so it can differ
-from it where an equation over nonces is pending; nothing calls it at present. -/
-def firstAcceptedIdx (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Option (Nat × Reduction Sig × List (Ctx Sig)) :=
-  let scored := (chaseMoves registry refs ctx memo).zipIdx.filterMap fun (r, i) =>
-    match checkReductionPruned registry refs ctx r with
-    | some [] => some (i, r, ([] : List (Ctx Sig)))
-    | some ctxs => if progresses ctx ctxs then some (i, r, ctxs) else none
-    | none => none
-  match scored.find? fun (_, _, ctxs) => ctxs.isEmpty with
-  | some win => some win
-  | none => scored.head?
-
-/-- Greedy search recording only its choices.  Mirrors `goGreedyKernel`, but is
-meant to run **compiled**, in the elaborator. -/
-def synthSketch (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Option Sketch
-  | fuel, ctx, memo =>
-    if leafCloses registry ctx then some .close
-    else match tryCloseSuffix registry refs ctx with
-      | some _ => some .suffix
-      | none =>
-        match fuel with
-        | 0 => none
-        | fuel + 1 =>
-          match firstAcceptedIdx registry refs ctx memo with
-          | none => none
-          | some (i, r, ctxs) =>
-              let memo' := Memo.update registry refs ctx memo r
-              let subs := ctxs.map fun c => synthSketch registry refs fuel c memo'
-              if subs.all Option.isSome then
-                some (.node i (subs.filterMap id))
-              else none
-
-/-- Rebuild the plan a sketch describes.  Untrusted: every reduction it selects
-is re-checked by `checkPlan`, and a sketch that does not describe a plan at all
-yields `none` (hence `false`). -/
-def materialize (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Sketch → Option (Plan Sig)
-  | _, _, _, .close => some (.close .contra)
-  | _, ctx, _, .suffix => tryCloseSuffix registry refs ctx
-  | 0, _, _, .node _ _ => none
-  | fuel + 1, ctx, memo, .node i subs =>
-      match (chaseMoves registry refs ctx memo)[i]? with
-      | none => none
-      | some r =>
-        match checkReductionPruned registry refs ctx r with
-        | none => none
-        | some ctxs =>
-          if ctxs.length = subs.length then
-            let memo' := Memo.update registry refs ctx memo r
-            let plans := (ctxs.zip subs).map fun (c, s) => materialize registry refs fuel c memo' s
-            if plans.all Option.isSome then some (.reduce r (plans.filterMap id)) else none
-          else none
-
-/-- Replay a sketch and check the plan it describes.  This is `checkPlan`
-composed with an untrusted reconstruction, so its soundness is `checkPlan`'s. -/
-def checkSketchPlan (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig)
-    (sk : Sketch) : Bool :=
-  match materialize registry refs fuel ctx {} sk with
-  | some plan => checkPlan registry refs ctx plan
-  | none => false
-
-theorem checkSketchPlan_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry))
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (fuel : Nat) (ctx : Ctx Sig) (sk : Sketch)
-    (h : checkSketchPlan registry refs fuel ctx sk = true) :
-    CtxRealized registry dt ctx → False := by
-  unfold checkSketchPlan at h
-  split at h
-  · exact checkPlan_sound registry refs htr hfu _ ctx h
-  · exact absurd h (by simp)
 
 
 
@@ -1481,26 +1390,24 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
 /-- The plan `certify` transports out of the kernel's world: synthesized
-minimal, encoded, and re-checked on the other side.  Seeded lemmas are instantiated as soon as
-their guards match, as Tamarin does.  The greedy search never backtracks, so if that search
-fails, it runs again with only the instances that do not branch, and then without lemmas: a
-misleading lemma cannot cost a plan the search finds without it.  It can cost plan size: every
-useful instance is taken, and one that the proof turns out not to need stays in the plan when
-later steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
-unneeded lemmas seeded). -/
+minimal, encoded, and re-checked on the other side, with the pass (`searchPasses`) that found
+it.  Seeded lemmas are instantiated as soon as their guards match, as Tamarin does.  The greedy
+search never backtracks, so if that search fails, it runs again with only the instances that do
+not branch, and then without lemmas: a misleading lemma cannot cost a plan the search finds
+without it.  It can cost plan size: every useful instance is taken, and one that the proof turns
+out not to need stays in the plan when later steps open what it added (MinimalPSK's agreement
+plans grow by a fifth to a quarter with unneeded lemmas seeded). -/
+def synthPlanDataPass (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Option (Nat × Checker.PlanD) :=
+  match firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx) with
+  | .ok (i, plan) => (Checker.encodePlan registry plan).map (i, ·)
+  | .error _ => none
+
+/-- `synthPlanDataPass` without the pass. -/
 def synthPlanData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option Checker.PlanD :=
-  match goGreedyMin registry refs fuel ctx {} with
-  | .ok plan => Checker.encodePlan registry plan
-  | .error _ =>
-      if hasSeededLemma ctx then
-        match goGreedyMin registry refs fuel ctx { cautious := true } with
-        | .ok plan => Checker.encodePlan registry plan
-        | .error _ =>
-            match goGreedyMin registry refs fuel ctx { saturate := false } with
-            | .ok plan => Checker.encodePlan registry plan
-            | .error _ => none
-      else none
+  (synthPlanDataPass registry refs fuel ctx).map (·.2)
 
 end TamaleanCore.Refutation.Search
