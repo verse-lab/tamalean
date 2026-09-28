@@ -12,7 +12,10 @@ rule's `valid` field is discharged by `rfl`, exactly as a hand-written rule's wa
 the smoke tests at the end pin the generated signature down symbol by symbol.
 
 The block is native `.spthy` spelling: `$A` public variables, `'1'` public constants,
-`-->` and `--[…]->` arrows — all exactly as Tamarin writes them.
+`-->` and `--[…]->` arrows — all exactly as Tamarin writes them.  It declares its symbols with
+`functions:` rather than `builtins: symmetric-encryption, hashing`, and it declares Tamarin's
+implicit pairing (`pair`, `fst`, `snd` and their equations) explicitly.  Both tools accept that
+as a restatement; it fixes the symbol order, and so the registry the stored plans are about.
 
 `Fresh(~n)` in `i1Send` is `minimal.spthy`'s own action on `I_1_send`, an ordinary protocol
 action like `Running`, so `runningImpliesFreshLemma` and the other lemmas that mention `Fresh`

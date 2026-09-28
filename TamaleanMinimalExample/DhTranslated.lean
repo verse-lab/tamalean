@@ -14,10 +14,15 @@ Tamarin's FULL DH theory (`TamaleanTheories.DHGroup.theory`).  Here we write
 `DHNormalizeDemo`) are stated for that fragment; results here are modulo the fragment, not
 Tamarin's DH theory.  (Stage M of the AC-engine plan moves the DH example to the full
 theory.)  Every instantiated fact/action is normalized before it reaches a trace or state.
+
+Like `TamaleanDHExample/Model.lean`, the block predates implicit pairing and keeps its registry
+with `set_option tamarin.pairProjections false`, the frontend's legacy (non-Tamarin) mode: no
+`fst`/`snd`, and `pair` declared at its first use.
 -/
 
 open TamaleanCore.Frontend
 
+set_option tamarin.pairProjections false in
 tamarin_theory Dh
 
 builtins: diffie-hellman-commutation

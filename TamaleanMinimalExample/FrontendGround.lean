@@ -21,10 +21,12 @@ The block emits two registries with the same rules:
 shapes the base can have:
 
 * `GrFree`: no builtin, no destructor.  The base is the empty AC theory, and its alien law
-  comes from `Composable`.
-* `GrDestr`: no builtin, with a destructor.  The base carrier is `ofRTheoryCS`, as for any
-  destructor model without a builtin.
-* `GrDH`: `diffie-hellman` with a destructor, the shape of `TamaleanDHExample/Model.lean`.
+  comes from `Composable`.  Every Tamarin theory has the pair projections, so this shape exists
+  only in the frontend's legacy mode (`set_option tamarin.pairProjections false`).
+* `GrDestr`: no builtin, with destructors (its own `extract`, and implicit pairing's `fst`
+  and `snd`).  The base carrier is `ofRTheoryCS`, as for any destructor model without a
+  builtin.
+* `GrDH`: `diffie-hellman` with destructors, the shape of `TamaleanDHExample/Model.lean`.
 
 The rejection test pins the error for an equation that is neither a destructor equation nor
 a ground one.
@@ -40,6 +42,7 @@ def redex {Sig : GProtocolSignature} (verify sign pk : Sig.FunSym) : Sig.GTerm :
 
 /-! ## No builtin, no destructor -/
 
+set_option tamarin.pairProjections false in
 tamarin_theory GrFree
 functions: sign/2, pk/1, verify/2, true/0
 equations: verify(sign(m, k), pk(k)) = true
@@ -82,7 +85,7 @@ end
 
 namespace GrDestr
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [extractAxiom] := rfl
+example : axioms = [extractAxiom, fstAxiom, sndAxiom] := rfl
 example : protocolSig.isDestructor Fun.extract = true := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
@@ -116,7 +119,7 @@ end
 
 namespace GrDH
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [extractAxiom] := rfl
+example : axioms = [extractAxiom, fstAxiom, sndAxiom] := rfl
 /-- The key is matched modulo DH. -/
 example : registry.theory.normTerm (.func .verify [
     .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],

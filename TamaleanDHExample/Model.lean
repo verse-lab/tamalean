@@ -39,12 +39,21 @@ search certifies the security lemmas over it (`Certified.lean`).
 
 Under this theory the two honest spellings of the shared key, `("g"^x)^y` and `("g"^y)^x`,
 both normalize to `"g"^(x*y)`, so they are identical at every semantic boundary.
+
+**Not yet Tamarin's pairing.**  The block is elaborated with
+`set_option tamarin.pairProjections false`, the frontend's legacy mode.  Tamarin (and the
+frontend by default) gives every theory the projections `fst`/`snd` with their equations; this
+model, and every result and stored plan about it, predates implicit pairing and is about the
+registry without them.  So its attacker lacks Tamarin's two pair-projection rules (the pairs of
+`dh.spthy` occur only inside action facts).  Dropping the option adds them; that changes the
+registry, and the proofs and plans over it must then be redone.
 -/
 
 namespace TamaleanDHExample
 
 open TamaleanCore.Frontend
 
+set_option tamarin.pairProjections false in
 tamarin_theory DH
 
 builtins: diffie-hellman
