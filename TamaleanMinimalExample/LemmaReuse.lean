@@ -46,44 +46,46 @@ open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
 
 /-! ## A test aid: the steps of a synthesized plan -/
 
-/-- The step tags of the plan `certify` synthesizes at a refutation leaf (empty if it finds
-none). -/
+/-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one. -/
 def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : List String :=
-  ((Refutation.Search.synthPlan? registry refs 26 ctx).map Refutation.Search.planTags).getD []
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (List String) :=
+  (Refutation.Search.synthPlan? registry refs 26 ctx).map Refutation.Search.planTags
 
 open Lean Meta in
-private unsafe def evalTagsImpl (e : Expr) : MetaM (List String) := do
-  evalExpr (List String) (← mkAppM ``List #[mkConst ``String]) e
+private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
+  evalExpr (Option (List String)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``String]]) e
 
 open Lean Meta in
 @[implemented_by evalTagsImpl]
-private def evalTags (_e : Expr) : MetaM (List String) := return []
+private def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
 
 open Lean Meta Elab Tactic in
 /-- The step tags of the plan synthesized at the current refutation leaf, against the
-registry's default sources.  The search runs compiled; the goal is left for the proof. -/
-def leafPlanTags : TacticM (List String) := do
+registry's default sources; an error if the search finds no plan.  The search runs compiled;
+the goal is left for the proof. -/
+def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
     let refs ← elabRefs registry none
-    evalTags (← mkAppM ``synthTags #[registry, refs, ctx])
+    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ctx]) with
+    | some tags => return tags
+    | none => throwError "{tactic}: the search finds no plan here"
 
 open Lean Elab Tactic in
 /-- `guard_plan_steps "t₁" … "tₙ"` fails unless the plan the search synthesizes at the current
 refutation leaf has a step tagged with each `tᵢ` (`Search.reductionTag`). -/
 elab (name := guardPlanSteps) "guard_plan_steps " tags:str* : tactic => do
-  let found ← leafPlanTags
+  let found ← leafPlanTags "guard_plan_steps"
   for t in tags do
     unless found.contains t.getString do
       throwError "guard_plan_steps: the synthesized plan has no `{t.getString}` step: {found}"
 
 open Lean Elab Tactic in
-/-- `guard_plan_lacks "t₁" … "tₙ"` fails if the plan the search synthesizes at the current
-refutation leaf has a step tagged with some `tᵢ`. -/
+/-- `guard_plan_lacks "t₁" … "tₙ"` fails if the search synthesizes no plan at the current
+refutation leaf, or one with a step tagged with some `tᵢ`. -/
 elab (name := guardPlanLacks) "guard_plan_lacks " tags:str* : tactic => do
-  let found ← leafPlanTags
+  let found ← leafPlanTags "guard_plan_lacks"
   for t in tags do
     if found.contains t.getString then
       throwError "guard_plan_lacks: the synthesized plan has a `{t.getString}` step: {found}"
