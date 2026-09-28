@@ -8,10 +8,11 @@ system's actions: `impliedFormulas` (`Theory/Constraint/System.hs`), called by t
 `S_∀` step `insertImpliedFormulas` (`Theory/Constraint/Solver/Simplify.hs`).  The guard's
 actions are matched one after another, each with the substitution found so far applied
 (`candidateSubsts`), by `matchAction` (`Theory/Constraint/System/Guarded.hs`), which matches
-**modulo AC**: `solveMatchLTerm` (`Term/Unification.hs`) runs a free matcher and hands every
-problem under an AC symbol to Maude.  The rest of the theory needs no matching of its own,
-because Tamarin keeps the constraint system in normal form for the theory's rewrite rules:
-`('g'^x)^y` is only ever present as `'g'^(x*y)`.
+**modulo AC**: `solveMatchLTerm` (`Term/Unification.hs`) first runs a free matcher
+(`matchRaw`), and as soon as that meets an AC or C symbol (`ACProblem`) it sends the whole
+matching problem to Maude (`matchViaMaude`), which returns every matcher modulo AC.  The rest
+of the theory needs no matching of its own, because Tamarin keeps the constraint system in
+normal form for the theory's rewrite rules: `('g'^x)^y` is only ever present as `'g'^(x*y)`.
 
 The search does the same over its own representation, whose contexts keep definitions as
 equations and terms unnormalized.  When an observation does not match a guard syntactically
@@ -28,8 +29,13 @@ forms.
 
 Open terms are normalized as the checker compares them (`openEq`): each metavariable becomes a
 fresh atom above every atom the term mentions, and is read back afterwards (`normPat`).  The AC
-symbols are the theory's own: the binary symbols its normalizer treats as associative and
-commutative (`acSymbols`, probed on atoms), `mult` for the DH group and `⊕` for xor.
+symbols are the theory's own, found by probing its normalizer on three distinct atoms
+(`acSymbols`): the binary symbols whose applications to atoms it identifies up to argument
+order and grouping, `mult` for the DH group and `⊕` for xor.  The probe assumes that a symbol
+that behaves so on atoms is associative and commutative (every AC symbol of Tamarin's builtin
+theories is), and it finds only AC symbols: a symbol that is commutative but not associative,
+such as the bilinear pairing's `em` (a C symbol, which Tamarin also hands to Maude), is matched
+positionally, so a matcher that needs its arguments swapped is missed.
 
 The search uses this only under a carrier that compares open terms modulo the theory
 (`GTheory.openSubst`) and is not constructor-structural.  A constructor-structural carrier (the
@@ -43,8 +49,11 @@ atom valuation compares the instantiated guard with the observation modulo the t
 the search does not take.  Like Tamarin's matching modulo AC on normal forms, it is not
 complete modulo the whole theory: a variable is never bound to a unit (`x ⊕ y` does not match a
 single atom with `y = zero`), and a cancellation is never undone (`x ⊕ a` does not match `b`
-with `x = a ⊕ b`).  Unlike Maude, it does not attempt an AC pattern that repeats an unbound
-variable (`x * x`).
+with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in two cases: an AC
+pattern that repeats an unbound variable (`x * x`), and an AC pattern whose `k` unbound
+variables would share the subject's remaining `r` elements in more than `dealCap` ways
+(`k ^ r`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
+too long or too deep to be matched.
 -/
 
 namespace TamaleanCore.Refutation.Search
@@ -96,11 +105,29 @@ def acSymbols (T : GTheory Sig) : List Sig.FunSym :=
 
 /-! ## Matching modulo AC -/
 
+mutual
+
+/-- The number of symbols and leaves of a pattern: it bounds the depth of every recursion into
+the pattern below. -/
+def patSize : Sig.GTermPattern → Nat
+  | .func _ args => patSizeList args + 1
+  | _ => 1
+
+def patSizeList : List Sig.GTermPattern → Nat
+  | [] => 0
+  | p :: ps => patSize p + patSizeList ps
+
+end
+
 /-- The elements of the `f`-spine of a pattern, down to depth `fuel`. -/
-def acElems (f : Sig.FunSym) : Nat → Sig.GTermPattern → List Sig.GTermPattern
+def acElemsN (f : Sig.FunSym) : Nat → Sig.GTermPattern → List Sig.GTermPattern
   | fuel + 1, .func g [a, b] =>
-      if g = f then acElems f fuel a ++ acElems f fuel b else [.func g [a, b]]
+      if g = f then acElemsN f fuel a ++ acElemsN f fuel b else [.func g [a, b]]
   | _, p => [p]
+
+/-- The elements of the `f`-spine of a pattern, however long the spine. -/
+def acElems (f : Sig.FunSym) (p : Sig.GTermPattern) : List Sig.GTermPattern :=
+  acElemsN f (patSize p) p
 
 /-- An `f`-spine with the given elements; a single element is itself. -/
 def acSpine (f : Sig.FunSym) : List Sig.GTermPattern → Sig.GTermPattern
@@ -135,9 +162,6 @@ def matchDistinct (m : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig �
       ss.zipIdx.flatMap fun (s, k) =>
         (m r s σ).flatMap fun σ' => matchDistinct m rs (ss.eraseIdx k) σ'
 
-/-- The depth to which `matchModAC` matches and `acElems` flattens. -/
-def matchFuel : Nat := 32
-
 /-- Match the elements `ps` of an AC pattern with head `f` against the elements `ss` of the
 subject: each element that is not an unbound variable of `vars` against a distinct subject
 element (`m`); then each variable bound meanwhile takes its value's elements, and the unbound
@@ -153,7 +177,7 @@ def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPatt
   (matchDistinct m (ps.filter fun p => (isVar p).isNone) ss σ).flatMap fun (σ', rest) =>
     let open_ := bare.filter fun v => (σ'.lookup v).isNone
     let taken := (bare.filter fun v => (σ'.lookup v).isSome).flatMap fun v =>
-      acElems f matchFuel ((σ'.lookup v).getD (.metaVar v))
+      acElems f ((σ'.lookup v).getD (.metaVar v))
     match removeEach eq taken rest with
     | none => []
     | some rest =>
@@ -167,7 +191,7 @@ def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPatt
 variables `vars` of the pattern, congruently at every symbol but those of `acs`, where the
 elements are matched as a multiset (`matchElems`).  Every other metavariable of the pattern
 is a constant, and so is every metavariable of the subject; `eq` compares a variable's value
-with a second occurrence.  `fuel` bounds the depth. -/
+with a second occurrence.  `fuel` bounds the depth; the size of the pattern suffices. -/
 def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
     (eq : Sig.GTermPattern → Sig.GTermPattern → Bool) :
     Nat → Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → List (Bindings Sig)
@@ -182,8 +206,8 @@ def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
   | fuel + 1, .func f ps, .func g ss, σ =>
       if f ≠ g then []
       else if acs.contains f then
-        matchElems vars eq f (matchModAC acs vars eq fuel) (acElems f matchFuel (.func f ps))
-          (acElems f matchFuel (.func g ss)) σ
+        matchElems vars eq f (matchModAC acs vars eq fuel) (acElems f (.func f ps))
+          (acElems f (.func g ss)) σ
       else if ps.length ≠ ss.length then []
       else (ps.zip ss).foldl (fun σs (p, s) => σs.flatMap (matchModAC acs vars eq fuel p s)) [σ]
   | _ + 1, _, _, _ => []
@@ -197,7 +221,7 @@ def matchActModE (T : GTheory Sig) (acs : List Sig.FunSym)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (xs : List TermMetaId)
     (G An : GActionPattern Sig) (σ : Bindings Sig) : List (Bindings Sig) :=
   let vars := xs.filter fun x => (σ.lookup x).isNone
-  let m := matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) matchFuel
+  let m := fun p => matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) (patSize p) p
   match normActPat T (resolveAct defs n (G.subst σ.toSubst)), An with
   | .Fresh p, .Fresh s | .K p, .K s | .KU p, .KU s => m p s σ
   | .ProtoAction a ps, .ProtoAction b ss =>

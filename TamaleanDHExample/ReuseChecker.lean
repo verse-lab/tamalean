@@ -18,7 +18,10 @@ constraint system: a key and the attacker's knowledge of it with the exponents i
 order, three exponents multiplied in another order and grouping (the AC of `mult`), a guard
 whose variables the rest of the guard needs bound with the exponents swapped, and an instance
 already taken at bindings equal modulo the theory.  These `decide` tests evaluate the search's
-move (`saturationMove?`) and the checker's step in the kernel.
+move (`saturationMove?`) and the checker's step in the kernel.  The lemma `fSwap` and the
+contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is reducible,
+`dhReducibleFunSig`; `Theory/Tools/Wellformedness.hs`): they stand for what a well-formed lemma
+meets after solving (`LemmaReuse.lean`).
 -/
 
 namespace TamaleanDHExample.ReuseChecker
