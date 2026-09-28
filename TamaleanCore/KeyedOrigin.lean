@@ -6,15 +6,18 @@ import TamaleanCore.DestructorLayer
 # Where a keyed term comes from, derived from the rules
 
 A signed protocol message `sign(m, k)` is attacker knowledge only if an honest role sent it, or
-the attacker knew the key `k`.  Tamarin's precomputed sources leave such a message partially
-deconstructed when a role echoes a part it received (Alice's `Y` in `dh.spthy`), and the model
-resolves that with a protocol-specific sources lemma, `types`, which Tamarin proves by induction
-over the trace.  This file derives a source that plays the same role from the rules, for any
-binary keyed symbol `sym` (key in the second position) and any model whose rules pass a
-decidable check:
+the attacker built it, knowing `m` and the key `k`.  Tamarin's precomputed sources leave such a
+message partially deconstructed when a role echoes a part it received (Alice's `Y` in
+`dh.spthy`), and the model resolves that with a protocol-specific sources lemma, `types`, which
+Tamarin proves by induction over the trace.  This file derives a source that plays the same
+role from the rules, for any binary keyed symbol `sym` (key in the second position) and any
+model whose rules pass a decidable check:
 
   if `sym(m, k)` is attacker knowledge after `q` steps, then before `q` a protocol step output
-  `Out(sym(m, k))`, or the attacker knew `k` (`source`).
+  `Out(sym(m, k))`, or the attacker knew `m` and `k` (`source`).
+
+The second case is the premises of Tamarin's construction rule for `sym`,
+`[KU(m), KU(k)] → KU(sym(m, k))`.
 
 ## The invariant
 
@@ -22,8 +25,9 @@ decidable check:
 that contains `sym(m, k)` makes the source hold.  The attacker's cases are generic:
 
 * **construction** at an argument-wise head: the constructed term is `sym(m, k)` itself, whose
-  key the step consumed as `KU` (logged earlier), or the term sits in an argument; at a head of
-  the equational builtin it sits in an argument by the carrier's alien law (`Carrier.alien`);
+  message and key the step consumed as `KU` (logged earlier), or the term sits in an argument;
+  at a head of the equational builtin it sits in an argument by the carrier's alien law
+  (`Carrier.alien`);
 * **deconstruction**: a destructor rule projects a variable reached from its carrier through
   argument-wise heads (`axiomOK`), so the result is a subterm of the carrier;
 * **theory deconstruction**, as construction at a theory head;
@@ -476,22 +480,28 @@ def SentBefore (ps : List (GLawfulProtocolRule Sig)) (dt : GDetailedTrace Sig) (
   ∃ r, ∃ hr : r < dt.length, r < p ∧ (dt[r]'hr).lawfulRule ∈ ps ∧
     GFact.Out S ∈ (dt[r]'hr).conclusion
 
-/-- `KU(k)` was logged before `p`. -/
-def KeyBefore (dt : GDetailedTrace Sig) (k : Sig.GTerm) (p : Nat) : Prop :=
-  ∃ j, ∃ hj : j < dt.length, j < p ∧ GAction.KU k ∈ (dt[j]'hj).label
+/-- `KU(t)` was logged before `p`. -/
+def LoggedBefore (dt : GDetailedTrace Sig) (t : Sig.GTerm) (p : Nat) : Prop :=
+  ∃ j, ∃ hj : j < dt.length, j < p ∧ GAction.KU t ∈ (dt[j]'hj).label
+
+theorem LoggedBefore.mono {dt : GDetailedTrace Sig} {t : Sig.GTerm} {p p' : Nat} (hle : p ≤ p')
+    (h : LoggedBefore dt t p) : LoggedBefore dt t p' := by
+  obtain ⟨j, hj, hjp, h⟩ := h
+  exact ⟨j, hj, Nat.lt_of_lt_of_le hjp hle, h⟩
 
 /-- The invariant's conclusion at `p`: `sym(m, k)` was sent by a protocol step before `p`, or
-its key was logged as `KU` before `p`.  Monotone in `p`. -/
+its message and its key were both logged as `KU` before `p` (the attacker built it, as with
+Tamarin's construction rule `[KU(m), KU(k)] → KU(sym(m, k))`).  Monotone in `p`. -/
 def Goal (ps : List (GLawfulProtocolRule Sig)) (dt : GDetailedTrace Sig) (sym : Sig.FunSym)
     (m k : Sig.GTerm) (p : Nat) : Prop :=
-  SentBefore ps dt (.func sym [m, k]) p ∨ KeyBefore dt k p
+  SentBefore ps dt (.func sym [m, k]) p ∨ (LoggedBefore dt m p ∧ LoggedBefore dt k p)
 
 theorem Goal.mono {ps : List (GLawfulProtocolRule Sig)} {dt : GDetailedTrace Sig}
     {sym : Sig.FunSym} {m k : Sig.GTerm} :
     ∀ p p', p ≤ p' → Goal ps dt sym m k p → Goal ps dt sym m k p' := by
-  rintro p p' hle (⟨r, hr, hrp, h⟩ | ⟨j, hj, hjp, h⟩)
+  rintro p p' hle (⟨r, hr, hrp, h⟩ | ⟨hm, hk⟩)
   · exact .inl ⟨r, hr, Nat.lt_of_lt_of_le hrp hle, h⟩
-  · exact .inr ⟨j, hj, Nat.lt_of_lt_of_le hjp hle, h⟩
+  · exact .inr ⟨hm.mono hle, hk.mono hle⟩
 
 section Origin
 
@@ -500,7 +510,8 @@ variable {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
   {P : PosTable Sig SF}
 
 /-- **The invariant**: whatever the attacker knows that contains `sym(m, k)`, after `p` steps,
-`sym(m, k)` was sent by a protocol step before `p`, or `KU(k)` was logged before `p`. -/
+`sym(m, k)` was sent by a protocol step before `p`, or `KU(m)` and `KU(k)` were logged before
+`p`. -/
 theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (m k : Sig.GTerm) :
     ∀ p T, (GTerm.func V.sym [m, k]).IsSubterm T → KnownAt registry dt p T →
@@ -522,14 +533,17 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
     rcases hk.funs f hnd with hw | ht
     · rw [hcar.argw f hw] at hsub
       rcases isSubterm_func_cases hsub with heq | ⟨c, hc, hsub'⟩
-      · -- the constructed term: its key was consumed as `KU`, logged earlier
+      · -- the constructed term: its message and key were consumed as `KU`, logged earlier
         injection heq with _ hargsEq
-        have hkm : k ∈ as.map registry.theory.normTerm := by rw [← hargsEq]; simp
-        obtain ⟨c, hc, hck⟩ := List.mem_map.mp hkm
-        have hKU := hargs c hc
-        rw [hck] at hKU
-        obtain ⟨j, hj, hjq, hlab⟩ := ku_logged hk.split hKU
-        exact .inr ⟨j, hj, Nat.lt_trans hjq hqp, hlab⟩
+        have hlog : ∀ t ∈ [m, k], LoggedBefore dt t p := by
+          intro t ht
+          have htm : t ∈ as.map registry.theory.normTerm := by rw [← hargsEq]; exact ht
+          obtain ⟨c, hc, hct⟩ := List.mem_map.mp htm
+          have hKU := hargs c hc
+          rw [hct] at hKU
+          obtain ⟨j, hj, hjq, hlab⟩ := ku_logged hk.split hKU
+          exact ⟨j, hj, Nat.lt_trans hjq hqp, hlab⟩
+        exact .inr ⟨hlog m (by simp), hlog k (by simp)⟩
       · obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
         exact below q hqp _ hsub' (.inl (hargs c' hc'))
     · obtain ⟨c, hc, hsub'⟩ := hcar.alien f ht as _ hsub
@@ -733,12 +747,13 @@ theorem known_normal {dt : GDetailedTrace Sig} {q : Nat} {S : Sig.GTerm}
     simpa [GTheory.normFact_eq, GFact.mapTerms] using this
 
 /-- **The source.**  If `sym(m, k)` is attacker knowledge after `q` steps, then before `q`
-either an honest output `Out(sym(m, k))` was available, or `KU(k)` was. -/
+either an honest output `Out(sym(m, k))` was available, or `KU(m)` and `KU(k)` were. -/
 theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (m k : Sig.GTerm) {q : Nat}
     (hK : KnownAt registry dt q (.func V.sym [m, k])) :
     ReachableFactBefore registry dt q (GFact.Out (.func V.sym [m, k])) ∨
-      ReachableFactBefore registry dt q (GFact.KU k) := by
+      (ReachableFactBefore registry dt q (GFact.KU m) ∧
+        ReachableFactBefore registry dt q (GFact.KU k)) := by
   classical
   have hSn := known_normal hK
   rw [hk.carrier.argw _ hk.carrier.sym_argw] at hSn
@@ -763,7 +778,7 @@ theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
     · exact .inl (avail_after htr hj h)
     · exact .inr (avail_after htr hj h)
   rcases origin hk htr hfu m k q₀ _ (.refl _) hq₀ with
-    ⟨r, hr, hrq₀, hps, hOut⟩ | ⟨j', hj', hj'q₀, hlab⟩
+    ⟨r, hr, hrq₀, hps, hOut⟩ | ⟨hlm, hlk⟩
   · have hrj : r ≠ j := by
       intro hrj
       subst hrj
@@ -775,32 +790,39 @@ theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
     refine ⟨r + 1, by omega, s, hs, ?_⟩
     rw [GTheory.normFact_eq]
     simpa [GFact.mapTerms, hk.carrier.argw _ hk.carrier.sym_argw, hmn, hkn] using hmem
-  · have hKUk := ku_conclusion_of_ku_label hk.split htr hj' hlab
-    by_cases hj'j : j' = j
-    · subst hj'j
-      exfalso
-      have hmem := registry.rule_mem_of_traces htr hj'
-      rcases hC with h | h
-      · have := conclusion_unique_of_ku_label hk.split hmem hlab h hKUk
-        simp only [GFact.KU.injEq] at this
-        have hsz := congrArg sizeOf this
-        simp at hsz
-        omega
-      · have := conclusion_unique_of_ku_label hk.split hmem hlab h hKUk
-        simp at this
-    · right
-      obtain ⟨s, hs, hmem⟩ := avail_after htr hj' hKUk
-      refine ⟨j' + 1, by omega, s, hs, ?_⟩
-      rw [GTheory.normFact_eq]
-      simpa [GFact.mapTerms, hkn] using hmem
+  · -- an argument logged before `q₀` was logged before the step `j` that first concluded
+    -- `sym(m, k)`: a step logging `KU` concludes only that, and an argument is smaller
+    have hreach : ∀ t, sizeOf t < sizeOf (GTerm.func V.sym [m, k]) →
+        registry.theory.normTerm t = t → LoggedBefore dt t q₀ →
+        ReachableFactBefore registry dt q (GFact.KU t) := by
+      intro t hsz htn ⟨j', hj', hj'q₀, hlab⟩
+      have hKUt := ku_conclusion_of_ku_label hk.split htr hj' hlab
+      by_cases hj'j : j' = j
+      · subst hj'j
+        exfalso
+        have hmem := registry.rule_mem_of_traces htr hj'
+        rcases hC with h | h
+        · have := conclusion_unique_of_ku_label hk.split hmem hlab h hKUt
+          simp only [GFact.KU.injEq] at this
+          rw [this] at hsz
+          exact Nat.lt_irrefl _ hsz
+        · have := conclusion_unique_of_ku_label hk.split hmem hlab h hKUt
+          simp at this
+      · obtain ⟨s, hs, hmem⟩ := avail_after htr hj' hKUt
+        refine ⟨j' + 1, by omega, s, hs, ?_⟩
+        rw [GTheory.normFact_eq]
+        simpa [GFact.mapTerms, htn] using hmem
+    right
+    exact ⟨hreach m (by simp; omega) hmn hlm, hreach k (by simp; omega) hkn hlk⟩
 
 /-! ## Packaged as source refinements -/
 
-/-- The two cases: an honest output of the keyed term, or its key known. -/
+/-- The two cases: an honest output of the keyed term, or built by the attacker from its
+message and its key (Tamarin's construction rule for `sym`). -/
 def cases (sym : Sig.FunSym) (m k : Sig.GTermPattern) : List (FactSourceCase Sig) :=
   [{ description := "sent by an honest role",
      ingredientFacts := [.Out (.func sym [m, k])] },
-   { description := "key known", ingredientFacts := [.KU k] }]
+   { description := "built from its message and key", ingredientFacts := [.KU m, .KU k] }]
 
 /-- The shared soundness core: a realized context in which `sym(m, k)` is known at
 `querySlot`. -/
@@ -823,9 +845,10 @@ theorem cases_realize (hk : Checked V registry thys axioms ps P) (m k : Sig.GTer
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ?_⟩
     apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
     intro F hF
-    simp only [List.mem_singleton] at hF
-    subst F
-    rw [evalT_KU]; exact h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
+    rcases hF with rfl | rfl
+    · rw [evalT_KU]; exact h.1
+    · rw [evalT_KU]; exact h.2
 
 /-- The refined sources of `KU(sym(m, k))`. -/
 def refinedKU (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :

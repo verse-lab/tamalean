@@ -14,7 +14,7 @@ and the model supplies only data, checked by `decide`; nothing here is a proof a
 protocol.
 
 * **Signatures** (`TamaleanCore.KeyedOrigin`): a known `sign(m, k)` was sent by an honest role,
-  or the attacker knew `k`.  Tamarin gets this from `dh.spthy`'s protocol-specific sources
+  or the attacker knew `m` and `k`.  Tamarin gets this from `dh.spthy`'s protocol-specific sources
   lemma `types`, which it proves by induction; here it is derived from the rules.  The data is
   the view (the symbol `sign`, the carrier's argument-wise heads and the fragment's heads) and a
   table of the protocol-fact positions that never hold a signature, printed by
@@ -30,7 +30,7 @@ protocol.
 
 `TamaleanDHExample`'s model has the same rules over Tamarin's full DH theory.  Its exposure and
 possibility tables (`ExposureLaw.table`, `PossibilityLaw.table`) coincide with `expTable` and
-`possTable` here, and `leastTable` prints the same signature table for its base registry.
+`possTable` here, and its signature table (`SignatureCheck.table`) coincides with `sigTable`.
 -/
 
 namespace TamaleanMinimalExample.DhSources
