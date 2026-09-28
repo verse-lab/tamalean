@@ -19,7 +19,9 @@ the protocol moves are done.
   secrecy itself in seven steps (the search without it takes 88): the branch's `K(s)` becomes a
   logged `KU(s)`, which completes the guard.  `secrecy_KU` is itself found by the search: its
   antecedent's logged `KU(s)` is solved through the sources of the reachable `KU(s)`
-  (`Reduction.kuFact`), as Tamarin solves a `KU` action.
+  (`Reduction.kuFact`), as Tamarin solves a `KU` action.  That fact is recorded right after the
+  action, with no step between them, so a consequent ordered against the action's time is in
+  reach too (`secrecy_KU_ordered`).
 * A model can register lemmas that every bare `certify` seeds (`DefaultLemmas`).
 -/
 
@@ -64,6 +66,20 @@ def secrecyKU : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU)
 
 set_option maxRecDepth 8000 in
+/-- An initiator's nonce is known to the attacker only after a reveal of the initiator's key:
+the reveal is ordered before the knowledge action `KU(n) @ #j`.  `kuFact` records that the
+reachable `KU(n)` it solves is right after `#j`, with no step between them, so the reveal its
+sources find before that fact lies strictly before `#j`.  The same statement over every
+`Secret` is false: the responder accepts whatever nonce arrives under its key, so an attacker
+who knows a public name, then reveals the key and sends the name encrypted under it, makes the
+responder claim as secret a name the attacker knew before any reveal. -/
+theorem secrecy_KU_ordered :
+    tamarinProperty
+      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
+        ==> Ex #r. Reveal(I) @ #r & #r < #j := by
+  certify
+
+set_option maxRecDepth 8000 in
 /-- Nonce secrecy from `secrecy_KU`: a guard of two actions, completed by logging `KU(s)`. -/
 theorem nonce_secrecy_by_reuse : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
@@ -97,5 +113,6 @@ end DefaultSeeding
 #print axioms nonce_secrecy_by_reuse
 #print axioms running_implies_fresh_reuse
 #print axioms nonce_secrecy_by_default
+#print axioms secrecy_KU_ordered
 
 end TamaleanMinimalExample.LemmaReuse

@@ -157,8 +157,39 @@ example : inFromSendB registry = true := by decide
 
 private def ctxL : Ctx S := [.observed (.KU (mv 3)) ⟨2⟩]
 
+/-- The reachable `KU(?3)` sits at `#3`, right after `#2`: no step lies between them (the bound
+`#4` is above every slot of the context). -/
 example : checkReduction registry [] ctxL (.kuFact (mv 3) ⟨2⟩) =
-    some [[.factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨2⟩ ⟨3⟩] ++ ctxL] := by decide
+    some [[.factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨2⟩ ⟨3⟩, Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩]
+      ++ ctxL] := by decide
+
+/-! ## What the adjacency `kuFact` records gives the ordering
+
+A step `#9` before the reachable `KU` at `#3` is at or before the logged `KU` at `#2`, so a
+step `#14` before `#9` is strictly before `#2`; without the adjacency nothing orders `#14`
+against `#2`.  Every step after `#2` is at or after `#3`. -/
+
+private def ctxA : Ctx S :=
+  [Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩, .ltIdx ⟨2⟩ ⟨3⟩, .ltIdx ⟨9⟩ ⟨3⟩, .ltIdx ⟨14⟩ ⟨9⟩,
+   .ltIdx ⟨2⟩ ⟨7⟩, .ltIdx ⟨3⟩ ⟨8⟩, .ltIdx ⟨7⟩ ⟨11⟩]
+
+example : before ctxA ⟨14⟩ ⟨2⟩ = true := by decide
+example : before ctxA.tail ⟨14⟩ ⟨2⟩ = false := by decide
+example : before ctxA ⟨9⟩ ⟨2⟩ = false := by decide
+example : before ctxA ⟨2⟩ ⟨8⟩ = true := by decide
+example : before ctxA ⟨7⟩ ⟨3⟩ = false := by decide
+example : before ctxA ⟨3⟩ ⟨11⟩ = true := by decide
+example : before ctxA.tail ⟨3⟩ ⟨11⟩ = false := by decide
+
+/-- A reveal ordered before the reachable `KU` meets a time guard on the logged one. -/
+private def ctxT : Ctx S :=
+  [.observed (.ProtoAction .Reveal [mv 1]) ⟨14⟩,
+   .formula (.allT ⟨5⟩ (.or (.atom false (.action (.ProtoAction .Reveal [mv 1]) ⟨5⟩))
+     (.atom false (.tLt ⟨5⟩ ⟨2⟩))))] ++ ctxA
+
+example : timeGuardClash registry ctxT = true := by decide
+example : timeGuardClash registry (ctxT.erase (Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩)) = false := by
+  decide
 
 private def ctxI : Ctx S := [.factInState (.In (mv 3)) ⟨2⟩]
 
