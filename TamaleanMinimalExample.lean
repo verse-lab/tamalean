@@ -12,6 +12,7 @@ import TamaleanMinimalExample.Equalities
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
+import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK
