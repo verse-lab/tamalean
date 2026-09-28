@@ -16,6 +16,10 @@ The witness itself is still chosen by hand: there is no trace search here, only 
 A step fires when its rule is registered, its side conditions hold, its persistent premises are
 in the state and its linear premises are a sub-multiset of the state's linear facts, exactly the
 conditions of `GTransition`.
+
+A replay does not establish fresh-name uniqueness (`GDetailedTrace.FreshUnique`), which
+`GRuleRegistry.existsTrace` also asks of its witness.  That is a separate check, also by
+`decide`: `GDetailedTrace.freshUnique_of_occ`, as `TamaleanMinimalExample.DhTrace` uses it.
 -/
 
 namespace TamaleanCore
