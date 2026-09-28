@@ -561,9 +561,9 @@ private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
 private def evalSynthOutcome (_e : Expr) : MetaM String := return ""
 
 /-- `check!`: like `check?`, but the synthesized plan appears as a closed term
-(`synthPlan …`) and its acceptance is discharged by `native_decide` — no kernel
-search, so it scales to goals whose in-kernel synthesis would exhaust memory.
-Trust: adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
+(`synthPlan …`) and its acceptance is discharged by `native_decide`, so neither the
+(unminimized) search nor the check of its plan runs in the kernel.  The cost is trust:
+the proof adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
 `native_decide` proof. -/
 def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
@@ -908,10 +908,10 @@ private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
 
 /-- Shared back half of `certify`, `certify_leaf` and `check?`: synthesize from the current
 interactive leaf, reify the result as a literal plan, and let the kernel check it.  A failed
-search is reported as `tacticName`'s, suggesting `raise` (by default `tacticName` at twice the
-fuel) to run it again with more fuel, and then `failureHint`. -/
+search is reported as `tacticName`'s, suggesting `raiseHint?` (by default `tacticName` at twice
+the fuel) to run it again with more fuel, and then `failureHint`. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat) (raise : Option String := none) :
+    (refsStx? : Option Syntax) (fuel : Nat) (raiseHint? : Option String := none) :
     TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
@@ -921,7 +921,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let fuelE := mkNatLit fuel
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
-    let raise := toExpr (raise.getD s!"`{tacticName} {fuel * 2}`")
+    let raise := toExpr (raiseHint?.getD s!"`{tacticName} {fuel * 2}`")
     let planD ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
       | .ok d => pure d
@@ -1005,7 +1005,7 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "check?"
     "(continue by hand from `refute_enter` with \
 `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel (raise := s!"`check? {fuel * 2}` / `check! {fuel * 2}`")
+    refsStx? fuel (raiseHint? := s!"`check? {fuel * 2}` / `check! {fuel * 2}`")
 
 -- `check?` takes `[fuel] [using refs] [with lemmas]`, as `certify` does; without `with` it
 -- seeds the registry's `DefaultLemmas`.
