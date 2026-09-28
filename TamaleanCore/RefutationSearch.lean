@@ -26,10 +26,9 @@ The solver contributes only *choice*:
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
-  only the checker's case splits branch), run once: a failure is reported, never retried with
-  another configuration.  `certify` runs it compiled (`goGreedyMin`), `check?`, `check!` and
-  `refute!` run its kernel-reducible form (`goGreedyKernel`); `synthesize` adds a
-  depth-bounded backtracking DFS with iterative deepening as fallback, which no tactic uses.
+  only the checker's case splits branch; nothing is undone), run once: a failure is reported,
+  never retried with another configuration.  `certify` runs it compiled (`goGreedyMin`),
+  `check?`, `check!` and `refute!` run its kernel-reducible form (`goGreedyKernel`).
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -1302,30 +1301,6 @@ def combineBranches :
       | .ok _, .error e => .error e
       | .error e, .error e' => .error (e.pick e')
 
-/-- Backtracking driver: try every applicable chase move in ranking order,
-preferring an actionable `missingSource` when all fail. -/
-partial def goDFS (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | 0, ctx, _ => .error (stuckReason registry refs ctx)
-  | depth + 1, ctx, memo =>
-    if leafCloses registry ctx then .ok (.close .contra)
-    else match tryCloseSuffix registry refs ctx with
-      | some suffix => .ok suffix
-      | none =>
-        let rec tryMoves :
-            List (Reduction Sig × List (Ctx Sig)) → Except (SearchError Sig) (Plan Sig)
-          | [] => .error (stuckReason registry refs ctx)
-          | (r, ctxs) :: rest =>
-              match combineBranches (ctxs.map fun c =>
-                  goDFS registry refs depth c (Memo.update registry refs ctx memo r)) with
-              | .ok subs => .ok (.reduce r subs)
-              | .error e =>
-                  match tryMoves rest with
-                  | .ok p => .ok p
-                  | .error e' => .error (e.pick e')
-        tryMoves (acceptedMoves registry refs ctx memo)
-
 /-! ## Kernel-reducible greedy — the `check?` engine -/
 
 /-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
@@ -1362,7 +1337,7 @@ def goGreedyKernelB (registry : GRuleRegistry Sig)
                 goGreedyKernelB registry refs budget fuel' c memo')).map (.reduce r)
   termination_by structural b _ _ _ => b
 
-/-- `goGreedy` as a **total, structurally recursive** definition, so the whole search
+/-- The greedy search as a **total, structurally recursive** definition, so the whole search
 kernel-reduces: `check?` evaluates it via `Kernel.whnf` on the reflected goal context and hands
 the emitted plan straight to the verified checker.  The chain search is fueled, so the full
 closing suffix — `chainUnique` collisions included — is covered.  (Recursion through `List.map`
@@ -1395,24 +1370,6 @@ def synthPlan (registry : GRuleRegistry Sig)
   match goGreedyKernel registry refs fuel ctx {} with
   | .ok p => p
   | .error _ => .close .contra
-
-/-- Synthesize a refutation plan for a seeded context: greedy pass first,
-then iterative-deepening backtracking as fallback.  On failure returns the
-most actionable reason (a missing source, if any). -/
-def synthesize (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (seed : Ctx Sig)
-    (maxDepth : Nat := 26) : Except (SearchError Sig) (Plan Sig) :=
-  match goGreedyKernel registry refs maxDepth seed {} with
-  | .ok plan => .ok plan
-  | .error greedyErr =>
-      match (List.range (maxDepth + 1)).findSome? fun d =>
-          if d < 3 then none
-          else match goDFS registry refs d seed {} with
-            | .ok plan => some (.ok plan)
-            | .error (.missingSource F) => some (.error (.missingSource F))
-            | .error .exhausted => none with
-      | some result => result
-      | none => .error greedyErr
 
 /-! ## Debug aids (test-file only) -/
 

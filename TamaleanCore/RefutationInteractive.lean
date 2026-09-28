@@ -25,7 +25,7 @@ in the info view.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
-The interactive analogue of the plan synthesizer `RefutationSearch.goGreedy`.  They
+The interactive analogue of the plan search's greedy driver (`Search.goGreedyKernel`).  They
 read the reflected `ctx` back out of the goal and call the **existing** search
 functions to pick moves, then drive the basic tactics above.
 
@@ -290,7 +290,7 @@ def stuckMessage (registry refsExpr ctx : Expr) : TacticM MessageData := do
         add a `SourceRefinement` for it and pass it via `using`."
   | _ => return m!"no accepted move (search exhausted at this node)."
 
-/-- One greedy node action (mirrors a single `goGreedy` step): try the direct
+/-- One greedy node action (mirrors a single `goGreedyKernel` step): try the direct
 closer, then the saturation suffix, else the first accepted chase move.  Returns
 the successor obligation mvars (empty if the node closed).  Assumes `g.withContext`. -/
 def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
