@@ -1100,36 +1100,71 @@ partial def goDFS (registry : GRuleRegistry Sig)
 
 /-! ## Kernel-reducible greedy — the `check?` engine -/
 
-/-- `goGreedy` as a **total, fuel-structural** definition, so the whole search
-kernel-reduces: `check?` evaluates it via `Kernel.whnf` on the reflected goal
-context and hands the emitted plan straight to the verified checker.  The chain
-search is fueled, so the full closing suffix — `chainUnique` collisions
-included — is covered.  (Recursion through `List.map` on the structurally
-smaller fuel: the same shape as the kernel-reducing fuel checkers.) -/
-def goGreedyKernel (registry : GRuleRegistry Sig)
+/-- A saturation step (a lemma instance, or the `kuLog`/`inLog` a match needs first) that costs
+no search fuel: one of the first `freeSaturation` on the path.  Instantiating a lemma is
+simplification, not a proof step. -/
+def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
+  | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => memo.saturationSteps < freeSaturation
+  | _ => false
+
+/-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first
+`freeSaturation` saturation steps cost none (`Memo.freeStep`), as in `goGreedyMin`; `budget`
+bounds every step, so the recursion is structural on it and the whole search kernel-reduces.
+Started at `fuel + freeSaturation` it never binds before `fuel` does. -/
+def goGreedyKernelB (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | fuel, ctx, memo =>
+    Nat → Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
+  | budget, fuel, ctx, memo =>
     if leafCloses registry ctx then .ok (.close .contra)
     else match tryCloseSuffix registry refs ctx with
       | some suffix => .ok suffix
       | none =>
-        match fuel with
-        | 0 => .error (stuckReason registry refs ctx)
-        | fuel + 1 =>
+        match budget, fuel with
+        | 0, _ | _, 0 => .error (stuckReason registry refs ctx)
+        | budget + 1, fuel + 1 =>
           match acceptedMoves registry refs ctx memo with
           | [] => .error (stuckReason registry refs ctx)
           | (r, ctxs) :: _ =>
               let memo' := Memo.update registry refs ctx memo r
+              let fuel' := if memo.freeStep r then fuel + 1 else fuel
               (combineBranches (ctxs.map fun c =>
-                goGreedyKernel registry refs fuel c memo')).map (.reduce r)
+                goGreedyKernelB registry refs budget fuel' c memo')).map (.reduce r)
+  termination_by structural b _ _ _ => b
+
+/-- `goGreedy` as a **total, structurally recursive** definition, so the whole search
+kernel-reduces: `check?` evaluates it via `Kernel.whnf` on the reflected goal context and hands
+the emitted plan straight to the verified checker.  The chain search is fueled, so the full
+closing suffix — `chainUnique` collisions included — is covered.  (Recursion through `List.map`
+on the structurally smaller budget: the same shape as the kernel-reducing fuel checkers.) -/
+def goGreedyKernel (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Except (SearchError Sig) (Plan Sig) :=
+  goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
+
+/-- `goGreedyKernel` with `synthPlanData`'s fallback passes: with a lemma seeded, a failed search
+runs again with only the instances that do not branch, and then without lemmas.  On failure it
+reports the first pass's reason, or a missing source a later pass found. -/
+def goGreedyKernelPasses (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Except (SearchError Sig) (Plan Sig) :=
+  match goGreedyKernel registry refs fuel ctx {} with
+  | .ok plan => .ok plan
+  | .error e =>
+      if hasSeededLemma ctx then
+        match goGreedyKernel registry refs fuel ctx { cautious := true } with
+        | .ok plan => .ok plan
+        | .error e2 =>
+            match goGreedyKernel registry refs fuel ctx { saturate := false } with
+            | .ok plan => .ok plan
+            | .error e3 => .error (e.pick (e2.pick e3))
+      else .error e
 
 /-- Render a `goGreedyKernel` outcome (`""` = success).  `check?` evaluates this
 through the **compiler** first — same code path as the kernel run, so a clean fast
 error report with no divergence risk. -/
 def synthOutcome (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
-  match goGreedyKernel registry refs fuel ctx {} with
+  match goGreedyKernelPasses registry refs fuel ctx with
   | .ok _ => ""
   | .error (.missingSource F) =>
       s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
@@ -1144,7 +1179,7 @@ checker rejects, so `check!`'s acceptance proof fails cleanly rather than silent
 and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
 def synthPlan (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
-  match goGreedyKernel registry refs fuel ctx {} with
+  match goGreedyKernelPasses registry refs fuel ctx with
   | .ok p => p
   | .error _ => .close .contra
 
@@ -1439,10 +1474,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             let memo' := Memo.update registry refs ctx memo r
             -- instantiating a lemma is simplification, not a proof step: the first
             -- `freeSaturation` on a path cost no fuel
-            let fuel' := match r with
-              | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ =>
-                  if memo.saturationSteps < freeSaturation then fuel + 1 else fuel
-              | _ => fuel
+            let fuel' := if memo.freeStep r then fuel + 1 else fuel
             match combineBranches (ctxs.map fun c =>
                 goGreedyMin registry refs fuel' c memo') with
             | .error e => .error e

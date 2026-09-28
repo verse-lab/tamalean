@@ -15,11 +15,11 @@ with AC or rewrite equations (`Refutation.Search.matchActModE`).  It takes each 
 it records the instances taken on a path, and takes only instances that add something the
 context does not already hold.
 
-Lemmas are a feature of `certify` and of `reuse` in an interactive refutation; `check?` and
-`check!` do not seed them.
-
-A model registers the lemmas `certify` seeds by default with a `DefaultLemmas` instance
-(none by default); `certify … with lemmas` passes them explicitly.
+`certify`, `check?`, `check!` and `refute!` seed lemmas, and so does `reuse` at any point of an
+interactive refutation.  A model registers the lemmas they seed by default with a
+`DefaultLemmas` instance (none by default); `… with lemmas` passes them explicitly instead.
+`certify_leaf` and the step-by-step tactics seed nothing: they work on the context they are
+given.
 -/
 
 namespace TamaleanCore
@@ -77,8 +77,8 @@ theorem seed (L : ReusableLemma registry) (offM offT : Nat) {dt : GDetailedTrace
 
 end ReusableLemma
 
-/-- The lemmas `certify` seeds for a registry when none are given (none unless a model
-registers some). -/
+/-- The lemmas `certify`, `check?`, `check!` and `refute!` seed for a registry when no `with`
+clause gives them (none unless a model registers some). -/
 class DefaultLemmas (registry : GRuleRegistry Sig) where
   lemmas : List (ReusableLemma registry)
 

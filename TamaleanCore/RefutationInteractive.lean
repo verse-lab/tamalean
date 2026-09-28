@@ -133,6 +133,15 @@ elab "reuse " lemmasStx:term : tactic => do
     elabLemmas registry (some lemmasStx)
   seedLemmasCore lemmasExpr
 
+/-- Seed the lemmas of a `with` clause, or the registry's `DefaultLemmas` without one, into the
+current refutation goal: the entry of `certify`, `check?`, `check!` and `refute!`. -/
+def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  let lemmasExpr ← g.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal g
+    elabLemmas registry lemmasStx?
+  seedLemmasCore lemmasExpr
+
 /-- An empty per-path search memo for `sig`. -/
 def emptyMemo (sig : Expr) : MetaM Expr :=
   return mkApp (mkConst ``Search.Memo.empty) sig
@@ -522,7 +531,12 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
 The fully automatic mode: reflect the goal, run the kernel-reducible greedy search
 on the seed, and hand the emitted plan to the verified checker.  A compiled run of
 the *same* search reports failures fast and precisely (`missingSource`), so a
-failing `check?` tells you exactly where to start guiding by hand. -/
+failing `check?` tells you exactly where to start guiding by hand.
+
+`check?`, `check!` and `refute!` seed lemmas as `certify` does: those of a `with lemmas` clause,
+or else the registry's `DefaultLemmas` (none unless the model registers some).  The search then
+instantiates them before any other move, and falls back as `synthPlanData` does
+(`goGreedyKernelPasses`). -/
 
 private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
   evalExpr String (mkConst ``String) e
@@ -535,9 +549,11 @@ private def evalSynthOutcome (_e : Expr) : MetaM String := return ""
 search, so it scales to goals whose in-kernel synthesis would exhaust memory.
 Trust: adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
 `native_decide` proof. -/
-def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
+  seedWithClause lemmasStx?
   let g ← getMainGoal
   g.withContext do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
@@ -560,11 +576,14 @@ def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM
     replaceMainGoal []
 
 /-- `refute!`: the native finisher for an **interactive leaf** — what `check!` is for a
-whole property.  Synthesize a plan for the current reflected context (compiled precheck
-first, clean error on failure) and discharge the leaf via `native_decide` acceptance +
-`checkPlan_sound`.  The workhorse of mixed-mode proofs: guide the interesting steps by
-name, then `refute!` closes the remaining branch in seconds. -/
-def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+whole property.  Seed the lemmas (the `with` clause's, else the registry's `DefaultLemmas`) into
+the leaf, synthesize a plan for the resulting context (compiled precheck first, clean error on
+failure) and discharge the leaf via `native_decide` acceptance + `checkPlan_sound`.  The
+workhorse of mixed-mode proofs: guide the interesting steps by name, then `refute!` closes the
+remaining branch in seconds. -/
+def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  seedWithClause lemmasStx?
   let g ← getMainGoal
   g.withContext do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
@@ -584,12 +603,16 @@ def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Uni
       #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
   replaceMainGoal []
 
-def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+/-- `check? [fuel] [using refs] [with lemmas]`: reflect the goal, seed the lemmas, synthesize in
+the kernel and check the plan there. -/
+def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
+  seedWithClause lemmasStx?
   let g ← getMainGoal
   g.withContext do
-    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
@@ -599,10 +622,10 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit 
     unless msg.isEmpty do
       throwError "check?: {msg}\n(continue by hand from `refute_enter` with \
 `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    -- kernel synthesis, then the verified checker
-    let memo ← emptyMemo sig
+    -- kernel synthesis (with the fallback passes when a lemma is seeded), then the verified
+    -- checker
     let resV ← kernelWhnf
-      (← mkAppM ``Search.goGreedyKernel #[registry, refsExpr, fuelE, ctx, memo])
+      (← mkAppM ``Search.goGreedyKernelPasses #[registry, refsExpr, fuelE, ctx])
     match_expr resV with
     | Except.ok _ _ plan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr plan
@@ -668,22 +691,46 @@ elab "collide " n:(colGt num) " using " refsStx:term : tactic =>
 elab "saturate" : tactic => closeSuffixCore none
 elab "saturate " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
 
+-- `check?`, `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does;
+-- without `with` they seed the registry's `DefaultLemmas`.
 elab "check?" : tactic => checkSynthCore none
 elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.raw)
 elab "check?" fuel:num : tactic => checkSynthCore none fuel.getNat
 elab "check?" fuel:num " using " refsStx:term : tactic =>
   checkSynthCore (some refsStx.raw) fuel.getNat
+elab "check?" " with " ls:term : tactic => checkSynthCore none 26 (some ls.raw)
+elab "check?" fuel:num " with " ls:term : tactic =>
+  checkSynthCore none fuel.getNat (some ls.raw)
+elab "check?" " using " refsStx:term " with " ls:term : tactic =>
+  checkSynthCore (some refsStx.raw) 26 (some ls.raw)
+elab "check?" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  checkSynthCore (some refsStx.raw) fuel.getNat (some ls.raw)
 
 elab "refute!" : tactic => refuteNativeCore none
 elab "refute!" " using " refsStx:term : tactic => refuteNativeCore (some refsStx.raw)
+elab "refute!" fuel:num : tactic => refuteNativeCore none fuel.getNat
 elab "refute!" fuel:num " using " refsStx:term : tactic =>
   refuteNativeCore (some refsStx.raw) fuel.getNat
+elab "refute!" " with " ls:term : tactic => refuteNativeCore none 26 (some ls.raw)
+elab "refute!" fuel:num " with " ls:term : tactic =>
+  refuteNativeCore none fuel.getNat (some ls.raw)
+elab "refute!" " using " refsStx:term " with " ls:term : tactic =>
+  refuteNativeCore (some refsStx.raw) 26 (some ls.raw)
+elab "refute!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  refuteNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
 
 elab "check!" : tactic => checkSynthNativeCore none
 elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
 elab "check!" fuel:num : tactic => checkSynthNativeCore none fuel.getNat
 elab "check!" fuel:num " using " refsStx:term : tactic =>
   checkSynthNativeCore (some refsStx.raw) fuel.getNat
+elab "check!" " with " ls:term : tactic => checkSynthNativeCore none 26 (some ls.raw)
+elab "check!" fuel:num " with " ls:term : tactic =>
+  checkSynthNativeCore none fuel.getNat (some ls.raw)
+elab "check!" " using " refsStx:term " with " ls:term : tactic =>
+  checkSynthNativeCore (some refsStx.raw) 26 (some ls.raw)
+elab "check!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  checkSynthNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
 
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
@@ -942,11 +989,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return
-  let g ← getMainGoal
-  let lemmasExpr ← g.withContext do
-    let (_, registry, _, _) ← parseInteractiveGoal g
-    elabLemmas registry lemmasStx?
-  seedLemmasCore lemmasExpr
+  seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)" refsStx? fuel
 
