@@ -157,10 +157,8 @@ def kernelWhnf (e : Expr) : MetaM Expr := do
 /-- Reflect a concrete `GTerm` `Expr` into a `GTermPattern` `Expr`, matching
 against the recovered bindings `binds : metaId ↦ term`: a sub-term defeq to a
 bound term becomes the corresponding `.metaVar`; a `GTerm.func` recurses
-structurally; anything else is `.concrete`.  This is the consequent-side analogue
-of `tamarin_check`'s `termToPat` (which matches `fvar`s against the quantified
-variables); here the match is by definitional equality against the bound terms,
-so the reflected pattern evaluates back to the original term under `qv`. -/
+structurally; anything else is `.concrete`.  The match is by definitional equality against
+the bound terms, so the reflected pattern evaluates back to the original term under `qv`. -/
 private partial def reflectTermPat (tsig : Expr) (binds : Array (Nat × Expr)) (e : Expr) :
     MetaM Expr := do
   -- a sub-term that *is* one of the bound terms reflects to its meta variable

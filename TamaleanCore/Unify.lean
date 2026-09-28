@@ -18,10 +18,8 @@ the undetermined ones to fresh metas** — offset above every meta currently in
 scope (the query `F` and the consequent `C`), so they cannot clash.  Those fresh
 metas are new existential unknowns that further chasing constrains.
 
-This file provides the query-construction (`chaseFactQuery`) and an untrusted
-search that uses it, for review.  Wiring it into the verified
-`checkActionCert`/soundness (which needs the fresh metas' trace values threaded
-into the valuation) is the follow-up.
+This file provides the query construction (`chaseFactQuery`) and an untrusted search
+that uses it.
 -/
 
 namespace TamaleanCore

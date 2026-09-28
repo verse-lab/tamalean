@@ -7,11 +7,9 @@ Tamarin's property logic: a two-sorted first-order logic over traces.  This is
 the *deep* embedding — formulas as data — that the soundness/completeness
 meta-theory quantifies over (`∀ φ, …`, which a shallow `Prop` cannot express).
 
-In *practice* properties are written as ordinary Lean propositions (genuinely
-shallow); the `tamarin` tactic reflects such a goal into a `TraceFormula` φ,
-works on the deep side, and discharges the shallow goal via the bridge
-`⟦φ⟧ = <the shallow Prop>` (definitional up to `simp`).  So `TraceFormula`
-stays internal — users never see it.
+In *practice* properties are written with the `tamarinProperty` notation, which states
+that a `TraceFormula` φ holds on every trace of the registry (`ModuloTheory.Holds`); the
+refutation tactics work on φ.
 
 The interpreter `eval` is deliberately written to mirror Lean's own
 connectives (`∧`, `∨`, `→`, `∀`, `∃`, `=`, `<`), so `⟦φ⟧` reduces to exactly
