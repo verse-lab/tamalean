@@ -775,12 +775,15 @@ register_option certify.reportPass : Bool := {
   descr := "report which pass of the plan search found the plan certify checks"
 }
 
-private unsafe def evalPlanDataImpl (e : Expr) : MetaM (Option (Nat × Checker.PlanD)) := do
-  evalExpr (Option (Nat × Checker.PlanD))
-    (← mkAppM ``Option #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Checker.PlanD]]) e
+private unsafe def evalPlanReportImpl (e : Expr) :
+    MetaM (Except String (Nat × Checker.PlanD)) := do
+  evalExpr (Except String (Nat × Checker.PlanD))
+    (← mkAppM ``Except
+      #[mkConst ``String, ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Checker.PlanD]]) e
 
-@[implemented_by evalPlanDataImpl]
-private def evalPlanData (_e : Expr) : MetaM (Option (Nat × Checker.PlanD)) := return none
+@[implemented_by evalPlanReportImpl]
+private def evalPlanReport (_e : Expr) : MetaM (Except String (Nat × Checker.PlanD)) :=
+  return .error "not evaluated"
 
 /-! ## Rebuilding the plan as a term
 
@@ -979,14 +982,13 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
-    -- the search runs compiled, here in the elaborator: no axiom, no kernel work
-    let some (pass, planD) ← evalPlanData
-        (← mkAppM ``Search.synthPlanDataPass #[registry, refsExpr, fuelE, ctx])
-      | do
-        let msg ← evalSynthOutcome
-          (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-        throwError "{tacticName}: {if msg.isEmpty then "the search found no plan" else msg}\n\
-{failureHint}"
+    -- the search runs compiled, here in the elaborator: no axiom, no kernel work; a failure
+    -- is reported from the search's own passes, not from another search
+    let raise := toExpr s!"`{tacticName} {fuel * 2}`"
+    let (pass, planD) ← match ← evalPlanReport
+        (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
+      | .ok r => pure r
+      | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
     if certify.reportPass.get (← getOptions) then
       logInfo m!"{tacticName}: pass {pass + 1} of the plan search found the plan"
     let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig

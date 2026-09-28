@@ -156,6 +156,8 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Instantiate the goal's own guarded universals even with no lemma seeded, as Tamarin's
   `S_∀` does (the pass of `searchPasses` after the search without lemmas fails). -/
   guards : Bool := false
+  /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
+  lastResortChases : Nat := 0
 
 /-- The memo a search starts from. -/
 def Memo.empty (Sig : GProtocolSignature) : Memo Sig := {}
@@ -258,6 +260,14 @@ def Memo.derivedTarget (memo : Memo Sig) : Reduction Sig → Bool
   | .kuFact t _ => memo.derivedObs (.KU t)
   | _ => false
 
+/-- Does the schema that resolves `F` (the first whose pattern matches, as in
+`GRuleRegistry.resolveSources`) ask to be chased last (`SourceRefinement.lastResort`)? -/
+def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) : Bool :=
+  match refs.find? (fun r => (matchFactPat r.pattern F []).isSome) with
+  | some r => r.lastResort
+  | none => false
+
 /-- Record the move `r` taken at `ctx`: the per-path bookkeeping, and, when `r` is a lemma step
 or works on what one led to, what it adds counts as lemma-derived too. -/
 def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -267,6 +277,9 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
     | .rewriteObserved _ _ _ =>
         { memo' with saturationSteps := memo'.saturationSteps + 1 }
+    | .producer F =>
+        if chasedLast refs F then { memo' with lastResortChases := memo'.lastResortChases + 1 }
+        else memo'
     | _ => memo'
   let lemmaStep := match r with
     | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => true
@@ -874,14 +887,6 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
           | _ => false
     | _ => false
 
-/-- Does the schema that resolves `F` (the first whose pattern matches, as in
-`GRuleRegistry.resolveSources`) ask to be chased last (`SourceRefinement.lastResort`)? -/
-def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) : Bool :=
-  match refs.find? (fun r => (matchFactPat r.pattern F []).isSome) with
-  | some r => r.lastResort
-  | none => false
-
 /-- `producer F` frontmost-first over unchased reachable facts.  Attacker
 facts are chased only when a refinement abstracts them; a fact-skeleton is
 chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
@@ -905,16 +910,34 @@ def producerMoves (registry : GRuleRegistry Sig)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
   (rest ++ frFacts).map fun (F, _) => .producer F
 
-/-- `producer F` for the facts whose schema is a last resort, frontmost-first: ranked after
-every other chase move and never taken by the closing suffix.  Tamarin ranks the `KU` goals of
-messages the attacker can probably construct after the others (`smartRanking` in
-`Theory.Constraint.Solver.ProofMethod`); the constructor schemas of
-`TamaleanCore.ConstructorSources` are such a last resort. -/
+/-- The most chases of last-resort schemas one path takes. -/
+def lastResortBound : Nat := 1
+
+/-- `producer F` for the facts whose schema is a last resort (`SourceRefinement.lastResort`),
+frontmost-first, at most `lastResortBound` per path: `acceptedMoves` proposes them only at a
+node where no other move is accepted, and the closing suffix never takes them.  So a search
+that succeeds without them takes exactly the steps it took before they existed, and one that
+fails pays for them only where it would otherwise be stuck.
+
+A `KU` of a constructor application whose arguments are all message variables nothing
+constrains is not chased: Tamarin never solves `KU` of such a variable, and splitting the
+application would leave only those. -/
 def lastResortMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
+  if lastResortBound ≤ memo.lastResortChases then [] else
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n ctx
+  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
+    | .metaVar m => !fresh.contains m
+    | _ => false
+  let worth := fun (F : GFactPattern Sig) => match F with
+    | .KU (.func _ args) => args.any fun a => !unconstrained a
+    | _ => true
   ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
-    chasedLast refs F && memo.mayChase F (wide := !registry.theory.constructorStructural)
+    chasedLast refs F && worth F
+      && memo.mayChase F (wide := !registry.theory.constructorStructural)
       && hasRefinement registry refs ctx F).map fun (F, _) => .producer F
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
@@ -1008,8 +1031,8 @@ concatenation** — reorder the lines to experiment.  The saturation families
 exclusively in the closing-suffix pipeline below, mirroring the hand plans'
 discipline.  With lemmas seeded, the ranking is refined: formula moves, then moves on the goal's
 own constraints, then the remaining `KU` origins, then moves on what lemma instances added, then
-the lemma disjunctions `deferSplit` holds back.  The chases of last-resort schemas come after
-all of them (`lastResortMoves`). -/
+the lemma disjunctions `deferSplit` holds back.  The chases of last-resort schemas are not
+among them (`lastResortMoves`). -/
 def chaseMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
@@ -1040,7 +1063,6 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let (derivedMoves, goalMoves) :=
     if lemmaMode then main.partition memo.derivedTarget else ([], main)
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
-    ++ lastResortMoves registry refs ctx memo
 
 /-- The context has taken no step yet: it holds the goal's own constraints (observations,
 formulas, term conditions) and nothing a protocol or attacker step added. -/
@@ -1188,6 +1210,15 @@ inductive SearchError (Sig : GProtocolSignature) where
   | exhausted
   deriving Inhabited
 
+/-- The report of a failed search; `raise` says how to run it again with more fuel. -/
+def SearchError.message (fuel : Nat) (raise : String) : SearchError Sig → String
+  | .missingSource F =>
+      s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
+context so its guard fires) and pass it via `using`"
+  | .exhausted =>
+      s!"search exhausted at the fuel bound {fuel} — no accepted move at some node, or the \
+bound ran out; raise it ({raise}) or continue by hand"
+
 /-- Prefer the actionable `missingSource` over `exhausted` when combining
 sibling failures. -/
 def SearchError.pick : SearchError Sig → SearchError Sig → SearchError Sig
@@ -1206,7 +1237,8 @@ def stuckReason (registry : GRuleRegistry Sig)
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
 progress, paired with their successor contexts, in ranking order.  Before the first step, a
 move that applies the goal's equations (`equationMoves`) is returned first and alone; then a
-saturation move (`saturationMove?`). -/
+saturation move (`saturationMove?`).  The chases of last-resort schemas come only when nothing
+else is accepted. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig × List (Ctx Sig)) :=
@@ -1239,7 +1271,9 @@ def acceptedMoves (registry : GRuleRegistry Sig)
     let splits := match (splitAtomsMoves registry ctx).filterMap accept with
       | [] => (splitEqMoves registry ctx).filterMap accept
       | s => s
-    splits ++ all
+    match splits ++ all with
+    | [] => (lastResortMoves registry refs ctx memo).filterMap accept
+    | ms => ms
 
 /-- Fold sibling branch results (AND): all must succeed; the first failure
 propagates, preferring `missingSource`. -/
@@ -1363,14 +1397,9 @@ def goGreedyKernelPasses (registry : GRuleRegistry Sig)
     Except (SearchError Sig) (Nat × Plan Sig) :=
   firstPass (goGreedyKernel registry refs fuel ctx) (searchPasses ctx)
 
-/-- The message a failed search reports. -/
-def searchErrorMessage (fuel : Nat) : SearchError Sig → String
-  | .missingSource F =>
-      s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
-context so its guard fires) and pass it via `using`"
-  | .exhausted =>
-      s!"search exhausted at the fuel bound {fuel} — no accepted move at some node, or the \
-bound ran out; raise it (`check? {fuel * 2}` / `check! {fuel * 2}`) or continue by hand"
+/-- The message a failed `check?` or `check!` search reports. -/
+def searchErrorMessage (fuel : Nat) (e : SearchError Sig) : String :=
+  e.message fuel s!"`check? {fuel * 2}` / `check! {fuel * 2}`"
 
 /-- `check?`'s compiled precheck: the pass whose `goGreedyKernel` search finds a plan (an index
 into `searchPasses`), or the failure to report.  The kernel then runs that pass alone. -/
@@ -1381,7 +1410,7 @@ def synthPass (registry : GRuleRegistry Sig)
   | .error e => .error (searchErrorMessage fuel e)
 
 /-- Render a `goGreedyKernelPasses` outcome (`""` = success), through the **compiler**: a clean
-fast error report for `check!`, `refute!` and a failed `certify`. -/
+fast error report for `check!` and `refute!`. -/
 def synthOutcome (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
   match synthPass registry refs fuel ctx with
@@ -1586,18 +1615,27 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
-/-- The plan `certify` transports out of the kernel's world: synthesized
-minimal, encoded, and re-checked on the other side, with the pass (`searchPasses`) that found
-it.  Seeded lemmas are instantiated as soon as their guards match, as Tamarin does.  The greedy
-search never backtracks, so if that search fails, it runs again with only the instances that do
-not branch, and then without lemmas: a misleading lemma cannot cost a plan the search finds
-without it.  It can cost plan size: every useful instance is taken, and one that the proof turns
-out not to need stays in the plan when later steps open what it added (MinimalPSK's agreement
-plans grow by a fifth to a quarter with unneeded lemmas seeded). -/
+/-- The plan `certify` transports out of the kernel's world, found by the search's passes
+(`searchPasses`), with the pass that found it.  Seeded lemmas are instantiated as soon as their
+guards match, as Tamarin does.  The greedy search never backtracks, so if that search fails, it
+runs again with only the instances that do not branch, and then without lemmas: a misleading
+lemma cannot cost a plan the search finds without it.  It can cost plan size: every useful
+instance is taken, and one that the proof turns out not to need stays in the plan when later
+steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
+unneeded lemmas seeded).
+
+When every pass fails, the failure reported is theirs, the most actionable first
+(`firstPass`, `SearchError.pick`): no further search runs to explain it. -/
+def synthPlanE (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Except (SearchError Sig) (Nat × Plan Sig) :=
+  firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx)
+
+/-- `synthPlanE`'s plan, minimal and encoded, with its pass. -/
 def synthPlanDataPass (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option (Nat × Checker.PlanD) :=
-  match firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx) with
+  match synthPlanE registry refs fuel ctx with
   | .ok (i, plan) => (Checker.encodePlan registry plan).map (i, ·)
   | .error _ => none
 
@@ -1607,12 +1645,22 @@ def synthPlanData (registry : GRuleRegistry Sig)
     Option Checker.PlanD :=
   (synthPlanDataPass registry refs fuel ctx).map (·.2)
 
-/-- The plan the search's passes find, if any. -/
+/-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option (Plan Sig) :=
-  match firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx) with
-  | .ok (_, plan) => some plan
-  | .error _ => none
+  (synthPlanE registry refs fuel ctx).toOption.map (·.2)
+
+/-- `synthPlanE`, encoded for transport out of the elaborator with its pass, or the report of its
+failure; `raise` says how to run it again with more fuel. -/
+def synthPlanReport (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (raise : String) :
+    Except String (Nat × Checker.PlanD) :=
+  match synthPlanE registry refs fuel ctx with
+  | .ok (i, plan) =>
+      match Checker.encodePlan registry plan with
+      | some d => .ok (i, d)
+      | none => .error "the synthesized plan could not be encoded"
+  | .error e => .error (e.message fuel raise)
 
 end TamaleanCore.Refutation.Search
