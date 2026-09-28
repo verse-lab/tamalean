@@ -21,12 +21,15 @@ The solver contributes only *choice*:
   order, so experimenting with the ranking is reordering those lines;
   `acceptedMoves` puts immediate wins first, then the nonce splits
   (`splitAtoms`, else `splitEq`), then the rest;
-* **lemma reuse**: with lemmas seeded, a new instance of a guarded universal
-  (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
-  instantiates its reuse lemmas before every proof step;
-* a **driver**: a greedy pass first (Tamarin-style — commit to the first
-  applicable candidate, only the checker's case splits branch), then a
-  depth-bounded backtracking DFS with iterative deepening as fallback.
+* **instantiation of guarded universals**: a new instance of a guarded universal of the
+  context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
+  instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
+  every proof step;
+* a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
+  only the checker's case splits branch), run once: a failure is reported, never retried with
+  another configuration.  `certify` runs it compiled (`goGreedyMin`), `check?`, `check!` and
+  `refute!` run its kernel-reducible form (`goGreedyKernel`); `synthesize` adds a
+  depth-bounded backtracking DFS with iterative deepening as fallback, which no tactic uses.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -125,11 +128,8 @@ structure Memo (Sig : GProtocolSignature) where
   chased : List (GFactPattern Sig) := []
   /-- Formulas already decomposed / opened. -/
   opened : List (NNFFormula Sig) := []
-  /-- Instantiate seeded lemmas before any other move (`saturationMove?`); off in
-  the last of the `searchPasses`, the search without lemmas. -/
-  saturate : Bool := true
-  /-- Formulas that instances of lemmas added, and the parts opening them added: their
-  universals are instantiated too, and their disjunctions split by `deferSplit`'s rule. -/
+  /-- Formulas that instances added, and the parts opening them added: their disjunctions are
+  split by `deferSplit`'s rule. -/
   residuals : List (NNFFormula Sig) := []
   /-- Instances already taken on this path. -/
   applied : List (NNFFormula Sig × Bindings Sig × List (TimeMetaId × TimeMetaId)) := []
@@ -139,23 +139,17 @@ structure Memo (Sig : GProtocolSignature) where
   inLogged : List (Sig.GTermPattern × TimeMetaId) := []
   /-- Logged `KU t` at `#j` already made reachable facts. -/
   kuFacts : List (Sig.GTermPattern × TimeMetaId) := []
-  /-- Constraints that lemma instances added, and the steps on them added: moves on these rank
-  after the goal's own. -/
+  /-- Constraints that instances added, and the steps on them added: moves on these rank after
+  the goal's own. -/
   derived : List (Constraint Sig) := []
-  /-- Apply only instances that do not branch, and keep the ranking of the search without
-  lemmas (the second of the `searchPasses`). -/
-  cautious : Bool := false
   /-- Saturation steps taken on this path; the first `freeSaturation` cost no fuel. -/
   saturationSteps : Nat := 0
   /-- Slots at which `inLog` added a sending step. -/
   inLogSlots : List TimeMetaId := []
-  /-- Slots opened from existentials of lemma instances. -/
+  /-- Slots opened from existentials of instances. -/
   derivedSlots : List TimeMetaId := []
   /-- Instances taken whose matched slots were all such slots. -/
   chainCount : Nat := 0
-  /-- Instantiate the goal's own guarded universals, as Tamarin's `S_∀` does, and no seeded
-  lemma: the last of the `searchPasses`. -/
-  guards : Bool := false
   /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
   lastResortChases : Nat := 0
 
@@ -194,8 +188,8 @@ def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
     | .formula ψ => some ψ
     | _ => none
 
-/-- Record the opening of `phi` by `r`; the parts of a lemma's formula stay lemma formulas, and
-a slot opened from one is recorded. -/
+/-- Record the opening of `phi` by `r`; the parts of an instance's residual stay residuals, and a
+slot opened from one is recorded. -/
 def Memo.opening (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (phi : NNFFormula Sig) (r : Reduction Sig) (opensSlot : Bool) : Memo Sig :=
   let memo := { memo with opened := phi :: memo.opened }
@@ -209,8 +203,8 @@ def Memo.opening (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig
         if opensSlot then ⟨ctxSlotCeil ctx⟩ :: memo.derivedSlots else memo.derivedSlots }
   else memo
 
-/-- An instance matched at `ρ` is a link of a lemma chain: every matched slot was opened from,
-or carries an action added by, an earlier instance. -/
+/-- An instance matched at `ρ` is a link of a chain of instances: every matched slot was opened
+from, or carries an action added by, an earlier instance. -/
 def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
   !ρ.isEmpty && ρ.all fun b =>
     memo.derivedSlots.contains b.2 || memo.derived.any fun c => match c with
@@ -241,19 +235,19 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | _ => memo
 
-/-- Is an observation of `A` one that a lemma instance led to? -/
+/-- Is an observation of `A` one that an instance led to? -/
 def Memo.derivedObs (memo : Memo Sig) (A : GActionPattern Sig) : Bool :=
   memo.derived.any fun c => match c with
     | .formula (.atom true (.action A' _)) => A' == A
     | _ => false
 
-/-- Is a reachable `F` one that a lemma instance led to? -/
+/-- Is a reachable `F` one that an instance led to? -/
 def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
   memo.derived.any fun c => match c with
     | .factInState F' _ => F' == F
     | _ => false
 
-/-- The move works on what a lemma instance led to. -/
+/-- The move works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) : Reduction Sig → Bool
   | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ => memo.derivedObs A
   | .producer F | .rewriteFact F _ _ => memo.derivedFact F
@@ -268,8 +262,9 @@ def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement reg
   | some r => r.lastResort
   | none => false
 
-/-- Record the move `r` taken at `ctx`: the per-path bookkeeping, and, when `r` is a lemma step
-or works on what one led to, what it adds counts as lemma-derived too. -/
+/-- Record the move `r` taken at `ctx`: the per-path bookkeeping, and, when `r` is an instance
+(or the `kuLog`/`inLog` one needs, or the opening of its residual) or works on what one led to,
+what it adds counts as derived from instances too. -/
 def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Memo Sig :=
   let memo' := memo.updateBase registry ctx r
@@ -281,12 +276,12 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         if chasedLast refs F then { memo' with lastResortChases := memo'.lastResortChases + 1 }
         else memo'
     | _ => memo'
-  let lemmaStep := match r with
+  let instanceStep := match r with
     | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => true
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
-  if lemmaStep || memo.derivedTarget r then
+  if instanceStep || memo.derivedTarget r then
     let kids := (checkReduction registry refs ctx r).getD []
     { memo' with
       derived := kids.flatMap (fun c => c.take (c.length - ctx.length)) ++ memo'.derived }
@@ -318,12 +313,15 @@ def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
     | .exM _ _ _ => some (.openExistsMsg phi)
     | _ => none
 
-/-! ## Reusing lemmas: instantiation before any other move
+/-! ## Instantiating guarded universals before any other move
 
 Tamarin instantiates every guarded universal of the constraint system whose guard matches, in
-its simplifier, before it picks the next goal (`S_∀`).  The search does the same with the seeded
-lemmas and with the universals their instances leave: at every node, before any other move, it
-applies the first new, useful instance (`saturationMove?`), matching the whole guard at once
+its simplifier, before it picks the next goal: `insertImpliedFormulas`
+(`Theory/Constraint/Solver/Simplify.hs`, the rule `S_∀`) runs over the system's formulas and its
+reuse lemmas alike, at every step of every proof.  The search does the same with every guarded
+universal of the context — the negated goal's own, the seeded lemmas', and the ones instances
+leave — whether or not a lemma is seeded: at every node, before any other move, it applies the
+first new, useful instance (`saturationMove?`), matching the whole guard at once
 against the context's observations — also after substituting the context's definitions, and
 counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
 `kuLog`), and an `In t` premise as the `K t` and `KU t` of the attacker step that sent it (added
@@ -331,9 +329,8 @@ first, `inLog`) — and then its equations, in order (`matchEqGuards`).  Under a
 or rewrite equations, an observation is also matched modulo the theory, as Tamarin matches
 modulo AC on normal forms (`matchActModE`), when it does not match syntactically or its
 syntactic match leads nowhere; an instance is taken once, also when another matcher finds it at
-bindings equal modulo the theory.  Instances whose matched
-slots all come from earlier instances are bounded per path (`reuseChainBound`), so a lemma that
-feeds itself cannot stall the search. -/
+bindings equal modulo the theory.  Instances whose matched slots all come from earlier instances
+are bounded per path (`reuseChainBound`), so a lemma that feeds itself cannot stall the search. -/
 
 /-- A guarded universal `∀x̄ ∀#ī. ¬G₁@#i₁ ∨ … ∨ ¬Gₖ@#iₖ ∨ ¬E₁ ∨ … ∨ ¬Eₘ ∨ ψ`: its binders, its
 action guards (the negated actions at bound slots), and its equation guards (the negated
@@ -407,14 +404,6 @@ def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   let eqs := anteEqs ++ restEqs
   if guards.isEmpty && eqs.isEmpty then none
   else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
-
-/-- A seeded lemma: a closed formula guarded by actions. -/
-def isSeededLemma (φ : NNFFormula Sig) : Bool :=
-  φ.closed && (guardedOf φ).any (!·.guards.isEmpty)
-
-/-- The context holds a seeded lemma. -/
-def hasSeededLemma (ctx : Ctx Sig) : Bool :=
-  (formulaList ctx).any isSeededLemma
 
 /-- Where an observation a guard can match comes from: the context, or a step still to be
 added — logging a reachable `KU t` at `#s` (`kuLog`), or sending a reachable `In t` at `#s`
@@ -540,13 +529,13 @@ def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTerm
   | _ => false
 
 /-- An instance is useful when the checker accepts it, every guard is refuted (its residual is
-the lemma's consequence alone), and it adds something: it closes the branch, or adds a formula
-the context neither holds nor already makes true.  With `cautious`, only instances that do not
-branch.  An action guard is refuted when its instance is not left in the residual; an equation
-guard when the checker refutes its instance (`refutedIn`, as `instantiateE` does). -/
-def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (φ : NNFFormula Sig) (g : Guarded Sig) (σ : Bindings Sig)
-    (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
+the universal's consequence alone), and it adds something: it closes the branch, or adds a
+formula the context neither holds nor already makes true.  An action guard is refuted when its
+instance is not left in the residual; an equation guard when the checker refutes its instance
+(`refutedIn`, as `instantiateE` does).  An instance whose residual is a disjunction is taken
+too, as Tamarin inserts every implied formula; `deferSplit` decides when it is split. -/
+def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (φ : NNFFormula Sig)
+    (g : Guarded Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
   match checkInstantiateReduction registry ctx φ σ ρ with
   | some [] => true
   | some [c] =>
@@ -558,7 +547,6 @@ def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
           let n := defs.length + 1
           let ds := ψ.disjuncts
           !ctx.contains (.formula ψ) && !ds.any (validIn registry defs n ctx)
-            && (!memo.cautious || ds.length ≤ 1)
             && (g.guards.all fun (G, i) =>
               !ds.contains (.atom false (.action (G.subst σs) (ρs i))))
             && g.eqs.all fun a =>
@@ -567,24 +555,20 @@ def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
   | _ => false
 
 /-- How many instances a path may take whose every matched slot comes from an earlier instance
-(opened from its existential, or carrying an action it added): bounds chains of lemmas that
+(opened from its existential, or carrying an action it added): bounds chains of universals that
 feed themselves. -/
 def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
 def freeSaturation : Nat := 16
 
-/-- **The saturation move**: once a lemma is seeded, the first new, useful instance of a guarded
-universal of the context, or the `kuLog`/`inLog` a match needs first. -/
+/-- **The saturation move**: the first new, useful instance of a guarded universal of the
+context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
+Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
+instances leave. -/
 def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Option (Reduction Sig) :=
-  if !memo.saturate then none else
-  -- with a lemma seeded, every guarded universal of the context is instantiated, as Tamarin's
-  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave; in the pass
-  -- that asks for it (`Memo.guards`), the goal's and the ones their instances leave, and no lemma
-  if !memo.guards && !hasSeededLemma ctx then none else
-  let clauses := (formulaList ctx).filterMap fun φ =>
-    if memo.guards && isSeededLemma φ then none else (guardedOf φ).map (φ, ·)
+  let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
   -- only observations some guard could match are worth resolving
   let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
   let candidate := fun (A : GActionPattern Sig) => heads.any (·.sameHead A)
@@ -630,12 +614,12 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               let σx := σ.filter fun b => g.xs.contains b.1
               if taken σx ρ then none
               else if memo.chainLink ρ && reuseChainBound ≤ memo.chainCount then none
-              else if usefulInstance registry ctx memo φ g σx ρ then some (.instantiate φ σx ρ)
+              else if usefulInstance registry ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
 
 /-- A branch closes within `k` steps of opening its head formula's existentials and
-conjunctions: the lookahead that decides whether a lemma's disjunction is split at once. -/
+conjunctions: the lookahead that decides whether an instance's disjunction is split at once. -/
 def closesSoon (registry : GRuleRegistry Sig) : Nat → Ctx Sig → Bool
   | 0, ctx => leafCloses registry ctx
   | k + 1, ctx =>
@@ -656,8 +640,11 @@ def closesSoon (registry : GRuleRegistry Sig) : Nat → Ctx Sig → Bool
             | none => false
         | _ => false
 
-/-- A split of a lemma's disjunction with more than one branch surviving the lookahead waits
-until after the protocol moves; the others are split at once, as Tamarin splits them. -/
+/-- A split of a disjunction an instance left, with more than one branch surviving the lookahead,
+waits until after the protocol moves; the others are split at once.  Splitting one at once is
+Tamarin's simplification when every other disjunct is false (`evalFormulaAtoms`); waiting with
+a disjunction that genuinely branches departs from Tamarin, which ranks it right after the chain
+goals (`chaseMoves` says why). -/
 def deferSplit (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Reduction Sig → Bool
   | .decomposeFormula (.or a b) =>
@@ -672,21 +659,32 @@ def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
   | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
   | _ => none
 
-/-- Tamarin never solves `KU` of a message variable that nothing constrains: with lemmas in
-play, such origin moves are dropped, and the other `KU` origins go last. -/
+/-- The origin moves, sorted as Tamarin ranks the goals they solve.  An origin on `KU` of a
+message variable that nothing constrains is dropped: Tamarin never solves `KU` of such a
+variable (it is no open goal, `openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on
+`KU` of a fresh value — a fresh name, or a variable the context knows to be fresh — solves what
+Tamarin's smart ranking calls a fresh-knows goal, which it solves before every other `KU` goal
+but a private function's.  Returns the origins not on `KU`, those on `KU` of a fresh value, and
+the other origins on `KU`, each in the order given. -/
 def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (Reduction Sig)) :
-    List (Reduction Sig) × List (Reduction Sig) :=
-  if moves.all fun r => (kuOriginOf r).isNone then (moves, []) else
+    List (Reduction Sig) × List (Reduction Sig) × List (Reduction Sig) :=
+  if moves.all fun r => (kuOriginOf r).isNone then (moves, [], []) else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
   let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
     | .metaVar m => !fresh.contains m
     | _ => false
+  let freshValue := fun (p : Sig.GTermPattern) => match resolveN defs n p with
+    | .metaVar m => fresh.contains m
+    | .concrete (.fresh _) => true
+    | _ => false
   let kept := moves.filter fun r => match kuOriginOf r with
     | some p => !unconstrained p
     | none => true
-  kept.partition fun r => (kuOriginOf r).isNone
+  let (others, ku) := kept.partition fun r => (kuOriginOf r).isNone
+  let (freshKU, restKU) := ku.partition fun r => (kuOriginOf r).any freshValue
+  (others, freshKU, restKU)
 
 /-- `freshUnique n` whenever two distinct steps hold a fresh premise on the
 same nonce pattern. -/
@@ -1034,25 +1032,38 @@ concatenation** — reorder the lines to experiment.  The saturation families
 `rewriteObserved`) are NOT chase moves: applied blindly they feed each other
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
 exclusively in the closing-suffix pipeline below, mirroring the hand plans'
-discipline.  With lemmas seeded, the ranking is refined: formula moves, then moves on the goal's
-own constraints, then the remaining `KU` origins, then moves on what lemma instances added, then
-the lemma disjunctions `deferSplit` holds back.  The chases of last-resort schemas are not
-among them (`lastResortMoves`). -/
+discipline.  The chases of last-resort schemas are not among them (`lastResortMoves`).
+
+The order follows Tamarin's smart ranking (`smartRanking` in
+`Theory/Constraint/Solver/ProofMethod.hs`) where the move families correspond to its goals:
+* formula moves first: Tamarin's simplifier splits conjunctions and opens existentials at once,
+  and ranks a disjunction right after the chain goals;
+* then the goal's own constraints: the action goals (`consumes`, the origins), a `KU` of a fresh
+  value among them (`kuDiscipline`), then the premises (`producer`);
+* then the other origins on `KU`, which Tamarin ranks after the protocol's premises too;
+* then the moves on what instances added, which Tamarin's ranking by goal age puts after the
+  goal's own;
+* last, the disjunctions instances left whose split genuinely branches (`deferSplit`).
+
+Two departures from Tamarin's order are deliberate.  Tamarin solves a fresh value's `KU` after
+the protocol's premises, and it ranks every disjunction right after the chain goals.  Either
+order made this search's plans larger on the corpus: with the premises first, MinimalPSK's
+guided nonce-secrecy leaves grow from 22 and 21 steps to 34 and 53; with every disjunction split
+early, the responder's agreement with `first_message_KU` seeded grows from 27 steps to 53, since
+a split taken early is paid for once per branch by every later step.  (Tamarin also ranks the
+protocol's premises before its action goals, where this search has always taken the action
+goals first.) -/
 def chaseMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
-  -- with lemmas in play: a lemma's disjunction that genuinely branches waits, and origin
-  -- moves on `KU` follow Tamarin's discipline (`deferSplit`, `kuDiscipline`)
-  let lemmaMode := memo.saturate && !memo.cautious && (memo.guards || hasSeededLemma ctx)
-  let (late, early) :=
-    if lemmaMode then (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
-    else ([], formulaMoves ctx memo)
-  let (origins, kuOrigins) :=
-    if lemmaMode then kuDiscipline registry ctx (actionOriginMoves ctx memo)
-    else (actionOriginMoves ctx memo, [])
+  -- a disjunction an instance left that genuinely branches waits (`deferSplit`)
+  let (late, early) := (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
+  -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
+  let (origins, freshKU, kuOrigins) := kuDiscipline registry ctx (actionOriginMoves ctx memo)
   let main :=
     consumesMoves registry ctx
     ++ origins
+    ++ freshKU
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
     -- renaming copy of a fact would only be chased again
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
@@ -1064,9 +1075,8 @@ def chaseMoves (registry : GRuleRegistry Sig)
     | .actionOrigin (.K t) =>
         !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
     | _ => true
-  -- moves on what a lemma instance led to come after the goal's own
-  let (derivedMoves, goalMoves) :=
-    if lemmaMode then main.partition memo.derivedTarget else ([], main)
+  -- moves on what an instance led to come after the goal's own
+  let (derivedMoves, goalMoves) := main.partition memo.derivedTarget
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
 
 /-- The context has taken no step yet: it holds the goal's own constraints (observations,
@@ -1077,7 +1087,7 @@ def beforeFirstStep (ctx : Ctx Sig) : Bool :=
     | _ => false
 
 /-- **The goal's equations, solved first.**  Before the first step, the equations of the
-context — its antecedent's `s = t`, and those the negated consequent or a lemma instance adds —
+context — its antecedent's `s = t`, and those the negated consequent or an instance adds —
 are applied to its observations, as Tamarin's simplifier solves the equations of a constraint
 system by unification and substitutes the unifier before it solves any goal: an equation
 between same-headed constructor applications is decomposed (`decomposeTermEq`), and an
@@ -1256,7 +1266,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   match solved with
   | some m => m
   | none =>
-  -- a matching lemma first, and alone: instantiation does not branch (Tamarin's simplifier)
+  -- a matching universal first, and alone: instantiation does not branch (Tamarin's simplifier)
   let saturated := (saturationMove? registry ctx memo).bind fun r =>
     (checkReductionPruned registry refs ctx r).map fun ctxs => [(r, ctxs)]
   match saturated with
@@ -1318,9 +1328,9 @@ partial def goDFS (registry : GRuleRegistry Sig)
 
 /-! ## Kernel-reducible greedy — the `check?` engine -/
 
-/-- A saturation step (a lemma instance, the `kuLog`/`inLog` a match needs first, or a step
+/-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
-`freeSaturation` on the path.  Instantiating a lemma and solving an equation are
+`freeSaturation` on the path.  Instantiating a universal and solving an equation are
 simplification, as in Tamarin's simplifier, not proof steps.  (A search takes `decomposeTermEq`
 and `rewriteObserved` only from `equationMoves`; the closing suffix builds its own.) -/
 def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
@@ -1362,70 +1372,19 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
     Except (SearchError Sig) (Plan Sig) :=
   goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
 
-/-! ## The search's passes
-
-With a lemma seeded, the search runs in up to four passes: with every useful instance of the
-lemmas and of the goal's own guarded universals; with only the instances that do not branch,
-and the ranking of the search without lemmas; with no instance at all; and with the instances of
-the goal's own universals but no lemma's (`Memo.guards`).  A misleading lemma thus cannot cost a
-plan the search finds without it.  With no lemma seeded, the search runs the first and the last
-of these, which are then the search without instances and the one with the goal's: the negated
-consequent of a property whose existentials bind several messages, or one that rules out a `KU`
-action, closes only through such an instance (the second after the `kuLog` its guard needs), as
-it does in Tamarin, whose `S_∀` instantiates every guarded universal.  A later pass runs only
-when the earlier ones fail, so every plan an earlier pass finds is unchanged.
-
-`synthPlanE` (behind `certify`) runs the passes with `goGreedyMin`; `goGreedyKernelPasses`
-(behind `check?`, `check!` and `refute!`) with `goGreedyKernel`. -/
-
-/-- The memos of the search's passes, in order: the one list every driver runs. -/
-def searchPasses (ctx : Ctx Sig) : List (Memo Sig) :=
-  if hasSeededLemma ctx then
-    [{}, { cautious := true }, { saturate := false }, { guards := true }]
-  else [{}, { guards := true }]
-
-/-- The memo of pass `i` (from `0`) of `searchPasses`. -/
-def passMemo (ctx : Ctx Sig) (i : Nat) : Memo Sig := (searchPasses ctx).getD i {}
-
-/-- Run `search` on the passes in order: the first plan found, with the index of its pass, or
-the failure to report, the first pass's, or a missing source a later pass found. -/
-def firstPass (search : Memo Sig → Except (SearchError Sig) (Plan Sig)) :
-    List (Memo Sig) → Except (SearchError Sig) (Nat × Plan Sig)
-  | [] => .error .exhausted
-  | memo :: rest =>
-      match search memo with
-      | .ok plan => .ok (0, plan)
-      | .error e =>
-          match firstPass search rest with
-          | .ok (i, plan) => .ok (i + 1, plan)
-          | .error e' => .error (e.pick e')
-
-/-- `goGreedyKernel` on the search's passes (`searchPasses`), run compiled: by `check!`'s
-`synthPlan`, and by `check?`'s precheck, which hands the kernel only the pass that succeeds. -/
-def goGreedyKernelPasses (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Except (SearchError Sig) (Nat × Plan Sig) :=
-  firstPass (goGreedyKernel registry refs fuel ctx) (searchPasses ctx)
-
 /-- The message a failed `check?` or `check!` search reports. -/
 def searchErrorMessage (fuel : Nat) (e : SearchError Sig) : String :=
   e.message fuel s!"`check? {fuel * 2}` / `check! {fuel * 2}`"
 
-/-- `check?`'s compiled precheck: the pass whose `goGreedyKernel` search finds a plan (an index
-into `searchPasses`), or the failure to report.  The kernel then runs that pass alone. -/
-def synthPass (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Except String Nat :=
-  match goGreedyKernelPasses registry refs fuel ctx with
-  | .ok (i, _) => .ok i
-  | .error e => .error (searchErrorMessage fuel e)
-
-/-- Render a `goGreedyKernelPasses` outcome (`""` = success), through the **compiler**: a clean
-fast error report for `check!` and `refute!`. -/
+/-- Render the outcome of `goGreedyKernel` from the empty memo (`""` = success), through the
+**compiler**: the precheck of `check?`, `check!` and `refute!`, which reports a failure fast and
+cleanly.  `check?` then runs the same search in the kernel, `check!` and `refute!` hand its plan
+to compiled code. -/
 def synthOutcome (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
-  match synthPass registry refs fuel ctx with
+  match goGreedyKernel registry refs fuel ctx {} with
   | .ok _ => ""
-  | .error msg => msg
+  | .error e => searchErrorMessage fuel e
 
 /-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
 checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
@@ -1433,8 +1392,8 @@ checker rejects, so `check!`'s acceptance proof fails cleanly rather than silent
 and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
 def synthPlan (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
-  match goGreedyKernelPasses registry refs fuel ctx with
-  | .ok (_, p) => p
+  match goGreedyKernel registry refs fuel ctx {} with
+  | .ok p => p
   | .error _ => .close .contra
 
 /-- Synthesize a refutation plan for a seeded context: greedy pass first,
@@ -1617,7 +1576,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
           | [] => .error (stuckReason registry refs ctx)
           | (r, ctxs) :: _ =>
             let memo' := Memo.update registry refs ctx memo r
-            -- instantiating a lemma is simplification, not a proof step: the first
+            -- instantiating a universal is simplification, not a proof step: the first
             -- `freeSaturation` on a path cost no fuel
             let fuel' := if memo.freeStep r then fuel + 1 else fuel
             match combineBranches (ctxs.map fun c =>
@@ -1625,51 +1584,41 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
-/-- The plan `certify` transports out of the kernel's world, found by the search's passes
-(`searchPasses`), with the pass that found it.  Seeded lemmas are instantiated as soon as their
-guards match, as Tamarin does.  The greedy search never backtracks, so if that search fails, it
-runs again with only the instances that do not branch, and then without lemmas' instances: a
-misleading lemma cannot cost a plan the search finds without it.  It can cost plan size: every
-useful instance is taken, and one that the proof turns out not to need stays in the plan when
-later steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
-unneeded lemmas seeded).
-
-When every pass fails, the failure reported is theirs, the most actionable first
-(`firstPass`, `SearchError.pick`): no further search runs to explain it. -/
+/-- The plan `certify` transports out of the kernel's world: the one greedy search, from the
+empty memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
+instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
+Tamarin's simplifier does.  The search runs once: when it fails, its failure is reported, the
+most actionable first (`SearchError.pick`), and no other search runs.  A lemma can cost plan size:
+every useful instance is taken, and one that the proof turns out not to need stays in the plan
+when later steps open what it added. -/
 def synthPlanE (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Except (SearchError Sig) (Nat × Plan Sig) :=
-  firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx)
+    Except (SearchError Sig) (Plan Sig) :=
+  goGreedyMin registry refs fuel ctx {}
 
-/-- `synthPlanE`'s plan, minimal and encoded, with its pass. -/
-def synthPlanDataPass (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Option (Nat × Checker.PlanD) :=
-  match synthPlanE registry refs fuel ctx with
-  | .ok (i, plan) => (Checker.encodePlan registry plan).map (i, ·)
-  | .error _ => none
-
-/-- `synthPlanDataPass` without the pass. -/
+/-- `synthPlanE`'s plan, minimal and encoded. -/
 def synthPlanData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option Checker.PlanD :=
-  (synthPlanDataPass registry refs fuel ctx).map (·.2)
+  match synthPlanE registry refs fuel ctx with
+  | .ok plan => Checker.encodePlan registry plan
+  | .error _ => none
 
 /-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option (Plan Sig) :=
-  (synthPlanE registry refs fuel ctx).toOption.map (·.2)
+  (synthPlanE registry refs fuel ctx).toOption
 
-/-- `synthPlanE`, encoded for transport out of the elaborator with its pass, or the report of its
-failure; `raise` says how to run it again with more fuel. -/
+/-- `synthPlanE`, encoded for transport out of the elaborator, or the report of its failure;
+`raise` says how to run it again with more fuel. -/
 def synthPlanReport (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (raise : String) :
-    Except String (Nat × Checker.PlanD) :=
+    Except String Checker.PlanD :=
   match synthPlanE registry refs fuel ctx with
-  | .ok (i, plan) =>
+  | .ok plan =>
       match Checker.encodePlan registry plan with
-      | some d => .ok (i, d)
+      | some d => .ok d
       | none => .error "the synthesized plan could not be encoded"
   | .error e => .error (e.message fuel raise)
 

@@ -314,11 +314,12 @@ example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.inLog
 
 /-! ## The instance the search takes
 
-With a lemma seeded (here `f10`, whose guard nothing matches), the search instantiates every
-guarded universal of the context, the universal left over from an earlier instance included.
-It matches `inner` against the second `Commit`, whose data equals the first only through the
-definition `?9 = ?2`; the first `Commit` would only give `#7 = #7`.  A path that has already
-taken `reuseChainBound` instances fed by earlier instances takes no further one at such a slot. -/
+The search instantiates every guarded universal of the context, the universal left over from an
+earlier instance included, as Tamarin's `S_∀` does, whether or not a lemma is seeded (here `f10`
+is, and its guard matches nothing).  It matches `inner` against the second `Commit`, whose data
+equals the first only through the definition `?9 = ?2`; the first `Commit` would only give
+`#7 = #7`.  A path that has already taken `reuseChainBound` instances fed by earlier instances
+takes no further one at such a slot. -/
 
 open TamaleanCore.Refutation.Search in
 section
@@ -337,26 +338,26 @@ private def isInstance (φ : NNFFormula S) (σ : Bindings S) (ρ : List (TimeMet
 example : isInstance inner [] [(⟨60⟩, ⟨8⟩)] (saturationMove? registry ctxS {}) = true := by
   decide
 
-/-- Without a seeded lemma the search instantiates nothing. -/
-example : (saturationMove? registry ctxS.tail {}).isNone = true := by decide
+/-- Without the seeded lemma the search takes the same instance: there is one search, and every
+guarded universal of the context is a candidate. -/
+example : isInstance inner [] [(⟨60⟩, ⟨8⟩)] (saturationMove? registry ctxS.tail {}) = true := by
+  decide
 
 example : (saturationMove? registry ctxS { chainCount := 1, derivedSlots := [⟨8⟩] }).isSome =
     true := by decide
 example : (saturationMove? registry ctxS { chainCount := 2, derivedSlots := [⟨8⟩] }).isNone =
     true := by decide
 
-/-- With a lemma seeded the search has four passes (`check?`'s kernel run takes the one its
-compiled precheck picked), the last instantiating the goal's own universals and no lemma;
-without, the first and that last. -/
-example : (searchPasses ctxS).length = 4 ∧ (passMemo ctxS 1).cautious = true ∧
-    (passMemo ctxS 2).saturate = false ∧ (passMemo ctxS 3).guards = true := by decide
-example : (searchPasses ctxS.tail).length = 2 ∧ (passMemo ctxS.tail 1).guards = true := by
+/-- Origins on `KU` are ranked as Tamarin ranks its `KU` goals (`kuDiscipline`): none on a
+message variable that nothing constrains (`?5`); one on a fresh value (`?3`, fresh by the term
+condition) among the action goals, before the premises; the others after the premises. -/
+example :
+    let (others, fresh, rest) := kuDiscipline registry [.termCondition (.isFresh (mv 3))]
+      [.kuFact (.func .h [mv 3]) ⟨1⟩, .kuFact (mv 5) ⟨2⟩, .kuFact (mv 3) ⟨3⟩,
+        .actionOrigin commitObs]
+    others.length = 1 ∧ fresh.map kuOriginOf = [some (mv 3)] ∧
+      rest.map kuOriginOf = [some (.func .h [mv 3])] := by
   decide
-
-/-- Without the lemma no instance is taken, except in the pass that instantiates the goal's own
-universals, which takes the same one. -/
-example : isInstance inner [] [(⟨60⟩, ⟨8⟩)]
-    (saturationMove? registry ctxS.tail { guards := true }) = true := by decide
 
 /-! A lemma's equalities are matched after its actions, in order, as Tamarin's `impliedFormulas`
 does: an equality binds the variables of its unfixed side by matching it against the other
