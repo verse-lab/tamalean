@@ -306,12 +306,15 @@ open TamaleanCore.DerivedSources.Keyed
 `KU(<'1', ?2>)` — the payload of a first message — is constructed from `KU('1')` and `KU(?2)`
 (Tamarin's split), or it is the pair the attacker decrypts out of an initiator's first message
 under a key he knows.  `KU(h(?2))` is hashed, or decrypted out of a responder's reply.  A pair
-no output contains at a reachable position, `KU(<'3', ?2>)`, has Tamarin's split alone. -/
+no output contains at a reachable position, `KU(<'3', ?2>)`, has Tamarin's split alone.  For an
+unconstrained pair `KU(<?1, ?2>)` both messages' payloads are cases; the first is linked to the
+query's second component, and its tag `'1'`, facing the query's `?1`, binds nothing. -/
 
 private def pairKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (constP "1") (mv 2))) ⟨4⟩]
 private def hashKUCtx : Ctx protocolSig := [.factInState (.KU (hashP (mv 2))) ⟨4⟩]
 private def pair3KUCtx : Ctx protocolSig :=
   [.factInState (.KU (pairP (constP "3") (mv 2))) ⟨4⟩]
+private def pairAnyKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (mv 1) (mv 2))) ⟨4⟩]
 
 example : (compoundKUCases registry axioms .pair [constP "1", mv 2] pairKUCtx).map
     FactSourceCase.ingredientFacts
@@ -326,6 +329,12 @@ example : (compoundKUCases registry axioms .h [mv 2] hashKUCtx).map
 example : (compoundKUCases registry axioms .pair [constP "3", mv 2] pair3KUCtx).map
     FactSourceCase.ingredientFacts
   = [[.KU (constP "3"), .KU (mv 2)]] := by decide +kernel
+
+example : (compoundKUCases registry axioms .pair [mv 1, mv 2] pairAnyKUCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.KU (mv 1), .KU (mv 2)],
+     [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)],
+     [.Out (secondCipherP (mv 7) (mv 6)), .KU (mv 6)]] := by decide +kernel
 
 end ConstructorKURegression
 

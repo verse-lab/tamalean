@@ -128,6 +128,38 @@ theorem first_message_payload :
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j) := by
   certify
 
+set_option maxRecDepth 8000 in
+/-- A first-message payload the attacker knows as a pair: he built it from the nonce, or took it
+out of an initiator's first message.  The antecedent's `KU(<'1', x>)` is split directly by the
+constructor source. -/
+theorem first_payload_pair :
+    tamarinProperty
+      All x #i. KU(⟨"1", x⟩) @ #i
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The same for the reply's payload: built from the hash, or taken out of a responder's reply,
+whose `Running` carries the hashed nonce. -/
+theorem reply_payload_pair :
+    tamarinProperty
+      All y #i. KU(⟨"2", h(y)⟩) @ #i
+        ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
+  certify
+
+/-- **Where Tamalean's semantics differ from Tamarin's.**  In Tamarin, the attacker knowing
+`<'1', x>` means he knows `x`: a pair is never coerced from deconstruction knowledge (normal-form
+condition N2), so the action `KU(<'1', x>)` is always preceded by `KU(x)`.  Tamalean's traces
+are not restricted to normal form, and the property is false in them: after a reveal of the
+key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and coerces that
+to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify` must fail on it. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+      certify
+  trivial
+
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** — the headline property, stated and discharged in one
@@ -147,5 +179,7 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
 #print axioms running_implies_fresh_full
 #print axioms running_before_commit
 #print axioms first_message_payload
+#print axioms first_payload_pair
+#print axioms reply_payload_pair
 
 end TamaleanMinimalExample.CertifiedProofs
