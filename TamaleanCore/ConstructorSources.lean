@@ -26,8 +26,9 @@ the extraction path to a position of the output's pattern (`chain_collectSub`).
 * **extracted**: for every protocol output `Out(o)` and every position `p` of `o` that the
   attacker's deconstructions reach (through a destructor's carrier, collecting the keys it
   demands), unless `p` clashes with the query: `Out(o')` and `KU` of every key before, where
-  `o'` is `o` with `p` matched against the query — or, when the two neither match nor clash,
-  `o` with all its variables fresh.
+  `o'` is `o` with each variable of `p` bound to the query's subterm at the same place
+  (`alignBind`), and every other variable fresh.  Where the query has a variable facing
+  structure of `p`, the equation between them is dropped: the case is only weaker for it.
 
 Positions at a variable of the output are skipped: the protocol's atomicity oracle says they
 hold atoms (`subAtomicOK`), and an atom is not a constructor application.  When no output
@@ -35,8 +36,12 @@ reaches a position that could be the query, only the construction case is left �
 split, exactly.
 
 `compoundKUSchemas` instantiates the source once per constructor symbol of the signature, as a
-last resort for the plan search: Tamarin ranks the `KU` goals of messages the attacker can
-probably construct after the others.
+last resort for the plan search (`SourceRefinement.lastResort`).  That rank has no counterpart in
+Tamarin, which never ranks a `KU` of a pair at all: `insertAction` splits it on insertion and
+`openGoals` never offers it as a goal (and the ranking by constructibility, `smartRanking`'s
+`ProbablyConstructible`, is switched off once a formula has `KU` guards).  It compensates for
+the extracted cases, which for a pair are branches Tamarin never explores: taken only where
+nothing else applies, they cost a search that succeeds without them nothing.
 -/
 
 namespace TamaleanCore.DerivedSources.Keyed
@@ -250,44 +255,89 @@ def isVarPos : Sig.GTermPattern → Bool
   | .metaVar _ => true
   | _ => false
 
-/-- The match of a reached position `p` against the query `t`, kept when its bindings mention
-only the query's variables (so they are context variables). -/
-def positionMatch? (p t : Sig.GTermPattern) : Option (Bindings Sig) :=
-  (matchTermPat p t []).bind fun σ =>
-    if σ.all (fun b => b.2.metas.all (· ∈ t.metas)) then some σ else none
+mutual
 
-theorem positionMatch?_spec {p t : Sig.GTermPattern} {σ : Bindings Sig}
-    (h : positionMatch? p t = some σ) :
-    matchTermPat p t [] = some σ ∧ σ.all (fun b => b.2.metas.all (· ∈ t.metas)) = true := by
-  rw [positionMatch?] at h
-  rcases hm : matchTermPat p t [] with _ | σ' <;> rw [hm] at h
-  · simp at h
-  · simp only [Option.bind_some] at h
-    split at h
-    next hall =>
-      simp only [Option.some.injEq] at h
-      subst h
-      exact ⟨rfl, hall⟩
-    next => simp at h
+/-- Bindings for the variables of `p`, read off the query `t` where the two have the same
+shape: a variable of `p` is bound to the subterm of `t` at its place (its first occurrence
+wins), and where the shapes differ — a variable of `t` facing structure of `p`, say — nothing
+is bound.  Unlike matching it never fails; each binding is an equation the evaluations satisfy
+whenever `p` and `t` evaluate alike (`alignBind_eval`). -/
+def alignBind : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → Bindings Sig
+  | .metaVar x, t, σ => if (σ.lookup x).isSome then σ else (x, t) :: σ
+  | .concrete _, _, σ => σ
+  | .func f ps, .func g ts, σ =>
+      if f = g ∧ ps.length = ts.length then alignBindList ps ts σ else σ
+  | .func _ _, .metaVar _, σ => σ
+  | .func _ _, .concrete _, σ => σ
 
-/-- The substitution of a case: the output's variables the match binds take their bound
+/-- `alignBind`, argument by argument. -/
+def alignBindList :
+    List Sig.GTermPattern → List Sig.GTermPattern → Bindings Sig → Bindings Sig
+  | p :: ps, t :: ts, σ => alignBindList ps ts (alignBind p t σ)
+  | [], _, σ => σ
+  | _ :: _, [], σ => σ
+
+end
+
+mutual
+
+/-- **Alignment is sound**: when `p` evaluates at `val` to what `t` evaluates to at `tv`, every
+binding `alignBind` adds holds: the bound variable's value is the bound subterm's. -/
+theorem alignBind_eval {val tv : Sig.TermValuation} :
+    ∀ (p t : Sig.GTermPattern) (σ : Bindings Sig), p.eval val = t.eval tv →
+      (∀ b ∈ σ, val b.1 = b.2.eval tv) → ∀ b ∈ alignBind p t σ, val b.1 = b.2.eval tv
+  | .metaVar x, t, σ, h, hσ, b, hb => by
+      rw [alignBind] at hb
+      split at hb
+      · exact hσ b hb
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · simpa using h
+        · exact hσ b hb
+  | .concrete _, _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
+  | .func f ps, .func g ts, σ, h, hσ, b, hb => by
+      rw [alignBind] at hb
+      split at hb
+      · simp only [GTermPattern.eval_func, GTerm.func.injEq] at h
+        exact alignBindList_eval ps ts σ h.2 hσ b hb
+      · exact hσ b hb
+  | .func _ _, .metaVar _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
+  | .func _ _, .concrete _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
+
+theorem alignBindList_eval {val tv : Sig.TermValuation} :
+    ∀ (ps ts : List Sig.GTermPattern) (σ : Bindings Sig),
+      ps.map (·.eval val) = ts.map (·.eval tv) →
+      (∀ b ∈ σ, val b.1 = b.2.eval tv) →
+      ∀ b ∈ alignBindList ps ts σ, val b.1 = b.2.eval tv
+  | p :: ps, t :: ts, σ, h, hσ, b, hb => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      rw [alignBindList] at hb
+      exact alignBindList_eval ps ts _ h.2 (alignBind_eval p t σ h.1 hσ) b hb
+  | [], _, σ, _, hσ, b, hb => by rw [alignBindList] at hb; exact hσ b hb
+  | _ :: _, [], σ, _, hσ, b, hb => by rw [alignBindList] at hb; exact hσ b hb
+
+end
+
+/-- The bindings linking a reached position `p` to the query `t`: `alignBind`'s, kept when they
+mention only the query's variables (so they are context variables). -/
+def positionBind (p t : Sig.GTermPattern) : Bindings Sig :=
+  (alignBind p t []).filter fun b => b.2.metas.all (· ∈ t.metas)
+
+/-- The substitution of a case: the output's variables the bindings bind take their bound
 patterns, every other variable a fresh one above the ceiling. -/
-def linkSubst (σ? : Option (Bindings Sig)) (ceil : Nat) : TermMetaId → Sig.GTermPattern :=
-  fun id => match σ? with
-    | some σ => if (σ.lookup id).isSome then σ.toSubst id else .metaVar ⟨id.val + ceil⟩
-    | none => .metaVar ⟨id.val + ceil⟩
+def linkSubst (σ : Bindings Sig) (ceil : Nat) : TermMetaId → Sig.GTermPattern :=
+  fun id => if (σ.lookup id).isSome then σ.toSubst id else .metaVar ⟨id.val + ceil⟩
 
 /-- The case one reached position `q` of an output `op` contributes for the query `t`: none at a
 variable (an atom) or at a position that clashes with `t`; otherwise the output and the keys,
-linked to `t` through the match where there is one. -/
+linked to `t` through `positionBind`. -/
 def positionCase (op t : Sig.GTermPattern) (ceil : Nat)
     (q : Sig.GTermPattern × List Sig.GTermPattern) : Option (FactSourceCase Sig) :=
   if isVarPos q.1 || q.1.clash t then none
   else
     some { description := "extracted from an output"
            ingredientFacts :=
-             .Out (op.subst (linkSubst (positionMatch? q.1 t) ceil))
-               :: q.2.map (fun k => .KU (k.subst (linkSubst (positionMatch? q.1 t) ceil))) }
+             .Out (op.subst (linkSubst (positionBind q.1 t) ceil))
+               :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) ceil))) }
 
 /-- **The extracted cases** of a compound query `t`: one per output position that could be
 `t`. -/
@@ -419,7 +469,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
   -- the composed substitution normalizes to the producer's normalized valuation
   have hcompose : ∀ id,
       registry.theory.normTerm
-        ((linkSubst (positionMatch? q.1 t) (ctxTermCeil ctx) id).eval
+        ((linkSubst (positionBind q.1 t) (ctxTermCeil ctx) id).eval
           (fun id2 => if ctxTermCeil ctx ≤ id2.val
             then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
       = val id := by
@@ -431,38 +481,27 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
       simp only [GTermPattern.eval]
       rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
       exact registry.theory.normTerm_idempotent _
-    rcases hpm : positionMatch? q.1 t with _ | σ
-    · exact hfresh
-    · obtain ⟨hmatch, hall⟩ := positionMatch?_spec hpm
-      by_cases hsome : (σ.lookup id).isSome
-      · simp only [linkSubst, ite_eq_left hsome]
-        obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hsome
-        have hts : σ.toSubst id = w := by simp [Bindings.toSubst, hw]
-        -- the bound pattern's variables are the query's, hence context variables
-        have hwmetas : ∀ m ∈ w.metas, m.val < ctxTermCeil ctx := by
-          intro m hm
-          have hb := List.all_eq_true.mp hall _ (lookup_mem hw)
-          exact htmetas m (by simpa using List.all_eq_true.mp hb m hm)
-        rw [hts, GTermPattern.eval_congr w (tv₂ := tv)
-          (fun m hm => by rw [ite_eq_right (by have := hwmetas m hm; omega)])]
-        -- the match pins the producer's valuation on the position's variables
-        have hsub : q.1.subst σ.toSubst = t := GTermPattern.matchTermPat_sound hmatch
-        have hdet : q.1.eval val = q.1.eval fun m => (σ.toSubst m).eval tvN := by
-          rw [← hcval, ← GTermPattern.eval_subst, hsub]
-        have hid : id ∈ q.1.metas := by
-          rcases GTermPattern.matchTermPat_dom hmatch id hsome with h | h
-          · simp [Bindings.lookup] at h
-          · exact h
-        have hagree := GTermPattern.eval_determines q.1 hdet id hid
-        rw [hts] at hagree
-        rw [registry.theory.normTerm_eval_normalizeTv w tv, ← htvN, ← hagree, hval]
-        exact registry.theory.normTerm_idempotent _
-      · simp only [linkSubst, ite_eq_right hsome]
-        exact hfresh
+    by_cases hsome : ((positionBind q.1 t).lookup id).isSome
+    · simp only [linkSubst, ite_eq_left hsome]
+      obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hsome
+      have hts : (positionBind q.1 t).toSubst id = w := by simp [Bindings.toSubst, hw]
+      obtain ⟨hmem, hall⟩ := List.mem_filter.mp (lookup_mem hw)
+      -- the bound pattern's variables are the query's, hence context variables
+      have hwmetas : ∀ m ∈ w.metas, m.val < ctxTermCeil ctx := fun m hm =>
+        htmetas m (by simpa using List.all_eq_true.mp hall m hm)
+      rw [hts, GTermPattern.eval_congr w (tv₂ := tv)
+        (fun m hm => by rw [ite_eq_right (by have := hwmetas m hm; omega)])]
+      -- the alignment pins the producer's valuation on the position's variables
+      have hagree : val id = w.eval tvN :=
+        alignBind_eval q.1 t [] hcval.symm (by simp) (id, w) hmem
+      rw [registry.theory.normTerm_eval_normalizeTv w tv, ← htvN, ← hagree, hval]
+      exact registry.theory.normTerm_idempotent _
+    · simp only [linkSubst, ite_eq_right hsome]
+      exact hfresh
   -- the realized case is in the list
   refine ⟨⟨"extracted from an output",
-    .Out (op.subst (linkSubst (positionMatch? q.1 t) (ctxTermCeil ctx)))
-      :: q.2.map (fun k => .KU (k.subst (linkSubst (positionMatch? q.1 t) (ctxTermCeil ctx))))⟩,
+    .Out (op.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))
+      :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))))⟩,
     ?_, ?_⟩
   · rw [compoundKDCases]
     refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -651,10 +690,10 @@ at, raw otherwise.  List it after any schema that should take precedence for one
 before a catch-all `KU(?0)` schema, which would otherwise shadow it.
 
 The schemas are a last resort for the search (`SourceRefinement.lastResort`): a `KU` of a pair
-or a hash is chased only when no other move applies, as Tamarin ranks the `KU` goals of
-messages the attacker can probably construct after the others.  Chased eagerly, they would
-lengthen proofs that never need them (MinimalPSK's injective agreement grows from 30 to 182
-steps). -/
+or a hash is chased only where no other move applies, and at most `lastResortBound` times on a
+path.  This is not Tamarin's ranking (see the module doc): it keeps the extracted cases, which
+Tamarin has no counterpart of for a pair, out of proofs that do not need them.  Chased eagerly,
+they lengthen MinimalPSK's injective agreement from 30 to 182 steps. -/
 def compoundKUSchemas (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))
