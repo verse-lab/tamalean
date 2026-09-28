@@ -1,0 +1,26 @@
+/* The lemma formula grammar, for `tamarin_theory_file` (SpthyReader.lean). */
+theory SpthyFormulas
+begin
+
+builtins: hashing
+
+rule Start:
+  [ Fr(~n) ]
+  --[ Start(~n), Tag(h(~n), 'one') ]->
+  [ Out(h(~n)) ]
+
+// Tamarin's precedence: `&` binds tighter than `|`, `|` tighter than `==>`; `&` and `|` are
+// left-associative, `==>` right-associative; a quantifier extends as far right as it can
+lemma precedence:
+  "All n #i #j. Start(n) @ i & Start(n) @ j & Start(n) @ j ==> #i = #j | F | i < j"
+
+lemma unicode:
+  "∀ x #i. Start(x) @ #i ⇒ ¬(∃ #j. K(x) @ #j ∧ #j < #i) ∨ ⊤"
+
+lemma equality:
+  "All x y #i. Tag(x, y) @ i ==> y = 'one' & (Ex n. x = h(n))"
+
+lemma iff:
+  "All n #i. Start(n) @ i ==> ((Ex #j. !KU(h(n)) @ j) <=> (Ex #j. K(h(n)) @ j))"
+
+end

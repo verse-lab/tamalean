@@ -1,0 +1,7 @@
+theory ErrProof
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ ]
+lemma started: exists-trace "Ex n #i. Start(n) @ #i"
+simplify
+solve( Start( n ) @ #i )
+end

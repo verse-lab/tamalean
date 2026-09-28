@@ -1,0 +1,5 @@
+theory ErrLast
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ ]
+lemma start_last: exists-trace "Ex n #i. Start(n) @ #i & last(#i)"
+end

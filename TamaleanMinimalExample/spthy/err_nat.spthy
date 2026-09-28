@@ -1,0 +1,4 @@
+theory ErrNat
+begin
+rule Count: [ In(x) ] --> [ Counter(%c) ]
+end
