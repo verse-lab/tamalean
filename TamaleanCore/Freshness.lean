@@ -144,7 +144,7 @@ theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig}
     have hcncl := (hwf ra.lawfulRule hmem p hfp).2.2.1
     rw [GStep.linProduces, GStep.conclusion, hcncl]
     simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
-      GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
+      GFact.mapTerms, hpt, filterLinear]
   | In p | Out p | KD p | KU p =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
       simp only [GFactPattern.eval, GFact.mapTerms] at hev
@@ -172,7 +172,7 @@ theorem produced_Fr_le_one {registry : GRuleRegistry Sig} (hwf : registry.frFrom
     intro k hk
     rcases Nat.lt_or_ge (dt[k].linProduces (GFact.Fr t)) 1 with hh | hh
     · omega
-    · exact le_of_eq (GStep.linProduces_Fr_eq_one hwf (registry.rule_mem_of_traces htr hk) hh)
+    · exact Nat.le_of_eq (GStep.linProduces_Fr_eq_one hwf (registry.rule_mem_of_traces htr hk) hh)
   obtain ⟨a, b, ha, hb, hab, hpa, hpb⟩ := dt.exists_two_producers hle hp2
   exact hab (hfu t a b ⟨ha, GStep.Fr_mem_conclusion_of_linProduces hpa⟩
     ⟨hb, GStep.Fr_mem_conclusion_of_linProduces hpb⟩)

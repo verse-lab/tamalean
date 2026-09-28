@@ -1068,7 +1068,7 @@ theorem kd_extractable_of_out_law {registry : GRuleRegistry Sig} (hstd : registr
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
       ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c := by
   intro i
-  induction i using Nat.strong_induction_on with
+  induction i using Nat.strongRecOn with
   | _ i ih =>
     intro s hpre c hc
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hc

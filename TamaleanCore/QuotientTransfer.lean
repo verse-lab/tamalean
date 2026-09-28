@@ -341,7 +341,7 @@ end StepTransfer
 /-- The class map on states. -/
 def GState.toQ (E : Equations Sig.toGTermSignature) (s : GState Sig) : QState E :=
   ⟨s.linear.map (Quotient.mk (factSetoid E)),
-   Quotient.mk (factSetoid E) '' (s.persistent : Set (GFact Sig))⟩
+   Set.image (Quotient.mk (factSetoid E)) (s.persistent : Set (GFact Sig))⟩
 
 /-- The empty state goes to the empty state. -/
 theorem initialState_toQ : (initialState : GState Sig).toQ E = qInitialState E := by
@@ -357,7 +357,7 @@ theorem map_filterLinear (P : Multiset (GFact Sig)) :
 /-- The persistent part of a multiset, then classes, is the persistent part of the
 classes. -/
 theorem image_filterPersistent (C : Multiset (GFact Sig)) :
-    Quotient.mk (factSetoid E) '' (filterPersistent C : Set (GFact Sig)) =
+    Set.image (Quotient.mk (factSetoid E)) (filterPersistent C : Set (GFact Sig)) =
       qFilterPersistent (C.map (Quotient.mk (factSetoid E))) := by
   ext q
   simp only [Set.mem_image, Finset.mem_coe, filterPersistent, Multiset.mem_toFinset,
@@ -379,7 +379,7 @@ theorem GTransition.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s s' : GSta
     refine QTransition.mk' st.toQ (frame.toQ E) hmem
       (GStep.sideConditions_toQ hT htheory hside) ?_ ?_ ?_
     · show qFilterPersistent (st.toQ.premise E) ⊆
-        Quotient.mk (factSetoid E) '' (frame.persistent : Set (GFact Sig))
+        Set.image (Quotient.mk (factSetoid E)) (frame.persistent : Set (GFact Sig))
       rw [GStep.premise_toQ hT htheory, ← image_filterPersistent]
       exact Set.image_mono (Finset.coe_subset.mpr hpers)
     · simp only [GState.toQ, Multiset.map_add, GStep.premise_toQ hT htheory, map_filterLinear]
@@ -422,7 +422,7 @@ theorem QTransition.toG (hT : IsNormalizingFor E R.theory.normTerm)
     have hlin0 : gs.linear.map (Quotient.mk (factSetoid E)) =
         frame.linear + qFilterLinear (qs.premise E) :=
       congrArg QState.linear hq
-    have hper : Quotient.mk (factSetoid E) '' (gs.persistent : Set (GFact Sig)) =
+    have hper : Set.image (Quotient.mk (factSetoid E)) (gs.persistent : Set (GFact Sig)) =
         frame.persistent :=
       congrArg QState.persistent hq
     have hmemG : (qs.toG R.theory).lawfulRule ∈ R.rules := hmem

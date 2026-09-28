@@ -501,8 +501,8 @@ theorem exposure_origin (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
           TerminalStep registry.theory registry.theory.argwise opn P Rs registry.rules n
             (dt[p]'hp) ∧ (p + 1 < i ∨ f ∈ (dt[p]'hp).conclusion) := by
   intro i
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
+  induction i using Nat.strongRecOn with
+  | ind i ih =>
     intro s hpre f hf hfocus
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hf
     have hthy := registry.step_theory htr hp

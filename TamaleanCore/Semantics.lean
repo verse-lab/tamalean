@@ -1,7 +1,5 @@
 import TamaleanCore.Registry
-import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Finset.Basic
-import Mathlib.Data.Set.Basic
+import TamaleanCore.Collections
 
 /-!
 # Trace semantics

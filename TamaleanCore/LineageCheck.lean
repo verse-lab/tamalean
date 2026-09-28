@@ -443,8 +443,9 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
             (fun fp => fp.evalT ra.theory ra.valuation)).count
               (Lm.evalT registry.theory qv) := by
       rw [GStep.linProduces]
-      refine le_trans (Multiset.count_le_of_le _ (Multiset.filter_le _ _)) ?_
+      refine Nat.le_trans (Multiset.count_le_of_le _ (Multiset.filter_le _ _)) ?_
       rw [GStep.conclusion, Multiset.coe_count]
+      exact Nat.le_refl _
     have hb2 : (ra.lawfulRule.rule.conclusions.map
           (fun fp => fp.evalT ra.theory ra.valuation)).count (Lm.evalT registry.theory qv)
         ≤ (ra.lawfulRule.rule.conclusions.filter fun fp => !fp.clash Lm).length := by

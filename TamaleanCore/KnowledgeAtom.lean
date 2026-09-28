@@ -132,7 +132,7 @@ theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys)
     ∀ p T, P T → KnownAt registry dt p T → A p := by
   have key : ∀ q (hq : q < dt.length), GAction.KU t ∈ (dt[q]'hq).label → A (q + 1) := by
     intro q
-    induction q using Nat.strong_induction_on with
+    induction q using Nat.strongRecOn with
     | _ q ih =>
     intro hq hlab
     have fromInv : A q ∨ LoggedBefore dt t q → A (q + 1) := by

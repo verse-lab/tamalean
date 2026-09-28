@@ -112,7 +112,7 @@ variable {E : Equations TSig}
 
 theorem QTerm.mk_eq_mk_iff {s t : GTerm TSig} :
     (Quotient.mk (termSetoid E) s) = Quotient.mk (termSetoid E) t ↔ EquationalEq E s t :=
-  Quotient.eq
+  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
 
 /-- Pattern evaluation is a congruence: valuations that agree modulo `E` evaluate every
 pattern to `E`-equal terms. -/
@@ -243,12 +243,12 @@ variable {E : Equations Sig.toGTermSignature}
 
 theorem QFact.mk_eq_mk_iff {f g : GFact Sig} :
     (Quotient.mk (factSetoid E) f) = Quotient.mk (factSetoid E) g ↔ GFact.EqModE E f g :=
-  Quotient.eq
+  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
 
 theorem QAction.mk_eq_mk_iff {a b : GAction Sig} :
     (Quotient.mk (actionSetoid E) a) = Quotient.mk (actionSetoid E) b ↔
       GAction.EqModE E a b :=
-  Quotient.eq
+  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
 
 /-- Persistence of a fact class: read off any representative. -/
 def QFact.isPersistent : QFact E → Bool :=
@@ -301,7 +301,7 @@ def GTermCondition.evalE {TSig : GTermSignature} (E : Equations TSig)
 /-- The persistent facts of a multiset of fact classes, as a set. -/
 def qFilterPersistent {E : Equations Sig.toGTermSignature} (s : Multiset (QFact E)) :
     Set (QFact E) :=
-  {f | f ∈ s ∧ f.isPersistent = true}
+  setOf fun f => f ∈ s ∧ f.isPersistent = true
 
 /-- The linear fact classes of a multiset. -/
 def qFilterLinear {E : Equations Sig.toGTermSignature} (s : Multiset (QFact E)) :

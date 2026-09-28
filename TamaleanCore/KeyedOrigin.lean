@@ -720,7 +720,7 @@ theorem proto_no_knowledge (hs : ProtocolSplit registry axioms ps thys)
 private theorem exists_min {Q : Nat → Prop} :
     ∀ q, Q q → ∃ q₀, q₀ ≤ q ∧ Q q₀ ∧ ∀ p < q₀, ¬ Q p := by
   intro q
-  induction q using Nat.strong_induction_on with
+  induction q using Nat.strongRecOn with
   | _ q ih =>
     intro hq
     by_cases h : ∃ p < q, Q p
