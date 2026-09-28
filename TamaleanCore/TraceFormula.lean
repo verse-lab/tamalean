@@ -672,7 +672,7 @@ theorem TraceFormula.toNNF_eval (phi : TraceFormula Sig) (positive : Bool)
   induction phi generalizing positive tv iv <;> cases positive <;>
     simp_all [toNNF, NNFFormula.eval, FormulaAtom.eval, TraceFormula.eval,
       Classical.not_forall]
-  all_goals tauto
+  all_goals simp [Decidable.imp_iff_not_or]
 
 theorem TraceFormula.toNNF_evalT (T : GTheory Sig) (phi : TraceFormula Sig)
     (positive : Bool) (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
@@ -683,7 +683,7 @@ theorem TraceFormula.toNNF_evalT (T : GTheory Sig) (phi : TraceFormula Sig)
   induction phi generalizing positive tv iv <;> cases positive <;>
     simp_all [toNNF, NNFFormula.evalT, FormulaAtom.evalT, TraceFormula.evalT,
       Classical.not_forall]
-  all_goals tauto
+  all_goals simp [Decidable.imp_iff_not_or]
 -- ============================================================================
 -- The two lemma modes (closed formulas)
 -- ============================================================================

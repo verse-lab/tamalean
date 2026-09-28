@@ -41,7 +41,7 @@ theorem layerAtoms_rebuild {f : TSig.FunSym} (hf : inT f = true) :
 /-- Through a layer symbol, a term's layer atoms are those of the elements of its bag. -/
 theorem mem_layerAtoms_bag {f : TSig.FunSym} (hf : inT f = true) (t u : GTerm TSig) :
     u ∈ layerAtoms inT t ↔ ∃ x ∈ bag f t, u ∈ layerAtoms inT x := by
-  conv_lhs => rw [← Spine.rebuild_spineOf f t]
+  conv => lhs; rw [← Spine.rebuild_spineOf f t]
   rw [layerAtoms_rebuild hf, List.mem_append, List.mem_flatMap]
   simp [bag]
 

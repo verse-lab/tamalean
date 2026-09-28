@@ -355,7 +355,7 @@ theorem factGate_conclusion_eval {registry : GRuleRegistry Sig} {L : GFactPatter
 /-- If `f x = b` forces `p x`, the image-count of `b` is bounded by the count of
 `p`-elements.  (Used for `prod≤1`: a conclusion evaluating to `Lm` is
 non-`clash`ing, and there is at most one such.) -/
-private theorem count_map_le_countP {α β : Type*} [DecidableEq β] (f : α → β) (b : β)
+private theorem count_map_le_countP {α β : Type _} [DecidableEq β] (f : α → β) (b : β)
     (p : α → Bool) (l : List α) (h : ∀ x ∈ l, f x = b → p x = true) :
     (l.map f).count b ≤ l.countP p := by
   rw [List.count_eq_countP, List.countP_map]

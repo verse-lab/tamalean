@@ -69,19 +69,19 @@ def argwiseAlongList (argwise : TSig.FunSym → Bool) : List (GTerm TSig) → Bo
 
 end
 
-@[simp] lemma argwiseAlongList_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
+@[simp] theorem argwiseAlongList_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
     argwiseAlongList argwise ts = ts.all (argwiseAlong argwise) := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [argwiseAlongList, ih]
 
-@[simp] lemma argwiseAlong_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
+@[simp] theorem argwiseAlong_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
     (fresh (TSig := TSig) n).argwiseAlong argwise = true := rfl
 
-@[simp] lemma argwiseAlong_const (argwise : TSig.FunSym → Bool) (s : String) :
+@[simp] theorem argwiseAlong_const (argwise : TSig.FunSym → Bool) (s : String) :
     (const (TSig := TSig) s).argwiseAlong argwise = true := rfl
 
-@[simp] lemma argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+@[simp] theorem argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTerm TSig)) :
     (func f args).argwiseAlong argwise = (argwise f && args.all (argwiseAlong argwise)) := by
   rw [show (func f args).argwiseAlong argwise
@@ -122,20 +122,20 @@ def argwiseAlongList (argwise : TSig.FunSym → Bool) : List (GTermPattern TSig)
 
 end
 
-@[simp] lemma argwiseAlongList_eq (argwise : TSig.FunSym → Bool)
+@[simp] theorem argwiseAlongList_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :
     argwiseAlongList argwise ps = ps.all (argwiseAlong argwise) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [argwiseAlongList, ih]
 
-@[simp] lemma argwiseAlong_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
+@[simp] theorem argwiseAlong_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).argwiseAlong argwise = true := rfl
 
-@[simp] lemma argwiseAlong_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
+@[simp] theorem argwiseAlong_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
     (concrete t).argwiseAlong argwise = t.argwiseAlong argwise := rfl
 
-@[simp] lemma argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+@[simp] theorem argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
     (func f args).argwiseAlong argwise = (argwise f && args.all (argwiseAlong argwise)) := by
   rw [show (func f args).argwiseAlong argwise
@@ -490,7 +490,7 @@ theorem kdPrem_map_inj {r : Sig.GTermPattern} :
     | cons b bs =>
         simp only [List.map_cons, List.cons.injEq] at h
         obtain ⟨hhd, htl⟩ := h
-        refine congrArg₂ _ ?_ (ih htl)
+        refine congr (congrArg _ ?_) (ih htl)
         by_cases ha : r.occursIn a <;> by_cases hb : r.occursIn b <;>
           simp [ha, hb] at hhd <;> simp [hhd]
 

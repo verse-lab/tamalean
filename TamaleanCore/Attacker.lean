@@ -170,7 +170,7 @@ def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
     conclusions := [.KU (.func f args)]
     sideConditions := [] }
 
-lemma kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+theorem kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
     (kuApplyRule Sig f).valid .attacker = true := by
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
   refine ⟨⟨?_, ?_⟩, ?_⟩
@@ -212,7 +212,7 @@ def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig :
     conclusions := [.KD rule.rhs]
     sideConditions := [] }
 
-lemma kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
+theorem kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
     (hv : rule.valid = true) :
     (kdApplyRule Sig rule).valid .attacker = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
@@ -294,7 +294,7 @@ def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
     conclusions := [.KD (.func f args)]
     sideConditions := [] }
 
-lemma kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) (hf : Sig.isDestructor f = false) :
+theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) (hf : Sig.isDestructor f = false) :
     (kdTheoryRule Sig f i).valid .attacker = true := by
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
   refine ⟨⟨?_, ?_⟩, ?_⟩

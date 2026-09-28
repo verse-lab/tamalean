@@ -668,8 +668,9 @@ elab "collide " n:(colGt num) : tactic => collideCore n.getNat none
 elab "collide " n:(colGt num) " using " refsStx:term : tactic =>
   collideCore n.getNat (some refsStx.raw)
 
-elab "saturate" : tactic => closeSuffixCore none
-elab "saturate " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
+elab (priority := high) "saturate" : tactic => closeSuffixCore none
+elab (priority := high) "saturate " "using " refsStx:term : tactic =>
+  closeSuffixCore (some refsStx.raw)
 
 -- `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does; without
 -- `with` they seed the registry's `DefaultLemmas`.
