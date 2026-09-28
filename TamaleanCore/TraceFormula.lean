@@ -48,8 +48,9 @@ def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
 
 /-- Trace formulas, at least as expressive as Tamarin's core property logic.
 
-`mEq` is term equality (syntactic for now; `=E` once the term theory is
-non-free).  Subterm, naturals, and user predicates are deferred extensions. -/
+`mEq` is message equality: `eval` reads it syntactically, and `evalT`, the reading every
+property is stated in, modulo the theory (`GTheory.TermEq`), as Tamarin reads `=` between
+messages.  Subterm, naturals, and user predicates are deferred extensions. -/
 inductive TraceFormula (Sig : GProtocolSignature) where
   | tt | ff
   | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
