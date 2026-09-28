@@ -307,8 +307,7 @@ private structure KDExtractionBoundary (dt : GDetailedTrace protocolSig)
 /-- The only immediate producers of `KD(t)` in MinimalPSK.
 
 Matching is *modulo the theory* (MinimalPSK's `equations:` are folded into the registry's
-carrier), so what the scan pins down is the producing step's **normalized** parameter —
-exactly as in `Properties.running_only_i1Send`. -/
+carrier), so what the scan pins down is the producing step's **normalized** parameter. -/
 private lemma kd_only_intruder_destructors {step : GStep protocolSig}
     (hmem : step.lawfulRule ∈ registry.rules)
     (htheory : step.theory = registry.theory) {t : Term}

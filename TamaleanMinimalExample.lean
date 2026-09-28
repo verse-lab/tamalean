@@ -1,13 +1,11 @@
 import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.AnchoredSources
-import TamaleanMinimalExample.BackwardSearchTests
 import TamaleanMinimalExample.CertifiedProofs
 import TamaleanMinimalExample.CheckVsCheckOpen
 import TamaleanMinimalExample.DhProperties
 import TamaleanMinimalExample.DHNormalizeDemo
 import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.ExampleTraces
-import TamaleanMinimalExample.Formula
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.InteractiveRefutation
@@ -17,10 +15,8 @@ import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
-import TamaleanMinimalExample.PropertiesChecked
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.ReuseChecker
 import TamaleanMinimalExample.SpthyLemmas
-import TamaleanMinimalExample.SynthesizedPlans
 import TamaleanMinimalExample.TacticShowcase
 import TamaleanMinimalExample.XorGap

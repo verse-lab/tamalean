@@ -23,8 +23,8 @@ longer rely on the or-escape / universal-negative closer matches:
   `∀#j. ¬Running(…⟨⟨A,B⟩,t⟩)@#j` with the surfaced responder `Running`
   observation, transporting the agents through the `stepActionEq` equations.
 
-Both theorems depend only on `propext`, `Classical.choice`, `Quot.sound`
-(`AxCheck.lean`).
+Both theorems depend only on `propext`, `Classical.choice`, `Quot.sound` (printed at the end of
+this file).
 -/
 
 namespace TamaleanMinimalExample.HybridChecks
@@ -135,5 +135,13 @@ theorem noninjective_agreement_A_ordered :
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   check_open noninjectiveAgreementAOrderedPlanShort using minimalPSKSources
+
+#print axioms nonce_secrecy_full_check_open
+#print axioms noninjective_agreement_A_check_open
+#print axioms nonce_secrecy_escape_hatch
+#print axioms commit_implies_running_before
+#print axioms running_before_commit
+#print axioms commit_implies_fresh_before
+#print axioms noninjective_agreement_A_ordered
 
 end TamaleanMinimalExample.HybridChecks

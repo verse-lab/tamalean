@@ -1,4 +1,0 @@
-import TamaleanMinimalLoopExample.Signature
-import TamaleanMinimalLoopExample.Pattern
-import TamaleanMinimalLoopExample.Registry
-import TamaleanMinimalLoopExample.Properties
