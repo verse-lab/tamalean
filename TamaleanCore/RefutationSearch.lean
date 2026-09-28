@@ -643,7 +643,7 @@ def closesSoon (registry : GRuleRegistry Sig) : Nat → Ctx Sig → Bool
 waits until after the protocol moves; the others are split at once.  Splitting one at once is
 Tamarin's simplification when every other disjunct is false (`evalFormulaAtoms`); waiting with
 a disjunction that genuinely branches departs from Tamarin, which ranks it right after the chain
-goals (`chaseMoves` says why). -/
+goals.  The departure is a temporary workaround (`chaseMoves` lists the evidence). -/
 def deferSplit (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Reduction Sig → Bool
   | .decomposeFormula (.or a b) =>
@@ -658,13 +658,15 @@ def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
   | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
   | _ => none
 
-/-- The origin moves, sorted as Tamarin ranks the goals they solve.  An origin on `KU` of a
-message variable that nothing constrains is dropped: Tamarin never solves `KU` of such a
-variable (it is no open goal, `openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on
-`KU` of a fresh value — a fresh name, or a variable the context knows to be fresh — solves what
-Tamarin's smart ranking calls a fresh-knows goal, which it solves before every other `KU` goal
-but a private function's.  Returns the origins not on `KU`, those on `KU` of a fresh value, and
-the other origins on `KU`, each in the order given. -/
+/-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
+constrains is dropped: Tamarin never solves `KU` of such a variable (it is no open goal,
+`openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on `KU` of a variable the context
+knows to be fresh solves what Tamarin's smart ranking calls a fresh-knows goal
+(`isFreshKnowsGoal`), which it ranks before every other `KU` goal but a private function's; an
+origin on `KU` of a fresh name, which Tamarin's constraint systems do not have (their fresh
+values are fresh-sorted variables), is put in the same class.  Returns the origins not on `KU`,
+those on `KU` of a fresh value, and the other origins on `KU`, each in the order given.
+`chaseMoves` places the classes. -/
 def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (Reduction Sig)) :
     List (Reduction Sig) × List (Reduction Sig) × List (Reduction Sig) :=
   if moves.all fun r => (kuOriginOf r).isNone then (moves, [], []) else
@@ -1033,25 +1035,57 @@ concatenation** — reorder the lines to experiment.  The saturation families
 exclusively in the closing-suffix pipeline below, mirroring the hand plans'
 discipline.  The chases of last-resort schemas are not among them (`lastResortMoves`).
 
-The order follows Tamarin's smart ranking (`smartRanking` in
-`Theory/Constraint/Solver/ProofMethod.hs`) where the move families correspond to its goals:
+The order:
 * formula moves first: Tamarin's simplifier splits conjunctions and opens existentials at once,
-  and ranks a disjunction right after the chain goals;
+  and ranks a disjunction right after the chain goals (this search has no chain goals yet);
 * then the goal's own constraints: the action goals (`consumes`, the origins), a `KU` of a fresh
   value among them (`kuDiscipline`), then the premises (`producer`);
-* then the other origins on `KU`, which Tamarin ranks after the protocol's premises too;
-* then the moves on what instances added, which Tamarin's ranking by goal age puts after the
-  goal's own;
+* then the other origins on `KU`;
+* then the moves on what instances added;
 * last, the disjunctions instances left whose split genuinely branches (`deferSplit`).
+Within each class, moves come in context order, newest first.
 
-Two departures from Tamarin's order are deliberate.  Tamarin solves a fresh value's `KU` after
-the protocol's premises, and it ranks every disjunction right after the chain goals.  Either
-order made this search's plans larger on the corpus: with the premises first, MinimalPSK's
-guided nonce-secrecy leaves grow from 22 and 21 steps to 34 and 53; with every disjunction split
-early, the responder's agreement with `first_message_KU` seeded grows from 27 steps to 53, since
-a split taken early is paid for once per branch by every later step.  (Tamarin also ranks the
-protocol's premises before its action goals, where this search has always taken the action
-goals first.) -/
+This is not yet Tamarin's smart ranking (`smartRanking` in
+`Theory/Constraint/Solver/ProofMethod.hs`), which sorts goals by class (`sortDecisionTree`):
+chain goals, disjunctions, the protocol's premises, its action goals, `In` premises, then the
+`KU` goals, a fresh value's among the first; and by age, oldest first, only within a class.  In
+Tamarin every constraint-solving step is complete, so the order of goals can change only the
+size of a proof and whether the search terminates, never whether a proof exists.  A goal that
+this search proves under one order but not under another therefore shows that its sources or
+closers are still incomplete on the path the other order takes.  The departures below are
+temporary workarounds for that incompleteness, not design choices; the ranking is to be
+re-evaluated, and ideally returned to Tamarin's order, once the completeness work (exact
+sources, chain goals, a solved-form theorem) lands.  Measured on the corpus's certified goals,
+each departure undone on its own (step counts of the synthesized plans; a failure names its
+missing source):
+* **A fresh value's `KU` with the action goals, before the premises.**  In Tamarin's position,
+  after the protocol's and the `In` premises and before the other `KU` goals, nothing fails,
+  but the guided nonce-secrecy leaves of `TacticShowcase` grow from 22 and 21 steps to 36 and
+  53, a `refute!` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52 to 56.
+  After every premise, `KU` premises included, as this search ranked it before,
+  `secrecy_KU_ordered` fails (no source for `KU` of a public name, a goal Tamarin never has),
+  and so does `secrecy_KU_ordered_honest`, with and without `secrecy_KU` seeded; `secrecy_KU`
+  grows from 52 to 91 and `Equalities.secrecy_KU_eq` from 55 to 92.
+* **The action goals before the protocol's premises.**  With the protocol's premises first
+  nothing fails; the first guided nonce-secrecy leaf grows from 22 to 36 steps, DH's
+  `iAgreementInit_base` from 89 to 90 and `iAgreementResp_base` from 116 to 117.  With every
+  premise first, `KU` premises included, `secrecy_KU_ordered` and `secrecy_KU_ordered_honest`
+  fail as above, the other guided leaf grows from 21 to 53, `iAgreementInit_base` to 94 and
+  `iAgreementResp_base` to 121.
+* **Moves on what instances added after the other origins on `KU`, and newest first within a
+  class.**  Without the tier nothing fails, but `secrecy_KU_ordered_honest` grows from 27 to 51
+  steps (the responder's agreement with `first_message_KU` seeded shrinks from 27 to 25).  Oldest
+  first within each class, as Tamarin orders by age, `secrecy_KU_ordered` and
+  `secrecy_KU_ordered_honest` fail (no source for `KU` of a public name), and the others grow:
+  `iAgreementInit_base` from 89 to 115, `iAgreementResp_base` from 116 to 124, `secrecy_KU` from
+  52 to 83, the guided leaves from 22 and 21 to 46 and 49 (nonce secrecy shrinks from 88 to 84).
+* **A disjunction an instance left that genuinely branches split last.**  Split right after the
+  chain goals, as Tamarin ranks it, nothing fails, but the responder's agreement with
+  `first_message_KU` seeded grows from 27 steps to 53: a split taken early is paid for once per
+  branch by every later step.
+With Tamarin's order for the premises, the action goals and the `KU` goals at once, nothing
+fails, and the plans are those of the first item's Tamarin position, except DH's two injective
+agreements, one step larger each. -/
 def chaseMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=

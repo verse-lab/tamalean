@@ -337,7 +337,10 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
     | _ => throwError "close_suffix: the saturation suffix did not reach a contradiction here."
 
 /-- Recursively drive the greedy loop under `g`, threading the per-path memo and a
-fuel bound; returns the genuinely stuck leaves as open reflected goals. -/
+fuel bound; returns the genuinely stuck leaves as open reflected goals.  Fuel is spent as the
+plan search's drivers spend it: the first `freeSaturation` saturation steps on a path (an
+instance, the `kuLog`/`inLog` it needs, a step solving the goal's equations) cost none
+(`Search.Memo.freeStep`), so `refute` runs out of fuel where `check?` does. -/
 partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
     TacticM (List MVarId) :=
   g.withContext do
@@ -362,9 +365,12 @@ partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
           let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
           let memo' ← kernelWhnf
             (← mkAppM ``Search.Memo.update #[registry, refsExpr, ctx, memoExpr, rExpr])
+          let free := (← kernelWhnf (← mkAppM ``Search.Memo.freeStep #[memoExpr, rExpr])).isConstOf
+            ``Bool.true
+          let fuel' := if free then fuel else fuel - 1
           let mut leftover : List MVarId := []
           for s in subs do
-            leftover := leftover ++ (← refuteGoal (fuel - 1) refsExpr memo' s)
+            leftover := leftover ++ (← refuteGoal fuel' refsExpr memo' s)
           return leftover
 
 /-- Loop `chase` to completion, leaving stuck leaves as open goals. -/
