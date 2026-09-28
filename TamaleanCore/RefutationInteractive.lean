@@ -543,19 +543,12 @@ the *same* search reports failures fast and precisely (`missingSource`), so a
 failing `check?` tells you exactly where to start guiding by hand.
 
 `check?`, `check!` and `refute!` seed lemmas as `certify` does: those of a `with lemmas` clause,
-or else the registry's `DefaultLemmas` (none unless the model registers some).  The search then
-instantiates them before any other move, and runs the passes `certify` runs (`searchPasses`).
-`check?`'s compiled precheck finds the pass that succeeds (`synthPass`), and the kernel runs
-that pass alone.  The kernel still pays for the whole search of that pass: on
-`secrecy_KU_ordered_honest` (MinimalPSK), which needs the second pass, it did not finish in five
-minutes of CPU time.  Such goals are `certify`'s, whose search runs compiled. -/
-
-private unsafe def evalSynthPassImpl (e : Expr) : MetaM (Except String Nat) :=
-  evalExpr (Except String Nat)
-    (mkApp2 (mkConst ``Except [.zero, .zero]) (mkConst ``String) (mkConst ``Nat)) e
-
-@[implemented_by evalSynthPassImpl]
-private def evalSynthPass (_e : Expr) : MetaM (Except String Nat) := return .error ""
+or else the registry's `DefaultLemmas` (none unless the model registers some).  They run the one
+search `certify` runs (instantiating every guarded universal of the context before any other
+move), in its kernel-reducible form (`goGreedyKernel`): a compiled precheck reports a failure
+(`synthOutcome`), and `check?` then runs the same search in the kernel, which pays for every
+candidate the search evaluates.  Goals whose search is long are `certify`'s, whose search runs
+compiled. -/
 
 private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
   evalExpr String (mkConst ``String) e
@@ -631,21 +624,19 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   seedWithClause lemmasStx?
   let g ← getMainGoal
   g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
-    -- fast compiled precheck — the same search the kernel will run — which also picks the pass
-    let pass ← match ← evalSynthPass
-        (← mkAppM ``Search.synthPass #[registry, refsExpr, fuelE, ctx]) with
-      | .ok i => pure i
-      | .error msg =>
-        throwError "check?: {msg}\n(continue by hand from `refute_enter` with \
+    -- fast compiled precheck — the same search the kernel will run
+    let msg ← evalSynthOutcome
+      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
+    unless msg.isEmpty do
+      throwError "check?: {msg}\n(continue by hand from `refute_enter` with \
 `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    -- kernel synthesis on that pass alone, then the verified checker
-    let memo ← mkAppM ``Search.passMemo #[ctx, mkNatLit pass]
+    -- kernel synthesis, then the verified checker
     let resV ← kernelWhnf
-      (← mkAppM ``Search.goGreedyKernel #[registry, refsExpr, fuelE, ctx, memo])
+      (← mkAppM ``Search.goGreedyKernel #[registry, refsExpr, fuelE, ctx, ← emptyMemo sig])
     match_expr resV with
     | Except.ok _ _ plan =>
         dischargeWithPlan g registry ctx htr hfu refsExpr plan
@@ -767,21 +758,12 @@ plan, encoded as signature-independent data (`Checker.PlanD`) and rebuilt below 
 literal term, which the kernel checks with the same verified `checkPlan`.  Fast
 search, kernel-checked result, and the axioms of an ordinary proof. -/
 
-/-- With `certify.reportPass`, `certify` and `certify_leaf` report which of the search's passes
-(`Search.searchPasses`) found the plan. -/
-register_option certify.reportPass : Bool := {
-  defValue := false
-  descr := "report which pass of the plan search found the plan certify checks"
-}
-
-private unsafe def evalPlanReportImpl (e : Expr) :
-    MetaM (Except String (Nat × Checker.PlanD)) := do
-  evalExpr (Except String (Nat × Checker.PlanD))
-    (← mkAppM ``Except
-      #[mkConst ``String, ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Checker.PlanD]]) e
+private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
+  evalExpr (Except String Checker.PlanD)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Checker.PlanD]) e
 
 @[implemented_by evalPlanReportImpl]
-private def evalPlanReport (_e : Expr) : MetaM (Except String (Nat × Checker.PlanD)) :=
+private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
   return .error "not evaluated"
 
 /-! ## Rebuilding the plan as a term
@@ -980,15 +962,13 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
-    -- the search runs compiled, here in the elaborator: no axiom, no kernel work; a failure
-    -- is reported from the search's own passes, not from another search
+    -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
+    -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
-    let (pass, planD) ← match ← evalPlanReport
+    let planD ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
-      | .ok r => pure r
+      | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
-    if certify.reportPass.get (← getOptions) then
-      logInfo m!"{tacticName}: pass {pass + 1} of the plan search found the plan"
     let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
     let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
     let sc : SymCtx := {

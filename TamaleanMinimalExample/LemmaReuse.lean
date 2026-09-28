@@ -30,8 +30,8 @@ the protocol moves are done.
   sent by an initiator, or the attacker knows its key.  Its negated consequent is two guarded
   universals, one over two messages ruling out `Running`, one ruling out `KU` of the key, and
   the search closes its branches through their instances, as Tamarin's `S_∀` does with the
-  goal's own formulas (`Memo.guards`): the received ciphertext's branch by an instance, the
-  constructed one by logging the key's `KU` (`Reduction.kuLog`).  Seeded into the responder's
+  goal's own formulas: the received ciphertext's branch by an instance, the constructed one by
+  logging the key's `KU` (`Reduction.kuLog`).  Seeded into the responder's
   agreement, the search first adds the attacker step that sent the received first message
   (`Reduction.inLog`), whose `KU` the lemma's guard matches; `guard_plan_steps` checks that the
   synthesized plan contains that step, and `guard_plan_lacks` that the plan without the lemma
@@ -213,58 +213,46 @@ example : nonceSecrecyProperty := by
 
 end DefaultSeeding
 
-/-! ## A lemma the first pass cannot use
+/-! ## An ordered consequent over any honest agent
 
-`certify` runs the search with the lemmas seeded; when that fails, it runs it again with only the
-instances that do not branch and the ranking of the search without lemmas, then without any
-instance, and then with the instances of the goal's own universals but no lemma's
-(`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of the
-session needs the second pass.
+`secrecy_KU_ordered` over any honest agent of the session, as `secrecy_KU` states it, with
+`secrecy_KU` seeded.  The search instantiates every guarded universal of the context, the lemma
+and the negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)` alike, as
+Tamarin's simplifier does.  The lemma's instance gives a reveal of an honest agent, but not its
+order against `#j`; the `KU(n)` action does.  Its `n` is the initiator's fresh nonce, and the
+search solves the `KU` of a fresh value with the action goals, before the protocol's premises
+(Tamarin ranks such fresh-knows goals before every other `KU` goal): the sources of the
+reachable `KU(n)` (`Reduction.kuFact`) find the reveal of the session's key, ordered before `#j`,
+and the instance of the negated consequent at that reveal closes the branch.  Solved after the
+premises, as the other `KU` actions are, it came too late: the search chased the initiator's
+received message first, into other sessions, and failed. -/
 
-* With `secrecy_KU` seeded the search instantiates every guarded universal of the context, the
-  negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)` included, as
-  Tamarin's simplifier does.  The first pass also ranks the moves as it does with lemmas
-  (`kuDiscipline`): origins on `KU` after the protocol's moves.  So it chases the initiator's
-  received message before the `KU(n)` action.  With the sources below it stops at the attacker
-  building `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source; with MinimalPSK's default
-  sources, which have one (`constructorKUSources`), it goes on to chase other sessions' reveals
-  and runs out of fuel.
-* The second pass solves `KU(n)` before the protocol's moves; its sources find the reveal of the
-  session's key, ordered before `#j` by `kuFact`'s adjacency, and the instance of the negated
-  consequent at that reveal closes the branch.
-* The third pass instantiates nothing, and the negated consequent's shape is one none of the
-  leaf closers covers; the fourth ranks the moves as the first does, and fails too.
-
-The test pins its sources, the default ones without the constructor sources, so that the pass
-it pins does not move with the default list (with the default sources the second pass finds the
-plan as well). -/
-
-open AnchoredIntegration in
-/-- The default sources, without a source for the `KU` of a constructor application. -/
-def sourcesWithoutConstructors : List (SourceRefinement registry) :=
-  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
-    derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
-
-set_option certify.reportPass true in
 set_option maxRecDepth 8000 in
-/-- info: certify: pass 2 of the plan search found the plan -/
-#guard_msgs in
 /-- `secrecy_KU_ordered` over any honest agent of the session, as `secrecy_KU` states it. -/
 theorem secrecy_KU_ordered_honest :
     tamarinProperty
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
-  certify using sourcesWithoutConstructors with [secrecyKU]
+  certify with [secrecyKU]
+
+set_option maxRecDepth 8000 in
+/-- The same proof, checked to solve the `KU(n)` action through the sources of the reachable
+`KU(n)` (`kuFact`) and to use instances (`instantiate`). -/
+example :
+    tamarinProperty
+      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
+  refute_enter
+  reuse [secrecyKU]
+  guard_plan_steps "kuFact" "instantiate"
+  certify_leaf
 
 /-! ## `KU` of a first-message ciphertext, and the responder's agreement from it -/
 
-set_option certify.reportPass true in
 set_option maxRecDepth 8000 in
-/-- info: certify: pass 2 of the plan search found the plan -/
-#guard_msgs in
 /-- The attacker knows a first-message ciphertext only if an initiator sent it, or if he knows
-its key: coerced from the initiator's output, or constructed from the key.  The plan comes from
-the search's second pass, which instantiates the goal's own universals. -/
+its key: coerced from the initiator's output, or constructed from the key.  The search closes it
+through instances of the negated consequent's own universals, as Tamarin's `S_∀` does. -/
 theorem first_message_KU :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
@@ -272,7 +260,7 @@ theorem first_message_KU :
   certify
 
 set_option maxRecDepth 8000 in
-/-- The same by `check?`, whose search runs that pass in the kernel. -/
+/-- The same by `check?`, which runs the same search in the kernel. -/
 theorem first_message_KU_check :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
