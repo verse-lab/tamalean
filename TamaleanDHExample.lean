@@ -12,3 +12,4 @@ import TamaleanDHExample.Certified
 import TamaleanDHExample.GroundVerify
 import TamaleanDHExample.Lemmas
 import TamaleanDHExample.ReuseChecker
+import TamaleanDHExample.LemmaReuse
