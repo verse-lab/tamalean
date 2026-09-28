@@ -18,8 +18,9 @@ protocol.
   lemma `types`, which it proves by induction; here it is derived from the rules.  The data is
   the view (the symbol `sign`, the carrier's argument-wise heads and the fragment's heads) and a
   table of the protocol-fact positions that never hold a signature, printed by
-  `InvariantCover.leastTable`.  The analysis checks that every protocol output is `sign(…)` at
-  its root, over parts the sender received or that hold no signature.
+  `InvariantCover.leastTable`.  The analysis checks that `sign` occurs in a protocol output only
+  at its root, and that elsewhere a signature can sit only inside parts the sender received or
+  that hold no signature.
 * **Honest fresh names** (`TamaleanCore.Exposure`): a registered key reaches the attacker only
   through `Corrupt_Ltk`, as in Tamarin's precomputed source.  The carrier's exposure law is the
   AC engine's (`AC.ofAC_exposureLaw`), and the table is the analysis' own result.
@@ -27,8 +28,9 @@ protocol.
   by the fragment's possibility invariant over every rule.  The data is the view, the rules
   whose fresh names are honest, and a position table printed by `leastTable`.
 
-The tables coincide with those of `TamaleanDHExample`, whose model has the same rules over
-Tamarin's full DH theory.
+`TamaleanDHExample`'s model has the same rules over Tamarin's full DH theory.  Its exposure and
+possibility tables (`ExposureLaw.table`, `PossibilityLaw.table`) coincide with `expTable` and
+`possTable` here, and `leastTable` prints the same signature table for its base registry.
 -/
 
 namespace TamaleanMinimalExample.DhSources
