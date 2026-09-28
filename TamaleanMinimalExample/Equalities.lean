@@ -21,7 +21,8 @@ registry's theory, the formula atom `mEq`.
   other side by matching; one both sides of which are fixed is a filter the branch must prove.
   `secrecy_KU_eq`, `secrecy_KU` stated with such a filter, proves a corollary with no sources at
   all, where the search alone stops at the first attacker fact; `running_implies_fresh_eq`,
-  whose equality binds the parts of a `Running` claim, is instantiated at once.
+  whose equality binds the parts of a `Running` claim, is instantiated at once (the plans are
+  checked to instantiate the lemmas).  An antecedent must guard its variables, as in Tamarin.
 -/
 
 namespace TamaleanMinimalExample.Equalities
@@ -69,6 +70,40 @@ example :
     registry.theory.TermEq (.func .fst [.func .pair [.const "a", .const "b"]]) (.const "a") := by
   decide
 example : ¬ registry.theory.TermEq (.func .h [.const "a"]) (.const "a") := by decide
+
+-- An antecedent must guard every variable and timepoint of the prefix, as in Tamarin: here `y`
+-- occurs in no action, and the equality that mentions it has no guarded side.
+/--
+error: unguarded variable(s) y in the antecedent: as in Tamarin, every variable and timepoint
+of the `All` prefix must occur in an action of the antecedent, or be fixed by an equality of the
+antecedent whose other side is guarded
+-/
+#guard_msgs (whitespace := lax) in
+example : TraceFormula S := tamarinFormula
+  All x y z #i. Reveal(x) @ #i & y = h(z) & z = h(x) ==> Ex #j. Reveal(y) @ #j
+
+-- A timepoint only an ordering mentions is unguarded too.
+/--
+error: unguarded variable(s) #j in the antecedent: as in Tamarin, every variable and timepoint
+of the `All` prefix must occur in an action of the antecedent, or be fixed by an equality of the
+antecedent whose other side is guarded
+-/
+#guard_msgs (whitespace := lax) in
+example : TraceFormula S := tamarinFormula All x #i #j. Reveal(x) @ #i & #j < #i ==> Honest(x) @ #j
+
+-- The checker's reading states the prefix's messages bare, where a refutation binds their normal
+-- forms: its antecedent may only observe actions, and the front end says so.
+/--
+error: check: in the checker's reading (`tamarinCheckerProperty`) the antecedent may only observe
+actions, but it has the conjunct
+  registry.theory.TermEq k✝ l✝
+state the property with `tamarinProperty` to use equalities, orderings or negations there
+-/
+#guard_msgs (whitespace := lax) in
+set_option maxRecDepth 8000 in
+example : tamarinCheckerProperty All a b c d k l #i #j.
+    Register(a, b, k) @ #i & Register(c, d, l) @ #j & k = l ==> #i = #j := by
+  certify
 
 /-! ## A message equality in the consequent -/
 
@@ -168,6 +203,17 @@ theorem running_implies_fresh_by_eq_reuse :
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify using [] with [ReusableLemma.ofModuloHolds
     (show ModuloTheory.Holds registry _ from running_implies_fresh_eq)]
+
+-- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in
+-- the plan the kernel checks), where the first also fails without it.
+open Lean in
+run_meta do
+  for n in [``leak_needs_reveal_eq, ``nonce_secrecy_by_eq_reuse,
+      ``running_implies_fresh_by_eq_reuse] do
+    let some v := (← getConstInfo n).value? (allowOpaque := true)
+      | throwError "{n} has no proof term"
+    unless v.getUsedConstants.contains ``Refutation.Reduction.instantiate do
+      throwError "the plan of {n} instantiates no lemma"
 
 #print axioms register_same_agents
 #print axioms register_distinct_keys
