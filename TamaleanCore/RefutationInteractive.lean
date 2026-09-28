@@ -547,8 +547,9 @@ or else the registry's `DefaultLemmas` (none unless the model registers some).  
 search `certify` runs (instantiating every guarded universal of the context before any other
 move), in its kernel-reducible form (`goGreedyKernel`): a compiled precheck reports a failure
 (`synthOutcome`), and `check?` then runs the same search in the kernel, which pays for every
-candidate the search evaluates.  Goals whose search is long are `certify`'s, whose search runs
-compiled. -/
+candidate the search evaluates: on `secrecy_KU_ordered_honest` (MinimalPSK), whose compiled
+search takes under half a second, it did not finish in fifteen minutes.  Such goals are
+`certify`'s, whose search runs compiled. -/
 
 private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
   evalExpr String (mkConst ``String) e
