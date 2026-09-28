@@ -64,6 +64,8 @@ import TamaleanCore.Spine
 import TamaleanCore.SpineSpec
 import TamaleanCore.SpineSubterm
 import TamaleanCore.Tactic
+import TamaleanCore.TamarinFile
+import TamaleanCore.TamarinFrontend
 import TamaleanCore.Theory
 import TamaleanCore.Term
 import TamaleanCore.TermOrder

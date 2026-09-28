@@ -168,19 +168,6 @@ end
 example : FsRestated.axioms.map (·.rule.toString) =
     ["sdec(senc(?0, ?1), ?1) → ?0", "fst(pair(?0, ?1)) → ?0", "snd(pair(?0, ?1)) → ?1"] := rfl
 
-/-! The legacy mode, not Tamarin: no projections, and `pair` declared at its first use. -/
-
-set_option tamarin.pairProjections false in
-tamarin_theory FsPairLegacy
-builtins: hashing
-rule R: [ Fr(~x), Fr(~y) ] --> [ Out(<~x, h(~y)>) ]
-end
-
-example : FsPairLegacy.registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality", "ku_h", "ku_pair",
-     "R"] := rfl
-example : FsPairLegacy.axioms = [] := rfl
-
 /-! ## Rejections -/
 
 /--
@@ -295,6 +282,14 @@ error: tamarin_theory: rule `R` uses `~n` and `n`, which Tamarin reads as two di
 #guard_msgs in
 tamarin_theory FsErrSorts
 rule R: [ Fr(~n) ] --> [ Out(n) ]
+end
+
+/--
+error: tamarin_theory: `Fr` in a rule's conclusion; Tamarin allows `Fr` only in premises (its wellformedness check rejects this)
+-/
+#guard_msgs in
+tamarin_theory FsErrSpecial
+rule R: [ Fr(~n) ] --> [ Out(~n), Fr(~n) ]
 end
 
 end FrontendSignature

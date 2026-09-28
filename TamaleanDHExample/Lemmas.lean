@@ -35,7 +35,8 @@ is an exists-trace lemma.  `Properties.exec` is its checker form over `DH.regist
 `exec_modE` is its statement modulo the equations.  Its honest witness trace never mentions
 `verify`, so it is a trace of `DH.registry` as well (`GroundExtension.sat_of_base`).
 
-**Model fidelity.**  Every rule and every equation of `dh.spthy` is registered.  The verify
+**Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
+Tamarin's implicit pairing with its two projection equations.  The verify
 equation is handled as Tamarin handles it: `verify` and `true` keep their construction rules,
 and a ground right-hand side gives no deconstruction rule.  `GroundVerify.lean` shows that the
 equation makes the carrier identify strictly more terms.

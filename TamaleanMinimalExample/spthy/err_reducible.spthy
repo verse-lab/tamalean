@@ -1,0 +1,7 @@
+theory ErrReducible
+begin
+builtins: signing
+rule Sign: [ Fr(~k), Fr(~m) ] --[ Signed(sign(~m, ~k), ~m, pk(~k)) ]-> [ Out(pk(~k)) ]
+// `verify` heads an equation, so Tamarin does not allow it in a formula
+lemma verified: "All s m p #i. Signed(s, m, p) @ #i ==> verify(s, m, p) = true"
+end

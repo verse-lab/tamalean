@@ -1,0 +1,9 @@
+theory SpthyNested
+begin
+/* Block comments nest, as in Tamarin: the inner comment does not end the outer one,
+   so the rule `Old` is commented out.
+   /* an inner comment */
+rule Old: [ Fr(~x) ] --> [ Out(~x) ]
+*/
+rule New: [ Fr(~x) ] --[ Started(~x) ]-> [ Out(~x) ]
+end
