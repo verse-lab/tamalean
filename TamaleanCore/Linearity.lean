@@ -1,5 +1,4 @@
 import TamaleanCore.Semantics
-import Mathlib.Data.List.GetD
 
 /-!
 # Linear-fact accounting (the `NonInjectiveFactInstance` kernel)

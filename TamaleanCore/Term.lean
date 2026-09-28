@@ -1,5 +1,5 @@
-import Mathlib.Tactic.Lemma
 import TamaleanCore.PortedTactics
+import TamaleanCore.ListCompat
 
 /-!
 # Terms over a user-declared function signature

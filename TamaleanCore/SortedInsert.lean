@@ -107,7 +107,6 @@ end Order
 
 /-! ## Sorted lists -/
 
-set_option linter.dupNamespace false in
 /-- `l` is sorted for the structural order `TermOrder.le`. -/
 def Sorted (l : List (GTerm TSig)) : Prop := l.Pairwise (fun a b => le a b = true)
 
