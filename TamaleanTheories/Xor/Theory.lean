@@ -1,5 +1,6 @@
 import TamaleanTheories.Xor.NormalizeSpec
 import TamaleanCore.ModuloTheory
+import TamaleanCore.RTheoryFresh
 
 open TamaleanCore
 
@@ -25,5 +26,11 @@ def moduloTheory (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym}
   ModuloTheory.ofCarrier registry (xorEqs xr zr) _ hth
     (fun s t => (GTheory.ofRTheory_termEq_iff (xorTheory xr zr) s t).symm)
     (fun _ => rfl) (fun _ => rfl)
+
+/-- Not vacuous: xor's unit and nilpotence rules are rejected by the freshness test
+`Equations.noFreshCollapse` (`TamaleanCore/RTheoryFresh.lean`), so `xorTheory` keeps the weak
+freshness law and `GTheory.ofRTheory`. -/
+example {TSig : GTermSignature} (xr zr : TSig.FunSym) :
+    (xorTheory xr zr).rules.noFreshCollapse = false := rfl
 
 end TamaleanTheories.Xor

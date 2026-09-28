@@ -2,7 +2,6 @@ import TamaleanCore.RTheory
 import TamaleanCore.ACComposable
 import TamaleanCore.ConstructorLaws
 import TamaleanCore.AtomicSources
-import TamaleanTheories.Xor.Theory
 
 /-!
 # L3: `ofRTheory` inherits `freshSafe` when the theory has no collapse rules
@@ -379,21 +378,8 @@ example : Equations.noFreshCollapse
 
 end Sanity
 
-/-! ### Sharpness on a real theory
-
-Not vacuous: xor's unit and nilpotence rules are rejected by the test, so `xorTheory`
-keeps the weak law and `GTheory.ofRTheory` — exactly as today.  (On integration this
-check belongs in `TamaleanTheories/Xor/Theory.lean`, not in `TamaleanCore`; it is here
-only to exercise the test against a shipped theory.) -/
-
-section RealTheory
-
-open TamaleanTheories.Xor
-
-example {TSig : GTermSignature} (xr zr : TSig.FunSym) :
-    (xorTheory xr zr).rules.noFreshCollapse = false := rfl
-
-end RealTheory
+/-! The test is not vacuous on a shipped theory either: xor's unit and nilpotence rules fail
+it (`TamaleanTheories/Xor/Theory.lean`). -/
 
 end TamaleanCore
 
