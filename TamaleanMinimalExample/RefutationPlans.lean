@@ -13,9 +13,8 @@ import TamaleanMinimalExample.NonceSources
 /-!
 # Hand-written refutation plans, replayed against the existing Tamarin lemmas
 
-This validates the refutation framework (`TamaleanCore.Refutation`) end-to-end on a
-property `tamarin_check` already proves: `register_fresh_unique`, the depth-0
-collision.  We (a) write the `Plan` value the solver would emit, and (b) *replay*
+This validates the refutation framework (`TamaleanCore.Refutation`) end-to-end, first on
+`register_fresh_unique`, the depth-0 collision.  We (a) write the `Plan` value the solver would emit, and (b) *replay*
 it by hand — applying each reduction's verified lemma and closing with `contra` —
 showing the reduction/closer vocabulary composes into a real proof.  The interpreter
 tactic will later mechanise exactly this replay.

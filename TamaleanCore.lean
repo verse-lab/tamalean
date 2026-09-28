@@ -8,16 +8,11 @@ import TamaleanCore.BackwardSearch
 import TamaleanCore.BagCount
 import TamaleanCore.Canon
 import TamaleanCore.CertCheck
-import TamaleanCore.CertChecker
-import TamaleanCore.CertCheckSound
-import TamaleanCore.CertName
 import TamaleanCore.Checker
-import TamaleanCore.CheckerTactic
 import TamaleanCore.Clash
 import TamaleanCore.ClashCloser
 import TamaleanCore.ClashGated
 import TamaleanCore.ClosureRegression
-import TamaleanCore.Consequent
 import TamaleanCore.Constraint
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.CyclicCover

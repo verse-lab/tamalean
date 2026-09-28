@@ -219,7 +219,7 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
 
 
 -- ============================================================================
--- Untrusted depth-`k` chain search + reconstruction (plan synthesis / `tamarin_check`)
+-- Untrusted depth-`k` chain search + reconstruction (plan synthesis)
 -- ============================================================================
 
 /-- One chase step from an **action** `A`: rule `ri`'s premise `pi`, with `A`'s

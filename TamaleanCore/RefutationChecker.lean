@@ -253,7 +253,7 @@ hypothesis a theorem below grows is the carrier law at the chosen `argwise`, tri
 the default. -/
 
 /-- The sharp-branch gate for an action query.  Definitionally `certActionGate`
-(`CertCheckSound.certActionGate_eq`). -/
+(`certActionGate_eq`). -/
 def sharpActionGate (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && registry.groundedB && A.constructorOnly)
@@ -261,7 +261,7 @@ def sharpActionGate (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
           && registry.actionsArgwiseNormal argwise A)
 
 /-- The sharp-branch gate for a fact query.  Definitionally `certFactGate`
-(`CertCheckSound.sharpFactGate_eq`), which `lineageCoverCheck` also consumes. -/
+(`sharpFactGate_eq`), which `lineageCoverCheck` also consumes. -/
 def sharpFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && registry.groundedB && F.constructorOnly)
@@ -426,6 +426,60 @@ end TamaleanCore.Refutation.Checker
 namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
+
+/-! ## The gates of `CertCheck` are the reduction checker's
+
+`CertCheck` restates the gates and the checks they read because the originals are defined
+downstream of it; these equalities pin each restatement to its original. -/
+
+/-- The inlined origination check of `CertCheck` is the one the reduction gates use. -/
+theorem GRuleRegistry.groundedCert_eq (registry : GRuleRegistry Sig) :
+    registry.groundedCert = registry.groundedB := rfl
+
+/-- The certificate checker's fact gate **is** the reduction checker's, at every
+`argwise`. -/
+theorem sharpFactGate_eq (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+    (argwise : Sig.FunSym → Bool) :
+    certFactGate registry F argwise = Refutation.Checker.sharpFactGate registry F argwise := rfl
+
+/-- The certificate checker's action gate **is** the reduction checker's, at every
+`argwise`. -/
+theorem certActionGate_eq (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
+    (argwise : Sig.FunSym → Bool) :
+    certActionGate registry Q argwise = Refutation.Checker.sharpActionGate registry Q argwise := rfl
+
+/-- The restatement of `DerivedSources.argwiseAlong` in `CertCheck` is that function. -/
+theorem GTerm.argwiseAlongCert_eq {TSig : GTermSignature} (argwise : TSig.FunSym → Bool) :
+    ∀ t : GTerm TSig, t.argwiseAlongCert argwise = t.argwiseAlong argwise := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => rfl
+  | const c => rfl
+  | func f args ih =>
+      rw [GTerm.argwiseAlongCert_func, GTerm.argwiseAlong_func]
+      congr 1
+      induction args with
+      | nil => rfl
+      | cons a as ihl =>
+          simp only [List.all_cons]
+          rw [ih a (List.mem_cons_self ..),
+            ihl (fun q hq => ih q (List.mem_cons_of_mem _ hq))]
+
+theorem GTermPattern.argwiseAlongCert_eq {TSig : GTermSignature} (argwise : TSig.FunSym → Bool) :
+    ∀ p : GTermPattern TSig, p.argwiseAlongCert argwise = p.argwiseAlong argwise := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => rfl
+  | concrete t => exact GTerm.argwiseAlongCert_eq argwise t
+  | func f args ih =>
+      rw [GTermPattern.argwiseAlongCert_func, GTermPattern.argwiseAlong_func]
+      congr 1
+      induction args with
+      | nil => rfl
+      | cons a as ihl =>
+          simp only [List.all_cons]
+          rw [ih a (List.mem_cons_self ..),
+            ihl (fun q hq => ih q (List.mem_cons_of_mem _ hq))]
 
 /-! ## The action→premise bridge for a normalizing carrier
 

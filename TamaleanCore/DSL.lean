@@ -39,8 +39,7 @@ themselves, so a proof script sees exactly the goal it saw before.
 ```
 
 It is for theorems that are *about the checker* — stored refutation plans, hand-written
-backward searches, the legacy `tamarin`/`replay` tactics — not for a protocol's security
-lemmas.
+backward searches — not for a protocol's security lemmas.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
