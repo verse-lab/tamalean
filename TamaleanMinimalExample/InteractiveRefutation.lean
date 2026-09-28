@@ -139,10 +139,10 @@ theorem unfocused_step_keeps_siblings : nonceSecrecyProperty := by
 /-!
 ## `check?` — state the property, synthesize the proof
 
-The fully automatic mode: reflect, run the kernel-reducible greedy search, hand
-the emitted plan to the verified checker.  On failure it reports the exact
-attacker fact no source engages for, and the named surface above continues from
-`refute_enter` by hand. -/
+The fully automatic mode, `certify` under this surface's messages: reflect, run the
+plan search compiled, and have the kernel check the plan it emits.  On failure it
+reports the exact attacker fact no source engages for, and the named surface above
+continues from `refute_enter` by hand. -/
 
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_check? :
@@ -159,13 +159,13 @@ theorem register_fresh_unique_check? :
   check?
 
 /-!
-## `check!` — the native mode, at protocol scale
+## `check!` — the native mode
 
-Where `check?` keeps the axiom footprint of `check` by synthesizing *inside the
-kernel* (and is therefore bounded by kernel evaluation), `check!` lets the plan
-appear as a closed `synthPlan` term and discharges its acceptance with
-`native_decide`: full nonce secrecy and the agreements each close in seconds,
-at the usual `native_decide` trust (`Lean.ofReduceBool`). -/
+Where `check?` keeps the axiom footprint of `check` by having the kernel check a
+literal plan, `check!` lets the plan appear as a closed `synthPlan` term and
+discharges its acceptance with `native_decide`: full nonce secrecy and the
+agreements each close in seconds, at the usual `native_decide` trust
+(`Lean.ofReduceBool`). -/
 
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
 -- Since `AnchoredIntegration` registers `minimalPSKSourcesFlat` as the registry's
