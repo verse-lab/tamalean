@@ -140,83 +140,55 @@ theorem nonce_secrecy_by_default_check : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   check?
 
+set_option maxRecDepth 8000 in
+/-- And `certify_leaf` on a leaf, except a lemma the leaf already holds: after `reuse` it seeds
+nothing more. -/
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  refute_enter
+  reuse [secrecyKU]
+  certify_leaf
+
 end DefaultSeeding
 
 /-! ## A lemma the first pass cannot use
 
 `certify` runs the search with the lemmas seeded; when that fails, it runs it again with only the
 instances that do not branch and the ranking of the search without lemmas, and then without any
-lemma (`synthPlanData`).  The consequent of `secrecy_KU_ordered` over any honest agent of the
-session needs all of this.
+lemma (`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of
+the session needs the second pass, with the sources below.
 
-* Without lemmas the search has no step for the negated consequent
-  `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)`, whose shape none of the leaf closers
-  covers: it wanders into the responder's session and stops at the attacker building
-  `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source.
 * With `secrecy_KU` seeded the search instantiates every guarded universal of the context, the
-  negated consequent included, as Tamarin's simplifier does.  The first pass also ranks the moves
-  as it does with lemmas (`kuDiscipline`): origins on `KU` after the protocol's moves.  So it
-  chases the initiator's received message before the `KU(n)` action, and stops at the same
-  missing source.
+  negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)` included, as
+  Tamarin's simplifier does.  The first pass also ranks the moves as it does with lemmas
+  (`kuDiscipline`): origins on `KU` after the protocol's moves.  So it chases the initiator's
+  received message before the `KU(n)` action, and stops at the attacker building
+  `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source.
 * The second pass solves `KU(n)` before the protocol's moves; its sources find the reveal of the
   session's key, ordered before `#j` by `kuFact`'s adjacency, and the instance of the negated
   consequent at that reveal closes the branch.
--/
+* Without lemmas nothing instantiates the negated consequent, whose shape none of the leaf
+  closers covers, and the search stops at the same missing source.
 
+The test pins its sources: MinimalPSK's default sources as they stand here, with no source for
+the `KU` of a pair.  One (a constructor source) lets the first pass through. -/
+
+open AnchoredIntegration in
+/-- The default sources, without a source for the `KU` of a constructor application. -/
+def sourcesWithoutConstructors : List (SourceRefinement registry) :=
+  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
+    derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
+
+set_option certify.reportPass true in
 set_option maxRecDepth 8000 in
+/-- info: certify: pass 2 of the plan search found the plan -/
+#guard_msgs in
 /-- `secrecy_KU_ordered` over any honest agent of the session, as `secrecy_KU` states it. -/
 theorem secrecy_KU_ordered_honest :
     tamarinProperty
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
-  certify with [secrecyKU]
-
-section Passes
-
-open Lean Elab Tactic Meta Refutation.Search
-
-/-- Whether each of `synthPlanData`'s passes finds a plan for a context: the search with the
-lemmas, with only their instances that do not branch, and without them. -/
-def passesFindingPlan {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : List Bool :=
-  [({} : Memo Sig), { cautious := true }, { saturate := false }].map fun memo =>
-    (goGreedyMin registry refs fuel ctx memo).isOk
-
-private unsafe def evalBoolsImpl (e : Expr) : MetaM (List Bool) :=
-  evalExpr (List Bool) (mkApp (mkConst ``List [.zero]) (mkConst ``Bool)) e
-
-@[implemented_by evalBoolsImpl]
-private opaque evalBools (e : Expr) : MetaM (List Bool)
-
-/-- `passes? with lemmas` reports which of `synthPlanData`'s passes find a plan for the property
-goal with the lemmas seeded, as `certify … with lemmas` seeds them (default sources, `certify`'s
-fuel).  The goal is left as it was. -/
-elab "passes? " "with " ls:term : tactic => do
-  let saved ← saveState
-  refuteEnterCore none
-  seedWithClause (some ls.raw)
-  let g ← getMainGoal
-  let found ← g.withContext do
-    let (_, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← elabRefs registry none
-    evalBools (← mkAppM ``passesFindingPlan #[registry, refs, mkNatLit 26, ctx])
-  saved.restore
-  logInfo m!"passes finding a plan: {found}"
-
--- The first pass fails, the second finds the plan, and the third, without the lemma, fails.
--- (`passes?` only reports, so the unused-tactic linter is off.)
-set_option linter.unusedTactic false in
-set_option maxRecDepth 8000 in
-/-- info: passes finding a plan: [false, true, false] -/
-#guard_msgs in
-example :
-    tamarinProperty
-      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
-  passes? with [secrecyKU]
-  exact secrecy_KU_ordered_honest
-
-end Passes
+  certify using sourcesWithoutConstructors with [secrecyKU]
 
 #print axioms leak_needs_reveal
 #print axioms leak_needs_reveal_interactive
