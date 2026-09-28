@@ -21,8 +21,6 @@ implicit pair projections layered on top as destructors (`RTheory.withDestructor
 
 The `decide +kernel` equalities are written in the surface syntax: each rule's output
 term is read off the generated rule and normalized by `registry.theory.normTerm`.
-A model without destructors, which exists only in the legacy mode without projections, gets
-the builtin's carrier itself (`FbXorLegacy`).
 The error tests pin the frontend's rejections: two equational builtins, an unknown
 builtin, and operators used without their builtin.
 -/
@@ -163,26 +161,6 @@ open FbMset
 example : nfOut registry.theory L1Rule = nfOut registry.theory R1Rule := by decide +kernel
 /-- A multiset keeps multiplicities: `x + x ≠ x`. -/
 example : nfOut registry.theory L2Rule ≠ nfOut registry.theory R2Rule := by decide +kernel
-end
-
-/-! ## The legacy mode: the builtin's carrier itself
-
-Without projections (`tamarin.pairProjections false`, not Tamarin) a model with no equations
-of its own has no destructor layer: its theory is the builtin's certified carrier. -/
-
-set_option tamarin.pairProjections false in
-tamarin_theory FbXorLegacy
-builtins: xor
-rule L1: [Fr(~x), Fr(~y)] --> [Out(~x ⊕ ~y ⊕ ~x)]
-rule R1: [Fr(~x), Fr(~y)] --> [Out(~y)]
-end
-
-example : FbXorLegacy.registry.theory =
-    TamaleanTheories.Xor.theory FbXorLegacy.protocolSig .xor .zero := rfl
-
-section
-open FbXorLegacy
-example : nfOut registry.theory L1Rule = nfOut registry.theory R1Rule := by decide +kernel
 end
 
 /-! ## Rejections -/

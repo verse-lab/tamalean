@@ -40,20 +40,15 @@ search certifies the security lemmas over it (`Certified.lean`).
 Under this theory the two honest spellings of the shared key, `("g"^x)^y` and `("g"^y)^x`,
 both normalize to `"g"^(x*y)`, so they are identical at every semantic boundary.
 
-**Not yet Tamarin's pairing.**  The block is elaborated with
-`set_option tamarin.pairProjections false`, the frontend's legacy mode.  Tamarin (and the
-frontend by default) gives every theory the projections `fst`/`snd` with their equations; this
-model, and every result and stored plan about it, predates implicit pairing and is about the
-registry without them.  So its attacker lacks Tamarin's two pair-projection rules (the pairs of
-`dh.spthy` occur only inside action facts).  Dropping the option adds them; that changes the
-registry, and the proofs and plans over it must then be redone.
+Tamarin's implicit pairing is part of the model, as in Tamarin: the frontend declares `pair`,
+`fst` and `snd` and registers `fst(<x, y>) = x` and `snd(<x, y>) = y` after the upstream
+destructor equations, so the attacker has Tamarin's two pair-projection rules.
 -/
 
 namespace TamaleanDHExample
 
 open TamaleanCore.Frontend
 
-set_option tamarin.pairProjections false in
 tamarin_theory DH
 
 builtins: diffie-hellman
@@ -176,9 +171,10 @@ example : theorySymbols
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 
-/- The six upstream destructor equations are the attacker's `axioms`.  The ground equation is
-not one of them, so it gives no deconstruction rule. -/
-example : axioms.length = 6 := rfl
+/- The six upstream destructor equations and implicit pairing's two are the attacker's
+`axioms`.  The ground equation is not one of them, so it gives no deconstruction rule. -/
+example : axioms.length = 8 := rfl
+example : axioms.drop 6 = [fstAxiom, sndAxiom] := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
 

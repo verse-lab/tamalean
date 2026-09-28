@@ -60,8 +60,7 @@ Surface conventions:
   over the rest of the theory (`RTheory.withGround`, `GroundLayer.lean`).  The block then
   emits two registries with the **same rules**.  `registry` is the model, with the whole
   theory, and `baseRegistry` is the same model without the ground equations.
-  `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.  A model
-  without ground equations emits exactly the text it did before.
+  `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.
   An equation that restates one already in the theory (the same equation up to renaming of
   its variables, e.g. a builtin's) is accepted and not repeated, as Tamarin accepts it.  A
   second, different equation for the same head is an error: the destructor and ground
@@ -72,20 +71,19 @@ Surface conventions:
   declaration is a restatement, and only fixes where the symbols and equations stand in the
   generated order (and so in the order of the attacker's rules).  Symbols and equations the
   model does not declare follow all declared ones.  Declaring one of them with another arity,
-  or another equation for `fst`/`snd`, is an error.
-  The option `set_option tamarin.pairProjections false` switches the projections off.  That
-  is **not** Tamarin: it exists only for models written before implicit pairing, whose
-  stored results are about a registry without `fst`/`snd` (the DH case studies).  In that
-  mode `pair` is declared at its first use in a rule, as before;
+  or another equation for `fst`/`snd`, is an error.  So every theory has at least the two
+  projection equations, and its theory is always a destructor layer
+  (`RTheory.withDestructors`) over the builtin's rewrite theory (or the empty one);
 * **declared symbols only.**  As in Tamarin, every function symbol a rule or an equation
   applies must be declared (by a builtin, `functions:`, or implicit pairing), with its
   arity: an undeclared symbol would otherwise enter the signature with no equations, and so
   silently weaken the attacker (`senc` without `sdec`).  A declared nullary function (`true`,
   `c/0`) written as a bare identifier is that constant, never a rule variable, as in Tamarin;
-* **wellformedness.**  What Tamarin's wellformedness check reports is an error here: a fact
-  or action used with two arities, a fact used both persistent and linear, a variable used
-  with two sorts in one rule (`n` and `~n` are two variables in Tamarin; the frontend used to
-  merge them), and the reserved names `K`, `KU`, `KD` in a rule.  A rule that applies a
+* **wellformedness.**  Several of the rule checks of Tamarin's wellformedness check are
+  errors here: a fact or action used with two arities, a fact used both persistent and
+  linear, a variable used with two sorts in one rule (`n` and `~n` are two variables in
+  Tamarin; the frontend used to merge them), `Fr` or `In` in a conclusion or `Out` in a
+  premise, and the reserved names `K`, `KU`, `KD` in a rule.  A rule that applies a
   destructor symbol (`sdec`, `fst`) is rejected too, because Tamalean's protocol rules are
   constructor-only.
 
@@ -98,18 +96,15 @@ exactly as a hand-written protocol would be.  Generated names live in `namespace
 and the Lean constructors are named *exactly* as the theory names them (`Fact.St_R_1`,
 `Action.Running`) — the one spelling the tactics, `visualize` and the panel all print.
 When an equational builtin is present, its certified rewrite theory is the base of the
-model's theory: the destructor equations (implicit pairing's and the model's own) are layered
-on it (`RTheory.withDestructors`), and only a model without any destructor (possible only in
-the legacy mode without projections) uses the builtin's carrier itself (e.g.
-`TamaleanTheories.DHGroup.theory protocolSig ⟨.exp, .mult, .inv, .one, .DH_neutral, by
-decide⟩`); the framework then normalizes rule projections and query boundaries without
-protocol-specific calls to the normalizer.  The builtin's symbols are
+model's theory, and the destructor equations (implicit pairing's and the model's own) are
+layered on it (`RTheory.withDestructors`); the framework then normalizes rule projections and
+query boundaries without protocol-specific calls to the normalizer.  The builtin's symbols are
 also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which gives the
 attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); a
-model without an equational builtin emits `defaultAttackerRules protocolSig axioms` exactly
-as before.  The frontend only generates
-that text, so core does not import the theory library: a module using a builtin must itself
-import the theory module (`TamaleanTheories.DHGroup`, `.DH`, `.Xor` or `.Multiset`).
+model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
+frontend only generates that text, so core does not import the theory library: a module using
+a builtin must itself import the theory module (`TamaleanTheories.DHGroup`, `.DH`, `.Xor` or
+`.Multiset`).
 
 The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
 soft keywords.  They therefore receive keyword highlighting inside this DSL without being
@@ -120,15 +115,6 @@ protocol, and everything downstream of it, is generated by this command.
 `TamaleanCore/TamarinFile.lean` reads a `.spthy` file into the same elaborator
 (`tamarin_theory_file`).
 -/
-
-/-- Tamarin's implicit pair projections (`fst`, `snd` and their equations).  The default,
-`true`, is Tamarin's semantics.  `false` is a legacy mode for models written before implicit
-pairing; see the `TamaleanCore.Frontend` module documentation. -/
-register_option tamarin.pairProjections : Bool := {
-  defValue := true
-  descr := "tamarin_theory: add Tamarin's implicit projections fst/snd and their equations \
-    (default true, as in Tamarin; false is a legacy, non-Tamarin mode)"
-}
 
 namespace TamaleanCore.Frontend
 
@@ -362,6 +348,8 @@ structure Tables where
   factInfo  : Std.HashMap String (Nat × Bool) := {}  -- (arity, persistent)
   actArity  : Std.HashMap String Nat := {}
   destructors : Std.HashSet String := {}             -- functions that head a rewrite axiom
+  /-- functions that head a ground equation (`verify`): reducible, though not destructors -/
+  groundHeads : Std.HashSet String := {}
   funOrder  : Array String := #[]
   factOrder : Array String := #[]
   actOrder  : Array String := #[]
@@ -553,7 +541,6 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       return s!".func .{ctorId f} [{String.intercalate ", " argStrs.toList}]"
   | ``tupleT =>
       let elems := stx[1].getSepArgs
-      noteFun "pair" 2
       let rec nest (i : Nat) : GenM String := do
         if i + 1 == elems.size then genTerm letMap vars elems[i]!
         else return s!".func .pair [{← genTerm letMap vars elems[i]!}, {← nest (i + 1)}]"
@@ -573,8 +560,9 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       genTerm (letMap.insert stx[1].getId.toString stx[3]) vars stx[5]
   | k => throwError "tamarin_theory: unsupported term (kind {k}): {stx}"
 
+/-- Generate one fact of a rule; `conclusion` says on which side of the rule it stands. -/
 def genFact (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
-    (stx : Syntax) : GenM String := do
+    (conclusion : Bool) (stx : Syntax) : GenM String := do
   let name := stx[1].getId.toString
   let persistent := stx[0].getArgs.size != 0
   let args := factArgs stx
@@ -588,6 +576,14 @@ def genFact (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
     unless args.size == 1 do
       throwErrorAt stx[1] "tamarin_theory: the built-in fact `{name}` takes exactly one \
         argument"
+    -- Tamarin's special facts: `Fr` and `In` are consumed, `Out` is produced, never the
+    -- other way round (the fresh rule and the network are the attacker's).
+    if conclusion && name != "Out" then
+      throwErrorAt stx[1] "tamarin_theory: `{name}` in a rule's conclusion; Tamarin allows \
+        `{name}` only in premises (its wellformedness check rejects this)"
+    if !conclusion && name == "Out" then
+      throwErrorAt stx[1] "tamarin_theory: `Out` in a rule's premise; Tamarin allows `Out` \
+        only in conclusions (its wellformedness check rejects this)"
   let argStrs ← args.mapM (genTerm letMap vars ·)
   match name with
   | "Fr"  => return s!".Fr ({argStrs[0]!})"
@@ -640,9 +636,9 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
           this); write the variable with one sort"
     else sortOf := sortOf.insert x sort
   let (order, vars, sorts) := orderVars consts letMap allTerms
-  let premStrs ← prems.mapM (genFact letMap vars ·)
+  let premStrs ← prems.mapM (genFact letMap vars false ·)
   let actStrs  ← acts.mapM (genAction letMap vars ·)
-  let conclStrs ← concls.mapM (genFact letMap vars ·)
+  let conclStrs ← concls.mapM (genFact letMap vars true ·)
   let params := String.intercalate ", " ((List.range order.size).map (fun k => s!"⟨{k}⟩"))
   let mut sideConds : Array String := #[]
   for name in order, k in [0:order.size] do
@@ -849,11 +845,8 @@ def builtinRTheory : Option String → String × String
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
 (`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
 
-* `baseRtheory` and `baseRegistry` are the model without its ground equations.  With
-  destructor equations, this is exactly the theory and registry the block would emit if the
-  ground equations were deleted (renamed).  Without them, the base carrier is the builtin's
-  rewrite theory through `GTheory.ofRTheory`, which has the same equations as the builtin's
-  own carrier.
+* `baseRtheory` and `baseRegistry` are the model without its ground equations: exactly the
+  theory and registry the block would emit if the ground equations were deleted.
 * `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
   same rules.
 
@@ -861,7 +854,7 @@ Each registry gets its `ModuloTheory` instance.  The ground equations are neithe
 destructors nor `axioms` (so they give no `kdApply` rule), and their symbols keep their
 construction rules, as in Tamarin.  Every side condition of the layer is re-checked by
 `decide`. -/
-def emitGroundModel (tables : Tables) (axiomDefs groundDefs : Array (String × String))
+def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (attackerRules ruleNames : String) : CommandElabM Unit := do
   for (_, axDef) in groundDefs do emitCmd axDef
   emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
@@ -869,27 +862,20 @@ def emitGroundModel (tables : Tables) (axiomDefs groundDefs : Array (String × S
     "  rhs_ground := by decide\n" ++
     "  heads_nodup := by decide")
   let (base, composable) := builtinRTheory tables.theory
-  let (alien, baseTheoryField) ←
-    if !axiomDefs.isEmpty then do
-      emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
-        "  rules := axioms.map (·.rule)\n" ++
-        "  rhs_var := by decide\n" ++
-        "  heads_nodup := by decide")
-      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-        s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-          ⟨by decide, by decide⟩")
-      let field :=
-        if tables.theory.isNone then
-          "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
-            "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
-        else "  theory := GTheory.ofRTheory baseRtheory\n"
-      pure ("withDestructors_alienSubterm _ _ _ _", field)
-    else do
-      emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++ s!"  {base}")
-      pure (s!"RTheory.Composable.toAlienSubterm ({composable})",
-        "  theory := GTheory.ofRTheory baseRtheory\n")
+  emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+    "  rules := axioms.map (·.rule)\n" ++
+    "  rhs_var := by decide\n" ++
+    "  heads_nodup := by decide")
+  emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+    s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+      ⟨by decide, by decide⟩")
+  let baseTheoryField :=
+    if tables.theory.isNone then
+      "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
+        "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
+    else "  theory := GTheory.ofRTheory baseRtheory\n"
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-    s!"  RTheory.withGround baseRtheory groundRules ({alien}) \
+    s!"  RTheory.withGround baseRtheory groundRules (withDestructors_alienSubterm _ _ _ _) \
       ⟨by decide, by decide, by decide, by decide⟩")
   emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField)
@@ -906,13 +892,12 @@ def emitGroundModel (tables : Tables) (axiomDefs groundDefs : Array (String × S
     (fun _ => rfl) (fun _ => rfl)")
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
-(unless switched off) implicit pairing's. -/
-def theoryEquations (items : Array Syntax) (pairing : Bool) : GenM (Array Syntax) := do
+implicit pairing's. -/
+def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
   let mut eqs := (← get).builtinEqs
   for it in items do
     if it.getKind == ``itemEqs then eqs := eqs ++ it[2].getSepArgs
-  if pairing then
-    for e in pairingEquations do eqs := eqs.push (← parseEquation e)
+  for e in pairingEquations do eqs := eqs.push (← parseEquation e)
   return eqs
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
@@ -922,7 +907,6 @@ model's lemmas.  `relocate` turns an error raised while reading the items into t
 reported; the `tamarin_theory` command reports it where it arose. -/
 def elabTheory (nm : Name) (items : Array Syntax)
     (relocate : Exception → CommandElabM Exception := pure) : CommandElabM Tables := do
-  let pairing := tamarin.pairProjections.get (← getOptions)
   let gen : GenM (Array (String × String × String) × Array (String × String) ×
       Array (String × String)) := do
     -- Builtins and functions first, then implicit pairing, then rules, then the equations.
@@ -955,13 +939,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
         for fd in it[2].getSepArgs do
           declareFun fd[0].getId.toString (fd[2].isNatLit?.getD 0) fd[0]
     -- Implicit pairing: whatever the model did not declare follows its declarations.
-    if pairing then
-      for (f, n) in pairingSymbols do
-        if let some m := (← get).funArity.get? f then
-          unless m == n do
-            throwError "tamarin_theory: `{f}/{m}` conflicts with Tamarin's implicit pairing, \
-              which declares `{f}/{n}`"
-        else noteFun f n
+    for (f, n) in pairingSymbols do
+      if let some m := (← get).funArity.get? f then
+        unless m == n do
+          throwError "tamarin_theory: `{f}/{m}` conflicts with Tamarin's implicit pairing, \
+            which declares `{f}/{n}`"
+      else noteFun f n
     let mut ruleDefs : Array (String × String × String) := #[]
     for it in items do
       if it.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it[0])
@@ -969,7 +952,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     let mut groundDefs : Array (String × String) := #[]
     -- per head: the kind and the text of its equation, to recognize restatements
     let mut seen : Std.HashMap String (EqKind × String) := {}
-    for eq in ← theoryEquations items pairing do
+    for eq in ← theoryEquations items do
       let (kind, axName, axDef) ← genEq eq[0] eq[2]
       let f := eq[0][0].getId.toString
       if let some (k, d) := seen.get? f then
@@ -986,7 +969,9 @@ def elabTheory (nm : Name) (items : Array Syntax)
         throwErrorAt eq "tamarin_theory: a second, different equation for the destructor \
           `{f}` — the destructor layer takes one equation per destructor"
       seen := seen.insert f (kind, axDef)
-      if kind == .ground then groundDefs := groundDefs.push (axName, axDef)
+      if kind == .ground then
+        groundDefs := groundDefs.push (axName, axDef)
+        modify fun t => { t with groundHeads := t.groundHeads.insert f }
       else axiomDefs := axiomDefs.push (axName, axDef)
     -- Tamalean's protocol rules are constructor-only: a destructor application in a rule
     -- would be a stuck term, which the rule's validity check rejects.  Say so clearly.
@@ -1017,7 +1002,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- attacker also gets the theory-deconstruction rules `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]`
   -- for its symbols (`AttackerRules.kdTheoryRule`: Tamarin's `d_exp`/`d_xor`), so the
   -- registry passes them to `defaultAttackerRules`.  A model without a builtin passes
-  -- nothing: its registry text, and so its rule list, is exactly as before.
+  -- nothing, and gets no theory-deconstruction rule.
   let builtinSyms : List String :=
     match tables.theory.bind equationalBuiltin with
     | some (syms, _) => syms.map (·.1)
@@ -1031,62 +1016,42 @@ def elabTheory (nm : Name) (items : Array Syntax)
   if tables.theory == some "diffie-hellman" then
     emitCmd "def theorySymbols : TamaleanTheories.DHGroup.Symbols \
       protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
-  -- **The model's equational theory.**  A builtin below, the model's own `equations:`
-  -- layered on top as destructors (`RTheory.withDestructors`): `E` is the union, and one
-  -- certificate covers it.  With no `equations:` the builtin's carrier is used unchanged,
-  -- so those models are byte-identical to before.
-  let hasDestructors := !axiomDefs.isEmpty
-  -- A model with ground equations takes its own path (`emitGroundModel`); every other model
-  -- continues below, exactly as before.
+  -- **The model's equational theory.**  A builtin below, the destructor equations (implicit
+  -- pairing's, the builtins' and the model's own) layered on top (`RTheory.withDestructors`):
+  -- `E` is the union, and one certificate covers it.  Implicit pairing guarantees that there
+  -- are destructor equations.
+  -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
-    emitGroundModel tables axiomDefs groundDefs attackerRules ruleNames
+    emitGroundModel tables groundDefs attackerRules ruleNames
     emitCmd s!"end {nm}"
     return tables
-  let theoryField ←
-    if hasDestructors then do
-      let (base, composable) := builtinRTheory tables.theory
-      emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
-        "  rules := axioms.map (·.rule)\n" ++
-        "  rhs_var := by decide\n" ++
-        "  heads_nodup := by decide")
-      emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-        s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-          ⟨by decide, by decide⟩")
-      -- With no equational builtin the combined normalizer is *structural*: it fixes the
-      -- atoms and is argument-wise at every non-destructor symbol.  That is what keeps the
-      -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base
-      -- is deliberately non-argwise (at `exp`/`mult`/`xor`), so the plain carrier is used
-      -- and those models keep the conditional reductions they already had.
-      if tables.theory.isNone then
-        pure ("  theory := GTheory.ofRTheoryCS rtheory\n" ++
-          "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n")
-      else pure "  theory := GTheory.ofRTheory rtheory\n"
-    else pure (match tables.theory with
-      | some "diffie-hellman" =>
-          "  theory := TamaleanTheories.DHGroup.theory protocolSig theorySymbols\n"
-      | some "diffie-hellman-commutation" =>
-          "  theory := TamaleanTheories.DH.theory protocolSig .exp\n"
-      | some "xor" => "  theory := TamaleanTheories.Xor.theory protocolSig .xor .zero\n"
-      | some "multiset" => "  theory := TamaleanTheories.Multiset.theory protocolSig .mun\n"
-      | _ => "")
+  let (base, composable) := builtinRTheory tables.theory
+  emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+    "  rules := axioms.map (·.rule)\n" ++
+    "  rhs_var := by decide\n" ++
+    "  heads_nodup := by decide")
+  emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
+    s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
+      ⟨by decide, by decide⟩")
+  -- With no equational builtin the combined normalizer is *structural*: it fixes the
+  -- atoms and is argument-wise at every non-destructor symbol.  That is what keeps the
+  -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base
+  -- is deliberately non-argwise (at `exp`/`mult`/`xor`), so the plain carrier is used
+  -- and those models keep the conditional reductions they already had.
+  let theoryField :=
+    if tables.theory.isNone then
+      "  theory := GTheory.ofRTheoryCS rtheory\n" ++
+        "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
+    else "  theory := GTheory.ofRTheory rtheory\n"
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField)
   -- What this model's theorems are about: the equations, with the proof that the
   -- registry's normalizer decides exactly them.  `tamarinProperty` states
   -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.
-  let moduloInstance :=
-    if hasDestructors then
-      "TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
-        (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
-        (fun _ => rfl) (fun _ => rfl)"
-    else match tables.theory with
-    | some "diffie-hellman" =>
-        "TamaleanTheories.DHGroup.moduloTheory registry rfl"
-    | some "diffie-hellman-commutation" => "TamaleanTheories.DH.moduloTheory registry rfl"
-    | some "xor" => "TamaleanTheories.Xor.moduloTheory registry rfl"
-    | some "multiset" => "TamaleanTheories.Multiset.moduloTheory registry rfl"
-    | _ => "TamaleanCore.ModuloTheory.ofFree registry rfl"
-  emitCmd s!"instance : TamaleanCore.ModuloTheory registry := {moduloInstance}"
+  emitCmd "instance : TamaleanCore.ModuloTheory registry := \
+    TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)"
   emitCmd s!"end {nm}"
   return tables
 
