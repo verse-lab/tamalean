@@ -126,7 +126,8 @@ private def ctx10 : Ctx S := [.formula (seed f10), .observed runObs ⟨4⟩]
 
 example : checkInstantiateReduction registry ctx10 (seed f10)
     [(⟨50⟩, mv 1), (⟨51⟩, mv 2), (⟨52⟩, mv 3)] [(⟨50⟩, ⟨4⟩)] =
-    some [.formula (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 3)) ⟨51⟩))) :: ctx10] := by
+    some [.formula (.exT ⟨51⟩ (.atom true (.action (.ProtoAction .Fresh [mv 3]) ⟨51⟩)))
+      :: ctx10] := by
   decide
 
 /-! ## A reachable `KU` logged as an action, and a time existential opened whole -/
@@ -218,11 +219,12 @@ example : checkInstantiateReduction registry (.formula (eqClause (cst "R") (cst 
 
 /-! ## A fresh-sorted message existential -/
 
-private def exF : NNFFormula S := .exM .fresh ⟨0⟩ (.atom true (.action (.Fresh (mv 0)) ⟨1⟩))
+private def exF : NNFFormula S :=
+  .exM .fresh ⟨0⟩ (.atom true (.action (.ProtoAction .Fresh [mv 0]) ⟨1⟩))
 
 /-- The witness is a new metavariable, with its sort's condition. -/
 example : checkReduction registry [] [.formula exF] (.openExistsMsg exF) =
-    some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
+    some [[.formula (.atom true (.action (.ProtoAction .Fresh [mv 1]) ⟨1⟩)),
       .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
 
 /-! ## Equalities in the antecedent: Tamarin's equality guards
@@ -243,7 +245,8 @@ private def σD : Bindings S :=
   [(⟨53⟩, mv 3), (⟨52⟩, mv 2), (⟨51⟩, mv 1), (⟨50⟩, pr (pr (mv 1) (mv 2)) (mv 3))]
 
 example : checkInstantiateReduction registry ctxD (seed fD) σD [(⟨50⟩, ⟨4⟩)] =
-    some [.formula (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 3)) ⟨51⟩))) :: ctxD] := by
+    some [.formula (.exT ⟨51⟩ (.atom true (.action (.ProtoAction .Fresh [mv 3]) ⟨51⟩)))
+      :: ctxD] := by
   decide
 
 /-- Bindings that do not solve the equality leave its negation in the residual. -/
@@ -252,7 +255,7 @@ example : checkInstantiateReduction registry ctxD (seed fD)
     [(⟨50⟩, ⟨4⟩)] =
     some [.formula (.or (.atom false (.mEq (pr (pr (mv 1) (mv 2)) (mv 3))
         (pr (pr (mv 1) (mv 2)) (mv 9))))
-      (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 9)) ⟨51⟩)))) :: ctxD] := by
+      (.exT ⟨51⟩ (.atom true (.action (.ProtoAction .Fresh [mv 9]) ⟨51⟩)))) :: ctxD] := by
   decide
 
 /-- `s = t` is a filter: both sides are fixed by the actions. -/

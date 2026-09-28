@@ -14,6 +14,10 @@ the smoke tests at the end pin the generated signature down symbol by symbol.
 The block is native `.spthy` spelling: `$A` public variables, `'1'` public constants,
 `-->` and `--[…]->` arrows — all exactly as Tamarin writes them.
 
+`Fresh(~n)` in `i1Send` is `minimal.spthy`'s own action on `I_1_send`, an ordinary protocol
+action like `Running`: the framework's freshness rule `fr` logs no action, as in Tamarin, so
+`runningImpliesFreshLemma` and the other lemmas that mention `Fresh` speak about this one.
+
 The protocol: two agents share a pre-shared key; the initiator sends a fresh nonce
 under it and the responder replies with the nonce's hash under the same key.
 
@@ -65,7 +69,7 @@ rule initB:
 
 rule i1Send:
   [ Setup_I(I, sid, R, psk), Fr(~n) ]
-  --[ Running('R', 'I', <<I, R>, ~n>) ]->
+  --[ Running('R', 'I', <<I, R>, ~n>), Fresh(~n) ]->
   [ St_I_1(I, sid, R, psk, ~n), Out(senc(<'1', ~n>, psk)) ]
 
 rule r1Receive:
@@ -204,10 +208,17 @@ private def badFrRule : GProtocolRule protocolSig :=
   { i1SendRule with conclusions := [.Fr (.metaVar ⟨4⟩)] }
 example : badFrRule.conclusionsProtocolOnly = false := rfl
 
--- Negative: a protocol rule may not emit Fresh actions
-private def badFreshRule : GProtocolRule protocolSig :=
-  { i1SendRule with actions := [.Fresh (.metaVar ⟨4⟩)] }
-example : badFreshRule.actionsProtocolOnly = false := rfl
+-- Negative: a protocol rule may not emit the attacker's `K` actions
+private def badKRule : GProtocolRule protocolSig :=
+  { i1SendRule with actions := [.K (.metaVar ⟨4⟩)] }
+example : badKRule.actionsProtocolOnly = false := rfl
+
+/-- `Fresh(~n)` is the protocol's own action, declared by the block like `Running`. -/
+example : i1SendRule.actions =
+    [.ProtoAction .Running [.concrete (.const "R"), .concrete (.const "I"),
+      .func .pair [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨4⟩]],
+     .ProtoAction .Fresh [.metaVar ⟨4⟩]] := rfl
+example : i1SendRule.actionsProtocolOnly = true := rfl
 
 -- Negative: arity violations are caught
 private def badArityRule : GProtocolRule protocolSig :=

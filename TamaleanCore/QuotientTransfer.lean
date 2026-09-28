@@ -107,7 +107,6 @@ theorem GAction.eqModE_iff_mapTerms (hN : IsNormalizingFor E N) (a b : GAction S
   constructor
   · intro h
     cases h with
-    | Fresh h => simp only [GAction.mapTerms, (hN _ _).mp h]
     | K h => simp only [GAction.mapTerms, (hN _ _).mp h]
     | KU h => simp only [GAction.mapTerms, (hN _ _).mp h]
     | ProtoAction a h =>
@@ -115,9 +114,8 @@ theorem GAction.eqModE_iff_mapTerms (hN : IsNormalizingFor E N) (a b : GAction S
           (EquationalEqList.iff_map_eq_of_isNormalizingFor hN).mp h]
   · intro h
     cases a <;> cases b <;>
-      simp only [GAction.mapTerms, GAction.Fresh.injEq, GAction.K.injEq, GAction.KU.injEq,
+      simp only [GAction.mapTerms, GAction.K.injEq, GAction.KU.injEq,
         GAction.ProtoAction.injEq, reduceCtorEq] at h
-    · exact .Fresh ((hN _ _).mpr h)
     · exact .K ((hN _ _).mpr h)
     · exact .KU ((hN _ _).mpr h)
     · obtain ⟨rfl, h⟩ := h
@@ -320,6 +318,22 @@ theorem GStep.mem_label_toQ_iff (hT : IsNormalizingFor E T.normTerm) {st : GStep
   · intro h
     exact ⟨T.normAction a, h, T.mk_normAction hT a⟩
 
+/-- A fact class occurs in the quotient conclusions exactly when the fact's normal form
+occurs in the normalized conclusions. -/
+theorem GStep.mem_conclusion_toQ_iff (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
+    (hst : st.theory = T) (f : GFact Sig) :
+    Quotient.mk (factSetoid E) f ∈ st.toQ.conclusion E ↔ T.normFact f ∈ st.conclusion := by
+  rw [GStep.conclusion_toQ hT hst, Multiset.mem_map]
+  constructor
+  · rintro ⟨g, hg, hgf⟩
+    have hgn : T.normFact g = g := by rw [← hst]; exact st.conclusion_normalized g hg
+    have hfg : T.normFact g = T.normFact f :=
+      (T.factEqModE_iff hT g f).mp (Quotient.exact hgf)
+    rw [← hfg, hgn]
+    exact hg
+  · intro h
+    exact ⟨T.normFact f, h, T.mk_normFact hT f⟩
+
 end StepTransfer
 
 /-! ## States and transitions -/
@@ -514,12 +528,32 @@ theorem GDetailedTrace.actionAtIdx_map_toQ_iff (hT : IsNormalizingFor E T.normTe
     rw [List.getElem_map]
     exact (GStep.mem_label_toQ_iff hT (hth _ (List.getElem_mem hi)) a).mpr hmem
 
+/-- `Fr` conclusions: a class occurs in the quotient trace's conclusions at `i` exactly when
+the normal form occurs in the normalized trace's conclusions at `i`. -/
+theorem GDetailedTrace.concludesFr_map_toQ_iff (hT : IsNormalizingFor E T.normTerm)
+    {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (t : Sig.GTerm) (i : Nat) :
+    (∃ hi : i < (dt.map GStep.toQ).length,
+        Quotient.mk (factSetoid E) (.Fr t) ∈ ((dt.map GStep.toQ)[i]).conclusion E) ↔
+      ∃ hi : i < dt.length, GFact.Fr (T.normTerm t) ∈ dt[i].conclusion := by
+  constructor
+  · rintro ⟨hi, hmem⟩
+    have hi' : i < dt.length := by simpa using hi
+    refine ⟨hi', ?_⟩
+    rw [List.getElem_map] at hmem
+    have := (GStep.mem_conclusion_toQ_iff hT (hth _ (List.getElem_mem hi')) (.Fr t)).mp hmem
+    rwa [T.normFact_eq] at this
+  · rintro ⟨hi, hmem⟩
+    refine ⟨by simpa using hi, ?_⟩
+    rw [List.getElem_map]
+    refine (GStep.mem_conclusion_toQ_iff hT (hth _ (List.getElem_mem hi)) (.Fr t)).mpr ?_
+    rwa [T.normFact_eq]
+
 /-- The normalized freshness discipline gives the one modulo `E`. -/
 theorem GDetailedTrace.freshUniqueE_map_toQ (hT : IsNormalizingFor E T.normTerm)
     {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (h : dt.FreshUnique) :
     QDetailedTrace.FreshUniqueE E (dt.map GStep.toQ) := by
   intro t i j hi hj
-  rw [GDetailedTrace.actionAtIdx_map_toQ_iff hT hth, T.normAction_eq] at hi hj
+  rw [GDetailedTrace.concludesFr_map_toQ_iff hT hth] at hi hj
   exact h (T.normTerm t) i j hi hj
 
 /-- The freshness discipline modulo `E` gives the normalized one. -/
@@ -532,13 +566,14 @@ theorem QDetailedTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
     rfl
   intro t i j hi hj
   have lift : ∀ k, (∃ hk : k < (dt.map (QStep.toG T)).length,
-      GAction.Fresh t ∈ (dt.map (QStep.toG T))[k].label) →
-      dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) k := by
+      GFact.Fr t ∈ (dt.map (QStep.toG T))[k].conclusion) →
+      ∃ hk : k < dt.length, Quotient.mk (factSetoid E) (.Fr t) ∈ (dt[k]).conclusion E := by
     rintro k ⟨hk, hmem⟩
-    have hnorm : T.normAction (GAction.Fresh t) = .Fresh t := by
-      have := (dt.map (QStep.toG T))[k].label_normalized _ hmem
-      rwa [hth _ (List.getElem_mem hk)] at this
-    have hQ := (GDetailedTrace.actionAtIdx_map_toQ_iff (E := E) hT hth (.Fresh t) k).mpr
+    have hnorm : T.normTerm t = t := by
+      have := (dt.map (QStep.toG T))[k].conclusion_normalized _ hmem
+      rw [hth _ (List.getElem_mem hk), GTheory.FactNormalized, T.normFact_eq] at this
+      simpa [GFact.mapTerms] using this
+    have hQ := (GDetailedTrace.concludesFr_map_toQ_iff (E := E) hT hth t k).mpr
       ⟨hk, by rw [hnorm]; exact hmem⟩
     rwa [QDetailedTrace.map_toG_toQ] at hQ
   exact h t i j (lift i hi) (lift j hj)
@@ -737,7 +772,7 @@ theorem GActionPattern.evalT_normTerm_valuation (T : GTheory Sig) (A : GActionPa
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | Fresh p | K p | KU p =>
+  | K p | KU p =>
       simp only [GActionPattern.eval, GAction.mapTerms, T.normTerm_eval_normTerm tv p]
   | ProtoAction a args =>
       simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]

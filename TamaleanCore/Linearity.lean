@@ -17,8 +17,8 @@ From it, `consumed f ≤ count f initial.linear + produced f`, and over a trace
 from `initialState` (empty linear state) simply `consumed f ≤ produced f`.  A
 fresh fact `Fr(t)` produced at most once is therefore consumed at most once —
 the contradiction that refutes "two rules fired with the same fresh term".  This
-file proves the general accounting; the freshness bridge (production ⟹ a unique
-`Fresh` action) builds on it separately.
+file proves the general accounting; the freshness bridge (`Freshness.lean`: a
+`Fr(t)` is concluded by at most one step) builds on it separately.
 -/
 
 namespace TamaleanCore

@@ -14,13 +14,15 @@ sources); `executable`, an exists-trace lemma, is proved by a witness trace.
   `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X #r. Reveal(X)@r ∧ Honest(X)@i)`.
 * **`noninjective_agreement_A`**, **`noninjective_agreement_B`**, **`injective_agreement_A`**.
 * **`runningImpliesFreshLemma`**, in its full form (any roles, with the compromise escape).
+  `Fresh` is the protocol's own action, logged by the initiator's `i1Send` as by `I_1_send`
+  in `minimal.spthy`; the framework's freshness rule logs nothing, as in Tamarin.
 
 `injective_agreement_B` is commented out in `minimal.spthy`: it does not hold (the responder
 commits before the initiator confirms, so one first message replayed to two responder sessions
 yields two commits).
 
-The hand-written plans for the same lemmas remain in `RefutationPlans.lean`, as regression
-tests of the checker.
+The hand-written plans for the same lemmas, except `runningImpliesFreshLemma`, remain in
+`RefutationPlans.lean`, as regression tests of the checker.
 -/
 
 namespace TamaleanMinimalExample.SpthyLemmas

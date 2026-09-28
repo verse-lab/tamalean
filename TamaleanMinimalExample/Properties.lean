@@ -102,8 +102,6 @@ local macro "NT" : term => `(GTheory.ofRTheory rtheory)
 @[simp] lemma normFact_ProtoFact (s : Fact) (args : List Term) :
     (NT).normFact (.ProtoFact s args) = .ProtoFact s (args.map (NT).normTerm) := rfl
 
-@[simp] lemma normAction_Fresh (t : Term) :
-    (NT).normAction (.Fresh t) = .Fresh ((NT).normTerm t) := rfl
 @[simp] lemma normAction_K (t : Term) : (NT).normAction (.K t) = .K ((NT).normTerm t) := rfl
 @[simp] lemma normAction_KU (t : Term) : (NT).normAction (.KU t) = .KU ((NT).normTerm t) := rfl
 @[simp] lemma normAction_ProtoAction (a : Action) (args : List Term) :

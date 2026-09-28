@@ -55,8 +55,8 @@ theorem register_fresh_unique_auto :
   refute
 
 -- A reachability lemma via `refute`: exercises `actionOrigin` (branching over
--- emitter rules), `producer` (chasing `Fr n` to `fr`), and the universal-negative
--- closer — the greedy chase reproduces `runningPlan` with no reduction named by hand.
+-- emitter rules) and the universal-negative closer — the only emitter, `i1Send`, logs
+-- the `Fresh` witness itself — with no reduction named by hand.
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_auto :
     tamarinProperty
@@ -95,16 +95,15 @@ runs through the verified `checkReduction_step` — the names only *select*, the
 never trust. -/
 
 set_option maxRecDepth 8000 in
-/-- The reachability lemma, step by step, no constructor syntax: chase the
-`Running` emitter, then its consumed freshness resource, and close. -/
+/-- The reachability lemma, step by step, no constructor syntax: find the `Running`
+emitter, and close. -/
 theorem running_implies_fresh_named :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   refute_enter
   origin Running
-  chase Fr
-  -- the surviving branch emits the `Fresh` witness, so the pruned step closes the proof
+  -- the only emitter, `i1Send`, logs the `Fresh` witness, so the pruned step closes the proof
 
 set_option maxRecDepth 8000 in
 /-- The collision lemma with the named collider: the two `consumes` steps still

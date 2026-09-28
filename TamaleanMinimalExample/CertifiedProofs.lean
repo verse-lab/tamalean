@@ -21,7 +21,7 @@ re-derives and checks every step with `checkPlan`.  A plan is untrusted data, so
 a wrong one cannot yield a theorem, only a failure.
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
-agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.8–1.5 s; nonce
+agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
 secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, except the
 exists-trace `executable` (`SpthyLemmas.lean`).
 -/
@@ -34,7 +34,8 @@ open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredIntegration
 
 set_option maxRecDepth 8000 in
-/-- Reachability: a `Running` claim implies the nonce was freshly generated. -/
+/-- Reachability: a `Running` claim implies the protocol's `Fresh` action for the nonce,
+which the initiator logs when it draws the nonce. -/
 theorem running_implies_fresh :
     tamarinProperty
       All I R n #i.

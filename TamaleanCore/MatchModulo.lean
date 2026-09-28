@@ -86,7 +86,6 @@ def normPat (T : GTheory Sig) (p : Sig.GTermPattern) : Sig.GTermPattern :=
 
 /-- `normPat` at every argument of an action. -/
 def normActPat (T : GTheory Sig) : GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (normPat T t)
   | .K t => .K (normPat T t)
   | .KU t => .KU (normPat T t)
   | .ProtoAction a args => .ProtoAction a (args.map (normPat T))
@@ -223,7 +222,7 @@ def matchActModE (T : GTheory Sig) (acs : List Sig.FunSym)
   let vars := xs.filter fun x => (σ.lookup x).isNone
   let m := fun p => matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) (patSize p) p
   match normActPat T (resolveAct defs n (G.subst σ.toSubst)), An with
-  | .Fresh p, .Fresh s | .K p, .K s | .KU p, .KU s => m p s σ
+  | .K p, .K s | .KU p, .KU s => m p s σ
   | .ProtoAction a ps, .ProtoAction b ss =>
       if a ≠ b || ps.length != ss.length then []
       else (ps.zip ss).foldl (fun σs (p, s) => σs.flatMap (m p s)) [σ]

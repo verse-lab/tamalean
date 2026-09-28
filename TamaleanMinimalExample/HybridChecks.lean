@@ -111,9 +111,9 @@ theorem running_before_commit :
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
-/-- **Two-hop ordering chain**: commit → `i1Send` → `fr`; the leaf combines a
-universal instantiation with transitive chaining of the two producer edges
-(`q < p < i`) — the miniature of the ordered-agreement witness leaf. -/
+/-- **Fresh-witness ordering**: the commit's `St_I_1` producer is `i1Send`, which logs the
+`Fresh` witness itself (`minimal.spthy`'s `I_1_send`); the leaf combines a universal
+instantiation with the producer edge (`p < i`). -/
 theorem commit_implies_fresh_before :
     tamarinProperty
       All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
