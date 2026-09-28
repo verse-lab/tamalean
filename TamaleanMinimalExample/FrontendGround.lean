@@ -17,12 +17,10 @@ The block emits two registries with the same rules:
 * `registry` is the model with all its equations.
 
 `GroundConservative.lean` relates them.  Each model below instantiates its
-`GroundExtension` with every side condition by `decide`.  The three models cover the three
-shapes the base can have:
+`GroundExtension` with every side condition by `decide`.  Every theory has destructors (at
+least implicit pairing's `fst` and `snd`), so the base has one of two shapes:
 
-* `GrFree`: no builtin, no destructor.  The base is the empty AC theory, and its alien law
-  comes from `Composable`.  Every Tamarin theory has the pair projections, so this shape exists
-  only in the frontend's legacy mode (`set_option tamarin.pairProjections false`).
+* `GrPair`: no builtin, and only implicit pairing's destructors.
 * `GrDestr`: no builtin, with destructors (its own `extract`, and implicit pairing's `fst`
   and `snd`).  The base carrier is `ofRTheoryCS`, as for any destructor model without a
   builtin.
@@ -40,18 +38,17 @@ namespace FrontendGround
 def redex {Sig : GProtocolSignature} (verify sign pk : Sig.FunSym) : Sig.GTerm :=
   .func verify [.func sign [.fresh 0, .fresh 1], .func pk [.fresh 1]]
 
-/-! ## No builtin, no destructor -/
+/-! ## No builtin, only implicit pairing's destructors -/
 
-set_option tamarin.pairProjections false in
-tamarin_theory GrFree
+tamarin_theory GrPair
 functions: sign/2, pk/1, verify/2, true/0
 equations: verify(sign(m, k), pk(k)) = true
 rule Sign: [ Fr(~k), Fr(~m) ] --> [ Out(sign(~m, ~k)), Out(pk(~k)) ]
 end
 
-namespace GrFree
+namespace GrPair
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [] := rfl
+example : axioms = [fstAxiom, sndAxiom] := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : registry.rules = baseRegistry.rules := rfl
 example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
@@ -66,14 +63,14 @@ example : baseRegistry.theory.normTerm (redex (Sig := protocolSig) .verify .sign
 def groundExtension : GroundExtension baseRegistry registry where
   base := baseRtheory
   ground := groundRules
-  alien := RTheory.Composable.toAlienSubterm (AC.ofAC_composable _)
+  alien := withDestructors_alienSubterm _ _ _ _
   disjoint := ⟨by decide, by decide, by decide, by decide⟩
   rules_eq := rfl
   normB := rfl
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
-end GrFree
+end GrPair
 
 /-! ## No builtin, with a destructor, and the `true()` spelling -/
 

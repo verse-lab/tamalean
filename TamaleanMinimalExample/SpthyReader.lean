@@ -1,6 +1,7 @@
 import TamaleanCore.TamarinFile
 import TamaleanCore.DSL
 import TamaleanCore.RefutationInteractive
+import TamaleanMinimalExample.MinimalSpthy
 
 /-!
 # The `.spthy` reader: builtins, formulas, rejections
@@ -14,6 +15,12 @@ import TamaleanCore.RefutationInteractive
 * `formulas.spthy` — the formula grammar: precedence and associativity, the Unicode
   connectives, term and timepoint equality, `<=>`, `K` and `!KU`, `T`/`F`; one of its lemmas
   is proved by `certify` from its generated statement;
+* `nested_comments.spthy` — a block comment inside a block comment, which comments out a
+  whole rule, as in Tamarin;
+* `minimal_saved.spthy` — `minimal.spthy` as `tamarin-prover --prove` saves it: rules printed
+  as `rule (modulo E)`, the signature spelled out alphabetically instead of `builtins:`,
+  indexed variables `x.1`, Unicode formulas, and a proof script after every lemma.  It reads
+  to the same protocol rules and the same lemma formulas as `minimal.spthy` itself;
 * `err_*.spthy` — constructs the core cannot represent, and what Tamarin rejects.  Each error
   names the construct and the file position.
 -/
@@ -112,6 +119,42 @@ theorem precedence : SpthyFormulas.Lemmas.precedence := by
 #guard_msgs in
 #print axioms precedence
 
+tamarin_theory_file "spthy/nested_comments.spthy"
+
+/-- The outer comment ends at the second `*/`, so `Old` is not a rule of the theory. -/
+example : SpthyNested.registry.names.getLast? = some "New" := rfl
+example : (SpthyNested.registry.names.filter (· == "Old")).length = 0 := rfl
+
+tamarin_theory_file "spthy/minimal_saved.spthy"
+
+namespace MinimalExample
+
+/-- The saved file spells the signature out, in Tamarin's (alphabetical) order. -/
+example : protocolSig.funSymbols.map protocolSig.funName =
+    ["fst", "h", "pair", "sdec", "senc", "snd"] := rfl
+
+/-- The protocol rules are `minimal.spthy`'s, rule by rule: same premises, actions,
+conclusions and side conditions. -/
+example : (registry.rules.drop 13).map (fun r => (toString r.rule,
+      r.rule.sideConditions.map toString)) =
+    (TamaleanMinimalExample.MinimalExample.registry.rules.drop 13).map (fun r =>
+      (toString r.rule, r.rule.sideConditions.map toString)) := by decide +kernel
+
+/-- The printed formulas (Unicode, fully parenthesized) read to the same statements. -/
+example : Lemmas.nonce_secrecy =
+    tamarinProperty
+      All A B s #i. Secret(A, B, s) @ #i
+        ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
+
+example : Lemmas.injective_agreement_A =
+    tamarinProperty
+      All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
+        ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
+              & (All #ii. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #ii ==> #i = #ii))
+          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
+
+end MinimalExample
+
 /-! ## Rejections -/
 
 /--
@@ -157,9 +200,15 @@ error: spthy/err_action.spthy:5:50: tamarin_theory_file: the lemma refers to the
 tamarin_theory_file "spthy/err_action.spthy"
 
 /--
-error: spthy/err_proof.spthy:5:1: tamarin_theory_file: unexpected `simplify` after lemma `started` (proof scripts are not supported)
+error: spthy/err_reducible.spthy:6:57: tamarin_theory_file: the reducible function symbol `verify` in a lemma: Tamarin's wellformedness check allows only irreducible function symbols in formulas
 -/
 #guard_msgs in
-tamarin_theory_file "spthy/err_proof.spthy"
+tamarin_theory_file "spthy/err_reducible.spthy"
+
+/--
+error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; Tamarin allows `Out` only in conclusions (its wellformedness check rejects this)
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_special.spthy"
 
 end SpthyReader

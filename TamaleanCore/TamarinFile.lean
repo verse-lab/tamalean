@@ -22,13 +22,15 @@ the `tamarinProperty` grammar can state, the two statements are the same term.
 
 ## What is read
 
-The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments,
-`'…'` public names, `~x` fresh and `$x` public variables, `<a, b, c>` tuples, the rule
-arrows `-->` and `--[ … ]->`, `let … in` blocks, and `XOR` or `⊕` for xor.  The accepted items
-are `builtins:`, `functions:`, `equations:`, `rule` and `lemma`, and `section{* … *}` /
-`text{* … *}` blocks, which are documentation.  Proof-search hints have no meaning for the
-model and are accepted: fact annotations (`[+]`, `[-]`, `[no_precomp]`), the rule attributes
-`color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`, `reuse`,
+The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments (block
+comments nest, as in Tamarin), `'…'` public names, `~x` fresh and `$x` public variables,
+indexed variables `x.1`, `<a, b, c>` tuples, the rule arrows `-->` and `--[ … ]->`,
+`let … in` blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
+`functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
+saves it) and `lemma`, and `section{* … *}` / `text{* … *}` blocks, which are documentation.
+What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
+the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`), the rule
+attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`, `reuse`,
 `use_induction`, `hide_lemma=…` and `heuristic=…`.
 
 Lemma formulas follow Tamarin's formula parser: `All`/`∀`, `Ex`/`∃` (a block of binders `x`
@@ -42,9 +44,10 @@ one some rule of the theory has, with the same arity.  In particular a `Fresh(n)
 the theory's own protocol action when a rule has it (as in `minimal.spthy`), and an error
 otherwise.
 
-What Tamarin's wellformedness check rejects in a lemma is an error: a variable no quantifier
-binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has, and a
-destructor (a reducible symbol such as `sdec` or `fst`) in a term.
+Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
+quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
+and a reducible function symbol in a term (the head of an equation: a destructor such as
+`sdec` or `fst`, or a ground equation's head such as `verify`).
 
 ## What is not read
 
@@ -53,8 +56,8 @@ A construct the core cannot represent is an error naming it, never skipped: rest
 subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), fresh constants
 (`~'n'`), private and destructor function attributes, the builtins the frontend lacks,
 `heuristic:`, `tactic:`, `options:`, `export`, processes (`process:`, top-level `let`),
-equivalence lemmas, the preprocessor (`#ifdef`), and proof scripts after a lemma.  Errors are
-reported as `path:line:column: message`, with the line and column of the `.spthy` file.
+equivalence lemmas and the preprocessor (`#ifdef`).  Errors are reported as
+`path:line:column: message`, with the line and column of the `.spthy` file.
 
 Lake does not know that the Lean file depends on the `.spthy` file: after editing the model,
 rebuild the Lean file that reads it (for example by touching it).
@@ -90,10 +93,6 @@ def isIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 a nested tuple `<<a, b>, c>` lexes as two `<`. -/
 def multiSyms : List String := ["==>", "<=>", "-->", "--[", "]->", "++"]
 
-/-- The one-character symbols. -/
-def singleSyms : List Char :=
-  "()[]<>,.:=/^*+~$%#@!&|-;?⊕∀∃¬∧∨⇒⇔⊤⊥⊏".toList
-
 /-- `cs` spells `s` at offset `i`. -/
 def spellsAt (cs : Array Char) (i : Nat) (s : String) : Bool :=
   (s.toList.zipIdx.all fun (c, k) => cs[i + k]? == some c)
@@ -101,6 +100,15 @@ def spellsAt (cs : Array Char) (i : Nat) (s : String) : Bool :=
 /-- The first offset at or after `i` (and before `stop`) whose character fails `p`. -/
 partial def scanWhile (cs : Array Char) (stop : Nat) (p : Char → Bool) (i : Nat) : Nat :=
   if i < stop && p cs[i]! then scanWhile cs stop p (i + 1) else i
+
+/-- The offset just after the `*/` that closes a comment, scanning from `i` inside `depth`
+open comments: block comments nest, as in Tamarin (`/* … /* … */ … */` is one comment). -/
+partial def skipComment (cs : Array Char) (stop depth i : Nat) : Option Nat :=
+  if i ≥ stop then none
+  else if spellsAt cs i "*/" then
+    if depth ≤ 1 then some (i + 2) else skipComment cs stop (depth - 1) (i + 2)
+  else if spellsAt cs i "/*" then skipComment cs stop (depth + 1) (i + 2)
+  else skipComment cs stop depth (i + 1)
 
 /-- The offset just after the first occurrence of `s` at or after `i`, if any. -/
 partial def scanPast (cs : Array Char) (stop : Nat) (s : String) (i : Nat) : Option Nat :=
@@ -112,7 +120,10 @@ def mkTok (cs : Array Char) (kind : TokKind) (i j : Nat) : Token :=
   { kind, val := String.ofList (cs.extract i j).toList, pos := i, stop := j }
 
 /-- Lex `cs` from offset `i` to `stop` (exclusive), skipping whitespace and comments; the
-result ends with an `eof` token. -/
+result ends with an `eof` token.  An identifier may carry Tamarin's variable index (`x.1`, as
+in the theories `tamarin-prover` saves).  Any other character is a one-character symbol,
+which the parser rejects wherever it is not expected (proof scripts, which are skipped, use
+characters such as `▶`). -/
 partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
     Except ReadError (Array Token) :=
   if i ≥ stop then .ok (acc.push { kind := .eof, val := "", pos := stop, stop := stop })
@@ -121,7 +132,7 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
     if c.isWhitespace then lexFrom cs stop (i + 1) acc
     else if spellsAt cs i "//" then lexFrom cs stop (scanWhile cs stop (· != '\n') i) acc
     else if spellsAt cs i "/*" then
-      match scanPast cs stop "*/" (i + 2) with
+      match skipComment cs stop 1 (i + 2) with
       | some j => lexFrom cs stop j acc
       | none => .error (i, "unterminated comment `/* … */`")
     else if spellsAt cs i "{*" then
@@ -130,6 +141,9 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       | none => .error (i, "unterminated text block `{* … *}`")
     else if isIdStart c then
       let j := scanWhile cs stop isIdRest (i + 1)
+      let j := if j + 1 < stop && cs[j]! == '.' && cs[j + 1]!.isDigit then
+          scanWhile cs stop Char.isDigit (j + 1)
+        else j
       lexFrom cs stop j (acc.push (mkTok cs .ident i j))
     else if c.isDigit then
       let j := scanWhile cs stop Char.isDigit (i + 1)
@@ -145,9 +159,7 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       else .error (i, "unterminated string `\"…\"`")
     else match multiSyms.find? (spellsAt cs i ·) with
       | some s => lexFrom cs stop (i + s.length) (acc.push (mkTok cs .sym i (i + s.length)))
-      | none =>
-          if singleSyms.contains c then lexFrom cs stop (i + 1) (acc.push (mkTok cs .sym i (i + 1)))
-          else .error (i, s!"unexpected character `{c}`")
+      | none => lexFrom cs stop (i + 1) (acc.push (mkTok cs .sym i (i + 1)))
 
 /-- Line and column (both from 1) of a character offset. -/
 def lineCol (cs : Array Char) (p : Nat) : Nat × Nat := Id.run do
@@ -387,6 +399,13 @@ def pRuleAttrs : P Unit := do
 /-- `rule NAME[attrs]: let … in [prems] --[acts]-> [concls]` (or `-->`), after `rule`, as the
 `ruleActStx`/`ruleNoActStx` node of the `tamarin_theory` grammar. -/
 def pRule (kw : Token) : P Syntax := do
+  -- `rule (modulo E) NAME:` and `(modulo AC)`, as `tamarin-prover` prints and saves rules
+  if isSym (← peek) "(" then
+    discard advance
+    discard (expectKw "modulo")
+    let m ← expectIdent "`E` or `AC`"
+    unless m.val == "E" || m.val == "AC" do failAt m s!"expected `E` or `AC`, found `{m.val}`"
+    discard (expectSym ")")
   let name ← expectIdent "a rule name"
   if isSym (← peek) "[" then pRuleAttrs
   let colon ← expectSym ":"
@@ -627,12 +646,25 @@ def unsupportedItem : String → Option String
   | "configuration" => some "`configuration:` is not supported"
   | _ => none
 
-/-- The words that start a top-level item (or end the theory). -/
-def itemStarts : List String :=
-  ["builtins", "functions", "equations", "rule", "lemma", "section", "text", "end",
-   "restriction", "axiom", "predicates", "predicate", "macros", "heuristic", "tactic",
-   "options", "export", "process", "let", "equivLemma", "diffEquivLemma", "diffLemma",
-   "configuration"]
+/-- The next tokens start a top-level item, or end the theory: the shapes after which a
+proof script (which is skipped) cannot continue. -/
+def atItemStart : P Bool := do
+  let t ← peek
+  let t1 ← peekAt 1
+  let t2 ← peekAt 2
+  if t.kind == .eof then return true
+  unless t.kind == .ident do return false
+  match t.val with
+  | "end" => return t1.kind == .eof
+  | "rule" => return isSym t1 "(" || (t1.kind == .ident && (isSym t2 ":" || isSym t2 "["))
+  | "lemma" | "restriction" | "axiom" | "diffLemma" | "equivLemma" | "diffEquivLemma" =>
+      return t1.kind == .ident && (isSym t2 ":" || isSym t2 "[")
+  | "builtins" | "functions" | "predicates" | "predicate" | "macros" | "heuristic" | "tactic"
+  | "options" | "configuration" | "process" => return isSym t1 ":"
+  | "equations" => return isSym t1 ":" || isSym t1 "["
+  | "section" | "text" => return t1.kind == .text
+  | "export" | "let" => return t1.kind == .ident
+  | _ => return false
 
 /-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted. -/
 def pLemmaAttrs : P Unit := do
@@ -674,10 +706,9 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
       { toks } with
     | .ok f => pure f
     | .error e => throw e
-  let after ← peek
-  unless after.kind == .eof || (after.kind == .ident && itemStarts.contains after.val) do
-    failAt after s!"unexpected {describe after} after lemma `{name.val}` (proof scripts are \
-      not supported)"
+  -- A proof script (`simplify`, `solve( … )`, `case …`, `qed`, `by sorry`, as in the files
+  -- `tamarin-prover` saves) is Tamarin's proof, not part of the model: skip it.
+  while !(← atItemStart) do discard advance
   return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val }
 
 /-- A whole theory: `theory NAME begin … end`. -/
@@ -754,8 +785,9 @@ structure Env where
   nodes : List (String × Nat) := []
 
 /-- The `TraceFormula` term of a lemma's term: every variable must be a message variable some
-quantifier binds (or a declared constant), and no symbol may be a destructor (Tamarin's
-wellformedness check allows only irreducible symbols in formulas). -/
+quantifier binds (or a declared constant), and no symbol may be reducible, that is head an
+equation (a destructor such as `sdec`, or a ground equation's head such as `verify`), since
+Tamarin's wellformedness check allows only irreducible symbols in formulas. -/
 def genLemmaTerm (env : Env) (stx : Syntax) : GenM String := do
   let t ← get
   for n in collectKind ``freshT stx ++ collectKind `tamt.pseudo.antiquot stx do
@@ -770,9 +802,9 @@ def genLemmaTerm (env : Env) (stx : Syntax) : GenM String := do
       throwErrorAt n "tamarin_theory_file: the variable `{x}` is not bound by a quantifier"
   for n in collectKind ``appT stx do
     let f := n[0].getId.toString
-    if t.destructors.contains f then
-      throwErrorAt n[0] "tamarin_theory_file: the destructor `{f}` in a lemma: Tamarin's \
-        wellformedness check allows only irreducible function symbols in formulas"
+    if t.destructors.contains f || t.groundHeads.contains f then
+      throwErrorAt n[0] "tamarin_theory_file: the reducible function symbol `{f}` in a lemma: \
+        Tamarin's wellformedness check allows only irreducible function symbols in formulas"
   let vars : Std.HashMap String Nat :=
     env.msgs.reverse.foldl (fun m (x, k) => m.insert x k) {}
   let before := t.funOrder.size

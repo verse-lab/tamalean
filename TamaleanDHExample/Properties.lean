@@ -44,8 +44,9 @@ counterpart here; the plan search reasons about DH terms through the certified n
 instead (`Certified.lean`).
 
 The model registers every upstream equation, including `verify(sign(m, k), pk(k)) = true`
-(`Modulo.verifyEq_mem`).  `registry` below is the model with the whole theory, so every
-statement here is modulo all of `dh.spthy`'s equations.
+(`Modulo.verifyEq_mem`), and Tamarin's implicit pairing with its two projection equations.
+`registry` below is the model with the whole theory, so every statement here is modulo all of
+`dh.spthy`'s equations.
 -/
 
 namespace TamaleanDHExample.Properties
