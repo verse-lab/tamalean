@@ -14,9 +14,10 @@ values from the plan (`σb`, `ρb`), drops each disjunct the context refutes (`r
 Tamarin's atom valuation, comparing atoms syntactically, after substituting the context's
 definitions, or modulo the theory), and returns the rest, instantiated.  A lemma
 `∀x̄ ∀#ī. G₁@#i₁ ∧ … ∧ Gₖ@#iₖ ⇒ ψ` is applicable when the binders are chosen so that every
-guard `¬Gⱼ@#iⱼ` is refuted by an observation: the residual is then `ψ` alone.  The checker
-never matches: whatever bindings the plan supplies are sound, since a universal holds at any
-values and a dropped disjunct is false.
+guard `¬Gⱼ@#iⱼ` is refuted by an observation, and every equality of the antecedent (Tamarin's
+equality guard, the disjunct `¬(s = t)`) by the context: the residual is then `ψ` alone.  The
+checker never matches: whatever bindings the plan supplies are sound, since a universal holds at
+any values and a dropped disjunct is false.
 
 A seeded lemma's binders are first moved above every variable of the context (`mapVars` by a
 shift, `ReusableLemma.seeded`), so substituting the context's terms under the lemma's inner binders

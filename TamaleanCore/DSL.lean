@@ -53,7 +53,10 @@ dot notation, resolved against the protocol's symbol types):
 * `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
   `f(…)` elaborates to the function symbol constructor literally named `f`;
 * string literals are public constants (`"R"` ↦ `GTerm.const "R"`);
-* bare identifiers must be bound by the `All` quantifier prefix.
+* bare identifiers must be bound by the `All` quantifier prefix;
+* `s = t` between messages is equality modulo the registry's equational theory, as in
+  Tamarin (`GTheory.TermEq`, the formula atom `mEq`), in the antecedent and the consequent
+  alike, and `not (s = t)` its negation.
 -/
 
 namespace TamaleanCore
@@ -69,19 +72,29 @@ syntax ident "(" tamTerm,* ")" : tamTerm
 declare_syntax_cat tamAction
 syntax ident "(" tamTerm,* ")" : tamAction
 
-/-- Antecedent grammar: observed actions `A @ #i` combined with `|`
-(disjunction).  Each leaf's timepoint must be bound by the `All` prefix; distinct
-disjuncts may use distinct timepoints (`A @ #i | B @ #j`). -/
+/-- Antecedent grammar: observed actions `A @ #i`, message equalities `s = t` (equality modulo
+the equational theory, as in Tamarin), timepoint equalities `#i = #j` and orderings
+`#i < #j`, combined with `not`, `&` and `|`.  Every variable and timepoint must be bound by the
+`All` prefix; distinct disjuncts may use distinct timepoints (`A @ #i | B @ #j`).  As in
+Tamarin, the actions and equalities among the top-level conjuncts are the lemma's guards
+(`formulaToGuarded` in `Theory/Constraint/System/Guarded.hs`): an equality one side of which
+the actions fix guards the variables of its other side, as in
+`All x y #i. A(x) @ #i & y = h(x) ==> …`. -/
 declare_syntax_cat tamHyp
 syntax:max tamAction " @ " "#" ident : tamHyp
+syntax:max tamTerm " = " tamTerm : tamHyp
+syntax:max "#" ident " = " "#" ident : tamHyp
+syntax:max "#" ident " < " "#" ident : tamHyp
 syntax:max "(" tamHyp ")" : tamHyp
+syntax:40 "not " tamHyp:40 : tamHyp
 syntax:35 tamHyp:36 " & " tamHyp:35 : tamHyp
 syntax:30 tamHyp:31 " | " tamHyp:30 : tamHyp
 
-/-- Consequent grammar.  Atoms are an action-at-a-timepoint `A @ #k` and
+/-- Consequent grammar.  Atoms are an action-at-a-timepoint `A @ #k`,
 timepoint-ordering constraints `#k < #i` / `#k <= #i` (relating a witness to an
-antecedent timepoint).  `Ex X #k.` binds message and timepoint variables and
-`not` is logical negation. Quantifiers scope *rightward*
+antecedent timepoint), timepoint equality `#k = #i`, and message equality `s = t`, which
+means equality modulo the equational theory, as in Tamarin.  `Ex X #k.` binds message and
+timepoint variables and `not` is logical negation. Quantifiers scope *rightward*
 (Tamarin-style: `Ex #j. A@j & #j < #i` is `Ex #j. (A@j & #j < #i)`); `&`
 (tighter) and `|` combine.  Use parentheses to bound a quantifier:
 `(Ex #j. A@j) | (Ex #k. B@k)`. -/
@@ -90,6 +103,7 @@ syntax:max tamAction " @ " "#" ident : tamConseq
 syntax:max "#" ident " < " "#" ident : tamConseq
 syntax:max "#" ident " <= " "#" ident : tamConseq
 syntax:max "#" ident " = " "#" ident : tamConseq
+syntax:max tamTerm " = " tamTerm : tamConseq
 syntax:max "(" tamConseq ")" : tamConseq
 syntax:10 "Ex " "#" ident ". " tamConseq:10 : tamConseq
 syntax:10 "Ex " ident+ ("#" ident)+ ". " tamConseq:10 : tamConseq
@@ -151,14 +165,26 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     | other => `(GAction.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
+/-- Message equality in the shallow reading: equality modulo the registry's theory,
+`registry.theory.TermEq s t`, as the formula's `mEq` atom means it. -/
+def elabTamTermEq (vars : List (Name × TSyntax `ident)) (a b : Syntax) :
+    MacroM (TSyntax `term) := do
+  `(GTheory.TermEq (GRuleRegistry.theory $(mkIdent `registry))
+      $(← elabTamTerm vars a) $(← elabTamTerm vars b))
+
 /-- Elaborate an antecedent into a shallow `Prop` over the trace `dt`: each
-`A @ #i` leaf is an `actionAtIdx`, `|` maps to `∨`. -/
+`A @ #i` leaf is an `actionAtIdx`, a message equality is `TermEq` modulo the registry's
+theory, `not` maps to `¬`, `&` to `∧` and `|` to `∨`. -/
 partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
     (stx : Syntax) : MacroM (TSyntax `term) := do
   match stx with
   | `(tamHyp| $act:tamAction @ #$idx:ident) => do
     let actStx ← elabTamAction vars act
     `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt $actStx $idx)
+  | `(tamHyp| $a:tamTerm = $b:tamTerm) => elabTamTermEq vars a b
+  | `(tamHyp| #$a:ident = #$b:ident) => `($a = $b)
+  | `(tamHyp| #$a:ident < #$b:ident) => `($a < $b)
+  | `(tamHyp| not $h) => do `(¬ $(← elabTamHyp vars dt h))
   | `(tamHyp| ($h)) => elabTamHyp vars dt h
   | `(tamHyp| $a & $b) => do
     `($(← elabTamHyp vars dt a) ∧ $(← elabTamHyp vars dt b))
@@ -190,6 +216,7 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
   | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
   | `(tamConseq| #$a:ident = #$b:ident) => `($a = $b)
+  | `(tamConseq| $a:tamTerm = $b:tamTerm) => elabTamTermEq vars a b
   | `(tamConseq| ($c)) => elabTamConseq vars dt c
   | `(tamConseq| $a & $b) => do
     `($(← elabTamConseq vars dt a) ∧ $(← elabTamConseq vars dt b))
@@ -275,6 +302,13 @@ partial def elabTamHypF (vars : List (Name × Nat)) (times : List (Name × Nat))
   match stx with
   | `(tamHyp| $act:tamAction @ #$idx:ident) => do
     `(TraceFormula.action $(← elabTamActionPat vars act) $(← timeId times idx))
+  | `(tamHyp| $a:tamTerm = $b:tamTerm) => do
+    `(TraceFormula.mEq $(← elabTamTermPat vars a) $(← elabTamTermPat vars b))
+  | `(tamHyp| #$a:ident = #$b:ident) => do
+    `(TraceFormula.tEq $(← timeId times a) $(← timeId times b))
+  | `(tamHyp| #$a:ident < #$b:ident) => do
+    `(TraceFormula.tLt $(← timeId times a) $(← timeId times b))
+  | `(tamHyp| not $h) => do `(TraceFormula.neg $(← elabTamHypF vars times h))
   | `(tamHyp| ($h)) => elabTamHypF vars times h
   | `(tamHyp| $a & $b) => do
     `(TraceFormula.and $(← elabTamHypF vars times a) $(← elabTamHypF vars times b))
@@ -337,6 +371,8 @@ partial def elabTamConseqF (vars : List (Name × Nat)) (times : List (Name × Na
         (TraceFormula.tEq $(← timeId times a) $(← timeId times b)))
   | `(tamConseq| #$a:ident = #$b:ident) => do
     `(TraceFormula.tEq $(← timeId times a) $(← timeId times b))
+  | `(tamConseq| $a:tamTerm = $b:tamTerm) => do
+    `(TraceFormula.mEq $(← elabTamTermPat vars a) $(← elabTamTermPat vars b))
   | `(tamConseq| ($c)) => elabTamConseqF vars times nextVar nextTime c
   | `(tamConseq| $a & $b) => do
     `(TraceFormula.and $(← elabTamConseqF vars times nextVar nextTime a)

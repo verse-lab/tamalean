@@ -12,10 +12,11 @@ plan-supplied bindings and drops every disjunct the context refutes.  These `dec
 what it accepts on MinimalPSK's signature: a guard of two actions joined through a definition
 of the context, an exclusion lemma whose every disjunct is refuted (the branch closes), an
 ordering in the antecedent refuted by the context's order, a universal left over from an
-earlier instantiation, whose free metavariables stay fixed, a lemma with a single guard, and
-equations refuted by the context.  They also pin the steps around it (`kuLog`, `kuFact`,
-`inLog`, `openExistsFormula`, `openExistsMsg`), what each rejects, and which instance the
-search takes (`saturationMove?`).
+earlier instantiation, whose free metavariables stay fixed, a lemma with a single guard,
+equations refuted by the context, and equalities in a lemma's antecedent, Tamarin's equality
+guards.  They also pin the steps around it (`kuLog`, `kuFact`, `inLog`, `openExistsFormula`,
+`openExistsMsg`), what each rejects, which formulas are guarded as Tamarin requires, and which
+instance the search takes (`saturationMove?`).
 -/
 
 namespace TamaleanMinimalExample.ReuseChecker
@@ -224,6 +225,63 @@ example : checkReduction registry [] [.formula exF] (.openExistsMsg exF) =
     some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
       .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
 
+/-! ## Equalities in the antecedent: Tamarin's equality guards
+
+An equality among the conjuncts of a lemma's antecedent is a guard (Tamarin's
+`formulaToGuarded`); seeded, its negation is a disjunct of the lemma, which `instantiate` drops
+when the context refutes it: an equality one side of which the actions fix binds the variables
+of its other side, one both sides of which are fixed is a filter the context must prove (here
+through a definition), and a timepoint equality binds a slot. -/
+
+/-- `t = ⟨⟨I, R⟩, n⟩` binds `I`, `R` and `n`, which occur in no action. -/
+private def fD : TraceFormula S := tamarinFormula
+  All t I R n #i. Running("R", "I", t) @ #i & t = ⟨⟨I, R⟩, n⟩ ==> Ex #j. Fresh(n) @ #j
+
+private def ctxD : Ctx S := [.formula (seed fD), .observed runObs ⟨4⟩]
+
+private def σD : Bindings S :=
+  [(⟨53⟩, mv 3), (⟨52⟩, mv 2), (⟨51⟩, mv 1), (⟨50⟩, pr (pr (mv 1) (mv 2)) (mv 3))]
+
+example : checkInstantiateReduction registry ctxD (seed fD) σD [(⟨50⟩, ⟨4⟩)] =
+    some [.formula (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 3)) ⟨51⟩))) :: ctxD] := by
+  decide
+
+/-- Bindings that do not solve the equality leave its negation in the residual. -/
+example : checkInstantiateReduction registry ctxD (seed fD)
+    [(⟨53⟩, mv 9), (⟨52⟩, mv 2), (⟨51⟩, mv 1), (⟨50⟩, pr (pr (mv 1) (mv 2)) (mv 3))]
+    [(⟨50⟩, ⟨4⟩)] =
+    some [.formula (.or (.atom false (.mEq (pr (pr (mv 1) (mv 2)) (mv 3))
+        (pr (pr (mv 1) (mv 2)) (mv 9))))
+      (.exT ⟨51⟩ (.atom true (.action (.Fresh (mv 9)) ⟨51⟩)))) :: ctxD] := by
+  decide
+
+/-- `s = t` is a filter: both sides are fixed by the actions. -/
+private def fF : TraceFormula S := tamarinFormula
+  All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t ==> Ex X #r. Reveal(X) @ #r
+
+/-- The logged `KU(?4)` is the secret `?3` only through the definition `?4 = ?3`. -/
+private def ctxF : Ctx S :=
+  [.formula (seed fF), .observed secretObs ⟨1⟩, .observed (.KU (mv 4)) ⟨2⟩,
+   .eqTerm (mv 4) (mv 3)]
+
+private def σF : Bindings S := [(⟨53⟩, mv 4), (⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)]
+
+example : checkInstantiateReduction registry ctxF (seed fF) σF [(⟨51⟩, ⟨2⟩), (⟨50⟩, ⟨1⟩)] =
+    some [.formula (.exM .msg ⟨54⟩ (.exT ⟨52⟩
+      (.atom true (.action (.ProtoAction .Reveal [mv 54]) ⟨52⟩)))) :: ctxF] := by
+  decide
+
+/-- `#j = #i` binds `#j` to the slot of `Secret`. -/
+private def fTE : TraceFormula S := tamarinFormula
+  All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j
+
+private def ctxTE : Ctx S := [.formula (seed fTE), .observed secretObs ⟨1⟩]
+
+example : checkInstantiateReduction registry ctxTE (seed fTE)
+    [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨51⟩, ⟨1⟩), (⟨50⟩, ⟨1⟩)] =
+    some [.formula (.atom true (.action (.ProtoAction .Honest [mv 1]) ⟨1⟩)) :: ctxTE] := by
+  decide
+
 /-! ## Rejected steps -/
 
 /-- `∀?50 #50. ¬Reveal(?50)@#50 ∨ ∃?51 #51. Secret(?50, ?51, ?51)@#51`. -/
@@ -290,6 +348,53 @@ compiled precheck picked); without, one. -/
 example : (searchPasses ctxS).length = 3 ∧ (passMemo ctxS 1).cautious = true ∧
     (passMemo ctxS 2).saturate = false := by decide
 example : (searchPasses ctxS.tail).length = 1 := by decide
+
+/-! A lemma's equalities are matched after its actions, in order, as Tamarin's `impliedFormulas`
+does: an equality binds the variables of its unfixed side by matching it against the other
+side's value, and one whose sides are fixed must hold.  Guardedness is Tamarin's: every variable
+occurs in an action or is fixed by an equality whose other side the earlier guards fix, reading
+the equalities once, in order. -/
+
+example : isInstance (seed fD) σD [(⟨50⟩, ⟨4⟩)] (saturationMove? registry ctxD {}) = true := by
+  decide
+
+example : isInstance (seed fF) σF [(⟨51⟩, ⟨2⟩), (⟨50⟩, ⟨1⟩)] (saturationMove? registry ctxF {}) =
+    true := by decide
+
+/-- Without the definition the filter does not hold, and no instance is taken. -/
+example : (saturationMove? registry (ctxF.take 3) {}).isNone = true := by decide
+
+example : isInstance (seed fTE) [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)]
+    [(⟨51⟩, ⟨1⟩), (⟨50⟩, ⟨1⟩)] (saturationMove? registry ctxTE {}) = true := by decide
+
+/-- A negated equality of the consequent is no guard, as in Tamarin: the instance adds it. -/
+private def fN : TraceFormula S := tamarinFormula
+  All A B s #i. Secret(A, B, s) @ #i ==> not (A = s)
+
+private def ctxN : Ctx S := [.formula (seed fN), .observed secretObs ⟨1⟩]
+
+example : isInstance (seed fN) [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨1⟩)]
+    (saturationMove? registry ctxN {}) = true := by decide
+
+example : checkInstantiateReduction registry ctxN (seed fN)
+    [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨1⟩)] =
+    some [.formula (.atom false (.mEq (mv 1) (mv 3))) :: ctxN] := by decide
+
+/-- `y` is guarded by no action and no equality. -/
+private def fU1 : TraceFormula S := tamarinFormula
+  All x y #i. Reveal(x) @ #i ==> Ex #j. Reveal(y) @ #j
+
+/-- `y = h(z)` is read before `z = h(x)` fixes `z`, so it guards nothing. -/
+private def fU2 : TraceFormula S := tamarinFormula
+  All x y z #i. Reveal(x) @ #i & y = h(z) & z = h(x) ==> Ex #j. Reveal(y) @ #j
+
+/-- In the other order each equality guards the next. -/
+private def fU3 : TraceFormula S := tamarinFormula
+  All x y z #i. Reveal(x) @ #i & z = h(x) & y = h(z) ==> Ex #j. Reveal(y) @ #j
+
+example : ((guardedOf (seed fD)).isSome, (guardedOf (seed fU1)).isSome,
+    (guardedOf (seed fU2)).isSome, (guardedOf (seed fU3)).isSome) = (true, false, false, true) := by
+  decide
 
 end
 
