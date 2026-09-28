@@ -85,3 +85,9 @@ import TamaleanCore.TheoryExposure
 import TamaleanCore.ACLayerAtoms
 import TamaleanCore.KeyedOrigin
 import TamaleanCore.TraceReplay
+import TamaleanCore.ImportGuard
+
+/-! The library as a whole may import ProofWidgets too (the visualizer's panel), and nothing
+else outside Lean; see `TamaleanCore.ImportGuard`. -/
+
+run_cmd TamaleanCore.ImportGuard.checkImports [`ProofWidgets]

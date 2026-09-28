@@ -29,8 +29,8 @@ declaration the plan search and the models' registries run:
   module that created it first, so the name changes with the imports while the code does not;
   and it numbers variables in the order it created them, which the imports can change too
   (`weaken`).  Specializations get lines of their own, marked `S`.
-* `X module`: every module the compiled code of the search itself (without the models) comes
-  from.
+* `X module`: every module the compiled code of the search itself (without the visualizer and
+  the models) comes from.
 
 The file is a script, not a library module: no library imports it, so it never slows a build.
 -/
@@ -147,7 +147,7 @@ partial def canonIR (env : Environment) (n : Name) :
   modify (·.insert n h)
   return h
 
-/-- The entry points of the plan search, the checker, lemma seeding and the visualizer. -/
+/-- The entry points of the plan search, the checker and lemma seeding. -/
 def searchRoots : List Name :=
   [``TamaleanCore.Refutation.Search.synthPlanReport,
     ``TamaleanCore.Refutation.Search.synthPlanData,
@@ -158,8 +158,11 @@ def searchRoots : List Name :=
     ``TamaleanCore.Refutation.Search.stuckReason,
     ``TamaleanCore.Refutation.Search.tryCloseSuffix,
     ``TamaleanCore.Refutation.Checker.checkPlan,
-    ``TamaleanCore.ReusableLemma.seededIn,
-    ``TamaleanCore.Refutation.Interactive.Visualize.nextSteps,
+    ``TamaleanCore.ReusableLemma.seededIn]
+
+/-- The entry points of the visualizer, which also imports ProofWidgets. -/
+def visualizerRoots : List Name :=
+  [``TamaleanCore.Refutation.Interactive.Visualize.nextSteps,
     ``TamaleanCore.Refutation.Interactive.Visualize.renderPanel,
     ``TamaleanCore.Refutation.Interactive.Visualize.renderForWidget]
 
@@ -198,7 +201,7 @@ run_meta do
     lines := lines.push s!"C\t{n}\t{lib}\t{kind}\t{th}\t{vh}\t{tn}\t{vn}\t{ax}"
     if lib != `TamaleanCore && ci matches .defnInfo _ && modelHeads.contains (resultHead ci.type)
     then modelRoots := n :: modelRoots
-  let seen := irClosure env (searchRoots ++ modelRoots)
+  let seen := irClosure env (searchRoots ++ visualizerRoots ++ modelRoots)
   let mut mods : NameSet := {}
   let mut cst : Std.HashMap Name (UInt64 × UInt64) := {}
   for n in seen.toList do
