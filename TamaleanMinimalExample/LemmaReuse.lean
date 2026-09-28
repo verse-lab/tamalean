@@ -22,7 +22,8 @@ the protocol moves are done.
   (`Reduction.kuFact`), as Tamarin solves a `KU` action.  That fact is recorded right after the
   action, with no step between them, so a consequent ordered against the action's time is in
   reach too (`secrecy_KU_ordered`).
-* A model can register lemmas that every bare `certify` seeds (`DefaultLemmas`).
+* `check?`, `check!` and `refute!` take a `with` clause as `certify` does.
+* A model can register lemmas that every bare `certify` or `check?` seeds (`DefaultLemmas`).
 -/
 
 namespace TamaleanMinimalExample.LemmaReuse
@@ -95,6 +96,34 @@ theorem running_implies_fresh_reuse :
   certify with [ReusableLemma.ofModuloHolds
     (show ModuloTheory.Holds registry _ from CertifiedProofs.running_implies_fresh)]
 
+/-! ## Lemmas in `check?`, `check!` and `refute!`
+
+They take a `with` clause as `certify` does. -/
+
+set_option maxRecDepth 8000 in
+/-- `check?` seeds the lemma and runs the search in the kernel; without the lemma the search has
+no source for the attacker's knowledge. -/
+theorem leak_needs_reveal_check :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  fail_if_success check? using []
+  check? using [] with [secrecy]
+
+set_option maxRecDepth 8000 in
+/-- `check!` seeds it too (its plan is accepted by compiled code, which adds the compiler's
+axiom). -/
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check! with [secrecyKU]
+
+set_option maxRecDepth 8000 in
+/-- `refute!` seeds the lemma into the leaf it closes. -/
+example :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  refute_enter using []
+  refute! using [] with [secrecy]
+
 section DefaultSeeding
 
 local instance : DefaultLemmas registry := ⟨[secrecyKU]⟩
@@ -105,6 +134,12 @@ theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
+set_option maxRecDepth 8000 in
+/-- So does a bare `check?`, whose search runs in the kernel. -/
+theorem nonce_secrecy_by_default_check : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  check?
+
 end DefaultSeeding
 
 #print axioms leak_needs_reveal
@@ -114,5 +149,7 @@ end DefaultSeeding
 #print axioms running_implies_fresh_reuse
 #print axioms nonce_secrecy_by_default
 #print axioms secrecy_KU_ordered
+#print axioms leak_needs_reveal_check
+#print axioms nonce_secrecy_by_default_check
 
 end TamaleanMinimalExample.LemmaReuse
