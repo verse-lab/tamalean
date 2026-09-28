@@ -4,6 +4,8 @@ import TamaleanTheories.DHGroup.NormalizeSpec
 import TamaleanTheories.DHGroup.Theory
 import TamaleanTheories.DHGroup.Composable
 import TamaleanTheories.DHGroup.Atoms
+import Mathlib.Data.List.Dedup
+import Batteries.Data.List.Perm
 
 /-!
 # What the attacker can know of honest DH exponents
@@ -333,7 +335,7 @@ theorem adm1_indicator {H : List Nat} (hnd : H.Nodup) (n : Nat) :
   have hnd' : (H.filter (fun h => decide (h = n))).Nodup := hnd.filter _
   have hsub : ∀ x ∈ H.filter (fun h => decide (h = n)), x ∈ [n] := by
     intro x hx; simp at hx; simp [hx.2]
-  exact (List.subperm_of_subset hnd' hsub).length_le.trans (by simp)
+  exact Nat.le_trans (List.subperm_of_subset hnd' hsub).length_le (by simp)
 
 theorem adm1_fresh {H : List Nat} (hnd : H.Nodup) (n : Nat) :
     adm1 (hcoef S H (.fresh n : Sig.GTerm)) = true := by

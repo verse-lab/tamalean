@@ -70,7 +70,7 @@ include hd in
 /-- Summand counts of a normal form are `0` or `1`. -/
 theorem count_xflat_Nm_le_one (t u : GTerm TSig) :
     List.count u (xflat xr zr (Nm xr zr D t)) ≤ 1 :=
-  List.nodup_iff_count_le_one.mp (xflat_Nm_nodup xr zr D hd t) u
+  List.nodup_iff_count.mp (xflat_Nm_nodup xr zr D hd t) u
 
 include hd in
 /-- **Canonical injectivity**: a normal form is determined by its summand list. -/

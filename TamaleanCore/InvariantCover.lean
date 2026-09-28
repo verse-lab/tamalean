@@ -291,8 +291,8 @@ theorem invariant [DecidableEq A] (registry : GRuleRegistry Sig)
     ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
       ∀ f ∈ s, FactInv D γ P f := by
   intro i
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
+  induction i using Nat.strongRecOn with
+  | ind i ih =>
   intro s hpre f hf
   obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hf
   have hthy := registry.step_theory htr hp

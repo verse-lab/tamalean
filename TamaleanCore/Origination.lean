@@ -1,4 +1,5 @@
 import TamaleanCore.Semantics
+import TamaleanCore.ListCompat
 
 /-!
 # Backward reasoning over traces
@@ -153,7 +154,7 @@ lemma GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
     rcases Nat.lt_or_ge i tr.length with hlt | hge
     · obtain ⟨s₁, s₂, hpre, ht⟩ := ih h1 hlt
       refine ⟨s₁, s₂, ?_, ?_⟩
-      · rwa [List.take_append_of_le_length hlt.le]
+      · rwa [List.take_append_of_le_length (Nat.le_of_lt hlt)]
       · rwa [List.getElem_append_left hlt]
     · have heq : i = tr.length := by
         simp only [List.length_append, List.length_singleton] at hi

@@ -415,8 +415,8 @@ private theorem kd_extraction_boundary {dt : GDetailedTrace protocolSig}
         ∃ b : KDExtractionBoundary dt t,
           b.outAt < i ∧ ∀ o ∈ b.obligations, o.stepAt < i := by
   intro i
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
+  induction i using Nat.strongRecOn with
+  | ind i ih =>
       intro state hpre t hKD
       obtain ⟨p, hp, hpi, hconcl, hrule, _hside⟩ := fact_origin hpre hKD
       obtain ⟨sf, hsteps⟩ := htr
