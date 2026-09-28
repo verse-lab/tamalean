@@ -16,7 +16,6 @@ import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK
-import TamaleanMinimalExample.MinimalSpthy
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.Pattern
@@ -24,6 +23,5 @@ import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.ReuseChecker
 import TamaleanMinimalExample.SpthyLemmas
-import TamaleanMinimalExample.SpthyReader
 import TamaleanMinimalExample.TacticShowcase
 import TamaleanMinimalExample.XorGap
