@@ -9,11 +9,11 @@ written — yet the proofs below carry only Lean's own axioms.  That combination
 is what `check!` misses; `check?` is `certify` with the interactive tactics'
 messages:
 
-| tactic  | search runs        | plan checked by | axioms                    |
-|---------|--------------------|-----------------|---------------------------|
-| `check` | you wrote the plan | kernel          | clean                     |
-| `check!`| native (trusted)   | native (trusted)| `ofReduceBool`            |
-| `certify`, `check?`| **elaborator** | **kernel** | **clean**             |
+| tactic               | search runs        | plan checked by  | axioms         |
+|----------------------|--------------------|------------------|----------------|
+| `check`              | you wrote the plan | kernel           | clean          |
+| `check!`             | native (trusted)   | native (trusted) | `ofReduceBool` |
+| `certify`, `check?`  | **elaborator**     | **kernel**       | **clean**      |
 
 The search runs compiled during elaboration, where computation leaves no trace
 in the proof term; only its *result* — a plan — reaches the kernel, which

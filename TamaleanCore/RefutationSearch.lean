@@ -1350,8 +1350,10 @@ def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
 
 /-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first
 `freeSaturation` saturation steps cost none (`Memo.freeStep`), as in `goGreedyMin`; `budget`
-bounds every step, so the recursion is structural on it and the whole search kernel-reduces.
-Started at `fuel + freeSaturation` it never binds before `fuel` does. -/
+bounds every step, so the recursion is structural on it.  That made the whole search
+kernel-reducible, but nothing evaluates it in the kernel any more: it is kept, as it is, for
+`check!` and `refute!`, which run it compiled, until a follow-up.  Started at
+`fuel + freeSaturation` it never binds before `fuel` does. -/
 def goGreedyKernelB (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
