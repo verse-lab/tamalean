@@ -216,24 +216,28 @@ end DefaultSeeding
 /-! ## A lemma the first pass cannot use
 
 `certify` runs the search with the lemmas seeded; when that fails, it runs it again with only the
-instances that do not branch and the ranking of the search without lemmas, and then without any
-lemma (`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of
-the session needs the second pass, with the sources below.
+instances that do not branch and the ranking of the search without lemmas, then without any
+instance, and then with the instances of the goal's own universals but no lemma's
+(`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of the
+session needs the second pass.
 
 * With `secrecy_KU` seeded the search instantiates every guarded universal of the context, the
   negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)` included, as
   Tamarin's simplifier does.  The first pass also ranks the moves as it does with lemmas
   (`kuDiscipline`): origins on `KU` after the protocol's moves.  So it chases the initiator's
-  received message before the `KU(n)` action, and stops at the attacker building
-  `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source.
+  received message before the `KU(n)` action.  With the sources below it stops at the attacker
+  building `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source; with MinimalPSK's default
+  sources, which have one (`constructorKUSources`), it goes on to chase other sessions' reveals
+  and runs out of fuel.
 * The second pass solves `KU(n)` before the protocol's moves; its sources find the reveal of the
   session's key, ordered before `#j` by `kuFact`'s adjacency, and the instance of the negated
   consequent at that reveal closes the branch.
-* Without lemmas nothing instantiates the negated consequent, whose shape none of the leaf
-  closers covers, and the search stops at the same missing source.
+* The third pass instantiates nothing, and the negated consequent's shape is one none of the
+  leaf closers covers; the fourth ranks the moves as the first does, and fails too.
 
-The test pins its sources: MinimalPSK's default sources as they stand here, with no source for
-the `KU` of a pair.  One (a constructor source) lets the first pass through. -/
+The test pins its sources, the default ones without the constructor sources, so that the pass
+it pins does not move with the default list (with the default sources the second pass finds the
+plan as well). -/
 
 open AnchoredIntegration in
 /-- The default sources, without a source for the `KU` of a constructor application. -/
@@ -254,14 +258,26 @@ theorem secrecy_KU_ordered_honest :
 
 /-! ## `KU` of a first-message ciphertext, and the responder's agreement from it -/
 
+set_option certify.reportPass true in
 set_option maxRecDepth 8000 in
+/-- info: certify: pass 2 of the plan search found the plan -/
+#guard_msgs in
 /-- The attacker knows a first-message ciphertext only if an initiator sent it, or if he knows
-its key: coerced from the initiator's output, or constructed from the key. -/
+its key: coerced from the initiator's output, or constructed from the key.  The plan comes from
+the search's second pass, which instantiates the goal's own universals. -/
 theorem first_message_KU :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
   certify
+
+set_option maxRecDepth 8000 in
+/-- The same by `check?`, whose search runs that pass in the kernel. -/
+theorem first_message_KU_check :
+    tamarinProperty
+      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
+  check?
 
 /-- `first_message_KU`, ready to be seeded. -/
 def firstMessageKU : ReusableLemma registry :=
@@ -303,6 +319,7 @@ example :
 #print axioms nonce_secrecy_by_default_check
 #print axioms secrecy_KU_ordered_honest
 #print axioms first_message_KU
+#print axioms first_message_KU_check
 #print axioms noninjective_agreement_B_by_reuse
 
 end TamaleanMinimalExample.LemmaReuse

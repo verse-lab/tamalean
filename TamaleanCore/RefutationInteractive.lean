@@ -545,9 +545,9 @@ failing `check?` tells you exactly where to start guiding by hand.
 
 `check?`, `check!` and `refute!` seed lemmas as `certify` does: those of a `with lemmas` clause,
 or else the registry's `DefaultLemmas` (none unless the model registers some).  The search then
-instantiates them before any other move, and falls back as `synthPlanData` does
-(`searchPasses`).  `check?`'s compiled precheck finds the pass that succeeds (`synthPass`), and
-the kernel runs that pass alone.  The kernel still pays for the whole search of that pass: on
+instantiates them before any other move, and runs the passes `certify` runs (`searchPasses`).
+`check?`'s compiled precheck finds the pass that succeeds (`synthPass`), and the kernel runs
+that pass alone.  The kernel still pays for the whole search of that pass: on
 `secrecy_KU_ordered_honest` (MinimalPSK), which needs the second pass, it did not finish in five
 minutes of CPU time.  Such goals are `certify`'s, whose search runs compiled. -/
 

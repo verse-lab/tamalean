@@ -153,8 +153,8 @@ structure Memo (Sig : GProtocolSignature) where
   derivedSlots : List TimeMetaId := []
   /-- Instances taken whose matched slots were all such slots. -/
   chainCount : Nat := 0
-  /-- Instantiate the goal's own guarded universals even with no lemma seeded, as Tamarin's
-  `S_∀` does (the pass of `searchPasses` after the search without lemmas fails). -/
+  /-- Instantiate the goal's own guarded universals, as Tamarin's `S_∀` does, and no seeded
+  lemma: the last of the `searchPasses`. -/
   guards : Bool := false
   /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
   lastResortChases : Nat := 0
@@ -408,9 +408,13 @@ def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   if guards.isEmpty && eqs.isEmpty then none
   else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
 
-/-- The context holds a seeded lemma: a closed formula guarded by actions. -/
+/-- A seeded lemma: a closed formula guarded by actions. -/
+def isSeededLemma (φ : NNFFormula Sig) : Bool :=
+  φ.closed && (guardedOf φ).any (!·.guards.isEmpty)
+
+/-- The context holds a seeded lemma. -/
 def hasSeededLemma (ctx : Ctx Sig) : Bool :=
-  (formulaList ctx).any fun φ => φ.closed && (guardedOf φ).any (!·.guards.isEmpty)
+  (formulaList ctx).any isSeededLemma
 
 /-- Where an observation a guard can match comes from: the context, or a step still to be
 added — logging a reachable `KU t` at `#s` (`kuLog`), or sending a reachable `In t` at `#s`
@@ -576,10 +580,11 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
     Option (Reduction Sig) :=
   if !memo.saturate then none else
   -- with a lemma seeded, every guarded universal of the context is instantiated, as Tamarin's
-  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave; with none,
-  -- only in the pass that asks for it (`Memo.guards`)
+  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave; in the pass
+  -- that asks for it (`Memo.guards`), the goal's and the ones their instances leave, and no lemma
   if !memo.guards && !hasSeededLemma ctx then none else
-  let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
+  let clauses := (formulaList ctx).filterMap fun φ =>
+    if memo.guards && isSeededLemma φ then none else (guardedOf φ).map (φ, ·)
   -- only observations some guard could match are worth resolving
   let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
   let candidate := fun (A : GActionPattern Sig) => heads.any (·.sameHead A)
@@ -1359,19 +1364,24 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
 
 /-! ## The search's passes
 
-With a lemma seeded, the search runs in up to three passes: with every useful instance of the
-lemmas; with only the instances that do not branch, and the ranking of the search without
-lemmas; and without lemmas.  A misleading lemma thus cannot cost a plan the search finds without
-it.  With none, a failed search runs again instantiating the goal's own guarded universals as
-Tamarin's `S_∀` does (`Memo.guards`): the negated consequent of a property whose existentials
-bind several messages, or one that rules out a `KU` action, closes only through such an instance
-(the second after the `kuLog` its guard needs); every plan found without it is unchanged.
-`synthPlanData` (behind `certify`) runs the passes with `goGreedyMin`, `check?` and `check!`
-with `goGreedyKernel`. -/
+With a lemma seeded, the search runs in up to four passes: with every useful instance of the
+lemmas and of the goal's own guarded universals; with only the instances that do not branch,
+and the ranking of the search without lemmas; with no instance at all; and with the instances of
+the goal's own universals but no lemma's (`Memo.guards`).  A misleading lemma thus cannot cost a
+plan the search finds without it.  With no lemma seeded, the search runs the first and the last
+of these, which are then the search without instances and the one with the goal's: the negated
+consequent of a property whose existentials bind several messages, or one that rules out a `KU`
+action, closes only through such an instance (the second after the `kuLog` its guard needs), as
+it does in Tamarin, whose `S_∀` instantiates every guarded universal.  A later pass runs only
+when the earlier ones fail, so every plan an earlier pass finds is unchanged.
 
-/-- The memos of the search's passes, in order. -/
+`synthPlanE` (behind `certify`) runs the passes with `goGreedyMin`; `goGreedyKernelPasses`
+(behind `check?`, `check!` and `refute!`) with `goGreedyKernel`. -/
+
+/-- The memos of the search's passes, in order: the one list every driver runs. -/
 def searchPasses (ctx : Ctx Sig) : List (Memo Sig) :=
-  if hasSeededLemma ctx then [{}, { cautious := true }, { saturate := false }]
+  if hasSeededLemma ctx then
+    [{}, { cautious := true }, { saturate := false }, { guards := true }]
   else [{}, { guards := true }]
 
 /-- The memo of pass `i` (from `0`) of `searchPasses`. -/
@@ -1618,10 +1628,10 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
 /-- The plan `certify` transports out of the kernel's world, found by the search's passes
 (`searchPasses`), with the pass that found it.  Seeded lemmas are instantiated as soon as their
 guards match, as Tamarin does.  The greedy search never backtracks, so if that search fails, it
-runs again with only the instances that do not branch, and then without lemmas: a misleading
-lemma cannot cost a plan the search finds without it.  It can cost plan size: every useful
-instance is taken, and one that the proof turns out not to need stays in the plan when later
-steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
+runs again with only the instances that do not branch, and then without lemmas' instances: a
+misleading lemma cannot cost a plan the search finds without it.  It can cost plan size: every
+useful instance is taken, and one that the proof turns out not to need stays in the plan when
+later steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
 unneeded lemmas seeded).
 
 When every pass fails, the failure reported is theirs, the most actionable first
