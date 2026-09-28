@@ -16,7 +16,7 @@ that contains it".
 corresponding refinement for signatures:
 
   if the attacker knows `sign(m, k)`, then an honest step output `sign(m, k)` earlier,
-  or the attacker knew `k` earlier.
+  or the attacker knew `m` and `k` earlier (the premises of Tamarin's construction rule).
 
 `TamaleanCore.KeyedOrigin` derives it for any model whose rules pass a decidable check, so the
 model supplies only data, checked by `decide`:
@@ -84,9 +84,8 @@ theorem checked :
   table := by decide
   outs := by decide
 
-/-- The model's sources: the signature source (`KU` and `KD` of `sign(?0, ?1)`), then the
-generic source for formatted messages. -/
+/-- The model's sources: the signature source (`KU` and `KD` of `sign(?0, ?1)`). -/
 def sources : List (SourceRefinement baseRegistry) :=
-  KeyedOrigin.sources checked ++ [SourcesGroup.formatKUSources]
+  KeyedOrigin.sources checked
 
 end TamaleanDHExample.SignatureCheck

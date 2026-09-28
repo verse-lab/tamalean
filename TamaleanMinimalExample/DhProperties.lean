@@ -44,9 +44,9 @@ proves the same lemmas over the full theory.
   (`DhCertified.lean`).  The search's only input is the model's default sources
   (`DhSources.lean`), each derived from the rules by a generic analysis over tables that
   `decide` checks: the signature source (`TamaleanCore.KeyedOrigin`: a known `sign(m, k)` was
-  sent by an honest role, or `k` was known), which plays the part of `dh.spthy`'s sources lemma
-  `types`; the exposure analysis for registered keys; and the fragment's possibility analysis
-  for DH keys (`TamaleanTheories.DH.PossCover`).
+  sent by an honest role, or `m` and `k` were known), which plays the part of `dh.spthy`'s
+  sources lemma `types`; the exposure analysis for registered keys; and the fragment's
+  possibility analysis for DH keys (`TamaleanTheories.DH.PossCover`).
 * `exec` is an exists-trace lemma.  Its witness is written down, and checked by replaying it
   with `decide` (`DhTrace.lean`, `TamaleanCore.TraceReplay`).
 
