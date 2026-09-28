@@ -504,6 +504,9 @@ metavariable names or instantiate a schema variable with a structured term. -/
 structure SourceRefinement (registry : GRuleRegistry Sig) where
   pattern : GFactPattern Sig
   sourcesFor : (σ : Bindings Sig) → Sources registry (pattern.subst σ.toSubst)
+  /-- A hint for the plan search, which no checker reads: chase the facts this schema refines
+  only when no other move applies. -/
+  lastResort : Bool := false
 
 /-- Try one source-refinement schema against `F`. Matcher soundness transports
 the schema's instantiated source set to the exact dependent type

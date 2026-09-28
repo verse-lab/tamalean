@@ -21,6 +21,7 @@ import TamaleanCore.DestructorLayer
 import TamaleanCore.DestructorFree
 import TamaleanCore.DestructorConservative
 import TamaleanCore.ConstructorLaws
+import TamaleanCore.ConstructorSources
 import TamaleanCore.RTheoryFresh
 import TamaleanCore.DestructorAlienHead
 import TamaleanCore.DestructorMatch
