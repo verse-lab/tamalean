@@ -343,12 +343,18 @@ example : (saturationMove? registry ctxS { chainCount := 1, derivedSlots := [⟨
 example : (saturationMove? registry ctxS { chainCount := 2, derivedSlots := [⟨8⟩] }).isNone =
     true := by decide
 
-/-- With a lemma seeded the search has three passes (`check?`'s kernel run takes the one its
-compiled precheck picked); without, two, the second instantiating the goal's own universals. -/
-example : (searchPasses ctxS).length = 3 ∧ (passMemo ctxS 1).cautious = true ∧
-    (passMemo ctxS 2).saturate = false := by decide
+/-- With a lemma seeded the search has four passes (`check?`'s kernel run takes the one its
+compiled precheck picked), the last instantiating the goal's own universals and no lemma;
+without, the first and that last. -/
+example : (searchPasses ctxS).length = 4 ∧ (passMemo ctxS 1).cautious = true ∧
+    (passMemo ctxS 2).saturate = false ∧ (passMemo ctxS 3).guards = true := by decide
 example : (searchPasses ctxS.tail).length = 2 ∧ (passMemo ctxS.tail 1).guards = true := by
   decide
+
+/-- Without the lemma no instance is taken, except in the pass that instantiates the goal's own
+universals, which takes the same one. -/
+example : isInstance inner [] [(⟨60⟩, ⟨8⟩)]
+    (saturationMove? registry ctxS.tail { guards := true }) = true := by decide
 
 /-! A lemma's equalities are matched after its actions, in order, as Tamarin's `impliedFormulas`
 does: an equality binds the variables of its unfixed side by matching it against the other
