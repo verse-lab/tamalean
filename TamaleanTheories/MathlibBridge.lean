@@ -1,6 +1,8 @@
 import TamaleanCore.Collections
+import TamaleanCore.RefutationVisualize
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Set.Image
+import Mathlib.Tactic.Linter.UnusedTactic
 
 /-!
 # `TamaleanCore`'s collections agree with Mathlib's
@@ -17,6 +19,9 @@ shows that nothing a theorem states changes by that:
 * `Set α` is Mathlib's `Set α`, and `∈`, `∪`, `⊆`, `∅`, `setOf` and `image` agree by `rfl`.
 
 These are all the operations `GState`, `GTransition` and `QState` use.
+
+The file also registers `TamaleanCore`'s display-only tactics with Mathlib's unused-tactic
+linter, which `TamaleanCore` itself cannot do without importing Mathlib.
 -/
 
 namespace TamaleanTheories.MathlibBridge
@@ -142,3 +147,12 @@ theorem toSetF [DecidableEq α] (s : TamaleanCore.Finset α) :
   _root_.Set.ext fun a => memF a s
 
 end TamaleanTheories.MathlibBridge
+
+/-! ## Mathlib's unused-tactic linter
+
+`steps?` and `visualize` only display the goal, so they never change it.  Registered here, the
+linter does not report them in files that import Mathlib's linter and this module (the
+`TamaleanTheories` library imports it). -/
+
+#allow_unused_tactic! TamaleanCore.Refutation.Interactive.stepsStx
+  TamaleanCore.Refutation.Interactive.visualizeStx

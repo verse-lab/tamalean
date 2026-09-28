@@ -538,15 +538,15 @@ def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
 traces satisfying the global freshness discipline. Empty labels are silent. -/
 def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
-  { trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
-      dt.toTrace.filterEmpty = trace }
+  setOf fun trace => ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
+      dt.toTrace.filterEmpty = trace
 
 /-- The observable traces admitted by a registry without imposing the global
 freshness discipline. Empty labels are silent. -/
 def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
-  { trace | ∃ dt, registry.DetailedTraces dt ∧
-      dt.toTrace.filterEmpty = trace }
+  setOf fun trace => ∃ dt, registry.DetailedTraces dt ∧
+      dt.toTrace.filterEmpty = trace
 
 theorem GRuleRegistry.Traces_subset_Traces'
     (registry : GRuleRegistry Sig) :

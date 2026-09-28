@@ -210,7 +210,7 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       · cases b <;> cases a <;> simp only [Bool.false_eq_true] at h
         · rename_i i j
           have := before_sound registry henv h
-          simp only [NNFFormula.evalT, FormulaAtom.evalT, not_not]
+          simp only [NNFFormula.evalT, FormulaAtom.evalT, Classical.not_not]
           exact this
         · rename_i i j
           simp only [decide_eq_true_eq] at h
@@ -218,7 +218,7 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
           simp [NNFFormula.evalT, FormulaAtom.evalT]
         · rename_i p q
           simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true] at h
-          simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, not_not]
+          simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, Classical.not_not]
           rcases h with (rfl | hpq) | ⟨hs, hpq⟩
           · rfl
           · have := congrArg (fun r => registry.theory.normTerm (r.eval tv)) hpq

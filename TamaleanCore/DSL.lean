@@ -294,8 +294,9 @@ macro_rules (kind := tamarinCheckerPropertyTerm)
     let dt := mkIdent `dt
     let hypStx ← elabTamHyp varList dt hyp
     let conseqStx ← elabTamConseq varList dt conseq
-    let msgBinders ← vars.toList.mapM fun v => `(bracketedBinder| ($v : _))
-    let timeBinders ← times.toList.mapM fun t => `(bracketedBinder| ($t : Nat))
+    let msgBinders ← vars.toList.mapM fun (v : TSyntax `ident) => `(bracketedBinder| ($v : _))
+    let timeBinders ← times.toList.mapM fun (t : TSyntax `ident) =>
+      `(bracketedBinder| ($t : Nat))
     let bindersArr := (msgBinders ++ timeBinders).toArray
     `(∀ $[$bindersArr]*,
         GRuleRegistry.forallTraces $(mkIdent `registry) fun $dt:ident =>
