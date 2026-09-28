@@ -1,0 +1,6 @@
+theory ErrAction
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ Out(~n) ]
+// no rule has a `Fresh` action: Tamarin's Fresh rule logs none
+lemma fresh: "All n #i. Start(n) @ #i ==> Ex #j. Fresh(n) @ #j"
+end
