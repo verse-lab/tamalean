@@ -49,6 +49,7 @@ closes is one `checkPlan` accepts. -/
     || Checker.sortedClash registry ctx
     || Checker.atomDistinctClash registry ctx
     || Checker.timeGuardClash registry ctx
+    || Checker.orderClash ctx
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
 from the interpreted search measured 14% slower on MinimalPSK); if the checker's closer
@@ -125,7 +126,7 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Formulas already decomposed / opened. -/
   opened : List (NNFFormula Sig) := []
   /-- Instantiate seeded lemmas before any other move (`saturationMove?`); off in
-  `synthPlanData`'s last pass, the search without lemmas. -/
+  the last of the `searchPasses`, the search without lemmas. -/
   saturate : Bool := true
   /-- Formulas that instances of lemmas added, and the parts opening them added: their
   universals are instantiated too, and their disjunctions split by `deferSplit`'s rule. -/
@@ -142,7 +143,7 @@ structure Memo (Sig : GProtocolSignature) where
   after the goal's own. -/
   derived : List (Constraint Sig) := []
   /-- Apply only instances that do not branch, and keep the ranking of the search without
-  lemmas (`synthPlanData`'s second pass). -/
+  lemmas (the second of the `searchPasses`). -/
   cautious : Bool := false
   /-- Saturation steps taken on this path; the first `freeSaturation` cost no fuel. -/
   saturationSteps : Nat := 0
@@ -152,6 +153,9 @@ structure Memo (Sig : GProtocolSignature) where
   derivedSlots : List TimeMetaId := []
   /-- Instances taken whose matched slots were all such slots. -/
   chainCount : Nat := 0
+  /-- Instantiate the goal's own guarded universals even with no lemma seeded, as Tamarin's
+  `S_∀` does (the pass of `searchPasses` after the search without lemmas fails). -/
+  guards : Bool := false
 
 /-- The memo a search starts from. -/
 def Memo.empty (Sig : GProtocolSignature) : Memo Sig := {}
@@ -559,8 +563,9 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
     Option (Reduction Sig) :=
   if !memo.saturate then none else
   -- with a lemma seeded, every guarded universal of the context is instantiated, as Tamarin's
-  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave
-  if !hasSeededLemma ctx then none else
+  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave; with none,
+  -- only in the pass that asks for it (`Memo.guards`)
+  if !memo.guards && !hasSeededLemma ctx then none else
   let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
   -- only observations some guard could match are worth resolving
   let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
@@ -869,10 +874,19 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
           | _ => false
     | _ => false
 
+/-- Does the schema that resolves `F` (the first whose pattern matches, as in
+`GRuleRegistry.resolveSources`) ask to be chased last (`SourceRefinement.lastResort`)? -/
+def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) : Bool :=
+  match refs.find? (fun r => (matchFactPat r.pattern F []).isSome) with
+  | some r => r.lastResort
+  | none => false
+
 /-- `producer F` frontmost-first over unchased reachable facts.  Attacker
 facts are chased only when a refinement abstracts them; a fact-skeleton is
 chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
-demoted last (they matter only for Fresh-witness leaves). -/
+demoted last (they matter only for Fresh-witness leaves).  Facts whose schema is a last
+resort are left to `lastResortMoves`. -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
@@ -880,6 +894,7 @@ def producerMoves (registry : GRuleRegistry Sig)
   let allowed := facts.filter fun (F, _) =>
     memo.mayChase F (wide := !registry.theory.constructorStructural)
       && (!isAttackerFact F || hasRefinement registry refs ctx F)
+      && !chasedLast refs F
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
@@ -889,6 +904,18 @@ def producerMoves (registry : GRuleRegistry Sig)
     else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
   (rest ++ frFacts).map fun (F, _) => .producer F
+
+/-- `producer F` for the facts whose schema is a last resort, frontmost-first: ranked after
+every other chase move and never taken by the closing suffix.  Tamarin ranks the `KU` goals of
+messages the attacker can probably construct after the others (`smartRanking` in
+`Theory.Constraint.Solver.ProofMethod`); the constructor schemas of
+`TamaleanCore.ConstructorSources` are such a last resort. -/
+def lastResortMoves (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
+    List (Reduction Sig) :=
+  ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
+    chasedLast refs F && memo.mayChase F (wide := !registry.theory.constructorStructural)
+      && hasRefinement registry refs ctx F).map fun (F, _) => .producer F
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/
@@ -981,13 +1008,14 @@ concatenation** — reorder the lines to experiment.  The saturation families
 exclusively in the closing-suffix pipeline below, mirroring the hand plans'
 discipline.  With lemmas seeded, the ranking is refined: formula moves, then moves on the goal's
 own constraints, then the remaining `KU` origins, then moves on what lemma instances added, then
-the lemma disjunctions `deferSplit` holds back. -/
+the lemma disjunctions `deferSplit` holds back.  The chases of last-resort schemas come after
+all of them (`lastResortMoves`). -/
 def chaseMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   -- with lemmas in play: a lemma's disjunction that genuinely branches waits, and origin
   -- moves on `KU` follow Tamarin's discipline (`deferSplit`, `kuDiscipline`)
-  let lemmaMode := memo.saturate && !memo.cautious && hasSeededLemma ctx
+  let lemmaMode := memo.saturate && !memo.cautious && (memo.guards || hasSeededLemma ctx)
   let (late, early) :=
     if lemmaMode then (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
     else ([], formulaMoves ctx memo)
@@ -1012,6 +1040,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let (derivedMoves, goalMoves) :=
     if lemmaMode then main.partition memo.derivedTarget else ([], main)
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
+    ++ lastResortMoves registry refs ctx memo
 
 /-- The context has taken no step yet: it holds the goal's own constraints (observations,
 formulas, term conditions) and nothing a protocol or attacker step added. -/
@@ -1299,12 +1328,17 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
 With a lemma seeded, the search runs in up to three passes: with every useful instance of the
 lemmas; with only the instances that do not branch, and the ranking of the search without
 lemmas; and without lemmas.  A misleading lemma thus cannot cost a plan the search finds without
-it.  `synthPlanData` (behind `certify`) runs them with `goGreedyMin`, `check?` and `check!` with
-`goGreedyKernel`. -/
+it.  With none, a failed search runs again instantiating the goal's own guarded universals as
+Tamarin's `S_∀` does (`Memo.guards`): the negated consequent of a property whose existentials
+bind several messages, or one that rules out a `KU` action, closes only through such an instance
+(the second after the `kuLog` its guard needs); every plan found without it is unchanged.
+`synthPlanData` (behind `certify`) runs the passes with `goGreedyMin`, `check?` and `check!`
+with `goGreedyKernel`. -/
 
-/-- The memos of the search's passes, in order.  A context without a seeded lemma has one. -/
+/-- The memos of the search's passes, in order. -/
 def searchPasses (ctx : Ctx Sig) : List (Memo Sig) :=
-  if hasSeededLemma ctx then [{}, { cautious := true }, { saturate := false }] else [{}]
+  if hasSeededLemma ctx then [{}, { cautious := true }, { saturate := false }]
+  else [{}, { guards := true }]
 
 /-- The memo of pass `i` (from `0`) of `searchPasses`. -/
 def passMemo (ctx : Ctx Sig) (i : Nat) : Memo Sig := (searchPasses ctx).getD i {}
@@ -1441,6 +1475,16 @@ def planRenderList : List (Plan Sig) → String
   | p :: ps => s!"{planRender p} | {planRenderList ps}"
 end
 
+mutual
+/-- The tags of a plan's steps, in pre-order. -/
+def planTags : Plan Sig → List String
+  | .close _ => []
+  | .reduce r cases => reductionTag r :: planTagsList cases
+def planTagsList : List (Plan Sig) → List String
+  | [] => []
+  | p :: ps => planTags p ++ planTagsList ps
+end
+
 
 
 /-! ## Emitting a minimal plan
@@ -1562,5 +1606,13 @@ def synthPlanData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option Checker.PlanD :=
   (synthPlanDataPass registry refs fuel ctx).map (·.2)
+
+/-- The plan the search's passes find, if any. -/
+def synthPlan? (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Option (Plan Sig) :=
+  match firstPass (goGreedyMin registry refs fuel ctx) (searchPasses ctx) with
+  | .ok (_, plan) => some plan
+  | .error _ => none
 
 end TamaleanCore.Refutation.Search

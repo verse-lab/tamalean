@@ -2418,7 +2418,8 @@ once the branch's equations are substituted and open terms are compared modulo t
 (`openContra`), a term that cannot have the shape its sort or an equation requires
 (`sortedClash`), an equation that pairwise-distinct fresh names cannot satisfy
 (`atomDistinctClash`), and an action the context orders before a time the property rules it
-out (`timeGuardClash`).
+out (`timeGuardClash`) — and a negated ordering atom the context's ordering refutes
+(`orderClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -2438,6 +2439,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || sortedClash registry ctx
         || atomDistinctClash registry ctx
         || timeGuardClash registry ctx
+        || orderClash ctx
 
 /-- The new disjunct fires on a DH-refuted equation … -/
 example : checkCloserT ClashCloserDemo.dhReg ClashCloserDemo.distinctCtx .contra = true := by
@@ -2508,8 +2510,8 @@ def checkReductionPruned (registry : GRuleRegistry Sig)
 built with the default free theory, as here at generic rules — the freshness gate reduces
 away by iota, so branch pruning is *definitionally* what it was before the gate existed and
 stored plans cannot move.  The plan checker's closer adds the five registry-aware
-disjuncts of `checkCloserT`; the free theory deliberately turns the open-equality one on
-(`openSubst`).
+disjuncts of `checkCloserT` and the ordering one; the free theory deliberately turns the
+open-equality one on (`openSubst`).
 If any of these stops being `rfl`, stop. -/
 example (rs : List (GLawfulProtocolRule Sig)) (refs : List (SourceRefinement { rules := rs }))
     (ctx : Ctx Sig) (r : Reduction Sig) :
@@ -2521,7 +2523,8 @@ example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
     checkCloserT ({ rules := rs } : GRuleRegistry Sig) ctx .contra
       = (checkCloser ctx .contra || clashEquation { rules := rs } ctx
           || openContra { rules := rs } ctx || sortedClash { rules := rs } ctx
-          || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx) := rfl
+          || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx
+          || orderClash ctx) := rfl
 
 example : (GTheory.free Sig).openSubst = true := rfl
 
@@ -4519,19 +4522,21 @@ equations and comparing open terms modulo the theory exposes a contradiction
 (`openContra_sound`), or a term cannot have the shape its sort or an equation requires
 (`sortedClash_sound`), or distinct fresh names cannot satisfy an equation
 (`atomDistinctClash_sound`), or an action happens before a time that rules it out
-(`timeGuardClash_sound`). -/
+(`timeGuardClash_sound`), or the context orders the slots of a negated ordering atom
+(`orderClash_sound`). -/
 theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hchk : checkCloserT registry ctx .contra = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   simp only [checkCloserT, Bool.or_eq_true] at hchk
-  rcases hchk with ((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime
+  rcases hchk with (((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime) | horder
   · exact checkCloserF_contra_sound registry ctx hsyn hreal
   · exact clashEquation_sound registry ctx hclash hreal
   · exact openContra_sound registry ctx hopen hreal
   · exact sortedClash_sound registry ctx hsorted hreal
   · exact atomDistinctClash_sound registry ctx hdist hreal
   · exact timeGuardClash_sound registry ctx htime hreal
+  · exact orderClash_sound registry ctx horder hreal
 
 
 /-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
@@ -4582,8 +4587,9 @@ a plan in a *realised* context, that context is inconsistent (`False`).
   equational theory (`clashEquation`), a contradiction once the equations are
   substituted and open terms compared modulo the theory (`openContra`), a sort or
   head clash (`sortedClash`), an equation distinct fresh names cannot satisfy
-  (`atomDistinctClash`), or an action ordered before a time guard's bound
-  (`timeGuardClash`); their realisations clash.
+  (`atomDistinctClash`), an action ordered before a time guard's bound
+  (`timeGuardClash`), or a negated ordering atom the context orders (`orderClash`); their
+  realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/

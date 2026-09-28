@@ -15,6 +15,12 @@ and every `#y > #a` at or after `#b`.  It closes the set of slots reachable from
 after it, and strictly after it) under those relations, a bounded number of rounds.
 `timeGuardClash` is the leaf closer; it compares the actions as `openContra` does (equations
 substituted, open terms modulo the theory).
+
+The same ordering refutes a negated ordering atom `¬(#a < #b)` directly (`orderClash`): an
+ordering property such as `… ==> #j < #i` negates to `¬(#j < #i)`, and a branch whose steps
+order `#j` before `#i` — through a producer edge and a slot equation, say — is closed.  Tamarin
+keeps the negated atom as the guarded formula `∀. #j < #i ⇒ ⊥` (`gnotAtom` in
+`Theory.Constraint.System.Guarded`) and closes the branch once its ordering implies the guard.
 -/
 
 namespace TamaleanCore.Refutation.Checker
@@ -299,6 +305,26 @@ theorem timeGuardClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
   rw [actOpenEq_sound registry.theory hs tv hdefs hact] at hobs
   exact timeGuards_sound registry henv hg (iv o.2) hlt hobs
 
+/-- **The ordering leaf closer.**  A negated ordering atom `¬(#a < #b)` whose slots the
+context orders, `#a` strictly before `#b`. -/
+def orderClash (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom false (.tLt a b)) => before ctx a b
+    | _ => false
+
+/-- **Soundness.** -/
+theorem orderClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : orderClash ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨c, hc, hcc⟩ := List.any_eq_true.mp hchk
+  split at hcc
+  · rename_i a b
+    have hneg := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hneg
+    exact hneg (before_sound registry henv hcc)
+  · simp at hcc
+
 /-! ## Regression examples -/
 
 namespace TimeGuardDemo
@@ -320,6 +346,18 @@ example : timeGuardClash towerReg guardedCtx = true := by decide
 
 /-- Without the ordering, the guard does not apply. -/
 example : timeGuardClash towerReg (guardedCtx.erase (Constraint.ltIdx ⟨1⟩ ⟨0⟩)) = false := by
+  decide
+
+/-- `¬(#0 < #1)` against `#0 = #2` and `#2 < #1`: the negated ordering is refuted through the
+slot equation. -/
+def orderCtx : Ctx sig :=
+  [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .formula (.atom true (.tEq ⟨0⟩ ⟨2⟩)),
+   Constraint.ltIdx ⟨2⟩ ⟨1⟩]
+
+example : orderClash orderCtx = true := by decide
+
+/-- Without the slot equation nothing orders `#0` before `#1`. -/
+example : orderClash (orderCtx.erase (.formula (.atom true (.tEq ⟨0⟩ ⟨2⟩)))) = false := by
   decide
 
 end TimeGuardDemo

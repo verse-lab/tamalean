@@ -344,10 +344,11 @@ example : (saturationMove? registry ctxS { chainCount := 2, derivedSlots := [⟨
     true := by decide
 
 /-- With a lemma seeded the search has three passes (`check?`'s kernel run takes the one its
-compiled precheck picked); without, one. -/
+compiled precheck picked); without, two, the second instantiating the goal's own universals. -/
 example : (searchPasses ctxS).length = 3 ∧ (passMemo ctxS 1).cautious = true ∧
     (passMemo ctxS 2).saturate = false := by decide
-example : (searchPasses ctxS.tail).length = 1 := by decide
+example : (searchPasses ctxS.tail).length = 2 ∧ (passMemo ctxS.tail 1).guards = true := by
+  decide
 
 /-! A lemma's equalities are matched after its actions, in order, as Tamarin's `impliedFormulas`
 does: an equality binds the variables of its unfixed side by matching it against the other
