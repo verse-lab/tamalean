@@ -1,7 +1,7 @@
 import TamaleanCore.TamarinFile
 import TamaleanCore.DSL
 import TamaleanCore.RefutationInteractive
-import TamaleanMinimalExample.MinimalSpthy
+import TamaleanSpthy.MinimalSpthy
 
 /-!
 # The `.spthy` reader: builtins, formulas, rejections
@@ -25,7 +25,7 @@ import TamaleanMinimalExample.MinimalSpthy
   names the construct and the file position.
 -/
 
-namespace SpthyReader
+namespace TamaleanSpthy.SpthyReader
 
 open TamaleanCore TamaleanCore.Refutation.Interactive
 
@@ -115,7 +115,9 @@ set_option maxRecDepth 8000 in
 theorem precedence : SpthyFormulas.Lemmas.precedence := by
   certify
 
-/-- info: 'SpthyReader.precedence' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/--
+info: 'TamaleanSpthy.SpthyReader.precedence' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
 #guard_msgs in
 #print axioms precedence
 
@@ -137,7 +139,7 @@ example : protocolSig.funSymbols.map protocolSig.funName =
 conclusions and side conditions. -/
 example : (registry.rules.drop 13).map (fun r => (toString r.rule,
       r.rule.sideConditions.map toString)) =
-    (TamaleanMinimalExample.MinimalExample.registry.rules.drop 13).map (fun r =>
+    (TamaleanSpthy.MinimalExample.registry.rules.drop 13).map (fun r =>
       (toString r.rule, r.rule.sideConditions.map toString)) := by decide +kernel
 
 /-- The printed formulas (Unicode, fully parenthesized) read to the same statements. -/
@@ -211,4 +213,4 @@ error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; 
 #guard_msgs in
 tamarin_theory_file "spthy/err_special.spthy"
 
-end SpthyReader
+end TamaleanSpthy.SpthyReader

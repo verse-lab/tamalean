@@ -40,9 +40,10 @@ tighter), `==>`/`⇒` (right-associative), `<=>`/`⇔` (read as the conjunction 
 implications), `T`/`⊤`, `F`/`⊥`, and the atoms `F(t⃗) @ #i` (also `@ i`), `#i < #j`
 (also `i < j`), `#i = #j`, `t = u`.  `K(t) @ #i` is the attacker's knowledge action
 (`GAction.K`), `KU(t) @ #i` (or `!KU`) its construction action; every other action must be
-one some rule of the theory has, with the same arity.  In particular a `Fresh(n)` action is
-the theory's own protocol action when a rule has it (as in `minimal.spthy`), and an error
-otherwise.
+one some rule of the theory has, with the same arity.  `Fresh(n)` is no exception: as in
+Tamarin, it is the theory's own protocol action (as in `minimal.spthy`, whose `I_1_send` logs
+it), and an error if no rule has it.  The built-in action `GAction.Fresh` that the attacker's
+`fr` rule logs, unlike Tamarin's Fresh rule, has no spelling in a `.spthy` file.
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
@@ -59,8 +60,11 @@ subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), 
 equivalence lemmas and the preprocessor (`#ifdef`).  Errors are reported as
 `path:line:column: message`, with the line and column of the `.spthy` file.
 
-Lake does not know that the Lean file depends on the `.spthy` file: after editing the model,
-rebuild the Lean file that reads it (for example by touching it).
+Lake does not see a file a command reads.  The library whose modules read `.spthy` files
+declares them as its inputs in `lakefile.toml` (an `[[input_file]]` or `[[input_dir]]` target
+listed in the library's `needs`), so that a change to one rebuilds that library's modules;
+`TamaleanSpthy` does this for `minimal.spthy` and its test fixtures.  A module that reads a
+`.spthy` file from a library without such a declaration is not rebuilt when the file changes.
 -/
 
 namespace TamaleanCore.Frontend.Spthy

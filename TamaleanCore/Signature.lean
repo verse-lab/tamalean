@@ -158,7 +158,7 @@ def wellFormed : GAction Sig → Bool
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
 /-- Printed as the property DSL writes an action, except the built-in `Fresh`: it prints as
-`FreshBuiltin(t)`, since `Fresh(t)` in a lemma is a protocol action. -/
+`FreshBuiltin(t)`, since `Fresh(t)` in a lemma or a `.spthy` file is a protocol action. -/
 def toString : GAction Sig → String
   | .Fresh t => s!"FreshBuiltin({t})"
   | .K t => s!"K({t})"

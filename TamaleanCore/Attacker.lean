@@ -60,9 +60,9 @@ its instances as `Rule (ProtoInfo (ProtoRuleACInstInfo FreshRule [] [])) [] [fre
 action `Fresh(~x)` (`GActionPattern.Fresh`), because refinement proofs, which relate an
 implementation's observable traces to the model, need the generation of a name on the trace.
 The built-in action is its own constructor, never a protocol action: a model's own `Fresh`
-(such as `minimal.spthy`'s, logged by `I_1_send`) is a `ProtoAction`, the property DSL reads
-`Fresh(…)` as that protocol action, and the built-in has no surface spelling there.  No
-protocol rule can log it (`GProtocolRule.actionsProtocolOnly`).
+(such as `minimal.spthy`'s, logged by `I_1_send`) is a `ProtoAction`, the property DSL and
+the `.spthy` reader read `Fresh(…)` as that protocol action, and the built-in has no surface
+spelling there.  No protocol rule can log it (`GProtocolRule.actionsProtocolOnly`).
 
 The difference is safe.  Every step keeps its position and only this rule's label, empty in
 Tamarin, gains an action, so every formula that does not mention the built-in action has the

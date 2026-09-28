@@ -13,7 +13,7 @@ rules, facts and actions and that the statements are the expected formulas.  The
 says why `certify` proves none of the lemmas on this model yet.
 -/
 
-namespace TamaleanMinimalExample
+namespace TamaleanSpthy
 
 tamarin_theory_file "../minimal.spthy"
 
@@ -114,18 +114,13 @@ example : Lemmas.injective_agreement_A =
               & (All #ii. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #ii ==> #i = #ii))
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
 
-/-- `runningImpliesFreshLemma` mentions `Fresh`, which in `minimal.spthy` is a protocol
-action (`I_1_send` logs `Fresh(~n)`); `tamarinProperty` would read `Fresh` as the built-in
-attacker action, so the statement is spelled out. -/
+/-- `runningImpliesFreshLemma`: `Fresh` is an ordinary protocol action, which `I_1_send` logs,
+in the file and in `tamarinProperty` alike (Tamarin's Fresh rule logs none; the built-in
+`GAction.Fresh` that the attacker's `fr` logs has no spelling in either). -/
 example : Lemmas.runningImpliesFreshLemma =
-    ModuloTheory.Holds registry
-      (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allM .msg ⟨3⟩ (.allM .msg ⟨4⟩
-        (.allT ⟨0⟩ (.imp
-          (.action (.ProtoAction .Running [.metaVar ⟨0⟩, .metaVar ⟨1⟩,
-            .func .pair [.metaVar ⟨2⟩, .func .pair [.metaVar ⟨3⟩, .metaVar ⟨4⟩]]]) ⟨0⟩)
-          (.or (.exT ⟨1⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨4⟩]) ⟨1⟩))
-            (.exM .msg ⟨5⟩ (.exT ⟨1⟩ (.and (.action (.ProtoAction .Reveal [.metaVar ⟨5⟩]) ⟨1⟩)
-              (.action (.ProtoAction .Honest [.metaVar ⟨5⟩]) ⟨0⟩)))))))))))) := rfl
+    tamarinProperty
+      All S1 S2 I R n #i. Running(S1, S2, ⟨I, ⟨R, n⟩⟩) @ #i
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
 
 /-- `executable` is an exists-trace lemma: `ModuloTheory.Sat`. -/
 example : Lemmas.executable =
@@ -153,4 +148,4 @@ statement names are what `certify` takes: `SpthyReader.lean` proves a lemma read
 with `theorem … : SpthyFormulas.Lemmas.precedence := by certify`.
 -/
 
-end TamaleanMinimalExample
+end TamaleanSpthy

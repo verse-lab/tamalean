@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "TamaleanTheories", "TamaleanXorExample"]
+defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "TamaleanTheories", "TamaleanXorExample", "TamaleanSpthy"]
 
 [[require]]
 name = "mathlib"
@@ -27,3 +27,19 @@ name = "TamaleanTheories"
 
 [[lean_lib]]
 name = "TamaleanXorExample"
+
+# The `.spthy` files that `tamarin_theory_file` reads.  Lake does not see a file a command
+# reads, so the library that reads them declares them: a change to one rebuilds its modules.
+[[input_file]]
+name = "minimal_spthy"
+path = "minimal.spthy"
+text = true
+
+[[input_dir]]
+name = "spthy_fixtures"
+path = "TamaleanSpthy/spthy"
+text = true
+
+[[lean_lib]]
+name = "TamaleanSpthy"
+needs = ["minimal_spthy", "spthy_fixtures"]
