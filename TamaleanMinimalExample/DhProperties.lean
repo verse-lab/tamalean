@@ -7,10 +7,10 @@ import TamaleanMinimalExample.DhTranslated
 
 `DhTranslated.lean` translates every rule of
 [`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/main/dh/model/dh.spthy).
-This file states its source lemma and six trace lemmas in the framework's own
-vocabulary.  The translated registry selects the DH normalizer, so rule
-instances, trace/state observations, message equality, and registry-aware
-queries all compare normal forms syntactically.
+This file states its six trace lemmas in the framework's own vocabulary.  The
+translated registry selects the DH normalizer, so rule instances, trace/state
+observations, message equality, and registry-aware queries all compare normal forms
+syntactically.
 
 ## The equation used by this model
 
@@ -34,17 +34,30 @@ cover exponent towers modulo permutation of exponents.  That is the fragment use
 this translated model; exponent multiplication, inverses, and other DH operators are
 not represented here.
 
-Two smaller translation notes, neither of them the blocker:
+## What is proved
 
-* `verify/2` and `true/0` with `verify(sign(m,k), pk(k)) = true` are dropped.  No rule
-  of the model uses `verify` — signature checking happens by pattern matching on
-  `In(sign(…, skB))` — and the framework represents only destructor axioms whose
-  right-hand side is a variable of an argument, so a `true`-valued equation is rejected
-  by construction (`GRewriteRule.valid`).  Dropping an unused destructor that yields a
-  public constant does not weaken the attacker.
-* `lemma types [sources]` is not a trace property but a Tamarin *source* lemma; its
-  analogue here is a `SourceRefinement`, so it is listed below as scope, not as a
-  `tamarinProperty`.
+Every trace lemma of `dh.spthy` is proved over this model, five of them by the plan search.
+They are theorems **modulo the fragment**, not modulo Tamarin's DH theory; `TamaleanDHExample`
+proves the same lemmas over the full theory.
+
+* The five security lemmas are found by `certify` and checked by the kernel
+  (`DhCertified.lean`).  The search's only input is the model's default sources
+  (`DhSources.lean`), each derived from the rules by a generic analysis over tables that
+  `decide` checks: the signature source (`TamaleanCore.KeyedOrigin`: a known `sign(m, k)` was
+  sent by an honest role, or `k` was known), which plays the part of `dh.spthy`'s sources lemma
+  `types`; the exposure analysis for registered keys; and the fragment's possibility analysis
+  for DH keys (`TamaleanTheories.DH.PossCover`).
+* `exec` is an exists-trace lemma.  Its witness is written down, and checked by replaying it
+  with `decide` (`DhTrace.lean`, `TamaleanCore.TraceReplay`).
+
+Two translation notes:
+
+* `verify/2`, `true/0` and `verify(sign(m, k), pk(k)) = true` are left out of this model.  No
+  rule uses `verify` (signatures are checked by pattern matching on `In(sign(…, skB))`), and the
+  right-hand side of the equation is a public constant.  `TamaleanDHExample` registers the
+  equation and carries its results across it (`GroundConservative`).
+* `lemma types [sources]` is not a trace property but a Tamarin *source* lemma, so it is not
+  stated below.  Its role is played by the derived signature source.
 -/
 
 namespace TamaleanMinimalExample.DhProperties
@@ -156,9 +169,8 @@ theorem alice_commit_normalized :
 /-! ## The lemmas
 
 Stated verbatim from `dh.spthy`, with `<A, B, k>` as the frontend builds it
-(right-nested `pair`), and `$A` written `A`.  This module checks their encoding and
-the key-equality prerequisite; proving the protocol properties remains a separate
-trace-proof task. -/
+(right-nested `pair`), and `$A` written `A`.  The proofs are in `DhCertified.lean` and
+`DhTrace.lean`. -/
 
 /-- `lemma ni_agreement_init` — non-injective agreement from the initiator's side:
 some responder ran on the initiator's key, or an endpoint is corrupted. -/
@@ -223,21 +235,20 @@ def exec : Prop :=
 
 /-! ## Status
 
-| `dh.spthy` lemma | here | blocked by |
+| `dh.spthy` lemma | here | proof |
 | --- | --- | --- |
-| `types [sources]` | a `SourceRefinement`, not a trace property | out of scope for this file |
-| `exec` | `exec` | construct the full honest witness trace |
-| `ni_agreement_init` | `niAgreementInit` | protocol trace proof/search |
-| `i_agreement_init` | `iAgreementInit` | protocol trace proof/search and commit uniqueness |
-| `ni_agreement_resp` | `niAgreementResp` | protocol trace proof/search |
-| `i_agreement_resp` | `iAgreementResp` | protocol trace proof/search and commit uniqueness |
-| `forward_secrecy` | `forwardSecrecy` | secrecy proof in the supported DH fragment |
+| `types [sources]` | not a trace property | its role: `DhSources` (derived, `KeyedOrigin`) |
+| `exec` | `exec` | `DhTrace.exec`: a witness, checked by replay |
+| `ni_agreement_init` | `niAgreementInit` | `DhCertified.ni_agreement_init`, `certify` |
+| `i_agreement_init` | `iAgreementInit` | `DhCertified.i_agreement_init`, `certify` |
+| `ni_agreement_resp` | `niAgreementResp` | `DhCertified.ni_agreement_resp`, `certify` |
+| `i_agreement_resp` | `iAgreementResp` | `DhCertified.i_agreement_resp`, `certify` |
+| `forward_secrecy` | `forwardSecrecy` | `DhCertified.forward_secrecy`, `certify` |
 
-All six trace lemmas are well-formed and elaborate.  This file does not claim proofs
-of them.  It does establish the prerequisite that used to fail in the free algebra:
-`alice_and_bob_agree_mod_dh`, `matching_running_mod_dh`, and
-`alice_commit_normalized` show that the generated honest-role observations use the
-same syntactic normal form. -/
+All six trace lemmas hold modulo the exponent-commutation fragment.  What used to fail in the
+free algebra, the two roles' keys agreeing, is recorded above: `alice_and_bob_agree_mod_dh`,
+`matching_running_mod_dh` and `alice_commit_normalized` show that the generated honest-role
+observations use the same syntactic normal form. -/
 
 /-! ## Routing: which positions a search may invert at
 
