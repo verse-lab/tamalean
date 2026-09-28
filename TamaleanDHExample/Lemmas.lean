@@ -18,10 +18,12 @@ of the upstream ones** (`Modulo.dhE`):
 * the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
 
 **How each is proved.**  The five security lemmas are found by the plan search and checked by
-the kernel (`Certified.lean`): `certify`, with the model's sources lemma as its only
-protocol-specific input, as Tamarin needs `types`.  Two are proved by hand, because the search
-does not do them: `exec` is an exists-trace lemma, proved by a witness trace, and `types` is a
-sources lemma, proved by induction over the trace (Tamarin proves it by induction too).
+the kernel (`Certified.lean`): `certify`, with no protocol-specific proof.  Where Tamarin needs
+`types`, the search uses a signature source derived from the rules by a generic analysis
+(`SignatureCheck.lean`, `TamaleanCore.KeyedOrigin`).  Two are proved by hand, because the
+search does not do them: `exec` is an exists-trace lemma, proved by a witness trace, and
+`types` is a sources lemma, proved by induction over the trace (Tamarin proves it by induction
+too).
 
 The six trace lemmas are `tamarinProperty`s, i.e. statements **modulo the equations**.  They
 are over equivalence classes and consult no normalizer (`ModuloTheory.Holds`).  Each is proved
