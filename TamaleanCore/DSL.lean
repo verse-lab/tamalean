@@ -54,9 +54,13 @@ dot notation, resolved against the protocol's symbol types):
   `f(…)` elaborates to the function symbol constructor literally named `f`;
 * string literals are public constants (`"R"` ↦ `GTerm.const "R"`);
 * bare identifiers must be bound by the `All` quantifier prefix;
-* `s = t` between messages is equality modulo the registry's equational theory, as in
-  Tamarin (`GTheory.TermEq`, the formula atom `mEq`), in the antecedent and the consequent
-  alike, and `not (s = t)` its negation.
+* `s = t` between messages is equality modulo the equational theory, as in Tamarin, in the
+  antecedent and the consequent alike, and `not (s = t)` its negation: the formula atom `mEq`,
+  which `tamarinProperty` reads modulo the registry's equations and the checker's reading as
+  equality of normal forms (`GTheory.TermEq`);
+* every variable and timepoint of the `All` prefix must be guarded, as Tamarin requires
+  (`formulaToGuarded`): it occurs in an action of the antecedent, or an equality of the
+  antecedent fixes it, one whose other side the actions and earlier equalities fix.
 -/
 
 namespace TamaleanCore
@@ -165,8 +169,8 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
     | other => `(GAction.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
-/-- Message equality in the shallow reading: equality modulo the registry's theory,
-`registry.theory.TermEq s t`, as the formula's `mEq` atom means it. -/
+/-- Message equality in the checker's reading: equality of normal forms,
+`registry.theory.TermEq s t`, as `evalT` reads the formula's `mEq` atom. -/
 def elabTamTermEq (vars : List (Name × TSyntax `ident)) (a b : Syntax) :
     MacroM (TSyntax `term) := do
   `(GTheory.TermEq (GRuleRegistry.theory $(mkIdent `registry))
@@ -224,12 +228,64 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
     `($(← elabTamConseq vars dt a) ∨ $(← elabTamConseq vars dt b))
   | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
 
+/-! ## Guardedness -/
+
+/-- The variables of a surface term. -/
+partial def tamTermVars (stx : Syntax) : MacroM (List Name) := do
+  match stx with
+  | `(tamTerm| $x:ident) => pure [x.getId]
+  | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => pure ((← tamTermVars a) ++ (← tamTermVars b))
+  | `(tamTerm| $_:ident($args:tamTerm,*)) => do
+    let vs ← args.getElems.mapM tamTermVars
+    pure vs.toList.flatten
+  | _ => pure []
+
+/-- A timepoint, as a name distinct from every message variable's. -/
+def timeName (t : TSyntax `ident) : Name := Name.mkSimple ("#" ++ t.getId.toString)
+
+/-- The guards among the conjuncts of an antecedent, flattened through `&` and parentheses, as
+Tamarin's `conjActionsEqs` collects them: the variables of each action (its timepoint
+included), and the two sides of each equality, in order. -/
+partial def tamHypGuards (stx : Syntax) : MacroM (List Name × List (List Name × List Name)) := do
+  match stx with
+  | `(tamHyp| $a & $b) => do
+    let (as₁, es₁) ← tamHypGuards a
+    let (as₂, es₂) ← tamHypGuards b
+    pure (as₁ ++ as₂, es₁ ++ es₂)
+  | `(tamHyp| ($h)) => tamHypGuards h
+  | `(tamHyp| $act:tamAction @ #$idx:ident) => do
+    match act with
+    | `(tamAction| $_:ident($args:tamTerm,*)) => do
+      let vs ← args.getElems.mapM tamTermVars
+      pure (timeName idx :: vs.toList.flatten, [])
+    | _ => pure ([timeName idx], [])
+  | `(tamHyp| $a:tamTerm = $b:tamTerm) => pure ([], [(← tamTermVars a, ← tamTermVars b)])
+  | `(tamHyp| #$a:ident = #$b:ident) => pure ([], [([timeName a], [timeName b])])
+  | _ => pure ([], [])
+
+/-- Reject an antecedent that leaves a variable or timepoint of the `All` prefix unguarded, as
+Tamarin does (`formulaToGuarded`): each must occur in an action among the antecedent's
+conjuncts, or be fixed by an equality among them whose other side the actions and the earlier
+equalities fix (`remainingUnguarded`).  A timepoint that only an ordering, a negation or a
+disjunction mentions, or a variable that only such a conjunct or the consequent mentions, is
+unguarded. -/
+def checkGuarded (vars times : List (TSyntax `ident)) (hyp : Syntax) : MacroM Unit := do
+  let (actVars, eqs) ← tamHypGuards hyp
+  let binders := vars.map (·.getId) ++ times.map timeName
+  let ug := remainingUnguarded (binders.filter (!actVars.contains ·)) eqs
+  unless ug.isEmpty do
+    Macro.throwErrorAt hyp s!"unguarded variable(s) {", ".intercalate (ug.map toString)} in \
+      the antecedent: as in Tamarin, every variable and timepoint of the `All` prefix must \
+      occur in an action of the antecedent, or be fixed by an equality of the antecedent whose \
+      other side is guarded"
+
 /-- The **checker** reading, over normalized traces: `registry.forallTraces fun dt => …`.
 `tamarinProperty` states the same property modulo the registry's equations; the two are
 bridged by `ModuloTheory.holds_iff`. -/
 macro_rules (kind := tamarinCheckerPropertyTerm)
   | `(tamarinCheckerProperty
         All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
+    checkGuarded vars.toList times.toList hyp
     let varList := vars.toList.map fun v => (v.getId, v)
     let dt := mkIdent `dt
     let hypStx ← elabTamHyp varList dt hyp
@@ -403,6 +459,7 @@ syntax (name := tamarinPropertyTerm)
 /-- Build the closed formula for an `All x⃗ #i⃗. hyp ==> conseq` property. -/
 def buildFormula (vars : Array (TSyntax `ident)) (times : Array (TSyntax `ident))
     (hyp conseq : Syntax) : MacroM (TSyntax `term) := do
+  checkGuarded vars.toList times.toList hyp
   let varList := vars.toList.zipIdx.map fun (v, k) => (v.getId, k)
   let timeList := times.toList.zipIdx.map fun (t, k) => (t.getId, k)
   let nextVar := vars.size

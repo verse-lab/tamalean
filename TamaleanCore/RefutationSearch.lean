@@ -260,7 +260,8 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Memo Sig :=
   let memo' := memo.updateBase registry ctx r
   let memo' := match r with
-    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ =>
+    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
+    | .rewriteObserved _ _ _ =>
         { memo' with saturationSteps := memo'.saturationSteps + 1 }
     | _ => memo'
   let lemmaStep := match r with
@@ -319,12 +320,9 @@ feeds itself cannot stall the search. -/
 
 /-- A guarded universal `∀x̄ ∀#ī. ¬G₁@#i₁ ∨ … ∨ ¬Gₖ@#iₖ ∨ ¬E₁ ∨ … ∨ ¬Eₘ ∨ ψ`: its binders, its
 action guards (the negated actions at bound slots), and its equation guards (the negated
-message and time equalities `Eⱼ` of its antecedent, in order).  These are Tamarin's guards: the
-actions and equalities among the conjuncts of a universal's antecedent (`formulaToGuarded` in
-`Theory/Constraint/System/Guarded.hs`).  `TraceFormula.toNNF` turns `A ⇒ C` into `¬A ∨ C`, so
-the antecedent's equalities are the negated ones on the left of the body's disjunction; a
-negated equality of the consequent is no guard and stays a disjunct of the instance.  (Every
-negated action at a bound slot is read as a guard, wherever it occurs.) -/
+message and time equalities `Eⱼ`, in order).  These are Tamarin's guards (`formulaToGuarded` in
+`Theory/Constraint/System/Guarded.hs`): the actions and equalities among the conjuncts of a
+universal's antecedent, or of the body of the existential whose negation it is. -/
 structure Guarded (Sig : GProtocolSignature) where
   xs : List TermMetaId
   is : List TimeMetaId
@@ -333,50 +331,65 @@ structure Guarded (Sig : GProtocolSignature) where
 
 /-- The binders `ugM`/`ugT` still unguarded once the equation guards are read, in order, after
 the actions: an equation `s = t` one side of which mentions no unguarded binder guards the
-binders of its other side; a time equality guards its other slot.  This is Tamarin's
-`remainingUnguarded` (`Guarded.hs`), which reads each equation once, in order, after every
-action. -/
-def unguardedAfterEqs (ugM : List TermMetaId) (ugT : List TimeMetaId) :
-    List (FormulaAtom Sig) → List TermMetaId × List TimeMetaId
-  | [] => (ugM, ugT)
-  | .mEq s t :: es =>
-      let covered := fun (p : Sig.GTermPattern) => !p.metas.any ugM.contains
-      let ugM :=
-        if covered s then ugM.filter (!t.metas.contains ·)
-        else if covered t then ugM.filter (!s.metas.contains ·)
-        else ugM
-      unguardedAfterEqs ugM ugT es
-  | .tEq i j :: es =>
-      let ugT :=
-        if !ugT.contains i then ugT.filter (· != j)
-        else if !ugT.contains j then ugT.filter (· != i)
-        else ugT
-      unguardedAfterEqs ugM ugT es
-  | _ :: es => unguardedAfterEqs ugM ugT es
+binders of its other side; a time equality guards its other slot (`remainingUnguarded`, which
+is Tamarin's). -/
+def unguardedAfterEqs (ugM : List TermMetaId) (ugT : List TimeMetaId)
+    (eqs : List (FormulaAtom Sig)) : List TermMetaId × List TimeMetaId :=
+  (remainingUnguarded ugM (eqs.filterMap fun e => match e with
+      | .mEq s t => some (s.metas, t.metas)
+      | _ => none),
+    remainingUnguarded ugT (eqs.filterMap fun e => match e with
+      | .tEq i j => some ([i], [j])
+      | _ => none))
+
+/-- The negated equality a disjunct is, as an atom. -/
+def negEqAtom? : NNFFormula Sig → Option (FormulaAtom Sig)
+  | .atom false (.mEq s t) => some (.mEq s t)
+  | .atom false (.tEq i j) => some (.tEq i j)
+  | _ => none
+
+/-- The equalities of `eqs`, in order, that guard a binder still unguarded (`ugM`/`ugT`) when
+they are read, with the binders unguarded after them. -/
+def bindingEqs (ugM : List TermMetaId) (ugT : List TimeMetaId) :
+    List (FormulaAtom Sig) → List (FormulaAtom Sig) × List TermMetaId × List TimeMetaId
+  | [] => ([], ugM, ugT)
+  | e :: es =>
+      let (ugM', ugT') := unguardedAfterEqs ugM ugT [e]
+      if ugM'.length < ugM.length || ugT'.length < ugT.length then
+        let (gs, ugM'', ugT'') := bindingEqs ugM' ugT' es
+        (e :: gs, ugM'', ugT'')
+      else bindingEqs ugM ugT es
 
 /-- The guarded universal a context formula is, if it is one: it has a binder, and every binder
 occurs in an action guard or is fixed by an equation guard (Tamarin's guardedness), so a match
-of the actions and then of the equations fixes all of them. -/
+of the actions and then of the equations fixes all of them.
+
+Every negated action at a bound slot among the body's disjuncts is a guard.  An equality is one
+when it is on the antecedent's side, the left of the body's disjunction (`TraceFormula.toNNF`
+turns `A ⇒ C` into `¬A ∨ C`), or elsewhere among the disjuncts when it fixes a binder the
+guards before it leave unguarded.  Negation normal form cannot tell `A ⇒ ¬E` from `¬(A ∧ E)`,
+which Tamarin guards differently: the first by `A` alone, with `¬E` a consequence, the second by
+`A` and `E`, as it guards every negated existential (a negated goal's, or one in a lemma's
+consequence) by all the actions and equalities of its body.  An equality that fixes a binder has
+only the second reading, since without it the first is unguarded, and it is a guard; any other
+is a consequence and stays a disjunct of the instance, which is sound in either reading. -/
 def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   let (xs, is, body) := φ.peelAll
   if xs.isEmpty && is.isEmpty then none else
-  let ds := body.disjuncts
-  let guards := ds.filterMap fun d => match d with
+  let guards := body.disjuncts.filterMap fun d => match d with
     | .atom false (.action G i) => if is.contains i then some (G, i) else none
     | _ => none
-  -- the antecedent's side of the body: the left of its disjunction
-  let ante := match body with
-    | .or l _ => l.disjuncts
-    | d => [d]
-  let eqs := ante.filterMap fun d => match d with
-    | .atom false (.mEq s t) => some (FormulaAtom.mEq s t)
-    | .atom false (.tEq i j) => some (FormulaAtom.tEq i j)
-    | _ => none
-  if guards.isEmpty && eqs.isEmpty then none else
+  let (ante, rest) := match body with
+    | .or l r => (l.disjuncts, r.disjuncts)
+    | d => ([d], [])
   let ugM := xs.filter fun x => !guards.any fun (G, _) => G.metas.contains x
   let ugT := is.filter fun i => !guards.any fun (_, j) => j == i
-  let (ugM, ugT) := unguardedAfterEqs ugM ugT eqs
-  if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
+  let anteEqs := ante.filterMap negEqAtom?
+  let (ugM, ugT) := unguardedAfterEqs ugM ugT anteEqs
+  let (restEqs, ugM, ugT) := bindingEqs ugM ugT (rest.filterMap negEqAtom?)
+  let eqs := anteEqs ++ restEqs
+  if guards.isEmpty && eqs.isEmpty then none
+  else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
 
 /-- The context holds a seeded lemma: a closed formula guarded by actions. -/
 def hasSeededLemma (ctx : Ctx Sig) : Bool :=
@@ -444,37 +457,49 @@ def findGuardMatch {α : Type}
         | none => An.bind fun An =>
             ((modE G An.get σ).filter fun σ' => !(syn.any (same · σ'))).findSome? next
 
-/-- Extend a match `σ`/`ρ` of the action guards to the equation guards, read in order, as
-Tamarin's `impliedFormulas` (`Theory/Constraint/System.hs`) does: once one side of `s = t` has
-no unbound binder, the other side is matched against it, as it stands or with the context's
-definitions substituted; once one side of `#i = #j` is fixed, the other is bound to the same
-slot.  An equation both sides of which are fixed is left to the checker, which drops the
-negated guard only when the context proves the equation (`refutedIn`).  Tamarin matches modulo
-the theory and may find several matchers; this match is syntactic and takes the first, so it
-can miss an instance but never admits one the checker would not accept. -/
-def matchEqGuards (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+/-- Every extension of a match `σ`/`ρ` of the action guards to the equation guards, read in
+order, as Tamarin's `impliedFormulas` (`Theory/Constraint/System.hs`) extends it
+(`candidateSubsts`): once one side of `s = t` has no unbound binder, the other side is matched
+against its value, syntactically, as it stands or with the context's definitions substituted,
+and, under a carrier matched modulo the theory (`modE`), modulo AC on normal forms
+(`matchModAC`, as the action guards are matched by `matchActModE`), skipping the matchers that
+equal a syntactic one modulo the theory.  Once one side of `#i = #j` is fixed, the other is
+bound to the same slot.  An equation both sides of which are fixed is left to the checker, which
+drops the negated guard only when the context proves the equation (`refutedIn`).  The matchers
+are enumerated in order, so the caller backtracks over them; like the action guards' matching
+modulo the theory, this one can miss matchers (`matchModAC`), never admit one the checker would
+not accept. -/
+def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (xs : List TermMetaId) (is : List TimeMetaId) :
     List (FormulaAtom Sig) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
-      Option (Bindings Sig × List (TimeMetaId × TimeMetaId))
-  | [], σ, ρ => some (σ, ρ)
+      List (Bindings Sig × List (TimeMetaId × TimeMetaId))
+  | [], σ, ρ => [(σ, ρ)]
   | .mEq s t :: es, σ, ρ =>
       let unfixed := fun (p : Sig.GTermPattern) =>
         p.metas.any fun y => xs.contains y && (σ.lookup y).isNone
-      if !unfixed s && !unfixed t then matchEqGuards defs n xs is es σ ρ
-      else if unfixed s && unfixed t then none
+      if !unfixed s && !unfixed t then matchEqGuards T acs modE defs n xs is es σ ρ
+      else if unfixed s && unfixed t then []
       else
         let (pat, fixed) := if unfixed s then (s, t) else (t, s)
         let q := fixed.subst σ.toSubst
-        match (matchTermPat pat q σ).orElse fun _ => matchTermPat pat (resolveN defs n q) σ with
-        | some σ' => matchEqGuards defs n xs is es σ' ρ
-        | none => none
+        let syn := ((matchTermPat pat q σ).toList
+          ++ (matchTermPat pat (resolveN defs n q) σ).toList).eraseDups
+        let viaE : List (Bindings Sig) :=
+          if !modE then [] else
+          let vars := xs.filter fun x => (σ.lookup x).isNone
+          let p := normPat T (resolveN defs n (pat.subst σ.toSubst))
+          (matchModAC acs.get vars (fun p q => decide (p = q) || openEq T p q) (patSize p) p
+            (normPat T (resolveN defs n q)) σ).filter fun σ' =>
+              !syn.any (sameBindingsModE T defs n · σ')
+        (syn ++ viaE).flatMap fun σ' => matchEqGuards T acs modE defs n xs is es σ' ρ
   | .tEq i j :: es, σ, ρ =>
       let fixed := fun (k : TimeMetaId) => !is.contains k || ρ.any (·.1 == k)
-      if fixed i && fixed j then matchEqGuards defs n xs is es σ ρ
-      else if fixed i then matchEqGuards defs n xs is es σ ((j, lookupSlot ρ i) :: ρ)
-      else if fixed j then matchEqGuards defs n xs is es σ ((i, lookupSlot ρ j) :: ρ)
-      else none
-  | _ :: es, σ, ρ => matchEqGuards defs n xs is es σ ρ
+      if fixed i && fixed j then matchEqGuards T acs modE defs n xs is es σ ρ
+      else if fixed i then matchEqGuards T acs modE defs n xs is es σ ((j, lookupSlot ρ i) :: ρ)
+      else if fixed j then matchEqGuards T acs modE defs n xs is es σ ((i, lookupSlot ρ j) :: ρ)
+      else []
+  | _ :: es, σ, ρ => matchEqGuards T acs modE defs n xs is es σ ρ
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
 an instance with one says nothing new. -/
@@ -568,9 +593,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
         findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ)
           (sameBindingsModE T defs n) (fun σ ρ virt =>
-          match matchEqGuards defs n g.xs g.is g.eqs σ ρ with
-          | none => none
-          | some (σ, ρ) =>
+          (matchEqGuards T acs modE defs n g.xs g.is g.eqs σ ρ).findSome? fun (σ, ρ) =>
           match virt with
           | .ku t s :: _ =>
               if memo.kuLogged.contains (t, s) then none
@@ -1227,11 +1250,14 @@ partial def goDFS (registry : GRuleRegistry Sig)
 
 /-! ## Kernel-reducible greedy — the `check?` engine -/
 
-/-- A saturation step (a lemma instance, or the `kuLog`/`inLog` a match needs first) that costs
-no search fuel: one of the first `freeSaturation` on the path.  Instantiating a lemma is
-simplification, not a proof step. -/
+/-- A saturation step (a lemma instance, the `kuLog`/`inLog` a match needs first, or a step
+applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
+`freeSaturation` on the path.  Instantiating a lemma and solving an equation are
+simplification, as in Tamarin's simplifier, not proof steps.  (A search takes `decomposeTermEq`
+and `rewriteObserved` only from `equationMoves`; the closing suffix builds its own.) -/
 def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
-  | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => memo.saturationSteps < freeSaturation
+  | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
+  | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   | _ => false
 
 /-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first

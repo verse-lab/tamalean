@@ -380,13 +380,36 @@ example : checkInstantiateReduction registry ctxN (seed fN)
     [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨1⟩)] =
     some [.formula (.atom false (.mEq (mv 1) (mv 3))) :: ctxN] := by decide
 
-/-- `y` is guarded by no action and no equality. -/
-private def fU1 : TraceFormula S := tamarinFormula
-  All x y #i. Reveal(x) @ #i ==> Ex #j. Reveal(y) @ #j
+/-- A negated existential, as a negated goal or a lemma's consequence has one:
+`∀x z #j. ¬Reveal(x) @ #j ∨ ¬(z = h(x))`.  As Tamarin guards it by every action and equality of
+the existential's body, the equality binds `z`, although it is not the first conjunct. -/
+private def fXBody : TraceFormula S :=
+  .exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exT ⟨0⟩
+    (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func .h [mv 0])))))
 
-/-- `y = h(z)` is read before `z = h(x)` fixes `z`, so it guards nothing. -/
-private def fU2 : TraceFormula S := tamarinFormula
-  All x y z #i. Reveal(x) @ #i & y = h(z) & z = h(x) ==> Ex #j. Reveal(y) @ #j
+private def fX : NNFFormula S := (fXBody.toNNF false).mapVars (shiftM 50) (shiftT 50)
+
+private def ctxX : Ctx S := [.formula fX, .observed (.ProtoAction .Reveal [mv 1]) ⟨2⟩]
+
+example : (guardedOf fX).map (·.eqs) = some [.mEq (mv 51) (.func .h [mv 50])] := by decide
+example : isInstance fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨2⟩)]
+    (saturationMove? registry ctxX {}) = true := by decide
+example : checkInstantiateReduction registry ctxX fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)]
+    [(⟨50⟩, ⟨2⟩)] = some [] := by decide
+
+/-- `All x y #i. Reveal(x) @ #i ==> Ex #j. Reveal(y) @ #j`: `y` is guarded by no action and no
+equality.  (The DSL rejects it, as Tamarin does, so it is written out.) -/
+private def fU1 : TraceFormula S :=
+  .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩)
+    (.exT ⟨1⟩ (.action (.ProtoAction .Reveal [mv 1]) ⟨1⟩)))))
+
+/-- `All x y z #i. Reveal(x) @ #i & y = h(z) & z = h(x) ==> Ex #j. Reveal(y) @ #j`:
+`y = h(z)` is read before `z = h(x)` fixes `z`, so it guards nothing. -/
+private def fU2 : TraceFormula S :=
+  .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allT ⟨0⟩ (.imp
+    (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩)
+      (.and (.mEq (mv 1) (.func .h [mv 2])) (.mEq (mv 2) (.func .h [mv 0]))))
+    (.exT ⟨1⟩ (.action (.ProtoAction .Reveal [mv 1]) ⟨1⟩))))))
 
 /-- In the other order each equality guards the next. -/
 private def fU3 : TraceFormula S := tamarinFormula

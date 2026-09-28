@@ -686,6 +686,17 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
       let g1u ← try g1.deltaTarget (· == ``GRuleRegistry.forallTraces) catch _ => pure g1
       let (fvars2, g2) ← g1u.introN 3
       let (fvars3, hAnd, g3) ← introPrefixAndAntecedent g2
+      -- this reading states the message binders bare, where the refutation binds their normal
+      -- forms; only an antecedent of actions pins them, through the plan's observation patterns
+      g3.withContext do
+        for h in ← splitAntecedent g3 (.fvar hAnd) do
+          let ty ← whnfR (← inferType h)
+          unless ty.isAppOf ``GRuleRegistry.actionAtIdx
+              || ty.isAppOf ``GDetailedTrace.actionAtIdx do
+            throwError "check: in the checker's reading (`tamarinCheckerProperty`) the \
+              antecedent may only observe actions, but it has the conjunct{indentExpr ty}\n\
+              state the property with `tamarinProperty` to use equalities, orderings or \
+              negations there"
       return (fvars1 ++ fvars2 ++ fvars3, hAnd, g3)
 
 /-- Internal elaborator shared by the default and refinement-aware `check`
