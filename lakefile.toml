@@ -13,8 +13,15 @@ name = "Tamalean"
 [[lean_lib]]
 name = "TamaleanMinimal"
 
+# The plan search runs as native code: `certify` and the other refutation tactics evaluate it
+# with `evalExpr`, which runs a precompiled module's native code instead of interpreting it when
+# the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
+# `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
+# TamaleanCore imports nothing outside Lean but ProofWidgets (TamaleanCore.ImportGuard checks),
+# so precompiling it compiles no Mathlib.
 [[lean_lib]]
 name = "TamaleanCore"
+precompileModules = true
 
 [[lean_lib]]
 name = "TamaleanMinimalExample"
