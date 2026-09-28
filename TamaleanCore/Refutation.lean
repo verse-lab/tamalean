@@ -76,14 +76,14 @@ inconsistency.
 A `Plan` is a tree: internal nodes apply a `Reduction` (with one sub-plan per
 case), leaves apply a `Closer`.  The **replay** tactic
 interprets a plan against the `False` goal: at each node it applies the reduction
-lemma and case-splits, recursing on the sub-plans; at each leaf it discharges with
+theorem and case-splits, recursing on the sub-plans; at each leaf it discharges with
 the closer.  Replaying a plan yields a **kernel-checked** proof — the plan itself
 is untrusted.
 
 Termination is immediate: the replay recurses **structurally on the finite `Plan`
 tree** — each reduction expands a node into its (structurally smaller) sub-plans.
 A reduction need not change the step index; it just applies an unconditionally-sound
-lemma and recurses. A finite tree of sound steps yields a finite, sound
+theorem and recurses. A finite tree of sound steps yields a finite, sound
 `False`-derivation, so no step-index well-foundedness is needed (that was
 `Covered_sound`'s concern as a fuel-recursive *predicate*, not the replay's).
 
@@ -193,7 +193,7 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
   and add the rest; close the branch if none remain (`instantiateE`).  A guard `¬G@#i` of a
-  lemma is dropped when the bindings make it the negation of an observation. -/
+  theorem is dropped when the bindings make it the negation of an observation. -/
   | instantiate (φ : NNFFormula Sig) (σ : List (TermMetaId × Sig.GTermPattern))
       (ρ : List (TimeMetaId × TimeMetaId))
   /-- Open a message existential `∃x. ψ` of the context at a fresh metavariable `?k`:

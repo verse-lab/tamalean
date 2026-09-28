@@ -12,7 +12,7 @@ multiset of terms, which is what an AC symbol's argument bag will be.
 
 This was the DH normalizer's spec §2 (`DH.Insert`) and §4.3 (`DH.Fix`), where it served
 the DH exponent list; nothing in it mentions a designated symbol.  The commutation
-lemma `sortedInsert_comm_of` keeps its abstract order hypotheses; `sortedInsert_comm`
+theorem `sortedInsert_comm_of` keeps its abstract order hypotheses; `sortedInsert_comm`
 discharges them with `TermOrder`.  The DH instance (in the separate theory
 library) re-exports every name, so `DH.sortedInsert`, `DH.Fix.Sorted`, … are these very constants.
 
@@ -111,17 +111,17 @@ set_option linter.dupNamespace false in
 /-- `l` is sorted for the structural order `TermOrder.le`. -/
 def Sorted (l : List (GTerm TSig)) : Prop := l.Pairwise (fun a b => le a b = true)
 
-lemma sorted_nil : Sorted ([] : List (GTerm TSig)) := List.Pairwise.nil
+theorem sorted_nil : Sorted ([] : List (GTerm TSig)) := List.Pairwise.nil
 
-lemma sorted_cons {y : GTerm TSig} {ys : List (GTerm TSig)} :
+theorem sorted_cons {y : GTerm TSig} {ys : List (GTerm TSig)} :
     Sorted (y :: ys) ↔ ((∀ z ∈ ys, le y z = true) ∧ Sorted ys) := by
   simp [Sorted, List.pairwise_cons]
 
-lemma sorted_append_one {l : List (GTerm TSig)} {a : GTerm TSig} :
+theorem sorted_append_one {l : List (GTerm TSig)} {a : GTerm TSig} :
     Sorted (l ++ [a]) ↔ (Sorted l ∧ ∀ y ∈ l, le y a = true) := by
   simp [Sorted, List.pairwise_append]
 
-lemma sortedInsert_mem {x : GTerm TSig} {l : List (GTerm TSig)} {z : GTerm TSig}
+theorem sortedInsert_mem {x : GTerm TSig} {l : List (GTerm TSig)} {z : GTerm TSig}
     (hz : z ∈ sortedInsert x l) : z = x ∨ z ∈ l := by
   induction l with
   | nil => simp [sortedInsert] at hz; exact Or.inl hz
@@ -138,7 +138,7 @@ lemma sortedInsert_mem {x : GTerm TSig} {l : List (GTerm TSig)} {z : GTerm TSig}
           · exact Or.inr (by simp [h'])
 
 /-- Insertion keeps a sorted list sorted.  Uses totality and transitivity of `le`. -/
-lemma sortedInsert_sorted
+theorem sortedInsert_sorted
     (htot : ∀ a b : GTerm TSig, le a b = true ∨ le b a = true)
     (htrans : ∀ a b c : GTerm TSig, le a b = true → le b c = true → le a c = true)
     (x : GTerm TSig) : ∀ {l : List (GTerm TSig)}, Sorted l → Sorted (sortedInsert x l)
@@ -166,7 +166,7 @@ lemma sortedInsert_sorted
         · exact h ▸ hyx
         · exact hs.1 z h
 
-private lemma cons_eq_append_of_all_eq {y : GTerm TSig} :
+private theorem cons_eq_append_of_all_eq {y : GTerm TSig} :
     ∀ {ys : List (GTerm TSig)}, (∀ z ∈ ys, z = y) → y :: ys = ys ++ [y]
   | [], _ => rfl
   | z :: zs, h => by
@@ -177,7 +177,7 @@ private lemma cons_eq_append_of_all_eq {y : GTerm TSig} :
 
 /-- Inserting an element that is at least everything in a sorted list appends it.
 Uses antisymmetry of `le` (for the ties). -/
-lemma sortedInsert_eq_append
+theorem sortedInsert_eq_append
     (hanti : ∀ a b : GTerm TSig, le a b = true → le b a = true → a = b)
     {a : GTerm TSig} : ∀ {l : List (GTerm TSig)}, Sorted l → (∀ y ∈ l, le y a = true) →
       sortedInsert a l = l ++ [a]

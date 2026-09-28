@@ -150,7 +150,7 @@ theorem conclusion_normalized (step : GStep Sig) :
   obtain ⟨F, _, rfl⟩ := hf
   exact step.theory.normFact_normalized (F.eval step.valuation)
 
-lemma fires (step : GStep Sig) (hside : step.sideConditionsHold) :
+theorem fires (step : GStep Sig) (hside : step.sideConditionsHold) :
     step.lawfulRule.rule.Fires step.valuation step.premise step.label step.conclusion
       step.theory :=
   ⟨rfl, rfl, rfl, hside⟩
@@ -180,7 +180,7 @@ inductive GTransition (registry : GRuleRegistry Sig) :
 the states to be in the constructor's syntactic form, take (decidable) state
 equalities.  This is what concrete-trace proofs use, discharging the
 equalities by `decide`. -/
-lemma GTransition.mk' {registry : GRuleRegistry Sig}
+theorem GTransition.mk' {registry : GRuleRegistry Sig}
     (ra : GStep Sig) (frame : GState Sig)
     (hmem : ra.lawfulRule ∈ registry.rules)
     (htheory : ra.theory = registry.theory)
@@ -196,14 +196,14 @@ lemma GTransition.mk' {registry : GRuleRegistry Sig}
 
 /-- A valid transition evaluates its step with the enclosing registry's
 theory; a step cannot smuggle a different normalizer into a trace. -/
-lemma GTransition.theory_eq {registry : GRuleRegistry Sig}
+theorem GTransition.theory_eq {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.theory = registry.theory := by
   cases h
   assumption
 
 /-- A transition from a normalized state produces another normalized state. -/
-lemma GTransition.normalized {registry : GRuleRegistry Sig}
+theorem GTransition.normalized {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     (hs : s.Normalized registry.theory) : s'.Normalized registry.theory := by
   cases h with
@@ -231,7 +231,7 @@ A `GStep` *records* the rule and valuation and computes its premises, label,
 and conclusion; `Fires` takes premises/label/conclusion as given and asserts
 they are some rule's instance.  This lemma certifies the two views agree —
 `GTransition` admits no behaviour beyond the declarative rule relation. -/
-lemma GTransition.fires {registry : GRuleRegistry Sig}
+theorem GTransition.fires {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
     registry.Fires ra.premise ra.label ra.conclusion := by
   cases h with
@@ -375,7 +375,7 @@ def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
 
 /-- `FreshUnique` reads only the steps' conclusions: two traces with the same conclusions,
 step by step, satisfy it together. -/
-lemma GDetailedTrace.freshUnique_of_conclusions {dt dt' : GDetailedTrace Sig}
+theorem GDetailedTrace.freshUnique_of_conclusions {dt dt' : GDetailedTrace Sig}
     (h : dt.map GStep.conclusion = dt'.map GStep.conclusion) (hfu : dt'.FreshUnique) :
     dt.FreshUnique := by
   have hlen : dt.length = dt'.length := by
@@ -399,7 +399,7 @@ def GDetailedTrace.freshOccurrences (dt : GDetailedTrace Sig) :
       | .Fr t => some t
       | _ => none).map ((·, p.2))
 
-lemma GDetailedTrace.mem_freshOccurrences {dt : GDetailedTrace Sig}
+theorem GDetailedTrace.mem_freshOccurrences {dt : GDetailedTrace Sig}
     {t : Sig.GTerm} {i : Nat} (hi : i < dt.length)
     (hmem : GFact.Fr t ∈ dt[i].conclusion) :
     (t, i) ∈ dt.freshOccurrences := by
@@ -415,7 +415,7 @@ lemma GDetailedTrace.mem_freshOccurrences {dt : GDetailedTrace Sig}
 /-- Freshness discipline from a decidable pairwise check on the (finitely
 many) `Fr` conclusions — concrete traces discharge the hypothesis by
 `decide`. -/
-lemma GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
+theorem GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
     (h : dt.freshOccurrences.Pairwise fun a b => a.1 = b.1 → a.2 = b.2) :
     dt.FreshUnique := by
   intro t i j ⟨hi, hmi⟩ ⟨hj, hmj⟩
@@ -469,7 +469,7 @@ theorem GRuleRegistry.Traces_subset_Traces'
 -- ============================================================================
 
 /-- Conclusions of a protocol-disciplined step are `Out` or protocol facts. -/
-lemma GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
+theorem GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
     (hC : step.conclusionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
     (hf : step.Fires ρ P L Q T) {f : GFact Sig} (hmem : f ∈ Q) :
     (∃ t, f = .Out t) ∨ (∃ s args, f = .ProtoFact s args) := by
@@ -494,7 +494,7 @@ lemma GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
   | KU tp => simp at hcheck
 
 /-- Actions of a protocol-disciplined step are protocol actions. -/
-lemma GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
+theorem GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
     (hA : step.actionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
     (hf : step.Fires ρ P L Q T) {a : GAction Sig} (hmem : a ∈ L) :
     ∃ s args, a = .ProtoAction s args := by
@@ -514,7 +514,7 @@ lemma GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
 
 /-- A protocol-disciplined step never produces freshness facts — only the
 attacker-role `fr` step does. -/
-lemma GProtocolRule.fires_no_Fr {step : GProtocolRule Sig}
+theorem GProtocolRule.fires_no_Fr {step : GProtocolRule Sig}
     (hC : step.conclusionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
     (hf : step.Fires ρ P L Q T) (t : Sig.GTerm) : GFact.Fr t ∉ Q := by
   intro hmem

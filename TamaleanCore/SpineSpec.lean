@@ -236,11 +236,11 @@ theorem towerTop_stays_equal (exp : TSig.FunSym) (f : TSig.FunSym) (args : List 
 
 /-! ## Plumbing: the shapes `spineOf` and `canonTop` leave alone -/
 
-lemma spineOf_ne (exp f : TSig.FunSym) (hf : f ≠ exp) (b e : GTerm TSig) :
+theorem spineOf_ne (exp f : TSig.FunSym) (hf : f ≠ exp) (b e : GTerm TSig) :
     spineOf exp (.func f [b, e]) = (.func f [b, e], []) := by
   simp [spineOf, hf]
 
-lemma spineOf_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.length ≠ 2) :
+theorem spineOf_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.length ≠ 2) :
     spineOf exp (.func f args) = (.func f args, []) := by
   match args with
   | [] => rfl
@@ -248,11 +248,11 @@ lemma spineOf_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.len
   | [a, b] => simp at h
   | a :: b :: c :: rest => rfl
 
-lemma canonTop_ne (exp f : TSig.FunSym) (hf : f ≠ exp) (nb ne : GTerm TSig) :
+theorem canonTop_ne (exp f : TSig.FunSym) (hf : f ≠ exp) (nb ne : GTerm TSig) :
     canonTop exp (.func f [nb, ne]) = .func f [nb, ne] := by
   simp [canonTop, hf]
 
-lemma canonTop_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.length ≠ 2) :
+theorem canonTop_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.length ≠ 2) :
     canonTop exp (.func f args) = .func f args := by
   match args with
   | [] => rfl
@@ -260,23 +260,23 @@ lemma canonTop_len (exp f : TSig.FunSym) (args : List (GTerm TSig)) (h : args.le
   | [a, b] => simp at h
   | a :: b :: c :: rest => rfl
 
-lemma not_expApp_of_len {exp f : TSig.FunSym} {args : List (GTerm TSig)} (h : args.length ≠ 2) :
+theorem not_expApp_of_len {exp f : TSig.FunSym} {args : List (GTerm TSig)} (h : args.length ≠ 2) :
     ¬ IsApp exp (.func f args) := by
   rintro ⟨b, e, hb⟩
   injection hb with h1 h2
   exact h (by rw [h2]; rfl)
 
-lemma not_expApp_of_ne {exp f : TSig.FunSym} (hf : f ≠ exp) {args : List (GTerm TSig)} :
+theorem not_expApp_of_ne {exp f : TSig.FunSym} (hf : f ≠ exp) {args : List (GTerm TSig)} :
     ¬ IsApp exp (.func f args) := by
   rintro ⟨b, e, hb⟩
   injection hb with h1 h2
   exact hf h1
 
-lemma not_expApp_fresh {exp : TSig.FunSym} (n : Nat) :
+theorem not_expApp_fresh {exp : TSig.FunSym} (n : Nat) :
     ¬ IsApp exp (.fresh (TSig := TSig) n) := by
   rintro ⟨b, e, hb⟩; exact GTerm.noConfusion rfl (heq_of_eq hb)
 
-lemma not_expApp_const {exp : TSig.FunSym} (s : String) :
+theorem not_expApp_const {exp : TSig.FunSym} (s : String) :
     ¬ IsApp exp (.const (TSig := TSig) s) := by
   rintro ⟨b, e, hb⟩; exact GTerm.noConfusion rfl (heq_of_eq hb)
 
@@ -292,7 +292,7 @@ theorem snocRec {α : Type _} {motive : List α → Prop} (nil : motive [])
   simpa using key l.reverse
 
 /-- Consequently `rebuild` is injective in its exponent list. -/
-lemma rebuild_inj (exp : TSig.FunSym) {base : GTerm TSig} (h : ¬ IsApp exp base)
+theorem rebuild_inj (exp : TSig.FunSym) {base : GTerm TSig} (h : ¬ IsApp exp base)
     {l m : List (GTerm TSig)} (heq : rebuild exp base l = rebuild exp base m) : l = m := by
   have h1 := congrArg (fun p => Prod.snd p) (heq ▸ (spineOf_rebuild exp h l))
   exact (by simpa [spineOf_rebuild exp h m] using h1 : m = l).symm
@@ -338,13 +338,13 @@ def CanonList (exp : TSig.FunSym) : List (GTerm TSig) → Prop
 
 end
 
-lemma canonList_iff (exp : TSig.FunSym) (l : List (GTerm TSig)) :
+theorem canonList_iff (exp : TSig.FunSym) (l : List (GTerm TSig)) :
     CanonList exp l ↔ ∀ a ∈ l, Canon exp a := by
   induction l with
   | nil => simp [CanonList]
   | cons t ts ih => simp [CanonList, ih]
 
-lemma canon_func (exp f : TSig.FunSym) (args : List (GTerm TSig)) :
+theorem canon_func (exp f : TSig.FunSym) (args : List (GTerm TSig)) :
     Canon exp (.func f args) ↔
       ((∀ a ∈ args, Canon exp a) ∧ canonTop exp (.func f args) = .func f args) := by
   show (CanonList exp args ∧ _) ↔ _

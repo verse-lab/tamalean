@@ -73,7 +73,7 @@ theorem top_normalizes (f : Fun) (args : List T) (h : ∀ a ∈ args, nrm a = a)
       injection hl with hm
   · rw [nrm_func]
     have : args.map nrm = args := by
-      conv_rhs => rw [← List.map_id args]
+      conv => rhs; rw [← List.map_id args]
       exact List.map_congr_left h
     rw [this]
     unfold top

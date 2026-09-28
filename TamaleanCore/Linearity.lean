@@ -105,7 +105,7 @@ theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig}
 -- Two distinct consumers force consumption ≥ 2
 -- ============================================================================
 
-private theorem natGetD_le_sum : ∀ (l : List ℕ) (j : ℕ), l.getD j 0 ≤ l.sum := by
+private theorem natGetD_le_sum : ∀ (l : List Nat) (j : Nat), l.getD j 0 ≤ l.sum := by
   intro l
   induction l with
   | nil => intro j; simp
@@ -115,7 +115,7 @@ private theorem natGetD_le_sum : ∀ (l : List ℕ) (j : ℕ), l.getD j 0 ≤ l.
     | zero => simp only [List.getD_cons_zero, List.sum_cons]; omega
     | succ j => simp only [List.getD_cons_succ, List.sum_cons]; have := ih j; omega
 
-private theorem natGetD_add_le_sum : ∀ (l : List ℕ) {i j : ℕ}, i ≠ j →
+private theorem natGetD_add_le_sum : ∀ (l : List Nat) {i j : Nat}, i ≠ j →
     l.getD i 0 + l.getD j 0 ≤ l.sum := by
   intro l
   induction l with
@@ -135,7 +135,7 @@ private theorem natGetD_add_le_sum : ∀ (l : List ℕ) {i j : ℕ}, i ≠ j →
       have := ih (i := i) (j := j) (by omega); omega
 
 /-- A positive total sum has a positive entry. -/
-private theorem exists_pos {l : List ℕ} (h : 1 ≤ l.sum) :
+private theorem exists_pos {l : List Nat} (h : 1 ≤ l.sum) :
     ∃ i, ∃ _ : i < l.length, 1 ≤ l[i] := by
   induction l with
   | nil => simp at h
@@ -149,7 +149,7 @@ private theorem exists_pos {l : List ℕ} (h : 1 ≤ l.sum) :
 
 /-- A sum `≥ 2` of a list whose entries are each `≤ 1` has two distinct positive
 entries (the converse of the forward bound: the support cannot fit in one slot). -/
-private theorem exists_two_pos {l : List ℕ}
+private theorem exists_two_pos {l : List Nat}
     (hle : ∀ i, ∀ _ : i < l.length, l[i] ≤ 1) (h : 2 ≤ l.sum) :
     ∃ i j, ∃ (_ : i < l.length) (_ : j < l.length), i ≠ j ∧ 1 ≤ l[i] ∧ 1 ≤ l[j] := by
   induction l with
@@ -182,7 +182,7 @@ theorem GDetailedTrace.two_le_consumed {dt : GDetailedTrace Sig} {f : GFact Sig}
   rw [hmi, hmj] at key
   simp only [GDetailedTrace.consumed]; omega
 
-private theorem map_sum_le_map_sum {α : Type*} (f g : α → ℕ) :
+private theorem map_sum_le_map_sum {α : Type _} (f g : α → Nat) :
     ∀ (l : List α), (∀ x ∈ l, f x ≤ g x) → (l.map f).sum ≤ (l.map g).sum
   | [], _ => by simp
   | a :: t, h => by

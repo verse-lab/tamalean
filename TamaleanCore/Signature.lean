@@ -100,12 +100,12 @@ def isPersistent : GFact Sig → Bool
   | .ProtoFact s _ => Sig.persistent s
   | _ => false
 
-@[simp] lemma KD_isPersistent (t : Sig.GTerm) : (KD t).isPersistent = true := rfl
-@[simp] lemma KU_isPersistent (t : Sig.GTerm) : (KU t).isPersistent = true := rfl
-@[simp] lemma In_isPersistent (t : Sig.GTerm) : (In t).isPersistent = false := rfl
-@[simp] lemma Out_isPersistent (t : Sig.GTerm) : (Out t).isPersistent = false := rfl
-@[simp] lemma Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
-@[simp] lemma ProtoFact_isPersistent (s : Sig.FactSym) (args : List Sig.GTerm) :
+@[simp] theorem KD_isPersistent (t : Sig.GTerm) : (KD t).isPersistent = true := rfl
+@[simp] theorem KU_isPersistent (t : Sig.GTerm) : (KU t).isPersistent = true := rfl
+@[simp] theorem In_isPersistent (t : Sig.GTerm) : (In t).isPersistent = false := rfl
+@[simp] theorem Out_isPersistent (t : Sig.GTerm) : (Out t).isPersistent = false := rfl
+@[simp] theorem Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
+@[simp] theorem ProtoFact_isPersistent (s : Sig.FactSym) (args : List Sig.GTerm) :
     (ProtoFact s args).isPersistent = Sig.persistent s := rfl
 
 /-- Fact symbols applied to the declared number of arguments, with all argument

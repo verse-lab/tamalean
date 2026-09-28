@@ -143,19 +143,19 @@ def evalList : List (GTermPattern TSig) → TermValuation TSig → List (GTerm T
 
 end
 
-@[simp] lemma evalList_eq (ps : List (GTermPattern TSig)) (tv : TermValuation TSig) :
+@[simp] theorem evalList_eq (ps : List (GTermPattern TSig)) (tv : TermValuation TSig) :
     evalList ps tv = ps.map (eval · tv) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [evalList, ih]
 
-@[simp] lemma eval_metaVar (id : TermMetaId) (tv : TermValuation TSig) :
+@[simp] theorem eval_metaVar (id : TermMetaId) (tv : TermValuation TSig) :
     (metaVar (TSig := TSig) id).eval tv = tv id := rfl
 
-@[simp] lemma eval_concrete (t : GTerm TSig) (tv : TermValuation TSig) :
+@[simp] theorem eval_concrete (t : GTerm TSig) (tv : TermValuation TSig) :
     (concrete t).eval tv = t := rfl
 
-@[simp] lemma eval_func (f : TSig.FunSym) (args : List (GTermPattern TSig))
+@[simp] theorem eval_func (f : TSig.FunSym) (args : List (GTermPattern TSig))
     (tv : TermValuation TSig) :
     (func f args).eval tv = .func f (args.map (eval · tv)) := by
   rw [show (func f args).eval tv = .func f (evalList args tv) from rfl, evalList_eq]
@@ -177,23 +177,23 @@ def metasList : List (GTermPattern TSig) → List TermMetaId
 
 end
 
-@[simp] lemma metasList_eq (ps : List (GTermPattern TSig)) :
+@[simp] theorem metasList_eq (ps : List (GTermPattern TSig)) :
     metasList ps = ps.flatMap metas := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [metasList, ih]
 
-@[simp] lemma metas_metaVar (id : TermMetaId) :
+@[simp] theorem metas_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).metas = [id] := rfl
 
-@[simp] lemma metas_concrete (t : GTerm TSig) : (concrete t).metas = [] := rfl
+@[simp] theorem metas_concrete (t : GTerm TSig) : (concrete t).metas = [] := rfl
 
-@[simp] lemma metas_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+@[simp] theorem metas_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).metas = args.flatMap metas := by
   rw [show (func f args).metas = metasList args from rfl, metasList_eq]
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
-lemma eval_congr {tv₁ tv₂ : TermValuation TSig} :
+theorem eval_congr {tv₁ tv₂ : TermValuation TSig} :
     ∀ (p : GTermPattern TSig), (∀ id ∈ p.metas, tv₁ id = tv₂ id) →
       p.eval tv₁ = p.eval tv₂ := by
   intro p
@@ -208,7 +208,7 @@ lemma eval_congr {tv₁ tv₂ : TermValuation TSig} :
       ih q hq fun id hid => h id (by simp [List.mem_flatMap]; exact ⟨q, hq, hid⟩)
 
 /-- Helper: pointwise `eval_congr` over an argument list. -/
-lemma map_eval_congr {tv₁ tv₂ : TermValuation TSig} (args : List (GTermPattern TSig))
+theorem map_eval_congr {tv₁ tv₂ : TermValuation TSig} (args : List (GTermPattern TSig))
     (h : ∀ id ∈ args.flatMap metas, tv₁ id = tv₂ id) :
     args.map (eval · tv₁) = args.map (eval · tv₂) :=
   List.map_congr_left fun q hq =>
@@ -225,11 +225,11 @@ def metaLt (p : GTermPattern TSig) (bound : TermMetaId) : Prop :=
 instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt bound) :=
   List.decidableBAll _ p.metas
 
-lemma metaLt_mono {p : GTermPattern TSig} {b1 b2 : TermMetaId}
+theorem metaLt_mono {p : GTermPattern TSig} {b1 b2 : TermMetaId}
     (h : p.metaLt b1) (hle : b1.val ≤ b2.val) : p.metaLt b2 :=
   fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
 
-lemma eval_eq_of_metaLt {p : GTermPattern TSig} {bound : TermMetaId}
+theorem eval_eq_of_metaLt {p : GTermPattern TSig} {bound : TermMetaId}
     (hlt : p.metaLt bound) (tv₁ tv₂ : TermValuation TSig)
     (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
     p.eval tv₁ = p.eval tv₂ :=
@@ -254,26 +254,26 @@ def substList (σ : TermMetaId → GTermPattern TSig) :
 
 end
 
-@[simp] lemma substList_eq (σ : TermMetaId → GTermPattern TSig)
+@[simp] theorem substList_eq (σ : TermMetaId → GTermPattern TSig)
     (ps : List (GTermPattern TSig)) : substList σ ps = ps.map (subst σ) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [substList, ih]
 
-@[simp] lemma subst_metaVar (σ : TermMetaId → GTermPattern TSig) (id : TermMetaId) :
+@[simp] theorem subst_metaVar (σ : TermMetaId → GTermPattern TSig) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).subst σ = σ id := rfl
 
-@[simp] lemma subst_concrete (σ : TermMetaId → GTermPattern TSig) (t : GTerm TSig) :
+@[simp] theorem subst_concrete (σ : TermMetaId → GTermPattern TSig) (t : GTerm TSig) :
     (concrete t).subst σ = .concrete t := rfl
 
-@[simp] lemma subst_func (σ : TermMetaId → GTermPattern TSig) (f : TSig.FunSym)
+@[simp] theorem subst_func (σ : TermMetaId → GTermPattern TSig) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
     (func f args).subst σ = .func f (args.map (subst σ)) := by
   rw [show (func f args).subst σ = .func f (substList σ args) from rfl, substList_eq]
 
 /-- The key substitution lemma: evaluating a substituted pattern is evaluating
 the original under the composed valuation. -/
-lemma eval_subst (σ : TermMetaId → GTermPattern TSig) :
+theorem eval_subst (σ : TermMetaId → GTermPattern TSig) :
     ∀ (p : GTermPattern TSig) (tv : TermValuation TSig),
       (p.subst σ).eval tv = p.eval (fun id => (σ id).eval tv) := by
   intro p
@@ -305,14 +305,14 @@ def replacePList : List (GTermPattern TSig) → GTermPattern TSig → GTermPatte
 
 end
 
-@[simp] lemma replacePList_eq (ps : List (GTermPattern TSig)) (src dst : GTermPattern TSig) :
+@[simp] theorem replacePList_eq (ps : List (GTermPattern TSig)) (src dst : GTermPattern TSig) :
     replacePList ps src dst = ps.map (replaceP · src dst) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [replacePList, ih]
 
 /-- Replacing along an equation that holds under `tv` preserves evaluation. -/
-lemma replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
+theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
     (h : src.eval tv = dst.eval tv) :
     ∀ p : GTermPattern TSig, (p.replaceP src dst).eval tv = p.eval tv := by
   intro p
@@ -365,19 +365,19 @@ def wellFormedList : List (GTermPattern TSig) → Bool
 
 end
 
-@[simp] lemma wellFormedList_eq (ps : List (GTermPattern TSig)) :
+@[simp] theorem wellFormedList_eq (ps : List (GTermPattern TSig)) :
     wellFormedList ps = ps.all wellFormed := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [wellFormedList, ih]
 
-@[simp] lemma wellFormed_metaVar (id : TermMetaId) :
+@[simp] theorem wellFormed_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).wellFormed = true := rfl
 
-@[simp] lemma wellFormed_concrete (t : GTerm TSig) :
+@[simp] theorem wellFormed_concrete (t : GTerm TSig) :
     (concrete t).wellFormed = t.wellFormed := rfl
 
-@[simp] lemma wellFormed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+@[simp] theorem wellFormed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).wellFormed = (args.length == TSig.funArity f && args.all wellFormed) := by
   rw [show (func f args).wellFormed
         = (args.length == TSig.funArity f && wellFormedList args) from rfl,
@@ -399,19 +399,19 @@ def constructorOnlyList : List (GTermPattern TSig) → Bool
 
 end
 
-@[simp] lemma constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
+@[simp] theorem constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
     constructorOnlyList ps = ps.all constructorOnly := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [constructorOnlyList, ih]
 
-@[simp] lemma constructorOnly_metaVar (id : TermMetaId) :
+@[simp] theorem constructorOnly_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).constructorOnly = true := rfl
 
-@[simp] lemma constructorOnly_concrete (t : GTerm TSig) :
+@[simp] theorem constructorOnly_concrete (t : GTerm TSig) :
     (concrete t).constructorOnly = t.constructorOnly := rfl
 
-@[simp] lemma constructorOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+@[simp] theorem constructorOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).constructorOnly = (!TSig.isDestructor f && args.all constructorOnly) := by
   rw [show (func f args).constructorOnly
         = (!TSig.isDestructor f && constructorOnlyList args) from rfl,
@@ -500,7 +500,7 @@ def ofFact : GFact Sig → GFactPattern Sig
   | .KU t => .KU (.concrete t)
   | .ProtoFact s args => .ProtoFact s (args.map .concrete)
 
-@[simp] lemma eval_ofFact (f : GFact Sig) (tv : Sig.TermValuation) :
+@[simp] theorem eval_ofFact (f : GFact Sig) (tv : Sig.TermValuation) :
     (ofFact f).eval tv = f := by
   cases f <;> simp [ofFact, eval, List.map_map, Function.comp_def]
 
@@ -508,12 +508,12 @@ def metas : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
-@[simp] lemma metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
-@[simp] lemma metas_Out (t : Sig.GTermPattern) : (Out t).metas = t.metas := rfl
-@[simp] lemma metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
-@[simp] lemma metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
-@[simp] lemma metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
-@[simp] lemma metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+@[simp] theorem metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
+@[simp] theorem metas_Out (t : Sig.GTermPattern) : (Out t).metas = t.metas := rfl
+@[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
+@[simp] theorem metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
+@[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
 
 /-- All meta IDs in this pattern are below the (exclusive) bound. -/
@@ -523,12 +523,12 @@ def metaLt (fp : GFactPattern Sig) (bound : TermMetaId) : Prop :=
 instance (fp : GFactPattern Sig) (bound : TermMetaId) : Decidable (fp.metaLt bound) :=
   List.decidableBAll _ fp.metas
 
-lemma metaLt_mono {fp : GFactPattern Sig} {b1 b2 : TermMetaId}
+theorem metaLt_mono {fp : GFactPattern Sig} {b1 b2 : TermMetaId}
     (h : fp.metaLt b1) (hle : b1.val ≤ b2.val) : fp.metaLt b2 :=
   fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
-lemma eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
+theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
     (h : ∀ id ∈ fp.metas, tv₁ id = tv₂ id) : fp.eval tv₁ = fp.eval tv₂ := by
   cases fp with
   | In t => exact congrArg GFact.In (GTermPattern.eval_congr t h)
@@ -539,7 +539,7 @@ lemma eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
   | ProtoFact s args =>
     exact congrArg (GFact.ProtoFact s) (GTermPattern.map_eval_congr args h)
 
-lemma eval_eq_of_metaLt {fp : GFactPattern Sig} {bound : TermMetaId}
+theorem eval_eq_of_metaLt {fp : GFactPattern Sig} {bound : TermMetaId}
     (hlt : fp.metaLt bound) (tv₁ tv₂ : Sig.TermValuation)
     (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
     fp.eval tv₁ = fp.eval tv₂ :=
@@ -563,13 +563,13 @@ def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern
   | .KU t => .KU (t.replaceP src dst)
   | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
 
-lemma replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
+theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
     (h : src.eval tv = dst.eval tv) (fp : GFactPattern Sig) :
     (fp.replaceP src dst).eval tv = fp.eval tv := by
   cases fp <;> simp [replaceP, eval, List.map_map, Function.comp_def,
     GTermPattern.replaceP_eval h]
 
-lemma eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
+theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
     (tv : Sig.TermValuation) :
     (fp.subst σ).eval tv = fp.eval (fun id => (σ id).eval tv) := by
   cases fp <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
@@ -581,12 +581,12 @@ def wellFormed : GFactPattern Sig → Bool
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTermPattern.wellFormed
 
-@[simp] lemma wellFormed_In (t : Sig.GTermPattern) : (In t).wellFormed = t.wellFormed := rfl
-@[simp] lemma wellFormed_Out (t : Sig.GTermPattern) : (Out t).wellFormed = t.wellFormed := rfl
-@[simp] lemma wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
-@[simp] lemma wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
-@[simp] lemma wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
-@[simp] lemma wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+@[simp] theorem wellFormed_In (t : Sig.GTermPattern) : (In t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_Out (t : Sig.GTermPattern) : (Out t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
 
@@ -595,17 +595,17 @@ def constructorOnly : GFactPattern Sig → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t => t.constructorOnly
   | .ProtoFact _ args => args.all GTermPattern.constructorOnly
 
-@[simp] lemma constructorOnly_In (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
     (In t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_Out (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_Out (t : Sig.GTermPattern) :
     (Out t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_Fr (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_Fr (t : Sig.GTermPattern) :
     (Fr t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_KD (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_KD (t : Sig.GTermPattern) :
     (KD t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_KU (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
     (KU t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+@[simp] theorem constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
 def toString : GFactPattern Sig → String
@@ -648,7 +648,7 @@ def ofAction : GAction Sig → GActionPattern Sig
   | .KU t => .KU (.concrete t)
   | .ProtoAction a args => .ProtoAction a (args.map .concrete)
 
-@[simp] lemma eval_ofAction (a : GAction Sig) (tv : Sig.TermValuation) :
+@[simp] theorem eval_ofAction (a : GAction Sig) (tv : Sig.TermValuation) :
     (ofAction a).eval tv = a := by
   cases a <;> simp [ofAction, eval, List.map_map, Function.comp_def]
 
@@ -656,9 +656,9 @@ def metas : GActionPattern Sig → List TermMetaId
   | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTermPattern.metas
 
-@[simp] lemma metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
-@[simp] lemma metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
-@[simp] lemma metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+@[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
+@[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] theorem metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
     (ProtoAction a args).metas = args.flatMap GTermPattern.metas := rfl
 
 /-- All meta IDs in this pattern are below the (exclusive) bound. -/
@@ -668,12 +668,12 @@ def metaLt (ap : GActionPattern Sig) (bound : TermMetaId) : Prop :=
 instance (ap : GActionPattern Sig) (bound : TermMetaId) : Decidable (ap.metaLt bound) :=
   List.decidableBAll _ ap.metas
 
-lemma metaLt_mono {ap : GActionPattern Sig} {b1 b2 : TermMetaId}
+theorem metaLt_mono {ap : GActionPattern Sig} {b1 b2 : TermMetaId}
     (h : ap.metaLt b1) (hle : b1.val ≤ b2.val) : ap.metaLt b2 :=
   fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
-lemma eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
+theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
     (h : ∀ id ∈ ap.metas, tv₁ id = tv₂ id) : ap.eval tv₁ = ap.eval tv₂ := by
   cases ap with
   | K t => exact congrArg GAction.K (GTermPattern.eval_congr t h)
@@ -681,7 +681,7 @@ lemma eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
   | ProtoAction a args =>
     exact congrArg (GAction.ProtoAction a) (GTermPattern.map_eval_congr args h)
 
-lemma eval_eq_of_metaLt {ap : GActionPattern Sig} {bound : TermMetaId}
+theorem eval_eq_of_metaLt {ap : GActionPattern Sig} {bound : TermMetaId}
     (hlt : ap.metaLt bound) (tv₁ tv₂ : Sig.TermValuation)
     (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
     ap.eval tv₁ = ap.eval tv₂ :=
@@ -692,7 +692,7 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActio
   | .KU t => .KU (t.subst σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
-lemma eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig)
+theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig)
     (tv : Sig.TermValuation) :
     (ap.subst σ).eval tv = ap.eval (fun id => (σ id).eval tv) := by
   cases ap <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
@@ -705,7 +705,7 @@ def replaceP (ap : GActionPattern Sig) (src dst : Sig.GTermPattern) : GActionPat
   | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.replaceP · src dst))
 
 /-- Replacing along an equation that holds under `tv` preserves evaluation. -/
-lemma replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
+theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
     (h : src.eval tv = dst.eval tv) (ap : GActionPattern Sig) :
     (ap.replaceP src dst).eval tv = ap.eval tv := by
   cases ap <;> simp [replaceP, eval, List.map_map, Function.comp_def,
@@ -723,11 +723,11 @@ def constructorOnly : GActionPattern Sig → Bool
   | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTermPattern.constructorOnly
 
-@[simp] lemma constructorOnly_K (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_K (t : Sig.GTermPattern) :
     (K t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_KU (t : Sig.GTermPattern) :
+@[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
     (KU t).constructorOnly = t.constructorOnly := rfl
-@[simp] lemma constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+@[simp] theorem constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
     (ProtoAction a args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
 def toString : GActionPattern Sig → String

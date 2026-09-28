@@ -27,32 +27,32 @@ variable {Sig : GProtocolSignature}
 -- Membership plumbing
 -- ============================================================================
 
-@[simp] lemma GState.mem_def {s : GState Sig} {f : GFact Sig} :
+@[simp] theorem GState.mem_def {s : GState Sig} {f : GFact Sig} :
     f ∈ s ↔ f ∈ s.linear ∨ f ∈ s.persistent :=
   Iff.rfl
 
-@[simp] lemma not_mem_initialState (f : GFact Sig) : f ∉ (initialState : GState Sig) := by
+@[simp] theorem not_mem_initialState (f : GFact Sig) : f ∉ (initialState : GState Sig) := by
   simp
 
-lemma GDetailedTrace.actionAtIdx_intro {dt : GDetailedTrace Sig} {a : GAction Sig}
+theorem GDetailedTrace.actionAtIdx_intro {dt : GDetailedTrace Sig} {a : GAction Sig}
     {i : Nat} (hi : i < dt.length)
     (hmem : a ∈ dt[i].label) :
     dt.actionAtIdx a i :=
   ⟨hi, hmem⟩
 
-lemma GStep.mem_premise {step : GStep Sig} {f : GFact Sig} :
+theorem GStep.mem_premise {step : GStep Sig} {f : GFact Sig} :
     f ∈ step.premise ↔
       ∃ fp ∈ step.lawfulRule.rule.premises,
         fp.evalT step.theory step.valuation = f := by
   simp [GStep.premise]
 
-lemma GStep.mem_label {step : GStep Sig} {a : GAction Sig} :
+theorem GStep.mem_label {step : GStep Sig} {a : GAction Sig} :
     a ∈ step.label ↔
       ∃ ap ∈ step.lawfulRule.rule.actions,
         ap.evalT step.theory step.valuation = a := by
   simp [GStep.label]
 
-lemma GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
+theorem GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
     f ∈ step.conclusion ↔
       ∃ fp ∈ step.lawfulRule.rule.conclusions,
         fp.evalT step.theory step.valuation = f := by
@@ -60,7 +60,7 @@ lemma GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
 
 /-- A step's conclusions are available in its post-state: linear conclusions join the linear
 multiset, persistent ones the persistent set. -/
-lemma GTransition.conclusion_mem {registry : GRuleRegistry Sig}
+theorem GTransition.conclusion_mem {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     {f : GFact Sig} (hf : f ∈ ra.conclusion) : f ∈ s' := by
   cases h with
@@ -77,19 +77,19 @@ lemma GTransition.conclusion_mem {registry : GRuleRegistry Sig}
 -- Transition inversion
 -- ============================================================================
 
-lemma GTransition.rule_mem {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.rule_mem {registry : GRuleRegistry Sig} {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.lawfulRule ∈ registry.rules := by
   cases h; assumption
 
-lemma GTransition.side {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.side {registry : GRuleRegistry Sig} {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.sideConditionsHold := by
   cases h; assumption
 
 /-- All premises of a step are available in its pre-state: linear premises are
 part of the linear state, persistent premises are in the persistent set. -/
-lemma GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ∀ f ∈ ra.premise, f ∈ s := by
   cases h with
@@ -108,7 +108,7 @@ lemma GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState Si
 -- Trace decomposition and fact origination
 -- ============================================================================
 
-private lemma GSteps.nil_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+private theorem GSteps.nil_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
     dt = [] → s = s₀ := by
   cases h with
@@ -116,11 +116,11 @@ private lemma GSteps.nil_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState
   | ext h1 h2 => intro heq; exact absurd heq (by simp)
 
 /-- Inversion: a run of the empty trace stays put. -/
-lemma GSteps.nil_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.nil_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
     (h : GSteps registry s₀ [] s) : s = s₀ :=
   h.nil_inv_aux rfl
 
-private lemma GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+private theorem GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
     ∀ {tr : GDetailedTrace Sig} {ra : GStep Sig}, dt = tr ++ [ra] →
     ∃ s', GSteps registry s₀ tr s' ∧ GTransition registry s' ra s := by
@@ -134,7 +134,7 @@ private lemma GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GStat
 
 /-- Inversion: a run of `tr ++ [ra]` is a run of `tr` followed by one
 transition for `ra`. -/
-lemma GSteps.snoc_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.snoc_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
     {tr : GDetailedTrace Sig} {ra : GStep Sig}
     (h : GSteps registry s₀ (tr ++ [ra]) s) :
     ∃ s', GSteps registry s₀ tr s' ∧ GTransition registry s' ra s :=
@@ -142,7 +142,7 @@ lemma GSteps.snoc_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
 
 /-- Decompose a run at index `i`: the prefix of length `i` reaches some state
 from which the `i`-th step makes a transition. -/
-lemma GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
+theorem GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
     {dt : GDetailedTrace Sig} : ∀ {s : GState Sig}, GSteps registry s₀ dt s →
     ∀ {i : Nat}, (hi : i < dt.length) →
     ∃ s₁ s₂, GSteps registry s₀ (dt.take i) s₁ ∧ GTransition registry s₁ dt[i] s₂ := by
@@ -167,7 +167,7 @@ lemma GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
 
 /-- A fact in the reached state is either initial or was concluded by some
 step of the run. -/
-lemma GSteps.mem_origin {registry : GRuleRegistry Sig} {s₀ : GState Sig}
+theorem GSteps.mem_origin {registry : GRuleRegistry Sig} {s₀ : GState Sig}
     {dt : GDetailedTrace Sig} : ∀ {s : GState Sig}, GSteps registry s₀ dt s →
     ∀ {f : GFact Sig}, f ∈ s →
     f ∈ s₀ ∨ ∃ j, ∃ hj : j < dt.length, f ∈ dt[j].conclusion := by
@@ -210,7 +210,7 @@ lemma GSteps.mem_origin {registry : GRuleRegistry Sig} {s₀ : GState Sig}
 /-- **Fact origination**: a fact available after the first `i` steps was
 concluded by an earlier step `j < i` whose rule is registered and whose side
 conditions hold. -/
-lemma fact_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem fact_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {i : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) s₁)
     {f : GFact Sig} (hf : f ∈ s₁) :
@@ -230,7 +230,7 @@ lemma fact_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 /-- **Action origination**: an action observed at index `i` was emitted by the
 step at `i`; that step's rule is registered, its side conditions hold, and its
 premises were available in the state reached by the first `i` steps. -/
-lemma actionAtIdx_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem actionAtIdx_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {a : GAction Sig} {i : Nat}
     (h : dt.actionAtIdx a i) :
     ∃ hi : i < dt.length, a ∈ dt[i].label ∧

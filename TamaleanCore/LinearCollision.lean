@@ -27,7 +27,7 @@ namespace TamaleanCore
 variable {Sig : GProtocolSignature}
 
 /-- Two elements of a list of length `≤ 1` are equal. -/
-private theorem eq_of_mem_length_le_one {α : Type*} {l : List α} (h : l.length ≤ 1)
+private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
     {a b : α} (ha : a ∈ l) (hb : b ∈ l) : a = b := by
   rcases l with _ | ⟨x, _ | ⟨y, t⟩⟩
   · simp at ha

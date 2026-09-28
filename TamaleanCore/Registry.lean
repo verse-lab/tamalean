@@ -82,27 +82,27 @@ def wellFormed : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.wellFormed
 
 /-- The condition only depends on the valuation's values at its metas. -/
-lemma eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
+theorem eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
     (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.eval tv₁ ↔ c.eval tv₂ := by
   cases c with
   | isFresh t => rw [eval, eval, GTermPattern.eval_congr t h]
   | isConst t => rw [eval, eval, GTermPattern.eval_congr t h]
 
-lemma evalT_congr {Sig : GProtocolSignature} (T : GTheory Sig)
+theorem evalT_congr {Sig : GProtocolSignature} (T : GTheory Sig)
     {tv₁ tv₂ : Sig.TermValuation} (c : GTermCondition Sig.toGTermSignature)
     (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.evalT T tv₁ ↔ c.evalT T tv₂ := by
   cases c with
   | isFresh t => rw [evalT, evalT, GTermPattern.eval_congr t h]
   | isConst t => rw [evalT, evalT, GTermPattern.eval_congr t h]
 
-lemma evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
+theorem evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
     (σ : TermMetaId → Sig.GTermPattern)
     (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
     (c.subst σ).evalT T tv ↔ c.evalT T (fun id => (σ id).eval tv) := by
   cases c <;> simp [subst, evalT, GTermPattern.eval_subst]
 
 
-lemma eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
+theorem eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
     (tv : TermValuation TSig) :
     (c.subst σ).eval tv ↔ c.eval (fun id => (σ id).eval tv) := by
   cases c <;> rw [subst, eval, eval, GTermPattern.eval_subst]
@@ -223,35 +223,35 @@ def valid (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
            && step.conclusionsProtocolOnly
            && step.actionsProtocolOnly
 
-lemma wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
+theorem wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.wellScoped = true := by
   cases role <;> simp [valid, Bool.and_eq_true] at h
   · exact h.1.1.1
   · exact h.1.1
 
-lemma wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
+theorem wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.wellFormed = true := by
   cases role <;> simp [valid, Bool.and_eq_true] at h
   · exact h.1.1.2
   · exact h.1.2
 
-lemma constructorOnly_of_valid {step : GProtocolRule Sig} {role : RuleRole}
+theorem constructorOnly_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.constructorOnly = true := by
   cases role <;> simp [valid, Bool.and_eq_true] at h
   · exact h.1.2
   · exact h.2
 
-lemma premisesProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem premisesProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.premisesProtocolOnly = true := by
   simp [valid, Bool.and_eq_true] at h
   exact h.2.1.1
 
-lemma conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.conclusionsProtocolOnly = true := by
   simp [valid, Bool.and_eq_true] at h
   exact h.2.1.2
 
-lemma actionsProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem actionsProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.actionsProtocolOnly = true := by
   simp [valid, Bool.and_eq_true] at h
   exact h.2.2
@@ -312,7 +312,7 @@ def names (registry : GRuleRegistry Sig) : List String :=
 
 /-- Every registered rule passes its role's validity check — by construction,
 since each `GLawfulProtocolRule` carries the proof. -/
-lemma rules_valid (registry : GRuleRegistry Sig) :
+theorem rules_valid (registry : GRuleRegistry Sig) :
     ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.valid lawfulRule.role = true :=
   fun lawfulRule _ => lawfulRule.valid
 

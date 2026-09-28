@@ -110,19 +110,19 @@ def argwiseAlongListCert (argwise : TSig.FunSym → Bool) : List (GTerm TSig) �
 
 end
 
-@[simp] lemma argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
+@[simp] theorem argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
     argwiseAlongListCert argwise ts = ts.all (argwiseAlongCert argwise) := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [argwiseAlongListCert, ih]
 
-@[simp] lemma argwiseAlongCert_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
+@[simp] theorem argwiseAlongCert_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
     (fresh (TSig := TSig) n).argwiseAlongCert argwise = true := rfl
 
-@[simp] lemma argwiseAlongCert_const (argwise : TSig.FunSym → Bool) (s : String) :
+@[simp] theorem argwiseAlongCert_const (argwise : TSig.FunSym → Bool) (s : String) :
     (const (TSig := TSig) s).argwiseAlongCert argwise = true := rfl
 
-@[simp] lemma argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+@[simp] theorem argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTerm TSig)) :
     (func f args).argwiseAlongCert argwise = (argwise f && args.all (argwiseAlongCert argwise)) := by
   rw [show (func f args).argwiseAlongCert argwise
@@ -150,20 +150,20 @@ def argwiseAlongListCert (argwise : TSig.FunSym → Bool) : List (GTermPattern T
 
 end
 
-@[simp] lemma argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool)
+@[simp] theorem argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :
     argwiseAlongListCert argwise ps = ps.all (argwiseAlongCert argwise) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [argwiseAlongListCert, ih]
 
-@[simp] lemma argwiseAlongCert_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
+@[simp] theorem argwiseAlongCert_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).argwiseAlongCert argwise = true := rfl
 
-@[simp] lemma argwiseAlongCert_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
+@[simp] theorem argwiseAlongCert_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
     (concrete t).argwiseAlongCert argwise = t.argwiseAlongCert argwise := rfl
 
-@[simp] lemma argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+@[simp] theorem argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
     (func f args).argwiseAlongCert argwise
       = (argwise f && args.all (argwiseAlongCert argwise)) := by
@@ -187,20 +187,20 @@ def concreteNormalList (nrm : GTerm TSig → GTerm TSig) : List (GTermPattern TS
 
 end
 
-@[simp] lemma concreteNormalList_eq (nrm : GTerm TSig → GTerm TSig)
+@[simp] theorem concreteNormalList_eq (nrm : GTerm TSig → GTerm TSig)
     (ps : List (GTermPattern TSig)) :
     concreteNormalList nrm ps = ps.all (concreteNormal nrm) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [concreteNormalList, ih]
 
-@[simp] lemma concreteNormal_metaVar (nrm : GTerm TSig → GTerm TSig) (id : TermMetaId) :
+@[simp] theorem concreteNormal_metaVar (nrm : GTerm TSig → GTerm TSig) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).concreteNormal nrm = true := rfl
 
-@[simp] lemma concreteNormal_concrete (nrm : GTerm TSig → GTerm TSig) (t : GTerm TSig) :
+@[simp] theorem concreteNormal_concrete (nrm : GTerm TSig → GTerm TSig) (t : GTerm TSig) :
     (concrete t).concreteNormal nrm = decide (nrm t = t) := rfl
 
-@[simp] lemma concreteNormal_func (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym)
+@[simp] theorem concreteNormal_func (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
     (func f args).concreteNormal nrm = args.all (concreteNormal nrm) := by
   rw [show (func f args).concreteNormal nrm = concreteNormalList nrm args from rfl,
@@ -213,7 +213,7 @@ def argwiseNormal (nrm : GTerm TSig → GTerm TSig) (argwise : TSig.FunSym → B
     (p : GTermPattern TSig) : Bool :=
   p.argwiseAlongCert argwise && p.concreteNormal nrm
 
-@[simp] lemma argwiseNormal_metaVar (nrm : GTerm TSig → GTerm TSig)
+@[simp] theorem argwiseNormal_metaVar (nrm : GTerm TSig → GTerm TSig)
     (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).argwiseNormal nrm argwise = true := rfl
 
