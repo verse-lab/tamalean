@@ -1,5 +1,6 @@
 import TamaleanCore.AtomicSources
 import TamaleanCore.KeyedExtraction
+import TamaleanCore.ConstructorSources
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.HybridChecks
@@ -285,10 +286,56 @@ def derivedHonestFreshKUFlatSources : SourceRefinement registry where
             (GRuleRegistry.frFromFresh_of_B (by decide)) t hokt) }
     else raw
 
-/-- The flat source list: all derived, with the knowledge-chase hops fused. -/
+open TamaleanCore.DerivedSources.Keyed in
+/-- `KU` of every other constructor application — a pair, a hash — by the generic
+`compoundKUSchemas`: constructed from the arguments, or extracted from an output at a position
+that could be the query (`TamaleanCore.ConstructorSources`).  For `KU(<'1', x>)` that is Tamarin's
+split into `KU('1')` and `KU(x)`, plus the coercion of the pair the attacker decrypts out of the
+first message, which Tamarin's normal form rules out and Tamalean's traces do not.  Every
+hypothesis is a registry `decide` except the atomicity oracle. -/
+def constructorKUSources : List (SourceRefinement registry) :=
+  compoundKUSchemas registry axioms protocolRules rfl (by decide) (by decide) (by decide)
+    (by decide) theory_argwiseAt (by decide) atomicMeta (by decide)
+    (fun htr => atomicMeta_oracle htr)
+
+section ConstructorKURegression
+open TamaleanCore.DerivedSources.Keyed
+
+/-! ### The constructor cases, pinned down
+
+`KU(<'1', ?2>)` — the payload of a first message — is constructed from `KU('1')` and `KU(?2)`
+(Tamarin's split), or it is the pair the attacker decrypts out of an initiator's first message
+under a key he knows.  `KU(h(?2))` is hashed, or decrypted out of a responder's reply.  A pair
+no output contains at a reachable position, `KU(<'3', ?2>)`, has Tamarin's split alone. -/
+
+private def pairKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (constP "1") (mv 2))) ⟨4⟩]
+private def hashKUCtx : Ctx protocolSig := [.factInState (.KU (hashP (mv 2))) ⟨4⟩]
+private def pair3KUCtx : Ctx protocolSig :=
+  [.factInState (.KU (pairP (constP "3") (mv 2))) ⟨4⟩]
+
+example : (compoundKUCases registry axioms .pair [constP "1", mv 2] pairKUCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.KU (constP "1"), .KU (mv 2)],
+     [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
+
+example : (compoundKUCases registry axioms .h [mv 2] hashKUCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.KU (mv 2)],
+     [.Out (secondCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
+
+example : (compoundKUCases registry axioms .pair [constP "3", mv 2] pair3KUCtx).map
+    FactSourceCase.ingredientFacts
+  = [[.KU (constP "3"), .KU (mv 2)]] := by decide +kernel
+
+end ConstructorKURegression
+
+/-- The flat source list: all derived, with the knowledge-chase hops fused.  The cipher
+schemas come first, the catch-all atomic `KU` schema after the constructor schemas it would
+otherwise shadow. -/
 def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
-  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
-    derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
+  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources]
+    ++ constructorKUSources
+    ++ [derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
 
 /-- Register the derived flat sources as the registry's **default**: every tactic
 front-end (`check!`, `refute_enter`, `chase`, `refute!`, …) now works without a
