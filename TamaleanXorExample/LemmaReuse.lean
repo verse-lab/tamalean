@@ -19,6 +19,13 @@ the instance because it compares the instantiated guard with the observation mod
   either `Create` binds `k`, and the other carries `k ⊕ (r ⊕ r)`, which is `k` only by
   nilpotence and the unit law.
 
+These are tests of the matcher.  Tamarin rejects `create_unique_xor` and the lemma `fHash`
+below as ill-formed: `⊕` is a reducible symbol of its xor theory (`xorReducibleFunSig`,
+`Term/Maude/Signature.hs`), and a formula may not contain one (`Theory/Tools/Wellformedness.hs`).
+They, and the hand-built contexts below, put side by side two forms of one term that a
+well-formed statement meets only after solving; `TamaleanDHExample.LemmaReuse` has such a
+well-formed case.
+
 The `decide` tests below evaluate the search's move (`saturationMove?`) and the checker's step
 in the kernel, on hand-built contexts: nilpotence under pairs, the unit, and a guard with xor
 structure whose variable takes the rest of an xor by AC matching.

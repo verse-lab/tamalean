@@ -377,11 +377,13 @@ def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n :
 /-- The first match of the guards `gs`, extending `σ`/`ρ`, that `p` accepts; `virt` collects
 the observations still to be added that it uses.  An observation is matched syntactically, and,
 when that leads to no match of the whole guard and the observation has a normal form (computed
-at first use), by `modE` against its normal form. -/
+at first use), by `modE` against its normal form, skipping the matchers that `same` equates with
+the syntactic one already tried. -/
 def findGuardMatch {α : Type}
     (obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
       Option (Thunk (GActionPattern Sig))))
     (modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig))
+    (same : Bindings Sig → Bindings Sig → Bool)
     (p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α) :
     List (GActionPattern Sig × TimeMetaId) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
       List (ObsSrc Sig) → Option α
@@ -390,11 +392,13 @@ def findGuardMatch {α : Type}
       obs.findSome? fun (A, s, src, An) =>
         if !G.sameHead A || !(ρ.all fun b => b.1 != i || b.2 == s) then none else
         let next := fun σ' =>
-          findGuardMatch obs modE p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
+          findGuardMatch obs modE same p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
             (match src with | .real => virt | _ => src :: virt)
-        match (matchActionPat G A σ).bind next with
+        let syn := matchActionPat G A σ
+        match syn.bind next with
         | some r => some r
-        | none => An.bind fun An => (modE G An.get σ).findSome? next
+        | none => An.bind fun An =>
+            ((modE G An.get σ).filter fun σ' => !(syn.any (same · σ'))).findSome? next
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
 an instance with one says nothing new. -/
@@ -482,7 +486,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
             decide (φ' = φ ∧ ρ' = ρ)
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
         findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ)
-          (fun σ ρ virt =>
+          (sameBindingsModE T defs n) (fun σ ρ virt =>
           match virt with
           | .ku t s :: _ =>
               if memo.kuLogged.contains (t, s) then none
