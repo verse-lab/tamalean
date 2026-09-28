@@ -14,8 +14,9 @@ property of the registry decided once:
   before `#s` (Tamarin's rule turning a `KU` premise into a `KU` action), and a lemma whose guard
   mentions `KU` matches against it.
 * `kuFact`: conversely, every rule logging `KU p` concludes `KU p` (`kuConcludedB`), so a logged
-  `KU t` at `#j` is a reachable fact at a later slot, whose sources the search then solves, as
-  Tamarin solves a `KU` action.
+  `KU t` at `#j` is a reachable fact at the slot right after `#j`, with no step between them,
+  whose sources the search then solves, as Tamarin solves a `KU` action by the rule instance at
+  `#j`: whatever produced it happened at or before `#j`.
 * `inLog`: every rule concluding `In p` is the attacker's send, which logs `K p` and has the
   premise `KU p` (`inFromSendB`), so a reachable `In t` was sent at a step before, with `K t` and
   a reachable `KU t` there.
@@ -111,14 +112,27 @@ def kuConcludedB (registry : GRuleRegistry Sig) : Bool :=
     | .KU p => decide (GFactPattern.KU p ∈ lr.rule.conclusions)
     | _ => true
 
+/-- No step lies strictly between `s` and `t`: `∀#k. ¬(#s < #k) ∨ ¬(#k < #t)`, the bound `k`
+distinct from both.  The ordering reasoning (`before`, `adjEdges`) reads it off as `#x ≤ #s` for
+every `#x < #t` of the context, and `#t ≤ #y` for every `#s < #y`. -/
+def Constraint.adjacent (s t k : TimeMetaId) : Constraint Sig :=
+  .formula (.allT k (.or (.atom false (.tLt s k)) (.atom false (.tLt k t))))
+
 /-- **The `kuFact t j` reduction**: the context's logged `KU t` at `#j` is reachable at a fresh
-slot after `#j`.  Tamarin solves a `KU` action like a `KU` premise; this lets the sources of
-`KU t` (the exposure analysis, say) take over. -/
+slot `#p` right after `#j`: `#j < #p`, and no step lies strictly between them
+(`Constraint.adjacent`), since `#p` is `#j + 1`.  The sources of the reachable `KU t` (the
+exposure analysis, say) then take over: they place its producing step before `#p`, hence at or
+before `#j`, and everything that step needs strictly before `#j`.  Tamarin solves a `KU t`
+action at `#j` by the attacker's rule instance at `#j` itself (`solveAction`, CR-rule `S_at`,
+in `Theory/Constraint/Solver/Goals.hs`), whose premises lie before `#j` (`DG2_{2,u}`, in
+`Reduction.hs`).  Here the producing step lies at or before `#j`, which gives the ordering
+reasoning (`before`) the same consequences for everything that step needs. -/
 def checkKuFactReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (j : TimeMetaId) : Option (List (Ctx Sig)) :=
   if kuConcludedB registry && ctx.contains (Constraint.observed (.KU t) j) then
     let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    some [[Constraint.factInState (.KU t) p, Constraint.ltIdx j p] ++ ctx]
+    some [[Constraint.factInState (.KU t) p, Constraint.ltIdx j p,
+      Constraint.adjacent j p ⟨ctxSlotCeil ctx + 1⟩] ++ ctx]
   else none
 
 theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -158,14 +172,28 @@ theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) {dt : GDetaile
         exact Nat.lt_irrefl _ this
       have hjp : j ≠ p := hfresh _ hmem j (by simp [Constraint.observed, Constraint.timeMetas,
         NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
+      have hjk : j ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
+        intro h
+        have := slot_lt_ctxSlotCeil hmem (s := j) (by simp [Constraint.observed,
+          Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+          TraceFormula.timeMetas])
+        rw [h] at this
+        exact Nat.lt_irrefl _ (Nat.lt_of_succ_lt this)
+      have hpk : p ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
+        simp [p]
       refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p (iv j + 1), ?_⟩
       intro c hc
       simp only [List.cons_append, List.nil_append, List.mem_cons] at hc
-      rcases hc with rfl | rfl | hc
+      rcases hc with rfl | rfl | rfl | hc
       · refine ⟨st, ?_, by simpa [evalT_KU] using hin⟩
         simpa [TimeValuation.set] using hst
       · simp [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
           TimeValuation.set, hjp]
+      · -- `#p` is `#j + 1`: nothing lies strictly between them
+        simp only [Constraint.adjacent, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+        intro v
+        simp only [TimeValuation.set, hjk, hjp, hpk, ↓reduceIte]
+        omega
       · refine (Constraint.holds_congr_iv registry dt tv c ?_).mp (henv c hc)
         intro u hu
         simp [TimeValuation.set, hfresh c hc u hu]
