@@ -6,14 +6,14 @@ import TamaleanCore.RefutationInteractive
 
 `certify` states the property and nothing else — the plan is synthesized, not
 written — yet the proofs below carry only Lean's own axioms.  That combination
-is what `check?` and `check!` each miss:
+is what `check!` misses; `check?` is `certify` with the interactive tactics'
+messages:
 
 | tactic  | search runs        | plan checked by | axioms                    |
 |---------|--------------------|-----------------|---------------------------|
 | `check` | you wrote the plan | kernel          | clean                     |
-| `check?`| kernel             | kernel          | clean, but corpus-scale goals exhaust it |
 | `check!`| native (trusted)   | native (trusted)| `ofReduceBool`            |
-| `certify`| **elaborator**    | **kernel**      | **clean**                 |
+| `certify`, `check?`| **elaborator** | **kernel** | **clean**             |
 
 The search runs compiled during elaboration, where computation leaves no trace
 in the proof term; only its *result* — a plan — reaches the kernel, which
