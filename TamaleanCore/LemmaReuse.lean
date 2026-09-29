@@ -20,11 +20,10 @@ once: it records the instances taken on a path, and takes only instances that ad
 context does not already hold.
 
 `certify` seeds lemmas into the property's refutation, `certify_leaf` into the leaf it closes,
-and `reuse` at any point of an interactive refutation.  A model registers the lemmas
-they seed by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes
-them explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`,
-say) is not seeded again (`seededIn`).  The step-by-step tactics seed
-nothing.
+and `reuse` at any point of an interactive refutation.  A model registers the lemmas they seed
+by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes them
+explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
+not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 -/
 
 namespace TamaleanCore
