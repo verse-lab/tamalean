@@ -84,9 +84,9 @@ theorem nonce_secrecy_escape_hatch : nonceSecrecyProperty := by
 The `producer` reduction surfaces `ltIdx p slot` (the producing step is
 strictly before the consuming one); the leaves realize it as a `Nat`
 inequality and the fixed cocktail closes.  The checker's own ordering is
-small — `TimeGuard.before` chains the context's `<` and `=` atoms for the
-closers `timeGuardClash` and `orderClash` — and where it does not close a
-leaf, `omega`/`grind` do the arithmetic.
+small — `before` (`TimeGuard.lean`) chains the context's `<`, `=` and adjacency
+atoms for the closers `timeGuardClash` and `orderClash` — and where it does
+not close a leaf, `omega`/`grind` do the arithmetic.
 -/
 
 set_option maxHeartbeats 2000000 in

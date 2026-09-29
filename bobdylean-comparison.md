@@ -70,13 +70,16 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
   this"). A signature source derived from the rules (`TamaleanDHExample/SignatureCheck.lean`,
   by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
-  `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 126 theorems (2,690 and 53 when this
+  `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 139 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on
   `ExtractStep.isSubterm` (`DerivedSources.lean:438-445`), which has no theory-aware
-  analogue when a right-hand side is *constructed* rather than contained. So the stack is
-  stated for registries without theory-deconstruction rules (`GRuleRegistry.Standard`);
-  models over an equational builtin get their sources from analyses checked over every rule
-  instead (`ExposureCover.lean`, `InvariantCover.lean`, `KeyedOrigin.lean`).
+  analogue when a right-hand side is *constructed* rather than contained. So anchoring,
+  keyed extraction and the derived sources are stated for registries without
+  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:237-241`);
+  `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
+  over a builtin get their other sources from analyses checked over every rule
+  (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
+  `KeyedOrigin.lean`).
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".
@@ -118,9 +121,13 @@ right-hand side.
 
 * **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of
   `checkPlan … = true`: a `decide` proof in `check` (`RefutationTactic.lean:867-869`, first
-  evaluated via `Kernel.whnf`, `kernelWhnf` at `:158`), and `Eq.refl true` in `certify` and
-  the step tactics (`closeWithPlan`, `RefutationInteractive.lean:210-217`). So any
-  normalizer we adopt must be structurally recursive. DyLean can afford well-founded
+  evaluated via `Kernel.whnf`, `kernelWhnf` at `:158`), and `Eq.refl true` in the tactics
+  that close a leaf with a plan — `certify`, `certify_leaf`, `refute`, `close_suffix`,
+  `rclose`, bare `chase` when it closes the leaf (`closeWithPlan`,
+  `RefutationInteractive.lean:210-217`). A single step (`rstep`, `chase`, `origin`,
+  `collide`) proves its `checkReductionPruned` equation by `mkDecideProof` after
+  `kernelWhnf` (`applyReductionCore`, `:222-233`). So any normalizer we adopt must be
+  structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan
   instead, for iterating on a slow proof; a proof that stays must pass the kernel.)

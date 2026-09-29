@@ -144,17 +144,21 @@ as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
 selected refinement, with no composition/overlap diagnostics.
 
 Refinements, hand-written or derived (§3), are `SourceRefinement` values for a
-fact schema of any kind (`KU`, `KD`, or a protocol fact).
+fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
+`TermSourceRefinement` wrapper (`Sources.lean`, unused by the models) expands a
+`KU`-only term refinement, optionally with AND--OR cases, into a
+`SourceRefinement`.
 
 ### 1.4 Refinements are used only by fact-producer reductions
 
 Refinement lists are threaded through `checkReduction`, `checkPlan`, their
-soundness theorems, and the `using refs` clause of every tactic (`check plan
-using refs`, `certify using refs`, …). A `producer F` reduction first tries the
-selected proof-carrying AND--OR refinement and otherwise branches over
-`(registry.resolveSources refs F).rules`. Without `using`, a tactic takes the
-registry's `DefaultSources` instance, which is `[]` — conservative raw-source
-behavior — unless the model registers its own list (`Sources.lean`).
+soundness theorems, and the `using refs` clause of every tactic that resolves
+sources (`check plan using refs`, `certify using refs`, …). A `producer F`
+reduction first tries the selected proof-carrying AND--OR refinement and
+otherwise branches over `(registry.resolveSources refs F).rules`. Without
+`using`, a tactic takes the registry's `DefaultSources` instance, which is `[]`
+— conservative raw-source behavior — unless the model registers its own list
+(`Sources.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -191,8 +195,7 @@ Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
 secret. The recursive `Covered` abstraction exists separately.
 
-The structural refutation checker nevertheless cannot yet perform a complete
-attacker-deduction chase:
+The structural refutation checker's attacker-deduction chase has these pieces:
 
 - `consumes` now supports ordinary persistent facts through `factInState`
   (`K(s) -> KU(s)`), while retaining the specialised `frPremise` result for
@@ -217,8 +220,10 @@ sound because every followed premise lies before its producer), and
 extraction boundary with explicit decryption-key obligations. MinimalPSK packages
 that semantic result as six hand-written proof-carrying AND--OR refinements
 (`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
-refinements for any standard registry (`DerivedSources`, `Anchoring`,
-`KeyedExtraction`, `AtomicSources`, `ConstructorSources`); MinimalPSK's
+refinements: for standard registries (`GRuleRegistry.Standard`: `DerivedSources`,
+`Anchoring`, `KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
+facts, also over an equational builtin's rules (`StandardWith`:
+`AtomicSources`). MinimalPSK's
 registered default, `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`), is
 built from them, with the model supplying its schemas, `decide`-checked side
 conditions, and a short atomicity proof (`atomicMeta_oracle`). Models over an
@@ -376,7 +381,8 @@ Currently missing:
 
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker,
-  beyond chaining the context's `<` and `=` atoms (`TimeGuard.before`);
+  beyond chaining the context's `<`, `=` and adjacency atoms (`before`,
+  `TimeGuard.lean`);
 - congruence closure for message equalities: an equation is used one at a time
   (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
   definition of a metavariable (`openContra`);
@@ -477,14 +483,19 @@ and the proof trusts the Lean compiler.)
 
 ## 7. Term theory and rewrite semantics
 
-Trace terms are taken modulo the registry's equational theory, decided by a
-normalizer certified against the specification (`GTheory`, `NormalizerCert` in
-`NormalizationSpec.lean`): the certified theory of the model's equational
-builtin, if any (Diffie-Hellman, xor, multiset: `TamaleanTheories`), with the
-model's destructor axioms layered on it (`RTheory.withDestructors`) and ground
-equations above those (`RTheory.withGround`). Every step's premises, actions,
-and conclusions are the normalized instances of its patterns, and
-`tamarinProperty` states a property over `E`-classes (`ModuloTheory.Holds`).
+Trace terms are taken modulo the registry's theory, a term normalizer
+(`GTheory`, `Theory.lean`). A `GTheory` need not be certified
+(`GTheory.ofNormalizer`): a `tamarinProperty` is a statement modulo `E` only
+through the registry's `ModuloTheory` instance, which names `E` and proves the
+normalizer faithful to it (`ModuloTheory.lean`), typically from a
+`NormalizerCert` (`NormalizationSpec.lean`). A frontend model's theory is the
+certified theory of its equational builtin, if any (Diffie-Hellman, xor,
+multiset: `TamaleanTheories`), with the model's destructor axioms layered on it
+(`RTheory.withDestructors`) and ground equations above those
+(`RTheory.withGround`), and the frontend registers the instance. Every step's
+premises, actions, and conclusions are the normalized instances of its
+patterns, and `tamarinProperty` states a property over `E`-classes
+(`ModuloTheory.Holds`).
 Destructor symbols may appear in declared rewrite rules, from which attacker
 destruction steps are derived, but destructor applications are banned from
 protocol fact and action *patterns*. Section 7.1 records the remaining
@@ -501,8 +512,8 @@ Consequences:
   (`GRewriteRule.valid`) or have a ground right-hand side, one equation per
   head, and a model has at most one equational builtin.
 
-Any further equational theory needs its own normalizer and `NormalizerCert`
-proof.
+Any further equational theory needs its own normalizer and, for statements
+modulo `E`, a faithfulness proof (for example from a `NormalizerCert`).
 
 ### 7.1 Ground valuation well-formedness is not yet enforced
 
