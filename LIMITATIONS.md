@@ -421,9 +421,11 @@ In `TamaleanMinimalExample`:
   `nonceSecrecyWoHonestyPlan`, using the fact-only, proof-carrying
   `nonceSources` AND--OR refinements;
 - the full `nonce_secrecy` (with the `Reveal ∧ Honest` escape), both
-  noninjective agreement lemmas, the full running/fresh-or-reveal statement,
-  and injective agreement are proved by hand-written plans over
-  `agreementSources` (`RefutationPlans.lean`).
+  noninjective agreement lemmas, and injective agreement are proved by
+  hand-written plans over `agreementSources` (`RefutationPlans.lean`); the
+  full running/fresh-or-reveal statement is proved by `certify` there, since
+  its stored plan chased `Fresh` to the attacker's `fr` rule, which no longer
+  logs that action (as in Tamarin, `Fresh` is MinimalPSK's own action).
 
 Every `minimal.spthy` lemma that holds is now covered.  Plan *synthesis*
 remains the open automation problem: the plans are supplied proof data, and
