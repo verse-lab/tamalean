@@ -8,8 +8,8 @@ with a Lean expert. Performance is a first-class criterion here.
 ## 1. Three layers
 
 ```
-  Property (Lean Prop)                          -- SHALLOW
-        │  reflect (tactic, one-time)
+  Property: ModuloTheory.Holds registry φ       -- statement over E-classes
+        │  holds_iff, then reflect (tactic, one-time)
         ▼
   Refutation Plan  +  Ctx (List Constraint)     -- DEEP (reified data)
         │  checkPlan : Bool     (decidable)
@@ -24,34 +24,37 @@ with a Lean expert. Performance is a first-class criterion here.
 - **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer (Phase A) that *constructs* a `Plan`.
 - **`TamaleanCore/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
 
-## 2. Embedding: shallow property, deep proof
+## 2. Embedding: property modulo E, deep proof
 
-**The property language is shallow.** A user writes
+**The property is a deep formula, read modulo the theory.** A user writes
 `tamarinProperty All A B s #i. Secret(A,B,s)@i ==> (¬∃#j. K(s)@j) ∨ …`,
-which elaborates to an ordinary Lean `Prop` over `dt.actionAtIdx (…) i`, real
-`∀/∃/∧/∨/¬`, real `Nat` timepoints. There is no deep AST for the property that
-the user manipulates; it is genuine Lean logic. (This is why arbitrary Lean
-terms can appear in actions — the analogue of Yolo's mixed embedding, but for
-us the trace fragment is first-order and reifies completely.)
+which elaborates to `ModuloTheory.Holds registry φ`: `φ` is a deep
+`TraceFormula`, and `Holds` reads it over `E`-classes of traces, with no
+normalizer in the statement (`DSL.lean`, `ModuloTheory.lean`). The tactics
+rewrite it with `ModuloTheory.holds_iff`, which spends the registry's
+faithfulness to `E`, into the checker's reading and unfold that into an
+ordinary Lean `Prop` over `registry.actionAtIdx dt (…) i`, real `∀/∃/∧/∨/¬`,
+real `Nat` timepoints. (`tamarinCheckerProperty` states that shallow reading
+directly, for theorems about the checker itself.)
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
-tactic the negated consequent is *reflected once* into a deep `TraceFormula`
-(`reflectFormula`), normalised to NNF, and seeded — together with the reflected
-antecedent observations — as a `Ctx = List (Constraint Sig)`. A faithfulness
-bridge (`proveFormulaEvalIff` : the reflection evaluates back to the shallow
-Prop) is proved by `simp` at reflection time. From that point on **all proof
-structure is deep data**: a `Plan` is a finite tree whose internal nodes are
-`Reduction`s and whose leaves are `Closer`s, and `checkPlan : … → Bool` walks
-it. `checkPlan_sound` (one lemma) turns `checkPlan … = true` on a *realised*
+tactic the negated consequent of that shallow reading is *reflected once* into a
+deep `TraceFormula` (`reflectFormula`), normalised to NNF, and seeded — together
+with the reflected antecedent observations — as a `Ctx = List (Constraint Sig)`.
+A faithfulness bridge (`proveFormulaEvalIff` : the reflection evaluates back to
+the shallow Prop) is proved by `simp` at reflection time. From that point on
+**all proof structure is deep data**: a `Plan` is a finite tree whose internal
+nodes are `Reduction`s and whose leaves are `Closer`s, and `checkPlan : … → Bool`
+walks it. `checkPlan_sound` (one lemma) turns `checkPlan … = true` on a *realised*
 seed into `False`. So the whole proof is **proof-by-reflection over a
 deeply-embedded proof object**, discharged by the kernel's evaluation of
 `checkPlan` (`decide`, or `rfl` on a plan the search emitted) +
 `checkPlan_sound`. (The opt-in development mode `tamalean.nativeCheck` has
 compiled code evaluate it instead, as `native_decide` does.)
 
-Why deep here and shallow there: the property must be shallow to be
-*expressive* and to be what the user reads; the proof steps are deep so that
-(a) acceptance is a decidable Bool with a single soundness theorem (no
+Why the statement is modulo `E` and the proof deep: the statement is what the
+theorem means, so no normalizer may occur in it; the proof steps are deep so
+that (a) acceptance is a decidable Bool with a single soundness theorem (no
 per-step tactic trust), and (b) an untrusted synthesizer can search the exact
 same object the kernel will check.
 
@@ -64,8 +67,9 @@ same object the kernel will check.
 modulo the theory), `conclusionEq` (two rule instances that are one step),
 `instantiate` (a seeded lemma's, or any context universal's, leading
 universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
-knowledge between facts and actions), `stepActionEq`, `rewriteObserved`,
-`decomposeTermEq`, `decompose/openExists…` (logical bookkeeping). For each, `checkReduction registry refs ctx r :
+knowledge between facts and actions), `stepActionEq`,
+`rewriteObserved`/`rewriteFact`, `decomposeTermEq`, `decompose/openExists…`
+(logical bookkeeping). For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
@@ -82,27 +86,29 @@ arm + one soundness arm. Adding a primitive never enlarges the closer or the
 trust story.
 
 A **design-3 hybrid** variant (`checkPlanLeaves`/`check_open`) keeps the
-decidable *spine* but lets leaves the syntactic closer cannot discharge become
-ordinary Lean goals closed by `omega`/`grind` — i.e. a deliberate,
+decidable *spine* but lets leaves the closer (`checkCloserT`) cannot discharge
+become ordinary Lean goals closed by `omega`/`grind` — i.e. a deliberate,
 locally-scoped drop back to shallow reasoning where deep bookkeeping would
-otherwise multiply. This is how timepoint ordering was added without new closer
-vocabulary.
+otherwise multiply. This is how timepoint ordering was first added, without new
+closer vocabulary; `certify` has no Lean leaves, so the ordering closers above
+came later.
 
 ## 4. What is left to tactics (the shallow parts)
 
 Three distinct shallow roles, none of which is the "real" proof search:
 
 1. **The reflection bridge** (`check`/`check_open`, `RefutationTactic.lean`):
-   intros, unfold, reflect the goal, build the seed `Ctx` + realisation
-   witness, `decide`/`mkDecideProof` the `checkPlan … = true` equation, apply
-   `checkPlan_sound`, wrap in `Classical.byContradiction`. This is glue, not
-   search — it is linear in the goal, and it is the same for every property.
+   rewrite a `tamarinProperty` with `holds_iff`, intros, unfold, reflect the
+   goal, build the seed `Ctx` + realisation witness, `decide`/`mkDecideProof`
+   the `checkPlan … = true` equation, apply `checkPlan_sound`, wrap in
+   `Classical.byContradiction`. This is glue, not search — it is linear in the
+   goal, and it is the same for every property.
 2. **Hybrid leaf discharge** (`check_open`): per open leaf, realise the
    constraints as hypotheses and run a fixed cocktail (`simp … ; omega/grind`).
    Shallow Lean-context reasoning, deliberately confined to the leaves.
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
-   space** — `checkReduction` is the transition, `checkCloser` the leaf test —
+   space** — `checkReduction` is the transition, `checkCloserT` the leaf test —
    so any plan it emits is `checkPlan`-accepted by construction. It contributes
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
@@ -113,7 +119,8 @@ Three distinct shallow roles, none of which is the "real" proof search:
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 
-Correctness rests only on `checkPlan_sound` + the reduction lemmas + the Lean
+Correctness rests only on `checkPlan_sound` + the reduction lemmas (+ for a
+`tamarinProperty`, the faithfulness proof `holds_iff` spends) + the Lean
 kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
 leaf cocktail (emits kernel proofs) add nothing to the TCB: every tactic puts
 only the search's answer, a literal plan or reduction, into the proof, so no
@@ -191,13 +198,15 @@ Questions we would value an expert view on:
 
 ## 6. Open frontier
 
-The synthesizer greedily closes the register/running/**weak-nonce-secrecy**
-goals (sub-ms). Full nonce secrecy and the agreement lemmas still *exhaust* the
-greedy pass: their or-escape closer (`Reveal ∧ Honest`) requires the
-reveal-side psk to be **unified** with the antecedent psk. The hand-written
-plans force this with `premiseAt` *pinning*; the greedy search freshens each
-producer chase independently, so the two psk registrations land on distinct
-metavariables and `freshUnique` will not collide them. Closing this needs term
-unification in the search — the current heuristic frontier. Termination itself
-is already solved the Tamarin way: by *source precision* (deconstruction-
-complete refinements), not by the heuristic.
+The synthesizer (`certify`) now closes every trace lemma of `minimal.spthy`
+that holds, full nonce secrecy and the agreement lemmas included
+(`TamaleanMinimalExample/CertifiedProofs.lean`), the five security lemmas of
+`dh.spthy` over Tamarin's full DH theory (`TamaleanDHExample/Certified.lean`),
+and LAK06's `helpingSecrecy` over xor (`TamaleanXorExample`). The frontier this
+section used to record — the or-escape closer needing the reveal-side psk
+unified with the antecedent psk, which the greedy pass of the time could not
+do — is behind it. What it does not do is proved by hand: exists-trace lemmas
+(witness traces), `dh.spthy`'s sources lemma `types` (induction over the
+trace), and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
+itself is solved the Tamarin way: by *source precision*
+(deconstruction-complete refinements), not by the heuristic.
