@@ -36,7 +36,7 @@ steps from `steps? using …`, whose suggestions carry the clause along.
 
 Everything here is *display only*: nothing changes the goal and nothing is
 trusted — the renderings are computable functions of the reflected context,
-evaluated through the same compiled `evalExpr` bridge as `check?`'s outcome
+evaluated through the same compiled `evalExpr` bridge as `certify`'s outcome
 messages.
 -/
 

@@ -1062,7 +1062,8 @@ missing source):
 * **A fresh value's `KU` with the action goals, before the premises.**  In Tamarin's position,
   after the protocol's and the `In` premises and before the other `KU` goals, nothing fails,
   but the guided nonce-secrecy leaves of `TacticShowcase` grow from 22 and 21 steps to 36 and
-  53, a `refute!` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52 to 56.
+  53, a `certify_leaf` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52
+  to 56.
   After every premise, `KU` premises included, as this search ranked it before,
   `secrecy_KU_ordered` fails (no source for `KU` of a public name, a goal Tamarin never has),
   and so does `secrecy_KU_ordered_honest`, with and without `secrecy_KU` seeded; `secrecy_KU`
@@ -1496,7 +1497,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
-/-- The plan `certify` and `check?` hand to the kernel: the one greedy search, from the empty
+/-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, its failure is reported, the

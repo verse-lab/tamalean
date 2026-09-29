@@ -539,8 +539,8 @@ registers its (typically fully derived) refinement list once:
 instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩
 ```
 
-and every tactic front-end (`check!`, `check?`, `refute_enter`, `chase`, `origin`,
-`refute!`, …) then resolves sources without a `using` clause.  An explicit
+and every tactic front-end (`certify`, `refute_enter`, `chase`, `origin`, `certify_leaf`,
+…) then resolves sources without a `using` clause.  An explicit
 `using refs` *replaces* the default (the user's refinements take priority; to
 *extend* the default instead, write `using myRefs ++ DefaultSources.sources`).
 The low-priority blanket instance below keeps the default at `[]` — the raw
