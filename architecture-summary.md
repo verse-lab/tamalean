@@ -55,14 +55,22 @@ same object the kernel will check.
 ## 3. The deep proof steps (refutation plans)
 
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
-`producer` (source case-split), `consumes`, `actionOrigin`, `freshUnique`
-(fresh-value uniqueness), `chainUnique` (linear-lineage collision),
-`stepActionEq`, `rewriteObserved`, `decomposeTermEq`, `decompose/openExists…`
-(logical bookkeeping). For each, `checkReduction registry refs ctx r :
+`producer` (source case-split), `consumes`, `actionOrigin`/`actionOriginAt`,
+`freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
+(linear-lineage collision), `splitEq`/`splitAtoms` (case splits on equality
+modulo the theory), `conclusionEq` (two rule instances that are one step),
+`instantiate` (a seeded lemma's, or any context universal's, leading
+universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
+knowledge between facts and actions), `stepActionEq`, `rewriteObserved`,
+`decomposeTermEq`, `decompose/openExists…` (logical bookkeeping). For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
-observation, rule mismatch at equal slots, fresh = function, the or-escape).
+observation, rule mismatch at equal slots, fresh = function, the or-escape);
+`checkCloserT` adds shapes decided modulo the equational theory
+(`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`) and a
+time-guarded universal against an observation ordered before its guard
+(`timeGuardClash`).
 
 `checkPlan`/`checkPlan_sound` are the whole trusted surface on this layer.
 Each new reasoning primitive is: one verified lemma + one `checkReduction`
@@ -93,8 +101,11 @@ Three distinct shallow roles, none of which is the "real" proof search:
    space** — `checkReduction` is the transition, `checkCloser` the leaf test —
    so any plan it emits is `checkPlan`-accepted by construction. It contributes
    only *choice* (a move ranking; greedy pass + iterative-deepening DFS
-   fallback). This is the "shallow proof search": it produces a certificate, it
-   is never itself part of the trusted proof.
+   fallback). Proved lemmas seeded with `certify … with [lemmas]` (or a model's
+   `DefaultLemmas`) are instantiated first wherever a guard matches, as
+   Tamarin's simplifier does for `[reuse]` lemmas. This is the "shallow proof
+   search": it produces a certificate, it is never itself part of the trusted
+   proof.
 
 Correctness rests only on `checkPlan_sound` + the reduction lemmas + the Lean
 kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
@@ -135,8 +146,9 @@ Two separate performance issues, both understood:
 1. **DFS blow-up.** When the greedy pass fails to close a goal, the
    iterative-deepening DFS fallback backtracks over a large space and can run
    for minutes. This is a *heuristic* failure, not a checker cost — see §6.
-2. **`native_decide` compile overhead** dominates the acid tests; for a
-   production `check?` tactic the plan would be searched by a compiled
+2. **`native_decide` compile overhead** dominated the acid tests (the Phase A
+   `native_decide` checks of synthesized plans, since deleted: `certify`
+   superseded them); for a production `check?` tactic the plan would be searched by a compiled
    interpreter (`evalExpr`, < 1 ms) and only the final `checkPlan` kernel-checked.
 
 Questions we would value an expert view on:
