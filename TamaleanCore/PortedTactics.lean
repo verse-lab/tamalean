@@ -1,10 +1,15 @@
 /-
+SPDX-License-Identifier: Apache-2.0
+
+This file, including our modifications, is licensed under the Apache License, Version 2.0; a copy
+of the licence is in `LICENSES/Apache-2.0.txt` at the root of this repository. (The rest of the
+repository is licensed under the Mozilla Public License 2.0, see `LICENSE`.)
+
 This file contains code copied, with modifications, from Mathlib
 (https://github.com/leanprover-community/mathlib4) and Batteries
 (https://github.com/leanprover-community/batteries), both at tag v4.34.1 and both released under
-the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). The file LICENSE
-the headers below refer to is that licence, in those repositories. The headers of the files the
-code comes from, verbatim:
+the Apache License, Version 2.0. The file LICENSE the headers below refer to is that licence, in
+those repositories. The headers of the files the code comes from, verbatim:
 
 `Mathlib/Tactic/Set.lean` (the `set` tactic):
   Copyright (c) 2022 Ian Benway. All rights reserved.

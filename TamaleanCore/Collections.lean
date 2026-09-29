@@ -1,8 +1,15 @@
 /-
+SPDX-License-Identifier: Apache-2.0
+
+This file, including our modifications and additions, is licensed under the Apache License,
+Version 2.0; a copy of the licence is in `LICENSES/Apache-2.0.txt` at the root of this
+repository. (The rest of the repository is licensed under the Mozilla Public License 2.0, see
+`LICENSE`.)
+
 Parts of this file are adapted from Mathlib (https://github.com/leanprover-community/mathlib4,
-tag v4.34.1), which is released under the Apache License, Version 2.0
-(https://www.apache.org/licenses/LICENSE-2.0); the file LICENSE the headers below refer to is
-that licence, in Mathlib's repository. The definitions of `Multiset` and of its operations follow
+tag v4.34.1), which is released under the Apache License, Version 2.0; the file LICENSE the
+headers below refer to is that licence, in Mathlib's repository. The definitions of `Multiset`
+and of its operations follow
 Mathlib's closely, and `Set`, `setOf` and `Set.image` follow Mathlib's definitions. The headers of
 the Mathlib files they come from, verbatim:
 
