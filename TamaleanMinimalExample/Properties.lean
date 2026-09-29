@@ -4,31 +4,18 @@ import TamaleanCore.Tactic
 import TamaleanMinimalExample.Pattern
 
 /-!
-# MinimalPSK: the backward-search proof layer
+# MinimalPSK: the registry and its equational carrier
 
-**Which statement these are about.**  These three theorems say
-`tamarinCheckerProperty` — the checker's own reading, over normalized traces —
-because what they demonstrate *is* that layer: the legacy `psk_tamarin` /
-`tamarin_backward` tactics and the hand-written backward search they automate.
-The protocol's security lemma, stated modulo MinimalPSK's equations, is
-`CertifiedProofs.running_implies_fresh`.
-
-`running_implies_fresh`, stated Tamarin-style and proved by a manual backward
-search over the registry:
-
-1. invert the observed `Running($R, $I, ⟨⟨I,R⟩,n⟩)` action — scanning the
-   registry, only `i1Send` can emit it (`running_only_i1Send`), and matching
-   fixes the rule's parameters;
-2. `i1Send`'s `Fr(n)` premise was therefore available beforehand; trace it to
-   its origin — scanning the registry, only the attacker's `fr` rule concludes
-   freshness facts (`fr_only_concludes_Fr`);
-3. `fr` emits `Fresh(n)` at that earlier index.
+Facts about MinimalPSK's generated registry that the source lemmas and the certified proofs use:
+the registry as an explicit rule list (`registry_rules`), the carrier's properties
+(`theory_opaque`, `theory_constructorStructural`, `normTerm_destructorFree`), `simp` lemmas for
+its normalizer, and `psk_sources`, the registry scan behind the hand-proved source lemmas.
+The protocol's security lemmas are proved by `certify` in `CertifiedProofs.lean`.
 -/
 
 namespace TamaleanMinimalExample.Properties
 
 open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
-
 
 /-- The registry, as an explicit list of its 21 rules (the generated
 construction/destruction rules unfolded). -/
@@ -144,119 +131,5 @@ macro "psk_sources " hmem:ident htheory:ident hpat:ident : tactic =>
        b2Send, b2SendRule, a2Receive, a2ReceiveRule,
        registry_theory, GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP,
        hashP, constP])
-
-/-- Fully automatic backward search + replay with this protocol's rule
-definitions in the simp set: `psk_tamarin prem act` does the registry scans
-itself (no source lemmas), taking only the chase premise and closing action. -/
-macro "psk_tamarin " prem:term:max act:term:max : tactic =>
-  `(tactic| tamarin registry_rules $prem $act
-      [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub,
-       AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-       AttackerRules.iequality, AttackerRules.kuApplyRule, AttackerRules.kdApply,
-       AttackerRules.kdApplyRule, AttackerRules.x, AttackerRules.x_id,
-       fstAxiom, sndAxiom, sdecAxiom,
-       registerPsk, registerPskRule, revealPsk, revealPskRule, initA, initARule,
-       initB, initBRule, i1Send, i1SendRule, r1Receive, r1ReceiveRule,
-       b2Send, b2SendRule, a2Receive, a2ReceiveRule, registry_theory, mv, pairP,
-       sencP, hashP, constP])
-
-/-- **Running implies fresh**, proved fully automatically: the `tamarin` tactic
-performs the registry scans, needing only the chase premise `Fr(n)` and closing
-action `Fresh(n)` — exactly the certificate the Phase-A search computes. -/
-theorem running_implies_fresh :
-    tamarinCheckerProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  psk_tamarin (GFactPattern.Fr (mv 4)) (GActionPattern.Fresh AttackerRules.x)
-
-/-- Backward source analysis for `Running($R, $I, ⟨⟨I,R⟩,n⟩)`: scanning the
-registry, only `i1Send` emits a matching action (in particular `b2Send`'s
-`Running` has the role constants swapped), and matching determines the rule's
-parameters `I`, `R`, `n`.  Used by the `_via_sources` proof below.
-
-Matching is *modulo the theory*, so what it determines are the parameters'
-**normal forms**: the label carries `pat.evalT`, i.e. the normalized instance, and a
-collapsing normalizer keeps only that much information about the raw valuation.  (The
-raw equations `step.valuation ⟨0⟩ = I` are recoverable wherever the valuation is known
-destructor-free — `normTerm_destructorFree` — which by `DestructorFree.lean` is
-everywhere along a trace; the two call sites below do not need it.) -/
-lemma running_only_i1Send {step : GStep protocolSig}
-    (hmem : step.lawfulRule ∈ registry.rules)
-    (htheory : step.theory = registry.theory) {I R n : Term}
-    (hL : GAction.ProtoAction Action.Running
-        [.const "R", .const "I",
-         GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] ∈ step.label) :
-    step.lawfulRule = i1Send ∧
-      registry.theory.normTerm (step.valuation ⟨0⟩) = I ∧
-      registry.theory.normTerm (step.valuation ⟨2⟩) = R ∧
-      registry.theory.normTerm (step.valuation ⟨4⟩) = n := by
-  psk_sources hmem htheory hL
-
-/-- Backward source analysis for `Fr(t)`: scanning the registry, only the
-attacker's `fr` rule concludes freshness facts, and matching determines its
-parameter's normal form (as in `running_only_i1Send`, matching is modulo the
-theory). -/
-lemma fr_only_concludes_Fr {step : GStep protocolSig}
-    (hmem : step.lawfulRule ∈ registry.rules)
-    (htheory : step.theory = registry.theory) {t : Term}
-    (hC : GFact.Fr t ∈ step.conclusion) :
-    step.lawfulRule = AttackerRules.fr protocolSig ∧
-      registry.theory.normTerm (step.valuation ⟨0⟩) = t := by
-  psk_sources hmem htheory hC
-
-/-- The same property via the explicit source lemmas and `tamarin_backward`
-(scans factored out into `running_only_i1Send`/`fr_only_concludes_Fr`).  Kept to
-exercise that layer; the headline `running_implies_fresh` needs none of it. -/
-theorem running_implies_fresh_via_sources :
-    tamarinCheckerProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  tamarin_backward running_only_i1Send (GFactPattern.Fr (mv 4))
-    fr_only_concludes_Fr (GActionPattern.Fresh AttackerRules.x)
-    [registry_theory, i1Send, i1SendRule, AttackerRules.fr, AttackerRules.x,
-      AttackerRules.x_id, mv, rNorm_eq, normTop_eq]
-
-/-- The same property, proved by spelled-out manual backward search — kept as
-documentation of the proof shape the tactic automates. -/
-theorem running_implies_fresh_manual :
-    tamarinCheckerProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  intro I R n i dt htr _hvalid hrun
-  -- Invert the observed action: only `i1Send` emits this `Running`,
-  -- and matching fixes its parameters.
-  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
-  have htheory := registry.step_theory htr hi
-  -- The observed action is the *normalized* one, so spell the normalization out before
-  -- inverting: what the scan pins down are the normal forms of `I`, `R` and `n`.
-  rw [show registry.theory.normAction
-        (GAction.ProtoAction Action.Running
-          [.const "R", .const "I",
-           GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]])
-      = GAction.ProtoAction Action.Running
-          [.const "R", .const "I",
-           GTerm.func Fun.pair
-             [GTerm.func Fun.pair
-                [registry.theory.normTerm I, registry.theory.normTerm R],
-              registry.theory.normTerm n]] from rfl] at hL
-  obtain ⟨heq, -, -, hn⟩ := running_only_i1Send hrule htheory hL
-  -- `i1Send`'s freshness premise `Fr(n)` was available before step `i` — as the fact the
-  -- checker actually stores, namely `Fr(n↓)`.
-  have hFr : GFact.Fr (registry.theory.normTerm n) ∈ s₁ := by
-    apply hprem
-    rw [GStep.mem_premise]
-    refine ⟨.Fr (mv 4), ?_, ?_⟩
-    · rw [heq]; simp [i1Send, i1SendRule, mv]
-    · rw [htheory]; exact congrArg GFact.Fr hn
-  -- Trace it to its origin: only the attacker's `fr` rule concludes `Fr`.
-  obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
-  have htheoryj := registry.step_theory htr hj
-  obtain ⟨heqj, ht⟩ := fr_only_concludes_Fr hrulej htheoryj hCj
-  -- `fr` emits `Fresh(n)` at that index.
-  refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
-  rw [GStep.mem_label]
-  refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
-  · rw [heqj]; simp [AttackerRules.fr]
-  · rw [htheoryj]; exact congrArg GAction.Fresh ht
 
 end TamaleanMinimalExample.Properties

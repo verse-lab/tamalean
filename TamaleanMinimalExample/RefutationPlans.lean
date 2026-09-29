@@ -13,9 +13,8 @@ import TamaleanMinimalExample.NonceSources
 /-!
 # Hand-written refutation plans, replayed against the existing Tamarin lemmas
 
-This validates the refutation framework (`TamaleanCore.Refutation`) end-to-end on a
-property `tamarin_check` already proves: `register_fresh_unique`, the depth-0
-collision.  We (a) write the `Plan` value the solver would emit, and (b) *replay*
+This validates the refutation framework (`TamaleanCore.Refutation`) end-to-end, first on
+`register_fresh_unique`, the depth-0 collision.  We (a) write the `Plan` value the solver would emit, and (b) *replay*
 it by hand — applying each reduction's verified lemma and closing with `contra` —
 showing the reduction/closer vocabulary composes into a real proof.  The interpreter
 tactic will later mechanise exactly this replay.
@@ -170,8 +169,7 @@ theorem running_implies_fresh_refute :
   obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
   have htheory := registry.step_theory htr hi
   -- the carrier is no longer identity-normalizing, so the observation stays at `evalT`
-  -- and every parameter below is recovered only up to `normTerm` (`Properties`'s
-  -- `running_only_i1Send` says the same thing about this very query)
+  -- and every parameter below is recovered only up to `normTerm`
   have hLT : runningQ.evalT dt[i].theory qv ∈ dt[i].label := by
     unfold GActionPattern.evalT
     rw [htheory]
@@ -1358,5 +1356,16 @@ example :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   check registerPlan
+
+#print axioms running_implies_fresh_or_check
+#print axioms running_implies_finish_or_fresh_check
+#print axioms running_implies_fresh_check
+#print axioms register_fresh_unique_check
+#print axioms nonce_secrecy_check
+#print axioms nonce_secrecy_full_check
+#print axioms noninjective_agreement_A_check
+#print axioms noninjective_agreement_B_check
+#print axioms running_implies_fresh_full_check
+#print axioms injective_agreement_A_check
 
 end TamaleanMinimalExample.RefutationPlans
