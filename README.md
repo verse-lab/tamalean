@@ -1,11 +1,10 @@
 # Tamalean
 
 A Lean 4 formalization of Tamarin-style protocol verification with **certified backward search**.
-The backward solver generates Lean proof terms directly: when the search closes all branches, the Lean kernel has verified that the security property holds for all valid protocol traces.
+The backward search emits a refutation plan that the Lean kernel checks: when every branch of the plan closes, the kernel has verified that the security property holds for all valid protocol traces.
 
-See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` /
-`TamaleanMinimalExample` stack and the boundary between representability,
-plan checking, and plan search.
+See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` stack
+and the boundary between representability, plan checking, and plan search.
 
 Built on Lean 4 (v4.34.1). `TamaleanCore` depends on nothing outside Lean but
 ProofWidgets; the other libraries use Mathlib.
@@ -23,7 +22,20 @@ the search instead.
 
 ## Codebase Map
 
-The project has two libraries:
+`lakefile.toml` defines eight libraries, all built by `lake build`:
+
+| Library | Contents |
+|---------|----------|
+| `TamaleanCore/` | The prover. Terms, patterns and rules (`Term.lean`, `Pattern.lean`, `Registry.lean`) and their semantics modulo an equational theory (`Semantics.lean`, `Theory.lean`, `ModuloTheory.lean`); the certified normalizer engine (`NormalizationSpec.lean`, `ACNormalize*.lean`, `RTheory.lean`); the attacker rules (`Attacker.lean`); source analysis (`Sources.lean`, `DerivedSources.lean`, …); refutation plans, their verified checker, the untrusted search and the tactics (`Refutation*.lean`); the property DSL (`DSL.lean`) and the `tamarin_theory` / `tamarin_theory_file` frontends (`TamarinFrontend.lean`, `TamarinFile.lean`). Imports nothing outside Lean but ProofWidgets. |
+| `TamaleanTheories/` | Certified equational theories for the frontend's builtins: the DH exponent-commutation fragment (`DH`), the DH monoid and Tamarin's full DH theory (`DHMonoid`, `DHGroup`), xor (`Xor`), multiset union (`Multiset`), with the shared AC-with-unit layer (`ACU`); `MathlibBridge.lean` relates core's collections to Mathlib's. |
+| `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its lemmas proved by `certify` (`CertifiedProofs.lean`, `SpthyLemmas.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos, among them a DH model over the exponent-commutation fragment (`DhTranslated.lean`, `DhProperties.lean`). |
+| `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`). |
+| `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
+| `TamaleanSpthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written (`MinimalSpthy.lean`), and the reader's fixtures in `spthy/` (`SpthyReader.lean`). |
+| `Tamalean/` | Legacy: a minimal model of Tamarin's terms, facts, rules and steps. |
+| `TamaleanMinimal/` | Legacy: the first backward and forward solvers, for MinimalPSK. |
+
+The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md). The two legacy libraries are described below.
 
 ### `Tamalean/` — Foundational Model
 
@@ -37,7 +49,7 @@ A minimal formalization of Tamarin's term/fact/rule/step model.
 | `BuiltIn.lean` | Intruder rules (Fresh, Coerce, Pub, ISend, IRecv, ...) |
 | `Examples.lean` | Small worked proofs of reachability and unreachability |
 
-### `TamaleanMinimal/` — Production Library
+### `TamaleanMinimal/` — Legacy Solver Library
 
 A richer model with symmetric encryption, pairs, persistent facts, and both forward and backward solvers for the MinimalPSK protocol.
 
@@ -55,18 +67,21 @@ A richer model with symmetric encryption, pairs, persistent facts, and both forw
 | `Solver.lean` | MinimalPSK-specific forward search enumerators |
 | `TamarinDSL.lean` | Tamarin-style syntax macros for lemma goals |
 | `Examples.lean` | Forward reachability proofs (`reveal_executable`, `finish_executable`) |
+| `Tactic.lean` | `tamarin_backward`, a stub tactic that only logs the goal |
+| `ExamplesTactic.lean` | Lemmas stated in the DSL, among them the library's one `sorry` (`running_implies_fresh_theorem`) |
 | `HelperLemmata.lean` | Placeholder for additional helper lemmas |
 
 ### Supporting Files
 
 | File | Purpose |
 |------|---------|
-| `server.py` | Python web server for interactive backward search UI |
+| `server.py` | Python web server for the legacy interactive backward search UI |
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
+| `scripts/guards/` | A regression fingerprint of the built tree (`Fingerprint.lean`) and a script comparing two runs (`compare.py`) |
 
 ## Core Concepts
 
-All definitions below are in `TamaleanMinimal/BuiltIn.lean` unless noted otherwise.
+This section and the ones after it describe the legacy `TamaleanMinimal` library. All definitions below are in `TamaleanMinimal/BuiltIn.lean` unless noted otherwise.
 
 **Terms** (`TamaleanMinimal/Term.lean`): Cryptographic messages — `Fresh n`, `Const s`, `Hash t`, `SEnc m k`, `Pair a b`.
 
@@ -214,17 +229,17 @@ The proof proceeds by induction on the replay tree:
 
 In `BackwardSolver.lean`, the "Running implies Fresh" property for MinimalPSK is fully verified:
 
-1. **Initial state** (`BackwardSolver.lean:1018`): `runningImpliesFreshState I R n i` encodes the negation — assumes `Running(R, I, ⟨⟨I,R⟩, n⟩) @ i` and `¬∃ j, Fresh(n) @ j`, with open goals for `Setup_I` and `Fr(n)`.
+1. **Initial state** (`BackwardSolver.lean:1019`): `runningImpliesFreshState I R n i` encodes the negation — assumes `Running(R, I, ⟨⟨I,R⟩, n⟩) @ i` and `¬∃ j, Fresh(n) @ j`, with open goals for `Setup_I` and `Fr(n)`.
 
-2. **Proof replay** (`BackwardSolver.lean:1070`): A sequence of steps resolving each goal to its unique source rule, ending in a contradiction when `Fr(n)` is resolved via the `fr` rule (which produces a `Fresh(n)` action), contradicting the `¬∃ Fresh(n)` constraint.
+2. **Proof replay** (`BackwardSolver.lean:1071`): `runningImpliesFreshReplay1` resolves the goal `Fr(n)` via the `fr` rule (which produces a `Fresh(n)` action), contradicting the `¬∃ Fresh(n)` constraint. (`runningImpliesFreshReplay2` resolves every goal in turn to its unique source rule, ending in the same contradiction.)
 
-3. **Main theorem** (`BackwardSolver.lean:1102`):
+3. **Main theorem** (`BackwardSolver.lean:1115`):
    ```lean
    theorem runningImpliesFresh_contradicted (I R n : Term) (i : Nat) :
        ∀ dt, (runningImpliesFreshState I R n i).contradicts dt :=
-     replayToProof ... (by rfl)
+     replayToProof ... (runningImpliesFresh_replay_valid1 I R n i)
    ```
-   The `by rfl` discharges `validateReplay ... = true` by kernel computation — the Lean kernel itself checks that the replay is valid.
+   `runningImpliesFresh_replay_valid1` discharges `validateReplay ... = true` by `dsimp` and `rfl`, i.e. by kernel computation — the Lean kernel itself checks that the replay is valid.
 
 ### Summary Diagram
 
