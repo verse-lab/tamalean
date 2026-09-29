@@ -112,6 +112,8 @@ right-hand side.
   (`RefutationTactic.lean:397-399`, evaluated via `Kernel.whnf` at `:438`), so any
   normalizer we adopt must be structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
+  (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan
+  instead, for iterating on a slow proof; a proof that stays must pass the kernel.)
 * **`sorry`**: they have 27, all in metaprogramming test/benchmark files
   (`DY/Meta/LetUtils.lean`, `Step/Test.lean`, `Step/Benchmark.lean`), reachable from the
   default target; **zero in `Examples/`**. Their security theorems are clean.
@@ -121,7 +123,10 @@ right-hand side.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
   kernel check its plan, so the theorems it proves are axiom-clean. `native_decide` is left
   only in a few `example` sanity checks and in four lemmas of the legacy `TamaleanMinimal`
-  library (which also still has one `sorry`, `running_implies_fresh_theorem`).
+  library (which also still has one `sorry`, `running_implies_fresh_theorem`). The
+  exception is opt-in: under `tamalean.nativeCheck` compiled code checks the plan,
+  `#print axioms` shows a `native_decide` axiom, and every use logs a warning; no theorem
+  of the libraries uses it.
 * Both projects guard security results with `#print axioms`; both come out
   `[propext, Classical.choice, Quot.sound]` where it counts.
 
