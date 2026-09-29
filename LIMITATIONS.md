@@ -264,7 +264,8 @@ Currently supported:
   pairwise-distinct fresh names cannot satisfy (`atomDistinctClash`);
 - contradiction between a time-guarded universal such as
   `∀ #j. ¬A@j ∨ ¬(#j < #i)` and an observed `A` that the context's `<`/`=`
-  atoms order before `#i` (`timeGuardClash`).
+  atoms order before `#i` (`timeGuardClash`), and between `¬(#a < #b)` and
+  atoms that order `#a` before `#b` (`orderClash`).
 
 Currently missing:
 
