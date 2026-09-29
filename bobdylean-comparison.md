@@ -127,8 +127,11 @@ right-hand side.
   draft 0 in secure and insecure variants, Signed-DH + KEM (post-quantum, with "broken
   primitive" threat models). All prove trace-invariant authentication and secrecy.
 * **Ours**: MinimalPSK (nonce secrecy, injective agreement, several more) fully automatic;
-  the DH model translated (`DhTranslated.lean`) with its six lemmas stated but not proved
-  (`DhProperties.lean`).
+  `dh.spthy` over Tamarin's full DH theory (`TamaleanDHExample`), its five security lemmas
+  by `certify` and `exec`/`types` by hand; and the DH model translated
+  (`DhTranslated.lean`) over the exponent-commutation fragment, with its six lemmas
+  (`DhProperties.lean`) proved: five by `certify` (`DhCertified.lean`), `exec` by
+  replaying a witness trace (`DhTrace.lean`).
 * **Unbounded loops**: they do it (Ratchet). We have not.
 * **Benchmarks**: none in their artifact — no script, no timing table. The numbers live
   only in the paper's Table 1 (LoC / build time / person-time on a ThinkPad X1 Carbon
