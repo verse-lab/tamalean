@@ -1,5 +1,6 @@
 import TamaleanCore.RefutationTactic
 import TamaleanCore.RefutationSearch
+import TamaleanCore.LemmaReuse
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -92,11 +93,49 @@ def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
   | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
   | none => mkAppOptM ``DefaultSources.sources #[none, some registry, none]
 
-/-- An empty per-path search memo `Memo.mk [] []` for `sig`. -/
-def emptyMemo (sig : Expr) : MetaM Expr := do
-  let chased ← mkListLit (← mkAppM ``GFactPattern #[sig]) []
-  let opened ← mkListLit (← mkAppM ``NNFFormula #[sig]) []
-  mkAppOptM ``Search.Memo.mk #[some sig, some chased, some opened]
+/-- Elaborate the `with lemmas` clause at the reusable-lemma list type for `registry`, or
+take the registry's `DefaultLemmas` (none unless the model registered some). -/
+def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) : TacticM Expr := do
+  match lemmasStx? with
+  | some stx =>
+      Lean.Elab.Tactic.elabTerm stx (some (← mkAppM ``List #[← mkAppM ``ReusableLemma #[registry]]))
+  | none => mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
+
+/-- Seed every lemma of `lemmasExpr` into the current refutation goal: each is added as a
+formula constraint, its variables moved above the context's (`ReusableLemma.seed`). -/
+def seedLemmasCore (lemmasExpr : Expr) : TacticM Unit := do
+  let lemmas ← peelList lemmasExpr
+  for L in lemmas do
+    let g ← getMainGoal
+    g.withContext do
+      let (_sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      let natOf (e : Expr) : MetaM Nat := do
+        match ← Lean.Meta.getNatValue? (← kernelWhnf e) with
+        | some n => return n
+        | none => throwError "reuse: could not evaluate a context ceiling{indentExpr e}"
+      let offM ← natOf (← mkAppM ``ctxTermCeil #[ctx])
+      let offT ← natOf (← mkAppM ``ctxSlotCeil #[ctx])
+      let seeded ← mkAppM ``ReusableLemma.seeded #[L, mkNatLit offM, mkNatLit offT]
+      let newCtx ← mkAppM ``List.cons #[← mkAppM ``Constraint.formula #[seeded], ctx]
+      let m ← mkFreshExprSyntheticOpaqueMVar
+        (← mkArrow (← mkAppM ``CtxRealized #[registry, dt, newCtx]) (mkConst ``False))
+      g.assign (← mkAppM ``ReusableLemma.seed
+        #[L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu, m])
+      replaceMainGoal [m.mvarId!]
+
+/-- `reuse lemmas` — seed proved lemmas (a list of `ReusableLemma`s) into the current
+refutation goal, for `instantiate` steps and the search to use. -/
+elab "reuse " lemmasStx:term : tactic => do
+  let g ← getMainGoal
+  let lemmasExpr ← g.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal g
+    elabLemmas registry (some lemmasStx)
+  seedLemmasCore lemmasExpr
+
+/-- An empty per-path search memo for `sig`. -/
+def emptyMemo (sig : Expr) : MetaM Expr :=
+  return mkApp (mkConst ``Search.Memo.empty) sig
 
 /-- Discharge `m` by `native_decide`, **checking that it actually closed**.
 `runTactic` collects a failing `native_decide` into the state it returns rather
@@ -302,7 +341,8 @@ partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
       | none => return [g]
       | some rExpr =>
           let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-          let memo' ← kernelWhnf (← mkAppM ``Search.Memo.update #[ctx, memoExpr, rExpr])
+          let memo' ← kernelWhnf
+            (← mkAppM ``Search.Memo.update #[registry, refsExpr, ctx, memoExpr, rExpr])
           let mut leftover : List MVarId := []
           for s in subs do
             leftover := leftover ++ (← refuteGoal (fuel - 1) refsExpr memo' s)
@@ -825,6 +865,26 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .conclusionEq F G s t => do
       return mkAppN (mkConst ``Reduction.conclusionEq)
         #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
+  | .instantiate φ σ ρ => do
+      let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
+      let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy
+      let slotTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
+      let σE ← σ.mapM fun (m, p) => do
+        return mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) patTy (termIdE m)
+          (← patE sc p)
+      let ρE := ρ.map fun (i, s) =>
+        mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
+          (timeE i) (timeE s)
+      return mkAppN (mkConst ``Reduction.instantiate)
+        #[sc.sig, ← fmlE sc φ, listE bindTy σE, listE slotTy ρE]
+  | .openExistsMsg φ => do
+      return mkAppN (mkConst ``Reduction.openExistsMsg) #[sc.sig, ← fmlE sc φ]
+  | .kuLog t s => do
+      return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
+  | .kuFact t j => do
+      return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
+  | .inLog t s => do
+      return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -876,10 +936,17 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit
   certifyCurrentLeafCore "certify_leaf"
     "(continue by hand from this leaf with `steps?`/`chase`/`origin`.)" refsStx? fuel
 
-/-- `certify [fuel] [using refs]` — synthesize compiled, verify in the kernel. -/
-def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26) : TacticM Unit := do
+/-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
+`DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel. -/
+def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return
+  let g ← getMainGoal
+  let lemmasExpr ← g.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal g
+    elabLemmas registry lemmasStx?
+  seedLemmasCore lemmasExpr
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)" refsStx? fuel
 
@@ -892,6 +959,12 @@ elab "certify_leaf" fuel:num " using " refsStx:term : tactic =>
 elab "certify" : tactic => certifyCore none
 elab "certify" " using " refsStx:term : tactic => certifyCore (some refsStx.raw)
 elab "certify" fuel:num : tactic => certifyCore none fuel.getNat
+elab "certify" " with " ls:term : tactic => certifyCore none 26 (some ls.raw)
+elab "certify" fuel:num " with " ls:term : tactic => certifyCore none fuel.getNat (some ls.raw)
+elab "certify" " using " refsStx:term " with " ls:term : tactic =>
+  certifyCore (some refsStx.raw) 26 (some ls.raw)
+elab "certify" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  certifyCore (some refsStx.raw) fuel.getNat (some ls.raw)
 elab "certify" fuel:num " using " refsStx:term : tactic =>
   certifyCore (some refsStx.raw) fuel.getNat
 

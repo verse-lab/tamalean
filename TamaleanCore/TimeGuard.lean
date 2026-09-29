@@ -35,28 +35,72 @@ def eqEdges (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
     | _ => none
 
 /-- One round: from the slots known at-or-after (`le`) and strictly after (`lt`) the start,
-follow every edge once. -/
+follow every edge once, keeping only slots not known yet. -/
 def reachStep (lts eqs : List (TimeMetaId × TimeMetaId))
     (le lt : List TimeMetaId) : List TimeMetaId × List TimeMetaId :=
-  let le' := le ++ (eqs.filterMap fun e => if le.contains e.1 then some e.2 else none)
-    ++ (eqs.filterMap fun e => if le.contains e.2 then some e.1 else none)
-  let lt' := lt
-    ++ (lts.filterMap fun e => if le.contains e.1 || lt.contains e.1 then some e.2 else none)
+  let addLe := ((eqs.filterMap fun e => if le.contains e.1 then some e.2 else none)
+    ++ (eqs.filterMap fun e => if le.contains e.2 then some e.1 else none)).filter
+      fun x => !le.contains x
+  let addLt :=
+    ((lts.filterMap fun e => if le.contains e.1 || lt.contains e.1 then some e.2 else none)
     ++ (eqs.filterMap fun e => if lt.contains e.1 then some e.2 else none)
-    ++ (eqs.filterMap fun e => if lt.contains e.2 then some e.1 else none)
-  (le', lt')
+    ++ (eqs.filterMap fun e => if lt.contains e.2 then some e.1 else none)).filter
+      fun x => !lt.contains x
+  (le ++ addLe, lt ++ addLt)
 
-/-- `n` rounds of `reachStep`. -/
+/-- Rounds of `reachStep`, at most `n`, stopping once a round adds nothing. -/
 def reachN (lts eqs : List (TimeMetaId × TimeMetaId)) :
     Nat → List TimeMetaId × List TimeMetaId → List TimeMetaId × List TimeMetaId
   | 0, st => st
-  | n + 1, st => reachN lts eqs n (reachStep lts eqs st.1 st.2)
+  | n + 1, st =>
+      let st' := reachStep lts eqs st.1 st.2
+      if st'.1.length = st.1.length ∧ st'.2.length = st.2.length then st
+      else reachN lts eqs n st'
 
 /-- `#s` is strictly before `#i` by the context's ordering atoms. -/
 def before (ctx : Ctx Sig) (s i : TimeMetaId) : Bool :=
   let lts := ltEdges ctx
   let eqs := eqEdges ctx
   (reachN lts eqs (lts.length + eqs.length + 1) ([s], [])).2.contains i
+
+theorem reachStep_sound {lts eqs : List (TimeMetaId × TimeMetaId)} {iv : TimeValuation}
+    {s : TimeMetaId}
+    (hlt : ∀ e ∈ lts, iv e.1 < iv e.2) (heq : ∀ e ∈ eqs, iv e.1 = iv e.2)
+    {le lt : List TimeMetaId} (hle : ∀ x ∈ le, iv s ≤ iv x) (hlt' : ∀ x ∈ lt, iv s < iv x) :
+    (∀ x ∈ (reachStep lts eqs le lt).1, iv s ≤ iv x) ∧
+      (∀ x ∈ (reachStep lts eqs le lt).2, iv s < iv x) := by
+  constructor
+  · intro x hx
+    simp only [reachStep, List.mem_append, List.mem_filter, List.mem_filterMap] at hx
+    rcases hx with hx | ⟨(⟨e, he, hex⟩ | ⟨e, he, hex⟩), -⟩
+    · exact hle x hx
+    · split at hex
+      · rename_i hc; cases hex
+        have := hle e.1 (List.contains_iff_mem.mp hc); rw [← heq e he]; exact this
+      · simp at hex
+    · split at hex
+      · rename_i hc; cases hex
+        have := hle e.2 (List.contains_iff_mem.mp hc); rw [heq e he]; exact this
+      · simp at hex
+  · intro x hx
+    simp only [reachStep, List.mem_append, List.mem_filter, List.mem_filterMap] at hx
+    rcases hx with hx | ⟨((⟨e, he, hex⟩ | ⟨e, he, hex⟩) | ⟨e, he, hex⟩), -⟩
+    · exact hlt' x hx
+    · split at hex
+      · rename_i hc; cases hex
+        simp only [Bool.or_eq_true, List.contains_iff_mem] at hc
+        rcases hc with hc | hc
+        · exact Nat.lt_of_le_of_lt (hle e.1 hc) (hlt e he)
+        · exact Nat.lt_trans (hlt' e.1 hc) (hlt e he)
+      · simp at hex
+    · split at hex
+      · rename_i hc; cases hex
+        have := hlt' e.1 (List.contains_iff_mem.mp hc); rw [← heq e he]; exact this
+      · simp at hex
+    · split at hex
+      · rename_i hc; cases hex
+        have := hlt' e.2 (List.contains_iff_mem.mp hc); rw [heq e he]; exact this
+      · simp at hex
 
 theorem reachN_sound {lts eqs : List (TimeMetaId × TimeMetaId)} {iv : TimeValuation}
     {s : TimeMetaId}
@@ -70,38 +114,11 @@ theorem reachN_sound {lts eqs : List (TimeMetaId × TimeMetaId)} {iv : TimeValua
   | zero => intro st hle hlt'; exact ⟨hle, hlt'⟩
   | succ n ih =>
       intro st hle hlt'
-      apply ih
-      · intro x hx
-        simp only [reachStep, List.mem_append, List.mem_filterMap] at hx
-        rcases hx with (hx | ⟨e, he, hex⟩) | ⟨e, he, hex⟩
-        · exact hle x hx
-        · split at hex
-          · rename_i hc; cases hex
-            have := hle e.1 (List.contains_iff_mem.mp hc); rw [← heq e he]; exact this
-          · simp at hex
-        · split at hex
-          · rename_i hc; cases hex
-            have := hle e.2 (List.contains_iff_mem.mp hc); rw [heq e he]; exact this
-          · simp at hex
-      · intro x hx
-        simp only [reachStep, List.mem_append, List.mem_filterMap] at hx
-        rcases hx with ((hx | ⟨e, he, hex⟩) | ⟨e, he, hex⟩) | ⟨e, he, hex⟩
-        · exact hlt' x hx
-        · split at hex
-          · rename_i hc; cases hex
-            simp only [Bool.or_eq_true, List.contains_iff_mem] at hc
-            rcases hc with hc | hc
-            · exact Nat.lt_of_le_of_lt (hle e.1 hc) (hlt e he)
-            · exact Nat.lt_trans (hlt' e.1 hc) (hlt e he)
-          · simp at hex
-        · split at hex
-          · rename_i hc; cases hex
-            have := hlt' e.1 (List.contains_iff_mem.mp hc); rw [← heq e he]; exact this
-          · simp at hex
-        · split at hex
-          · rename_i hc; cases hex
-            have := hlt' e.2 (List.contains_iff_mem.mp hc); rw [heq e he]; exact this
-          · simp at hex
+      simp only [reachN]
+      split
+      · exact ⟨hle, hlt'⟩
+      · obtain ⟨h1, h2⟩ := reachStep_sound hlt heq hle hlt'
+        exact ih _ h1 h2
 
 /-- **Soundness of `before`.** -/
 theorem before_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}

@@ -1,6 +1,9 @@
 import TamaleanCore.ClashCloser
 import TamaleanCore.TimeGuard
 import TamaleanCore.AtomPartition
+import TamaleanCore.FormulaInst
+import TamaleanCore.Instantiate
+import TamaleanCore.KuLog
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Constraint
 import TamaleanCore.Freshness
@@ -40,78 +43,9 @@ namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-! ### Normalizing the valuation changes no constraint
-
-The soundness proofs below realise a branch at a *normalized* valuation, because that is
-the only valuation a general carrier keeps destructor-free.  Nothing is lost: normalized
-evaluation cannot tell the two apart. -/
-
-private theorem normTerm_set_comm (T : GTheory Sig) (tv : Sig.TermValuation)
-    (x : TermMetaId) (t : Sig.GTerm) :
-    (fun id => T.normTerm (TermValuation.set tv x (T.normTerm t) id))
-      = TermValuation.set (fun id => T.normTerm (tv id)) x (T.normTerm t) := by
-  funext id
-  simp only [TermValuation.set]
-  split
-  · exact T.normTerm_idempotent t
-  · rfl
-
-theorem FormulaAtom.evalT_normalizeTv (T : GTheory Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) (iv : TimeValuation) (a : FormulaAtom Sig) :
-    a.evalT T dt tv iv ↔ a.evalT T dt (fun id => T.normTerm (tv id)) iv := by
-  cases a with
-  | action A i =>
-      simp only [FormulaAtom.evalT, GActionPattern.evalT_normalize_valuation T A tv]
-  | tLt i j => exact Iff.rfl
-  | tEq i j => exact Iff.rfl
-  | mEq p q =>
-      simp only [FormulaAtom.evalT, GTheory.TermEq,
-        GTermPattern.evalT_normalize_valuation T p tv,
-        GTermPattern.evalT_normalize_valuation T q tv]
-
-theorem NNFFormula.evalT_normalizeTv (T : GTheory Sig) (dt : GDetailedTrace Sig) :
-    ∀ (phi : NNFFormula Sig) (tv : Sig.TermValuation) (iv : TimeValuation),
-      phi.evalT T dt tv iv ↔ phi.evalT T dt (fun id => T.normTerm (tv id)) iv := by
-  intro phi
-  induction phi with
-  | tt => intro tv iv; exact Iff.rfl
-  | ff => intro tv iv; exact Iff.rfl
-  | atom b a =>
-      intro tv iv
-      cases b with
-      | true =>
-          simp only [NNFFormula.evalT]
-          exact FormulaAtom.evalT_normalizeTv T dt tv iv a
-      | false =>
-          simp only [NNFFormula.evalT]
-          exact not_congr (FormulaAtom.evalT_normalizeTv T dt tv iv a)
-  | and l r ihl ihr =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      exact and_congr (ihl tv iv) (ihr tv iv)
-  | or l r ihl ihr =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      exact or_congr (ihl tv iv) (ihr tv iv)
-  | allM s x body ih =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      refine forall_congr' fun t => imp_congr Iff.rfl ?_
-      rw [ih (TermValuation.set tv x (T.normTerm t)) iv, normTerm_set_comm T tv x t]
-  | exM s x body ih =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      refine exists_congr fun t => and_congr Iff.rfl ?_
-      rw [ih (TermValuation.set tv x (T.normTerm t)) iv, normTerm_set_comm T tv x t]
-  | allT i body ih =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      exact forall_congr' fun k => ih tv (TimeValuation.set iv i k)
-  | exT i body ih =>
-      intro tv iv
-      simp only [NNFFormula.evalT]
-      exact exists_congr fun k => ih tv (TimeValuation.set iv i k)
-
+/-! The soundness proofs below realise a branch at a *normalized* valuation, because that is
+the only valuation a general carrier keeps destructor-free; nothing is lost, as normalized
+evaluation cannot tell the two apart (`NNFFormula.evalT_normalizeTv`, in `FormulaInst`). -/
 
 /-! ### The pattern-local class, as a `PatternLaw`
 
@@ -1456,7 +1390,8 @@ private def conjSignedAtoms : NNFFormula Sig → Option (List (Bool × FormulaAt
   | _ => none
 
 /-- The `openExistsFormula` reduction: open a positive `∃ #i. ⋀ atoms` at a
-fresh witness slot, adding every signed atom with the bound slot renamed. -/
+fresh witness slot, adding every signed atom with the bound slot renamed; any other body is
+added whole, with the bound slot renamed (`openExistsGeneral`). -/
 def checkOpenExistsFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
     Option (List (Ctx Sig)) :=
   if ctx.contains (.formula phi) then
@@ -1467,7 +1402,7 @@ def checkOpenExistsFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
             let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
             some [atoms.map (fun sa =>
               Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p))) ++ ctx]
-        | none => none
+        | none => openExistsGeneral ctx bound body
     | _ => none
   else none
 
@@ -1557,6 +1492,71 @@ def checkConclusionEqReduction (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : T
     | _, _ => none
   else none
 
+/-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
+instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are added
+(`instantiateE`), closing the branch when none remain.  No observation is required: a guard
+the context does not refute stays in the residual.  `φ`'s binders were moved above the
+context's variables when it was seeded (`ReusableLemma.seed`), so the substitution is
+normally capture-free; it is checked. -/
+def checkInstantiateReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula φ) then
+    let defs := ctxDefs registry.theory ctx
+    match instantiateE registry defs (defs.length + 1) ctx φ σ ρ with
+    | some .ff => some []
+    | some ψ => some [.formula ψ :: ctx]
+    | none => none
+  else none
+
+/-- **Soundness of an instantiation**: a realized context realizes the residual. -/
+theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
+    (ctxs : List (Ctx Sig)) (hred : checkInstantiateReduction registry ctx φ σ ρ = some ctxs)
+    (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [checkInstantiateReduction] at hred
+  split_ifs at hred with hm
+  have hφ : φ.evalT registry.theory dt tv iv := henv (.formula φ) (by simpa using hm)
+  have hdefs := ctxDefs_sound registry henv
+  split at hred
+  · rename_i hres
+    exact absurd (instantiateE_sound registry dt hres tv iv hdefs henv hφ)
+      (by simp [NNFFormula.evalT])
+  · rename_i ψ _ hres
+    simp only [Option.some.injEq] at hred
+    subst hred
+    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact instantiateE_sound registry dt hres tv iv hdefs henv hφ
+    · exact henv c hc
+  · simp at hred
+
+/-- Rename the bound `x` to `?k`. -/
+def openMsgSubst (x k : TermMetaId) : TermMetaId → Sig.GTermPattern :=
+  fun y => if y = x then .metaVar k else .metaVar y
+
+/-- The sort of an opened variable `?k`, as side conditions. -/
+def sortConditions (s : VarSort) (k : TermMetaId) : List (Constraint Sig) :=
+  match s with
+  | .msg => []
+  | .fresh => [.termCondition (.isFresh (.metaVar k))]
+  | .pub => [.termCondition (.isConst (.metaVar k))]
+
+/-- The `openExistsMsg` reduction: open the context's `∃x. ψ` at the fresh `?k`, adding
+`ψ[x := ?k]` and `?k`'s sort. -/
+def checkOpenExistsMsg (ctx : Ctx Sig) (φ : NNFFormula Sig) : Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula φ) then
+    match φ with
+    | .exM s x body =>
+        let k : TermMetaId := ⟨ctxTermCeil ctx⟩
+        if body.captureFree (openMsgSubst x k) id then
+          some [.formula (body.subst (openMsgSubst x k) id) :: sortConditions s k ++ ctx]
+        else none
+    | _ => none
+  else none
+
 /-- Premise slots whose consumed fact is an instance of `top` that fixes every metavariable
 of `top` below `off`. -/
 def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List TimeMetaId :=
@@ -1599,6 +1599,11 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .consumerCollide nPat chain off => checkConsumerCollideReduction registry ctx nPat chain off
   | .splitAtoms l r => checkSplitAtomsReduction registry ctx l r
   | .conclusionEq F G s t => checkConclusionEqReduction ctx F G s t
+  | .instantiate φ σ ρ => checkInstantiateReduction registry ctx φ σ ρ
+  | .openExistsMsg φ => checkOpenExistsMsg ctx φ
+  | .kuLog t s => checkKuLogReduction registry ctx t s
+  | .kuFact t j => checkKuFactReduction registry ctx t j
+  | .inLog t s => checkInLogReduction registry ctx t s
   | .producer F => checkProducerReduction registry refs ctx F
   | .openExistsAction phi => checkOpenExistsAction ctx phi
   | .decomposeFormula phi => checkDecomposeFormula ctx phi
@@ -3695,6 +3700,72 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
   | splitAtoms l r => exact splitAtoms_sound registry refs ctx l r ctxs hred tv iv henv
   | conclusionEq F G s t =>
       exact conclusionEq_sound registry refs htr ctx F G s t ctxs hred tv iv henv
+  | instantiate φ σ ρ =>
+      exact checkInstantiateReduction_sound registry ctx φ σ ρ ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | kuLog t s =>
+      exact checkKuLogReduction_sound registry ctx t s ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | kuFact t j =>
+      exact checkKuFactReduction_sound registry htr ctx t j ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | inLog t s =>
+      exact checkInLogReduction_sound registry htr ctx t s ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | openExistsMsg φ =>
+      simp only [checkReduction, checkOpenExistsMsg] at hred
+      split_ifs at hred with hm
+      have hm' : Constraint.formula φ ∈ ctx := by simpa using hm
+      cases φ with
+      | exM s x body =>
+          simp only at hred
+          split_ifs at hred with hcap
+          simp only [Option.some.injEq] at hred
+          subst hred
+          obtain ⟨t, hs, hbody⟩ : ∃ t, s.ok (registry.theory.normTerm t) ∧
+              body.evalT registry.theory dt
+                (TermValuation.set tv x (registry.theory.normTerm t)) iv := henv _ hm'
+          set k : TermMetaId := ⟨ctxTermCeil ctx⟩ with hkdef
+          set v := registry.theory.normTerm t with hvdef
+          have hk : ∀ c ∈ ctx, ∀ y ∈ c.termMetas, y ≠ k := by
+            intro c hc y hy hyk
+            have := le_ctxTermCeil_of_mem hc hy
+            rw [hyk] at this
+            exact Nat.lt_irrefl _ this
+          refine ⟨_, List.mem_singleton_self _, TermValuation.set tv k v, iv, ?_⟩
+          intro c hc
+          rcases List.mem_cons.mp hc with rfl | hc
+          · show (body.subst (openMsgSubst x k) id).evalT registry.theory dt
+              (TermValuation.set tv k v) iv
+            rw [NNFFormula.evalT_subst _ _ body _ _ _ _ hcap]
+            rw [NNFFormula.evalT_normalizeTv] at hbody
+            refine (NNFFormula.evalT_congr_free _ dt body ?_ (fun _ _ => rfl)).mpr hbody
+            intro y hy
+            by_cases hyx : y = x
+            · subst hyx
+              simp [openMsgSubst, TermValuation.set]
+            · have hfree : y ∈ (NNFFormula.exM s x body).freeTermMetas := by
+                simp [NNFFormula.freeTermMetas, hy, hyx]
+              have hyk := hk _ hm' y (NNFFormula.mem_termMetas_of_free _ hfree)
+              simp [openMsgSubst, TermValuation.set, hyx, hyk]
+          · rcases List.mem_append.mp hc with hc | hc
+            · cases s with
+              | msg => simp [sortConditions] at hc
+              | fresh =>
+                  simp only [sortConditions, List.mem_singleton] at hc
+                  subst hc
+                  simpa [Constraint.holds, GTermCondition.evalT, TermValuation.set, hvdef,
+                    GTheory.normTerm_idempotent, VarSort.ok] using hs
+              | pub =>
+                  simp only [sortConditions, List.mem_singleton] at hc
+                  subst hc
+                  simpa [Constraint.holds, GTermCondition.evalT, TermValuation.set, hvdef,
+                    GTheory.normTerm_idempotent, VarSort.ok] using hs
+            · refine (Constraint.holds_congr registry dt iv c ?_).mpr (henv c hc)
+              intro y hy
+              simp [TermValuation.set, hk c hc y hy]
+      | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | allT _ _ | exT _ _ =>
+          simp at hred
   | consumerCollide nPat chain off =>
       exact consumerCollide_sound registry refs htr hfu ctx nPat chain off ctxs hred tv iv henv
   | consumes A L off =>
@@ -4076,9 +4147,11 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                 some [atoms.map (fun sa =>
                   Constraint.formula (.atom sa.1
                     (sa.2.renameSlot bound ⟨ctxSlotCeil ctx⟩))) ++ ctx]
-            | none => none) = some ctxs := hred
+            | none => openExistsGeneral ctx bound body) = some ctxs := hred
         cases hatoms : conjSignedAtoms body with
-        | none => rw [hatoms] at hred'; simp at hred'
+        | none =>
+          rw [hatoms] at hred'
+          exact openExistsGeneral_sound registry hm hred' tv iv henv
         | some atoms =>
           rw [hatoms] at hred'
           simp only [Option.some.injEq] at hred'

@@ -20,6 +20,9 @@ The solver contributes only *choice*:
   order, so experimenting with the ranking is reordering those lines;
   `acceptedMoves` puts immediate wins first, then the nonce splits
   (`splitAtoms`, else `splitEq`), then the rest;
+* **lemma reuse**: with lemmas seeded, a new instance of a guarded universal
+  (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
+  instantiates its reuse lemmas before every proof step;
 * a **driver**: a greedy pass first (Tamarin-style — commit to the first
   applicable candidate, only the checker's case splits branch), then a
   depth-bounded backtracking DFS with iterative deepening as fallback.
@@ -120,6 +123,37 @@ structure Memo (Sig : GProtocolSignature) where
   chased : List (GFactPattern Sig) := []
   /-- Formulas already decomposed / opened. -/
   opened : List (NNFFormula Sig) := []
+  /-- Instantiate seeded lemmas before any other move (`saturationMove?`); off in
+  `synthPlanData`'s last pass, the search without lemmas. -/
+  saturate : Bool := true
+  /-- Formulas that instances of lemmas added, and the parts opening them added: their
+  universals are instantiated too, and their disjunctions split by `deferSplit`'s rule. -/
+  residuals : List (NNFFormula Sig) := []
+  /-- Instances already taken on this path. -/
+  applied : List (NNFFormula Sig × Bindings Sig × List (TimeMetaId × TimeMetaId)) := []
+  /-- `KU t` facts at `#s` already logged on this path. -/
+  kuLogged : List (Sig.GTermPattern × TimeMetaId) := []
+  /-- `In t` facts at `#s` whose sending step was already added. -/
+  inLogged : List (Sig.GTermPattern × TimeMetaId) := []
+  /-- Logged `KU t` at `#j` already made reachable facts. -/
+  kuFacts : List (Sig.GTermPattern × TimeMetaId) := []
+  /-- Constraints that lemma instances added, and the steps on them added: moves on these rank
+  after the goal's own. -/
+  derived : List (Constraint Sig) := []
+  /-- Apply only instances that do not branch, and keep the ranking of the search without
+  lemmas (`synthPlanData`'s second pass). -/
+  cautious : Bool := false
+  /-- Saturation steps taken on this path; the first `freeSaturation` cost no fuel. -/
+  saturationSteps : Nat := 0
+  /-- Slots at which `inLog` added a sending step. -/
+  inLogSlots : List TimeMetaId := []
+  /-- Slots opened from existentials of lemma instances. -/
+  derivedSlots : List TimeMetaId := []
+  /-- Instances taken whose matched slots were all such slots. -/
+  chainCount : Nat := 0
+
+/-- The memo a search starts from. -/
+def Memo.empty (Sig : GProtocolSignature) : Memo Sig := {}
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -147,11 +181,97 @@ def Memo.mayChase (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false
   !memo.chased.contains F
     && (memo.chased.countP (fun G => factSkeleton G == factSkeleton F) < bound)
 
-def Memo.update (_ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Memo Sig
+/-- The formulas a branch `c` of a step at `ctx` added. -/
+def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
+  (c.take (c.length - ctx.length)).filterMap fun k => match k with
+    | .formula ψ => some ψ
+    | _ => none
+
+/-- Record the opening of `phi` by `r`; the parts of a lemma's formula stay lemma formulas, and
+a slot opened from one is recorded. -/
+def Memo.opening (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (phi : NNFFormula Sig) (r : Reduction Sig) (opensSlot : Bool) : Memo Sig :=
+  let memo := { memo with opened := phi :: memo.opened }
+  if memo.residuals.contains phi then
+    let kids := match checkReduction registry [] ctx r with
+      | some cs => cs
+      | none => []
+    { memo with
+      residuals := kids.flatMap (newFormulas ctx) ++ memo.residuals
+      derivedSlots :=
+        if opensSlot then ⟨ctxSlotCeil ctx⟩ :: memo.derivedSlots else memo.derivedSlots }
+  else memo
+
+/-- An instance matched at `ρ` is a link of a lemma chain: every matched slot was opened from,
+or carries an action added by, an earlier instance. -/
+def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
+  !ρ.isEmpty && ρ.all fun b =>
+    memo.derivedSlots.contains b.2 || memo.derived.any fun c => match c with
+      | .formula (.atom true (.action _ s)) => s == b.2
+      | _ => false
+
+def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Reduction Sig → Memo Sig
   | .producer F => { memo with chased := F :: memo.chased }
-  | .decomposeFormula phi | .openExistsAction phi | .openExistsFormula phi =>
-      { memo with opened := phi :: memo.opened }
+  | .decomposeFormula phi => memo.opening registry ctx phi (.decomposeFormula phi) false
+  | .openExistsAction phi => memo.opening registry ctx phi (.openExistsAction phi) true
+  | .openExistsFormula phi => memo.opening registry ctx phi (.openExistsFormula phi) true
+  | .openExistsMsg phi => memo.opening registry ctx phi (.openExistsMsg phi) false
+  | .instantiate φ σ ρ =>
+      let derived := memo.chainLink ρ
+      let added := match checkInstantiateReduction registry ctx φ σ ρ with
+        | some [c] => newFormulas ctx c
+        | _ => []
+      { memo with
+        applied := (φ, σ, ρ) :: memo.applied
+        residuals := added ++ memo.residuals
+        chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
+  | .kuLog t s => { memo with kuLogged := (t, s) :: memo.kuLogged }
+  | .inLog t s =>
+      { memo with
+        inLogged := (t, s) :: memo.inLogged
+        inLogSlots := ⟨ctxSlotCeil ctx⟩ :: memo.inLogSlots }
+  | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | _ => memo
+
+/-- Is an observation of `A` one that a lemma instance led to? -/
+def Memo.derivedObs (memo : Memo Sig) (A : GActionPattern Sig) : Bool :=
+  memo.derived.any fun c => match c with
+    | .formula (.atom true (.action A' _)) => A' == A
+    | _ => false
+
+/-- Is a reachable `F` one that a lemma instance led to? -/
+def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
+  memo.derived.any fun c => match c with
+    | .factInState F' _ => F' == F
+    | _ => false
+
+/-- The move works on what a lemma instance led to. -/
+def Memo.derivedTarget (memo : Memo Sig) : Reduction Sig → Bool
+  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ => memo.derivedObs A
+  | .producer F | .rewriteFact F _ _ => memo.derivedFact F
+  | .kuFact t _ => memo.derivedObs (.KU t)
+  | _ => false
+
+/-- Record the move `r` taken at `ctx`: the per-path bookkeeping, and, when `r` is a lemma step
+or works on what one led to, what it adds counts as lemma-derived too. -/
+def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Memo Sig :=
+  let memo' := memo.updateBase registry ctx r
+  let memo' := match r with
+    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ =>
+        { memo' with saturationSteps := memo'.saturationSteps + 1 }
+    | _ => memo'
+  let lemmaStep := match r with
+    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => true
+    | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
+        memo.residuals.contains φ
+    | _ => false
+  if lemmaStep || memo.derivedTarget r then
+    let kids := (checkReduction registry refs ctx r).getD []
+    { memo' with
+      derived := kids.flatMap (fun c => c.take (c.length - ctx.length)) ++ memo'.derived }
+  else memo'
 
 /-! ## Move families
 
@@ -159,7 +279,7 @@ Pure enumeration: every proposed tuple is read off the context or the
 registry; validity is always `checkReduction`'s to decide. -/
 
 /-- `decomposeFormula` on ∧/∨, `openExistsAction` on `∃#i. A@#i`,
-`openExistsFormula` on other time existentials. -/
+`openExistsFormula` on other time existentials, `openExistsMsg` on message existentials. -/
 def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   (formulaList ctx).filterMap fun phi =>
     if memo.opened.contains phi then none else
@@ -176,7 +296,236 @@ def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
           else some (.openExistsAction phi)
         else some (.openExistsFormula phi)
     | .exT _ _ => some (.openExistsFormula phi)
+    | .exM _ _ _ => some (.openExistsMsg phi)
     | _ => none
+
+/-! ## Reusing lemmas: instantiation before any other move
+
+Tamarin instantiates every guarded universal of the constraint system whose guard matches, in
+its simplifier, before it picks the next goal (`S_∀`).  The search does the same with the seeded
+lemmas and with the universals their instances leave: at every node, before any other move, it
+applies the first new, useful instance (`saturationMove?`), matching the whole guard at once
+against the context's observations — also after substituting the context's definitions, and
+counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
+`kuLog`), and an `In t` premise as the `K t` and `KU t` of the attacker step that sent it (added
+first, `inLog`).  Instances whose matched slots all come from earlier instances are bounded
+per path (`reuseChainBound`), so a lemma that feeds itself cannot stall the search. -/
+
+/-- A guarded universal `∀x̄ ∀#ī. ¬G₁@#i₁ ∨ … ∨ ¬Gₖ@#iₖ ∨ ψ`: its binders and its guard, the
+negated actions at bound slots.  Every binder occurs in the guard (Tamarin's guardedness), so a
+match of the whole guard fixes all of them. -/
+structure Guarded (Sig : GProtocolSignature) where
+  xs : List TermMetaId
+  is : List TimeMetaId
+  guards : List (GActionPattern Sig × TimeMetaId)
+
+def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
+  let (xs, is, body) := φ.peelAll
+  let guards := body.disjuncts.filterMap fun d => match d with
+    | .atom false (.action G i) => if is.contains i then some (G, i) else none
+    | _ => none
+  if guards.isEmpty then none
+  else if xs.all (fun x => guards.any fun (G, _) => G.metas.contains x)
+      && is.all (fun i => guards.any fun (_, j) => j == i) then some ⟨xs, is, guards⟩
+  else none
+
+/-- The context holds a seeded lemma: a closed guarded formula. -/
+def hasSeededLemma (ctx : Ctx Sig) : Bool :=
+  (formulaList ctx).any fun φ => φ.closed && (guardedOf φ).isSome
+
+/-- Where an observation a guard can match comes from: the context, or a step still to be
+added — logging a reachable `KU t` at `#s` (`kuLog`), or sending a reachable `In t` at `#s`
+(`inLog`, which logs `K t` and makes `KU t` available). -/
+inductive ObsSrc (Sig : GProtocolSignature) where
+  | real
+  | ku (t : Sig.GTermPattern) (s : TimeMetaId)
+  | sent (t : Sig.GTermPattern) (s : TimeMetaId)
+  deriving BEq
+
+/-- What a guard can match: every observed action, also after substituting the context's
+definitions; every reachable `KU t` not yet logged; and the `K t`, `KU t` of every reachable
+`In t` not yet sent (Tamarin adds the attacker's sending step as soon as an `In` premise
+appears). -/
+def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
+    List (GActionPattern Sig × TimeMetaId × ObsSrc Sig) :=
+  let obs := observedList ctx
+  let real := obs.flatMap fun (A, s) =>
+    let A' := resolveAct defs n A
+    if A' = A then [(A, s, ObsSrc.real)] else [(A, s, .real), (A', s, .real)]
+  let loggedKU := obs.filterMap fun (A, _) => match A with
+    | .KU t => some t
+    | _ => none
+  let loggedK := obs.filterMap fun (A, _) => match A with
+    | .K t => some t
+    | _ => none
+  let virt := (factInStateList ctx).flatMap fun (F, s) => match F with
+    | .KU t => if loggedKU.contains t then [] else [(GActionPattern.KU t, s, ObsSrc.ku t s)]
+    | .In t =>
+        if loggedK.contains t then []
+        else [(GActionPattern.K t, s, ObsSrc.sent t s), (GActionPattern.KU t, s, ObsSrc.sent t s)]
+    | _ => []
+  real ++ virt
+
+/-- The first match of the guards `gs`, extending `σ`/`ρ`, that `p` accepts; `virt` collects
+the observations still to be added that it uses. -/
+def findGuardMatch {α : Type} (obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig))
+    (p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α) :
+    List (GActionPattern Sig × TimeMetaId) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
+      List (ObsSrc Sig) → Option α
+  | [], σ, ρ, virt => p σ ρ virt
+  | (G, i) :: gs, σ, ρ, virt =>
+      obs.findSome? fun (A, s, src) =>
+        if !G.sameHead A || !(ρ.all fun b => b.1 != i || b.2 == s) then none else
+        match matchActionPat G A σ with
+        | some σ' =>
+            findGuardMatch obs p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
+              (match src with | .real => virt | _ => src :: virt)
+        | none => none
+
+/-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
+an instance with one says nothing new. -/
+def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
+  | .tt => true
+  | .atom true (.tEq i j) => decide (i = j)
+  | .atom true (.mEq p q) =>
+      decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
+        (registry.theory.openSubst &&
+          openEq registry.theory (resolveN defs n p) (resolveN defs n q))
+  | .atom true (.tLt i j) => before ctx i j
+  | .atom false (.tLt i j) => decide (i = j) || before ctx j i
+  | .atom b a => ctx.any fun c => match c with
+      | .formula (.atom b' a') => (b' == b) && atomEquiv registry.theory defs n a a'
+      | _ => false
+  | _ => false
+
+/-- An instance is useful when the checker accepts it, every guard is refuted (its residual is
+the lemma's consequence alone), and it adds something: it closes the branch, or adds a formula
+the context neither holds nor already makes true.  With `cautious`, only instances that do not
+branch. -/
+def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (φ : NNFFormula Sig) (g : Guarded Sig) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
+  match checkInstantiateReduction registry ctx φ σ ρ with
+  | some [] => true
+  | some [c] =>
+      match c.head? with
+      | some (.formula ψ) =>
+          let σs := instSubst g.xs σ
+          let ρs := instSlots g.is ρ
+          let defs := ctxDefs registry.theory ctx
+          let n := defs.length + 1
+          let ds := ψ.disjuncts
+          !ctx.contains (.formula ψ) && !ds.any (validIn registry defs n ctx)
+            && (!memo.cautious || ds.length ≤ 1)
+            && g.guards.all fun (G, i) =>
+              !ds.contains (.atom false (.action (G.subst σs) (ρs i)))
+      | _ => false
+  | _ => false
+
+/-- How many instances a path may take whose every matched slot comes from an earlier instance
+(opened from its existential, or carrying an action it added): bounds chains of lemmas that
+feed themselves. -/
+def reuseChainBound : Nat := 2
+
+/-- Saturation steps a path takes without spending search fuel. -/
+def freeSaturation : Nat := 16
+
+/-- **The saturation move**: once a lemma is seeded, the first new, useful instance of a guarded
+universal of the context, or the `kuLog`/`inLog` a match needs first. -/
+def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Option (Reduction Sig) :=
+  if !memo.saturate then none else
+  -- with a lemma seeded, every guarded universal of the context is instantiated, as Tamarin's
+  -- `S_∀` treats all of them: the goal's, the lemmas', and the ones instances leave
+  if !hasSeededLemma ctx then none else
+  let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
+  -- only observations some guard could match are worth resolving
+  let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
+  let candidate := fun (A : GActionPattern Sig) => heads.any (·.sameHead A)
+  let anyCandidate := (observedList ctx).any (fun (A, _) => candidate A)
+    || (factInStateList ctx).any fun (F, _) => match F with
+      | .KU t => candidate (.KU t)
+      | .In t => candidate (.K t) || candidate (.KU t)
+      | _ => false
+  if !anyCandidate then none else
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let obs := (reuseObs ctx defs n).filter fun (A, _, _) => candidate A
+  clauses.findSome? fun (φ, g) =>
+        let free := ((g.guards.flatMap fun (G, _) => G.metas).filter
+          fun y => !g.xs.contains y).eraseDups
+        findGuardMatch obs (fun σ ρ virt =>
+          match virt with
+          | .ku t s :: _ =>
+              if memo.kuLogged.contains (t, s) then none
+              else if (checkKuLogReduction registry ctx t s).isSome then some (.kuLog t s)
+              else none
+          | .sent t s :: _ =>
+              if memo.inLogged.contains (t, s) then none
+              else if (checkInLogReduction registry ctx t s).isSome then some (.inLog t s)
+              else none
+          | _ =>
+              let σx := σ.filter fun b => g.xs.contains b.1
+              if memo.applied.contains (φ, σx, ρ) then none
+              else if memo.chainLink ρ && reuseChainBound ≤ memo.chainCount then none
+              else if usefulInstance registry ctx memo φ g σx ρ then some (.instantiate φ σx ρ)
+              else none)
+          g.guards (free.map fun y => (y, .metaVar y)) [] []
+
+/-- A branch closes within `k` steps of opening its head formula's existentials and
+conjunctions: the lookahead that decides whether a lemma's disjunction is split at once. -/
+def closesSoon (registry : GRuleRegistry Sig) : Nat → Ctx Sig → Bool
+  | 0, ctx => leafCloses registry ctx
+  | k + 1, ctx =>
+      leafCloses registry ctx ||
+        match ctx.head? with
+        | some (.formula φ) =>
+            let step : Option (Reduction Sig) := match φ with
+              | .and _ _ => some (.decomposeFormula φ)
+              | .exT _ _ => some (.openExistsFormula φ)
+              | .exM _ _ _ => some (.openExistsMsg φ)
+              | _ => none
+            match step with
+            | some r =>
+                match checkReduction registry [] ctx r with
+                | some [c] => closesSoon registry k c
+                | some [] => true
+                | _ => false
+            | none => false
+        | _ => false
+
+/-- A split of a lemma's disjunction with more than one branch surviving the lookahead waits
+until after the protocol moves; the others are split at once, as Tamarin splits them. -/
+def deferSplit (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Reduction Sig → Bool
+  | .decomposeFormula (.or a b) =>
+      memo.residuals.contains (.or a b) &&
+        match checkReduction registry [] ctx (.decomposeFormula (.or a b)) with
+        | some cs => 1 < (cs.filter fun c => !closesSoon registry 3 c).length
+        | none => false
+  | _ => false
+
+/-- The pattern of an origin move on `KU`. -/
+def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
+  | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
+  | _ => none
+
+/-- Tamarin never solves `KU` of a message variable that nothing constrains: with lemmas in
+play, such origin moves are dropped, and the other `KU` origins go last. -/
+def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (Reduction Sig)) :
+    List (Reduction Sig) × List (Reduction Sig) :=
+  if moves.all fun r => (kuOriginOf r).isNone then (moves, []) else
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n ctx
+  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
+    | .metaVar m => !fresh.contains m
+    | _ => false
+  let kept := moves.filter fun r => match kuOriginOf r with
+    | some p => !unconstrained p
+    | none => true
+  kept.partition fun r => (kuOriginOf r).isNone
 
 /-- `freshUnique n` whenever two distinct steps hold a fresh premise on the
 same nonce pattern. -/
@@ -316,14 +665,25 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 yet (the gate doubles as the anti-loop guard).  `actionOrigin A` reaches only the newest
 observation of `A`; an older observation of the same pattern at another slot gets
 `actionOriginAt A slot`. -/
-def actionOriginMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+def actionOriginMoves (ctx : Ctx Sig) (memo : Memo Sig := {}) : List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
+  -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of the
+  -- reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
+  -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
+  let reached := fun (t : Sig.GTermPattern) (j : TimeMetaId) => ctx.any fun c => match c with
+    | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx j p)
+    | _ => false
+  let origin := fun (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig) =>
+    match A with
+    | .KU t =>
+        if memo.kuFacts.contains (t, s) || reached t s then none else some (Reduction.kuFact t s)
+    | _ => some r
   (newest.filterMap fun (A, s) =>
-    if hasRuleAt ctx s then none else some (.actionOrigin A))
+    if hasRuleAt ctx s then none else origin A s (.actionOrigin A))
   ++ (obs.filterMap fun (A, s) =>
     if hasRuleAt ctx s || newest.contains (A, s) then none
-    else some (.actionOriginAt A s))
+    else origin A s (.actionOriginAt A s))
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -481,17 +841,39 @@ concatenation** — reorder the lines to experiment.  The saturation families
 `rewriteObserved`) are NOT chase moves: applied blindly they feed each other
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
 exclusively in the closing-suffix pipeline below, mirroring the hand plans'
-discipline. -/
+discipline.  With lemmas seeded, the ranking is refined: formula moves, then moves on the goal's
+own constraints, then the remaining `KU` origins, then moves on what lemma instances added, then
+the lemma disjunctions `deferSplit` holds back. -/
 def chaseMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
-  formulaMoves ctx memo
-  ++ consumesMoves registry ctx
-  ++ actionOriginMoves ctx
-  -- under a carrier with equations the leaf closers substitute equations themselves, so a
-  -- renaming copy of a fact would only be chased again
-  ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
-  ++ producerMoves registry refs ctx memo
+  -- with lemmas in play: a lemma's disjunction that genuinely branches waits, and origin
+  -- moves on `KU` follow Tamarin's discipline (`deferSplit`, `kuDiscipline`)
+  let lemmaMode := memo.saturate && !memo.cautious && hasSeededLemma ctx
+  let (late, early) :=
+    if lemmaMode then (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
+    else ([], formulaMoves ctx memo)
+  let (origins, kuOrigins) :=
+    if lemmaMode then kuDiscipline registry ctx (actionOriginMoves ctx memo)
+    else (actionOriginMoves ctx memo, [])
+  let main :=
+    consumesMoves registry ctx
+    ++ origins
+    -- under a carrier with equations the leaf closers substitute equations themselves, so a
+    -- renaming copy of a fact would only be chased again
+    ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
+    ++ producerMoves registry refs ctx memo
+  -- an `In t` whose sending step `inLog` added is not chased again, nor is that step's `K t`
+  let main := main.filter fun r => match r with
+    | .producer (.In t) => !memo.inLogged.any (·.1 == t)
+    | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
+    | .actionOrigin (.K t) =>
+        !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
+    | _ => true
+  -- moves on what a lemma instance led to come after the goal's own
+  let (derivedMoves, goalMoves) :=
+    if lemmaMode then main.partition memo.derivedTarget else ([], main)
+  early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
 
 /-! ## Driver -/
 
@@ -622,10 +1004,17 @@ def stuckReason (registry : GRuleRegistry Sig)
   | none => .exhausted
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
-progress, paired with their successor contexts, in ranking order. -/
+progress, paired with their successor contexts, in ranking order.  A saturation move
+(`saturationMove?`) is returned first and alone. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig × List (Ctx Sig)) :=
+  -- a matching lemma first, and alone: instantiation does not branch (Tamarin's simplifier)
+  let saturated := (saturationMove? registry ctx memo).bind fun r =>
+    (checkReductionPruned registry refs ctx r).map fun ctxs => [(r, ctxs)]
+  match saturated with
+  | some m => m
+  | none =>
   let accept := fun r =>
     match checkReductionPruned registry refs ctx r with
     | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
@@ -670,7 +1059,7 @@ partial def goDFS (registry : GRuleRegistry Sig)
           | [] => .error (stuckReason registry refs ctx)
           | (r, ctxs) :: rest =>
               match combineBranches (ctxs.map fun c =>
-                  goDFS registry refs depth c (Memo.update ctx memo r)) with
+                  goDFS registry refs depth c (Memo.update registry refs ctx memo r)) with
               | .ok subs => .ok (.reduce r subs)
               | .error e =>
                   match tryMoves rest with
@@ -700,8 +1089,9 @@ def goGreedyKernel (registry : GRuleRegistry Sig)
           match acceptedMoves registry refs ctx memo with
           | [] => .error (stuckReason registry refs ctx)
           | (r, ctxs) :: _ =>
+              let memo' := Memo.update registry refs ctx memo r
               (combineBranches (ctxs.map fun c =>
-                goGreedyKernel registry refs fuel c (Memo.update ctx memo r))).map (.reduce r)
+                goGreedyKernel registry refs fuel c memo')).map (.reduce r)
 
 /-- Render a `goGreedyKernel` outcome (`""` = success).  `check?` evaluates this
 through the **compiler** first — same code path as the kernel run, so a clean fast
@@ -786,6 +1176,11 @@ def reductionTag : Reduction Sig → String
   | .consumerCollide _ _ _ => "consumerCollide"
   | .splitAtoms _ _ => "splitAtoms"
   | .conclusionEq _ _ _ _ => "conclusionEq"
+  | .instantiate _ _ _ => "instantiate"
+  | .openExistsMsg _ => "openExistsMsg"
+  | .kuLog _ _ => "kuLog"
+  | .kuFact _ _ => "kuFact"
+  | .inLog _ _ => "inLog"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -870,7 +1265,7 @@ def synthSketch (registry : GRuleRegistry Sig)
           match firstAcceptedIdx registry refs ctx memo with
           | none => none
           | some (i, r, ctxs) =>
-              let memo' := Memo.update ctx memo r
+              let memo' := Memo.update registry refs ctx memo r
               let subs := ctxs.map fun c => synthSketch registry refs fuel c memo'
               if subs.all Option.isSome then
                 some (.node i (subs.filterMap id))
@@ -893,7 +1288,7 @@ def materialize (registry : GRuleRegistry Sig)
         | none => none
         | some ctxs =>
           if ctxs.length = subs.length then
-            let memo' := Memo.update ctx memo r
+            let memo' := Memo.update registry refs ctx memo r
             let plans := (ctxs.zip subs).map fun (c, s) => materialize registry refs fuel c memo' s
             if plans.all Option.isSome then some (.reduce r (plans.filterMap id)) else none
           else none
@@ -1010,18 +1405,39 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
           match acceptedMoves registry refs ctx memo with
           | [] => .error (stuckReason registry refs ctx)
           | (r, ctxs) :: _ =>
+            let memo' := Memo.update registry refs ctx memo r
+            -- instantiating a lemma is simplification, not a proof step: the first
+            -- `freeSaturation` on a path cost no fuel
+            let fuel' := match r with
+              | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ =>
+                  if memo.saturationSteps < freeSaturation then fuel + 1 else fuel
+              | _ => fuel
             match combineBranches (ctxs.map fun c =>
-                goGreedyMin registry refs fuel c (Memo.update ctx memo r)) with
+                goGreedyMin registry refs fuel' c memo') with
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
 /-- The plan `certify` transports out of the kernel's world: synthesized
-minimal, encoded, and re-checked on the other side. -/
+minimal, encoded, and re-checked on the other side.  Seeded lemmas are instantiated as soon as
+their guards match, as Tamarin does.  The greedy search never backtracks, so if that search
+fails, it runs again with only the instances that do not branch, and then without lemmas: a
+misleading lemma cannot cost a plan the search finds without it.  It can cost plan size: every
+useful instance is taken, and one that the proof turns out not to need stays in the plan when
+later steps open what it added (MinimalPSK's agreement plans grow by a fifth to a quarter with
+unneeded lemmas seeded). -/
 def synthPlanData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
     Option Checker.PlanD :=
   match goGreedyMin registry refs fuel ctx {} with
   | .ok plan => Checker.encodePlan registry plan
-  | .error _ => none
+  | .error _ =>
+      if hasSeededLemma ctx then
+        match goGreedyMin registry refs fuel ctx { cautious := true } with
+        | .ok plan => Checker.encodePlan registry plan
+        | .error _ =>
+            match goGreedyMin registry refs fuel ctx { saturate := false } with
+            | .ok plan => Checker.encodePlan registry plan
+            | .error _ => none
+      else none
 
 end TamaleanCore.Refutation.Search

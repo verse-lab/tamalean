@@ -315,22 +315,6 @@ theorem factGate_source {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
   factGate_source_along registry.theory.argwiseFuncs_self hgate hmem htheory hside hpre
     hprem hfp hhead
 
-/-- A step's conclusions are available in its post-state (the dual of
-`GTransition.premise_mem`): linear conclusions join the linear multiset, persistent
-ones the persistent set. -/
-lemma GTransition.conclusion_mem {registry : GRuleRegistry Sig}
-    {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
-    {f : GFact Sig} (hf : f ∈ ra.conclusion) : f ∈ s' := by
-  cases h with
-  | mk ra frame hmem htheory hside hpers =>
-    by_cases hp : f.isPersistent = true
-    · refine GState.mem_def.mpr (Or.inr (Finset.mem_union.mpr (Or.inr ?_)))
-      rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
-      exact ⟨hf, hp⟩
-    · refine GState.mem_def.mpr (Or.inl (Multiset.mem_add.mpr (Or.inr ?_)))
-      rw [filterLinear, Multiset.mem_filter]
-      exact ⟨hf, by simpa using hp⟩
-
 /-- **The gate, cashed in on one conclusion.**  A step of a valid run whose conclusion
 `q` carries the query instance `L.evalT _ v` reads that coincidence *plainly* — both
 sides without normalization, at the two normalized valuations.  This is the single

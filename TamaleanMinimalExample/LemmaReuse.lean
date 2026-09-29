@@ -1,0 +1,101 @@
+import TamaleanMinimalExample.CertifiedProofs
+
+/-!
+# Reusing proved lemmas
+
+`certify … with lemmas` seeds proved lemmas into the refutation, as Tamarin does with its
+`[reuse]` lemmas, and the search treats them as Tamarin's simplifier does: at every node, before
+any other move, it instantiates a lemma whose guard matches (`Reduction.instantiate`).  The guard
+is every action of the lemma's antecedent, matched at once against the branch's observations,
+also through the branch's equations; a reachable `KU t` counts too, once it is logged as the
+action `KU t` it must have been (`Reduction.kuLog`).  The instance's consequence is then opened
+(`openExistsMsg`, `openExistsFormula`), and a disjunction that genuinely branches waits until
+the protocol moves are done.
+
+* Nonce secrecy proves a corollary with no sources at all: `certify using []` alone fails on the
+  first attacker fact (`KU(senc(pair($1, ?2), ?7))` has no source); with the lemma the plan has
+  four steps.
+* `secrecy_KU`, whose guard is two actions (`Secret(A, B, s) @ #i & KU(s) @ #j`), proves nonce
+  secrecy itself in seven steps (the search without it takes 88): the branch's `K(s)` becomes a
+  logged `KU(s)`, which completes the guard.  `secrecy_KU` is itself found by the search: its
+  antecedent's logged `KU(s)` is solved through the sources of the reachable `KU(s)`
+  (`Reduction.kuFact`), as Tamarin solves a `KU` action.
+* A model can register lemmas that every bare `certify` seeds (`DefaultLemmas`).
+-/
+
+namespace TamaleanMinimalExample.LemmaReuse
+
+open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.Refutation.Interactive
+open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
+  TamaleanMinimalExample.RefutationPlans
+
+/-- Nonce secrecy, ready to be seeded. -/
+def secrecy : ReusableLemma registry :=
+  ReusableLemma.ofModuloHolds
+    (show ModuloTheory.Holds registry _ from CertifiedProofs.nonce_secrecy)
+
+set_option maxRecDepth 8000 in
+/-- A leaked secret implies a reveal, from nonce secrecy alone. -/
+theorem leak_needs_reveal :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  certify using [] with [secrecy]
+
+set_option maxRecDepth 8000 in
+/-- The same lemma, seeded by hand before the search takes over. -/
+theorem leak_needs_reveal_interactive :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  refute_enter using []
+  reuse [secrecy]
+  certify_leaf using []
+
+set_option maxRecDepth 8000 in
+/-- The attacker learns a session's secret only through an earlier reveal of an honest agent:
+Tamarin's `secrecy_KU` reuse lemma, stated on the knowledge action `KU`. -/
+theorem secrecy_KU :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & KU(s) @ #j
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
+  certify
+
+/-- `secrecy_KU`, ready to be seeded. -/
+def secrecyKU : ReusableLemma registry :=
+  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU)
+
+set_option maxRecDepth 8000 in
+/-- Nonce secrecy from `secrecy_KU`: a guard of two actions, completed by logging `KU(s)`. -/
+theorem nonce_secrecy_by_reuse : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify with [secrecyKU]
+
+set_option maxRecDepth 8000 in
+/-- A lemma that matches the antecedent is instantiated at once: the plan is the instance and
+the opening of its consequence. -/
+theorem running_implies_fresh_reuse :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  certify with [ReusableLemma.ofModuloHolds
+    (show ModuloTheory.Holds registry _ from CertifiedProofs.running_implies_fresh)]
+
+section DefaultSeeding
+
+local instance : DefaultLemmas registry := ⟨[secrecyKU]⟩
+
+set_option maxRecDepth 8000 in
+/-- In a model that registers `secrecyKU` as a default lemma, a bare `certify` seeds it. -/
+theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+end DefaultSeeding
+
+#print axioms leak_needs_reveal
+#print axioms leak_needs_reveal_interactive
+#print axioms secrecy_KU
+#print axioms nonce_secrecy_by_reuse
+#print axioms running_implies_fresh_reuse
+#print axioms nonce_secrecy_by_default
+
+end TamaleanMinimalExample.LemmaReuse
