@@ -29,8 +29,8 @@ Two decisions supersede the remaining roadmap:
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
    `TamaleanMinimalExample/HybridChecks.lean`, axiom-clean.
    `certify` has no Lean leaves, so it later needed some ordering inside the
-   checker after all: `TimeGuard.before` chains the context's `#a < #b` and
-   `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
+   checker after all: `before` (`TimeGuard.lean`) chains the context's `#a < #b`
+   and `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
    time-guarded universal such as `forward_secrecy`'s
    `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
    before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
@@ -51,13 +51,12 @@ timepoint constraint *is* an ordinary `Nat` proposition (`i < j`, `i = j`,
   handles for time. Transitivity, equality, combination of several constraints:
   all `omega`.
 * **The proof-level case split is `Nat.lt_trichotomy` + `omega`.** Used only when
-  the *proof* must branch (e.g. to make joint conjunction temporally sound); not
-  a bespoke search.
+  the *proof* must branch; not a bespoke search.
 
 We therefore **do not** introduce a `TimeConstraint` datatype, a constraint
 store, or a closure procedure — that would reinvent `omega`.  (`certify`, which
-has no Lean leaves, later needed a small closure inside the checker,
-`TimeGuard.before`; see decision 2.)
+has no Lean leaves, later needed a small closure inside the checker, `before` in
+`TimeGuard.lean`, over `<`, `=` and adjacency atoms; see decision 2.)
 
 ## The one irreducible piece: surface what the search proves
 
@@ -108,9 +107,9 @@ omega-friendly `Nat` props.
    tactic detects the `∧`-constraint in the `Ex` body and reflects it to the
    `reach` leaf's `TimeBound`. *Note:* for a consequent ordering relative to the
    antecedent root, no `omega` is needed — `checkGoal_sound` discharges the
-   bounded leaf directly from the certificate's exposed `k < i`. `omega` is
-   reserved for step 5, where antecedent constraints and trichotomy must be
-   *combined*.
+   bounded leaf directly from the certificate's exposed `k < i`. `omega` was
+   reserved for step 5 (retracted), where antecedent constraints and trichotomy
+   were to be *combined*.
 4. **Demo. (done; deleted with the certificate path)**
    `running_implies_fresh_before` : `Running@i ⟹ Ex #j. Fresh(n)@j & #j < #i`
    (the `Fresh` leaf is chase-rooted ⟹ strict). Verified, axiom-clean. On the
