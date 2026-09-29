@@ -2,7 +2,8 @@
 
 Status: **complete for the refutation-plan prover** (2026-08-06).  Increments
 1–4 were implemented on the certificate path (strict chase-rooted exposure,
-`checkGoal_sound` threading, DSL + tactic, demo `running_implies_fresh_before`).
+`checkGoal_sound` threading, DSL + tactic, demo `running_implies_fresh_before`);
+that path has since been deleted, and their lemmas and demo with it (decision 1).
 Increment 5 (trichotomy + antecedent edges → joint conjunction) is **retracted**:
 `joint-conjunction-design.md` §9 shows the sibling mechanism it was meant to
 enable is unsound regardless of ordering (`j < i` does not give `j < tp` for the
@@ -10,10 +11,10 @@ consumption point `tp`).
 
 Two decisions supersede the remaining roadmap:
 
-1. **The refutation-plan path is the sole prover going forward.**
+1. **The refutation-plan path is the sole prover.**
    `tamarin_check` and its certificate machinery (CheckerTactic.lean,
-   Consequent.lean, CertCheckSound.lean) are legacy — frozen, no new features;
-   their search is a special case of the plan synthesis to come.
+   Consequent.lean, CertCheckSound.lean) were frozen as legacy and have since
+   been deleted; the plan search (`certify`) took over their role.
 2. **Ordering is surfaced leaf-first on the plan path** (branch
    design3-hybrid-leaves): the `producer` reduction emits
    `Constraint.ltIdx p slot` (the previously discarded `p < i` from
@@ -28,6 +29,13 @@ Two decisions supersede the remaining roadmap:
    `noninjective_agreement_A_ordered`
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
    `TamaleanMinimalExample/HybridChecks.lean`, axiom-clean.
+   `certify` has no Lean leaves, so it later needed some ordering inside the
+   checker after all: `TimeGuard.before` chains the context's `#a < #b` and
+   `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
+   time-guarded universal such as `forward_secrecy`'s
+   `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
+   before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
+   between two slots), which `kuFact` records.
 
 ## Guiding decision: use Lean, don't build a solver
 
@@ -49,6 +57,11 @@ We therefore **do not** introduce a `TimeConstraint` datatype, a constraint
 store, or a closure procedure — that would reinvent `omega`.
 
 ## The one irreducible piece: surface what the search proves
+
+*(This section and **Increments** describe the certificate path. Its lemmas —
+`checkFactCert_sound`, `checkActionCert_sound`, `checkGoal_sound`, `TimeBound`
+— were deleted with it. On the plan path the `producer` reduction surfaces the
+same ordering as `ltIdx` edges; see decision 2.)*
 
 `omega` can only combine ordering facts it is *given*. The single thing Lean
 cannot synthesize is the ordering the backward search establishes about the
@@ -95,9 +108,11 @@ omega-friendly `Nat` props.
    bounded leaf directly from the certificate's exposed `k < i`. `omega` is
    reserved for step 5, where antecedent constraints and trichotomy must be
    *combined*.
-4. **Demo. (done)** `running_implies_fresh_before` : `Running@i ⟹ Ex #j.
-   Fresh(n)@j & #j < #i` (the `Fresh` leaf is chase-rooted ⟹ strict). Verified,
-   axiom-clean.
+4. **Demo. (done; deleted with the certificate path)**
+   `running_implies_fresh_before` : `Running@i ⟹ Ex #j. Fresh(n)@j & #j < #i`
+   (the `Fresh` leaf is chase-rooted ⟹ strict). Verified, axiom-clean. On the
+   plan path, `commit_implies_fresh_before` (`HybridChecks.lean`) proves an
+   ordered `Fresh` witness.
 5. **(later) Trichotomy + antecedent edges → joint conjunction.** `rcases
    Nat.lt_trichotomy` in the tactic; the `j < i` branch makes the sibling
    mechanism of `joint-conjunction-design.md` temporally sound.
