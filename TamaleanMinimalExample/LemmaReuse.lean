@@ -24,6 +24,8 @@ the protocol moves are done.
   reach too (`secrecy_KU_ordered`).
 * `check?`, `check!` and `refute!` take a `with` clause as `certify` does.
 * A model can register lemmas that every bare `certify` or `check?` seeds (`DefaultLemmas`).
+* Lemmas whose antecedents hold equalities, which are guards as in Tamarin, are reused in
+  `Equalities.lean`.
 -/
 
 namespace TamaleanMinimalExample.LemmaReuse

@@ -48,8 +48,11 @@ def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
 
 /-- Trace formulas, at least as expressive as Tamarin's core property logic.
 
-`mEq` is term equality (syntactic for now; `=E` once the term theory is
-non-free).  Subterm, naturals, and user predicates are deferred extensions. -/
+`mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
+`tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
+as Tamarin reads `=` between messages; and `evalT`, the checker's reading over normalized
+traces, as equality of normal forms (`GTheory.TermEq`).  Subterm, naturals, and user
+predicates are deferred extensions. -/
 inductive TraceFormula (Sig : GProtocolSignature) where
   | tt | ff
   | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
@@ -710,5 +713,25 @@ theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig}
   obtain ⟨dt, htr, hvalid, hne⟩ := h
   intro hall
   exact hne (hall dt htr hvalid)
+
+-- ============================================================================
+-- Guardedness
+-- ============================================================================
+
+/-- The variables of `ug` still unguarded once the equalities `eqs` are read, in order, each
+given by the variables of its two sides: an equality one side of which mentions no unguarded
+variable guards the variables of its other side.  This is Tamarin's `remainingUnguarded`
+(`Theory/Constraint/System/Guarded.hs`), which reads the equalities of a quantifier's guard once,
+in order, after its actions have guarded their variables; the property DSL and the search's
+reading of guarded universals both use it. -/
+def remainingUnguarded {α : Type} [BEq α] : List α → List (List α × List α) → List α
+  | ug, [] => ug
+  | ug, (s, t) :: eqs =>
+      let covered := fun (vs : List α) => !vs.any ug.contains
+      let ug :=
+        if covered s then ug.filter (!t.contains ·)
+        else if covered t then ug.filter (!s.contains ·)
+        else ug
+      remainingUnguarded ug eqs
 
 end TamaleanCore

@@ -16,8 +16,9 @@ The search finds such instances by matching a guard modulo the theory
 (`Refutation.Search.matchActModE`), as Tamarin matches modulo AC on the normal forms of its
 constraint system: a key and the attacker's knowledge of it with the exponents in the other
 order, three exponents multiplied in another order and grouping (the AC of `mult`), a guard
-whose variables the rest of the guard needs bound with the exponents swapped, and an instance
-already taken at bindings equal modulo the theory.  These `decide` tests evaluate the search's
+whose variables the rest of the guard needs bound with the exponents swapped, the same in an
+equality of the guard (`matchEqGuards`), and an instance already taken at bindings equal modulo
+the theory.  These `decide` tests evaluate the search's
 move (`saturationMove?`) and the checker's step in the kernel.  The lemma `fSwap` and the
 contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is reducible,
 `dhReducibleFunSig`; `Theory/Tools/Wellformedness.hs`): they stand for what a well-formed lemma
@@ -136,6 +137,26 @@ private def ctxS : Ctx S :=
 
 example : isInstance (seed fSwap) [(⟨51⟩, mv 1), (⟨50⟩, mv 2)] ρ2
     (saturationMove? baseRegistry ctxS {}) = true := by decide
+
+/-- The same exponents swap in an equality guard: `k = ('g'^x)^y` binds `y` once the actions fix
+`k` and `x`, and with `x := ?2` only matching modulo the theory binds it, `y := ?1`. -/
+private def fEq : TraceFormula S := tamarinFormula
+  All k x y #i #j. K(k) @ #i & Fresh(x) @ #j & k = exp(exp("g", x), y) ==> #j < #i
+
+private def ctxE : Ctx S := .formula (seed fEq) :: ctxS.drop 1
+
+private def σE : Bindings S := [(⟨52⟩, mv 1), (⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))]
+
+example : isInstance (seed fEq) σE ρ2 (saturationMove? baseRegistry ctxE {}) = true := by decide
+example : checkInstantiateReduction baseRegistry ctxE (seed fEq) σE ρ2 = some [] := by decide
+
+/-- Syntactically the equality has no matcher, and modulo the theory it has exactly this one. -/
+example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) false [] 1
+    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
+    [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2).isEmpty = true := by decide
+example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) true [] 1
+    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
+    [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2) = [(σE, ρ2)] := by decide
 
 end Matching
 

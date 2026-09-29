@@ -30,6 +30,12 @@ consequent is reflected to a `TraceFormula`, negated by `TraceFormula.toNNF fals
 and inserted as one formula constraint.  Consequently, logical case splitting is
 recorded explicitly by `decomposeFormula` nodes in the supplied plan instead of
 being performed ad hoc by this tactic.
+
+The antecedent's actions are seeded as observations, and its other conjuncts — message
+equalities (modulo the theory), timepoint orderings, negations — are reflected like the
+consequent and seeded as formulas.  Its timepoint equalities are solved first, by
+substitution, as Tamarin solves an equation between temporal variables: each distinct timepoint
+has one slot (`prepareAntecedent`).
 -/
 
 namespace TamaleanCore.Refutation.Checker
@@ -324,6 +330,16 @@ private def ensureAbstracted (quant : String) (xs : Array Expr) (bodyF : Expr) :
         still occurs in the reflected body{indentExpr bodyF}\n\
         (reflection did not recognise one of its occurrences, so it has no meta slot)"
 
+/-- The two sides of a message equality modulo the registry's theory, as the interpreter
+unfolds `TermEq` (`registry.theory.normTerm a = registry.theory.normTerm b`), or `none`. -/
+private def normTermEqSides? (registry lhs rhs : Expr) : MetaM (Option (Expr × Expr)) := do
+  match lhs.getAppFnArgs, rhs.getAppFnArgs with
+  | (``GTheory.normTerm, #[_, t₁, a]), (``GTheory.normTerm, #[_, t₂, b]) =>
+      let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+      if (← isDefEq t₁ theory) && (← isDefEq t₂ theory) then return some (a, b)
+      return none
+  | _, _ => return none
+
 /-- Reflect a shallow trace proposition into the unrestricted deep formula
 language.  Bound timepoints receive fresh `TimeMetaId`s; action terms are
 reflected through the same term valuation as the antecedent observations. -/
@@ -361,8 +377,17 @@ private partial def reflectFormula (sig tsig registry dt : Expr)
       if ← isDefEq ty (mkConst ``Nat) then
         mkAppOptM ``TraceFormula.tEq #[some sig,
           some (← findTimeSlot times lhs), some (← findTimeSlot times rhs)]
+      else if let some (l, r) ← normTermEqSides? registry lhs rhs then
+        mkAppOptM ``TraceFormula.mEq #[some sig,
+          some (← reflectTermPat tsig binds l), some (← reflectTermPat tsig binds r)]
       else
-        throwError "check: unsupported equality domain in trace formula{indentExpr ty}"
+        throwError "check: unsupported equality in trace formula (a message equality is \
+          equality modulo the theory, `registry.theory.TermEq a b`){indentExpr e}"
+  | (``GTheory.TermEq, #[_, theory, a, b]) =>
+      unless ← isDefEq theory (← mkAppM ``GRuleRegistry.theory #[registry]) do
+        throwError "check: message equality modulo an unexpected theory{indentExpr e}"
+      mkAppOptM ``TraceFormula.mEq #[some sig,
+        some (← reflectTermPat tsig binds a), some (← reflectTermPat tsig binds b)]
   | (``Exists, #[dom, lam]) =>
       if ← isDefEq dom (mkConst ``Nat) then
         let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit nextTime]
@@ -424,11 +449,165 @@ private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : Met
     (← `(tactic| simp [TraceFormula.evalT, FormulaAtom.evalT,
       GRuleRegistry.actionAtIdx, GActionPattern.evalT, GActionPattern.eval,
       GTermPattern.evalT, GTermPattern.eval, VarSort.ok, TimeValuation.set,
-      TermValuation.set, List.getD, Nat.not_lt]))
+      TermValuation.set, List.getD, Nat.not_lt, GTheory.TermEq]))
   unless rem.isEmpty do
     throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}\n\
       remaining:{indentExpr (← rem[0]!.getType)}"
   instantiateMVars mv
+
+/-- Split the antecedent hypothesis into its observations — their proofs, actions and
+timepoints, in order — and the proofs of its other conjuncts (message and timepoint
+equalities, orderings, negations), in order. -/
+private def antecedentLeaves (g : MVarId) (registry dt hAnd : Expr) :
+    MetaM (Array Expr × Array Expr × Array Expr × Array Expr) := do
+  let mut obs : Array Expr := #[]
+  let mut observeds : Array Expr := #[]
+  let mut timepoints : Array Expr := #[]
+  let mut others : Array Expr := #[]
+  for h in ← splitAntecedent g hAnd do
+    if let some (action, time) ← actionAtIdxArgs? registry dt (← inferType h) then
+      obs := obs.push h
+      observeds := observeds.push action
+      timepoints := timepoints.push time
+    else
+      others := others.push h
+  return (obs, observeds, timepoints, others)
+
+/-- The antecedent's timepoints: the observations', then every timepoint binder of the
+prefix that only its other conjuncts mention, each with the next slot. -/
+private def extendTimepoints (binders : Array FVarId) (timepoints others : Array Expr) :
+    MetaM (Array Expr) := do
+  let mut tps := timepoints
+  for h in others do
+    let ty ← instantiateMVars (← inferType h)
+    for f in binders do
+      if ty.containsFVar f && (← isDefEq (← f.getType) (mkConst ``Nat)) then
+        unless ← tps.anyM (isDefEq (.fvar f) ·) do
+          tps := tps.push (.fvar f)
+  return tps
+
+/-- `P` with the solved timepoints `(t, r, t = r)` replaced, in order, by their representatives,
+and a proof of `P = P'` (`none` when nothing is replaced). -/
+private def substAliases (aliases : Array (Expr × Expr × Expr)) (P : Expr) :
+    MetaM (Expr × Option Expr) := do
+  let mut cur := P
+  let mut pf? : Option Expr := none
+  for (t, r, h) in aliases do
+    let .fvar tid := t | continue
+    if cur.containsFVar tid then
+      let next := cur.replaceFVar t r
+      let step ← mkExpectedTypeHint (← mkCongrArg (← mkLambdaFVars #[t] cur) h)
+        (← mkEq cur next)
+      pf? ← match pf? with
+        | none => pure (some step)
+        | some pf => pure (some (← mkEqTrans pf step))
+      cur := next
+  return (cur, pf?)
+
+/-- A proof of `P`, transported to the proposition with the solved timepoints replaced. -/
+private def transportAliases (aliases : Array (Expr × Expr × Expr)) (h : Expr) :
+    MetaM Expr := do
+  match (← substAliases aliases (← instantiateMVars (← inferType h))).2 with
+  | some pf => mkEqMP pf h
+  | none => pure h
+
+/-- The antecedent's timepoint equalities, solved as Tamarin solves an equation between
+temporal variables: by substitution.  Each equality `#a = #b` whose sides are still distinct
+once the earlier ones are substituted replaces one side by the other everywhere — keeping an
+observation's timepoint, and of two, the earlier — and leaves the other conjuncts.  Returns the
+substitutions `(t, r, t = r)`, in order, and the conjuncts left. -/
+private def timeAliases (obsTimes others : Array Expr) :
+    MetaM (Array (Expr × Expr × Expr) × Array Expr) := do
+  let mut aliases : Array (Expr × Expr × Expr) := #[]
+  let mut rest : Array Expr := #[]
+  for h in others do
+    -- a timepoint equality between two binders (the modulo-`E` statement may still read them
+    -- through the valuation's `if`s, which `whnf` decides)
+    let ty ← whnfR (← instantiateMVars (← inferType h))
+    let sides? ← match ty.eq? with
+      | some (α, a, b) =>
+          if ← isDefEq α (mkConst ``Nat) then
+            let a ← whnf a
+            let b ← whnf b
+            pure (if a.isFVar && b.isFVar then some (a, b) else none)
+          else pure none
+      | none => pure none
+    let some (a, b) := sides? | rest := rest.push h
+    let eq ← mkEq a b
+    let (ty', pf?) ← substAliases aliases eq
+    let h ← mkExpectedTypeHint h eq
+    let h' ← match pf? with
+      | some pf => mkEqMP pf h
+      | none => pure h
+    let some (_, a, b) := ty'.eq? | throwError "check: a timepoint equality lost its shape"
+    if a == b then continue
+    let reps ← obsTimes.mapM fun t => return (← substAliases aliases t).1
+    let rank := fun (t : Expr) => (reps.findIdx? (· == t)).getD reps.size
+    if rank b < rank a then
+      aliases := aliases.push (a, b, h')
+    else
+      aliases := aliases.push (b, a, ← mkEqSymm h')
+  return (aliases, rest)
+
+/-- A property's antecedent, ready to be seeded: its observations (proofs, actions and slots),
+its other conjuncts, the timepoint each slot stands for, and the timepoint equalities solved by
+substitution (`timeAliases`), which every proof here is already transported along. -/
+private structure Antecedent where
+  obs : Array Expr
+  observeds : Array Expr
+  obsSlots : Array Nat
+  others : Array Expr
+  slots : Array Expr
+  aliases : Array (Expr × Expr × Expr)
+
+/-- Split the antecedent (`antecedentLeaves`), solve its timepoint equalities (`timeAliases`),
+and give each distinct timepoint one slot: the observations' in order, then those only the
+other conjuncts mention (`extendTimepoints`). -/
+private def prepareAntecedent (g : MVarId) (registry dt hAnd : Expr) (binders : Array FVarId) :
+    MetaM Antecedent := do
+  let (obs, observeds, times, others) ← antecedentLeaves g registry dt hAnd
+  let (aliases, others) ← timeAliases (← times.mapM whnf) others
+  let obs ← obs.mapM (transportAliases aliases)
+  let others ← others.mapM (transportAliases aliases)
+  let mut slots : Array Expr := #[]
+  let mut obsSlots : Array Nat := #[]
+  for t in times do
+    let t := (← substAliases aliases t).1
+    let mut k? : Option Nat := none
+    for s in slots, k in [0:slots.size] do
+      if k?.isNone && (← isDefEq t s) then k? := some k
+    match k? with
+    | some k => obsSlots := obsSlots.push k
+    | none =>
+        obsSlots := obsSlots.push slots.size
+        slots := slots.push t
+  let allSlots ← extendTimepoints binders slots others
+  return { obs, observeds, obsSlots, others, slots := allSlots, aliases }
+
+/-- The constraints the antecedent's other conjuncts seed after its observations, with their
+realizations.  Each conjunct `P` is reflected into a formula `φ` exactly as the consequent is
+(a message equality `s = t` becomes the atom `mEq`, equality modulo the theory) and seeded as
+its negation normal form, with every time equality's smaller slot first, as `Constraint.eqIdx`
+writes it (`canonTEqAll`); its proof of `P` realizes it through `evalT φ ↔ P`. -/
+private def antecedentConstraints (sig tsig registry dt qv iv : Expr)
+    (binds : Array (Nat × Expr)) (timeEnv : Array (Expr × Expr)) (nextTerm nextTime : Nat)
+    (others : Array Expr) : MetaM (Array Expr × Array Expr) := do
+  let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+  let mut cons : Array Expr := #[]
+  let mut pfs : Array Expr := #[]
+  for h in others do
+    let P ← instantiateMVars (← inferType h)
+    let φ ← reflectFormula sig tsig registry dt binds timeEnv nextTerm nextTime P
+    let hIff ← proveFormulaEvalIff registry φ dt qv iv P
+    let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
+    let hNnf ← mkAppM ``Iff.mpr
+      #[← mkAppM ``TraceFormula.toNNF_evalT #[theory, φ, mkConst ``Bool.true, dt, qv, iv],
+        ← mkAppM ``Iff.mpr #[hIff, h]]
+    let pf ← mkAppM ``Iff.mpr #[← mkAppM ``canonTEqAll_evalT #[theory, dt, nnf, qv, iv], hNnf]
+    cons := cons.push
+      (← mkAppOptM ``Constraint.formula #[some sig, some (← mkAppM ``canonTEqAll #[nnf])])
+    pfs := pfs.push pf
+  return (cons, pfs)
 
 /-- Introduce a property's universal prefix and then its antecedent, and nothing more.
 
@@ -507,6 +686,17 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
       let g1u ← try g1.deltaTarget (· == ``GRuleRegistry.forallTraces) catch _ => pure g1
       let (fvars2, g2) ← g1u.introN 3
       let (fvars3, hAnd, g3) ← introPrefixAndAntecedent g2
+      -- this reading states the message binders bare, where the refutation binds their normal
+      -- forms; only an antecedent of actions pins them, through the plan's observation patterns
+      g3.withContext do
+        for h in ← splitAntecedent g3 (.fvar hAnd) do
+          let ty ← whnfR (← inferType h)
+          unless ty.isAppOf ``GRuleRegistry.actionAtIdx
+              || ty.isAppOf ``GDetailedTrace.actionAtIdx do
+            throwError "check: in the checker's reading (`tamarinCheckerProperty`) the \
+              antecedent may only observe actions, but it has the conjunct{indentExpr ty}\n\
+              state the property with `tamarinProperty` to use equalities, orderings or \
+              negations there"
       return (fvars1 ++ fvars2 ++ fvars3, hAnd, g3)
 
 /-- Internal elaborator shared by the default and refinement-aware `check`
@@ -537,9 +727,11 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     -- consuming plan nodes can refer to actions introduced by earlier reductions,
     -- so their number is not in general the number of antecedent conjuncts.
     let obsPats ← collectObsPatterns planExpr
-    let obs ← splitAntecedent g2 (Expr.fvar hAnd)
-    -- Recover `qv` by matching each observation pattern against its conjunct, and
-    -- record each observation's timepoint (arg 3 of its `actionAtIdx` type).
+    -- The antecedent: its observations, its other conjuncts, and one slot per timepoint,
+    -- its timepoint equalities solved by substitution (`prepareAntecedent`).
+    let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
+    let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
+    -- Recover `qv` by matching each observation pattern against its conjunct.
     --
     -- A later reduction may consume an observation introduced by the plan itself
     -- (for example `openExistsAction K(s)` followed by `consumes K(s) KU(s)`).
@@ -547,15 +739,10 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     -- fails, use the shallow property's universally quantified message variables
     -- in their source order, and reflect the actual antecedent actions under that
     -- valuation.  Existing directly-matched plans keep their explicit meta layout.
+    -- An antecedent with equalities always takes the source order: a variable an
+    -- equality alone fixes occurs in no observation.
     let mut binds : Array (Nat × Expr) := #[]
-    let mut timepoints : Array Expr := #[]
-    let mut observeds : Array Expr := #[]
-    let mut directMatch := obsPats.size == obs.size
-    for h in obs do
-      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
-        | throwError "check: antecedent is not an action observation{indentExpr (← inferType h)}"
-      timepoints := timepoints.push tp
-      observeds := observeds.push observed
+    let mut directMatch := obsPats.size == obs.size && others.isEmpty
     if directMatch then
       for pat in obsPats, observed in observeds do
         let matched? ←
@@ -582,6 +769,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       for observed in observeds do
         seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
     let qv ← buildReplayQv tsig binds
+    let timepoints := ante.slots
     let iv ← mkIv timepoints
     -- For each observation, prove `pat.eval qv = observed`, then rewrite the
     -- registry-aware hypothesis.  Its normalized query is definitionally the
@@ -592,11 +780,12 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
       let hAeq ← proveEvalEq aEval observeds[k]!
       obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
-      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit k]
+      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
       obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
-    -- Reflect the whole consequent, then seed its negation in NNF as one formula.
-    -- Any conjunction/disjunction decomposition is therefore explicit in the plan.
-    let goalTy ← whnfR (← g2.getType)
+    -- Reflect the whole consequent, its solved timepoints replaced, then seed its negation in
+    -- NNF as one formula.  Any conjunction/disjunction decomposition is therefore explicit in
+    -- the plan.
+    let (goalTy, hGoal?) ← substAliases ante.aliases (← whnfR (← g2.getType))
     let mut timeEnv : Array (Expr × Expr) := #[]
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
@@ -605,7 +794,9 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
-    let seed ← mkSeedCtx sig obsCons tail
+    let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
+      timepoints.size others
+    let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
     let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
     -- `Classical.byContradiction`.
@@ -615,12 +806,15 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
           #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
-        mkLambdaFVars #[heval] (.app hne shallowPf)
+        let goalPf ← match hGoal? with
+          | some hGoal => mkEqMPR hGoal shallowPf
+          | none => pure shallowPf
+        mkLambdaFVars #[heval] (.app hne goalPf)
       let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
         #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
-      let cons := obsCons.push tail
-      let pfs := obsRw.push tailPf
+      let cons := (obsCons ++ eqCons).push tail
+      let pfs := (obsRw ++ eqPfs).push tailPf
       let realFn ← mkRealFn registry dt qv iv seed cons pfs
       -- `⟨qv, iv, realFn⟩ : CtxRealized registry dt seed`.  Both existential motives
       -- are supplied *explicitly* (`mkAppOptM`); inferring them from the witness is
@@ -828,16 +1022,10 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
           mkAppOptM ``Refutation.Plan.close
             #[some sig, some (mkConst ``Refutation.Closer.contra)]
     let obsPats ← collectObsPatterns planExpr
-    let obs ← splitAntecedent g2 (Expr.fvar hAnd)
+    let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
+    let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
     let mut binds : Array (Nat × Expr) := #[]
-    let mut timepoints : Array Expr := #[]
-    let mut observeds : Array Expr := #[]
-    let mut directMatch := obsPats.size == obs.size
-    for h in obs do
-      let some (observed, tp) ← actionAtIdxArgs? registry dt (← inferType h)
-        | throwError "check_open: antecedent is not an action observation{indentExpr (← inferType h)}"
-      timepoints := timepoints.push tp
-      observeds := observeds.push observed
+    let mut directMatch := obsPats.size == obs.size && others.isEmpty
     if directMatch then
       for pat in obsPats, observed in observeds do
         let matched? ←
@@ -864,6 +1052,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       for observed in observeds do
         seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
     let qv ← buildReplayQv tsig binds
+    let timepoints := ante.slots
     let iv ← mkIv timepoints
     let mut obsRw : Array Expr := #[]
     let mut obsCons : Array Expr := #[]
@@ -871,9 +1060,10 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
       let hAeq ← proveEvalEq aEval observeds[k]!
       obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
-      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit k]
+      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
       obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
-    let goalTy ← whnfR (← g2.getType)
+    -- the consequent, its solved timepoints replaced
+    let (goalTy, hGoal?) ← substAliases ante.aliases (← whnfR (← g2.getType))
     let mut timeEnv : Array (Expr × Expr) := #[]
     for tp in timepoints, k in [0:timepoints.size] do
       timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
@@ -882,7 +1072,9 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
     let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
     let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
-    let seed ← mkSeedCtx sig obsCons tail
+    let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
+      timepoints.size others
+    let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
     let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
     -- refinements + the open-leaf obligation, OUTSIDE the `hne` binder so the
     -- leaf goals do not capture it
@@ -932,12 +1124,15 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       let notEval ← withLocalDeclD `heval (← mkAppM ``TraceFormula.evalT
           #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
-        mkLambdaFVars #[heval] (.app hne shallowPf)
+        let goalPf ← match hGoal? with
+          | some hGoal => mkEqMPR hGoal shallowPf
+          | none => pure shallowPf
+        mkLambdaFVars #[heval] (.app hne goalPf)
       let hnorm ← mkAppM ``TraceFormula.toNNF_evalT
         #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
-      let cons := obsCons.push tail
-      let pfs := obsRw.push tailPf
+      let cons := (obsCons ++ eqCons).push tail
+      let pfs := (obsRw ++ eqPfs).push tailPf
       let realFn ← mkRealFn registry dt qv iv seed cons pfs
       let cTy ← mkAppM ``Constraint #[sig]
       let mkAllHolds ← withLocalDeclD `tv' (← inferType qv) fun tv' =>
