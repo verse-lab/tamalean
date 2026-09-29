@@ -83,3 +83,5 @@ import TamaleanCore.GroundLayer
 import TamaleanCore.GroundConservative
 import TamaleanCore.ExposureCover
 import TamaleanCore.InvariantCover
+import TamaleanCore.LayerAtoms
+import TamaleanCore.TheoryExposure

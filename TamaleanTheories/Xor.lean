@@ -6,3 +6,4 @@ import TamaleanTheories.Xor.Composable
 import TamaleanTheories.Xor.FreshSubterm
 import TamaleanTheories.Xor.Atoms
 import TamaleanTheories.Xor.Bag
+import TamaleanTheories.Xor.Exposure

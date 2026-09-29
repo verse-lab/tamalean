@@ -1339,4 +1339,24 @@ def noninjectiveAgreementAOrderedPlanFlatShort : Refutation.Plan protocolSig :=
   .reduce (.decomposeFormula (.and noRunningIRBefore noRevealHonestEscape))
     [commitAChasePlanFlatShort]
 
+/-! ## The shallow statement shape through `check`
+
+`tamarinCheckerProperty` states a property over the model's traces directly.  `check` enters
+it through the same front end as `tamarinProperty`: the universal prefix and the antecedent are
+introduced, and the consequent stays the goal. -/
+
+set_option maxRecDepth 8000 in
+example :
+    tamarinCheckerProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  check runningPlan
+
+set_option maxRecDepth 8000 in
+example :
+    tamarinCheckerProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  check registerPlan
+
 end TamaleanMinimalExample.RefutationPlans
