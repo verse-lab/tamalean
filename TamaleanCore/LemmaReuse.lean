@@ -10,8 +10,10 @@ becomes a `ReusableLemma`: its closed NNF with the proof that it holds on every 
 Seeding it (`ReusableLemma.seed`) adds it to a refutation's context as a formula constraint,
 with its variables moved above the context's (`shiftM`/`shiftT`), so that instantiating it
 (`Reduction.instantiate`) can substitute the context's terms under its binders without
-capture.  The search takes each instance once: it records the instances taken on a path, and
-takes only instances that add something the context does not already hold.
+capture.  The search matches a guard as Tamarin does, also modulo the theory under a carrier
+with AC or rewrite equations (`Refutation.Search.matchActModE`).  It takes each instance once:
+it records the instances taken on a path, and takes only instances that add something the
+context does not already hold.
 
 Lemmas are a feature of `certify` and of `reuse` in an interactive refutation; `check?` and
 `check!` do not seed them.

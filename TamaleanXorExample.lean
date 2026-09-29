@@ -7,3 +7,4 @@ import TamaleanXorExample.FreshOrigin
 import TamaleanXorExample.AgreementTag
 import TamaleanXorExample.Traces
 import TamaleanXorExample.Lemmas
+import TamaleanXorExample.LemmaReuse

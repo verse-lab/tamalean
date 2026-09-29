@@ -1,6 +1,7 @@
 import TamaleanCore.RefutationChecker
 import TamaleanCore.LinearCollision
 import TamaleanCore.PlanEncoding
+import TamaleanCore.MatchModulo
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -308,8 +309,12 @@ applies the first new, useful instance (`saturationMove?`), matching the whole g
 against the context's observations — also after substituting the context's definitions, and
 counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
 `kuLog`), and an `In t` premise as the `K t` and `KU t` of the attacker step that sent it (added
-first, `inLog`).  Instances whose matched slots all come from earlier instances are bounded
-per path (`reuseChainBound`), so a lemma that feeds itself cannot stall the search. -/
+first, `inLog`).  Under a carrier with AC or rewrite equations, an observation is also matched
+modulo the theory, as Tamarin matches modulo AC on normal forms (`matchActModE`), when it does
+not match syntactically or its syntactic match leads nowhere; an instance is taken once, also
+when another matcher finds it at bindings equal modulo the theory.  Instances whose matched
+slots all come from earlier instances are bounded per path (`reuseChainBound`), so a lemma that
+feeds itself cannot stall the search. -/
 
 /-- A guarded universal `∀x̄ ∀#ī. ¬G₁@#i₁ ∨ … ∨ ¬Gₖ@#iₖ ∨ ψ`: its binders and its guard, the
 negated actions at bound slots.  Every binder occurs in the guard (Tamarin's guardedness), so a
@@ -345,13 +350,14 @@ inductive ObsSrc (Sig : GProtocolSignature) where
 /-- What a guard can match: every observed action, also after substituting the context's
 definitions; every reachable `KU t` not yet logged; and the `K t`, `KU t` of every reachable
 `In t` not yet sent (Tamarin adds the attacker's sending step as soon as an `In` premise
-appears). -/
+appears).  The flag marks the entries to match modulo the theory: one per observation, the one
+with the definitions substituted. -/
 def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
-    List (GActionPattern Sig × TimeMetaId × ObsSrc Sig) :=
+    List (GActionPattern Sig × TimeMetaId × ObsSrc Sig × Bool) :=
   let obs := observedList ctx
   let real := obs.flatMap fun (A, s) =>
     let A' := resolveAct defs n A
-    if A' = A then [(A, s, ObsSrc.real)] else [(A, s, .real), (A', s, .real)]
+    if A' = A then [(A, s, ObsSrc.real, true)] else [(A, s, .real, false), (A', s, .real, true)]
   let loggedKU := obs.filterMap fun (A, _) => match A with
     | .KU t => some t
     | _ => none
@@ -359,28 +365,40 @@ def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n :
     | .K t => some t
     | _ => none
   let virt := (factInStateList ctx).flatMap fun (F, s) => match F with
-    | .KU t => if loggedKU.contains t then [] else [(GActionPattern.KU t, s, ObsSrc.ku t s)]
+    | .KU t =>
+        if loggedKU.contains t then [] else [(GActionPattern.KU t, s, ObsSrc.ku t s, true)]
     | .In t =>
         if loggedK.contains t then []
-        else [(GActionPattern.K t, s, ObsSrc.sent t s), (GActionPattern.KU t, s, ObsSrc.sent t s)]
+        else [(GActionPattern.K t, s, ObsSrc.sent t s, true),
+          (GActionPattern.KU t, s, ObsSrc.sent t s, true)]
     | _ => []
   real ++ virt
 
 /-- The first match of the guards `gs`, extending `σ`/`ρ`, that `p` accepts; `virt` collects
-the observations still to be added that it uses. -/
-def findGuardMatch {α : Type} (obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig))
+the observations still to be added that it uses.  An observation is matched syntactically, and,
+when that leads to no match of the whole guard and the observation has a normal form (computed
+at first use), by `modE` against its normal form, skipping the matchers that `same` equates with
+the syntactic one already tried. -/
+def findGuardMatch {α : Type}
+    (obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
+      Option (Thunk (GActionPattern Sig))))
+    (modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig))
+    (same : Bindings Sig → Bindings Sig → Bool)
     (p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α) :
     List (GActionPattern Sig × TimeMetaId) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
       List (ObsSrc Sig) → Option α
   | [], σ, ρ, virt => p σ ρ virt
   | (G, i) :: gs, σ, ρ, virt =>
-      obs.findSome? fun (A, s, src) =>
+      obs.findSome? fun (A, s, src, An) =>
         if !G.sameHead A || !(ρ.all fun b => b.1 != i || b.2 == s) then none else
-        match matchActionPat G A σ with
-        | some σ' =>
-            findGuardMatch obs p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
-              (match src with | .real => virt | _ => src :: virt)
-        | none => none
+        let next := fun σ' =>
+          findGuardMatch obs modE same p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
+            (match src with | .real => virt | _ => src :: virt)
+        let syn := matchActionPat G A σ
+        match syn.bind next with
+        | some r => some r
+        | none => An.bind fun An =>
+            ((modE G An.get σ).filter fun σ' => !(syn.any (same · σ'))).findSome? next
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
 an instance with one says nothing new. -/
@@ -451,11 +469,24 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   if !anyCandidate then none else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
-  let obs := (reuseObs ctx defs n).filter fun (A, _, _) => candidate A
+  -- where the checker compares open terms modulo the theory and terms are not kept in normal
+  -- form (a carrier with AC or rewrite equations), a guard is also matched modulo the theory
+  let T := registry.theory
+  let modE := T.openSubst && !T.constructorStructural
+  let acs : Thunk (List Sig.FunSym) := Thunk.mk fun _ => acSymbols T
+  let obs := ((reuseObs ctx defs n).filter fun (A, _, _, _) => candidate A).map
+    fun (A, s, src, e) => (A, s, src,
+      if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
   clauses.findSome? fun (φ, g) =>
         let free := ((g.guards.flatMap fun (G, _) => G.metas).filter
           fun y => !g.xs.contains y).eraseDups
-        findGuardMatch obs (fun σ ρ virt =>
+        -- an instance already taken, also at bindings equal modulo the theory
+        let taken := fun (σx : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) =>
+          memo.applied.any fun (φ', σ', ρ') =>
+            decide (φ' = φ ∧ ρ' = ρ)
+              && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
+        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ)
+          (sameBindingsModE T defs n) (fun σ ρ virt =>
           match virt with
           | .ku t s :: _ =>
               if memo.kuLogged.contains (t, s) then none
@@ -467,7 +498,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               else none
           | _ =>
               let σx := σ.filter fun b => g.xs.contains b.1
-              if memo.applied.contains (φ, σx, ρ) then none
+              if taken σx ρ then none
               else if memo.chainLink ρ && reuseChainBound ≤ memo.chainCount then none
               else if usefulInstance registry ctx memo φ g σx ρ then some (.instantiate φ σx ρ)
               else none)

@@ -1,14 +1,27 @@
 import TamaleanDHExample.Model
 import TamaleanCore.LemmaReuse
 import TamaleanCore.RefutationChecker
+import TamaleanCore.RefutationSearch
+import TamaleanCore.DSL
 
 /-!
-# A disjunct refuted modulo the DH theory
+# Reuse modulo the DH theory
 
 `Reduction.instantiate` drops a disjunct the context refutes, also when the refutation needs the
 model's equations: `('g'^x)^y` and `('g'^y)^x` are different terms, equal modulo Tamarin's DH
 theory, so the disjunct `¬(('g'^x)^y = ('g'^y)^x)` is false and the branch closes.  A disjunct
 whose terms are not equal modulo the theory stays.
+
+The search finds such instances by matching a guard modulo the theory
+(`Refutation.Search.matchActModE`), as Tamarin matches modulo AC on the normal forms of its
+constraint system: a key and the attacker's knowledge of it with the exponents in the other
+order, three exponents multiplied in another order and grouping (the AC of `mult`), a guard
+whose variables the rest of the guard needs bound with the exponents swapped, and an instance
+already taken at bindings equal modulo the theory.  These `decide` tests evaluate the search's
+move (`saturationMove?`) and the checker's step in the kernel.  The lemma `fSwap` and the
+contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is reducible,
+`dhReducibleFunSig`; `Theory/Tools/Wellformedness.hs`): they stand for what a well-formed lemma
+meets after solving (`LemmaReuse.lean`).
 -/
 
 namespace TamaleanDHExample.ReuseChecker
@@ -40,5 +53,90 @@ example : checkInstantiateReduction baseRegistry (ctxD (neClause gxy gyx)) (neCl
 
 example : (checkInstantiateReduction baseRegistry (ctxD (neClause gxy gxx)) (neClause gxy gxx)
     [] [(⟨60⟩, ⟨8⟩)]).map List.length = some 1 := by decide
+
+/-! ## A guard matched modulo the theory -/
+
+section Matching
+
+open TamaleanCore.Refutation.Search
+
+private def g : S.GTermPattern := cst "g"
+private def mu (a b : S.GTermPattern) : S.GTermPattern := .func Fun.mult [a, b]
+
+/-- A lemma as it is seeded: its binders moved above the test contexts' variables. -/
+private def seed (f : TraceFormula S) : NNFFormula S :=
+  (f.toNNF true).mapVars (shiftM 50) (shiftT 50)
+
+/-- The move is the instance of `φ` at `σ`/`ρ`. -/
+private def isInstance (φ : NNFFormula S) (σ : Bindings S) (ρ : List (TimeMetaId × TimeMetaId)) :
+    Option (Refutation.Reduction S) → Bool
+  | some (.instantiate φ' σ' ρ') => decide (φ' = φ ∧ σ' = σ ∧ ρ' = ρ)
+  | _ => false
+
+/-- The theory's AC symbol is `mult`, and `('g'^?3)^?4` is `'g'^(?3*?4)` in normal form. -/
+example : acSymbols baseRegistry.theory = [Fun.mult] := by decide
+example : normPat baseRegistry.theory (ex (ex g (mv 3)) (mv 4)) = ex g (mu (mv 3) (mv 4)) := by
+  decide
+
+private def secret (k : S.GTermPattern) : GActionPattern S := .ProtoAction .Secret [mv 1, mv 2, k]
+
+/-- `Secret(A, B, m) @ #i & K(m) @ #j ==> #j < #i`.  Not a lemma of the model: the checker
+instantiates whatever universal the context holds, and here every disjunct is refuted. -/
+private def fOrd : TraceFormula S := tamarinFormula
+  All A B m #i #j. Secret(A, B, m) @ #i & K(m) @ #j ==> #j < #i
+
+private def ρ2 : List (TimeMetaId × TimeMetaId) := [(⟨51⟩, ⟨2⟩), (⟨50⟩, ⟨1⟩)]
+
+/-- A key, and the attacker's knowledge of it with the exponents in the other order. -/
+private def ctxC : Ctx S :=
+  [.formula (seed fOrd), .observed (secret (ex (ex g (mv 3)) (mv 4))) ⟨1⟩,
+   .observed (.K (ex (ex g (mv 4)) (mv 3))) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
+
+private def σC : Bindings S := [(⟨52⟩, ex (ex g (mv 3)) (mv 4)), (⟨51⟩, mv 2), (⟨50⟩, mv 1)]
+
+/-- Syntactically, the guard's `K(m)` at `m := ('g'^?3)^?4` does not match. -/
+example : matchActionPat (.K (mv 52)) (.K (ex (ex g (mv 4)) (mv 3))) σC = none := by decide
+
+/-- Modulo the theory it does: the search takes the instance, and the checker refutes both
+guards and the consequence, so the branch closes. -/
+example : isInstance (seed fOrd) σC ρ2 (saturationMove? baseRegistry ctxC {}) = true := by
+  decide
+example : checkInstantiateReduction baseRegistry ctxC (seed fOrd) σC ρ2 = some [] := by decide
+
+/-- An instance taken at bindings equal modulo the theory is not taken again. -/
+example : (saturationMove? baseRegistry ctxC
+    { applied := [(seed fOrd, [(⟨52⟩, ex g (mu (mv 3) (mv 4))), (⟨51⟩, mv 2), (⟨50⟩, mv 1)],
+      ρ2)] }).isNone = true := by decide
+
+/-- A key with other exponents does not match. -/
+example : (saturationMove? baseRegistry
+    [.formula (seed fOrd), .observed (secret (ex (ex g (mv 3)) (mv 4))) ⟨1⟩,
+     .observed (.K (ex (ex g (mv 4)) (mv 4))) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩] {}).isNone = true := by
+  decide
+
+/-- Three exponents, multiplied in another order and grouping: `(('g'^?3)^?4)^?5` and
+`'g'^(?5*(?3*?4))` are one term modulo the AC of `mult`. -/
+private def ctx3 : Ctx S :=
+  [.formula (seed fOrd), .observed (secret (ex (ex (ex g (mv 3)) (mv 4)) (mv 5))) ⟨1⟩,
+   .observed (.K (ex g (mu (mv 5) (mu (mv 3) (mv 4))))) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
+
+example : isInstance (seed fOrd)
+    [(⟨52⟩, ex (ex (ex g (mv 3)) (mv 4)) (mv 5)), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] ρ2
+    (saturationMove? baseRegistry ctx3 {}) = true := by decide
+
+/-- `K(('g'^x)^y) @ #i & Fresh(x) @ #j ==> #j < #i`: the syntactic matcher of `K` binds
+`x := ?1`, but the `Fresh` observation needs `x := ?2`, the matcher with the exponents swapped,
+which only matching modulo the theory finds. -/
+private def fSwap : TraceFormula S := tamarinFormula
+  All x y #i #j. K(exp(exp("g", x), y)) @ #i & Fresh(x) @ #j ==> #j < #i
+
+private def ctxS : Ctx S :=
+  [.formula (seed fSwap), .observed (.K (ex (ex g (mv 1)) (mv 2))) ⟨1⟩,
+   .observed (.Fresh (mv 2)) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
+
+example : isInstance (seed fSwap) [(⟨51⟩, mv 1), (⟨50⟩, mv 2)] ρ2
+    (saturationMove? baseRegistry ctxS {}) = true := by decide
+
+end Matching
 
 end TamaleanDHExample.ReuseChecker
