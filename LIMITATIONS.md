@@ -229,8 +229,16 @@ Currently supported:
   (`stepActionEq`), rewriting an observation along a context equation
   (`rewriteObserved`), and decomposing a function-headed equation into
   per-argument equations (`decomposeTermEq`);
-- opening a positive `∃ #i. ⋀ signed-atoms` at a fresh slot
-  (`openExistsFormula`);
+- opening a positive time existential `∃ #i. ψ`, whatever its body, at a
+  fresh slot (`openExistsFormula`), and a message existential `∃ x. ψ` at a
+  fresh metavariable (`openExistsMsg`), as Tamarin's `S_∃` does;
+- instantiating the leading message and time universals of any context
+  formula (a seeded lemma, or a universal of the negated goal) at bindings the
+  plan supplies, dropping the disjuncts the context refutes and closing the
+  branch when none remain (`instantiate`);
+- moving attacker knowledge between facts and actions: a reachable `KU t` was
+  logged as the action `KU t` (`kuLog`), a logged `KU t` is reachable
+  (`kuFact`), and a received `In t` was sent by the attacker (`inLog`);
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
@@ -250,10 +258,6 @@ Currently supported:
 
 Currently missing:
 
-- general existential witness introduction beyond the positive action/time
-  shape;
-- general universal instantiation for message and time variables;
-- quantifier-aware formula reductions beyond the two checked action shapes;
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker,
   beyond chaining the context's `<` and `=` atoms (`TimeGuard.before`);
