@@ -94,9 +94,13 @@ The one exception is in the untrusted plan search: a reuse lemma's guard is
 matched against the context's observations modulo the theory, as Tamarin
 matches it (both sides normalized by the carrier's normalizer, then matched
 modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
-search proposes. The matcher never binds a variable to a unit, never undoes a
-cancellation, and matches a commutative but non-associative symbol
-positionally.
+search proposes. Like Tamarin's matching on normal forms, the matcher never
+binds a variable to a unit and never undoes a cancellation. Unlike Maude, it
+gives up (proposes no instance) on an AC pattern that repeats an unbound
+variable (`x * x`), and on one whose `k` unbound variables would share the
+subject's `r` remaining elements in more than `dealCap` ways (`k ^ r`). It
+matches a commutative but non-associative symbol positionally. Each of these
+only costs an instance the search does not take, never soundness.
 
 Comparison, by contrast, is modulo the registry's equational theory (§7):
 constraints hold of normalized evaluations (`Constraint.holds`), message
