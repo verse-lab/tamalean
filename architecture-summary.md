@@ -154,8 +154,9 @@ Two separate performance issues, both understood:
    after that one pass.
 2. **`native_decide` compile overhead** dominated the acid tests (the Phase A
    `native_decide` checks of synthesized plans, since deleted: `certify`
-   superseded them); for a production `check?` tactic the plan would be searched by a compiled
-   interpreter (`evalExpr`, < 1 ms) and only the final `checkPlan` kernel-checked.
+   superseded them). `check?` now works the way this called for, as `certify`
+   already did: the plan is searched by compiled code in the elaborator
+   (`evalExpr`) and only the final `checkPlan` is kernel-checked.
 
 Questions we would value an expert view on:
 - Is `native_decide` (C-compile each time) vs kernel `decide` the right default
