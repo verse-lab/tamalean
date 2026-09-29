@@ -22,6 +22,7 @@ with a Lean expert. Performance is a first-class criterion here.
 - **`TamaleanCore/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
 - **`TamaleanCore/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound`.
 - **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer (Phase A) that *constructs* a `Plan`.
+- **`TamaleanCore/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
 
 ## 2. Embedding: shallow property, deep proof
 
@@ -43,7 +44,8 @@ structure is deep data**: a `Plan` is a finite tree whose internal nodes are
 `Reduction`s and whose leaves are `Closer`s, and `checkPlan : … → Bool` walks
 it. `checkPlan_sound` (one lemma) turns `checkPlan … = true` on a *realised*
 seed into `False`. So the whole proof is **proof-by-reflection over a
-deeply-embedded proof object**, discharged by `decide`/`native_decide` +
+deeply-embedded proof object**, discharged by the kernel's evaluation of
+`checkPlan` (`decide`, or `rfl` on a plan the search emitted) +
 `checkPlan_sound`.
 
 Why deep here and shallow there: the property must be shallow to be
@@ -112,8 +114,10 @@ Three distinct shallow roles, none of which is the "real" proof search:
 
 Correctness rests only on `checkPlan_sound` + the reduction lemmas + the Lean
 kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
-leaf cocktail (emits kernel proofs) add nothing to the TCB. All shipped
-theorems are axiom-clean: `propext`, `Classical.choice`, `Quot.sound`.
+leaf cocktail (emits kernel proofs) add nothing to the TCB: every tactic puts
+only the search's answer, a literal plan or reduction, into the proof, so no
+search code appears in any proof term. All shipped theorems are axiom-clean:
+`propext`, `Classical.choice`, `Quot.sound`.
 
 ## 5. Performance analysis
 
@@ -161,13 +165,15 @@ Two separate performance issues, both understood:
    after that one pass.
 2. **`native_decide` compile overhead** dominated the acid tests (the Phase A
    `native_decide` checks of synthesized plans, since deleted: `certify`
-   superseded them). `check?` now works the way this called for, as `certify`
-   already did: the plan is searched by compiled code in the elaborator
-   (`evalExpr`) and only the final `checkPlan` is kernel-checked.
+   superseded them). Every tactic now works the way this called for, as
+   `certify` does: the plan is searched by compiled code in the elaborator
+   (`evalExpr`) and only the final `checkPlan` is kernel-checked. No tactic uses
+   `native_decide`.
 
 Questions we would value an expert view on:
-- Is `native_decide` (C-compile each time) vs kernel `decide` the right default
-  for shipping these proofs, given the checker is a large computable function?
+- *(Settled.)* Is `native_decide` vs kernel `decide` the right default for
+  shipping these proofs, given the checker is a large computable function? The
+  kernel checks every shipped proof.
 - Is proof-by-reflection at *plan* granularity the right altitude, versus
   replaying reductions as tactics (cheaper per feature, no decidable
   acceptance, corpus-wide sensitivity to tactic drift)?
