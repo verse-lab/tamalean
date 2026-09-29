@@ -105,6 +105,61 @@ theorem commit_injective_forall :
           ==> All #ii. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #ii ==> #i = #ii := by
   certify
 
+set_option maxRecDepth 8000 in
+/-- **Ordering**: a `Running` the commit agrees with happens before it.  The commit's `St_I_1`
+producer consumes the same fresh nonce as the antecedent's `Running`, so the two steps are one
+(`freshUnique`), and the producer edge orders it before the commit: the negated `#j < #i` is
+refuted by the context's ordering (`orderClash`). -/
+theorem running_before_commit :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> #j < #i := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The payload of a first-message ciphertext the attacker knows is an initiator's nonce, or
+known to him.  Constructing the ciphertext leaves `KU(<'1', x>)`, which is split as Tamarin
+splits it, into `KU('1')` and `KU(x)`, or was coerced from the pair decrypted out of an
+initiator's first message (`constructorKUSources`). -/
+theorem first_message_payload :
+    tamarinProperty
+      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- A first-message payload the attacker knows as a pair: he built it from the nonce, or took it
+out of an initiator's first message.  The antecedent's `KU(<'1', x>)` is split directly by the
+constructor source. -/
+theorem first_payload_pair :
+    tamarinProperty
+      All x #i. KU(⟨"1", x⟩) @ #i
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The same for the reply's payload: built from the hash, or taken out of a responder's reply,
+whose `Running` carries the hashed nonce. -/
+theorem reply_payload_pair :
+    tamarinProperty
+      All y #i. KU(⟨"2", h(y)⟩) @ #i
+        ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
+  certify
+
+/-- **Where Tamalean's semantics differ from Tamarin's.**  In Tamarin, the attacker knowing
+`<'1', x>` means he knows `x`: a pair is never coerced from deconstruction knowledge (normal-form
+condition N2), so the action `KU(<'1', x>)` is always preceded by `KU(x)`.  Tamalean's traces
+are not restricted to normal form, and the property is false in them: after a reveal of the
+key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and coerces that
+to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify` must fail on it. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+      certify
+  trivial
+
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** — the headline property, stated and discharged in one
@@ -122,5 +177,9 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
 #print axioms noninjective_agreement_A
 #print axioms noninjective_agreement_B
 #print axioms running_implies_fresh_full
+#print axioms running_before_commit
+#print axioms first_message_payload
+#print axioms first_payload_pair
+#print axioms reply_payload_pair
 
 end TamaleanMinimalExample.CertifiedProofs

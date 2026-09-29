@@ -35,7 +35,9 @@ Two decisions supersede the remaining roadmap:
    time-guarded universal such as `forward_secrecy`'s
    `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
    before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
-   between two slots), which `kuFact` records.
+   between two slots), which `kuFact` records. The closer `orderClash` uses
+   `before` too, to refute `¬(#a < #b)` when the context orders `#a` before
+   `#b`.
 
 ## Guiding decision: use Lean, don't build a solver
 

@@ -514,7 +514,7 @@ def posWFArgs (moves : List (KeyedMove Sig)) (g : Sig.FunSym) (n : Nat) :
 end
 
 /-- A selected position of a well-formed walk is itself well-formed. -/
-private theorem posWFArgs_get {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat} :
+theorem posWFArgs_get {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat} :
     ∀ {as : List Sig.GTermPattern} {i k : Nat} {a : Sig.GTermPattern},
       posWFArgs moves g n i as = true → as[k]? = some a →
       (∃ m ∈ moves, m.head = g ∧ m.arity = n ∧ m.index = i + k) →
@@ -570,7 +570,7 @@ private theorem collectArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.Fun
           exact List.mem_append_right _ (ih hk (by omega) hq)
 
 /-- A key read off a position list is one of the arguments. -/
-private theorem mem_of_mem_filterMap_getElem? {all : List Sig.GTermPattern} {idxs : List Nat}
+theorem mem_of_mem_filterMap_getElem? {all : List Sig.GTermPattern} {idxs : List Nat}
     {k : Sig.GTermPattern} (h : k ∈ idxs.filterMap (fun j => all[j]?)) : k ∈ all := by
   rw [List.mem_filterMap] at h
   obtain ⟨j, _, hj⟩ := h
@@ -625,7 +625,7 @@ theorem collectPos_keys_ok {moves : List (KeyedMove Sig)} {ok : Sig.GTermPattern
 
 /-- Push a map through position lookups: ground argument reads are pattern argument reads,
 evaluated. -/
-private theorem filterMap_getElem?_map {f : Sig.GTermPattern → Sig.GTerm}
+theorem filterMap_getElem?_map {f : Sig.GTermPattern → Sig.GTerm}
     {l : List Sig.GTermPattern} :
     ∀ idxs : List Nat,
       idxs.filterMap (fun j => (l.map f)[j]?) = (idxs.filterMap (fun j => l[j]?)).map f := by
@@ -793,7 +793,7 @@ theorem honestFreshSlotRule?_mem {t : Sig.GTermPattern} {ctx : Ctx Sig}
 /-! ### Pinning -/
 
 /-- Bindings look-ups come from actual entries. -/
-private theorem lookup_mem {σ : Bindings Sig} {id : TermMetaId} {v : Sig.GTermPattern}
+theorem lookup_mem {σ : Bindings Sig} {id : TermMetaId} {v : Sig.GTermPattern}
     (h : σ.lookup id = some v) : (id, v) ∈ σ := by
   rw [Bindings.lookup] at h
   rcases hf : σ.find? (fun e => decide (e.1 = id)) with _ | e
@@ -1118,7 +1118,7 @@ def collectAtomicOK (registry : GRuleRegistry Sig)
 ceiling-extended valuation) to the producing step's own **normalized** valuation, so the
 ingredients evaluate to the anchor output and its accumulated keys — all reachable before the
 query slot. -/
-private theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
     {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)

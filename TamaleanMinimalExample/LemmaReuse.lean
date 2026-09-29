@@ -26,6 +26,16 @@ the protocol moves are done.
 * A model can register lemmas that every bare `certify` or `check?` seeds (`DefaultLemmas`).
 * Lemmas whose antecedents hold equalities, which are guards as in Tamarin, are reused in
   `Equalities.lean`.
+* `first_message_KU` is a lemma on the knowledge action of a first-message ciphertext: it was
+  sent by an initiator, or the attacker knows its key.  Its negated consequent is two guarded
+  universals, one over two messages ruling out `Running`, one ruling out `KU` of the key, and
+  the search closes its branches through their instances, as Tamarin's `S_∀` does with the
+  goal's own formulas (`Memo.guards`): the received ciphertext's branch by an instance, the
+  constructed one by logging the key's `KU` (`Reduction.kuLog`).  Seeded into the responder's
+  agreement, the search first adds the attacker step that sent the received first message
+  (`Reduction.inLog`), whose `KU` the lemma's guard matches; `guard_plan_steps` checks that the
+  synthesized plan contains that step, and `guard_plan_lacks` that the plan without the lemma
+  does not.
 -/
 
 namespace TamaleanMinimalExample.LemmaReuse
@@ -33,6 +43,56 @@ namespace TamaleanMinimalExample.LemmaReuse
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanCore.Refutation.Interactive
 open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
   TamaleanMinimalExample.RefutationPlans
+
+/-! ## A test aid: the steps of a synthesized plan -/
+
+/-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one. -/
+def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (List String) :=
+  (Refutation.Search.synthPlan? registry refs 26 ctx).map Refutation.Search.planTags
+
+open Lean Meta in
+private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
+  evalExpr (Option (List String)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``String]]) e
+
+open Lean Meta in
+@[implemented_by evalTagsImpl]
+private def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
+
+open Lean Meta Elab Tactic in
+/-- The step tags of the plan synthesized at the current refutation leaf, against the
+registry's default sources; an error if the search finds no plan.  The search runs compiled;
+the goal is left for the proof. -/
+def leafPlanTags (tactic : String) : TacticM (List String) := do
+  let g ← getMainGoal
+  g.withContext do
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
+    let refs ← elabRefs registry none
+    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ctx]) with
+    | some tags => return tags
+    | none => throwError "{tactic}: the search finds no plan here"
+
+open Lean Elab Tactic in
+/-- `guard_plan_steps "t₁" … "tₙ"` fails unless the plan the search synthesizes at the current
+refutation leaf has a step tagged with each `tᵢ` (`Search.reductionTag`). -/
+elab (name := guardPlanSteps) "guard_plan_steps " tags:str* : tactic => do
+  let found ← leafPlanTags "guard_plan_steps"
+  for t in tags do
+    unless found.contains t.getString do
+      throwError "guard_plan_steps: the synthesized plan has no `{t.getString}` step: {found}"
+
+open Lean Elab Tactic in
+/-- `guard_plan_lacks "t₁" … "tₙ"` fails if the search synthesizes no plan at the current
+refutation leaf, or one with a step tagged with some `tᵢ`. -/
+elab (name := guardPlanLacks) "guard_plan_lacks " tags:str* : tactic => do
+  let found ← leafPlanTags "guard_plan_lacks"
+  for t in tags do
+    if found.contains t.getString then
+      throwError "guard_plan_lacks: the synthesized plan has a `{t.getString}` step: {found}"
+
+-- The two guards are checks by design, which leave the goal as it is.
+#allow_unused_tactic! TamaleanMinimalExample.LemmaReuse.guardPlanSteps
+  TamaleanMinimalExample.LemmaReuse.guardPlanLacks
 
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
@@ -156,24 +216,28 @@ end DefaultSeeding
 /-! ## A lemma the first pass cannot use
 
 `certify` runs the search with the lemmas seeded; when that fails, it runs it again with only the
-instances that do not branch and the ranking of the search without lemmas, and then without any
-lemma (`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of
-the session needs the second pass, with the sources below.
+instances that do not branch and the ranking of the search without lemmas, then without any
+instance, and then with the instances of the goal's own universals but no lemma's
+(`Search.searchPasses`).  The consequent of `secrecy_KU_ordered` over any honest agent of the
+session needs the second pass.
 
 * With `secrecy_KU` seeded the search instantiates every guarded universal of the context, the
   negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ ¬(#r < #j)` included, as
   Tamarin's simplifier does.  The first pass also ranks the moves as it does with lemmas
   (`kuDiscipline`): origins on `KU` after the protocol's moves.  So it chases the initiator's
-  received message before the `KU(n)` action, and stops at the attacker building
-  `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source.
+  received message before the `KU(n)` action.  With the sources below it stops at the attacker
+  building `senc(<'1', n>, k)`, where `KU(<'1', n>)` has no source; with MinimalPSK's default
+  sources, which have one (`constructorKUSources`), it goes on to chase other sessions' reveals
+  and runs out of fuel.
 * The second pass solves `KU(n)` before the protocol's moves; its sources find the reveal of the
   session's key, ordered before `#j` by `kuFact`'s adjacency, and the instance of the negated
   consequent at that reveal closes the branch.
-* Without lemmas nothing instantiates the negated consequent, whose shape none of the leaf
-  closers covers, and the search stops at the same missing source.
+* The third pass instantiates nothing, and the negated consequent's shape is one none of the
+  leaf closers covers; the fourth ranks the moves as the first does, and fails too.
 
-The test pins its sources: MinimalPSK's default sources as they stand here, with no source for
-the `KU` of a pair.  One (a constructor source) lets the first pass through. -/
+The test pins its sources, the default ones without the constructor sources, so that the pass
+it pins does not move with the default list (with the default sources the second pass finds the
+plan as well). -/
 
 open AnchoredIntegration in
 /-- The default sources, without a source for the `KU` of a constructor application. -/
@@ -192,6 +256,58 @@ theorem secrecy_KU_ordered_honest :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
   certify using sourcesWithoutConstructors with [secrecyKU]
 
+/-! ## `KU` of a first-message ciphertext, and the responder's agreement from it -/
+
+set_option certify.reportPass true in
+set_option maxRecDepth 8000 in
+/-- info: certify: pass 2 of the plan search found the plan -/
+#guard_msgs in
+/-- The attacker knows a first-message ciphertext only if an initiator sent it, or if he knows
+its key: coerced from the initiator's output, or constructed from the key.  The plan comes from
+the search's second pass, which instantiates the goal's own universals. -/
+theorem first_message_KU :
+    tamarinProperty
+      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The same by `check?`, whose search runs that pass in the kernel. -/
+theorem first_message_KU_check :
+    tamarinProperty
+      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
+  check?
+
+/-- `first_message_KU`, ready to be seeded. -/
+def firstMessageKU : ReusableLemma registry :=
+  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from first_message_KU)
+
+set_option maxRecDepth 8000 in
+/-- Non-injective agreement for the responder, with `first_message_KU` seeded. -/
+theorem noninjective_agreement_B_by_reuse :
+    tamarinProperty
+      All A B t #i.
+        Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify with [firstMessageKU]
+
+set_option maxRecDepth 8000 in
+/-- The same proof, checked to send the responder's received first message (`inLog`) once the
+lemma is seeded, and not before: the sent message's `KU` is what the lemma's guard matches. -/
+example :
+    tamarinProperty
+      All A B t #i.
+        Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  refute_enter
+  guard_plan_lacks "inLog"
+  reuse [firstMessageKU]
+  guard_plan_steps "inLog"
+  certify_leaf
+
 #print axioms leak_needs_reveal
 #print axioms leak_needs_reveal_interactive
 #print axioms secrecy_KU
@@ -202,5 +318,8 @@ theorem secrecy_KU_ordered_honest :
 #print axioms leak_needs_reveal_check
 #print axioms nonce_secrecy_by_default_check
 #print axioms secrecy_KU_ordered_honest
+#print axioms first_message_KU
+#print axioms first_message_KU_check
+#print axioms noninjective_agreement_B_by_reuse
 
 end TamaleanMinimalExample.LemmaReuse
