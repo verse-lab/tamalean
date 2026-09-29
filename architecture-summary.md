@@ -146,8 +146,9 @@ Two separate performance issues, both understood:
 1. **DFS blow-up.** When the greedy pass fails to close a goal, the
    iterative-deepening DFS fallback backtracks over a large space and can run
    for minutes. This is a *heuristic* failure, not a checker cost — see §6.
-2. **`native_decide` compile overhead** dominates the acid tests; for a
-   production `check?` tactic the plan would be searched by a compiled
+2. **`native_decide` compile overhead** dominated the acid tests (the Phase A
+   `native_decide` checks of synthesized plans, since deleted: `certify`
+   superseded them); for a production `check?` tactic the plan would be searched by a compiled
    interpreter (`evalExpr`, < 1 ms) and only the final `checkPlan` kernel-checked.
 
 Questions we would value an expert view on:

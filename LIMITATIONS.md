@@ -310,9 +310,9 @@ Additional DSL restrictions:
 - timepoint reflection recognizes bound variables, not arbitrary time
   expressions.
 
-There are also two overlapping tactic paths (`tamarin_check` and refutation
-`check`) with different accepted fragments and certificate formats. Features in
-one should not be assumed to exist in the other.
+The legacy `tamarin_check` tactic path, which accepted a different fragment
+with its own certificate format, has been removed; refutation plans are the
+only proof path.
 
 ## 6. Refutation plans and automation
 
