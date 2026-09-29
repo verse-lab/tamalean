@@ -87,6 +87,14 @@ is no matching or unification modulo associativity/commutativity, Diffie-Hellman
 XOR, multisets, or user rewrite equations. No finite-variant preprocessing is
 implemented.
 
+The one exception is in the untrusted plan search: a reuse lemma's guard is
+matched against the context's observations modulo the theory, as Tamarin
+matches it (both sides normalized by the carrier's normalizer, then matched
+modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
+search proposes. The matcher never binds a variable to a unit, never undoes a
+cancellation, and matches a commutative but non-associative symbol
+positionally.
+
 ### 1.3 Refinement selection is first-match
 
 `resolveSources` selects the first matching refinement. There is currently no:
