@@ -153,9 +153,6 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
   lastResortChases : Nat := 0
 
-/-- The memo a search starts from. -/
-def Memo.empty (Sig : GProtocolSignature) : Memo Sig := {}
-
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
 (e.g. `psk` for the accepted registration and the honest-replay
@@ -1200,7 +1197,7 @@ never breed further saturation.  Commits only if the leaf closer fires at the en
 The syntactic closer is monotone in the context; the open-equality disjunct reads
 definitions oldest first, so added constraints only add definitions, and the final check
 suffices in practice (a miss only costs this shortcut, never soundness).  `tryCloseSuffixMin`
-runs the pipeline, below with the minimizer it applies to the chain. -/
+(below) runs this pipeline and minimizes the chain it builds. -/
 
 /-- Assemble a pruned linear chain from the applied suffix moves: walk them again,
 stopping at the first context the leaf closer discharges.  If the syntactic closer
