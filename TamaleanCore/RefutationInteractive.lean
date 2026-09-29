@@ -46,6 +46,21 @@ moves, running compiled in the elaborator, and none of its code appears in a pro
 applied step is re-checked by the kernel.
 -/
 
+/-- **Development mode**, off by default.  With `set_option tamalean.nativeCheck true`, the
+tactics that close a goal with a plan (`certify`, `certify_leaf`, `close_suffix`, `saturate`,
+`refute`, bare `chase` when it closes the leaf, and `rclose`) have compiled code check the plan,
+as `native_decide` does, instead of the kernel.  The search and the plan are the same; only who
+checks the plan changes.  The proof then relies on the Lean compiler — `#print axioms` lists a
+`native_decide` axiom — and every use logs a warning.  Meant for iterating on a slow proof: no
+theorem that stays should use it.  (`check <plan>` and `check_open` check their plans as before,
+in the kernel; a step tactic's single reduction always is.) -/
+register_option tamalean.nativeCheck : Bool := {
+  defValue := false
+  descr := "development mode: the refutation tactics check the plans they close goals with by \
+    compiled code, as `native_decide` does, instead of the kernel; the proof then relies on the \
+    Lean compiler, and every use logs a warning"
+}
+
 namespace TamaleanCore.Refutation.Interactive
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
@@ -173,15 +188,31 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     tailList ← mkAppM ``List.cons #[hd, tailList]
   return acc
 
+/-- The development mode's proof of `checkPlan registry refs ctx plan = true`
+(`tamalean.nativeCheck`): compiled code evaluates the check, as `native_decide` does, and a
+`native_decide` axiom records its result.  Logs the warning every use must carry. -/
+def nativeCheckPlan (registry refsExpr ctx planExpr : Expr) : MetaM Expr := do
+  logWarning "tamalean.nativeCheck: this proof relies on the Lean compiler (development mode)"
+  let chk ← mkAppM ``checkPlan #[registry, refsExpr, ctx, planExpr]
+  match ← nativeEqTrue `native_decide chk with
+  | .success prf => return prf
+  | .notTrue =>
+      throwError "tamalean.nativeCheck: compiled code rejects the plan (`checkPlan … = false`); \
+        this is a search bug — without the option the kernel reports the same rejection"
+
 /-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by the literal
 plan `planExpr`, through `checkPlan_sound`, exactly as a stored plan would be: its premise
 `checkPlan … = true` is `rfl`, whose type forces the kernel — and only the kernel — to evaluate
 `checkPlan … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
 allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certify` funnel
-through it. -/
+through it.  Under `tamalean.nativeCheck` compiled code proves the premise instead
+(`nativeCheckPlan`). -/
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr planExpr : Expr) : MetaM Unit := do
-  let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let hchk ← if tamalean.nativeCheck.get (← getOptions) then
+      nativeCheckPlan registry refsExpr ctx planExpr
+    else
+      pure (mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true))
   g.assign (mkAppN (mkConst ``checkPlan_sound)
     #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
 
@@ -834,7 +865,9 @@ cannot close as goals. -/
 syntax (name := refuteStx) "refute" (" using " term)? : tactic
 
 /-- `certify [fuel] [using refs] [with lemmas]` — prove a `tamarinProperty` goal: the search
-synthesizes a plan, compiled, and the kernel checks it. -/
+synthesizes a plan, compiled, and the kernel checks it.  With `set_option tamalean.nativeCheck
+true` (development mode) compiled code checks the plan instead, and the proof relies on the Lean
+compiler; see `tamalean.nativeCheck`. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 

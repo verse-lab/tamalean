@@ -16,6 +16,7 @@ import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK
+import TamaleanMinimalExample.NativeCheck
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.Pattern
