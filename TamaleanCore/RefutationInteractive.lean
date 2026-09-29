@@ -720,57 +720,6 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
     replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
-/-! ## Tactic surface -/
-
-elab "refute_enter" : tactic => refuteEnterCore none
-elab "refute_enter " "using " refsStx:term : tactic => refuteEnterCore (some refsStx.raw)
-
-elab "rstep " rStx:term : tactic => rstepCore rStx none
-elab "rstep " rStx:term " using " refsStx:term : tactic => rstepCore rStx (some refsStx.raw)
-
-elab "rclose" : tactic => rcloseCore none
-elab "rclose " "using " refsStx:term : tactic => rcloseCore (some refsStx.raw)
-
-elab "realize" : tactic => leafPreludeStx
-elab "realize!" : tactic => do
-  leafPreludeStx
-  unless (← getGoals).isEmpty do leafCloserStx
-
-elab "chase" : tactic => chaseCore none
-elab "chase " "using " refsStx:term : tactic => chaseCore (some refsStx.raw)
-
-elab "close_suffix" : tactic => closeSuffixCore none
-elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
-
-elab "refute" : tactic => refuteCore none
-elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
-
--- The name/index arguments are `colGt`-guarded (like core's `intro`): a
--- following line's tactic is never mistaken for a fact-name argument.
-elab (priority := high) "chase " "using " refsStx:term : tactic =>
-  chaseCore (some refsStx.raw)
-elab "chase " f:(colGt ident) : tactic => chaseNamedCore f none none
-elab "chase " f:(colGt ident) n:(colGt num) : tactic => chaseNamedCore f (some n.getNat) none
-elab "chase " f:(colGt ident) " using " refsStx:term : tactic =>
-  chaseNamedCore f none (some refsStx.raw)
-elab "chase " f:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
-  chaseNamedCore f (some n.getNat) (some refsStx.raw)
-
-elab "origin " a:(colGt ident) : tactic => originNamedCore a none none
-elab "origin " a:(colGt ident) n:(colGt num) : tactic => originNamedCore a (some n.getNat) none
-elab "origin " a:(colGt ident) " using " refsStx:term : tactic =>
-  originNamedCore a none (some refsStx.raw)
-elab "origin " a:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
-  originNamedCore a (some n.getNat) (some refsStx.raw)
-
-elab "collide " n:(colGt num) : tactic => collideCore n.getNat none
-elab "collide " n:(colGt num) " using " refsStx:term : tactic =>
-  collideCore n.getNat (some refsStx.raw)
-
-elab (priority := high) "saturate" : tactic => closeSuffixCore none
-elab (priority := high) "saturate " "using " refsStx:term : tactic =>
-  closeSuffixCore (some refsStx.raw)
-
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
 Running the search *in the kernel* would evaluate every candidate reduction it
@@ -836,31 +785,6 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)" refsStx? fuel
 
-elab "certify_leaf" : tactic => certifyLeafCore none
-elab "certify_leaf" " using " refsStx:term : tactic => certifyLeafCore (some refsStx.raw)
-elab "certify_leaf" fuel:num : tactic => certifyLeafCore none fuel.getNat
-elab "certify_leaf" fuel:num " using " refsStx:term : tactic =>
-  certifyLeafCore (some refsStx.raw) fuel.getNat
-elab "certify_leaf" " with " ls:term : tactic => certifyLeafCore none 26 (some ls.raw)
-elab "certify_leaf" fuel:num " with " ls:term : tactic =>
-  certifyLeafCore none fuel.getNat (some ls.raw)
-elab "certify_leaf" " using " refsStx:term " with " ls:term : tactic =>
-  certifyLeafCore (some refsStx.raw) 26 (some ls.raw)
-elab "certify_leaf" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  certifyLeafCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
-elab "certify" : tactic => certifyCore none
-elab "certify" " using " refsStx:term : tactic => certifyCore (some refsStx.raw)
-elab "certify" fuel:num : tactic => certifyCore none fuel.getNat
-elab "certify" " with " ls:term : tactic => certifyCore none 26 (some ls.raw)
-elab "certify" fuel:num " with " ls:term : tactic => certifyCore none fuel.getNat (some ls.raw)
-elab "certify" " using " refsStx:term " with " ls:term : tactic =>
-  certifyCore (some refsStx.raw) 26 (some ls.raw)
-elab "certify" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  certifyCore (some refsStx.raw) fuel.getNat (some ls.raw)
-elab "certify" fuel:num " using " refsStx:term : tactic =>
-  certifyCore (some refsStx.raw) fuel.getNat
-
 /-! ## `check?` and `check!` — `certify` with the interactive surface's messages -/
 
 /-- `check? [fuel] [using refs] [with lemmas]`: reflect the goal, seed the lemmas (the
@@ -879,21 +803,6 @@ def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     "(continue by hand from `refute_enter` with \
 `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     refsStx? fuel
-
--- `check?` takes `[fuel] [using refs] [with lemmas]`, as `certify` does; without `with` it
--- seeds the registry's `DefaultLemmas`.
-elab "check?" : tactic => checkSynthCore none
-elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.raw)
-elab "check?" fuel:num : tactic => checkSynthCore none fuel.getNat
-elab "check?" fuel:num " using " refsStx:term : tactic =>
-  checkSynthCore (some refsStx.raw) fuel.getNat
-elab "check?" " with " ls:term : tactic => checkSynthCore none 26 (some ls.raw)
-elab "check?" fuel:num " with " ls:term : tactic =>
-  checkSynthCore none fuel.getNat (some ls.raw)
-elab "check?" " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthCore (some refsStx.raw) 26 (some ls.raw)
-elab "check?" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthCore (some refsStx.raw) fuel.getNat (some ls.raw)
 
 /-! ## `check!` and `refute!` — the older names of `check?` and `certify_leaf`
 
@@ -914,32 +823,101 @@ def refuteBangCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit :=
   certifyLeafCore refsStx? fuel lemmasStx? (tacticName := "refute!")
 
--- `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does; without
--- `with` they seed the registry's `DefaultLemmas`.
-elab "refute!" : tactic => refuteBangCore none
-elab "refute!" " using " refsStx:term : tactic => refuteBangCore (some refsStx.raw)
-elab "refute!" fuel:num : tactic => refuteBangCore none fuel.getNat
-elab "refute!" fuel:num " using " refsStx:term : tactic =>
-  refuteBangCore (some refsStx.raw) fuel.getNat
-elab "refute!" " with " ls:term : tactic => refuteBangCore none 26 (some ls.raw)
-elab "refute!" fuel:num " with " ls:term : tactic =>
-  refuteBangCore none fuel.getNat (some ls.raw)
-elab "refute!" " using " refsStx:term " with " ls:term : tactic =>
-  refuteBangCore (some refsStx.raw) 26 (some ls.raw)
-elab "refute!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  refuteBangCore (some refsStx.raw) fuel.getNat (some ls.raw)
+/-! ## Tactic surface
 
-elab "check!" : tactic => checkBangCore none
-elab "check!" " using " refsStx:term : tactic => checkBangCore (some refsStx.raw)
-elab "check!" fuel:num : tactic => checkBangCore none fuel.getNat
-elab "check!" fuel:num " using " refsStx:term : tactic =>
-  checkBangCore (some refsStx.raw) fuel.getNat
-elab "check!" " with " ls:term : tactic => checkBangCore none 26 (some ls.raw)
-elab "check!" fuel:num " with " ls:term : tactic =>
-  checkBangCore none fuel.getNat (some ls.raw)
-elab "check!" " using " refsStx:term " with " ls:term : tactic =>
-  checkBangCore (some refsStx.raw) 26 (some ls.raw)
-elab "check!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  checkBangCore (some refsStx.raw) fuel.getNat (some ls.raw)
+One syntax per tactic.  The optional clauses come in this order: a fuel bound (default 26),
+`using refs` (else the registry's `DefaultSources`) and `with lemmas` (else the registry's
+`DefaultLemmas`, for the tactics that seed lemmas).  A fact, action or metavariable a step
+names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
+tactic is never mistaken for an argument. -/
+
+private def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
+
+private def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
+
+/-- `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed constraint
+context, leaving the goal `CtxRealized registry dt ctx → False` for the step tactics. -/
+syntax (name := refuteEnterStx) "refute_enter" (" using " term)? : tactic
+
+/-- `rstep r [using refs]` — apply the reduction `r`, leaving one goal per case it does not
+close. -/
+syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
+
+/-- `rclose [using refs]` — close the leaf with the syntactic `contra` closer. -/
+syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
+
+/-- `chase [using refs]` — the search's next step at this leaf: close it if it closes at once,
+else take the first accepted move.  `chase F [n] [using refs]` — find where the fact named `F`
+(the `n`-th such fact, when there are several) came from (`producer`). -/
+syntax (name := chaseStx)
+  "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
+
+/-- `origin A [n] [using refs]` — find the step that emitted the observed action named `A` (the
+`n`-th such action, when there are several) (`actionOrigin`). -/
+syntax (name := originStx)
+  "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
+
+/-- `collide n [using refs]` — the two consumers of `Fr(?n)` are one step (`freshUnique`). -/
+syntax (name := collideStx) "collide " colGt num (" using " term)? : tactic
+
+/-- `close_suffix [using refs]` — close the leaf by the saturation suffix. -/
+syntax (name := closeSuffixStx) "close_suffix" (" using " term)? : tactic
+
+/-- `saturate [using refs]` — `close_suffix`. -/
+syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : tactic
+
+/-- `refute [using refs]` — run the search's greedy driver from this leaf, leaving the leaves it
+cannot close as goals. -/
+syntax (name := refuteStx) "refute" (" using " term)? : tactic
+
+/-- `certify [fuel] [using refs] [with lemmas]` — prove a `tamarinProperty` goal: the search
+synthesizes a plan, compiled, and the kernel checks it. -/
+syntax (name := certifyStx)
+  "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+/-- `certify_leaf [fuel] [using refs] [with lemmas]` — `certify` on the current leaf. -/
+syntax (name := certifyLeafStx)
+  "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+/-- `check? [fuel] [using refs] [with lemmas]` — `certify`, with the step tactics' messages. -/
+syntax (name := checkSynthStx)
+  "check?" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+/-- `check! [fuel] [using refs] [with lemmas]` — `check?` under its older name. -/
+syntax (name := checkBangStx)
+  "check!" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+/-- `refute! [fuel] [using refs] [with lemmas]` — `certify_leaf` under its older name. -/
+syntax (name := refuteBangStx)
+  "refute!" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+elab "realize" : tactic => leafPreludeStx
+elab "realize!" : tactic => do
+  leafPreludeStx
+  unless (← getGoals).isEmpty do leafCloserStx
+
+elab_rules : tactic
+  | `(tactic| refute_enter $[using $refs]?) => refuteEnterCore (rawOf refs)
+  | `(tactic| rstep $r $[using $refs]?) => rstepCore r (rawOf refs)
+  | `(tactic| rclose $[using $refs]?) => rcloseCore (rawOf refs)
+  | `(tactic| chase $[using $refs]?) => chaseCore (rawOf refs)
+  | `(tactic| chase $f:ident $[$n:num]? $[using $refs]?) =>
+      chaseNamedCore f (n.map (·.getNat)) (rawOf refs)
+  | `(tactic| origin $a:ident $[$n:num]? $[using $refs]?) =>
+      originNamedCore a (n.map (·.getNat)) (rawOf refs)
+  | `(tactic| collide $n:num $[using $refs]?) => collideCore n.getNat (rawOf refs)
+  | `(tactic| close_suffix $[using $refs]?) => closeSuffixCore (rawOf refs)
+  | `(tactic| saturate $[using $refs]?) => closeSuffixCore (rawOf refs)
+  | `(tactic| refute $[using $refs]?) => refuteCore (rawOf refs)
+  | `(tactic| certify $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      certifyCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| certify_leaf $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      certifyLeafCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| check? $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      checkSynthCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| check! $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      checkBangCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| refute! $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      refuteBangCore (rawOf refs) (fuelOf fuel) (rawOf ls)
 
 end TamaleanCore.Refutation.Interactive
