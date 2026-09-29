@@ -118,7 +118,9 @@ right-hand side.
 * **`native_decide`**: they confine it to 10 sanity-check and attack-witness sites, each
   with a guarded `#print axioms` recording the extra axiom. Note this puts the §4.4 DEO
   attack — the central extensibility demonstration — on the compiler rather than the kernel.
-  On our side `check!`/`refute!` cost `ofReduceBool`, but `certify` is axiom-clean.
+  On our side no tactic relies on the compiler: every one, `certify` included, has the
+  kernel check its plan, so the theorems are axiom-clean; `native_decide` is left only in
+  a few `example` sanity checks.
 * Both projects guard security results with `#print axioms`; both come out
   `[propext, Classical.choice, Quot.sound]` where it counts.
 
