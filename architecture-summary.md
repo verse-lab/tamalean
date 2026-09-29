@@ -46,7 +46,8 @@ it. `checkPlan_sound` (one lemma) turns `checkPlan … = true` on a *realised*
 seed into `False`. So the whole proof is **proof-by-reflection over a
 deeply-embedded proof object**, discharged by the kernel's evaluation of
 `checkPlan` (`decide`, or `rfl` on a plan the search emitted) +
-`checkPlan_sound`.
+`checkPlan_sound`. (The opt-in development mode `tamalean.nativeCheck` has
+compiled code evaluate it instead, as `native_decide` does.)
 
 Why deep here and shallow there: the property must be shallow to be
 *expressive* and to be what the user reads; the proof steps are deep so that
@@ -117,7 +118,11 @@ kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
 leaf cocktail (emits kernel proofs) add nothing to the TCB: every tactic puts
 only the search's answer, a literal plan or reduction, into the proof, so no
 search code appears in any proof term. All shipped theorems are axiom-clean:
-`propext`, `Classical.choice`, `Quot.sound`.
+`propext`, `Classical.choice`, `Quot.sound`. The one exception is opt-in: with
+`set_option tamalean.nativeCheck true` (a development mode, off by default),
+the tactics that close a goal with a plan have compiled code check it instead
+of the kernel, so the proof trusts the Lean compiler — `#print axioms` lists a
+`native_decide` axiom, and every use logs a warning. No shipped theorem uses it.
 
 ## 5. Performance analysis
 
@@ -145,7 +150,10 @@ multi-second cost is entirely in *turning a found plan into a kernel-checked
 proof*:
 
 - `native_decide` recompiles the verified checker (and its transitive deps) to
-  C on each use; that compilation, not execution, is the ~2.7 s.
+  C on each use; that compilation, not execution, is the ~2.7 s. (Measured
+  again with the core compiled to native code: compiled checking of `certify`'s
+  nonce-secrecy plan, through `tamalean.nativeCheck`, takes about 25 ms
+  including compilation, against 10.9–11.5 s in the kernel.)
 - `decide` (the `check` tactic) instead reduces `checkPlan` in the **kernel**,
   which for the larger plans is the ~7–22 s we see; a prior session showed the
   *Meta*-level evaluator is far worse (gigabytes), so the checker is walked via
@@ -168,12 +176,13 @@ Two separate performance issues, both understood:
    superseded them). Every tactic now works the way this called for, as
    `certify` does: the plan is searched by compiled code in the elaborator
    (`evalExpr`) and only the final `checkPlan` is kernel-checked. No tactic uses
-   `native_decide`.
+   `native_decide`, except in the opt-in development mode `tamalean.nativeCheck`.
 
 Questions we would value an expert view on:
 - *(Settled.)* Is `native_decide` vs kernel `decide` the right default for
   shipping these proofs, given the checker is a large computable function? The
-  kernel checks every shipped proof.
+  kernel checks every shipped proof; `tamalean.nativeCheck` offers compiled
+  checking only as a development mode, for iterating on a slow proof.
 - Is proof-by-reflection at *plan* granularity the right altitude, versus
   replaying reductions as tactics (cheaper per feature, no decidable
   acceptance, corpus-wide sensitivity to tactic drift)?
