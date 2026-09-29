@@ -2,7 +2,10 @@ import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.CertifiedProofs
 import TamaleanMinimalExample.CheckVsCheckOpen
+import TamaleanMinimalExample.DhCertified
 import TamaleanMinimalExample.DhProperties
+import TamaleanMinimalExample.DhSources
+import TamaleanMinimalExample.DhTrace
 import TamaleanMinimalExample.DHNormalizeDemo
 import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.ExampleTraces

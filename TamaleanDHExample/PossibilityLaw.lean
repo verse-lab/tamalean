@@ -1,4 +1,4 @@
-import TamaleanDHExample.ExposureLaw
+import TamaleanDHExample.SignatureCheck
 import TamaleanTheories.DHGroup.PossCover
 
 /-!
@@ -91,9 +91,9 @@ possibility analysis for an honest DH key, then the raw sources. -/
 def source : SourceRefinement baseRegistry :=
   Exposure.kuSources baseRegistry fun t => (ExposureLaw.refined t).orElse (keyRefinedFor t)
 
-/-- The default sources for `DH.baseRegistry`: the model's sources lemma
-(`SignatureSource.sources`, the counterpart of `dh.spthy`'s `types`), then the generic `KU`
+/-- The default sources for `DH.baseRegistry`: the derived signature source
+(`SignatureCheck.sources`, the counterpart of `dh.spthy`'s `types`), then the generic `KU`
 source, which matches every `KU` fact and so comes last. -/
-instance : DefaultSources baseRegistry := ⟨SignatureSource.sources ++ [source]⟩
+instance : DefaultSources baseRegistry := ⟨SignatureCheck.sources ++ [source]⟩
 
 end TamaleanDHExample.PossibilityLaw

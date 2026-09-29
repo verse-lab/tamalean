@@ -1,4 +1,4 @@
-import TamaleanDHExample.SignatureSource
+import TamaleanDHExample.Types
 import TamaleanTheories.DHGroup.Exposure
 
 /-!
