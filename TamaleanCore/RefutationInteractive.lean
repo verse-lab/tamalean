@@ -25,7 +25,7 @@ in the info view.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
-The interactive analogue of the plan search's greedy driver (`Search.goGreedyKernel`).  They
+The interactive analogue of the plan search's greedy driver (`Search.goGreedyMin`).  They
 read the reflected `ctx` back out of the goal and call the **existing** search
 functions to pick moves, then drive the basic tactics above.
 
@@ -38,7 +38,7 @@ functions to pick moves, then drive the basic tactics above.
   as open reflected goals for `realize`/`rstep` to finish.
 * `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current leaf,
   synthesize the rest of it with compiled, untrusted search, emit the resulting plan as a
-  literal term, and have the kernel check it with `checkPlan`.
+  literal term, and have the kernel check it with `checkPlan`; `refute!` is its older name.
 
 All soundness rests on the same lemmas as `check`: `checkReduction_step` /
 `checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
@@ -155,19 +155,6 @@ def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
 /-- An empty per-path search memo for `sig`. -/
 def emptyMemo (sig : Expr) : MetaM Expr :=
   return mkApp (mkConst ``Search.Memo.empty) sig
-
-/-- Discharge `m` by `native_decide`, **checking that it actually closed**.
-`runTactic` collects a failing `native_decide` into the state it returns rather
-than throwing, so dropping that state would leave `m` unassigned and the whole
-declaration carrying a metavariable — a kernel error far from its cause.  Here
-a rejected plan is reported where it happens. -/
-def nativeDischarge (tac : String) (m : MVarId) : TacticM Unit := do
-  discard <| Lean.Elab.runTactic m (← `(tactic| native_decide))
-  if (← getExprMVarAssignment? m).isNone then
-    throwError "{tac}: the synthesized plan was rejected by the verified checker \
-      (`native_decide` did not close `checkPlan … = true`).  This is a search bug, \
-      not a property failure: continue by hand from this leaf with \
-      `steps?`/`chase`/`origin`, or report the context."
 
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
@@ -543,84 +530,6 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
     replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
-/-! ## `check!` and `refute!` — synthesize, then accept natively
-
-The native modes: reflect the goal (`check!`) or take the current leaf (`refute!`), run the
-greedy search on it, and let compiled code accept the emitted plan.  A compiled precheck of the
-*same* search reports failures fast and precisely (`missingSource`), so a failing call tells
-you exactly where to start guiding by hand.
-
-`check!` and `refute!` seed lemmas as `certify` does: those of a `with lemmas` clause, or else
-the registry's `DefaultLemmas` (none unless the model registers some).  They run the one search
-`certify` runs (instantiating every guarded universal of the context before any other move), in
-the form that emits its plan unminimized (`goGreedyKernel`).  `check?`, the same search with a
-kernel-checked plan, is `certify` with this surface's messages (defined after `certify`). -/
-
-private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
-  evalExpr String (mkConst ``String) e
-
-@[implemented_by evalSynthOutcomeImpl]
-private def evalSynthOutcome (_e : Expr) : MetaM String := return ""
-
-/-- `check!`: like `check?`, but the synthesized plan appears as a closed term
-(`synthPlan …`) and its acceptance is discharged by `native_decide`, so neither the
-(unminimized) search nor the check of its plan runs in the kernel.  The cost is trust:
-the proof adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
-`native_decide` proof. -/
-def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  refuteEnterCore refsStx?
-  if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
-  seedWithClause lemmasStx?
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let fuelE := mkNatLit fuel
-    -- fast compiled precheck — same search, clean error
-    let msg ← evalSynthOutcome
-      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-    unless msg.isEmpty do
-      throwError "check!: {msg}\n(continue by hand from `refute_enter` with \
-`chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
-    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
-      (mkConst ``Bool.true)
-    let hchkM ← mkFreshExprMVar hchkTy
-    nativeDischarge "check!" hchkM.mvarId!
-    g.assign (← mkAppM ``checkPlan_sound
-      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
-    replaceMainGoal []
-
-/-- `refute!`: the native finisher for an **interactive leaf** — what `check!` is for a
-whole property.  Seed the lemmas (the `with` clause's, else the registry's `DefaultLemmas`; not
-those the leaf already holds) into the leaf, as `certify_leaf` does, synthesize a plan for the
-resulting context (compiled precheck first, clean error on failure) and discharge the leaf via
-`native_decide` acceptance + `checkPlan_sound`.  The workhorse of mixed-mode proofs: guide the
-interesting steps by name, then `refute!` closes the remaining branch in seconds. -/
-def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  seedWithClause lemmasStx?
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let fuelE := mkNatLit fuel
-    let msg ← evalSynthOutcome
-      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-    unless msg.isEmpty do
-      throwError "refute!: {msg}"
-    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
-    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
-      (mkConst ``Bool.true)
-    let hchkM ← mkFreshExprMVar hchkTy
-    nativeDischarge "refute!" hchkM.mvarId!
-    g.assign (← mkAppM ``checkPlan_sound
-      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
-  replaceMainGoal []
-
 /-! ## Tactic surface -/
 
 elab "refute_enter" : tactic => refuteEnterCore none
@@ -672,48 +581,19 @@ elab (priority := high) "saturate" : tactic => closeSuffixCore none
 elab (priority := high) "saturate " "using " refsStx:term : tactic =>
   closeSuffixCore (some refsStx.raw)
 
--- `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does; without
--- `with` they seed the registry's `DefaultLemmas`.
-elab "refute!" : tactic => refuteNativeCore none
-elab "refute!" " using " refsStx:term : tactic => refuteNativeCore (some refsStx.raw)
-elab "refute!" fuel:num : tactic => refuteNativeCore none fuel.getNat
-elab "refute!" fuel:num " using " refsStx:term : tactic =>
-  refuteNativeCore (some refsStx.raw) fuel.getNat
-elab "refute!" " with " ls:term : tactic => refuteNativeCore none 26 (some ls.raw)
-elab "refute!" fuel:num " with " ls:term : tactic =>
-  refuteNativeCore none fuel.getNat (some ls.raw)
-elab "refute!" " using " refsStx:term " with " ls:term : tactic =>
-  refuteNativeCore (some refsStx.raw) 26 (some ls.raw)
-elab "refute!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  refuteNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
-elab "check!" : tactic => checkSynthNativeCore none
-elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
-elab "check!" fuel:num : tactic => checkSynthNativeCore none fuel.getNat
-elab "check!" fuel:num " using " refsStx:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) fuel.getNat
-elab "check!" " with " ls:term : tactic => checkSynthNativeCore none 26 (some ls.raw)
-elab "check!" fuel:num " with " ls:term : tactic =>
-  checkSynthNativeCore none fuel.getNat (some ls.raw)
-elab "check!" " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) 26 (some ls.raw)
-elab "check!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
 Running the search *in the kernel* would evaluate every candidate reduction it
 considers (≈13× the checker work of the plan it finally emits) as allocated
-terms — minutes, then memory.  `check!` runs it compiled but leaves the plan
-symbolic, so `native_decide` evaluates `checkPlan … (synthPlan …)`: the search
-sits inside the trusted evaluation, and the proof carries `ofReduceBool`.
+terms — minutes, then memory.  Handing it to `native_decide` instead would put the
+search inside the trusted evaluation, and the compiler's axiom into the proof.
 
-`certify` (and `check?`, which is `certify` with other messages) does neither.  The
-search runs compiled **during elaboration**, where computation leaves no trace in the
-proof term, and hands over only its result: the plan, encoded as signature-independent
-data (`Checker.PlanD`) and rebuilt below as a literal term, which the kernel checks with
-the same verified `checkPlan`.  Fast search, kernel-checked result, and the axioms of an
-ordinary proof. -/
+`certify` does neither, and nor does any tactic below: each is `certify` on the current
+leaf, or with other messages.  The search runs compiled **during elaboration**, where
+computation leaves no trace in the proof term, and hands over only its result: the plan,
+encoded as signature-independent data (`Checker.PlanD`) and rebuilt below as a literal term,
+which the kernel checks with the same verified `checkPlan`.  Fast search, kernel-checked
+result, and the axioms of an ordinary proof. -/
 
 private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
   evalExpr (Except String Checker.PlanD)
@@ -910,13 +790,11 @@ private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
       return mkAppN (mkConst ``Plan.reduce)
         #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
 
-/-- Shared back half of `certify`, `certify_leaf` and `check?`: synthesize from the current
-interactive leaf, reify the result as a literal plan, and let the kernel check it.  A failed
-search is reported as `tacticName`'s, suggesting `raiseHint?` (by default `tacticName` at twice
-the fuel) to run it again with more fuel, and then `failureHint`. -/
+/-- Shared back half of every tactic below: synthesize from the current interactive leaf,
+reify the result as a literal plan, and let the kernel check it.  A failed search is reported
+as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat) (raiseHint? : Option String := none) :
-    TacticM Unit := do
+    (refsStx? : Option Syntax) (fuel : Nat) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
@@ -925,7 +803,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let fuelE := mkNatLit fuel
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
-    let raise := toExpr (raiseHint?.getD s!"`{tacticName} {fuel * 2}`")
+    let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let planD ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
       | .ok d => pure d
@@ -952,11 +830,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
 already holds), run compiled, untrusted plan search from it, then verify the emitted plan in the
-kernel. -/
+kernel.  `refute!` runs this too; `tacticName` is the name its messages report. -/
 def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (tacticName : String := "certify_leaf") :
+    TacticM Unit := do
   seedWithClause lemmasStx?
-  certifyCurrentLeafCore "certify_leaf"
+  certifyCurrentLeafCore tacticName
     "(continue by hand from this leaf with `steps?`/`chase`/`origin`.)" refsStx? fuel
 
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
@@ -994,22 +873,24 @@ elab "certify" fuel:num " using " refsStx:term " with " ls:term : tactic =>
 elab "certify" fuel:num " using " refsStx:term : tactic =>
   certifyCore (some refsStx.raw) fuel.getNat
 
-/-! ## `check?` — `certify` with the interactive surface's messages -/
+/-! ## `check?` and `check!` — `certify` with the interactive surface's messages -/
 
 /-- `check? [fuel] [using refs] [with lemmas]`: reflect the goal, seed the lemmas (the
 registry's `DefaultLemmas` without a `with` clause), run the plan search compiled in the
 elaborator, and have the kernel check the plan it emits.  This is `certify`, identical apart
-from its messages: a failed search is reported as `check?`'s, suggesting `check?` or `check!`
-with more fuel, and the named steps that continue by hand from `refute_enter`. -/
+from its messages: a failed search is reported as `tacticName`'s, suggesting it again with more
+fuel, and the named steps that continue by hand from `refute_enter`.  `check!` runs this
+too. -/
 def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (tacticName : String := "check?") :
+    TacticM Unit := do
   refuteEnterCore refsStx?
   if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
   seedWithClause lemmasStx?
-  certifyCurrentLeafCore "check?"
+  certifyCurrentLeafCore tacticName
     "(continue by hand from `refute_enter` with \
 `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel (raiseHint? := s!"`check? {fuel * 2}` / `check! {fuel * 2}`")
+    refsStx? fuel
 
 -- `check?` takes `[fuel] [using refs] [with lemmas]`, as `certify` does; without `with` it
 -- seeds the registry's `DefaultLemmas`.
@@ -1025,5 +906,52 @@ elab "check?" " using " refsStx:term " with " ls:term : tactic =>
   checkSynthCore (some refsStx.raw) 26 (some ls.raw)
 elab "check?" fuel:num " using " refsStx:term " with " ls:term : tactic =>
   checkSynthCore (some refsStx.raw) fuel.getNat (some ls.raw)
+
+/-! ## `check!` and `refute!` — the older names of `check?` and `certify_leaf`
+
+`check!` and `refute!` used to hand the search to compiled code under `native_decide`, which put
+the search into the proof and the compiler's axiom under it.  They now run the code paths of
+`check?` and `certify_leaf`: the search runs compiled in the elaborator, the kernel checks the
+plan it emits, and nothing distinguishes each from its twin but the name its messages report. -/
+
+/-- `check! [fuel] [using refs] [with lemmas]` — `check?` under its older name. -/
+def checkBangCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit :=
+  checkSynthCore refsStx? fuel lemmasStx? (tacticName := "check!")
+
+/-- `refute! [fuel] [using refs] [with lemmas]` — `certify_leaf` under its older name: the
+finisher of mixed-mode proofs, which guide the interesting steps by name and let the search
+close the remaining branch. -/
+def refuteBangCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit :=
+  certifyLeafCore refsStx? fuel lemmasStx? (tacticName := "refute!")
+
+-- `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does; without
+-- `with` they seed the registry's `DefaultLemmas`.
+elab "refute!" : tactic => refuteBangCore none
+elab "refute!" " using " refsStx:term : tactic => refuteBangCore (some refsStx.raw)
+elab "refute!" fuel:num : tactic => refuteBangCore none fuel.getNat
+elab "refute!" fuel:num " using " refsStx:term : tactic =>
+  refuteBangCore (some refsStx.raw) fuel.getNat
+elab "refute!" " with " ls:term : tactic => refuteBangCore none 26 (some ls.raw)
+elab "refute!" fuel:num " with " ls:term : tactic =>
+  refuteBangCore none fuel.getNat (some ls.raw)
+elab "refute!" " using " refsStx:term " with " ls:term : tactic =>
+  refuteBangCore (some refsStx.raw) 26 (some ls.raw)
+elab "refute!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  refuteBangCore (some refsStx.raw) fuel.getNat (some ls.raw)
+
+elab "check!" : tactic => checkBangCore none
+elab "check!" " using " refsStx:term : tactic => checkBangCore (some refsStx.raw)
+elab "check!" fuel:num : tactic => checkBangCore none fuel.getNat
+elab "check!" fuel:num " using " refsStx:term : tactic =>
+  checkBangCore (some refsStx.raw) fuel.getNat
+elab "check!" " with " ls:term : tactic => checkBangCore none 26 (some ls.raw)
+elab "check!" fuel:num " with " ls:term : tactic =>
+  checkBangCore none fuel.getNat (some ls.raw)
+elab "check!" " using " refsStx:term " with " ls:term : tactic =>
+  checkBangCore (some refsStx.raw) 26 (some ls.raw)
+elab "check!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
+  checkBangCore (some refsStx.raw) fuel.getNat (some ls.raw)
 
 end TamaleanCore.Refutation.Interactive

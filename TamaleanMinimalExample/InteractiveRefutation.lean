@@ -159,13 +159,11 @@ theorem register_fresh_unique_check? :
   check?
 
 /-!
-## `check!` — the native mode
+## `check!` — `check?` under its older name
 
-Where `check?` keeps the axiom footprint of `check` by having the kernel check a
-literal plan, `check!` lets the plan appear as a closed `synthPlan` term and
-discharges its acceptance with `native_decide`: full nonce secrecy and the
-agreements each close in seconds, at the usual `native_decide` trust
-(`Lean.ofReduceBool`). -/
+`check!` once discharged its plan's acceptance with `native_decide`; it now runs
+`check?`'s code path, so the kernel checks the literal plan the search emits and
+full nonce secrecy and the agreements keep the axiom footprint of `check`. -/
 
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
 -- Since `AnchoredIntegration` registers `minimalPSKSourcesFlat` as the registry's
@@ -193,3 +191,5 @@ end TamaleanMinimalExample.InteractiveRefutation
 #print axioms TamaleanMinimalExample.InteractiveRefutation.running_implies_fresh_named
 #print axioms TamaleanMinimalExample.InteractiveRefutation.running_implies_fresh_check?
 #print axioms TamaleanMinimalExample.InteractiveRefutation.nonce_secrecy_check!
+#print axioms TamaleanMinimalExample.InteractiveRefutation.noninjective_agreement_A_check!
+#print axioms TamaleanMinimalExample.InteractiveRefutation.unfocused_step_keeps_siblings

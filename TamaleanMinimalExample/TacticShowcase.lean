@@ -144,10 +144,8 @@ theorem injective_agreement_A_guided :
              -- `chainUnique` forces `#i = #ii` — contradiction
 
 -- Trust: every named/manual step runs through the verified checker and adds nothing.
--- `certify` and `certify_leaf` run only their untrusted search natively; their emitted
--- plans are kernel-checked, so both guided proofs and `nonce_secrecy_auto` are
--- axiom-clean.  Only `injective_agreement_A_auto`, which still uses `check!`, carries
--- the usual `native_decide` compiler trust (`Lean.ofReduceBool`).
+-- `certify`, `certify_leaf` and `check!` run only their untrusted search natively; their
+-- emitted plans are kernel-checked, so all four proofs are axiom-clean.
 #print axioms nonce_secrecy_guided
 #print axioms injective_agreement_A_guided
 #print axioms nonce_secrecy_auto

@@ -151,8 +151,6 @@ partial def canonIR (env : Environment) (n : Name) :
 def searchRoots : List Name :=
   [``TamaleanCore.Refutation.Search.synthPlanReport,
     ``TamaleanCore.Refutation.Search.synthPlanData,
-    ``TamaleanCore.Refutation.Search.synthOutcome,
-    ``TamaleanCore.Refutation.Search.synthPlan,
     ``TamaleanCore.Refutation.Search.synthPlanE,
     ``TamaleanCore.Refutation.Search.acceptedMoves,
     ``TamaleanCore.Refutation.Search.stuckReason,

@@ -27,9 +27,8 @@ The solver contributes only *choice*:
   every proof step;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
-  never retried with another configuration.  `certify` and `check?` run it compiled, emitting
-  a minimal plan (`goGreedyMin`) that the kernel checks; `check!` and `refute!` run the form
-  that emits it unminimized (`goGreedyKernel`), natively.
+  never retried with another configuration.  The tactics run it compiled, in the elaborator,
+  emitting a minimal plan (`goGreedyMin`) that the kernel checks.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -1336,7 +1335,7 @@ def combineBranches :
       | .ok _, .error e => .error e
       | .error e, .error e' => .error (e.pick e')
 
-/-! ## The unminimized greedy — the `check!` and `refute!` engine -/
+/-! ## Fuel -/
 
 /-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
@@ -1347,66 +1346,6 @@ def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   | _ => false
-
-/-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first
-`freeSaturation` saturation steps cost none (`Memo.freeStep`), as in `goGreedyMin`; `budget`
-bounds every step, so the recursion is structural on it.  That made the whole search
-kernel-reducible, but nothing evaluates it in the kernel any more: it is kept, as it is, for
-`check!` and `refute!`, which run it compiled, until a follow-up.  Started at
-`fuel + freeSaturation` it never binds before `fuel` does. -/
-def goGreedyKernelB (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | budget, fuel, ctx, memo =>
-    if leafCloses registry ctx then .ok (.close .contra)
-    else match tryCloseSuffix registry refs ctx with
-      | some suffix => .ok suffix
-      | none =>
-        match budget, fuel with
-        | 0, _ | _, 0 => .error (stuckReason registry refs ctx)
-        | budget + 1, fuel + 1 =>
-          match acceptedMoves registry refs ctx memo with
-          | [] => .error (stuckReason registry refs ctx)
-          | (r, ctxs) :: _ =>
-              let memo' := Memo.update registry refs ctx memo r
-              let fuel' := if memo.freeStep r then fuel + 1 else fuel
-              (combineBranches (ctxs.map fun c =>
-                goGreedyKernelB registry refs budget fuel' c memo')).map (.reduce r)
-  termination_by structural b _ _ _ => b
-
-/-- The greedy search as a **total, structurally recursive** definition, emitting its plan
-unminimized: `check!` and `refute!` hand it to compiled code (`synthPlan` under `native_decide`),
-after the precheck `synthOutcome`.  The chain search is fueled, so the full closing suffix —
-`chainUnique` collisions included — is covered.  (Recursion through `List.map` on the
-structurally smaller budget: the same shape as the kernel-reducing fuel checkers.) -/
-def goGreedyKernel (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Except (SearchError Sig) (Plan Sig) :=
-  goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
-
-/-- The message a failed `check!` or `refute!` search reports (`check?` reports the same one,
-through `synthPlanReport`). -/
-def searchErrorMessage (fuel : Nat) (e : SearchError Sig) : String :=
-  e.message fuel s!"`check? {fuel * 2}` / `check! {fuel * 2}`"
-
-/-- Render the outcome of `goGreedyKernel` from the empty memo (`""` = success), through the
-**compiler**: the precheck of `check!` and `refute!`, which reports a failure fast and cleanly
-before they hand its plan to compiled code. -/
-def synthOutcome (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
-  match goGreedyKernel registry refs fuel ctx {} with
-  | .ok _ => ""
-  | .error e => searchErrorMessage fuel e
-
-/-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
-checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
-`check!` never evaluates this in the kernel: it appears symbolically in the proof term
-and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
-def synthPlan (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
-  match goGreedyKernel registry refs fuel ctx {} with
-  | .ok p => p
-  | .error _ => .close .contra
 
 /-! ## Debug aids (test-file only) -/
 
@@ -1499,8 +1438,7 @@ Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
 post-hoc minimizer finds — but produced directly, in one pass.
 
 Both tests are the *verified* checker run on the candidate, so this is choice,
-not trust: whatever is emitted is checked again.  These live apart from
-`goGreedyKernel`, the unminimized form that `check!` and `refute!` run. -/
+not trust: whatever is emitted is checked again. -/
 
 /-- Drop every step a linear chain does not need — at any position, not just at
 the head: the tail is minimized first, then this step is tested against the
@@ -1551,9 +1489,9 @@ def dropStep (registry : GRuleRegistry Sig)
   | .reduce r [sub] => if checkPlan registry refs ctx sub then sub else .reduce r [sub]
   | p => p
 
-/-- The greedy search, emitting a minimal plan: same choices as
-`goGreedyKernel`, but steps its own continuation does not need are dropped as
-the node returns. -/
+/-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
+dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
+`freeSaturation` saturation steps on it cost none (`Memo.freeStep`). -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)

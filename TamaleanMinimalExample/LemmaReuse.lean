@@ -172,8 +172,7 @@ theorem leak_needs_reveal_check :
   check? using [] with [secrecy]
 
 set_option maxRecDepth 8000 in
-/-- `check!` seeds it too (its plan is accepted by compiled code, which adds the compiler's
-axiom). -/
+/-- `check!` seeds it too. -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   check! with [secrecyKU]
