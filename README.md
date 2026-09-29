@@ -7,13 +7,19 @@ See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` /
 `TamaleanMinimalExample` stack and the boundary between representability,
 plan checking, and plan search.
 
-Built on Lean 4 (v4.26.0) with Mathlib.
+Built on Lean 4 (v4.34.1). `TamaleanCore` depends on nothing outside Lean but
+ProofWidgets; the other libraries use Mathlib.
 
 ## Building
 
 ```bash
 lake build
 ```
+
+`TamaleanCore` is compiled to native code (`precompileModules`), so the plan
+search that `certify` runs is native wherever the library is loaded: `lake build`,
+`lake lean` and the editor. Plain `lake env lean` does not load it and interprets
+the search instead.
 
 ## Codebase Map
 

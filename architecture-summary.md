@@ -129,6 +129,13 @@ kernel-checked"* — resolves cleanly once the costs are separated. Measured on
 | Lean process + library import (per standalone invocation) | **~2.4 s** | fixed overhead |
 | `check`/`check_open` tactic (kernel `decide` of `checkPlan`) | ~7 s / ~20 s | kernel reduction |
 
+*Since this was measured,* `TamaleanCore` has been compiled to native code
+(`precompileModules`): under `lake build`, `lake lean` and the editor the search
+and the checker run natively rather than interpreted (plain `lake env lean`
+still interprets them). On the heaviest DH file the search went from about 35 s
+to about 4 s; kernel checking is unchanged, and loading the native library adds
+about 1.5 s of import time per file.
+
 **So the search is not the bottleneck — it is sub-millisecond.** The
 multi-second cost is entirely in *turning a found plan into a kernel-checked
 proof*:
