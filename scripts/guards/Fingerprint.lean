@@ -147,14 +147,17 @@ partial def canonIR (env : Environment) (n : Name) :
   modify (·.insert n h)
   return h
 
-/-- The entry points of the plan search, the checker and lemma seeding. -/
+/-- The entry points of the plan search (whole plans and single steps), the checker and lemma
+seeding. -/
 def searchRoots : List Name :=
   [``TamaleanCore.Refutation.Search.synthPlanReport,
     ``TamaleanCore.Refutation.Search.synthPlanData,
     ``TamaleanCore.Refutation.Search.synthPlanE,
     ``TamaleanCore.Refutation.Search.acceptedMoves,
     ``TamaleanCore.Refutation.Search.stuckReason,
-    ``TamaleanCore.Refutation.Search.tryCloseSuffix,
+    ``TamaleanCore.Refutation.Search.nodeStep,
+    ``TamaleanCore.Refutation.Search.closingPlanData,
+    ``TamaleanCore.Refutation.Search.outlineData,
     ``TamaleanCore.Refutation.Checker.checkPlan,
     ``TamaleanCore.ReusableLemma.seededIn]
 
