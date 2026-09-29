@@ -107,6 +107,11 @@ inductive RedD where
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
   | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
+  | actionOriginAt (A : ActD) (slot : Nat)
+  | splitEq (a b : Nat)
+  | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
+  | splitAtoms (l r : PatD)
+  | conclusionEq (F G : FactD) (s t : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -204,6 +209,15 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .consumes A L off => do
       let a ← encAction registry A; let l ← encFact registry L; some (.consumes a l off)
   | .actionOrigin A => (encAction registry A).map .actionOrigin
+  | .actionOriginAt A slot => (encAction registry A).map (.actionOriginAt · slot.val)
+  | .splitEq a b => some (.splitEq a.val b.val)
+  | .consumerCollide n chain off => do
+      let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)
+      some (.consumerCollide x cs off)
+  | .splitAtoms l r => do
+      let x ← encPat Sig l; let y ← encPat Sig r; some (.splitAtoms x y)
+  | .conclusionEq F G s t => do
+      let x ← encFact registry F; let y ← encFact registry G; some (.conclusionEq x y s.val t.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -316,6 +330,15 @@ def decRed (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) : RedD → Opti
   | .consumes A L off => do
       let a ← decAction atab A; let l ← decFact ftab L; some (.consumes a l off)
   | .actionOrigin A => (decAction atab A).map .actionOrigin
+  | .actionOriginAt A slot => (decAction atab A).map (.actionOriginAt · ⟨slot⟩)
+  | .splitEq a b => some (.splitEq ⟨a⟩ ⟨b⟩)
+  | .consumerCollide n chain off => do
+      let x ← decPat Sig n; let cs ← chain.mapM (decFact ftab)
+      some (.consumerCollide x cs off)
+  | .splitAtoms l r => do
+      let x ← decPat Sig l; let y ← decPat Sig r; some (.splitAtoms x y)
+  | .conclusionEq F G s t => do
+      let x ← decFact ftab F; let y ← decFact ftab G; some (.conclusionEq x y ⟨s⟩ ⟨t⟩)
   | .freshUnique n => (decPat Sig n).map .freshUnique
   | .openExistsAction f => (decFml atab f).map .openExistsAction
   | .decomposeFormula f => (decFml atab f).map .decomposeFormula

@@ -55,14 +55,20 @@ same object the kernel will check.
 ## 3. The deep proof steps (refutation plans)
 
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
-`producer` (source case-split), `consumes`, `actionOrigin`, `freshUnique`
-(fresh-value uniqueness), `chainUnique` (linear-lineage collision),
+`producer` (source case-split), `consumes`, `actionOrigin`/`actionOriginAt`,
+`freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
+(linear-lineage collision), `splitEq`/`splitAtoms` (case splits on equality
+modulo the theory), `conclusionEq` (two rule instances that are one step),
 `stepActionEq`, `rewriteObserved`, `decomposeTermEq`, `decompose/openExists…`
 (logical bookkeeping). For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
-observation, rule mismatch at equal slots, fresh = function, the or-escape).
+observation, rule mismatch at equal slots, fresh = function, the or-escape);
+`checkCloserT` adds shapes decided modulo the equational theory
+(`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`) and a
+time-guarded universal against an observation ordered before its guard
+(`timeGuardClash`).
 
 `checkPlan`/`checkPlan_sound` are the whole trusted surface on this layer.
 Each new reasoning primitive is: one verified lemma + one `checkReduction`

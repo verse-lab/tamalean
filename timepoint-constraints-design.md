@@ -28,6 +28,12 @@ Two decisions supersede the remaining roadmap:
    `noninjective_agreement_A_ordered`
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
    `TamaleanMinimalExample/HybridChecks.lean`, axiom-clean.
+   `certify` has no Lean leaves, so it later needed some ordering inside the
+   checker after all: `TimeGuard.before` chains the context's `#a < #b` and
+   `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
+   time-guarded universal such as `forward_secrecy`'s
+   `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
+   before `#i`.
 
 ## Guiding decision: use Lean, don't build a solver
 

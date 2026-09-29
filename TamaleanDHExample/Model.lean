@@ -34,10 +34,8 @@ them to `registry` (`Modulo.groundExtension`).
 `DH_neutral`, certified against Lankford's thirteen rules (`DHGroup.top_cert`).  So the
 theorems below are theorems modulo the same equations Tamarin uses for this model.
 
-The source and agreement development lives in `ModelComm.lean` instead, over the
-exponent-commutation fragment: its one-step `KU` source analysis is false once the theory
-has collapse rules (`exp(x, one) = x`), and carrying it over needs theory-aware source
-lemmas that do not exist yet.
+All seven lemmas of `dh.spthy` are proved over this model (`Lemmas.lean`), and the plan
+search certifies the security lemmas over it (`Certified.lean`).
 
 Under this theory the two honest spellings of the shared key, `("g"^x)^y` and `("g"^y)^x`,
 both normalize to `"g"^(x*y)`, so they are identical at every semantic boundary.
@@ -157,6 +155,10 @@ example : groundRules.equations =
 previous carrier. -/
 example : baseRegistry.rules = registry.rules := rfl
 example : baseRegistry.theory = GTheory.ofRTheory baseRtheory := rfl
+/- No equation mentions a fresh name, so the checker may compare open terms modulo `E`
+(`GTheory.openSubst`, the gate of the open-equality closer). -/
+example : registry.theory.openSubst = true := by decide
+example : baseRegistry.theory.openSubst = true := by decide
 /- `verify` and `true` stay constructors: the attacker keeps `c_verify` and `c_true`. -/
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : protocolSig.isDestructor Fun.«true» = false := rfl

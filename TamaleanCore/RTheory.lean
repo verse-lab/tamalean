@@ -54,6 +54,12 @@ structure RTheory (TSig : GTermSignature) where
   shapeSafe : TSig.FunSym → Bool
   /-- the gates are sound for `norm top` -/
   gated : GTermPattern.GatedShape (norm top) isOpaque shapeSafe
+  /-- whether the alien-head law is known: a symbol of the theory yields an opaque-headed
+  result only by exposing a subterm of an argument -/
+  alienHead : Bool := false
+  alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
+    intro h
+    simp at h
 
 namespace RTheory
 
@@ -120,6 +126,18 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   argwise_sound := R.gated.argwise
   clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
+  openSubst := Normalization.Equations.freshFree R.equations
+  openSubst_sound := fun h =>
+    Normalization.IsNormalizingFor.freshSubstStable R.rNorm_isNormalizingFor h
+  openAtoms_sound := fun _ =>
+    ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+  alienOpaque := fun f => !R.alienHead || R.isOpaque f
+  alienOpaque_sound := by
+    intro f args hf g bs h hg
+    cases hA : R.alienHead
+    · simp [hA] at hf
+    · simp only [hA, Bool.not_true, Bool.false_or] at hf hg
+      exact R.alienHead_sound hA f args hf g bs h hg
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = false := rfl

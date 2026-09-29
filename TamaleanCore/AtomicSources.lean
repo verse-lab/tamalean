@@ -83,10 +83,10 @@ theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeM
             simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hc'eq
             obtain ⟨rfl, hgf⟩ := hc'eq
             exact ⟨hc, R, hc', hgf⟩
-        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ =>
+        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | conclusionAt _ _ =>
             simp at hc'eq
       next _ => simp at heq
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ => simp at heq
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ => simp at heq
 
 /-- The guard really does witness an honest freshness use. -/
 theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
@@ -405,7 +405,7 @@ theorem eqEdges_normTerm {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   obtain ⟨c, hc, hp⟩ := h
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | ruleAt _ _ => simp at hp
+  | ruleAt _ _ | conclusionAt _ _ => simp at hp
   | formula phi =>
       cases phi with
       | atom pos atom =>
@@ -629,10 +629,10 @@ theorem honestFreshSlotAliased_mem {inj : Sig.FunSym → Bool} {t : Sig.GTermPat
             simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hc'eq
             obtain ⟨rfl, hgf⟩ := hc'eq
             exact ⟨t', hjoin, hc, R, hc', hgf⟩
-        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ =>
+        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | conclusionAt _ _ =>
             simp at hc'eq
       next _ => simp at heq
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ => simp at heq
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ => simp at heq
 
 /-- The aliased guard really does witness an honest freshness use **of the query's own
 value**: the equation chain transports it from the freshness pattern to the query. -/

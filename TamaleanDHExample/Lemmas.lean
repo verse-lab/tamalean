@@ -1,9 +1,7 @@
 import TamaleanDHExample.Trace
 import TamaleanDHExample.Modulo
 import TamaleanDHExample.Types
-import TamaleanDHExample.SignatureOrigin
-import TamaleanDHExample.KeySecrecy
-import TamaleanDHExample.ForwardSecrecy
+import TamaleanDHExample.Certified
 
 /-!
 # The seven lemmas of `dh.spthy`, proved
@@ -18,6 +16,12 @@ of the upstream ones** (`Modulo.dhE`):
   `DH_neutral`, Lankford's thirteen rules, `TamaleanTheories.DHGroup`);
 * the model's six destructor equations;
 * the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
+
+**How each is proved.**  The five security lemmas are found by the plan search and checked by
+the kernel (`Certified.lean`): `certify`, with the model's sources lemma as its only
+protocol-specific input, as Tamarin needs `types`.  Two are proved by hand, because the search
+does not do them: `exec` is an exists-trace lemma, proved by a witness trace, and `types` is a
+sources lemma, proved by induction over the trace (Tamarin proves it by induction too).
 
 The six trace lemmas are `tamarinProperty`s, i.e. statements **modulo the equations**.  They
 are over equivalence classes and consult no normalizer (`ModuloTheory.Holds`).  Each is proved
@@ -46,13 +50,6 @@ namespace TamaleanDHExample.Lemmas
 
 open TamaleanCore TamaleanDHExample
 
-/-- The one fact the agreement proofs assume, discharged: a registered long-term key the attacker
-knows was revealed by `Corrupt_Ltk` of its owner (`KeySecrecy`). -/
-theorem ltkSecrecy : SignatureOrigin.LtkSecrecy :=
-  fun _ htr hfu _ _ hreg _ hj hKU =>
-    let ⟨c, hc, _, hl⟩ := KeySecrecy.ltk_secrecy_logged htr hfu hreg hj hKU
-    ⟨c, hc, hl⟩
-
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R','I',<A,B,k>)@i & Commit('I','R',<A,B,k>)@j"`
 — the checker form. -/
 theorem exec : Properties.exec := Modulo.exec
@@ -65,24 +62,19 @@ theorem exec_modE :
 /-- `lemma types [sources]`. -/
 theorem types : Properties.types := Types.types_proved
 
-/-- `lemma ni_agreement_init`. -/
-theorem ni_agreement_init : Properties.niAgreementInit :=
-  SignatureOrigin.niAgreementInit_of_ltkSecrecy ltkSecrecy
+/-- `lemma ni_agreement_init`, by plan search. -/
+theorem ni_agreement_init : Properties.niAgreementInit := Certified.ni_agreement_init
 
-/-- `lemma i_agreement_init`. -/
-theorem i_agreement_init : Properties.iAgreementInit :=
-  SignatureOrigin.iAgreementInit_of_ltkSecrecy ltkSecrecy
+/-- `lemma i_agreement_init`, by plan search. -/
+theorem i_agreement_init : Properties.iAgreementInit := Certified.i_agreement_init
 
-/-- `lemma ni_agreement_resp`. -/
-theorem ni_agreement_resp : Properties.niAgreementResp :=
-  SignatureOrigin.niAgreementResp_of_ltkSecrecy ltkSecrecy
+/-- `lemma ni_agreement_resp`, by plan search. -/
+theorem ni_agreement_resp : Properties.niAgreementResp := Certified.ni_agreement_resp
 
-/-- `lemma i_agreement_resp`. -/
-theorem i_agreement_resp : Properties.iAgreementResp :=
-  SignatureOrigin.iAgreementResp_of_ltkSecrecy ltkSecrecy
+/-- `lemma i_agreement_resp`, by plan search. -/
+theorem i_agreement_resp : Properties.iAgreementResp := Certified.i_agreement_resp
 
-/-- `lemma forward_secrecy`. -/
-theorem forward_secrecy : Properties.forwardSecrecy :=
-  ForwardSecrecy.Assembly.forward_secrecy_proved
+/-- `lemma forward_secrecy`, by plan search. -/
+theorem forward_secrecy : Properties.forwardSecrecy := Certified.forward_secrecy
 
 end TamaleanDHExample.Lemmas

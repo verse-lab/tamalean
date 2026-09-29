@@ -38,11 +38,10 @@ that on the *generated* rules rather than on hand-written terms.
 Since 2026-09-20 this model selects `builtins: diffie-hellman`, i.e. **Tamarin's own DH
 theory**: AC multiplication of exponents with `inv`, `one` and `DH_neutral`, certified
 against Lankford's thirteen rules (`TamaleanTheories.DHGroup.top_cert`).  So the equations
-are Tamarin's, and `Modulo.exec_modE` states `exec` modulo exactly them.  What is *not*
-matched is Tamarin's per-builtin constraint solving: its dedicated DH deduction rules and
-normal-form conditions have no counterpart here, so proof automation over this theory is
-weaker, and the source/agreement development still runs over the exponent-commutation
-fragment in `ModelComm.lean`.
+are Tamarin's, and `Modulo.exec_modE` states `exec` modulo exactly them.  Tamarin's
+per-builtin constraint solving (its DH deduction rules and normal-form conditions) has no
+counterpart here; the plan search reasons about DH terms through the certified normalizer
+instead (`Certified.lean`).
 
 The model registers every upstream equation, including `verify(sign(m, k), pk(k)) = true`
 (`Modulo.verifyEq_mem`).  `registry` below is the model with the whole theory, so every

@@ -20,8 +20,8 @@ Every statement in `Properties.lean` is about `DH.registry` and therefore modulo
 
 ## Where the proofs run
 
-The checker-level proofs (`Types`, `SignatureOrigin`, `KeySecrecy`, `ForwardSecrecy`,
-`Trace`) run over `DH.baseRegistry`.  It has the same rules and the carrier without the verify
+The checker-level proofs (the plan search's in `Certified`, and `Types` and `Trace` by hand)
+run over `DH.baseRegistry`.  It has the same rules and the carrier without the verify
 equation (`baseE`).  `groundExtension` is the setup `GroundConservative.lean` needs, with
 every side condition checked by `decide`.  It carries the results to `DH.registry`:
 
