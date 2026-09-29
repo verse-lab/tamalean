@@ -7,11 +7,12 @@ after reading the paper, both repositories and the artifact in full.
 15 pp., no appendices. Code: `github.com/BobDyLean/dylean` @ `958ebf1` (2026-08-10),
 26,346 lines, Lean v4.33.0, no external dependencies. Artifact:
 `github.com/BobDyLean/bobdylean-paper-artifact` @ `e24fe13` (2026-07-17), Lean v4.32.0,
-five case studies. Line numbers below are from those commits; the two clones differ by a
-line or two in places. Ours, at the time: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 +
-mathlib. Since then the project has moved to Lean v4.34.1, and `TamaleanCore` has dropped
-Mathlib: it depends on nothing outside Lean but ProofWidgets (the models and theories still
-use Mathlib).
+five case studies. Their line numbers below are from those commits; the two clones differ
+by a line or two in places; our file:line references are to this repository as of
+2026-09-29. Ours, at the time: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 + mathlib.
+Since then the project has moved to Lean v4.34.1, and `TamaleanCore` (now ≈ 47,300 lines)
+has dropped Mathlib: it depends on nothing outside Lean but ProofWidgets (the models and
+theories still use Mathlib).
 
 The full narrative version, with the reasoning, is the gap-analysis report; this file is
 the durable checklist.
@@ -46,29 +47,36 @@ at a reported 1–3 person-days each.
 
 We run a backward refutation search: given an observed action, ask *which rule produced
 it, with what parameters*, and chase premises to a contradiction. Plans are untrusted
-data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:2469`), and
+data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`), and
 `certify` synthesizes them automatically.
 
 ### 1.1 Consequences that are ours alone
 
 * **The equivalent-terms problem is ours, not theirs.** Inverting requires
   matching-determines-the-valuation (`Determinacy.eval_determines`, `Determinacy.lean:31`).
-  Modulo a non-trivial theory that is *false* — see `TamaleanCore/EqTheoryObstacles.lean`,
+  Modulo a non-trivial theory that is *false* — see `TamaleanTheories/DH/Obstacles.lean`,
   `eval_determines_fails`, built at the DH model's own `key = Y^x` shape. DyLean never
   meets this because it never asks which rule produced a fact. Syntactic-equality-is-`≈_E`
-  therefore buys them everything and buys us the statements but not the proofs.
-  *Not necessarily fatal*: the ambiguity is positional — it arises only where a pattern
+  therefore buys them everything; it bought us the statements but not, at first, the proofs.
+  *Not fatal*: the ambiguity is positional — it arises only where a pattern
   is an `exp`-tower with two variable exponents. In the DH model that is the derived key
   and nothing else; the message premise
   (`In(sign(format($0, ?2, ?1, exp($g, ?5), ?6), ?4))`) pins both `?5` and `?6`
   determinately. Inverting through the message rather than the key needs no enumeration,
   which is exactly what `dh.spthy`'s `types [sources]` lemma tells Tamarin to do, and
-  what our source-refinement layer is the mechanism for.
+  what our source-refinement layer is the mechanism for. The checker never relies on
+  determinacy modulo a theory: where projection would need it, it freshens the rule's
+  parameters and keeps the argument equations (`Obstacles.lean`, "How the checker handles
+  this"). A signature source derived from the rules (`TamaleanDHExample/SignatureCheck.lean`,
+  by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
-  `KeyedExtraction` + `AtomicSources` ≈ 2,690 lines, 53 theorems. DyLean has no analogue
-  and needs none. But its correctness rests on `ExtractStep.isSubterm`
-  (`DerivedSources.lean:310-317`), which has no theory-aware analogue when a right-hand
-  side is *constructed* rather than contained.
+  `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 126 theorems (2,690 and 53 when this
+  was written). DyLean has no analogue and needs none. But its correctness rests on
+  `ExtractStep.isSubterm` (`DerivedSources.lean:438-445`), which has no theory-aware
+  analogue when a right-hand side is *constructed* rather than contained. So the stack is
+  stated for registries without theory-deconstruction rules (`GRuleRegistry.Standard`);
+  models over an equational builtin get their sources from analyses checked over every rule
+  instead (`ExposureCover.lean`, `InvariantCover.lean`, `KeyedOrigin.lean`).
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".
@@ -79,17 +87,17 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:2469`)
 
 | | Bob DyLean | tamalean |
 |---|---|---|
-| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | decidable `Bool` check for subterm-convergent destructor axioms (`Rewrite.lean:77-84`) |
+| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `TamaleanTheories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
 | Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanCore/NormalizationSpec.lean`, restated over `GTerm` |
-| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — `dhTop_good` / `dhNorm_isNormalizingFor` (`DHNormalizeSpec.lean`) |
-| Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | no — same status, and honestly so: it is a specification, not yet a dependency |
-| Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **no** — `DecidableEq (GTerm)` is syntactic; `dhNorm` is wired into nothing |
-| Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforceable at one point** — a `GStep` is a rule plus a valuation and every trace term is `pattern.eval valuation`, attacker steps included, so `norm ∘ eval` would normalize everything by construction. Not yet done; but it is a definition, not a discipline. |
-| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | computable, unwired |
-| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`DHNormalize.lean`) |
-| DH: exponent product `*`, inverses, `1` | no | no |
-| XOR, AC-nilpotent, blind signatures | no | no |
-| Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`). Was `funName`, which is not injective — fixed 2026-08-20 |
+| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`TamaleanTheories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
+| Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`) |
+| Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
+| Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:116-123`). It is a definition, not a discipline. |
+| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `TamaleanTheories/DH`) |
+| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`TamaleanTheories/DH/Normalize.lean`) |
+| DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`TamaleanTheories/DHGroup`) |
+| XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`TamaleanTheories/Xor`, `Multiset.lean`); blind signatures no |
+| Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrder.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
 | E-unification / narrowing / variants | none; all symbolic bytestrings are ground (§2.2) | none; `Unify.lean` is matching + schema freshening |
 | Terms | ground only | patterns with metavariables — which is *why* normalization does not lift for free |
 
@@ -108,8 +116,10 @@ right-hand side.
 
 ## 3. Trust, kernel and axioms
 
-* **We must reduce in the kernel; they need not.** Plan acceptance is a kernel `decide`
-  (`RefutationTactic.lean:397-399`, evaluated via `Kernel.whnf` at `:438`), so any
+* **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of
+  `checkPlan … = true`: a `decide` proof in `check` (`RefutationTactic.lean:867-869`, first
+  evaluated via `Kernel.whnf`, `kernelWhnf` at `:158`), and `Eq.refl true` in `certify` and
+  the step tactics (`closeWithPlan`, `RefutationInteractive.lean:210-217`). So any
   normalizer we adopt must be structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan
@@ -142,7 +152,11 @@ right-hand side.
   by `certify` and `exec`/`types` by hand; and the DH model translated
   (`DhTranslated.lean`) over the exponent-commutation fragment, with its six lemmas
   (`DhProperties.lean`) proved: five by `certify` (`DhCertified.lean`), `exec` by
-  replaying a witness trace (`DhTrace.lean`).
+  replaying a witness trace (`DhTrace.lean`); and LAK06, Tamarin's xor case study, over
+  Tamarin's xor theory (`TamaleanXorExample`), its four lemmas settled as Tamarin settles
+  them: `helpingSecrecy` by `certify`, `noninjectiveagreementTAG` by an invariant proof,
+  `executable` by a witness trace, and `noninjectiveagreementREADER` falsified by the attack
+  trace Tamarin finds.
 * **Unbounded loops**: they do it (Ratchet). We have not.
 * **Benchmarks**: none in their artifact — no script, no timing table. The numbers live
   only in the paper's Table 1 (LoC / build time / person-time on a ThinkPad X1 Carbon
@@ -163,24 +177,27 @@ Worth recording so it does not get re-litigated.
   DyLean makes `verify : … → Bool` and `split : … → Option (Bytes × Bytes)` metalanguage
   functions and exposes destruction as an attacker-knowledge closure rule
   (`Concat.lean:133-138`); we ban destructor symbols from all patterns
-  (`Registry.lean:179-182`) and turn each axiom into a KD deduction rule
-  (`Attacker.lean:165-171`). Structurally the same move.
+  (`GProtocolRule.constructorOnly`, `Registry.lean:206-209`, required by `valid`) and turn
+  each axiom into a KD deduction rule (`kdApplyRule`, `Attacker.lean:190-196`).
+  Structurally the same move.
 * **Neither does E-unification, narrowing or variants.**
 * **Neither instantiates its own normalization metatheory for a shipped theory** — until
-  2026-08-20, when we did (`dhTop_good`).
+  2026-08-20, when we did (`dhTop_good`, now `dhTop_cert`).
 
 ---
 
 ## 6. Where each is ahead
 
-**They are ahead on**: the normal form being wired into the verifier's actual equality;
-five case studies including unbounded loops and post-quantum threat models; a
-Lean-4.33 module-system codebase with no dependencies.
+**They are ahead on**: five case studies including unbounded loops and post-quantum
+threat models; a Lean-4.33 module-system codebase with no dependencies. (They used to be
+ahead on the normal form being wired into the verifier's actual equality; ours is now
+too, §2.)
 
-**We are ahead on**: iterated DH towers; a `.spthy` frontend; automatic plan synthesis
-with kernel-checked, axiom-clean results; a normalization metatheory that is actually
-instantiated; and — should we wire it — enforcement of the normalization invariant at a
-single definition rather than by discipline.
+**We are ahead on**: iterated DH towers, and Tamarin's full DH and xor theories; a
+`.spthy` frontend; automatic plan synthesis with kernel-checked, axiom-clean results; a
+normalization metatheory that is instantiated for every builtin and that the statements
+rest on (`ModuloTheory`); and enforcement of the normalization invariant at a single
+definition rather than by discipline.
 
 ---
 
@@ -204,7 +221,7 @@ single definition rather than by discipline.
 
 ---
 
-## 8. If we ever went modulo-E: completeness, and integration
+## 8. Going modulo-E: completeness, and integration
 
 Recorded here because both questions come back.
 
@@ -214,15 +231,19 @@ Recorded here because both questions come back.
   rule using the finite variant property, so matching modulo E reduces to matching modulo
   AC. For exponent commutativity alone, the E-matcher set is the splittings of a sorted
   exponent list: finite and computable. Same conditions, and our theory satisfies them.
-  No gap in principle.
+  No gap in principle. In practice the checker computes no E-matchers: where projection
+  would need one, its reductions freshen the rule parameters and keep the equations, which
+  the closers decide modulo the theory (§1.1).
 * **Case-analysis completeness** — for a refutation prover this is a **soundness**
   obligation, not a completeness one, which is a *sharper* requirement than Tamarin's. We
   assume the property fails and derive False by case-splitting on producers; if the
   producer set misses a case we refute the cases we listed and wrongly conclude False.
-  Hence `rawSources.complete`, proved from `clash_sound`. Tamarin's `sources` lemmas play
-  the same role and Tamarin verifies them by induction itself. Corollary: modulo E,
-  `clash` going unsound costs us **soundness** via `rawSources.complete`, not merely
-  completeness.
+  Hence `rawSources.complete`, proved from the soundness of the theory's clash test
+  (`GTheory.clashFact_sound`). Tamarin's `sources` lemmas play the same role and Tamarin
+  verifies them by induction itself. Corollary: modulo E, `clash` going unsound costs us
+  **soundness** via `rawSources.complete`, not merely completeness — which is why each
+  theory's clash test carries its own soundness proof (`GTheory.clashTerm_sound`), gated by
+  what the normalizer preserves (`ClashGated.lean`).
 * **Search completeness** — will the automation find the plan? We run one greedy search,
   once (`goGreedyMin`): commit to the first applicable move, branch only on the checker's
   case splits, never backtrack or restart. So does Tamarin, a semi-decision procedure:
@@ -232,10 +253,10 @@ Recorded here because both questions come back.
   ranking departs from Tamarin's to work around this). This is the standing gap, it has
   nothing to do with equational theories, and no amount of normalization work changes it.
 
-Separately, a completeness-of-*model* gap: `builtins: diffie-hellman` has the AC exponent
-product, inverses and `1`. We would be complete for a strictly weaker theory. Reaching
-Tamarin's needs AC matching — multiset reasoning, NP-hard in general — which is a step up,
-not an increment.
+Separately, the completeness-of-*model* gap this section used to record is closed:
+`builtins: diffie-hellman` now selects Tamarin's full theory, AC exponent product, inverses
+and `1` included (`TamaleanTheories/DHGroup`), decided by an AC normalizer rather than by
+AC matching, and all of `dh.spthy`'s lemmas are proved over it (`TamaleanDHExample`).
 
 ### 8.2 Could our approach be ported into DyLean?
 
@@ -249,8 +270,9 @@ In principle yes, in practice a large addition, and probably not the best trade.
   triples, so there is a bridge, but extracting rules from code is real work.
 * What would be free on their side: ground-to-ground equality already *is* `≈_E`
   (`DecidableEq Bytes`), so in a delayed-constraint scheme every constraint that becomes
-  ground discharges for nothing. Pattern-vs-ground matching modulo E is the part neither
-  project has.
+  ground discharges for nothing. Pattern-vs-ground matching modulo E in the verifier is
+  the part neither project has (our untrusted search matches lemma guards modulo AC,
+  `MatchModulo.lean`, and the checker re-checks every instance it proposes).
 * The hook, if the conversation ever goes that way: the paper lists "more automated proof
   methodologies, such as ones inspired from Tamarin's dependency graphs or ProVerif's Horn
   clauses" as future work. Backward search is on their roadmap.
@@ -268,7 +290,10 @@ part.
 ## 9. Maintenance
 
 Update this file when: a claim here is contradicted by a new version of the paper or
-repos; we wire a normalizer into checker equality (§2 rows change); or we prove any DH
-case-study lemma (§4 changes). Related: `LIMITATIONS.md`,
-`TamaleanCore/NormalizationSpec.lean`, `TamaleanCore/DHNormalizeSpec.lean`,
-`TamaleanCore/EqTheoryObstacles.lean`, `TamaleanMinimalExample/DhProperties.lean`.
+repos; the equational layer changes (§2 rows); or a case study is added or proved further
+(§4). Both of the events this section used to list — a normalizer wired into checker
+equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
+`TamaleanCore/NormalizationSpec.lean`, `TamaleanCore/ModuloTheory.lean`,
+`TamaleanTheories/DH/NormalizeSpec.lean`, `TamaleanTheories/DH/Obstacles.lean`,
+`TamaleanDHExample/Lemmas.lean`, `TamaleanXorExample/Lemmas.lean`,
+`TamaleanMinimalExample/DhProperties.lean`.
