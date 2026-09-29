@@ -327,6 +327,14 @@ Additional DSL restrictions:
   equality whose other side is guarded fixes it. Unguarded formulas are
   rejected.
 
+Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
+Tamarin's own formula grammar. What the core cannot represent is an error
+reported at its `path:line:column`, never skipped: among others restrictions,
+`last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
+equivalence lemmas, a lemma quantifier over fresh or public names, and a
+reducible function symbol in a lemma term (the module doc of
+`TamarinFile.lean` has the full list).
+
 The legacy `tamarin_check` tactic path, which accepted a different fragment
 with its own certificate format, has been removed; refutation plans are the
 only proof path.
