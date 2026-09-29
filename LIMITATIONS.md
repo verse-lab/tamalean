@@ -88,16 +88,6 @@ matching or unification modulo associativity/commutativity, Diffie-Hellman,
 XOR, multisets, or user rewrite equations. No finite-variant preprocessing is
 implemented.
 
-Comparison, by contrast, is modulo the registry's equational theory (§7):
-constraints hold of normalized evaluations (`Constraint.holds`), message
-equality is equality of normal forms (`GTheory.TermEq`), and clash checking uses
-the theory's own clash test (`GTheory.clashTerm`: syntactic for the free theory,
-otherwise gated by what the normalizer preserves, `ClashGated.lean`). Where
-projection would not determine the valuation modulo the theory, the reductions
-freshen the rule parameters and keep the argument equations as constraints
-(`sharpActionGate`/`sharpFactGate`), and the closer decides them modulo the
-theory (`checkCloserT`, §4).
-
 The one exception is in the untrusted plan search: a reuse lemma's guard is
 matched against the context's observations modulo the theory, as Tamarin
 matches it (both sides normalized by the carrier's normalizer, then matched
@@ -105,6 +95,17 @@ modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
 search proposes. The matcher never binds a variable to a unit, never undoes a
 cancellation, and matches a commutative but non-associative symbol
 positionally.
+
+Comparison, by contrast, is modulo the registry's equational theory (§7):
+constraints hold of normalized evaluations (`Constraint.holds`), message
+equality is equality of normal forms (`GTheory.TermEq`), and clash checking uses
+the theory's own clash test (`GTheory.clashTerm`: syntactic for the free theory,
+gated by what the normalizer preserves for the AC and rewrite carriers,
+`ClashGated.lean`, and closed terms only for a bare normalizer). Where
+projection would not determine the valuation modulo the theory, the reductions
+freshen the rule parameters and keep the argument equations as constraints
+(`sharpActionGate`/`sharpFactGate`), and the closer decides them modulo the
+theory (`checkCloserT`, §4).
 
 ### 1.3 Refinement selection is first-match
 
