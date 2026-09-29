@@ -6,7 +6,7 @@ import TamaleanCore.RefutationInteractive
 
 This file proves **the same** nonce-secrecy property three times so the
 difference between the fully-reified checker (`check`) and the design-3 hybrid
-checker (`check_open` / `check_open?`) is visible **interactively in the info
+checker (`check_open` / `check_open_partial`) is visible **interactively in the info
 view**.  Put your cursor on the indicated lines and watch the goal state.
 
 All three produce a kernel-checked proof depending only on
@@ -51,9 +51,9 @@ theorem secrecy_check : nonceSecrecyProperty := by
   check nonceSecrecyFullPlan using minimalPSKSources
 
 /-!
-## 2. `check_open?` — the decidable SPINE, with the leaves handed back
+## 2. `check_open_partial` — the decidable SPINE, with the leaves handed back
 
-`check_open?` uses the *shortened* plan (`nonceSecrecyFullPlanShort`): its
+`check_open_partial` uses the *shortened* plan (`nonceSecrecyFullPlanShort`): its
 reveal-escape bookkeeping suffix is dropped, so the three compromise leaves are
 **not** closed by `checkCloser`.  The spine is still kernel-checked exactly as
 in `check`, but each open leaf is realized as an ordinary Lean goal — the
@@ -61,7 +61,7 @@ compromise context turned into hypotheses (`tv`, `iv`, and `henv` : the
 conjunction of the leaf's constraints), reduced to `⊢ False`.
 
 **Info view (the interactive showpiece):** put your cursor on the blank line
-immediately **after** `check_open?` and **before** the `·` bullets.  The info
+immediately **after** `check_open_partial` and **before** the `·` bullets.  The info
 view shows the **three open leaf goals** — you can read off the realized
 `Reveal`/`Register`/`Honest` observations and the negated escape that the leaf
 must contradict.  This is the constraint store made visible: what the fixed
@@ -71,7 +71,7 @@ set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 theorem secrecy_check_open_hatch : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check_open? nonceSecrecyFullPlanShort using minimalPSKSources
+  check_open_partial nonceSecrecyFullPlanShort using minimalPSKSources
   -- ┌─ CURSOR HERE: the info view shows the 3 open compromise leaves,
   -- │  each `tv iv henv ⊢ False`, with the realized constraints in `henv`.
   -- └─ Below, we discharge them by hand / with `grind` (any tactic works —
@@ -84,7 +84,7 @@ theorem secrecy_check_open_hatch : nonceSecrecyProperty := by
 /-!
 ## 3. `check_open` — same spine, leaves closed by the fixed cocktail
 
-`check_open` is `check_open?` followed by the **frozen cocktail**
+`check_open` is `check_open_partial` followed by the **frozen cocktail**
 (`simp` unfolding + `omega`/`grind`/`simp_all`) applied to every open leaf
 automatically.  Nothing is left for the user.
 
@@ -157,7 +157,7 @@ theorem register_collision_auto :
 ## Same trust, three routes
 
 All three are kernel-checked and axiom-clean.  `check` decides the whole plan;
-`check_open` decides the spine and closes leaves with automation; `check_open?`
+`check_open` decides the spine and closes leaves with automation; `check_open_partial`
 decides the spine and lets you finish the leaves interactively — the leaves are
 the *only* difference, and it is visible above in the info view.
 -/

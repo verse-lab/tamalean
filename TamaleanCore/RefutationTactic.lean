@@ -869,7 +869,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
           mkDecideProof (← mkEq chk (mkConst ``Bool.true))
         else if v.isConstOf ``Bool.false then
           throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
-            (`check_open?` exposes the leaves the plan leaves open)"
+            (`check_open_partial` exposes the leaves the plan leaves open)"
         else
           throwError "check: plan evaluation got stuck at{indentExpr v}"
       let falsePf ← mkAppM ``checkPlan_sound
@@ -1204,18 +1204,18 @@ elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tacti
 fixed leaf cocktail closes the leaves it leaves open.  Sources as for `check`. -/
 syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
 
-/-- `check_open? plan [using refs]` — escape-hatch mode: verify the spine, realize every open
+/-- `check_open_partial plan [using refs]` — escape-hatch mode: verify the spine, realize every open
 leaf, and leave the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
-syntax (name := checkOpenPartialStx) "check_open? " term (" using " term)? : tactic
+syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
 macro_rules
   | `(tactic| check_open $plan) =>
       `(tactic| check_open_with_sources TamaleanCore.DefaultSources.sources in $plan)
   | `(tactic| check_open $plan using $refs) =>
       `(tactic| check_open_with_sources $refs in $plan)
-  | `(tactic| check_open? $plan) =>
+  | `(tactic| check_open_partial $plan) =>
       `(tactic| check_open_partial_with_sources TamaleanCore.DefaultSources.sources in $plan)
-  | `(tactic| check_open? $plan using $refs) =>
+  | `(tactic| check_open_partial $plan using $refs) =>
       `(tactic| check_open_partial_with_sources $refs in $plan)
 
 end TamaleanCore.Refutation.Checker
