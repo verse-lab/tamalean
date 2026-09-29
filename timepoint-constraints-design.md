@@ -5,9 +5,8 @@ Status: **complete for the refutation-plan prover** (2026-08-06).  Increments
 `checkGoal_sound` threading, DSL + tactic, demo `running_implies_fresh_before`);
 that path has since been deleted, and their lemmas and demo with it (decision 1).
 Increment 5 (trichotomy + antecedent edges → joint conjunction) is **retracted**:
-`joint-conjunction-design.md` §9 shows the sibling mechanism it was meant to
-enable is unsound regardless of ordering (`j < i` does not give `j < tp` for the
-consumption point `tp`).
+the sibling mechanism it was meant to enable is unsound regardless of ordering
+(`j < i` does not give `j < tp` for the consumption point `tp`).
 
 Two decisions supersede the remaining roadmap:
 
@@ -20,9 +19,9 @@ Two decisions supersede the remaining roadmap:
    `Constraint.ltIdx p slot` (the previously discarded `p < i` from
    `Sources.producer`), and refined AND-OR source cases emit the same edges via
    the bounded contract `ReachableFactBefore` (`FactSourceCase.materializeFrom`
-   interleaves `ltIdx ⟨nextSlot⟩ querySlot`).  No new closers and no ordering
-   vocabulary in the checker: the edges realize as `Nat` hypotheses at the
-   hybrid (`check_open`) leaves and `omega`/`grind` close them — exactly the
+   interleaves `ltIdx ⟨nextSlot⟩ querySlot`).  No new closers and, at the time,
+   no ordering vocabulary in the checker: the edges realize as `Nat` hypotheses at
+   the hybrid (`check_open`) leaves and `omega`/`grind` close them — exactly the
    "constraint store = hypothesis context, solver = omega" principle below.
    Demos: `commit_implies_running_before`, `running_before_commit`,
    `commit_implies_fresh_before`, and the headline
@@ -56,7 +55,9 @@ timepoint constraint *is* an ordinary `Nat` proposition (`i < j`, `i = j`,
   a bespoke search.
 
 We therefore **do not** introduce a `TimeConstraint` datatype, a constraint
-store, or a closure procedure — that would reinvent `omega`.
+store, or a closure procedure — that would reinvent `omega`.  (`certify`, which
+has no Lean leaves, later needed a small closure inside the checker,
+`TimeGuard.before`; see decision 2.)
 
 ## The one irreducible piece: surface what the search proves
 
@@ -116,5 +117,6 @@ omega-friendly `Nat` props.
    plan path, `commit_implies_fresh_before` (`HybridChecks.lean`) proves an
    ordered `Fresh` witness.
 5. **(later) Trichotomy + antecedent edges → joint conjunction.** `rcases
-   Nat.lt_trichotomy` in the tactic; the `j < i` branch makes the sibling
-   mechanism of `joint-conjunction-design.md` temporally sound.
+   Nat.lt_trichotomy` in the tactic; the `j < i` branch was to make the
+   joint-conjunction sibling mechanism temporally sound (retracted, see the
+   status above).
