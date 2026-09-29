@@ -119,8 +119,9 @@ right-hand side.
   with a guarded `#print axioms` recording the extra axiom. Note this puts the §4.4 DEO
   attack — the central extensibility demonstration — on the compiler rather than the kernel.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
-  kernel check its plan, so the theorems are axiom-clean; `native_decide` is left only in
-  a few `example` sanity checks.
+  kernel check its plan, so the theorems it proves are axiom-clean. `native_decide` is left
+  only in a few `example` sanity checks and in four lemmas of the legacy `TamaleanMinimal`
+  library (which also still has one `sorry`, `running_implies_fresh_theorem`).
 * Both projects guard security results with `#print axioms`; both come out
   `[propext, Classical.choice, Quot.sound]` where it counts.
 
