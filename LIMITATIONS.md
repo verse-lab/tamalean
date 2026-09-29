@@ -87,6 +87,14 @@ is no matching or unification modulo associativity/commutativity, Diffie-Hellman
 XOR, multisets, or user rewrite equations. No finite-variant preprocessing is
 implemented.
 
+The one exception is in the untrusted plan search: a reuse lemma's guard is
+matched against the context's observations modulo the theory, as Tamarin
+matches it (both sides normalized by the carrier's normalizer, then matched
+modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
+search proposes. The matcher never binds a variable to a unit, never undoes a
+cancellation, and matches a commutative but non-associative symbol
+positionally.
+
 ### 1.3 Refinement selection is first-match
 
 `resolveSources` selects the first matching refinement. There is currently no:
@@ -229,19 +237,40 @@ Currently supported:
   (`stepActionEq`), rewriting an observation along a context equation
   (`rewriteObserved`), and decomposing a function-headed equation into
   per-argument equations (`decomposeTermEq`);
-- opening a positive `∃ #i. ⋀ signed-atoms` at a fresh slot
-  (`openExistsFormula`);
+- opening a positive time existential `∃ #i. ψ`, whatever its body, at a
+  fresh slot (`openExistsFormula`), and a message existential `∃ x. ψ` at a
+  fresh metavariable (`openExistsMsg`), as Tamarin's `S_∃` does;
+- instantiating the leading message and time universals of any context
+  formula (a seeded lemma, or a universal of the negated goal) at bindings the
+  plan supplies, dropping the disjuncts the context refutes and closing the
+  branch when none remain (`instantiate`);
+- moving attacker knowledge between facts and actions: a reachable `KU t` was
+  logged as the action `KU t` (`kuLog`), a logged `KU t` is reachable
+  right after it, with no step in between (`kuFact`, recording
+  `Constraint.adjacent`), and a received `In t` was sent by the attacker
+  (`inLog`);
 - equality introduced by the certified linear-lineage collision
-  (`chainUnique` over `chainCollision_sound`).
+  (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
+  lineage (`consumerCollide`);
+- the origin of an older observation identical to a newer one
+  (`actionOriginAt`), and merging two instances of a rule the context
+  identifies as one step (`conclusionEq`);
+- case splits on whether two metavariables are equal modulo the equational
+  theory (`splitEq`) and on the ways of identifying the fresh names of an
+  equation (`splitAtoms`);
+- contradictions compared modulo the equational theory after substituting the
+  context's own equations (`openContra`), a sort condition or equation that
+  the theory's normal-form heads rule out (`sortedClash`), and an equation that
+  pairwise-distinct fresh names cannot satisfy (`atomDistinctClash`);
+- contradiction between a time-guarded universal such as
+  `∀ #j. ¬A@j ∨ ¬(#j < #i)` and an observed `A` that the context's `<`/`=`
+  atoms order before `#i` (`timeGuardClash`).
 
 Currently missing:
 
-- general existential witness introduction beyond the positive action/time
-  shape;
-- general universal instantiation for message and time variables;
-- quantifier-aware formula reductions beyond the two checked action shapes;
 - direct closure of an explicit `ff` formula;
-- arithmetic closure for inequalities in the Boolean structural checker;
+- arithmetic closure for inequalities in the Boolean structural checker,
+  beyond chaining the context's `<` and `=` atoms (`TimeGuard.before`);
 - congruence or rewriting for message equalities;
 - normalization or canonicalization of arbitrary symmetric equality atoms.
 
@@ -249,8 +278,8 @@ Formula lookup is syntactic and bound identifiers are not alpha-normalized.
 Hand-written plans therefore depend on the reflector's exact term/time meta-ID
 allocation.
 
-The `contra` closer is deliberately small: it recognizes syntactic complements
-and the universal negative-action shape. It is not a general Lean contradiction
+The `contra` closer is deliberately small: it recognizes the contradiction
+shapes listed above and nothing else. It is not a general Lean contradiction
 tactic. The interactive `replay` tactic uses `omega`/`simp_all`, but that does not
 extend the acceptance power of `checkPlan`.
 
@@ -291,9 +320,9 @@ Additional DSL restrictions:
 - timepoint reflection recognizes bound variables, not arbitrary time
   expressions.
 
-There are also two overlapping tactic paths (`tamarin_check` and refutation
-`check`) with different accepted fragments and certificate formats. Features in
-one should not be assumed to exist in the other.
+The legacy `tamarin_check` tactic path, which accepted a different fragment
+with its own certificate format, has been removed; refutation plans are the
+only proof path.
 
 ## 6. Refutation plans and automation
 
