@@ -19,8 +19,8 @@ the built-in action means what it means in Tamarin. Every registry built from th
 attacker rules and protocol-role rules passes the check
 (`GRuleRegistry.frFromFresh_of_default`), and that is how the `tamarin_theory` command
 builds every model; a hand-built attacker rule that logs the built-in action can fail it. The
-built-in action has no spelling in the property DSL, where `Fresh(…)` is a protocol action,
-as in Tamarin.
+built-in action has no spelling in the property DSL or a `.spthy` file, where `Fresh(…)`
+is a protocol action, as in Tamarin.
 
 Built on Lean 4 (v4.26.0) with Mathlib.
 

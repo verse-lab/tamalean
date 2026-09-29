@@ -138,7 +138,8 @@ right-hand side.
   Gen 13), whose caption admits "a high ratio of boilerplate code".
 * **No comparison against Tamarin, ProVerif, Squirrel or DY\*** appears anywhere in their
   artifact; Table 1's only cross-tool content is a binary ✔/✘ "DY* supports this feature".
-* **Frontend**: we translate `.spthy` near-verbatim via the `tamarin_theory` command; they
+* **Frontend**: we read `.spthy` files as written, lemmas included
+  (`tamarin_theory_file`), or state them near-verbatim in the `tamarin_theory` command; they
   hand-write specifications in a monadic Lean DSL. No equivalent on their side. The models
   mean what the files mean in Tamarin, with two documented differences about fresh names:
   our `fr` rule logs a built-in action, and the uniqueness of fresh names is stated on it
