@@ -291,15 +291,17 @@ and `check` reflector expose a smaller fragment.
 
 Known limitations include:
 
-- the DSL antecedent contains only observed actions combined with `&` and `|`;
+- the DSL antecedent contains observed actions, message equalities `s = t`
+  (equality modulo the equational theory, as in Tamarin), timepoint equalities
+  `#i = #j` and orderings `#i < #j`, combined with `not`, `&` and `|`;
 - `check` reconstructs antecedent observations from the supplied plan. If a
   reduction consumes an action introduced later by the plan, direct matching may
   fail and the tactic falls back to reflecting the actual antecedent under the
   source-order universal message variables. More complicated antecedent
   disjunctions, associations, repeated observations, and reductions duplicated
   across branches remain brittle or unsupported;
-- message equality exists in `TraceFormula`, but shallow equality reflection
-  currently accepts only `Nat` timepoint equality;
+- message equality is reflected only as equality modulo the theory
+  (`registry.theory.TermEq s t`, which the DSL's `s = t` elaborates to);
 - reflected message quantifiers use sort `.msg`; the DSL does not expose
   `.fresh` and `.pub` quantifier sorts;
 - arbitrary user predicates, subterm predicates, natural-number message terms,
@@ -316,9 +318,13 @@ Additional DSL restrictions:
 - the registry is resolved through the caller name `registry`;
 - action/function names rely on constructor naming conventions;
 - there is no general universal-message syntax, general implication syntax,
-  term equality, truth constants, binder-sort syntax, or user predicates;
+  truth constants, binder-sort syntax, or user predicates;
 - timepoint reflection recognizes bound variables, not arbitrary time
-  expressions.
+  expressions;
+- as in Tamarin, every variable and timepoint of the `All` prefix must be
+  guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
+  equality whose other side is guarded fixes it. Unguarded formulas are
+  rejected.
 
 The legacy `tamarin_check` tactic path, which accepted a different fragment
 with its own certificate format, has been removed; refutation plans are the
