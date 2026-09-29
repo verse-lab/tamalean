@@ -28,7 +28,8 @@ The solver contributes only *choice*:
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
-  emitting a minimal plan (`goGreedyMin`) that the kernel checks.
+  emitting a minimal plan (`goGreedyMin`) that the kernel checks; the step tactics ask it for
+  one step (`nodeStep`) or for a refutation with open leaves (`outline`).
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -1197,7 +1198,8 @@ candidates are computed once from its entry context, so rewritten copies can
 never breed further saturation.  Commits only if the leaf closer fires at the end.
 The syntactic closer is monotone in the context; the open-equality disjunct reads
 definitions oldest first, so added constraints only add definitions, and the final check
-suffices in practice (a miss only costs this shortcut, never soundness). -/
+suffices in practice (a miss only costs this shortcut, never soundness).  `tryCloseSuffixMin`
+runs the pipeline, below with the minimizer it applies to the chain. -/
 
 /-- Assemble a pruned linear chain from the applied suffix moves: walk them again,
 stopping at the first context the leaf closer discharges.  If the syntactic closer
@@ -1221,28 +1223,6 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
           some (.reduce r [.close .contra])
         else (buildSuffixChain registry refs next rest).map (fun p => .reduce r [p])
     | _ => none
-
-def tryCloseSuffix (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
-    Option (Plan Sig) :=
-  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
-  let (ctx1a, ms1a) := applyPhase registry refs ctx0
-    (freshUniqueMovesE registry ctx0 ++ chainUniqueMoves registry ctx0
-      ++ consumerCollideMoves registry ctx0)
-  -- steps the collisions identified are merged: their recorded conclusions are one fact
-  let (ctx1, ms1b) := applyPhase registry refs ctx1a (conclusionEqMoves ctx1a)
-  let ms1 := ms1a ++ ms1b
-  let (ctx2, ms2) := applyPhaseIter registry refs
-    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
-  -- under a carrier with equations the leaf closers compare actions after substituting the
-  -- definitions, so renaming observations along equations adds nothing
-  let (ctx3, ms3) := if registry.theory.constructorStructural
-    then applyPhaseIter registry refs rewriteObservedMoves 4 ctx2 else (ctx2, [])
-  if leafCloses registry ctx3 then
-    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
-    if ms.isEmpty then some (.close .contra)
-    else buildSuffixChain registry refs ctx ms
-  else none
 
 /-! ## Search outcome
 
@@ -1458,7 +1438,8 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
       | _ => .reduce r [sub]
   | p => p
 
-/-- `tryCloseSuffix`, emitting only the moves the closure needs. -/
+/-- The closing suffix at `ctx`, if it closes the leaf, emitting only the moves the closure
+needs. -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
   let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
@@ -1552,5 +1533,129 @@ def synthPlanReport (registry : GRuleRegistry Sig)
       | some d => .ok d
       | none => .error "the synthesized plan could not be encoded"
   | .error e => .error (e.message fuel raise)
+
+/-! ## What the step tactics ask
+
+The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
+Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
+proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
+`checkReductionPruned_step`, or a plan, which it checks with `checkPlan_sound`.  The answers are
+encoded here (`Checker.RedD`, `Checker.PlanD`), as `synthPlanReport` encodes `certify`'s plan. -/
+
+/-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
+else the closing suffix. -/
+def closingPlan? (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  if leafCloses registry ctx then some (.close .contra) else tryCloseSuffixMin registry refs ctx
+
+/-- `closingPlan?`, encoded: what `close_suffix` and `saturate` ask. -/
+def closingPlanData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
+    Except String (Option Checker.PlanD) :=
+  match closingPlan? registry refs ctx with
+  | none => .ok none
+  | some p =>
+      match Checker.encodePlan registry p with
+      | some d => .ok (some d)
+      | none => .error "the closing plan could not be encoded"
+
+/-- One node action of the greedy search, encoded. -/
+inductive NodeStep where
+  /-- The leaf closes at once, by this plan (`closingPlan?`). -/
+  | closes (plan : Checker.PlanD)
+  /-- The first accepted move. -/
+  | move (r : Checker.RedD)
+  /-- No move is accepted; `missing` is the attacker fact no source abstracts, when that is the
+  reason (`stuckReason`). -/
+  | stuck (missing : Option Checker.FactD)
+  deriving Inhabited
+
+/-- What bare `chase` does at `ctx`: what the greedy search does at its root — close the leaf if
+it closes at once, else take the first accepted move. -/
+def nodeStep (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Except String NodeStep :=
+  match closingPlan? registry refs ctx with
+  | some p =>
+      match Checker.encodePlan registry p with
+      | some d => .ok (.closes d)
+      | none => .error "the closing plan could not be encoded"
+  | none =>
+      match acceptedMoves registry refs ctx {} with
+      | (r, _) :: _ =>
+          match Checker.encRed registry r with
+          | some d => .ok (.move d)
+          | none => .error "the chosen move could not be encoded"
+      | [] =>
+          .ok (.stuck (match stuckReason registry refs ctx with
+            | .missingSource F => Checker.encFact registry F
+            | .exhausted => none))
+
+/-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
+closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
+by one. -/
+inductive Outline (Sig : GProtocolSignature) where
+  | closed (plan : Plan Sig)
+  | stuck
+  | step (r : Reduction Sig) (cases : List (Outline Sig))
+
+instance : Inhabited (Outline Sig) := ⟨.stuck⟩
+
+/-- `Outline`, encoded. -/
+inductive OutlineD where
+  | closed (plan : Checker.PlanD)
+  | stuck
+  | step (r : Checker.RedD) (cases : List OutlineD)
+  deriving Inhabited
+
+/-- The plans of `os`, if every one is closed. -/
+def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
+  | [] => some []
+  | .closed p :: os => (allClosed os).map (p :: ·)
+  | _ :: _ => none
+
+/-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
+move is accepted, or where the fuel runs out, is `stuck`, and a node whose cases all close is
+one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan).  Fuel
+is spent as there: the first `freeSaturation` saturation steps on a path cost none. -/
+partial def outline (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Outline Sig
+  | fuel, ctx, memo =>
+    match closingPlan? registry refs ctx with
+    | some p => .closed p
+    | none =>
+      match fuel with
+      | 0 => .stuck
+      | fuel + 1 =>
+        match acceptedMoves registry refs ctx memo with
+        | [] => .stuck
+        | (r, ctxs) :: _ =>
+          let memo' := Memo.update registry refs ctx memo r
+          let fuel' := if memo.freeStep r then fuel + 1 else fuel
+          let subs := ctxs.map fun c => outline registry refs fuel' c memo'
+          match Outline.allClosed subs with
+          | some ps => .closed (dropStep registry refs ctx (.reduce r ps))
+          | none => .step r subs
+
+mutual
+def encodeOutline (registry : GRuleRegistry Sig) : Outline Sig → Option OutlineD
+  | .closed p => (Checker.encodePlan registry p).map .closed
+  | .stuck => some .stuck
+  | .step r cases => do
+      let rd ← Checker.encRed registry r
+      let cs ← encodeOutlineList registry cases
+      some (.step rd cs)
+def encodeOutlineList (registry : GRuleRegistry Sig) :
+    List (Outline Sig) → Option (List OutlineD)
+  | [] => some []
+  | o :: os => do
+      let d ← encodeOutline registry o; let ds ← encodeOutlineList registry os; some (d :: ds)
+end
+
+/-- `outline` from the empty memo, encoded: what `refute` replays. -/
+def outlineData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Option OutlineD :=
+  encodeOutline registry (outline registry refs fuel ctx {})
 
 end TamaleanCore.Refutation.Search

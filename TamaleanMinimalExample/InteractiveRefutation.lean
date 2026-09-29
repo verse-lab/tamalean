@@ -66,19 +66,15 @@ theorem running_implies_fresh_auto :
   refute
 
 /-!
-## Source-guarded goals and performance
+## Source-guarded goals
 
 `refute_enter using minimalPSKSources` reflects source-refined goals correctly (same
 front-end as `check … using`), and `chase`/`refute` thread `using` down to the
-source-abstraction guard `hasRefinement`.  On the *largest* source-guarded goals
-(full nonce secrecy with the reveal-escape) the greedy `refute` loop is currently
-**performance-bound**: it kernel-evaluates `acceptedMoves`/`tryCloseSuffix`
-at every node on a growing context, and accumulates enough elaborator work to exceed
-a normal heartbeat budget (the whole-plan `check` of the same property already takes
-~60 s here).  For those goals prefer the whole-plan `check`/`check_open`
-(see `CheckVsCheckOpen.lean`) or the manual `rstep` spine.  Speeding up the combinator
-(wrapping per-node evaluation in the `unlimited` reader, memoising the reflected
-context across nodes) is the natural next step.
+source-abstraction guard `hasRefinement`.  `refute` asks the search once, compiled, for
+the whole refutation and replays its answer: each subtree the search closes becomes one
+plan the kernel checks, and only the steps above a stuck leaf are taken one by one.  On a
+goal the search closes outright, such as full nonce secrecy, it costs what `certify_leaf`
+costs.
 -/
 
 /-!

@@ -26,15 +26,15 @@ in the info view.
 ## Combinators (the greedy strategy, run from the live goal)
 
 The interactive analogue of the plan search's greedy driver (`Search.goGreedyMin`).  They
-read the reflected `ctx` back out of the goal and call the **existing** search
-functions to pick moves, then drive the basic tactics above.
+read the reflected `ctx` back out of the goal and ask the search, compiled, what that driver
+does there; only its answer, a literal reduction or a literal plan, goes into the proof.
 
 * `chase [using refs]` — one greedy node action: close if possible (directly or via
   the saturation suffix), else apply the first accepted chase move; a stuck node
   reports `stuckReason`'s actionable `missingSource F`.
-* `close_suffix [using refs]` — run the saturation suffix (`tryCloseSuffix`)
-  and close if it reaches a contradiction.
-* `refute [using refs]` — loop `chase` to completion; leaves genuinely stuck leaves
+* `close_suffix [using refs]` (or `saturate`) — run the saturation suffix
+  (`tryCloseSuffixMin`) and close if it reaches a contradiction.
+* `refute [using refs]` — run the greedy driver to completion; leaves genuinely stuck leaves
   as open reflected goals for `realize`/`rstep` to finish.
 * `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current leaf,
   synthesize the rest of it with compiled, untrusted search, emit the resulting plan as a
@@ -42,7 +42,8 @@ functions to pick moves, then drive the basic tactics above.
 
 All soundness rests on the same lemmas as `check`: `checkReduction_step` /
 `checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
-moves; every applied step is re-checked by the kernel.
+moves, running compiled in the elaborator, and none of its code appears in a proof: every
+applied step is re-checked by the kernel.
 -/
 
 namespace TamaleanCore.Refutation.Interactive
@@ -152,10 +153,6 @@ def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
     elabLemmas registry lemmasStx?
   seedLemmasCore lemmasExpr
 
-/-- An empty per-path search memo for `sig`. -/
-def emptyMemo (sig : Expr) : MetaM Expr :=
-  return mkApp (mkConst ``Search.Memo.empty) sig
-
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
@@ -176,16 +173,17 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     tailList ← mkAppM ``List.cons #[hd, tailList]
   return acc
 
-/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by a
-whole `Plan` (verified in the kernel by `checkPlan_sound` + `decide`).  This is
-`check`'s back-half applied at an arbitrary leaf; `rclose` and the suffix
-combinators funnel through it. -/
-def dischargeWithPlan (g : MVarId) (registry ctx : Expr) (htr hfu : FVarId)
-    (refsExpr planExpr : Expr) : TacticM Unit := do
-  let hchk ← unlimited <| mkDecideProof
-    (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planExpr]) (mkConst ``Bool.true))
-  g.assign (← mkAppM ``checkPlan_sound
-    #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by the literal
+plan `planExpr`, through `checkPlan_sound`, exactly as a stored plan would be: its premise
+`checkPlan … = true` is `rfl`, whose type forces the kernel — and only the kernel — to evaluate
+`checkPlan … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
+allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certify` funnel
+through it. -/
+def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
+    (refsExpr planExpr : Expr) : MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
+  g.assign (mkAppN (mkConst ``checkPlan_sound)
+    #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
@@ -214,6 +212,233 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
   return mvars.toList
 
+/-! ## Rebuilding the search's answers as terms
+
+A transported `PlanD` (or `RedD`, `FactD`) is decoded **here**, in the elaborator, into a
+literal `Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
+inside the checked expression instead would hand the kernel a suspended
+computation rather than a value, and every structural inspection `checkPlan`
+makes would re-reduce it (measured: 10 s becomes minutes).
+
+Protocol symbols are the one part a meta-program cannot spell: they are
+recovered by evaluating one table lookup per *distinct* symbol
+(`sig.funSymbols[i]?`, `factSyms registry [i]?`, …) and caching the resulting
+constructor term. -/
+
+private def natE (n : Nat) : Expr := mkNatLit n
+
+private def listE (ty : Expr) (es : List Expr) : Expr :=
+  es.foldr (fun e acc => mkAppN (mkConst ``List.cons [levelZero]) #[ty, e, acc])
+    (mkApp (mkConst ``List.nil [levelZero]) ty)
+
+/-- Symbol tables, resolved once per index and cached. -/
+private structure SymCtx where
+  tacticName : String
+  sig : Expr
+  actionSig : Expr
+  tsig : Expr
+  funs : Expr
+  facts : Expr
+  actions : Expr
+  cache : IO.Ref (Std.HashMap (Nat × Nat) Expr)
+
+/-- Resolve `tbl[i]?` to the constructor it denotes. -/
+private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr := do
+  if let some e := (← sc.cache.get)[(tag, i)]? then return e
+  -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
+  let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
+  match_expr v with
+  | Option.some _ x =>
+      sc.cache.modify (·.insert (tag, i) x)
+      return x
+  | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
+
+private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
+private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
+
+private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
+  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, natE n]
+  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, mkStrLit s]
+  | .func f args => do
+      let fE ← symAt sc 0 sc.funs f
+      let asE ← args.mapM (termE sc)
+      return mkAppN (mkConst ``GTerm.func)
+        #[sc.tsig, fE, listE (mkApp (mkConst ``GTerm) sc.tsig) asE]
+
+private partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
+  | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
+  | .concrete t => do
+      return mkAppN (mkConst ``GTermPattern.concrete) #[sc.tsig, ← termE sc t]
+  | .func f args => do
+      let fE ← symAt sc 0 sc.funs f
+      let asE ← args.mapM (patE sc)
+      return mkAppN (mkConst ``GTermPattern.func)
+        #[sc.tsig, fE, listE (mkApp (mkConst ``GTermPattern) sc.tsig) asE]
+
+private def patsE (sc : SymCtx) (ps : List Checker.PatD) : MetaM Expr := do
+  return listE (mkApp (mkConst ``GTermPattern) sc.tsig) (← ps.mapM (patE sc))
+
+private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
+  | .In t => do return mkAppN (mkConst ``GFactPattern.In) #[sc.sig, ← patE sc t]
+  | .Out t => do return mkAppN (mkConst ``GFactPattern.Out) #[sc.sig, ← patE sc t]
+  | .Fr t => do return mkAppN (mkConst ``GFactPattern.Fr) #[sc.sig, ← patE sc t]
+  | .KD t => do return mkAppN (mkConst ``GFactPattern.KD) #[sc.sig, ← patE sc t]
+  | .KU t => do return mkAppN (mkConst ``GFactPattern.KU) #[sc.sig, ← patE sc t]
+  | .proto s args => do
+      return mkAppN (mkConst ``GFactPattern.ProtoFact)
+        #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
+
+private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
+  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.actionSig, ← patE sc t]
+  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.actionSig, ← patE sc t]
+  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.actionSig, ← patE sc t]
+  | .proto a args => do
+      return mkAppN (mkConst ``GActionPattern.ProtoAction)
+        #[sc.actionSig, ← symAt sc 2 sc.actions a, ← patsE sc args]
+
+private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
+  | .action A i => do
+      return mkAppN (mkConst ``FormulaAtom.action) #[sc.sig, ← actE sc A, timeE i]
+  | .tLt a b => return mkAppN (mkConst ``FormulaAtom.tLt) #[sc.sig, timeE a, timeE b]
+  | .tEq a b => return mkAppN (mkConst ``FormulaAtom.tEq) #[sc.sig, timeE a, timeE b]
+  | .mEq a b => do
+      return mkAppN (mkConst ``FormulaAtom.mEq) #[sc.sig, ← patE sc a, ← patE sc b]
+
+private def sortE : Nat → Expr
+  | 0 => mkConst ``VarSort.msg
+  | 1 => mkConst ``VarSort.fresh
+  | _ => mkConst ``VarSort.pub
+
+private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
+  | .tt => return mkApp (mkConst ``NNFFormula.tt) sc.sig
+  | .ff => return mkApp (mkConst ``NNFFormula.ff) sc.sig
+  | .atom pos a => do
+      return mkAppN (mkConst ``NNFFormula.atom)
+        #[sc.sig, mkConst (if pos then ``Bool.true else ``Bool.false), ← atomE sc a]
+  | .and f g => do
+      return mkAppN (mkConst ``NNFFormula.and) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
+  | .or f g => do
+      return mkAppN (mkConst ``NNFFormula.or) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
+  | .allM s x f => do
+      return mkAppN (mkConst ``NNFFormula.allM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
+  | .exM s x f => do
+      return mkAppN (mkConst ``NNFFormula.exM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
+  | .allT i f => do
+      return mkAppN (mkConst ``NNFFormula.allT) #[sc.sig, timeE i, ← fmlE sc f]
+  | .exT i f => do
+      return mkAppN (mkConst ``NNFFormula.exT) #[sc.sig, timeE i, ← fmlE sc f]
+
+private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
+  | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
+  | .consumes A L off => do
+      return mkAppN (mkConst ``Reduction.consumes)
+        #[sc.sig, ← actE sc A, ← factE sc L, natE off]
+  | .actionOrigin A => do
+      return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
+  | .freshUnique n => do
+      return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
+  | .openExistsAction f => do
+      return mkAppN (mkConst ``Reduction.openExistsAction) #[sc.sig, ← fmlE sc f]
+  | .decomposeFormula f => do
+      return mkAppN (mkConst ``Reduction.decomposeFormula) #[sc.sig, ← fmlE sc f]
+  | .stepActionEq a b => do
+      return mkAppN (mkConst ``Reduction.stepActionEq) #[sc.sig, ← actE sc a, ← actE sc b]
+  | .rewriteObserved A s d => do
+      return mkAppN (mkConst ``Reduction.rewriteObserved)
+        #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
+  | .rewriteFact F s d => do
+      return mkAppN (mkConst ``Reduction.rewriteFact)
+        #[sc.sig, ← factE sc F, ← patE sc s, ← patE sc d]
+  | .decomposeTermEq a b => do
+      return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
+  | .openExistsFormula f => do
+      return mkAppN (mkConst ``Reduction.openExistsFormula) #[sc.sig, ← fmlE sc f]
+  | .chainUnique A n chain off => do
+      let cs ← chain.mapM (factE sc)
+      return mkAppN (mkConst ``Reduction.chainUnique)
+        #[sc.sig, ← actE sc A, ← patE sc n,
+          listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
+  | .actionOriginAt A slot => do
+      return mkAppN (mkConst ``Reduction.actionOriginAt) #[sc.sig, ← actE sc A, timeE slot]
+  | .splitEq a b => do
+      return mkAppN (mkConst ``Reduction.splitEq) #[sc.sig, termIdE a, termIdE b]
+  | .consumerCollide n chain off => do
+      let cs ← chain.mapM (factE sc)
+      return mkAppN (mkConst ``Reduction.consumerCollide)
+        #[sc.sig, ← patE sc n, listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
+  | .splitAtoms l r => do
+      return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
+  | .conclusionEq F G s t => do
+      return mkAppN (mkConst ``Reduction.conclusionEq)
+        #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
+  | .instantiate φ σ ρ => do
+      let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
+      let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy
+      let slotTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
+      let σE ← σ.mapM fun (m, p) => do
+        return mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) patTy (termIdE m)
+          (← patE sc p)
+      let ρE := ρ.map fun (i, s) =>
+        mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
+          (timeE i) (timeE s)
+      return mkAppN (mkConst ``Reduction.instantiate)
+        #[sc.sig, ← fmlE sc φ, listE bindTy σE, listE slotTy ρE]
+  | .openExistsMsg φ => do
+      return mkAppN (mkConst ``Reduction.openExistsMsg) #[sc.sig, ← fmlE sc φ]
+  | .kuLog t s => do
+      return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
+  | .kuFact t j => do
+      return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
+  | .inLog t s => do
+      return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
+
+private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
+  | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
+  | .reduce r cases => do
+      let cs ← cases.mapM (planE sc)
+      return mkAppN (mkConst ``Plan.reduce)
+        #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
+
+/-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
+the tactic in errors. -/
+private def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
+  let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
+  return {
+    tacticName, sig, actionSig, tsig
+    funs := mkApp (mkConst ``GTermSignature.funSymbols) tsig
+    facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
+    actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
+    cache := ← IO.mkRef {} }
+
+/-! ## Asking the search, compiled
+
+The search's answers come back through `evalExpr`, which runs `TamaleanCore`'s compiled code:
+nothing the search computes is evaluated by the kernel, and none of it enters the proof. -/
+
+private unsafe def evalNodeStepImpl (e : Expr) : MetaM (Except String Search.NodeStep) := do
+  evalExpr (Except String Search.NodeStep)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.NodeStep]) e
+
+@[implemented_by evalNodeStepImpl]
+private def evalNodeStep (_e : Expr) : MetaM (Except String Search.NodeStep) :=
+  return .error "not evaluated"
+
+private unsafe def evalClosingImpl (e : Expr) : MetaM (Except String (Option Checker.PlanD)) := do
+  evalExpr (Except String (Option Checker.PlanD))
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``Option #[mkConst ``Checker.PlanD]]) e
+
+@[implemented_by evalClosingImpl]
+private def evalClosing (_e : Expr) : MetaM (Except String (Option Checker.PlanD)) :=
+  return .error "not evaluated"
+
+private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) := do
+  evalExpr (Option Search.OutlineD) (← mkAppM ``Option #[mkConst ``Search.OutlineD]) e
+
+@[implemented_by evalOutlineImpl]
+private def evalOutline (_e : Expr) : MetaM (Option Search.OutlineD) :=
+  return none
+
 /-! ## Basic per-step tactics -/
 
 /-- Apply one reduction step, leaving one subgoal per successor case. -/
@@ -233,7 +458,7 @@ def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
 def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
-    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let closer := mkConst ``Closer.contra
@@ -241,9 +466,8 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
         ``Bool.true do
       throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
         in the current context{indentExpr ctx}"
-    g.withContext do
-      dischargeWithPlan g registry ctx htr hfu refsExpr
-        (← mkAppOptM ``Plan.close #[some sig, some closer])
+    closeWithPlan g sig registry dt ctx htr hfu refsExpr
+      (← mkAppOptM ``Plan.close #[some sig, some closer])
     replaceMainGoal []
 
 /-- Enter interactive refutation mode: reflect the goal into its seed context. -/
@@ -253,122 +477,88 @@ def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
     | none   => pure (← `(TamaleanCore.DefaultSources.sources)).raw
   checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
 
-/-! ## Greedy combinators -/
+/-! ## Greedy combinators
 
-/-- Evaluate the head of `acceptedMoves registry refs ctx memo` through the kernel,
-returning the chosen `Reduction` `Expr` (or `none` if there are no accepted moves). -/
-def acceptedHead (registry refsExpr ctx memoExpr : Expr) : TacticM (Option Expr) := do
-  let movesV ← kernelWhnf (← mkAppM ``Search.acceptedMoves #[registry, refsExpr, ctx, memoExpr])
-  match_expr movesV with
-  | List.cons _ hd _ =>
-      -- reduce the head pair through the KERNEL (not `Meta.whnf`, which is
-      -- heartbeat-limited and re-runs `checkReduction` on large contexts)
-      match_expr (← kernelWhnf hd) with
-      | Prod.mk _ _ r _ => return some r
-      | _ => throwError "chase: malformed accepted-move entry{indentExpr hd}"
-  | _ => return none
+Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep`,
+`Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
+literal reduction, re-derived by the kernel through `checkReductionPruned_step`, or a literal
+plan, checked through `checkPlan_sound`. -/
 
-/-- Render `stuckReason`'s outcome as a user-facing error message. -/
-def stuckMessage (registry refsExpr ctx : Expr) : TacticM MessageData := do
-  let reasonV ← kernelWhnf (← mkAppM ``Search.stuckReason #[registry, refsExpr, ctx])
-  match_expr reasonV with
-  | Search.SearchError.missingSource _ F =>
-      return m!"no accepted move and no source abstracts the attacker fact{indentExpr F}\n\
-        add a `SourceRefinement` for it and pass it via `using`."
-  | _ => return m!"no accepted move (search exhausted at this node)."
+/-- Why no move is accepted, as a user-facing error message. -/
+private def stuckMessage (sc : SymCtx) : Option Checker.FactD → MetaM MessageData
+  | some F => do
+      return m!"no accepted move and no source abstracts the attacker fact\
+        {indentExpr (← factE sc F)}\nadd a `SourceRefinement` for it and pass it via `using`."
+  | none => return m!"no accepted move (search exhausted at this node)."
 
-/-- One greedy node action (mirrors a single `goGreedyKernel` step): try the direct
-closer, then the saturation suffix, else the first accepted chase move.  Returns
-the successor obligation mvars (empty if the node closed).  Assumes `g.withContext`. -/
-def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
-    (refsExpr memoExpr : Expr) : TacticM (List MVarId) := do
-  -- 1. direct closer
-  if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
-      ``Bool.true then
-    dischargeWithPlan g registry ctx htr hfu refsExpr
-      (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
-    return []
-  -- 2. the full saturation suffix (kernel-reducible, `chainUnique` included)
-  let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-  match_expr suffixV with
-  | Option.some _ suffixPlan =>
-      dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-      return []
-  | _ =>
-    -- 3. first accepted chase move
-    match ← acceptedHead registry refsExpr ctx memoExpr with
-    | some rExpr => applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-    | none => throwError ("chase: " ++ (← stuckMessage registry refsExpr ctx))
-
-/-- One greedy step from the live goal, leaving successor branches as goals. -/
+/-- One greedy step from the live goal, leaving successor branches as goals: close the leaf if
+it closes at once (directly or by the closing suffix), else take the first accepted move. -/
 def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    replaceMainGoal (← chaseNode g sig registry dt ctx htr hfu refsExpr (← emptyMemo sig))
+    let sc ← mkSymCtx "chase" sig registry
+    match ← evalNodeStep (← mkAppM ``Search.nodeStep #[registry, refsExpr, ctx]) with
+    | .error msg => throwError "chase: {msg}"
+    | .ok (.closes p) =>
+        closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+        replaceMainGoal []
+    | .ok (.move r) =>
+        replaceMainGoal
+          (← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r))
+    | .ok (.stuck missing) => throwError ("chase: " ++ (← stuckMessage sc missing))
 
 /-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
 def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-    match_expr suffixV with
-    | Option.some _ suffixPlan =>
-        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-        replaceMainGoal []
-    | _ => throwError "close_suffix: the saturation suffix did not reach a contradiction here."
-
-/-- Recursively drive the greedy loop under `g`, threading the per-path memo and a
-fuel bound; returns the genuinely stuck leaves as open reflected goals.  Fuel is spent as the
-plan search's drivers spend it: the first `freeSaturation` saturation steps on a path (an
-instance, the `kuLog`/`inLog` it needs, a step solving the goal's equations) cost none
-(`Search.Memo.freeStep`), so `refute` runs out of fuel where `check?` does. -/
-partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
-    TacticM (List MVarId) :=
-  g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    -- close directly or via the suffix
-    if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
-        ``Bool.true then
-      dischargeWithPlan g registry ctx htr hfu refsExpr
-        (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
-      return []
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-    match_expr suffixV with
-    | Option.some _ suffixPlan =>
-        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-        return []
-    | _ =>
-      if fuel == 0 then return [g]
-      match ← acceptedHead registry refsExpr ctx memoExpr with
-      | none => return [g]
-      | some rExpr =>
-          let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-          let memo' ← kernelWhnf
-            (← mkAppM ``Search.Memo.update #[registry, refsExpr, ctx, memoExpr, rExpr])
-          let free := (← kernelWhnf (← mkAppM ``Search.Memo.freeStep #[memoExpr, rExpr])).isConstOf
-            ``Bool.true
-          let fuel' := if free then fuel else fuel - 1
-          let mut leftover : List MVarId := []
-          for s in subs do
-            leftover := leftover ++ (← refuteGoal fuel' refsExpr memo' s)
-          return leftover
+    let refsExpr ← elabRefs registry refsStx?
+    let sc ← mkSymCtx "close_suffix" sig registry
+    match ← evalClosing (← mkAppM ``Search.closingPlanData #[registry, refsExpr, ctx]) with
+    | .error msg => throwError "close_suffix: {msg}"
+    | .ok (some p) =>
+        closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+        replaceMainGoal []
+    | .ok none =>
+        throwError "close_suffix: the saturation suffix did not reach a contradiction here."
 
-/-- Loop `chase` to completion, leaving stuck leaves as open goals. -/
+/-- Replay `refute`'s outline under `g`, returning the leaves it leaves open: a closed subtree
+is discharged by its plan, a step is applied through `applyReductionCore`. -/
+private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
+    Search.OutlineD → TacticM (List MVarId)
+  | .stuck => return [g]
+  | .closed p => g.withContext do
+      let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+      return []
+  | .step r cases => g.withContext do
+      let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)
+      unless subs.length == cases.length do
+        throwError "refute: the search and the checker disagree on the cases of a step"
+      let mut leftover : List MVarId := []
+      for (sub, c) in subs.zip cases do
+        leftover := leftover ++ (← replayOutline sc refsExpr sub c)
+      return leftover
+
+/-- Run the greedy driver to completion from the live goal (`Search.outline`, with fuel
+`maxFuel`), leaving stuck leaves as open goals. -/
 def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit := do
   let g ← getMainGoal
-  let (sig, registry) ← g.withContext do
-    let (sig, registry, _, _) ← parseInteractiveGoal g
-    return (sig, registry)
-  let refsExpr ← g.withContext (elabRefs registry refsStx?)
-  let memo ← g.withContext (emptyMemo sig)
-  let leftover ← refuteGoal maxFuel refsExpr memo g
+  let leftover ← g.withContext do
+    let (sig, registry, _, ctx) ← parseInteractiveGoal g
+    let refsExpr ← elabRefs registry refsStx?
+    let sc ← mkSymCtx "refute" sig registry
+    let some o ← evalOutline
+        (← mkAppM ``Search.outlineData #[registry, refsExpr, mkNatLit maxFuel, ctx])
+      | throwError "refute: the search's outline could not be encoded"
+    replayOutline sc refsExpr g o
   replaceMainGoal leftover
   unless leftover.isEmpty do
     logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
@@ -591,8 +781,8 @@ search inside the trusted evaluation, and the compiler's axiom into the proof.
 `certify` does neither, and nor does any tactic below: each is `certify` on the current
 leaf, or with other messages.  The search runs compiled **during elaboration**, where
 computation leaves no trace in the proof term, and hands over only its result: the plan,
-encoded as signature-independent data (`Checker.PlanD`) and rebuilt below as a literal term,
-which the kernel checks with the same verified `checkPlan`.  Fast search, kernel-checked
+encoded as signature-independent data (`Checker.PlanD`) and rebuilt as a literal term
+(`planE`), which the kernel checks with the same verified `checkPlan`.  Fast search, kernel-checked
 result, and the axioms of an ordinary proof. -/
 
 private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
@@ -602,193 +792,6 @@ private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.
 @[implemented_by evalPlanReportImpl]
 private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
   return .error "not evaluated"
-
-/-! ## Rebuilding the plan as a term
-
-The transported `PlanD` is decoded **here**, in the elaborator, into a literal
-`Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
-inside the checked expression instead would hand the kernel a suspended
-computation rather than a value, and every structural inspection `checkPlan`
-makes would re-reduce it (measured: 10 s becomes minutes).
-
-Protocol symbols are the one part a meta-program cannot spell: they are
-recovered by evaluating one table lookup per *distinct* symbol
-(`sig.funSymbols[i]?`, `factSyms registry [i]?`, …) and caching the resulting
-constructor term. -/
-
-private def natE (n : Nat) : Expr := mkNatLit n
-
-private def listE (ty : Expr) (es : List Expr) : Expr :=
-  es.foldr (fun e acc => mkAppN (mkConst ``List.cons [levelZero]) #[ty, e, acc])
-    (mkApp (mkConst ``List.nil [levelZero]) ty)
-
-/-- Symbol tables, resolved once per index and cached. -/
-private structure SymCtx where
-  tacticName : String
-  sig : Expr
-  actionSig : Expr
-  tsig : Expr
-  funs : Expr
-  facts : Expr
-  actions : Expr
-  cache : IO.Ref (Std.HashMap (Nat × Nat) Expr)
-
-/-- Resolve `tbl[i]?` to the constructor it denotes. -/
-private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr := do
-  if let some e := (← sc.cache.get)[(tag, i)]? then return e
-  -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
-  let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
-  match_expr v with
-  | Option.some _ x =>
-      sc.cache.modify (·.insert (tag, i) x)
-      return x
-  | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
-
-private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
-private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
-
-private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
-  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, natE n]
-  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, mkStrLit s]
-  | .func f args => do
-      let fE ← symAt sc 0 sc.funs f
-      let asE ← args.mapM (termE sc)
-      return mkAppN (mkConst ``GTerm.func)
-        #[sc.tsig, fE, listE (mkApp (mkConst ``GTerm) sc.tsig) asE]
-
-private partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
-  | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
-  | .concrete t => do
-      return mkAppN (mkConst ``GTermPattern.concrete) #[sc.tsig, ← termE sc t]
-  | .func f args => do
-      let fE ← symAt sc 0 sc.funs f
-      let asE ← args.mapM (patE sc)
-      return mkAppN (mkConst ``GTermPattern.func)
-        #[sc.tsig, fE, listE (mkApp (mkConst ``GTermPattern) sc.tsig) asE]
-
-private def patsE (sc : SymCtx) (ps : List Checker.PatD) : MetaM Expr := do
-  return listE (mkApp (mkConst ``GTermPattern) sc.tsig) (← ps.mapM (patE sc))
-
-private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
-  | .In t => do return mkAppN (mkConst ``GFactPattern.In) #[sc.sig, ← patE sc t]
-  | .Out t => do return mkAppN (mkConst ``GFactPattern.Out) #[sc.sig, ← patE sc t]
-  | .Fr t => do return mkAppN (mkConst ``GFactPattern.Fr) #[sc.sig, ← patE sc t]
-  | .KD t => do return mkAppN (mkConst ``GFactPattern.KD) #[sc.sig, ← patE sc t]
-  | .KU t => do return mkAppN (mkConst ``GFactPattern.KU) #[sc.sig, ← patE sc t]
-  | .proto s args => do
-      return mkAppN (mkConst ``GFactPattern.ProtoFact)
-        #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
-
-private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
-  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.actionSig, ← patE sc t]
-  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.actionSig, ← patE sc t]
-  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.actionSig, ← patE sc t]
-  | .proto a args => do
-      return mkAppN (mkConst ``GActionPattern.ProtoAction)
-        #[sc.actionSig, ← symAt sc 2 sc.actions a, ← patsE sc args]
-
-private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
-  | .action A i => do
-      return mkAppN (mkConst ``FormulaAtom.action) #[sc.sig, ← actE sc A, timeE i]
-  | .tLt a b => return mkAppN (mkConst ``FormulaAtom.tLt) #[sc.sig, timeE a, timeE b]
-  | .tEq a b => return mkAppN (mkConst ``FormulaAtom.tEq) #[sc.sig, timeE a, timeE b]
-  | .mEq a b => do
-      return mkAppN (mkConst ``FormulaAtom.mEq) #[sc.sig, ← patE sc a, ← patE sc b]
-
-private def sortE : Nat → Expr
-  | 0 => mkConst ``VarSort.msg
-  | 1 => mkConst ``VarSort.fresh
-  | _ => mkConst ``VarSort.pub
-
-private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
-  | .tt => return mkApp (mkConst ``NNFFormula.tt) sc.sig
-  | .ff => return mkApp (mkConst ``NNFFormula.ff) sc.sig
-  | .atom pos a => do
-      return mkAppN (mkConst ``NNFFormula.atom)
-        #[sc.sig, mkConst (if pos then ``Bool.true else ``Bool.false), ← atomE sc a]
-  | .and f g => do
-      return mkAppN (mkConst ``NNFFormula.and) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
-  | .or f g => do
-      return mkAppN (mkConst ``NNFFormula.or) #[sc.sig, ← fmlE sc f, ← fmlE sc g]
-  | .allM s x f => do
-      return mkAppN (mkConst ``NNFFormula.allM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
-  | .exM s x f => do
-      return mkAppN (mkConst ``NNFFormula.exM) #[sc.sig, sortE s, termIdE x, ← fmlE sc f]
-  | .allT i f => do
-      return mkAppN (mkConst ``NNFFormula.allT) #[sc.sig, timeE i, ← fmlE sc f]
-  | .exT i f => do
-      return mkAppN (mkConst ``NNFFormula.exT) #[sc.sig, timeE i, ← fmlE sc f]
-
-private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
-  | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
-  | .consumes A L off => do
-      return mkAppN (mkConst ``Reduction.consumes)
-        #[sc.sig, ← actE sc A, ← factE sc L, natE off]
-  | .actionOrigin A => do
-      return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
-  | .freshUnique n => do
-      return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
-  | .openExistsAction f => do
-      return mkAppN (mkConst ``Reduction.openExistsAction) #[sc.sig, ← fmlE sc f]
-  | .decomposeFormula f => do
-      return mkAppN (mkConst ``Reduction.decomposeFormula) #[sc.sig, ← fmlE sc f]
-  | .stepActionEq a b => do
-      return mkAppN (mkConst ``Reduction.stepActionEq) #[sc.sig, ← actE sc a, ← actE sc b]
-  | .rewriteObserved A s d => do
-      return mkAppN (mkConst ``Reduction.rewriteObserved)
-        #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
-  | .rewriteFact F s d => do
-      return mkAppN (mkConst ``Reduction.rewriteFact)
-        #[sc.sig, ← factE sc F, ← patE sc s, ← patE sc d]
-  | .decomposeTermEq a b => do
-      return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
-  | .openExistsFormula f => do
-      return mkAppN (mkConst ``Reduction.openExistsFormula) #[sc.sig, ← fmlE sc f]
-  | .chainUnique A n chain off => do
-      let cs ← chain.mapM (factE sc)
-      return mkAppN (mkConst ``Reduction.chainUnique)
-        #[sc.sig, ← actE sc A, ← patE sc n,
-          listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
-  | .actionOriginAt A slot => do
-      return mkAppN (mkConst ``Reduction.actionOriginAt) #[sc.sig, ← actE sc A, timeE slot]
-  | .splitEq a b => do
-      return mkAppN (mkConst ``Reduction.splitEq) #[sc.sig, termIdE a, termIdE b]
-  | .consumerCollide n chain off => do
-      let cs ← chain.mapM (factE sc)
-      return mkAppN (mkConst ``Reduction.consumerCollide)
-        #[sc.sig, ← patE sc n, listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
-  | .splitAtoms l r => do
-      return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
-  | .conclusionEq F G s t => do
-      return mkAppN (mkConst ``Reduction.conclusionEq)
-        #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
-  | .instantiate φ σ ρ => do
-      let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
-      let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy
-      let slotTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
-      let σE ← σ.mapM fun (m, p) => do
-        return mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) patTy (termIdE m)
-          (← patE sc p)
-      let ρE := ρ.map fun (i, s) =>
-        mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
-          (timeE i) (timeE s)
-      return mkAppN (mkConst ``Reduction.instantiate)
-        #[sc.sig, ← fmlE sc φ, listE bindTy σE, listE slotTy ρE]
-  | .openExistsMsg φ => do
-      return mkAppN (mkConst ``Reduction.openExistsMsg) #[sc.sig, ← fmlE sc φ]
-  | .kuLog t s => do
-      return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
-  | .kuFact t j => do
-      return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
-  | .inLog t s => do
-      return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
-
-private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
-  | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
-  | .reduce r cases => do
-      let cs ← cases.mapM (planE sc)
-      return mkAppN (mkConst ``Plan.reduce)
-        #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
 
 /-- Shared back half of every tactic below: synthesize from the current interactive leaf,
 reify the result as a literal plan, and let the kernel check it.  A failed search is reported
@@ -808,23 +811,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
         (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
       | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
-    let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
-    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
-    let sc : SymCtx := {
-      tacticName, sig, actionSig, tsig
-      funs := mkApp (mkConst ``GTermSignature.funSymbols)
-        tsig
-      facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
-      actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
-      cache := ← IO.mkRef {} }
-    let planExpr ← planE sc planD
-    -- Discharge exactly as a stored plan would be: `rfl`, whose type forces the
-    -- kernel — and only the kernel — to evaluate `checkPlan … ≡ true`.
-    -- (`mkDecideProof` would run the same computation through Meta whnf first,
-    -- allocating an `Expr` per reduction step.)
-    let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
-    g.assign (mkAppN (mkConst ``checkPlan_sound)
-      #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+    let sc ← mkSymCtx tacticName sig registry
+    closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc planD)
   replaceMainGoal []
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
