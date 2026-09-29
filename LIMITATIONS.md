@@ -1,8 +1,8 @@
 # Current limitations
 
-This document records the known limitations of the active `TamaleanCore` and
-`TamaleanMinimalExample` stack as of 2026-07-15. It does not describe the legacy
-`TamaleanMinimal` implementation.
+This document records the known limitations of the active `TamaleanCore` stack
+(with `TamaleanTheories` and the example libraries) as of 2026-09-29. It does
+not describe the legacy `TamaleanMinimal` implementation.
 
 The distinction between the following statuses matters:
 
@@ -82,12 +82,23 @@ The existing `Bindings.toSubstOffset`, `freshVal`, and
 `toSubstOffset_eval` machinery handles fresh *schema* parameters and should be
 reusable. It does not currently solve or constrain query metavariables.
 
-### 1.2 Matching is syntactic, not equational
+### 1.2 Matching is syntactic; comparison is modulo the theory
 
-Matching and clash checking operate in the free constructor term algebra. There
-is no matching or unification modulo associativity/commutativity, Diffie-Hellman,
+Matching operates in the free term algebra: the projection matcher, refinement
+selection, and the reductions that project matcher bindings. There is no
+matching or unification modulo associativity/commutativity, Diffie-Hellman,
 XOR, multisets, or user rewrite equations. No finite-variant preprocessing is
 implemented.
+
+Comparison, by contrast, is modulo the registry's equational theory (§7):
+constraints hold of normalized evaluations (`Constraint.holds`), message
+equality is equality of normal forms (`GTheory.TermEq`), and clash checking uses
+the theory's own clash test (`GTheory.clashTerm`: syntactic for the free theory,
+otherwise gated by what the normalizer preserves, `ClashGated.lean`). Where
+projection would not determine the valuation modulo the theory, the reductions
+freshen the rule parameters and keep the argument equations as constraints
+(`sharpActionGate`/`sharpFactGate`), and the closer decides them modulo the
+theory (`checkCloserT`, §4).
 
 The one exception is in the untrusted plan search: a reuse lemma's guard is
 matched against the context's observations modulo the theory, as Tamarin
@@ -131,17 +142,18 @@ is open; the refinement can then inspect the context. A structured schema such
 as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
 selected refinement, with no composition/overlap diagnostics.
 
-The convenience `TermSourceRefinement` wrapper creates refinements only for `KU`
-but can carry optional AND--OR cases. Fact-level refinements for `KD` or other
-constructors can be written directly with `SourceRefinement`.
+Refinements, hand-written or derived (§3), are `SourceRefinement` values for a
+fact schema of any kind (`KU`, `KD`, or a protocol fact).
 
 ### 1.4 Refinements are used only by fact-producer reductions
 
 Refinement lists are threaded through `checkReduction`, `checkPlan`, their
-soundness theorems, and the `check plan using refs` tactic syntax. A `producer F`
-reduction first tries the selected proof-carrying AND--OR refinement and otherwise
-branches over `(registry.resolveSources refs F).rules`; `check plan` passes `[]`
-and therefore retains conservative raw-source behavior.
+soundness theorems, and the `using refs` clause of every tactic (`check plan
+using refs`, `certify using refs`, …). A `producer F` reduction first tries the
+selected proof-carrying AND--OR refinement and otherwise branches over
+`(registry.resolveSources refs F).rules`. Without `using`, a tactic takes the
+registry's `DefaultSources` instance, which is `[]` — conservative raw-source
+behavior — unless the model registers its own list (`Sources.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -150,26 +162,29 @@ their conclusions for matching instances.
 ## 2. Default source analysis
 
 `rawSources F` is a proved conservative over-approximation: it retains every
-registered rule with a conclusion that does not syntactically clash with `F`.
-It is exhaustive but deliberately imprecise.
+registered rule with a conclusion that does not clash with `F` under the
+registry's theory (`GTheory.clashFact`). It is exhaustive but deliberately
+imprecise.
 
-The default analysis does not currently perform:
+`rawSources` itself does not perform:
 
 - full syntactic unifiability filtering;
 - recursive KU/KD saturation;
 - source-chain simplification;
-- removal of impossible sources using sorts, freshness, or side conditions;
-- automatic derivation of reusable source lemmas.
+- removal of impossible sources using sorts, freshness, or side conditions.
 
-Those refinements can reduce branching, but any narrower result must carry a
-coverage proof.
+The derived refinements of §3 do part of this; they are supplied as refinement
+lists (`using`, or a registry's `DefaultSources`). Any narrower result must carry
+a coverage proof.
 
 ## 3. Attacker deduction
 
 The registry already materializes generic attacker rules, including public
 knowledge, attacker-generated fresh values, KU/KD coercion, constructor
-application, network input/output, and destructor rules derived from declared
-subterm-convergent rewrite axioms.
+application, network input/output, destructor rules derived from declared
+subterm-convergent rewrite axioms, and, for the symbols of an equational
+builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
+`Attacker.lean`).
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
@@ -187,8 +202,10 @@ attacker-deduction chase:
 - matched producer and action-origin branches expose rule identity and
   substituted side conditions, in addition to actions and premises;
 - a projection-matcher failure now freshens the producer parameters and exposes
-  conditional conclusion equations, but producer-before-consumer ordering is
-  still unavailable from the reified context.
+  conditional conclusion equations;
+- producer branches record that the producer came strictly before the consumer
+  (`ltIdx`), and refined source cases place each ingredient fact before the
+  query the same way (`FactSourceCase.materializeFrom`).
 
 More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
 produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
@@ -197,9 +214,15 @@ now proves the well-founded kernel for a finite cyclic cover (back-edges are
 sound because every followed premise lies before its producer), and
 `TamaleanMinimalExample/NonceSecrecy.lean` constructs a path-sensitive KD
 extraction boundary with explicit decryption-key obligations. MinimalPSK packages
-that semantic result as four small proof-carrying AND--OR refinements, which are
-sufficient for the first checked secrecy theorem. A protocol-independent
-automatic derivation of those refinements is still missing.
+that semantic result as six hand-written proof-carrying AND--OR refinements
+(`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
+refinements for any standard registry (`DerivedSources`, `Anchoring`,
+`KeyedExtraction`, `AtomicSources`, `ConstructorSources`); MinimalPSK's
+registered default, `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`), is
+built from them, with the model supplying its schemas, `decide`-checked side
+conditions, and a short atomicity proof (`atomicMeta_oracle`). Models over an
+equational builtin get their sources from analyses checked over every rule
+(`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
@@ -208,13 +231,13 @@ non-projectable action-origin emitters now surface fully freshened rule bodies
 equations recovered in-plan via `stepActionEq` and `decomposeTermEq`. Multiple
 matching conclusions/actions may also create duplicate branches.
 
-`freshUnique` chooses the first two syntactically matching fresh-premise slots;
-a plan cannot explicitly select a different pair when several are present.
+`freshUnique` equates every pair of slots whose fresh premise names the same
+nonce (syntactically, or after substituting the context's definitions under a
+carrier that keeps equations), so no pair has to be selected.
 
-These gaps still matter for automatically generated attacker-deduction plans,
-but no longer block any of the `minimal.spthy` security lemmas: the secrecy and
-agreement tiers (including injective agreement) are proved by hand-written
-plans.
+These gaps do not block any of the `minimal.spthy` security lemmas: the secrecy
+and agreement tiers (including injective agreement) are proved by hand-written
+plans (`RefutationPlans.lean`) and by `certify` (`CertifiedProofs.lean`).
 
 ### 3.1 Deliberate differences from Tamarin: `fr` logs an action, and freshness is stated on it
 
@@ -315,9 +338,9 @@ Currently supported:
 - contradiction between an observed `P`/`Q` pair and the or-shaped escape
   `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
 - equating the arguments of two observed actions of one step
-  (`stepActionEq`), rewriting an observation along a context equation
-  (`rewriteObserved`), and decomposing a function-headed equation into
-  per-argument equations (`decomposeTermEq`);
+  (`stepActionEq`), rewriting an observation or a reachable fact along a context
+  equation (`rewriteObserved`, `rewriteFact`), and decomposing a function-headed
+  equation into per-argument equations (`decomposeTermEq`);
 - opening a positive time existential `∃ #i. ψ`, whatever its body, at a
   fresh slot (`openExistsFormula`), and a message existential `∃ x. ψ` at a
   fresh metavariable (`openExistsMsg`), as Tamarin's `S_∃` does;
@@ -353,7 +376,9 @@ Currently missing:
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker,
   beyond chaining the context's `<` and `=` atoms (`TimeGuard.before`);
-- congruence or rewriting for message equalities;
+- congruence closure for message equalities: an equation is used one at a time
+  (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
+  definition of a metavariable (`openContra`);
 - normalization or canonicalization of arbitrary symmetric equality atoms.
 
 Formula lookup is syntactic and bound identifiers are not alpha-normalized.
@@ -362,8 +387,8 @@ allocation.
 
 The `contra` closer is deliberately small: it recognizes the contradiction
 shapes listed above and nothing else. It is not a general Lean contradiction
-tactic. The interactive `replay` tactic uses `omega`/`simp_all`, but that does not
-extend the acceptance power of `checkPlan`.
+tactic. The hybrid `check_open` leaves are closed in Lean by `omega`, `grind` or
+`simp_all`, but that does not extend the acceptance power of `checkPlan`.
 
 ## 5. Property DSL and shallow reflection
 
@@ -391,8 +416,9 @@ Known limitations include:
 - only `GTerm` and `Nat` quantified domains are reflected;
 - an unused Lean universal binder is treated as implication rather than as an
   `allM`/`allT` quantifier;
-- the tactic expects the `GRuleRegistry.forallTraces` theorem shape and is not a
-  general `Prop` reflection procedure.
+- the tactic expects either `ModuloTheory.Holds registry φ` (what
+  `tamarinProperty` states) or the `GRuleRegistry.forallTraces` shape of
+  `tamarinCheckerProperty`, and is not a general `Prop` reflection procedure.
 
 Additional DSL restrictions:
 
@@ -423,21 +449,23 @@ only proof path.
 ## 6. Refutation plans and automation
 
 `Refutation.Plan` is finite proof data and `checkPlan` has a generic soundness
-theorem. The current project direction intentionally assumes that a plan is
-provided and checks it.
+theorem. A plan is either supplied (`check`, `check_open`) or synthesized by the
+untrusted search (`RefutationSearch.lean`), which `certify` and the step
+tactics run (`RefutationInteractive.lean`); `checkPlan` checks it either way.
 
 Limitations:
 
-- `RefutationSearch` does not yet construct plans;
+- the search is one greedy pass (`goGreedyMin`), run once, with no backtracking
+  or retry; a goal it does not close fails;
+- `certify` proves all-traces `tamarinProperty` goals only: exists-trace lemmas
+  are proved by explicit witness traces, and sources lemmas and invariant
+  proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) by hand;
 - there is no completeness theorem saying every valid property in a fragment
   has an accepted plan;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
   affects the required ordering of plan children;
-- the interactive `replay` tactic does not support every structural checker
-  reduction (notably formula decomposition), so it is not a complete debugger
-  for accepted plans;
 - tactic-side plan inspection expects reducible concrete list/tree syntax rather
   than arbitrary opaque plan-producing definitions.
 
@@ -448,22 +476,32 @@ and the proof trusts the Lean compiler.)
 
 ## 7. Term theory and rewrite semantics
 
-The intended trace term algebra is free and constructor-built. Destructor
-symbols may appear in declared rewrite rules, from which attacker destruction
-steps are derived, but destructor applications are banned from protocol fact and
-action *patterns*. Section 7.1 records the remaining valuation-level gap.
+Trace terms are taken modulo the registry's equational theory, decided by a
+normalizer certified against the specification (`GTheory`, `NormalizerCert` in
+`NormalizationSpec.lean`): the certified theory of the model's equational
+builtin, if any (Diffie-Hellman, xor, multiset: `TamaleanTheories`), with the
+model's destructor axioms layered on it (`RTheory.withDestructors`) and ground
+equations above those (`RTheory.withGround`). Every step's premises, actions,
+and conclusions are the normalized instances of its patterns, and
+`tamarinProperty` states a property over `E`-classes (`ModuloTheory.Holds`).
+Destructor symbols may appear in declared rewrite rules, from which attacker
+destruction steps are derived, but destructor applications are banned from
+protocol fact and action *patterns*. Section 7.1 records the remaining
+valuation-level gap.
 
 Consequences:
 
 - rule patterns cannot explicitly contain stuck destructor applications;
 - protocol rules must encode successful destructor use through constructor
   patterns;
-- equality is syntactic rather than equality modulo the rewrite system;
+- equality is equality of normal forms, but matching is syntactic (§1.2);
 - variant-based matching and rewriting are absent;
-- only the currently checked subterm-convergent rewrite-rule format is accepted.
+- a model's own equations must be subterm-convergent destructor axioms
+  (`GRewriteRule.valid`) or have a ground right-hand side, one equation per
+  head, and a model has at most one equational builtin.
 
-Supporting general equational theories would be a substantially larger project
-than lifting syntactic projection matching.
+Any further equational theory needs its own normalizer and `NormalizerCert`
+proof.
 
 ### 7.1 Ground valuation well-formedness is not yet enforced
 
@@ -473,9 +511,13 @@ term valuation. A metavariable in a valid pattern can therefore be instantiated
 with a ground function application of the wrong arity or with a
 destructor-containing ground term.
 
-Consequently, comments claiming that every term in every trace is well-formed
-and constructor-only are stronger than the currently enforced semantics. This
-needs either:
+What a trace records is the normalized instance. For a variable-originating
+registry (`Grounded`) whose carrier preserves destructor-freeness and reflects it
+at metavariables, every term of every reachable state and action label is proved
+destructor-free (`reachable_destructorFree`, `trace_destructorFree`,
+`DestructorFree.lean`). Arity well-formedness of trace terms is not enforced, so
+comments claiming that every term in every trace is well-formed are stronger
+than the semantics. This needs either:
 
 - a well-formed/constructor-only predicate on rule valuations and transitions;
 - an intrinsically well-formed ground-term representation; or
@@ -483,7 +525,7 @@ needs either:
   side conditions, together with a rule-validity check enforcing that discipline.
 
 Until then, the no-stuck-terms restriction is guaranteed syntactically for rule
-patterns, not for arbitrary values substituted for their metavariables.
+patterns, and for trace terms only under the hypotheses above.
 
 ## 8. Trace reasoning not currently automated
 
@@ -495,7 +537,7 @@ The active checker does not provide general automation for:
 - joint reasoning where one observed action supplies facts needed while chasing
   another observation;
 - action-at-a-known-time obligations such as `Honest(X)@i` unless they reduce to
-  the currently recognized syntactic contradiction shapes.
+  the currently recognized contradiction shapes (§4).
 
 Some supporting results exist for linear/fresh collisions and hidden-parameter
 renaming, but they are not a general trace constraint solver.
@@ -504,24 +546,27 @@ renaming, but they are not a general trace constraint solver.
 
 In `TamaleanMinimalExample`:
 
-- executable traces are constructed;
+- executable traces are constructed (`ExampleTraces.lean`), one of which proves
+  `minimal.spthy`'s `executable` (`SpthyLemmas.lean`);
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
-- the first target `Secret(A,B,s) -> not (Ex #j. K(s)@#j) |
-  (Ex X #r. Reveal(X)@#r)` is proved by the accepted finite
-  `nonceSecrecyWoHonestyPlan`, using the fact-only, proof-carrying
-  `nonceSources` AND--OR refinements;
-- the full `nonce_secrecy` (with the `Reveal ∧ Honest` escape), both
-  noninjective agreement lemmas, and injective agreement are proved by
-  hand-written plans over `agreementSources` (`RefutationPlans.lean`); the
-  full running/fresh-or-reveal statement is proved by `certify` there: it is
-  about MinimalPSK's own `Fresh` action, which its initiator logs (as in
-  `minimal.spthy`), not the built-in `Fresh` that the attacker's `fr` rule
-  logs (§3.1).
+- every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`
+  (with the `Reveal ∧ Honest` escape), both noninjective agreement lemmas,
+  injective agreement, and the full running/fresh-or-reveal statement — is
+  proved by `certify` over the registered derived sources
+  (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`);
+- hand-written plans over the hand-written `minimalPSKSources` remain as
+  regression tests of the checker (`RefutationPlans.lean`): the first target
+  `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)` is proved
+  by the accepted finite `nonceSecrecyWoHonestyPlan`, and the full
+  `nonce_secrecy`, both noninjective agreement lemmas, and injective agreement
+  by their own plans; the full running/fresh-or-reveal statement is proved by
+  `certify` there: it is about MinimalPSK's own `Fresh` action, which its
+  initiator logs (as in `minimal.spthy`), not the built-in `Fresh` that the
+  attacker's `fr` rule logs (§3.1).
 
-Every `minimal.spthy` lemma that holds is now covered.  Plan *synthesis*
-remains the open automation problem: the plans are supplied proof data, and
-their fresh-meta indices depend on the checker's deterministic freshening.
+Every `minimal.spthy` lemma that holds is now covered. The stored plans'
+fresh-meta indices depend on the checker's deterministic freshening.
 
 ## 10. Rough difficulty of lifting matcher limitations
 
@@ -537,8 +582,9 @@ There are three materially different targets:
    soundness. This is the correct next design if Tamarin-style preprocessing is
    the goal.
 3. **Unification modulo rewrite/AC/DH-style theories** — high. This requires
-   normalization or finite variants and theory-specific completeness arguments;
-   the current free-term matcher is not close to providing it accidentally.
+   finite variants or theory-specific unification and completeness arguments;
+   the certified normalizers (§7) decide equality modulo the theory, but the
+   matcher is free-term and is not close to providing it accidentally.
 
 For the completed first secrecy theorem, the broad `KU(?x)` refinement inspects
 the honest freshness evidence exposed by the plan. The structured first-message
@@ -546,29 +592,27 @@ refinement is selected later, once the plan has exposed that structured query.
 Conditional producer equations preserve non-projectable raw-source branches but
 do not make structured refinements selectable for an open query.
 
-Producer premises, rule identity, and side conditions now form a completed
-vertical slice. Surfacing producer ordering remains a moderate extension;
-first-class conditional refinement selection with query-side substitution is
-larger because the substitution must be threaded through the context and its
-soundness proof. Equational or variant unification is a separate, substantially
-larger research stage.
+Producer premises, rule identity, side conditions, and producer ordering
+(`ltIdx`) now form a completed vertical slice. First-class conditional
+refinement selection with query-side substitution is larger because the
+substitution must be threaded through the context and its soundness proof.
+Equational or variant unification is a separate, substantially larger research
+stage.
 
 ## 11. Status of older design documents
 
-The root design Markdown files are useful historical records, but several of
-their milestone tables are stale. In particular:
+The other root Markdown files are partly historical records. In particular:
 
-- fresh/linear uniqueness and timepoint-bound work described as pending has
-  landed;
-- guarded negation and quantifiers are now representable but not generally
-  reducible by the structural checker;
-- `joint-conjunction-design.md` retracts its early sibling-fact proposal later in
-  the same document;
-- `clean-core-plan.md` is a blueprint rather than a current task list;
-- the main `README.md` still primarily documents the legacy libraries.
+- `timepoint-constraints-design.md` describes increments of the deleted
+  certificate path, as its own status line says;
+- guarded negation and quantifiers are representable, but the structural
+  checker reduces them only in the shapes of §4 (`instantiate`,
+  `openExistsFormula`, `openExistsMsg`, the closers);
+- the walkthrough in the main `README.md` (from *Core Concepts* on) documents
+  the legacy `TamaleanMinimal` library.
 
-Use this file and executable definitions/tests in `TamaleanCore` and
-`TamaleanMinimalExample` for current status.
+Use this file and executable definitions/tests in `TamaleanCore` and the example
+libraries for current status.
 
 Some prose in older design documents is aspirational about general
 `simp_all`/`omega`/`grind` closure. The verified Boolean checker instead has the
