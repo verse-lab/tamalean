@@ -218,10 +218,14 @@ Recorded here because both questions come back.
   the same role and Tamarin verifies them by induction itself. Corollary: modulo E,
   `clash` going unsound costs us **soundness** via `rawSources.complete`, not merely
   completeness.
-* **Search completeness** — will the automation find the plan? We are greedy
-  (`goGreedyMin`); Tamarin explores exhaustively with heuristics and is a semi-decision
-  procedure. This is the standing gap, it has nothing to do with equational theories, and
-  no amount of normalization work changes it.
+* **Search completeness** — will the automation find the plan? We run one greedy search,
+  once (`goGreedyMin`): commit to the first applicable move, branch only on the checker's
+  case splits, never backtrack or restart. So does Tamarin, a semi-decision procedure:
+  each of its constraint-solving steps is complete, so its goal order changes only proof
+  size and termination. Where Tamarin finds a proof and we do not, one of our sources or
+  closers is still incomplete on that path (the `chaseMoves` docstring records where our
+  ranking departs from Tamarin's to work around this). This is the standing gap, it has
+  nothing to do with equational theories, and no amount of normalization work changes it.
 
 Separately, a completeness-of-*model* gap: `builtins: diffie-hellman` has the AC exponent
 product, inverses and `1`. We would be complete for a strictly weaker theory. Reaching
