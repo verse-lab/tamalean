@@ -15,11 +15,12 @@ with AC or rewrite equations (`Refutation.Search.matchActModE`).  It takes each 
 it records the instances taken on a path, and takes only instances that add something the
 context does not already hold.
 
-Lemmas are a feature of `certify` and of `reuse` in an interactive refutation; `check?` and
-`check!` do not seed them.
-
-A model registers the lemmas `certify` seeds by default with a `DefaultLemmas` instance
-(none by default); `certify … with lemmas` passes them explicitly.
+`certify`, `check?` and `check!` seed lemmas into the property's refutation, `certify_leaf` and
+`refute!` into the leaf they close, and `reuse` at any point of an interactive refutation.  A
+model registers the lemmas they seed by default with a `DefaultLemmas` instance (none by
+default); `… with lemmas` passes them explicitly instead.  A lemma the context already holds (a
+`reuse` before `refute!`, say) is not seeded again (`seededIn`).  The step-by-step tactics seed
+nothing.
 -/
 
 namespace TamaleanCore
@@ -35,6 +36,13 @@ structure ReusableLemma (registry : GRuleRegistry Sig) where
   closed : formula.closed = true
   holds : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation), formula.evalT registry.theory dt tv iv
+
+/-- The ids of a formula's message and time binders. -/
+def NNFFormula.binderIds : NNFFormula Sig → List Nat × List Nat
+  | .tt | .ff | .atom _ _ => ([], [])
+  | .and a b | .or a b => (a.binderIds.1 ++ b.binderIds.1, a.binderIds.2 ++ b.binderIds.2)
+  | .allM _ x b | .exM _ x b => (x.val :: b.binderIds.1, b.binderIds.2)
+  | .allT i b | .exT i b => (b.binderIds.1, i.val :: b.binderIds.2)
 
 namespace ReusableLemma
 
@@ -60,6 +68,23 @@ def ofModuloHolds [ModuloTheory registry] {ψ : TraceFormula Sig}
 def seeded (L : ReusableLemma registry) (offM offT : Nat) : NNFFormula Sig :=
   L.formula.mapVars (shiftM offM) (shiftT offT)
 
+/-- How far `φ`'s binders of one kind sit above `L`'s (`0` when either has none). -/
+private def binderOffset (ofL ofφ : List Nat) : Nat :=
+  match ofL.min?, ofφ.min? with
+  | some a, some b => b - a
+  | _, _ => 0
+
+/-- The lemma is already seeded in the context: a formula of the context is the lemma with its
+variables moved up (`seeded`), at the offsets its binders show.  Seeding it again would add
+nothing, so the tactics that seed lemmas skip it. -/
+def seededIn (L : ReusableLemma registry) (ctx : Ctx Sig) : Bool :=
+  let (ms, ts) := L.formula.binderIds
+  ctx.any fun c => match c with
+    | .formula φ =>
+        let (ms', ts') := φ.binderIds
+        φ == L.seeded (binderOffset ms ms') (binderOffset ts ts')
+    | _ => false
+
 /-- **Seeding is sound**: a context extended by a seeded lemma is realized wherever the
 context is. -/
 theorem seed (L : ReusableLemma registry) (offM offT : Nat) {dt : GDetailedTrace Sig}
@@ -77,8 +102,8 @@ theorem seed (L : ReusableLemma registry) (offM offT : Nat) {dt : GDetailedTrace
 
 end ReusableLemma
 
-/-- The lemmas `certify` seeds for a registry when none are given (none unless a model
-registers some). -/
+/-- The lemmas `certify`, `certify_leaf`, `check?`, `check!` and `refute!` seed for a registry
+when no `with` clause gives them (none unless a model registers some). -/
 class DefaultLemmas (registry : GRuleRegistry Sig) where
   lemmas : List (ReusableLemma registry)
 

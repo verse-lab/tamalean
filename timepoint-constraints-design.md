@@ -34,7 +34,8 @@ Two decisions supersede the remaining roadmap:
    `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
    time-guarded universal such as `forward_secrecy`'s
    `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
-   before `#i`.
+   before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
+   between two slots), which `kuFact` records.
 
 ## Guiding decision: use Lean, don't build a solver
 

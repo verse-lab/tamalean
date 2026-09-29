@@ -246,7 +246,9 @@ Currently supported:
   branch when none remain (`instantiate`);
 - moving attacker knowledge between facts and actions: a reachable `KU t` was
   logged as the action `KU t` (`kuLog`), a logged `KU t` is reachable
-  (`kuFact`), and a received `In t` was sent by the attacker (`inLog`);
+  right after it, with no step in between (`kuFact`, recording
+  `Constraint.adjacent`), and a received `In t` was sent by the attacker
+  (`inLog`);
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
