@@ -893,9 +893,14 @@ partial def genFml (env : Env) (nv nt : Nat) : Fml → GenM String
           else s!"(TraceFormula.{if all then "allM" else "exM"} VarSort.msg ⟨{k}⟩ {s})"
       return s
 
+/-- Text to splice into a doc comment, every comment delimiter in it broken by a space: a
+closing one would end the comment, an opening one start a nested one. -/
+def noCommentDelims (s : String) : String :=
+  (s.replace "-/" "- /").replace "/-" "/ -"
+
 /-- A formula's text inside a doc comment: no comment delimiters, indented. -/
 def docText (s : String) : String :=
-  let s := (s.replace "-/" "- /").replace "/-" "/ -"
+  let s := noCommentDelims s
   "\n".intercalate ((s.splitOn "\n").map fun l => "    " ++ l.trimAscii.toString)
 
 /-! ## The command -/
@@ -935,7 +940,8 @@ elab_rules : command
         let φ ← genFml {} 0 0 l.formula
         let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
           else ("all-traces", "ModuloTheory.Holds")
-        return s!"/-- `{rel}`, lemma `{l.name}` ({kind}):\n\n{docText l.source}\n-/\n" ++
+        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}):\n\n" ++
+          s!"{docText l.source}\n-/\n" ++
           s!"abbrev {ctorId l.name} : Prop :=\n  {stmt} registry\n    {φ}"
       let (defs, _) ← withRef .missing do
         try stmts.run tables catch ex => throw (← relocate rel cs cmd ex)

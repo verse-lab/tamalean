@@ -1,0 +1,12 @@
+/* A file in a directory whose name holds both comment delimiters, `/-` and `-/`, for
+   `tamarin_theory_file` (SpthyReader.lean): the path goes into each lemma's doc comment. */
+theory SpthyDelims
+begin
+
+rule Start:
+  [ Fr(~n) ] --[ Start(~n) ]-> [ Out(~n) ]
+
+lemma once:
+  "All n #i #j. Start(n) @ i & Start(n) @ j ==> #i = #j"
+
+end
