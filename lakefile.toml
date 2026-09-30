@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "TamaleanMinimal", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "TamaleanTheories", "TamaleanXorExample", "TamaleanSpthy"]
+defaultTargets = ["Tamalean", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "TamaleanTheories", "TamaleanXorExample", "TamaleanSpthy"]
 
 [[require]]
 name = "mathlib"
@@ -9,9 +9,6 @@ rev = "v4.34.1"
 
 [[lean_lib]]
 name = "Tamalean"
-
-[[lean_lib]]
-name = "TamaleanMinimal"
 
 # The plan search runs as native code: `certify` and the other refutation tactics evaluate it
 # with `evalExpr`, which runs a precompiled module's native code instead of interpreting it when
