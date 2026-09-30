@@ -1,0 +1,195 @@
+import TamaleanMinimalExample.XorGap
+import TamaleanMinimalExample.AnchoredIntegration
+import TamaleanCore.RefutationInteractive
+
+/-!
+# Dead ends: what a failed search says
+
+The search never backtracks, so a lemma it does not prove ends in a leaf it could not close,
+and its failure names that leaf's dead end (`TamaleanCore.SearchGoals`): the goal that blocks it
+and why, the path of moves from the goal to it, and the leaf, drawn as the visualizer draws a
+context — its term patterns resolved through the leaf's definitions, `~?n` a fresh-sorted and
+`$?n` a public-sorted metavariable.  The messages below are pinned, one per kind of dead end
+(`TamaleanSpthy/MinimalSpthy.lean` and `TamaleanXorExample/Lemmas.lean` pin two more missing
+sources, on their own models):
+
+* **a missing source** — `secret_s` of the xor gap is false, and the search stops at the
+  attacker's knowledge of `~s`, for which no source refinement is in use;
+* **nothing left to do** — nonce secrecy without the compromise escape is false; the search
+  reaches a leaf whose goals are all solved or trivial: the attacker, after a reveal of the key,
+  encrypts a nonce of its own for the responder, who then claims it secret;
+* **the fuel** — injective agreement with the fuel bound 3, with the move that would come next.
+
+The step tactics report on the leaf they stand at in the same terms: `close_suffix` names the
+move the search would take there (below), `chase` the dead end when no move is accepted, and
+`refute` the dead end of each leaf it leaves open.
+-/
+
+namespace TamaleanMinimalExample.DeadEnds
+
+open TamaleanCore
+
+/-! ## A missing source -/
+
+/--
+error: certify: no source for the attacker fact KU(~?0) at #2
+  consumed by isend at #2
+  no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
+  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+path from the goal (7 steps):
+  1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
+  2. K(~?0) consumes KU(~?0) from the state → KU(~?0) at #2
+  3. Secret(~?0) consumes Fr(~?0) from the state
+  4. `origin K` — the step that emitted K(~?0) → isend at #2
+  5. `origin Secret` — the step that emitted Secret(~?0) → R at #0
+  6. `chase Fr 1` — case-split the sources of Fr(~?0) → fr at #3
+  7. `chase Fr 2` — case-split the sources of Fr(~?2) → fr at #4
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #2  isend
+    consumes: KU(~?0)
+    actions:  K(~?0)
+■ #3  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
+■ #4  fr
+    actions:  FreshBuiltin(~?2)
+    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
+■ #0  R
+    consumes: Fr(~?0), Fr(~?2), Fr(~?3)
+    actions:  Secret(~?0)
+constraints: (∃#1. K(~?0) @ #1)
+other goals of this leaf that are not solved:
+  Fr(~?3) at #0: chaseBound reached
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  certify
+
+/-! ## Nothing left to do -/
+
+/--
+error: certify: nothing left to do on this branch: every goal is solved or trivial, so the lemma is probably false (a candidate attack; the search does not extract attack traces yet)
+  trivial goals left, as in Tamarin: KU($1) at #14, KU(?2) at #15
+path from the goal (15 steps):
+  1. open the witness of (∃#1. K(?2) @ #1) → K(?2) @ #2
+  2. K(?2) consumes KU(?2) from the state → KU(?2) at #2
+  3. `origin K` — the step that emitted K(?2) → isend at #2
+  4. `origin Secret` — the step that emitted Secret($?0, $?1, ?2) → case 1 of 2: b2Send at #0
+  5. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ?2) → r1Receive at #3
+  6. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #4
+  7. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #5
+  8. `chase In` — case-split the sources of In(senc(pair($1, ?2), ~?6)) → isend at #6
+  9. `chase KU 1` — case-split the sources of KU(senc(pair($1, ?2), ~?6)) → case 2 of 2: KU(pair($1, ?2)) at #7, KU(~?6) at #8
+  10. `chase KU 2` — case-split the sources of KU(~?6) → Out(~?6) at #9
+  11. `chase Out` — case-split the sources of Out(~?6) → revealPsk at #10
+  12. `chase Psk 1` — case-split the sources of Psk($?7, $?8, ~?6) → registerPsk at #11
+  13. `chase Fr 1` — case-split the sources of Fr(~?6) → fr at #12
+  14. `chase Fr 3` — case-split the sources of Fr(~?4) → fr at #13
+  15. `chase KU 1` — case-split the sources of KU(pair($1, ?2)) → case 1 of 2: KU($1) at #14, KU(?2) at #15
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #2  isend
+    consumes: KU(?2)
+    actions:  K(?2)
+■ #5  registerPsk
+    consumes: Fr(~?6)
+    actions:  Register($?1, $?0, ~?6)
+    ⤷ before #4  [Psk($?1, $?0, ~?6)]
+■ #12  fr
+    actions:  FreshBuiltin(~?6)
+    ⤷ before #11  [Fr(~?6)]
+■ #13  fr
+    actions:  FreshBuiltin(~?4)
+    ⤷ before #4  [Fr(~?4)]
+■ #14  ?
+    in state: KU($1)
+    ⤷ before #7  [KU(pair($1, ?2)) ?]
+■ #15  ?
+    in state: KU(?2)
+    ⤷ before #7  [KU(pair($1, ?2)) ?]
+■ #4  initB
+    consumes: Fr(~?4), Psk($?1, $?0, ~?6)
+    ⤷ before #3  [Setup_R($?0, ~?4, $?1, ~?6)]
+■ #7  ?
+    in state: KU(pair($1, ?2))
+    ⤷ before #6  [KU(senc(pair($1, ?2), ~?6)) ?]
+■ #11  registerPsk
+    consumes: Fr(~?6)
+    actions:  Register($?7, $?8, ~?6)
+    ⤷ before #10  [Psk($?7, $?8, ~?6)]
+■ #10  revealPsk
+    consumes: Psk($?7, $?8, ~?6)
+    actions:  Reveal($?7), Reveal($?8)
+    ⤷ before #9  [Out(~?6)]
+■ #9  ?
+    in state: Out(~?6)
+    ⤷ before #8  [KU(~?6)]
+■ #8  ?
+    in state: KU(~?6)
+    ⤷ before #6  [KU(senc(pair($1, ?2), ~?6)) ?]
+■ #6  isend
+    consumes: KU(senc(pair($1, ?2), ~?6))
+    actions:  K(senc(pair($1, ?2), ~?6))
+    ⤷ before #3  [In(senc(pair($1, ?2), ~?6))]
+■ #3  r1Receive
+    consumes: Setup_R($?0, ~?4, $?1, ~?6), In(senc(pair($1, ?2), ~?6))
+    ⤷ before #0  [St_R_1($?0, ~?4, $?1, ~?6, ?2)]
+■ #0  b2Send
+    consumes: St_R_1($?0, ~?4, $?1, ~?6, ?2)
+    actions:  Secret($?0, $?1, ?2), Running($I, $R, pair(pair($?1, $?0), ?2)), Commit($R, $I, pair(pair($?1, $?0), ?2)), Honest($?0), Honest($?1)
+constraints: (∃#1. K(?2) @ #1)
+8 other open leaves: 8 at a bound
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+open MinimalPSK in
+example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+  certify
+
+/-! ## Out of fuel -/
+
+/--
+error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
+  raise it (`certify 6`) or continue by hand
+path from the goal (3 steps):
+  1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))
+  2. decompose ((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) → case 1 of 2: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1)
+  3. `origin Commit` — the step that emitted Commit($I, $R, pair(pair(?0, ?1), ~?2)) → a2Receive at #0
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  a2Receive
+    consumes: St_I_1(?0, ?5, ?1, ?7, ~?2), In(senc(pair($2, h(~?2)), ?7))
+    actions:  Finish(), Secret(?0, ?1, ~?2), Commit($I, $R, pair(pair(?0, ?1), ~?2)), Honest(?0), Honest(?1)
+constraints: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1); (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0)))
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+open MinimalPSK in
+example :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify 3
+
+/-! ## The step tactics -/
+
+/--
+error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: open the witness of (∃#1. K(?0) @ #1)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  refute_enter
+  close_suffix
+
+end TamaleanMinimalExample.DeadEnds
