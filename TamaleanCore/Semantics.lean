@@ -379,10 +379,13 @@ def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
     (∃ hi : i < dt.length, GAction.Fresh t ∈ dt[i].label) →
     (∃ hj : j < dt.length, GAction.Fresh t ∈ dt[j].label) → i = j
 
-/-- Tamarin's reading of freshness (constraint rule DG4): two steps that conclude the same
-`Fr t` are the same step, that is, Fresh-rule instances are unique.  It is not trace validity
-here (`GDetailedTrace.FreshUnique` is), but equivalent to it on the traces of every registry
-that passes `GRuleRegistry.frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
+/-- Tamarin's reading of freshness: two steps that conclude the same `Fr t` are the same step.
+On a registry that passes `GRuleRegistry.frFromFresh`, every rule concluding `Fr` has the shape
+of the Fresh rule, so the steps concluding `Fr t` are Fresh-rule instances, and this is
+Tamarin's constraint rule DG4: Fresh-rule instances are unique.  On other registries it says
+only that no two steps conclude the same `Fr t`.  It is not trace validity here
+(`GDetailedTrace.FreshUnique` is), but equivalent to it on the traces of every registry that
+passes `GRuleRegistry.frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
 which is how the reasoning about `Fr` facts (`Freshness.lean`) uses it. -/
 def GDetailedTrace.FreshInstanceUnique (dt : GDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),

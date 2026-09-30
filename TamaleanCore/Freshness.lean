@@ -18,11 +18,16 @@ That last step is Tamarin's constraint rule DG4 (uniqueness of Fresh-rule instan
 `frFromFresh` the steps whose label contains `Fresh t` are exactly the steps concluding
 `Fr t` (`GStep.Fr_mem_conclusion_iff_Fresh_mem_label`), so the label reading of freshness
 and Tamarin's reading on rule instances coincide
-(`GRuleRegistry.freshUnique_iff_freshInstanceUnique`).  `frFromFresh` holds of every
-registry here: a `.protocol`-role rule fails `valid` if it concludes `Fr`
-(`conclusionsProtocolOnly`, Tamarin's well-formedness check on special facts) or logs a
-built-in action (`actionsProtocolOnly`), so the check is *vacuous* on protocol rules and a
-fixed fact about the attacker rules: only `fr` concludes `Fr` or logs `Fresh`.
+(`GRuleRegistry.freshUnique_iff_freshInstanceUnique`).
+
+`frFromFresh` is vacuous on protocol rules: a `.protocol`-role rule fails `valid` if it
+concludes `Fr` (`conclusionsProtocolOnly`, Tamarin's well-formedness check on special facts)
+or logs a built-in action (`actionsProtocolOnly`).  Attacker-role rules skip those checks, so
+on them it is a real condition, and the equivalence holds only on registries that pass it.
+Every registry built the standard way, the default attacker rules and then protocol-role
+rules, passes it (`GRuleRegistry.frFromFresh_of_default`): of those attacker rules only `fr`
+concludes `Fr` or logs `Fresh`.  A hand-built attacker rule that concludes `Fr` or logs
+`Fresh` in another shape fails it.
 
 Result (`fresh_consumed_unique`): two steps consuming the same `Fr t` are the
 same step — Tamarin's `NonInjectiveFactInstance` closing rule for fresh facts,
@@ -36,12 +41,23 @@ variable {Sig : GProtocolSignature}
 /-- A registry concludes `Fr` facts and logs the built-in `Fresh` action only by copies of
 the `fr` rule `[] --[Fresh(~x)]-> [Fr(~x)]`: a rule that concludes `Fr p` or logs `Fresh p`
 has no premises, the sole action `Fresh p`, the sole conclusion `Fr p`, and the side condition
-`isFresh p`.  Vacuous for protocol rules (they can neither conclude `Fr` nor log a built-in
-action); a fixed fact about the attacker rules (only `fr` concludes `Fr` or logs `Fresh`).
-It is Tamarin's well-formedness check 3 (no protocol rule concludes `Fr`,
-`lib/theory/src/Theory/Tools/Wellformedness.hs`) together with the shape of `fr`, which is what
-makes the label reading of freshness equivalent to Tamarin's DG4
-(`GRuleRegistry.freshUnique_iff_freshInstanceUnique`). -/
+`isFresh p`.
+
+The conjuncts do different work.  The sole action and the sole conclusion are what the
+equivalence of the label reading of freshness with Tamarin's DG4 uses
+(`GRuleRegistry.freshUnique_iff_freshInstanceUnique`): together they make a step conclude
+`Fr t` exactly when its label contains `Fresh t`
+(`GStep.Fr_mem_conclusion_iff_Fresh_mem_label`).  The sole conclusion also makes such a step
+produce `Fr t` once (`GStep.linProduces_Fr_eq_one`).  `premises = []` is what makes
+`GDetailedTrace.FreshInstanceUnique` Tamarin's DG4, which is about the nodes of the Fresh rule,
+a rule with no premises: with it, the steps concluding `Fr` are instances of that rule.
+`isFresh p` is the sort of Tamarin's `~x`.
+
+Vacuous for protocol rules: they can neither conclude `Fr` (`conclusionsProtocolOnly`, Tamarin's
+well-formedness check 3 in `lib/theory/src/Theory/Tools/Wellformedness.hs`) nor log a built-in
+action (`actionsProtocolOnly`).  Attacker-role rules skip both checks, so on them this is a real
+condition: `fr` passes it, and every registry built the standard way does
+(`GRuleRegistry.frFromFresh_of_default`). -/
 def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GFactPattern.Fr p ∈ lr.rule.conclusions ∨ GActionPattern.Fresh p ∈ lr.rule.actions →
@@ -80,6 +96,48 @@ theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
   simp only [GProtocolRule.isFrShapeB, Bool.and_eq_true, List.isEmpty_iff,
     decide_eq_true_eq] at h2
   exact ⟨h2.1.1.1, h2.1.1.2, h2.1.2, h2.2⟩
+
+/-- **Every registry built the standard way passes `frFromFresh`**: the default attacker rules,
+then rules of protocol role.  The `tamarin_theory` command emits its registries in this shape
+(`rules := defaultAttackerRules … ++ [the model's rules]`, every model rule of role
+`.protocol`).  Of the default attacker rules only `fr` concludes `Fr` or logs `Fresh`, and it
+has the shape; a protocol-role rule passes `valid`, so it concludes no `Fr`
+(`conclusionsProtocolOnly`) and logs no built-in action (`actionsProtocolOnly`). -/
+theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys ++ protoRules)
+    (hproto : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.frFromFresh := by
+  intro lr hlr p hp
+  rw [hrules, List.mem_append] at hlr
+  rcases hlr with hlr | hlr
+  · simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hlr
+    rcases hlr with ((hlr | hlr) | hlr) | hlr
+    · rcases hlr with h | h | h | h | h | h | h <;> subst h
+      · simp only [AttackerRules.fr, List.mem_singleton, GFactPattern.Fr.injEq,
+          GActionPattern.Fresh.injEq, or_self] at hp
+        subst hp
+        exact ⟨rfl, rfl, rfl, List.mem_singleton_self _⟩
+      all_goals simp [AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
+        AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality] at hp
+    · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
+      obtain ⟨⟨f, _⟩, -, rfl⟩ := hlr
+      simp [AttackerRules.kuApplyRule] at hp
+    · rw [AttackerRules.kdApplyRules, List.mem_map] at hlr
+      obtain ⟨ax, -, rfl⟩ := hlr
+      simp [AttackerRules.kdApply, AttackerRules.kdApplyRule] at hp
+    · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hlr
+      rw [hr] at hp
+      simp [AttackerRules.kdTheoryRule] at hp
+  · have hv := lr.valid
+    rw [hproto lr hlr] at hv
+    exfalso
+    rcases hp with hp | hp
+    · have := List.all_eq_true.mp (GProtocolRule.conclusionsProtocolOnly_of_valid hv) _ hp
+      simp at this
+    · have := List.all_eq_true.mp (GProtocolRule.actionsProtocolOnly_of_valid hv) _ hp
+      simp at this
 
 /-! ## The built-in `Fresh` label and Tamarin's DG4 -/
 
@@ -147,10 +205,13 @@ theorem GRuleRegistry.freshUnique_of_freshInstanceUnique {registry : GRuleRegist
       (registry.rule_mem_of_traces htr hj) t).mpr hmj⟩
 
 /-- **The two readings of freshness coincide.**  On the traces of a registry that passes
-`frFromFresh` (every registry here, by `decide` on `frFromFreshB`), trace validity — two steps
-logging the same built-in `Fresh t` are one step — is exactly Tamarin's DG4 — two steps
-concluding the same `Fr t` are one step.  So stating uniqueness on the label changes no
-statement's meaning on such a registry. -/
+`frFromFresh` (every registry the frontend builds does, `frFromFresh_of_default`, and the case
+studies also check it by `decide` on `frFromFreshB`), trace validity — two steps logging the
+same built-in `Fresh t` are one step — is exactly Tamarin's DG4 — two steps concluding the same
+`Fr t` are one step.  So
+stating uniqueness on the label changes no statement's meaning on such a registry.  A registry
+that fails the check, such as one with a hand-built attacker rule logging `Fresh`, is not
+covered. -/
 theorem GRuleRegistry.freshUnique_iff_freshInstanceUnique {registry : GRuleRegistry Sig}
     (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     dt.FreshUnique ↔ dt.FreshInstanceUnique :=
