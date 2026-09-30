@@ -56,8 +56,8 @@ private theorem sortedInsert_isCons (x : GTerm TSig) :
   | c :: cs => by
       rw [sortedInsert_cons]
       by_cases h : le x c
-      · exact ⟨x, c :: cs, by rw [if_pos h]⟩
-      · exact ⟨c, sortedInsert x cs, by rw [if_neg h]⟩
+      · exact ⟨x, c :: cs, by rw [ite_eq_left h]⟩
+      · exact ⟨c, sortedInsert x cs, by rw [ite_eq_right h]⟩
 
 private theorem rebuild_cons_isApp (f : TSig.FunSym) :
     ∀ (l : List (GTerm TSig)) (base x : GTerm TSig),
@@ -664,7 +664,7 @@ theorem acTop_equations_agree (A : ACSpec TSig) :
   cases hac : d.baseInBag with
   | false =>
       rw [SpineDecl.equations, hac] at hmem
-      simp only [Bool.false_eq_true, if_false, List.append_nil, Spine.towerEq,
+      simp only [Bool.false_eq_true, ite_false, List.append_nil, Spine.towerEq,
         List.mem_singleton, Prod.mk.injEq] at hmem
       obtain ⟨rfl, rfl⟩ := hmem
       simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
@@ -684,7 +684,7 @@ theorem acTop_equations_agree (A : ACSpec TSig) :
           bag_acTop_ac A hd hac (canon_acNorm A _) (canon_acNorm A _)]
         exact insertAll_tower_perm _ _ _
       · -- commutativity: the two bags are appended the other way round
-        simp only [if_true, List.mem_singleton, Prod.mk.injEq] at h
+        simp only [ite_true, List.mem_singleton, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
           List.map_nil, acNorm_func]

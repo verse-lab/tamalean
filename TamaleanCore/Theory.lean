@@ -399,19 +399,19 @@ theorem GTermPattern.evalT_replaceP (T : GTheory Sig)
   induction p using GTermPattern.inductionOn with
   | metaVar id =>
       by_cases hp : (GTermPattern.metaVar id : Sig.GTermPattern) = src
-      · simp only [GTermPattern.replaceP, hp, if_true, GTermPattern.evalT]
+      · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
         simpa [← hp] using h.symm
       · simp [GTermPattern.replaceP, hp]
   | concrete t =>
       by_cases hp : (GTermPattern.concrete t : Sig.GTermPattern) = src
-      · simp only [GTermPattern.replaceP, hp, if_true, GTermPattern.evalT]
+      · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
         simpa [← hp] using h.symm
       · simp [GTermPattern.replaceP, hp]
   | func f args ih =>
       by_cases hp : (GTermPattern.func f args : Sig.GTermPattern) = src
-      · simp only [GTermPattern.replaceP, hp, if_true, GTermPattern.evalT]
+      · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
         simpa [← hp] using h.symm
-      · simp only [GTermPattern.replaceP, hp, if_false, GTermPattern.evalT,
+      · simp only [GTermPattern.replaceP, hp, ite_false, GTermPattern.evalT,
           GTermPattern.eval_func, GTermPattern.replacePList_eq, List.map_map]
         apply T.normFunc_congr
         simpa [Function.comp_def, GTermPattern.evalT] using List.map_congr_left ih

@@ -109,7 +109,7 @@ theorem spineOf_fst_not_expApp (exp : TSig.FunSym) (t : GTerm TSig) :
           have hb := ih b0 (by simp)
           rw [spineOf_exp]
           exact hb
-        · rw [spineOf, if_neg hf]
+        · rw [spineOf, ite_eq_right hf]
           rintro ⟨a, b, h⟩
           simp at h
           exact hf h.1
@@ -127,7 +127,7 @@ theorem rebuild_spineOf (exp : TSig.FunSym) (t : GTerm TSig) :
       · by_cases hf : f = exp
         · subst hf
           rw [spineOf_exp, rebuild_append_one, ih b0 (by simp)]
-        · rw [spineOf, if_neg hf]
+        · rw [spineOf, ite_eq_right hf]
           rfl
       · rfl
 
@@ -203,9 +203,9 @@ theorem eq_rebuild_sortedInsert (exp : TSig.FunSym) (a : GTerm TSig) :
   | cons y ys ih =>
       intro base
       by_cases hle : le a y
-      · rw [sortedInsert, if_pos hle]
+      · rw [sortedInsert, ite_eq_left hle]
         exact eq_rebuild_move_last exp a (y :: ys) base
-      · rw [sortedInsert, if_neg hle, List.cons_append, rebuild_cons, rebuild_cons]
+      · rw [sortedInsert, ite_eq_right hle, List.cons_append, rebuild_cons, rebuild_cons]
         exact ih _
 
 /-! ## The payoff -/
@@ -230,7 +230,7 @@ theorem towerTop_stays_equal (exp : TSig.FunSym) (f : TSig.FunSym) (args : List 
         rw [rebuild_append_one, hb]
       rw [hstep]
       exact eq_rebuild_sortedInsert exp ne (spineOf exp nb).2 (spineOf exp nb).1
-    · rw [canonTop, if_neg hf]
+    · rw [canonTop, ite_eq_right hf]
       exact .refl _
   · exact .refl _
 

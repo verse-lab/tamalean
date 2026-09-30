@@ -230,7 +230,7 @@ theorem sortedInsert_of_forall_not_le {x : GTerm TSig} :
       sortedInsert x l = l ++ [x]
   | [], _ => rfl
   | y :: ys, h => by
-      rw [sortedInsert_cons, if_neg (by simp [h y (by simp)]),
+      rw [sortedInsert_cons, ite_eq_right (by simp [h y (by simp)]),
         sortedInsert_of_forall_not_le (fun z hz => h z (by simp [hz]))]
       rfl
 
@@ -322,26 +322,26 @@ theorem count_cancelCommon (x : GTerm TSig) : ∀ P Q : List (GTerm TSig),
   | p :: ps, Q => by
       by_cases hp : p ∈ Q
       · have ih := count_cancelCommon x ps (Q.erase p)
-        simp only [cancelCommon, if_pos hp]
+        simp only [cancelCommon, ite_eq_left hp]
         rw [ih.1, ih.2, List.count_erase, List.count_cons]
         by_cases hpx : p = x
         · subst hpx
           have : 0 < List.count p Q := List.count_pos_iff.mpr hp
-          simp only [beq_self_eq_true, if_true]
+          simp only [beq_self_eq_true, ite_true]
           omega
         · have hb : (p == x) = false := beq_false_of_ne hpx
-          simp only [hb, Bool.false_eq_true, if_false]
+          simp only [hb, Bool.false_eq_true, ite_false]
           omega
       · have ih := count_cancelCommon x ps Q
-        simp only [cancelCommon, if_neg hp]
+        simp only [cancelCommon, ite_eq_right hp]
         rw [List.count_cons, List.count_cons, ih.1, ih.2]
         by_cases hpx : p = x
         · subst hpx
           have : List.count p Q = 0 := List.count_eq_zero.mpr hp
-          simp only [beq_self_eq_true, if_true]
+          simp only [beq_self_eq_true, ite_true]
           omega
         · have hb : (p == x) = false := beq_false_of_ne hpx
-          simp only [hb, Bool.false_eq_true, if_false]
+          simp only [hb, Bool.false_eq_true, ite_false]
           omega
 
 theorem mem_cancelCommon {v : GTerm TSig} {P Q : List (GTerm TSig)}
@@ -630,7 +630,7 @@ theorem eq_senc_cancel : ∀ P Q : List (GTerm TSig),
   | [], Q => by simp only [cancelCommon]; exact .refl _
   | p :: ps, Q => by
       by_cases hp : p ∈ Q
-      · simp only [cancelCommon, if_pos hp]
+      · simp only [cancelCommon, ite_eq_left hp]
         refine .trans ?_ (eq_senc_cancel ps (Q.erase p))
         have hQ : EquationalEq E (encode mult one Q)
             (.func mult [p, encode mult one (Q.erase p)]) :=
@@ -643,7 +643,7 @@ theorem eq_senc_cancel : ∀ P Q : List (GTerm TSig),
         refine (eq_middle_four h _ _ _ _).trans ?_
         refine (ACU.congr2 mult (h.inv_right p) (.refl _)).trans ?_
         exact ACU.eq_unit_left h.acu _
-      · simp only [cancelCommon, if_neg hp]
+      · simp only [cancelCommon, ite_eq_right hp]
         have ih := eq_senc_cancel ps Q
         show EquationalEq E (.func mult [encode mult one (p :: ps), .func inv [encode mult one Q]])
           (.func mult [encode mult one (p :: (cancelCommon ps Q).1),

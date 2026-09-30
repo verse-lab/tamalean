@@ -55,7 +55,7 @@ theorem cancelPairs_sublist : ∀ l : List (GTerm TSig), (cancelPairs l).Sublist
       rw [cancelPairs_cons_cons]
       split
       · exact (ih₁.cons y).cons x
-      · exact ih₂.cons₂ x
+      · exact ih₂.cons_cons x
 
 theorem mem_of_mem_cancelPairs {x : GTerm TSig} {l : List (GTerm TSig)}
     (h : x ∈ cancelPairs l) : x ∈ l :=
@@ -127,7 +127,7 @@ theorem cancelPairs_of_nodup : ∀ {l : List (GTerm TSig)}, l.Nodup → cancelPa
       intro hn
       rw [cancelPairs_cons_cons]
       have hxy : x ≠ y := fun h => (List.nodup_cons.mp hn).1 (by simp [h])
-      rw [if_neg hxy, ih₂ (List.nodup_cons.mp hn).2]
+      rw [ite_eq_right hxy, ih₂ (List.nodup_cons.mp hn).2]
 
 /-- **Canonicity.**  Two sorted lists with the same parity for every element cancel to
 the same list. -/

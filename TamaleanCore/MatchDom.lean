@@ -60,7 +60,7 @@ theorem matchTermPat_dom : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     · subst h; exact .inl hid
   | .func f xs, .func g ys, σ, σ', h, id, hid => by
     simp only [matchTermPat] at h
-    by_cases hfg : f = g <;> simp only [hfg, if_true, if_false] at h
+    by_cases hfg : f = g <;> simp only [hfg, ite_true, ite_false] at h
     · rcases matchTermPatList_dom h id hid with h1 | h1
       · exact .inl h1
       · exact .inr (by simpa [metas_func] using h1)
@@ -96,7 +96,7 @@ theorem matchFactPat_dom {src q : GFactPattern Sig} {σ : Bindings Sig}
     first
       | injection h
       | (rename_i s as s' bs
-         by_cases hs : s = s' <;> simp only [hs, if_true, if_false] at h <;>
+         by_cases hs : s = s' <;> simp only [hs, ite_true, ite_false] at h <;>
            first
              | injection h
              | (rcases GTermPattern.matchTermPatList_dom h id hid with h1 | h1 <;>
@@ -116,7 +116,7 @@ theorem matchActionPat_dom {src q : GActionPattern Sig} {σ : Bindings Sig}
     first
       | injection h
       | (rename_i s as s' bs
-         by_cases hs : s = s' <;> simp only [hs, if_true, if_false] at h <;>
+         by_cases hs : s = s' <;> simp only [hs, ite_true, ite_false] at h <;>
            first
              | injection h
              | (rcases GTermPattern.matchTermPatList_dom h id hid with h1 | h1 <;>

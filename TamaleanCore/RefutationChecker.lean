@@ -2028,7 +2028,7 @@ private theorem witnessOf_sound (x : TermMetaId) (Aneg A : GActionPattern Sig)
     Aneg.eval (tv.set x (w.eval tv)) = A.eval tv := by
   simp only [witnessOf] at h
   by_cases hmetas : Aneg.metas.all (fun id => decide (id = x)) = true
-  · rw [if_pos hmetas] at h
+  · rw [ite_eq_left hmetas] at h
     cases hm : matchActionPat Aneg A [] with
     | none => rw [hm] at h; simp at h
     | some σ =>
@@ -2049,7 +2049,7 @@ private theorem witnessOf_sound (x : TermMetaId) (Aneg A : GActionPattern Sig)
           _ = (Aneg.subst σ.toSubst).eval tv :=
             (GActionPattern.eval_subst σ.toSubst Aneg tv).symm
           _ = A.eval tv := by rw [hpat]
-  · rw [if_neg hmetas] at h; simp at h
+  · rw [ite_eq_right hmetas] at h; simp at h
 
 /-- Formula quantifiers normalize a successful syntactic witness before
 binding it; this does not change the action's normalized evaluation. -/
@@ -2061,7 +2061,7 @@ private theorem witnessOf_soundT (T : GTheory Sig) (x : TermMetaId)
     simp only [witnessOf] at h
     by_cases hall : Aneg.metas.all (fun id => decide (id = x)) = true
     · exact hall
-    · rw [if_neg hall] at h
+    · rw [ite_eq_right hall] at h
       simp at h
   have heval := witnessOf_sound x Aneg A h tv
   calc
@@ -2634,9 +2634,9 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   cases c0 with
   | factInState F' s' =>
     by_cases hF : F' = F
-    · subst hF; simp only [if_true, Option.some.injEq] at hc0eq
+    · subst hF; simp only [ite_true, Option.some.injEq] at hc0eq
       subst hc0eq; exact hc0mem
-    · simp only [if_neg hF] at hc0eq; exact absurd hc0eq (by simp)
+    · simp only [ite_eq_right hF] at hc0eq; exact absurd hc0eq (by simp)
   | formula _ => simp at hc0eq
   | frPremise _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
@@ -2664,9 +2664,9 @@ private theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
         cases atom with
         | action A' s' =>
           by_cases hA : A' = A
-          · subst hA; simp only [if_true, Option.some.injEq] at hc0eq
+          · subst hA; simp only [ite_true, Option.some.injEq] at hc0eq
             subst hc0eq; exact hc0mem
-          · simp only [if_neg hA] at hc0eq; exact absurd hc0eq (by simp)
+          · simp only [ite_eq_right hA] at hc0eq; exact absurd hc0eq (by simp)
         | tLt _ _ | tEq _ _ | mEq _ _ => simp at hc0eq
     | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
         simp at hc0eq
@@ -2698,11 +2698,11 @@ private theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=
       hc0eq
     by_cases hu : u' = s ∨ u' = t
-    · rw [if_pos hu] at hc0eq'
+    · rw [ite_eq_left hu] at hc0eq'
       simp only [Option.some.injEq, Prod.mk.injEq] at hc0eq'
       obtain ⟨rfl, rfl⟩ := hc0eq'
       exact ⟨hc0mem, hu⟩
-    · rw [if_neg hu] at hc0eq'
+    · rw [ite_eq_right hu] at hc0eq'
       exact absurd hc0eq' (by simp)
 
 /-- Soundness of the state-facing `consumes` branch.  The generic bridge places
@@ -2729,7 +2729,7 @@ private theorem checkConsumesStateReduction_sound (registry : GRuleRegistry Sig)
         && decide (metaCeil L.metas ≤ off)
         && decide (ctxTermCeil ctx ≤ off)
         && actionConsumesFactCheckCS registry A L off) = true
-    · simp only [if_pos hcond, Option.some.injEq] at hred
+    · simp only [ite_eq_left hcond, Option.some.injEq] at hred
       subst hred
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
       obtain ⟨⟨⟨hoff, _hLoff⟩, hctxoff⟩, hchk⟩ := hcond
@@ -2759,7 +2759,7 @@ private theorem checkConsumesStateReduction_sound (registry : GRuleRegistry Sig)
           freshVal_lt (Nat.lt_of_lt_of_le (le_ctxTermCeil_of_mem hc hid) hctxoff)
         rw [Constraint.holds_congr registry dt iv c hcongr]
         exact (Constraint.holds_normalizeTv registry dt tv iv c).mp (henv _ hc)
-    · simp only [if_neg hcond] at hred
+    · simp only [ite_eq_right hcond] at hred
       exact absurd hred (by simp)
 
 /-- The term analogue of `toSubstOffset_eval`: determined rule parameters use
@@ -3026,7 +3026,7 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
       refine ⟨R₀, registry.rule_mem_of_traces htr hi, ?_⟩
       rw [List.mem_filterMap]
       refine ⟨ap, hapmem, ?_⟩
-      simp only [hnoclash, Bool.false_eq_true, if_false]
+      simp only [hnoclash, Bool.false_eq_true, ite_false]
       rfl
     have conditionalBodyHolds :
         ∀ c ∈ actionConditionalBody R₀ ap A off slot,
@@ -3068,10 +3068,10 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
       simp only [body] at hc
       cases hgate : sharpActionGate registry A with
       | false =>
-        simp only [hgate, Bool.false_eq_true, if_false] at hc
+        simp only [hgate, Bool.false_eq_true, ite_false] at hc
         exact conditionalBodyHolds c hc
       | true =>
-        simp only [hgate, if_true] at hc
+        simp only [hgate, ite_true] at hc
         cases hm : matchActionPat ap A [] with
         | none =>
           rw [hm] at hc
@@ -3454,7 +3454,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
       exact Nat.lt_irrefl _ hlt
     have hivslot : iv' slot = iv slot := by
       simp only [iv']
-      rw [if_neg hslotne]
+      rw [ite_eq_right hslotne]
     rw [hivp, hivslot]
     exact hji
   have conditionalBodyHolds :
@@ -3490,7 +3490,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
   · simp only [body] at hc
     cases hgate : sharpFactGate registry F with
     | true =>
-      simp only [hgate, if_true] at hc
+      simp only [hgate, ite_true] at hc
       cases hm : matchFactPat fp F [] with
       | some σ =>
           rw [hm] at hc
@@ -3508,7 +3508,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
           rw [hm] at hc
           exact conditionalBodyHolds c hc
     | false =>
-      simp only [hgate, Bool.false_eq_true, if_false] at hc
+      simp only [hgate, Bool.false_eq_true, ite_false] at hc
       exact conditionalBodyHolds c hc
   · rw [Constraint.holds_congr registry dt iv' c
       (fun id hid => freshVal_lt (Nat.lt_of_lt_of_le
@@ -3517,7 +3517,7 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
       (fun sourceSlot hslot => by
         have hlt : sourceSlot.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hslot
         simp only [iv']
-        rw [if_neg (by
+        rw [ite_eq_right (by
           intro heq
           rw [heq] at hlt
           exact Nat.lt_irrefl _ hlt)])]
@@ -3663,7 +3663,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
   | openExistsAction phi =>
     simp only [checkReduction, checkOpenExistsAction] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
-    · rw [if_pos (by simpa using hm)] at hred
+    · rw [ite_eq_left (by simpa using hm)] at hred
       cases phi with
       | exT bound body =>
           cases body with
@@ -3675,7 +3675,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                   | action A bodySlot =>
                       simp only at hred
                       by_cases hslot : bodySlot = bound
-                      · rw [if_pos hslot] at hred
+                      · rw [ite_eq_left hslot] at hred
                         simp only [Option.some.injEq] at hred
                         subst hred
                         subst bodySlot
@@ -3697,25 +3697,25 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                             have hlt : s.val < ctxSlotCeil ctx :=
                               slot_lt_ctxSlotCeil hc hs
                             simp only [iv']
-                            rw [if_neg (by
+                            rw [ite_eq_right (by
                               intro heq
                               rw [heq] at hlt
                               exact Nat.lt_irrefl _ hlt)]
                           rw [Constraint.holds_congr_iv registry dt tv c hagree]
                           exact henv _ hc
-                      · rw [if_neg hslot] at hred
+                      · rw [ite_eq_right hslot] at hred
                         simp at hred
                   | tLt _ _ | tEq _ _ | mEq _ _ => simp at hred
           | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
               simp at hred
       | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ =>
           simp at hred
-    · rw [if_neg (by simpa using hm)] at hred
+    · rw [ite_eq_right (by simpa using hm)] at hred
       simp at hred
   | decomposeFormula phi =>
     simp only [checkReduction, checkDecomposeFormula] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
-    · rw [if_pos (by simpa using hm)] at hred
+    · rw [ite_eq_left (by simpa using hm)] at hred
       cases phi with
       | and left right =>
         simp only [Option.some.injEq] at hred
@@ -3748,7 +3748,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · exact hr
           · exact henv _ hc
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
-    · rw [if_neg (by simpa using hm)] at hred; simp at hred
+    · rw [ite_eq_right (by simpa using hm)] at hred; simp at hred
   | producer F => exact producer_sound registry refs htr hfu ctx F ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
   | actionOriginAt A slot =>
@@ -3858,7 +3858,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
             && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
             && (GFactPattern.Fr nPat).isLinear
             && actionConsumesFactCheckCS registry A (.Fr nPat) off) = true
-        · simp only [if_pos hcond, Option.some.injEq] at hred
+        · simp only [ite_eq_left hcond, Option.some.injEq] at hred
           -- ctxs = [frPremise nPat slot :: ctx]
           subst hred
           -- extract the conditions
@@ -3886,11 +3886,11 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · subst h
             exact ⟨hobsT.1, hc⟩
           · exact henv c h
-        · simp only [if_neg hcond] at hred; exact absurd hred (by simp)
+        · simp only [ite_eq_right hcond] at hred; exact absurd hred (by simp)
   | freshUnique nPat =>
     simp only [checkReduction, checkFreshUniqueReduction] at hred
     by_cases hwfB : registry.frFromFreshB = true
-    · rw [if_pos hwfB] at hred
+    · rw [ite_eq_left hwfB] at hred
       -- the slots with `frPremise n' ·` for an `n'` naming the same nonce as `nPat`
       have hfslots : ∀ u, u ∈ (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
@@ -3902,7 +3902,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         | formula _ => simp at hc0eq
         | frPremise n' s' =>
           by_cases hn : sameNonce registry ctx nPat n' = true
-          · simp only [hn, if_true, Option.some.injEq] at hc0eq
+          · simp only [hn, ite_true, Option.some.injEq] at hc0eq
             subst hc0eq
             obtain ⟨hl, hm⟩ := henv _ hc0mem
             refine ⟨hl, ?_⟩
@@ -3918,8 +3918,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       by_cases hne : ((slotPairs (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
           | _ => none)).filter (fun p => p.1 != p.2)).isEmpty = true
-      · rw [if_pos hne] at hred; exact absurd hred (by simp)
-      · rw [if_neg hne] at hred
+      · rw [ite_eq_left hne] at hred; exact absurd hred (by simp)
+      · rw [ite_eq_right hne] at hred
         simp only [Option.some.injEq] at hred
         subst hred
         refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
@@ -3948,7 +3948,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
               FormulaAtom.evalT] using heq.symm
         · exact henv c h
     · simp only [Bool.not_eq_true] at hwfB
-      rw [if_neg (by simp [hwfB])] at hred; simp at hred
+      rw [ite_eq_right (by simp [hwfB])] at hred; simp at hred
   | stepActionEq A₁ A₂ =>
     simp only [checkReduction, checkStepActionEqReduction] at hred
     cases hhd₁ : (ctx.filterMap fun c => match c with
@@ -3966,7 +3966,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         by_cases heqc : (decide (s = t)
             || ctx.contains (.formula (.atom true (.tEq s t)))
             || ctx.contains (.formula (.atom true (.tEq t s)))) = true
-        · simp only [if_pos heqc] at hred
+        · simp only [ite_eq_left heqc] at hred
           cases hhdr : (ctx.filterMap fun c => match c with
               | .ruleAt r u => if u = s ∨ u = t then some (r, u) else none
               | _ => none).head? with
@@ -3975,7 +3975,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
             obtain ⟨r, u⟩ := ru
             rw [hhdr] at hred
             by_cases huniq : uniqueEmitterPair registry r A₁ A₂ = true
-            · simp only [if_pos huniq] at hred
+            · simp only [ite_eq_left huniq] at hred
               cases heqs : actionArgEquations A₁ A₂ with
               | none => rw [heqs] at hred; simp at hred
               | some equations =>
@@ -4069,9 +4069,9 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                     FormulaAtom.evalT]
                   exact actionArgEquations_soundT registry.theory heqs hAeq e hemem
                 · exact henv _ hc
-            · simp only [if_neg huniq] at hred
+            · simp only [ite_eq_right huniq] at hred
               exact absurd hred (by simp)
-        · simp only [if_neg heqc] at hred
+        · simp only [ite_eq_right heqc] at hred
           exact absurd hred (by simp)
   | rewriteObserved A src dst =>
     simp only [checkReduction, checkRewriteObservedReduction] at hred
@@ -4083,7 +4083,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       rw [hhd] at hred
       by_cases hcond : (ctx.contains (Constraint.eqTerm src dst)
           || ctx.contains (Constraint.eqTerm dst src)) = true
-      · simp only [if_pos hcond, Option.some.injEq] at hred
+      · simp only [ite_eq_left hcond, Option.some.injEq] at hred
         subst hred
         have hobs : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
           henv _ (observed_slot_mem hhd)
@@ -4107,7 +4107,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           rw [GActionPattern.evalT_replaceP registry.theory heq A]
           exact hobs
         · exact henv _ hc
-      · simp only [if_neg hcond] at hred
+      · simp only [ite_eq_right hcond] at hred
         exact absurd hred (by simp)
   | rewriteFact F src dst =>
     simp only [checkReduction, checkRewriteFactReduction] at hred
@@ -4117,7 +4117,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       rw [hhd] at hred
       by_cases hcond : (ctx.contains (Constraint.eqTerm src dst)
           || ctx.contains (Constraint.eqTerm dst src)) = true
-      · simp only [if_pos hcond, Option.some.injEq] at hred
+      · simp only [ite_eq_left hcond, Option.some.injEq] at hred
         subst hred
         have hfact := henv _ (consumedSlot?_mem hhd)
         have heq : registry.theory.TermEq (src.eval tv) (dst.eval tv) := by
@@ -4141,14 +4141,14 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           rw [GFactPattern.evalT_replaceP registry.theory heq F]
           exact hmem
         · exact henv _ hc
-      · simp only [if_neg hcond] at hred
+      · simp only [ite_eq_right hcond] at hred
         exact absurd hred (by simp)
   | decomposeTermEq lhs rhs =>
     simp only [checkReduction, checkDecomposeTermEqReduction] at hred
     by_cases hcond : (sharpTermGate registry lhs &&
         (ctx.contains (Constraint.eqTerm lhs rhs)
           || ctx.contains (Constraint.eqTerm rhs lhs))) = true
-    · simp only [if_pos hcond] at hred
+    · simp only [ite_eq_left hcond] at hred
       simp only [Bool.and_eq_true] at hcond
       obtain ⟨hgate, hcontains⟩ := hcond
       have heq : registry.theory.TermEq (lhs.eval tv) (rhs.eval tv) := by
@@ -4176,7 +4176,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         | concrete _ => simp at hred
         | func g bs =>
           by_cases hfg : f = g ∧ as.length = bs.length
-          · simp only [if_pos hfg, Option.some.injEq] at hred
+          · simp only [ite_eq_left hfg, Option.some.injEq] at hred
             subst hred
             obtain ⟨rfl, _hlen⟩ := hfg
             have hargs := sharpTermGate_decompose hgate tv heq
@@ -4189,14 +4189,14 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                 FormulaAtom.evalT]
               exact zip_apply_eq_of_map_eq _ _ as bs hargs e.1 e.2 hemem
             · exact henv _ hc
-          · simp only [if_neg hfg] at hred
+          · simp only [ite_eq_right hfg] at hred
             exact absurd hred (by simp)
-    · simp only [if_neg hcond] at hred
+    · simp only [ite_eq_right hcond] at hred
       exact absurd hred (by simp)
   | openExistsFormula phi =>
     simp only [checkReduction, checkOpenExistsFormula] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
-    · rw [if_pos (by simpa using hm)] at hred
+    · rw [ite_eq_left (by simpa using hm)] at hred
       cases phi with
       | exT bound body =>
         have hred' : (match conjSignedAtoms body with
@@ -4236,11 +4236,11 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
                   TraceFormula.timeMetas] using
                   conjSignedAtoms_timeMetas hatoms _ hsamem s hs
               simp only [iv', TimeValuation.set]
-              rw [if_neg (by
+              rw [ite_eq_right (by
                   intro hsp
                   rw [hsp] at hlt
                   exact Nat.lt_irrefl _ hlt),
-                if_neg hsb]
+                ite_eq_right hsb]
             have hEq := FormulaAtom.renameSlot_evalT registry.theory
               (dt := dt) (tv := tv) a hdst hagree
             show (NNFFormula.atom b (a.renameSlot bound p)).evalT
@@ -4254,7 +4254,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
               intro s hs
               have hlt : s.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hc hs
               simp only [iv']
-              rw [if_neg (by
+              rw [ite_eq_right (by
                 intro heq
                 rw [heq] at hlt
                 exact Nat.lt_irrefl _ hlt)]
@@ -4268,7 +4268,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       | allM _ _ _ => simp at hred
       | exM _ _ _ => simp at hred
       | allT _ _ => simp at hred
-    · rw [if_neg (by simpa using hm)] at hred
+    · rw [ite_eq_right (by simpa using hm)] at hred
       simp at hred
   | chainUnique A nPat chain off =>
     simp only [checkReduction, checkChainUniqueReduction] at hred
@@ -4277,7 +4277,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
         && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
         && chainLinks registry nPat chain
         && actionConsumesFactCheckCS registry A (chainTop nPat chain) off) = true
-    · rw [if_pos hgate] at hred
+    · rw [ite_eq_left hgate] at hred
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
       obtain ⟨⟨⟨⟨hwfB, hoffA⟩, hnoff⟩, hlinks⟩, hca⟩ := hgate
       have hoslots : ∀ u, u ∈ (ctx.filterMap fun c => match c with
@@ -4306,10 +4306,10 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
               | action A' s' =>
                 by_cases hA : A' = A
                 · subst hA
-                  simp only [if_true, Option.some.injEq] at hc0eq
+                  simp only [ite_true, Option.some.injEq] at hc0eq
                   subst hc0eq
                   exact hc0mem
-                · simp only [if_neg hA] at hc0eq
+                · simp only [ite_eq_right hA] at hc0eq
                   exact absurd hc0eq (by simp)
           | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _
           | exT _ _ => simp at hc0eq
@@ -4351,7 +4351,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
             · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
                 FormulaAtom.evalT] using heq.symm
           · exact henv c h
-    · rw [if_neg hgate] at hred
+    · rw [ite_eq_right hgate] at hred
       exact absurd hred (by simp)
 
 /-- **Per-step refutation.**  The branch/implication form of `checkReduction_sound`,
@@ -4657,7 +4657,7 @@ theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
     by_cases hc : checkCloserT registry ctx c = true
     · exact checkPlan_sound registry refs htr hfu (.close c) ctx
         (by simp [checkPlan, hc]) hreal
-    · rw [if_neg hc] at hchk
+    · rw [ite_eq_right hc] at hchk
       simp only [Option.some.injEq] at hchk
       subst hchk
       exact hleaves ctx (List.mem_singleton.mpr rfl) hreal
@@ -4670,11 +4670,11 @@ theorem checkPlanLeaves_sound (registry : GRuleRegistry Sig)
       have hchk' : (if ctxs.length == cases.length then
           checkPlanLeavesList registry refs ctxs cases else none) = some leaves := hchk
       by_cases hlen : (ctxs.length == cases.length) = true
-      · rw [if_pos hlen] at hchk'
+      · rw [ite_eq_left hlen] at hchk'
         exact checkPlanLeavesList_sound registry refs htr hfu ctxs cases leaves hchk'
           (by simpa using hlen) hleaves
           (checkReductionPruned_sound registry refs htr hfu ctx r ctxs hred hreal)
-      · rw [if_neg hlen] at hchk'
+      · rw [ite_eq_right hlen] at hchk'
         simp at hchk'
 
 /-- Companion induction: locate the realized branch; its plan's open leaves

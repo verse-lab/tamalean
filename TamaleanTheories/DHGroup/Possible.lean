@@ -117,7 +117,7 @@ theorem poss_true_of_false :
       intro h
       by_cases hf : ∃ n, t = .fresh n
       · obtain ⟨n, rfl⟩ := hf; simp [poss]
-      · push_neg at hf; rwa [poss_mode_atom ht hf]
+      · push Not at hf; rwa [poss_mode_atom ht hf]
 
 /-- `poss` reads the group layer atom by atom. -/
 theorem poss_iff_atoms (m : Bool) : ∀ t : GTerm TSig,
@@ -235,7 +235,7 @@ theorem poss_top (f : TSig.FunSym) (args : List (GTerm TSig))
       by_cases hf : f = S.inv
       · subst hf; rw [top_inv]; exact poss_ginv false (h a (by simp))
       · rw [top_id S f [a] (by simp) (fun h' => hf h'.1)]
-        simp only [poss, hf, if_false]
+        simp only [poss, hf, ite_false]
         exact possArgs_of_all _ _ h
   | [a, b], h =>
       by_cases hm : f = S.mult
@@ -243,7 +243,7 @@ theorem poss_top (f : TSig.FunSym) (args : List (GTerm TSig))
       by_cases he : f = S.exp
       · subst he; rw [top_exp]; exact poss_expTop hadm (h a (by simp)) (h b (by simp))
       · rw [top_id S f [a, b] (by rintro ⟨hf | hf, -⟩ <;> contradiction) (by simp)]
-        simp only [poss, he, hm, if_false]
+        simp only [poss, he, hm, ite_false]
         exact possArgs_of_all _ _ h
   | a :: b :: c :: rest, h =>
       rw [top_id S f _ (by simp) (by simp)]
@@ -256,7 +256,7 @@ theorem poss_norm_func (f : TSig.FunSym) (ts : List (GTerm TSig))
     (h : poss S opn H adm false (norm (top S) (.func f ts)) = false) :
     ∃ t ∈ ts, poss S opn H adm false (norm (top S) t) = false := by
   by_contra hne
-  push_neg at hne
+  push Not at hne
   rw [norm_func, poss_top hadm f _ (fun a ha => by
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ha
     simpa using hne t ht)] at h
@@ -505,7 +505,7 @@ theorem towerMetas_nf (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : Term
                   (List.mem_map_of_mem (List.mem_append_right _ hm))
               refine ⟨gmul S.mult S.inv S.one E' (T.normTerm (e.eval ρ)), ?_, hprod⟩
               rw [hE', TamaleanTheories.DHMonoid.expTop_exp (ne_one_of_coef S hpos),
-                if_neg (ne_one_of_coef S hpos')]
+                ite_eq_right (ne_one_of_coef S hpos')]
           · simp at hx
       | [], _, hx => simp [towerMetas] at hx
       | [_], _, hx => simp [towerMetas] at hx

@@ -248,7 +248,7 @@ bridge and every `baseInBag = false` proof go through. -/
 theorem acTop_dh (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
     (hd : A.declFor f = some d) (hno : d.baseInBag = false) (b e : GTerm TSig) :
     acTop A f [b, e] = Spine.canonTop f (.func f [b, e]) := by
-  simp only [acTop, hd, hno, Bool.false_eq_true, if_false]
+  simp only [acTop, hd, hno, Bool.false_eq_true, ite_false]
 
 private theorem exists_two_cons {α : Type _} :
     ∀ {l : List α}, 2 ≤ l.length → ∃ c x cs, l = c :: x :: cs
@@ -272,7 +272,7 @@ theorem acTop_ac (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
       acTop A f [b, e] = Spine.rebuild f c (x :: cs) := by
   obtain ⟨c, x, cs, hm⟩ := exists_two_cons (insertAll_bag_length f b e)
   refine ⟨c, x, cs, hm, ?_⟩
-  simp only [acTop, hd, hac, if_true, hm]
+  simp only [acTop, hd, hac, ite_true, hm]
 
 /-! ## The bridge to the one-symbol tower normalizer
 

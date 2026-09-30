@@ -320,7 +320,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     -- carry an explicit `using` clause along when one was given
     let usingSuffix :=
       match refsStx? >>= fun s => s.reprint with
-      | some s => s!" using {s.trim}"
+      | some s => s!" using {s.trimAscii}"
       | none => ""
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, ctx])
     if steps.isEmpty then
@@ -442,7 +442,7 @@ whose body sits past the bullet, and a blank line borrows the nearest non-blank
 line above (indenting to column 0 would end the `by` block). -/
 private def insertionFor (source : String) (pos : Lsp.Position) : Lsp.Range × (String → String) :=
   let lines := source.splitOn "\n"
-  let strip := fun (s : String) => s.dropRightWhile (· == '\r')
+  let strip := fun (s : String) => (s.dropEndWhile (· == '\r')).copy
   let cur := strip (lines.getD pos.line "")
   let blank := isBlankLine cur
   let baseLine :=

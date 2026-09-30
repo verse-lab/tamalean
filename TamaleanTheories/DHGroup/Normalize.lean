@@ -87,7 +87,7 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   mult := S.mult
   one := S.one
   neutral := S.neutral
-  distinct := S.distinct.sublist (.cons₂ _ (.cons₂ _ (.cons _ (.refl _))))
+  distinct := S.distinct.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _))))
 
 /-! ## The group layer -/
 

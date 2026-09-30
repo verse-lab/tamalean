@@ -134,7 +134,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
       simp only [TermValuation.set]
-      rw [if_neg]
+      rw [ite_eq_right]
       intro h; subst h; simp at hlt
     · intro G hG
       simp only [List.mem_singleton] at hG
@@ -282,7 +282,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
       simp only [TermValuation.set]
-      rw [if_neg]
+      rw [ite_eq_right]
       intro h; subst h; simp at hlt
     · intro G hG
       simp only [List.mem_singleton] at hG

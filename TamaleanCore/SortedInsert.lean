@@ -53,7 +53,7 @@ theorem mem_sortedInsert {a x : GTerm TSig} {l : List (GTerm TSig)} :
   | cons c cs ih =>
       by_cases h : le x c
       · simp [sortedInsert_cons, h]
-      · simp only [sortedInsert_cons, if_neg h, List.mem_cons, ih]
+      · simp only [sortedInsert_cons, ite_eq_right h, List.mem_cons, ih]
         exact or_left_comm
 
 /-! ## Commutativity of insertion -/

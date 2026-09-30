@@ -325,7 +325,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
   clear hallok
   unfold pcFunc
   by_cases hdh : isDH V f = true
-  · rw [if_pos hdh]
+  · rw [ite_eq_left hdh]
     have hdl : dhLayer V.S f = true := by rwa [isDH_iff] at hdh
     rw [hcar.dh f hdl]
     -- the generic branch: every argument possible
@@ -342,7 +342,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         simp only [List.map_cons, List.map_nil]
         by_cases hfe : f = V.S.exp
         · subst hfe
-          simp only [decide_true, if_true]
+          simp only [decide_true, ite_true]
           simp only [List.map_cons, List.map_nil, top_exp]
           have hb := ih b (by simp)
           have he := ih e (by simp)
@@ -363,14 +363,14 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
             have heu := he.2.1; rw [hu] at heu
             exact poss_expTop_flat V.S hbp hbn hba heu.1 heu.2
           · trivial
-        · simp only [hfe, decide_false, if_false]
+        · simp only [hfe, decide_false, ite_false]
           exact hgen
     | [], _, _, _, hgen => exact hgen
     | [_], _, _, _, hgen => exact hgen
     | _ :: _ :: _ :: _, _, _, _, hgen => exact hgen
-  · rw [if_neg hdh]
+  · rw [ite_eq_right hdh]
     by_cases hw : V.argw f = true
-    · rw [if_pos hw]
+    · rw [ite_eq_left hw]
       have hta : T.argwise f = true := by rw [← hargw]; exact hw
       rw [T.argwise_sound f hta]
       set vs := ps.map (pv V env)
@@ -410,7 +410,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
       | top => trivial
       | pub => simp [allOk] at hc; split_ifs at hc
       | eph => simp [allOk] at hc; split_ifs at hc
-    · rw [if_neg hw]; trivial
+    · rw [ite_eq_right hw]; trivial
 
 include hcar hargw hnd in
 theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
@@ -425,7 +425,7 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
       simp only [List.map_cons, List.map_nil]
       by_cases hfm : f = V.S.mult
       · subst hfm
-        simp only [decide_true, if_true]
+        simp only [decide_true, ite_true]
         rw [hcar.dh _ (by simp [dhLayer, opaqueGate])]
         simp only [List.map_cons, List.map_nil, top_mult]
         have ha := (ih a (by simp)).2.1
@@ -437,18 +437,18 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
           | exact poss_gmul false ha hb
           | exact (unit_gmul V.S hb.1 hb.2 ha).2.2
           | exact ⟨(unit_gmul V.S ha.1 ha.2 hb).1, (unit_gmul V.S ha.1 ha.2 hb).2.1⟩
-      · simp only [hfm, decide_false, if_false]; exact hfallback
+      · simp only [hfm, decide_false, ite_false]; exact hfallback
   | [a], ih, hfallback =>
       simp only [List.map_cons, List.map_nil]
       by_cases hfi : f = V.S.inv
       · subst hfi
-        simp only [decide_true, if_true]
+        simp only [decide_true, ite_true]
         rw [hcar.dh _ (by simp [dhLayer, opaqueGate])]
         simp only [List.map_cons, List.map_nil, top_inv]
         have ha := (ih a (by simp)).2.1
         cases hea : pe V env a <;> rw [hea] at ha <;> simp only [ecInv, γE] at ha ⊢
         all_goals first | exact ha.elim | exact poss_ginv false ha | trivial
-      · simp only [hfi, decide_false, if_false]; exact hfallback
+      · simp only [hfi, decide_false, ite_false]; exact hfallback
   | [], _, hfallback => exact hfallback
   | _ :: _ :: _ :: _, _, hfallback => exact hfallback
 
@@ -665,7 +665,7 @@ def keyRefined (registry : GRuleRegistry Sig) (V : View Sig)
           EphUse names dt (ν m) := by
         intro m hm
         have h := hslot m hm
-        simp only [ν, dif_pos h]
+        simp only [ν, dite_eq_left h]
         exact h.choose_spec
       have hr := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
         ((ctxDefs registry.theory ctx).length + 1) t

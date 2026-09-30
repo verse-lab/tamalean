@@ -160,7 +160,7 @@ private theorem materializeFrom_realized_of_reachable
           simp only [slot] at this
           omega
         simp only [iv', TimeValuation.set]
-        rw [if_neg hne]
+        rw [ite_eq_right hne]
         exact hagreeTail querySlot (Nat.lt_succ_of_lt hq)
       refine ⟨iv', ?_, ?_⟩
       · intro s hs
@@ -170,7 +170,7 @@ private theorem materializeFrom_realized_of_reachable
           simp only [slot] at this
           omega
         simp only [iv', TimeValuation.set]
-        rw [if_neg hne]
+        rw [ite_eq_right hne]
         exact hagreeTail s (Nat.lt_trans hs (Nat.lt_succ_self nextSlot))
       intro c hc
       simp only [materializeFrom, List.cons_append, List.mem_cons] at hc
@@ -189,7 +189,7 @@ private theorem materializeFrom_realized_of_reachable
       · rw [Constraint.holds_congr_iv registry dt tv c
             (fun old hold => by
               simp only [iv', TimeValuation.set]
-              rw [if_neg]
+              rw [ite_eq_right]
               intro heq
               have holdNe : old.val ≠ nextSlot := by
                 rcases List.mem_append.mp hc with hmaterialized | hctxMem
