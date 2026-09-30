@@ -131,7 +131,7 @@ theorem rhs_sub_carrier {ps : List protocolSig.GTermPattern} {rhs : protocolSig.
 /-- **The deconstruction obligation of fresh origin**: both projections are subterms of their
 normalized `pair` carrier. -/
 theorem registry_projectsSubterm : ProjectsSubterm registry axioms := by
-  intro ax hax tv
+  refine ProjectsSubterm.of_noPath (fun ax hax tv => ?_) (by decide)
   obtain ⟨ps, hmem, hocc, hrhs⟩ := axiom_carrier ax hax
   exact ⟨_, hmem, hocc, rhs_sub_carrier hrhs tv⟩
 

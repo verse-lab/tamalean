@@ -32,23 +32,22 @@ variable {Sig : GProtocolSignature}
 /-! ## The keyed relations -/
 
 /-- **One attacker deconstruction step, with its key obligations.**  Exactly `ExtractStep`,
-plus `keys`: the instances of the destruction rule's `KU` premises (the arguments its rhs does
-*not* occur in). -/
+plus `keys`: the instances of the destruction rule's `KU` premises (for the outermost rule of
+an axiom, the arguments its rhs does *not* occur in). -/
 def ExtractStepKeys (registry : GRuleRegistry Sig) (parent child : Sig.GTerm)
     (keys : List Sig.GTerm) : Prop :=
-  ∃ (ρ : GRewriteRule Sig.toGTermSignature) (carrier : Sig.GTermPattern)
+  ∃ (carrier : Sig.GTermPattern) (kps : List Sig.GTermPattern) (rhs : Sig.GTermPattern)
     (tv : Sig.TermValuation),
-    (∃ lr ∈ registry.rules, lr.rule = AttackerRules.kdApplyRule Sig ρ) ∧
-    ρ.args.filter (ρ.rhs.occursIn ·) = [carrier] ∧
-    parent = carrier.eval tv ∧ child = ρ.rhs.eval tv ∧
-    keys = (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map (·.eval tv)
+    (∃ lr ∈ registry.rules, DeconShape lr.rule carrier kps rhs) ∧
+    rhs.occursIn carrier = true ∧
+    parent = carrier.eval tv ∧ child = rhs.eval tv ∧ keys = kps.map (·.eval tv)
 
 /-- Forgetting the keys recovers the plain step. -/
 theorem ExtractStepKeys.toExtractStep {registry : GRuleRegistry Sig}
     {parent child : Sig.GTerm} {keys : List Sig.GTerm}
     (h : ExtractStepKeys registry parent child keys) : ExtractStep registry parent child := by
-  obtain ⟨ρ, carrier, tv, hreg, hfilter, hp, hc, _⟩ := h
-  exact ⟨ρ, carrier, tv, hreg, hfilter, hp, hc⟩
+  obtain ⟨carrier, kps, rhs, tv, hreg, hocc, hp, hc, _⟩ := h
+  exact ⟨carrier, kps, rhs, tv, hreg, hocc, hp, hc⟩
 
 /-- **The keyed deconstruction chain**: `ExtractableKeys registry o c keys` — the attacker
 reaches `c` from `o`, provided he can construct every term in `keys`. -/
@@ -119,7 +118,8 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
       intro G hG
       rw [hstepTheory]
       exact hlaw.factEvalT _ G hG
-    rcases kd_producer_classification hstd hrule hconcl with hirecv | ⟨ρ, hkd, hcarrier, hvar⟩
+    rcases kd_producer_classification hstd hrule hconcl with
+      hirecv | ⟨carrier, kps, rid, hshape, hocc⟩
     · -- irecv: KD(c) came from Out(c); the chain is empty, no keys
       have hKDx := hevalT (.KD AttackerRules.x) (by simpa using hlaw.metaVar AttackerRules.x_id)
       have heq : c = registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
@@ -137,40 +137,21 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
       refine ⟨c, [], ⟨p, hpi, state0, hpre0, ?_⟩, hnorm, .refl _, by simp⟩
       rw [registry.theory.normFact_eq]
       simpa [GFact.mapTerms, hnorm] using htrans.premise_avail _ hOutPrem
-    · -- kdApply: one keyed extraction step off the carrier; the step's KU premises
-      -- are the new keys, available in the step's own reachable pre-state
-      obtain ⟨carrier, hfilter⟩ : ∃ a, ρ.args.filter (ρ.rhs.occursIn ·) = [a] := by
-        rcases hh : ρ.args.filter (ρ.rhs.occursIn ·) with _ | ⟨a, _ | _⟩
-        · rw [hh] at hcarrier; simp at hcarrier
-        · exact ⟨a, rfl⟩
-        · rw [hh] at hcarrier; simp at hcarrier
-      have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
-        have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
-        simpa [List.mem_filter] using hm
-      have hcarrierMem : (GFactPattern.KD carrier : GFactPattern Sig)
-          ∈ (dt[p]'hp).lawfulRule.rule.premises := by
-        rw [hkd]
-        simp only [AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
-      have hrhsConcl : (GFactPattern.KD ρ.rhs : GFactPattern Sig)
-          ∈ (dt[p]'hp).lawfulRule.rule.conclusions := by
-        rw [hkd]; simp [AttackerRules.kdApplyRule]
+    · -- a destruction rule: one keyed extraction step off the carrier; the step's KU
+      -- premises are the new keys, available in the step's own reachable pre-state
+      have hcarrierMem := hshape.carrier_mem
+      have hrhsConcl := hshape.rhs_mem
       have hokCarrier : ok carrier = true := hkdOK _ hrule carrier (Or.inl hcarrierMem)
-      have hokRhs : ok ρ.rhs = true := hkdOK _ hrule ρ.rhs (Or.inr hrhsConcl)
-      have hkeyMem : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a),
-          (GFactPattern.KU k : GFactPattern Sig) ∈ (dt[p]'hp).lawfulRule.rule.premises := by
-        intro k hk
-        have hkin : k ∈ ρ.args ∧ ρ.rhs.occursIn k = false := by
-          simpa [List.mem_filter] using hk
-        rw [hkd]
-        simp only [AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨k, hkin.1, by rw [if_neg (by simp [hkin.2])]⟩
-      have hokKey : ∀ k ∈ ρ.args.filter (fun a => !ρ.rhs.occursIn a), ok k = true :=
+      have hokRhs : ok (.metaVar rid) = true := hkdOK _ hrule _ (Or.inr hrhsConcl)
+      have hkeyMem : ∀ k ∈ kps,
+          (GFactPattern.KU k : GFactPattern Sig) ∈ (dt[p]'hp).lawfulRule.rule.premises :=
+        fun k hk => hshape.key_mem hk
+      have hokKey : ∀ k ∈ kps, ok k = true :=
         fun k hk => hkuOK _ hrule k (Or.inl (hkeyMem k hk))
-      have hc_eq : c = ρ.rhs.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
-        rw [GStep.conclusion, hkd] at hconcl
-        simpa [AttackerRules.kdApplyRule, GFactPattern.eval,
-          hevalT (.KD ρ.rhs) (by simpa using hokRhs)] using hconcl
+      have hc_eq : c = (GTermPattern.metaVar rid : Sig.GTermPattern).eval
+          fun m => registry.theory.normTerm ((dt[p]'hp).valuation m) := by
+        rw [GStep.conclusion, hshape.1] at hconcl
+        simpa [GFactPattern.eval, hevalT (.KD (.metaVar rid)) (by simpa using hokRhs)] using hconcl
       have hKDcarrier : GFact.KD
           (carrier.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)) ∈ state0 := by
         apply htrans.premise_avail
@@ -178,7 +159,7 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
         exact ⟨.KD carrier, hcarrierMem,
           by simpa [GFactPattern.eval] using hevalT (.KD carrier) (by simpa using hokCarrier)⟩
       -- the step's own keys, each a KU premise available in state0
-      have hkeyPrem : ∀ k ∈ (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map
+      have hkeyPrem : ∀ k ∈ kps.map
           (·.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
           GFact.KU k ∈ state0 := by
         intro k hk
@@ -189,13 +170,13 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
         exact ⟨.KU kp, hkeyMem kp hkp,
           by simpa [GFactPattern.eval] using hevalT (.KU kp) (by simpa using hokKey kp hkp)⟩
       obtain ⟨o, keys₀, hOut, hnormo, hchain, hkeys₀⟩ := ih p hpi hpre0 hKDcarrier
-      refine ⟨o, keys₀ ++ (ρ.args.filter (fun a => !ρ.rhs.occursIn a)).map
+      refine ⟨o, keys₀ ++ kps.map
           (·.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)), ?_, hnormo, ?_, ?_⟩
       · obtain ⟨j, hj, hj_reach⟩ := hOut
         exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
-      · exact hchain.step ⟨ρ, carrier,
+      · exact hchain.step ⟨carrier, kps, .metaVar rid,
           (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
-          ⟨(dt[p]'hp).lawfulRule, hrule, hkd⟩, hfilter, rfl, hc_eq, rfl⟩
+          ⟨(dt[p]'hp).lawfulRule, hrule, hshape⟩, hocc, rfl, hc_eq, rfl⟩
       · intro k hk
         rw [List.mem_append] at hk
         rcases hk with hk | hk
@@ -254,10 +235,9 @@ theorem out_producer_protocol_law {registry : GRuleRegistry Sig}
     · rw [AttackerRules.kuApplyRules, List.mem_map] at hKu
       obtain ⟨⟨g, _⟩, _, hgeq⟩ := hKu
       exact absurd (hgeq ▸ hfpmem) (by simp [AttackerRules.kuApplyRule])
-    · rw [AttackerRules.kdApplyRules, List.mem_map] at hKd
-      obtain ⟨ax, _, haxeq⟩ := hKd
-      exact absurd (haxeq ▸ hfpmem)
-        (by simp [AttackerRules.kdApply, AttackerRules.kdApplyRule])
+    · obtain ⟨ax, -, hax⟩ := AttackerRules.mem_kdApplyRules Sig hKd
+      rw [AttackerRules.kdRulesOf_conclusions Sig hax] at hfpmem
+      simp at hfpmem
   · exact ⟨hPs, op, hfpmem, hokop, hOut⟩
 
 end TamaleanCore.DerivedSources
@@ -336,6 +316,20 @@ def keyedMovesOf (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
     List (KeyedMove Sig) :=
   axioms.filterMap keyedMoveOf
 
+/-- An axiom with a flat keyed move has no destruction rule below the root: its rhs sits
+directly below its carrier's root. -/
+theorem pathDestructions_nil_of_keyedMoveOf {ax : GLawfulRewriteRule Sig.toGTermSignature}
+    (h : (keyedMoveOf (Sig := Sig) ax).isSome = true) :
+    AttackerRules.pathDestructions Sig ax.rule = [] := by
+  rw [keyedMoveOf.eq_def] at h
+  split at h
+  · next g cargs y hfilter hrhs =>
+      split at h
+      · next i _ hi _ =>
+          exact AttackerRules.pathDestructions_eq_nil_of_flat Sig hfilter hrhs (patIdx_get hi)
+      · simp at h
+  · simp at h
+
 /-- Successfully indexed keys evaluate to the corresponding parent arguments: the ground keys
 are read off the parent's argument list by position. -/
 theorem mapM_patIdx_keys {cargs : List Sig.GTermPattern} {f : Sig.GTermPattern → Sig.GTerm} :
@@ -370,96 +364,51 @@ theorem extractStepKeys_move {registry : GRuleRegistry Sig}
       parent = .func m.head pargs ∧ pargs.length = m.arity ∧
       pargs[m.index]? = some child ∧
       keys = m.keyIdxs.filterMap (fun j => pargs[j]?) := by
-  obtain ⟨ρ, carrier, tv, ⟨lr, hmem, heq⟩, hfilter, hparent, hchild, hkeys⟩ := h
-  -- identify the axiom whose kdApply rule fired (mirrors ExtractStep.axiom_inversion,
-  -- but keeps the step's own valuation so the keys carry over)
-  rw [hrules, List.mem_append] at hmem
-  rcases hmem with hAtt | hPs
-  · rw [defaultAttackerRules_nil, List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with (hBase | hKu) | hKd
-    · -- the seven signature-independent rules: none of them is a kdApply
-      exfalso
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
-      rcases hBase with hr | hr | hr | hr | hr | hr | hr
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.fr, AttackerRules.kdApplyRule])
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.coerce, AttackerRules.kdApplyRule])
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.pub, AttackerRules.kdApplyRule])
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.genFresh, AttackerRules.kdApplyRule])
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.isend, AttackerRules.kdApplyRule])
-      · -- irecv concludes KD but has an Out premise, which kdApply never has
-        have hprem : (GFactPattern.Out (AttackerRules.x)) ∈
-            (AttackerRules.kdApplyRule Sig ρ).premises := by
-          rw [← heq, hr]; simp [AttackerRules.irecv]
-        simp only [AttackerRules.kdApplyRule, List.mem_map] at hprem
-        obtain ⟨a, _, ha⟩ := hprem
-        by_cases hocc : ρ.rhs.occursIn a <;> simp [hocc] at ha
-      · exact absurd (congrArg GProtocolRule.conclusions (hr ▸ heq))
-          (by simp [AttackerRules.iequality, AttackerRules.kdApplyRule])
-    · -- construction rules conclude KU
-      exfalso
-      rw [AttackerRules.kuApplyRules, List.mem_map] at hKu
-      obtain ⟨⟨g, _⟩, _, hgeq⟩ := hKu
-      exact absurd (congrArg GProtocolRule.conclusions (hgeq ▸ heq))
-        (by simp [AttackerRules.kuApplyRule, AttackerRules.kdApplyRule])
-    · -- the real case: lr is the kdApply of one declared axiom
-      rw [AttackerRules.kdApplyRules, List.mem_map] at hKd
-      obtain ⟨ax, hax, haxeq⟩ := hKd
-      have heq' : AttackerRules.kdApplyRule Sig ax.rule = AttackerRules.kdApplyRule Sig ρ := by
-        rw [← heq, ← haxeq]; rfl
-      have hrhs : ax.rule.rhs = ρ.rhs := by
-        have := congrArg GProtocolRule.conclusions heq'
-        simpa [AttackerRules.kdApplyRule] using this
-      have hargs : ax.rule.args = ρ.args := by
-        have hp := congrArg GProtocolRule.premises heq'
-        simp only [AttackerRules.kdApplyRule, hrhs] at hp
-        exact kdPrem_map_inj hp
-      -- transfer the step data from ρ to the axiom, then forget ρ
-      rw [← hargs, ← hrhs] at hfilter hkeys
-      rw [← hrhs] at hchild
-      have hsome : (keyedMoveOf (Sig := Sig) ax).isSome = true :=
-        List.all_eq_true.mp hflat ax hax
-      rw [keyedMoveOf.eq_def, hfilter] at hsome
-      rcases hcar : carrier with _ | _ | ⟨g, cargs⟩ <;> rw [hcar] at hsome hfilter
+  obtain ⟨carrier, kps, rhs, tv, ⟨lr, hmem, hshape⟩, hocc, hparent, hchild, hkeys⟩ := h
+  -- identify the axiom whose destruction rule fired, keeping the step's own valuation so the
+  -- keys carry over; a flat-keyed axiom has no rule below the root, so it is `kdApply`
+  obtain ⟨ax, hax, rfl, hcase⟩ := deconShape_inversion hrules hps hmem hshape hocc
+  have hsome : (keyedMoveOf (Sig := Sig) ax).isSome = true :=
+    List.all_eq_true.mp hflat ax hax
+  rcases hcase with ⟨-, hfilter, rfl⟩ | ⟨d, hd, -⟩
+  rotate_left
+  · exfalso
+    rw [pathDestructions_nil_of_keyedMoveOf hsome] at hd
+    simp at hd
+  · -- the real case: the outermost rule of one declared axiom
+    rw [keyedMoveOf.eq_def, hfilter] at hsome
+    rcases hcar : carrier with _ | _ | ⟨g, cargs⟩ <;> rw [hcar] at hsome hfilter
+    · simp at hsome
+    · simp at hsome
+    rcases hrhs' : ax.rule.rhs with y | _ | _ <;> rw [hrhs'] at hsome hchild
+    case _ =>
+      dsimp only at hsome
+      rcases hidx : patIdx (Sig := Sig) (.metaVar y) cargs with _ | i <;>
+        rw [hidx] at hsome
       · simp at hsome
-      · simp at hsome
-      rcases hrhs' : ax.rule.rhs with y | _ | _ <;> rw [hrhs'] at hsome hchild
-      case _ =>
-        dsimp only at hsome
-        rcases hidx : patIdx (Sig := Sig) (.metaVar y) cargs with _ | i <;>
-          rw [hidx] at hsome
-        · simp at hsome
-        rcases hjs : (ax.rule.args.filter (fun a => !ax.rule.rhs.occursIn a)).mapM
-            (patIdx (Sig := Sig) · cargs) with _ | js
-        · rw [hrhs'] at hjs; rw [hjs] at hsome; simp at hsome
-        rw [hrhs'] at hjs
-        have hmv : keyedMoveOf (Sig := Sig) ax
-            = some { head := g, arity := cargs.length, index := i, keyIdxs := js } := by
-          rw [keyedMoveOf.eq_def, hfilter, hrhs']
-          dsimp only
-          rw [hidx, hjs]
-        refine ⟨{ head := g, arity := cargs.length, index := i, keyIdxs := js },
-          List.mem_filterMap.mpr ⟨ax, hax, hmv⟩, cargs.map (·.eval tv), ?_, by simp, ?_, ?_⟩
-        · rw [hparent, hcar]; simp
-        · rw [List.getElem?_map, patIdx_get hidx, hchild]
-          simp [GTermPattern.eval]
-        · rw [hkeys, hrhs']
-          rw [← mapM_patIdx_keys (f := (·.eval tv)) hjs]
-          apply List.filterMap_congr
-          intro j _
-          rw [List.getElem?_map]
-      case _ =>
-        simp at hsome
-      case _ =>
-        simp at hsome
-  · -- protocol rules conclude no KD at all
-    exfalso
-    have hno := noKD_of_all hps lr hPs ρ.rhs
-    exact absurd (by rw [heq]; simp [AttackerRules.kdApplyRule]) hno
+      rcases hjs : (ax.rule.args.filter (fun a => !ax.rule.rhs.occursIn a)).mapM
+          (patIdx (Sig := Sig) · cargs) with _ | js
+      · rw [hrhs'] at hjs; rw [hjs] at hsome; simp at hsome
+      rw [hrhs'] at hjs
+      have hmv : keyedMoveOf (Sig := Sig) ax
+          = some { head := g, arity := cargs.length, index := i, keyIdxs := js } := by
+        rw [keyedMoveOf.eq_def, hfilter, hrhs']
+        dsimp only
+        rw [hidx, hjs]
+      refine ⟨{ head := g, arity := cargs.length, index := i, keyIdxs := js },
+        List.mem_filterMap.mpr ⟨ax, hax, hmv⟩, cargs.map (·.eval tv), ?_, by simp, ?_, ?_⟩
+      · rw [hparent, hcar]; simp
+      · rw [List.getElem?_map, patIdx_get hidx, hchild]
+        simp [GTermPattern.eval]
+      · rw [hkeys, hrhs']
+        rw [← mapM_patIdx_keys (f := (·.eval tv)) hjs]
+        apply List.filterMap_congr
+        intro j _
+        rw [List.getElem?_map]
+    case _ =>
+      simp at hsome
+    case _ =>
+      simp at hsome
 
 /-! ## The collecting walk
 

@@ -187,8 +187,7 @@ private def t08 : GTransition registry st07 s08 st08 :=
   .mk' s08 st07 dXor0_mem
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 private def t09 : GTransition registry st08 s09 st09 :=
-  .mk' s09 st08 (by simp [s09, mkStep, registry, defaultAttackerRules,
-      AttackerRules.kdApplyRules, axioms])
+  .mk' s09 st08 (by decide)
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 private def t10 : GTransition registry st09 s10 st10 :=
   .mk' s10 st09 (by simp [s10, mkStep, registry, defaultAttackerRules])

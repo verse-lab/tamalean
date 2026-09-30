@@ -195,6 +195,24 @@ subterm-convergent rewrite axioms, and, for the symbols of an equational
 builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
 `Attacker.lean`).
 
+The destructor rules are the ones Tamarin's `destructionRules` derives
+(`AttackerRules.kdApplyRules`): a rule for every function application between
+an equation's root and its right-hand side, so `dec(enc(g(x), k), k) = x` gets
+`[KD(g(x)), KU(k), KU(k)] --> [KD(x)]` besides the outermost rule, and
+redundant rules are removed as Tamarin's `minimizeIntruderRules` removes them.
+Two differences remain, neither of which changes what the attacker derives or
+which traces exist:
+
+- an axiom with a ground right-hand side keeps its outermost rule, which
+  Tamarin omits because the attacker can build the right-hand side (the
+  frontend puts ground equations in their own layer, so no generated model has
+  one);
+- minimization compares rules syntactically, as Tamarin does, but Tamalean
+  numbers each equation's variables where Tamarin keeps the names the equation
+  uses, so a rule can make another redundant here and not in Tamarin: implicit
+  pairing's `fst(<x.1, x.2>) = x.1` and a rule
+  `[KD(<x, y>), KU(h(x))] --> [KD(x)]` of another equation, for instance.
+
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
 secret. The recursive `Covered` abstraction exists separately.

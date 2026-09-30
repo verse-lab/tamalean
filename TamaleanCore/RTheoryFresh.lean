@@ -395,7 +395,7 @@ and every consumer written as `GTheory.freshSafe_of_flag _ rfl` stops elaboratin
 
 The law survives **at every constructor head**, which is all the attacker's construction
 rules ever use: `AttackerRules.kuApplyRules` is generated only for symbols with
-`Sig.isDestructor f = false` (`Attacker.lean:154`), and a step's own `valid` certificate
+`Sig.isDestructor f = false` (`Attacker.lean:181`), and a step's own `valid` certificate
 re-derives that from its `constructorOnly` conjunct.  So the whole `FreshSafe` hypothesis
 of the `KU` source analysis can be replaced by the weaker
 
