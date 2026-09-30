@@ -3,6 +3,7 @@ import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
 import TamaleanCore.TamarinFile
 import TamaleanCore.DSL
+import TamaleanCore.RefutationInteractive
 
 /-!
 # `minimal.spthy`, read as written
@@ -148,6 +149,55 @@ have to be re-established for this one.  `executable` is an exists-trace lemma, 
 `certify` does not address; `ExampleTraces.lean` proves MinimalPSK's by a witness trace.  The
 statement names are what `certify` takes: `SpthyReader.lean` proves a lemma read from a file
 with `theorem … : SpthyFormulas.Lemmas.precedence := by certify`.
+
+The failure says so: it names the attacker fact, resolved through the leaf's definitions (the
+payload is the lemma's `n`, `?4`, the key a fresh value), the step that consumes it (the
+attacker's `isend`, which feeds `R_1_receive`), why no source covers it, and the path of moves
+that led there.
 -/
+
+/--
+error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #5
+  consumed by isend at #5, which feeds R_1_receive at #2
+  no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
+  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+path from the goal (8 steps):
+  1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
+  2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → case 2 of 2: B_2_send at #0
+  3. `chase St_R_1` — case-split the sources of St_R_1($?3, ~?7, $?2, ~?9, ?4) → R_1_receive at #2
+  4. `chase Setup_R` — case-split the sources of Setup_R($?3, ~?7, $?2, ~?9) → Init_B at #3
+  5. `chase Psk` — case-split the sources of Psk($?2, $?3, ~?9) → Register_psk at #4
+  6. `chase In` — case-split the sources of In(senc(pair($1, ?4), ~?9)) → isend at #5
+  7. `chase Fr 1` — case-split the sources of Fr(~?9) → fr at #6
+  8. `chase Fr 2` — case-split the sources of Fr(~?7) → fr at #7
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #5  isend
+    consumes: KU(senc(pair($1, ?4), ~?9))
+    actions:  K(senc(pair($1, ?4), ~?9))
+    ⤷ before #2  [In(senc(pair($1, ?4), ~?9))]
+■ #6  fr
+    ⤷ before #4  [Fr(~?9)]
+■ #7  fr
+    ⤷ before #3  [Fr(~?7)]
+■ #4  Register_psk
+    consumes: Fr(~?9)
+    ⤷ before #3  [Psk($?2, $?3, ~?9)]
+■ #3  Init_B
+    consumes: Fr(~?7), Psk($?2, $?3, ~?9)
+    ⤷ before #2  [Setup_R($?3, ~?7, $?2, ~?9)]
+■ #2  R_1_receive
+    consumes: Setup_R($?3, ~?7, $?2, ~?9), In(senc(pair($1, ?4), ~?9))
+    ⤷ before #0  [St_R_1($?3, ~?7, $?2, ~?9, ?4)]
+■ #0  B_2_send
+    consumes: St_R_1($?3, ~?7, $?2, ~?9, ?4)
+    actions:  Secret($?3, $?2, ?4), Running($I, $R, pair($?2, pair($?3, ?4))), Commit($R, $I, pair($?2, pair($?3, ?4))), Honest($?3), Honest($?2)
+constraints: (∀#1. ¬Fresh(?4) @ #1); (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0)))
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
+  certify
 
 end TamaleanSpthy
