@@ -12,7 +12,7 @@ the consequent `C` directly or chases one premise, whose own producers are
 covered by a sub-certificate.
 
 Rules *not* named by the certificate are refuted during replay by `clash`
-(`not_emitter_of_clash`/`not_producer_of_clash`); the certificate only needs to
+(`GTheory.clashAction_sound`/`GTheory.clashFact_sound`); the certificate only needs to
 witness the non-clashing producers.  Storing the index + source pattern (rather
 than the rule value or the bindings) keeps Phase B free of `DecidableEq` on
 rules and lets it re-derive the bindings by re-matching.

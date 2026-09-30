@@ -572,13 +572,6 @@ theorem actionAtIdx_iff_of_toTrace {dt dt' : GDetailedTrace Sig}
   · rintro ⟨hi, hmem⟩
     exact ⟨hlen ▸ hi, (hget i (hlen ▸ hi) hi).symm ▸ hmem⟩
 
-omit X in
-theorem freshUnique_of_toTrace {dt dt' : GDetailedTrace Sig}
-    (h : dt.toTrace = dt'.toTrace) (hfu : dt'.FreshUnique) : dt.FreshUnique := by
-  intro t i j hi hj
-  exact hfu t i j ((actionAtIdx_iff_of_toTrace h _ i).mp hi)
-    ((actionAtIdx_iff_of_toTrace h _ j).mp hj)
-
 /-! ### The formula, on the common labels -/
 
 /-- On a body without message quantifiers, at a `regV`-normal valuation, the two readings
@@ -680,7 +673,7 @@ theorem holds {φ : TraceFormula Sig} (hφ : φ.forallAvoids X.ground.hasRule = 
   exact X.evalT_forall_imp hlab φ hφ _ _ (fun x => by
       show regV.theory.normTerm (.const "") = .const ""
       rw [X.normV_eq]; rfl)
-    (h dt htr (freshUnique_of_toTrace hlab hfu'))
+    (h dt htr (GDetailedTrace.freshUnique_of_toTrace hlab hfu'))
 
 /-- …and so do the statements **modulo the equations** (`tamarinProperty`), through the two
 registries' faithfulness certificates. -/
@@ -947,7 +940,7 @@ theorem sat_of_base {φ : TraceFormula Sig} (hφ : φ.positive = true) {dt : GDe
     φ.Sat regV := by
   have hav' : ∀ rb ∈ dt, rb.exposedAvoid X.ground.hasRule = true := List.all_eq_true.mp hav
   obtain ⟨htr', hlab⟩ := X.traces_B_to_V htr hav'
-  refine ⟨_, htr', freshUnique_of_toTrace hlab hfu, ?_⟩
+  refine ⟨_, htr', GDetailedTrace.freshUnique_of_toTrace hlab hfu, ?_⟩
   have := X.evalT_positive_imp hlab (X.label_normal htr hav') φ hφ _ _ h
   have hdummy : (fun x => regV.theory.normTerm (TraceFormula.dummyTV Sig x)) =
       TraceFormula.dummyTV Sig := by

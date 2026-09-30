@@ -1,9 +1,9 @@
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationTactic
+import TamaleanCore.RefutationInteractive
 import TamaleanCore.RefutationChecker
 import TamaleanCore.ConsumeBridge
 import TamaleanCore.Freshness
-import TamaleanCore.Checker
 import TamaleanCore.Sources
 import TamaleanCore.DSL
 import TamaleanMinimalExample.Pattern
@@ -114,178 +114,35 @@ theorem register_fresh_unique_check :
   check registerPlan
 
 /-!
-## A reachability plan: `running_implies_fresh`
+## A reachability lemma: `running_implies_fresh`
 
 Where `registerPlan` was a *collision* (linear `consumes` ×2 + `freshUnique` +
-`contra`), this is the other supported shape — **reachability** `A@i ⟹ Ex #j. C@j`.
-Negated, the seed is `Running(…)@i ∧ ∀j ¬Fresh(n)@j`; the chase reduces the
-antecedent backward until a step *emits* `Fresh(n)`, contradicting `∀j ¬Fresh(n)@j`.
-
-The reduction sequence mirrors the manual `running_implies_fresh` exactly:
-`actionOrigin` of the `Running` query (only `i1Send` emits it; the other rules
-clash), then a `producer` of its consumed `Fr n` premise (only the attacker `fr`
-rule produces it; the others clash), bottoming at `close contra` — at that leaf
-`fr` has *emitted* `Fresh(n)@j`, the contradiction against the negated consequent.
-The per-rule clash rule-outs need no reduction of their own (`contra` closes them,
-via `not_emitter_of_clash` / `not_producer_of_clash`), so the plan records only the
-two surviving backward steps. -/
+`contra`), this is the other shape — **reachability** `A@i ⟹ Ex #j. C@j`.  `Fresh(n)` is
+MinimalPSK's own action: `i1Send`, the only rule logging `Running("R", "I", …)`, logs
+`Fresh(~n)` in the same step, as `I_1_send` does in `minimal.spthy`.  The stored plans that
+chased the consumed `Fr n` back to the attacker's `fr` were about the built-in `Fresh` action
+that `fr` logs, not about this one, so the lemmas of this section are proved by `certify`.
+-/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
 def runningQ : GActionPattern protocolSig :=
   .ProtoAction .Running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
-/-- The chased freshness premise `Fr(n)`, sharing `n=?2`. -/
-def frQ : GFactPattern protocolSig := .Fr (mv 2)
-
-/-- The refutation **plan** for the reachability lemma `running_implies_fresh`.
-`actionOrigin` the observed `Running`, `producer` its consumed `Fr n`, `close
-contra` (the producer `fr` emits the witnessed `Fresh(n)@j`, refuting `∀j ¬Fresh`). -/
-def runningPlan : Refutation.Plan protocolSig :=
-  .reduce (.actionOrigin runningQ)
-    [.reduce (.producer frQ) []]
-
-/-- **Replaying `runningPlan` by hand** through the framework's reduction
-primitives — `actionAtIdx_origin` (the `actionOrigin` reduction surfacing the
-emitting step + its premises), the per-rule clash rule-outs via
-`not_emitter_of_clash`, then `fact_origin` (the `producer` reduction on the
-consumed `Fr n`) with `not_producer_of_clash` for its rule-outs.  The surviving
-branch (`i1Send ← fr`) realises the existential consequent *positively*: `fr`
-emits `Fresh(n)@j`, which is the `Fresh` witness (and the contradiction the plan's
-`contra` would derive against the negated `∀j ¬Fresh(n)@j`).  This is the
-reachability counterpart of `register_fresh_unique_refute`; the proof body is the
-same backward chase as the manual `running_implies_fresh`, no checker tactic. -/
-theorem running_implies_fresh_refute :
-    tamarinCheckerProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  intro I R n i dt htr _hvalid hrun
-  -- view the antecedent as `runningQ.eval qv`
-  set qv : protocolSig.TermValuation := fun id => [I, R, n].getD id.val (.const "") with hqv
-  have hAeq : runningQ.eval qv = GAction.ProtoAction Action.Running
-      [.const "R", .const "I", GTerm.func Fun.pair [GTerm.func Fun.pair [I, R], n]] := by
-    simp [runningQ, GActionPattern.eval, GTermPattern.eval, mv, pairP, constP, qv]
-  rw [← hAeq] at hrun
-  -- `actionOrigin` reduction: the observed action was emitted by step `i`
-  obtain ⟨hi, hL, hrule, _hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hrun
-  have htheory := registry.step_theory htr hi
-  -- the carrier is no longer identity-normalizing, so the observation stays at `evalT`
-  -- and every parameter below is recovered only up to `normTerm`
-  have hLT : runningQ.evalT dt[i].theory qv ∈ dt[i].label := by
-    unfold GActionPattern.evalT
-    rw [htheory]
-    exact hL
-  rw [Properties.registry_rules] at hrule
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hrule
-  rcases hrule with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
-  all_goals
-    first
-      -- every rule but `i1Send` clashes the Running query: refuted (the `contra` leaf)
-      | exact (not_emitter_of_clash hi hLT
-          (by rw [h, htheory, Properties.registry_theory]; decide)).elim
-      -- `i1Send` is the emitter: chase `Fr(n)`, `producer` it to `fr`, which emits Fresh(n)
-      | (have hn : registry.theory.normTerm (dt[i].valuation ⟨4⟩)
-             = registry.theory.normTerm n := by
-           rw [GStep.mem_label] at hLT
-           obtain ⟨ap, hap, hev⟩ := hLT
-           rw [h] at hap
-           simp only [i1Send, i1SendRule, List.mem_cons,
-             List.not_mem_nil, or_false] at hap
-           subst hap
-           rw [htheory] at hev
-           simp only [runningQ, GActionPattern.evalT, Properties.registry_theory,
-             GTheory.ofRTheoryCS_normAction, GActionPattern.eval,
-             mv, pairP, constP, qv, Properties.normAction_ProtoAction] at hev
-           simp_all
-         have hFr : GFact.Fr (registry.theory.normTerm n) ∈ s₁ := by
-           apply hprem
-           rw [GStep.mem_premise]
-           refine ⟨.Fr (mv 4), ?_, ?_⟩
-           · rw [h]; simp [i1Send, i1SendRule, mv]
-           · rw [htheory]
-             show registry.theory.normFact (GFact.Fr (dt[i].valuation ⟨4⟩)) = _
-             rw [registry.theory.normFact_eq]
-             show GFact.Fr (registry.theory.normTerm (dt[i].valuation ⟨4⟩)) = _
-             rw [hn]
-         -- `producer` reduction on `Fr n`: it was concluded by an earlier step
-         obtain ⟨j, hj, _hji, hCj, hrulej, -⟩ := fact_origin hpre hFr
-         have htheoryj := registry.step_theory htr hj
-         have hfrQ : frQ.evalT registry.theory qv
-             = GFact.Fr (registry.theory.normTerm n) := by
-           show registry.theory.normFact (GFact.Fr (qv ⟨2⟩)) = _
-           rw [registry.theory.normFact_eq]
-           rfl
-         have hCjT : frQ.evalT dt[j].theory qv ∈ dt[j].conclusion := by
-           rw [htheoryj, hfrQ]; exact hCj
-         rw [Properties.registry_rules] at hrulej
-         simp only [List.mem_cons, List.not_mem_nil, or_false] at hrulej
-         rcases hrulej with h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'|h'
-         all_goals
-           first
-             | exact (not_producer_of_clash hj hCjT
-                 (by rw [h', htheoryj, Properties.registry_theory]; decide)).elim
-             -- surviving branch: `fr` emits `Fresh(n)@j` — the existential witness (contra leaf)
-             | (have hn0 : registry.theory.normTerm (dt[j].valuation ⟨0⟩)
-                    = registry.theory.normTerm n := by
-                  rw [GStep.mem_conclusion] at hCjT
-                  obtain ⟨fp, hfp, hcev⟩ := hCjT
-                  rw [h'] at hfp
-                  simp only [AttackerRules.fr, List.mem_cons,
-                    List.not_mem_nil, or_false] at hfp
-                  subst hfp
-                  rw [htheoryj] at hcev
-                  rw [hfrQ] at hcev
-                  simpa [GFactPattern.evalT, GFactPattern.eval, AttackerRules.x,
-                    AttackerRules.x_id, registry.theory.normFact_eq] using hcev
-                refine ⟨j, GDetailedTrace.actionAtIdx_intro hj ?_⟩
-                rw [GStep.mem_label]
-                refine ⟨.Fresh AttackerRules.x, ?_, ?_⟩
-                · rw [h']; simp [AttackerRules.fr]
-                · rw [htheoryj]
-                  show registry.theory.normAction
-                    (GAction.Fresh (dt[j].valuation AttackerRules.x_id)) = _
-                  rw [registry.theory.normAction_eq, registry.theory.normAction_eq]
-                  show GAction.Fresh (registry.theory.normTerm
-                    (dt[j].valuation AttackerRules.x_id)) = _
-                  rw [hn0]
-                  rfl))
-
-/-!
-The **same** reachability lemma, this time via the **structural** `checkPlan` /
-`checkPlan_sound` replaying the *existing* `runningPlan` value unchanged.  We negate
-the goal (`by_contra` → `∀ j, ¬ Fresh(n)@j`), seed the constraint context with the
-observed `Running` antecedent (slot `0`) and the negated consequent as a `noAction`
-(the `Fresh(n)` pattern), realise it with a single `qv` and `iv ⟨0⟩ ↦ i`, and let
-`checkPlan_sound` — fed `runningPlan` and the `by decide`-rechecked acceptance —
-derive `False`.  The `actionOrigin`/`producer` arms surface the emitter (`i1Send`)
-and producer (`fr`) branches; the `contra` leaf closes via the reached `Fresh(n)`
-action contradicting the seeded `noAction`. -/
 /-- The negated reachability consequent as a pattern: `Fresh(n)`, sharing `n=?2`. -/
-def freshC : GActionPattern protocolSig := .Fresh (mv 2)
+def freshC : GActionPattern protocolSig := .ProtoAction .Fresh [mv 2]
 
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_check :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  check runningPlan
+  certify
 
 /-!
-## Disjunctive consequent (the plan decomposes its negated NNF)
+## Disjunctive consequents
 
-`check` reflects the whole disjunction and seeds its negated NNF, a conjunction of
-the two negated reachability claims.  The plan must therefore record the logical
-decomposition before reusing the reachability chase. -/
-
-private def noFreshFormula : NNFFormula protocolSig :=
-  .allT ⟨1⟩ (.atom false (.action freshC ⟨1⟩))
-
-private def finishC : GActionPattern protocolSig := .ProtoAction .Finish []
-
-private def noFinishFormula : NNFFormula protocolSig :=
-  .allT ⟨1⟩ (.atom false (.action finishC ⟨1⟩))
-
-def runningFreshOrFinishPlan : Refutation.Plan protocolSig :=
-  .reduce (.decomposeFormula (.and noFreshFormula noFinishFormula)) [runningPlan]
+`certify` reflects the whole disjunction and seeds its negated NNF, a conjunction of
+the negated disjuncts, in either order. -/
 
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_or_check :
@@ -293,15 +150,7 @@ theorem running_implies_fresh_or_check :
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
-  check runningFreshOrFinishPlan
-
-/-!
-The **swapped** disjuncts produce a syntactically different NNF conjunction, so
-the plan records that structure as well.  Its child is still the same generic
-freshness chase after both conjuncts have been exposed. -/
-
-def runningFinishOrFreshPlan : Refutation.Plan protocolSig :=
-  .reduce (.decomposeFormula (.and noFinishFormula noFreshFormula)) [runningPlan]
+  certify
 
 set_option maxRecDepth 8000 in
 theorem running_implies_finish_or_fresh_check :
@@ -309,16 +158,14 @@ theorem running_implies_finish_or_fresh_check :
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
-  check runningFinishOrFreshPlan
+  certify
 
 /-!
 ## Message-quantified escape and the `nonce_secrecy` formula shape
 
-This exercises the full front-end path for the escape used by the security
-lemmas: `Ex X #r. Reveal(X)@r & Honest(X)@i`.  Negating it changes both
-existentials to universals and its conjunction to a disjunction of negative
-atoms.  The freshness chase only needs the first outer conjunct, but the plan
-must expose that conjunct explicitly.
+The escape used by the security lemmas, `Ex X #r. Reveal(X)@r & Honest(X)@i`.  Negating it
+changes both existentials to universals and its conjunction to a disjunction of negative
+atoms.
 -/
 
 private def revealAtEscape : NNFFormula protocolSig :=
@@ -330,9 +177,6 @@ private def honestAtAntecedent : NNFFormula protocolSig :=
 private def noRevealHonestEscape : NNFFormula protocolSig :=
   .allM .msg ⟨3⟩ (.allT ⟨1⟩ (.or revealAtEscape honestAtAntecedent))
 
-def runningFreshOrRevealPlan : Refutation.Plan protocolSig :=
-  .reduce (.decomposeFormula (.and noFreshFormula noRevealHonestEscape)) [runningPlan]
-
 set_option maxRecDepth 8000 in
 theorem running_implies_fresh_or_reveal_check :
     tamarinProperty
@@ -340,7 +184,7 @@ theorem running_implies_fresh_or_reveal_check :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #j. Fresh(n) @ #j)
           | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
-  check runningFreshOrRevealPlan
+  certify
 
 /-- The first secrecy target for the refutation checker.  It deliberately uses
 the protocol's actual compromise signal: learning a secret nonce is permitted
@@ -892,18 +736,14 @@ theorem noninjective_agreement_B_check :
 ## The full disjunctive running lemma
 
 The roles are quantified, so neither emitter's `.Running` pattern directionally
-matches the query — the `actionOrigin` branches carry fully freshened bodies.
-`stepActionEq` recovers the argument equations (the query and the freshened
-sibling are observations of the same step), `decomposeTermEq` exposes the
-nonce equation, and the `Fresh` witness comes from the built-in `fr` rule that
-produced the consumed `Fr` fact. -/
-
-/-- `Running(S1,S2,⟨⟨I,R⟩,n⟩)` with all five positions quantified. -/
-def runningQAll : GActionPattern protocolSig :=
-  .ProtoAction .Running [mv 0, mv 1, pairP (pairP (mv 2) (mv 3)) (mv 4)]
+matches the query.  The initiator's `i1Send` logs the `Fresh` witness itself; for the
+responder's `b2Send` the nonce must be traced back to an initiator's send unless the psk was
+revealed.  The stored plan for this lemma chased the consumed `Fr` to the attacker's `fr` for
+the built-in `Fresh` action that `fr` logs, which is not this lemma's `Fresh`, so the lemma is
+proved by `certify`. -/
 
 private def noFreshAll : NNFFormula protocolSig :=
-  .allT ⟨1⟩ (.atom false (.action (.Fresh (mv 4)) ⟨1⟩))
+  .allT ⟨1⟩ (.atom false (.action (.ProtoAction .Fresh [mv 4]) ⟨1⟩))
 
 /-- The escape for the five-variable antecedent: the reflected escape variable
 is `?5`. -/
@@ -915,7 +755,7 @@ private def noRevealHonestEscape5 : NNFFormula protocolSig :=
 
 private def runningFullConsequent : TraceFormula protocolSig :=
   .or
-    (.exT ⟨1⟩ (.action (.Fresh (mv 4)) ⟨1⟩))
+    (.exT ⟨1⟩ (.action (.ProtoAction .Fresh [mv 4]) ⟨1⟩))
     (.exM .msg ⟨5⟩ (.exT ⟨1⟩
       (.and (.action (.ProtoAction .Reveal [mv 5]) ⟨1⟩)
         (.action (.ProtoAction .Honest [mv 5]) ⟨0⟩))))
@@ -923,44 +763,6 @@ private def runningFullConsequent : TraceFormula protocolSig :=
 example : runningFullConsequent.toNNF false =
     .and noFreshAll noRevealHonestEscape5 := by
   rfl
-
-def runningFullPlan : Refutation.Plan protocolSig :=
-  .reduce (.decomposeFormula (.and noFreshAll noRevealHonestEscape5))
-    [.reduce (.actionOrigin runningQAll)
-      [-- i1Send branch (conditional body: params freshened to ?6-?10)
-       .reduce (.stepActionEq runningQAll
-          (.ProtoAction .Running
-            [constP "R", constP "I", pairP (pairP (mv 6) (mv 8)) (mv 10)]))
-        [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
-            (pairP (pairP (mv 6) (mv 8)) (mv 10)))
-          [.reduce (.producer (.Fr (mv 10)))
-            [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4)) []]]],
-       -- b2Send branch (params freshened to ?6-?10)
-       .reduce (.stepActionEq runningQAll
-          (.ProtoAction .Running
-            [constP "I", constP "R", pairP (pairP (mv 8) (mv 6)) (mv 10)]))
-        [.reduce (.decomposeTermEq (pairP (pairP (mv 2) (mv 3)) (mv 4))
-            (pairP (pairP (mv 8) (mv 6)) (mv 10)))
-          [.reduce (.producer (.ProtoFact .St_R_1 [mv 6, mv 7, mv 8, mv 9, mv 10]))
-            [.reduce (.producer (.ProtoFact .Setup_R [mv 6, mv 7, mv 8, mv 9]))
-              [.reduce (.producer (.ProtoFact .Psk [mv 8, mv 6, mv 9]))
-                [.reduce (.producer (.In (firstCipherP (mv 10) (mv 9))))
-                  [.reduce (.producer (.KU (firstCipherP (mv 10) (mv 9))))
-                    [.reduce (.producer (.KD (firstCipherP (mv 10) (mv 9))))
-                      [.reduce (.producer (.Out (firstCipherP (mv 10) (mv 9))))
-                        [revealCipherPlan (firstCipherP (mv 10) (mv 9)) (mv 11) (mv 12),
-                         .reduce (.producer (.Fr (mv 10)))
-                           [.reduce (.rewriteObserved (.Fresh (mv 10)) (mv 10) (mv 4)) []]]],
-                     closePskKnowledgePlan (mv 9) (mv 8) (mv 6)
-                       (mv 11) (mv 12) (mv 11) (mv 12) (mv 13)]]]]]]]]]
-
-def runningFullSeed : Ctx protocolSig :=
-  [.observed runningQAll ⟨0⟩,
-   .formula (.and noFreshAll noRevealHonestEscape5)]
-
-example :
-    checkPlan registry minimalPSKSources runningFullSeed runningFullPlan = true := by
-  native_decide
 
 set_option maxRecDepth 8000 in
 /-- **The full disjunctive running lemma**, with quantified roles. -/
@@ -970,7 +772,7 @@ theorem running_implies_fresh_full_check :
         Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
           ==> (Ex #j. Fresh(n) @ #j)
             | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
-  check runningFullPlan using minimalPSKSources
+  certify using minimalPSKSources
 
 /-!
 ## Injective agreement
@@ -1139,7 +941,7 @@ theorem running_implies_fresh_check_with_sources :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  check runningPlan using [anyKUSources]
+  certify using [anyKUSources]
 
 /-!
 ## Timepoint-ordering demos (leaf-first)
@@ -1169,13 +971,13 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
         [.reduce (.freshUnique (mv 2))
           [.close .contra]]]]
 
-/-- Two-hop ordering chain: commit → `i1Send` → `fr`; the `Fresh` witness sits
-two producer edges below the commit, so the leaf needs transitive chaining. -/
+/-- Fresh-witness ordering: commit → `i1Send`.  The `Fresh` witness is `i1Send`'s own action
+(`minimal.spthy`'s `I_1_send`), one producer edge below the commit, so the plan is the
+`Running` witness's one-hop chase. -/
 def commitFreshBeforePlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin commitQA)
     [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 4, mv 1, mv 6, mv 2]))
-      [.reduce (.producer (.Fr (mv 2)))
-        [.close .contra]]]
+      [.close .contra]]
 
 /-- The ordered negated witness: no `Running("I","R",…)` strictly before the
 commit. -/
@@ -1343,12 +1145,18 @@ def noninjectiveAgreementAOrderedPlanFlatShort : Refutation.Plan protocolSig :=
 it through the same front end as `tamarinProperty`: the universal prefix and the antecedent are
 introduced, and the consequent stays the goal. -/
 
+/-- The existential consequent's plan: the only emitter of the `Running` antecedent,
+`i1Send`, logs the `Fresh(n)` witness in the same step, so one `actionOrigin` refutes the
+negation. -/
+def runningOriginPlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin runningQ) []
+
 set_option maxRecDepth 8000 in
 example :
     tamarinCheckerProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  check runningPlan
+  check runningOriginPlan
 
 set_option maxRecDepth 8000 in
 example :

@@ -14,8 +14,12 @@ The framework contributes the built-in fact/action symbols, yielding the
 protocol's fact and action types `GFact Sig` and `GAction Sig`:
 
 * built-in facts `In`, `Out`, `Fr`, `KD`, `KU` and built-in actions `Fresh`,
-  `K`, `KU` are structural constructors — the built-in rules and the
-  framework's syntactic guarantees refer to them generically;
+  `K`, `KU` are structural constructors — the built-in rules and the framework's
+  syntactic guarantees refer to them generically.  The built-in `Fresh` is
+  logged by the attacker's `fr` rule alone; Tamarin's Fresh rule logs no action,
+  so this is a deliberate difference from Tamarin (`AttackerRules.fr`).  It is
+  a constructor of its own, so a model's own action named `Fresh` (a `proto`
+  action, like `minimal.spthy`'s) is never confused with it;
 * everything protocol-specific is a `proto` fact/action: a declared symbol
   applied to a list of terms.
 
@@ -133,6 +137,9 @@ end GFact
 /-- An action fact (trace label) over an action signature: framework built-ins
 plus the protocol's action facts. -/
 inductive GAction (Sig : GActionSignature) where
+  /-- The built-in freshness action, logged by the attacker's `fr` rule alone
+  (`AttackerRules.fr`).  Distinct from every protocol action, a model's own `Fresh`
+  included. -/
   | Fresh : Sig.GTerm → GAction Sig
   | K : Sig.GTerm → GAction Sig
   | KU : Sig.GTerm → GAction Sig
@@ -150,8 +157,10 @@ def wellFormed : GAction Sig → Bool
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
+/-- Printed as the property DSL writes an action, except the built-in `Fresh`: it prints as
+`FreshBuiltin(t)`, since `Fresh(t)` in a lemma is a protocol action. -/
 def toString : GAction Sig → String
-  | .Fresh t => s!"Fresh({t})"
+  | .Fresh t => s!"FreshBuiltin({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>

@@ -388,7 +388,8 @@ vocabulary: `chase Psk` finds the `Psk`-fact in the context and applies its `pro
 reduction; `origin Running` does the same for an observed action; `collide 7` is
 `freshUnique` on `?7`.  A fact or action is named by **the registry's own name for
 it** — `Sig.factName`/`Sig.actionName` (`St_R_1`, `Psk`, `Secret`), the builtin's
-name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`/`Fresh` — which is exactly the spelling
+name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`, and `FreshBuiltin` for the built-in `Fresh` action
+(`Fresh` is a protocol action's name) — which is exactly the spelling
 every rendering prints (the goal, `visualize`, `steps?`, the graph panel).  There
 is no second spelling: the Lean constructor identifier (`Fact.St_R_1`) names the
 symbol when you *write* rules, not when you drive a proof.  Ambiguity is an error
@@ -436,7 +437,7 @@ private def factHeadName (F : Expr) : MetaM (Option Name) := do
 /-- The name of an action pattern's head: the registry's display name. -/
 private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   match_expr (← whnfR A) with
-  | GActionPattern.Fresh _ _ => return some `Fresh
+  | GActionPattern.Fresh _ _ => return some `FreshBuiltin
   | GActionPattern.K _ _ => return some `K
   | GActionPattern.KU _ _ => return some `KU
   | GActionPattern.ProtoAction sig sym _ => do

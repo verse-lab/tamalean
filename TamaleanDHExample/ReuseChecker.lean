@@ -125,15 +125,16 @@ example : isInstance (seed fOrd)
     [(⟨52⟩, ex (ex (ex g (mv 3)) (mv 4)) (mv 5)), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] ρ2
     (saturationMove? baseRegistry ctx3 {}) = true := by decide
 
-/-- `K(('g'^x)^y) @ #i & Fresh(x) @ #j ==> #j < #i`: the syntactic matcher of `K` binds
-`x := ?1`, but the `Fresh` observation needs `x := ?2`, the matcher with the exponents swapped,
-which only matching modulo the theory finds. -/
+/-- `K(('g'^x)^y) @ #i & Corrupt(x) @ #j ==> #j < #i`: the syntactic matcher of `K` binds
+`x := ?1`, but the `Corrupt` observation needs `x := ?2`, the matcher with the exponents
+swapped, which only matching modulo the theory finds.  (`Corrupt` is just a unary action the
+model declares; the test is about matching, not about corruption.) -/
 private def fSwap : TraceFormula S := tamarinFormula
-  All x y #i #j. K(exp(exp("g", x), y)) @ #i & Fresh(x) @ #j ==> #j < #i
+  All x y #i #j. K(exp(exp("g", x), y)) @ #i & Corrupt(x) @ #j ==> #j < #i
 
 private def ctxS : Ctx S :=
   [.formula (seed fSwap), .observed (.K (ex (ex g (mv 1)) (mv 2))) ⟨1⟩,
-   .observed (.Fresh (mv 2)) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
+   .observed (.ProtoAction .Corrupt [mv 2]) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
 
 example : isInstance (seed fSwap) [(⟨51⟩, mv 1), (⟨50⟩, mv 2)] ρ2
     (saturationMove? baseRegistry ctxS {}) = true := by decide
@@ -141,7 +142,7 @@ example : isInstance (seed fSwap) [(⟨51⟩, mv 1), (⟨50⟩, mv 2)] ρ2
 /-- The same exponents swap in an equality guard: `k = ('g'^x)^y` binds `y` once the actions fix
 `k` and `x`, and with `x := ?2` only matching modulo the theory binds it, `y := ?1`. -/
 private def fEq : TraceFormula S := tamarinFormula
-  All k x y #i #j. K(k) @ #i & Fresh(x) @ #j & k = exp(exp("g", x), y) ==> #j < #i
+  All k x y #i #j. K(k) @ #i & Corrupt(x) @ #j & k = exp(exp("g", x), y) ==> #j < #i
 
 private def ctxE : Ctx S := .formula (seed fEq) :: ctxS.drop 1
 

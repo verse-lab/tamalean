@@ -6,7 +6,9 @@ import TamaleanMinimalExample.Pattern
 
 First contact between the example protocol and the derived semantics: the
 attacker's `fr` step fires from the initial state, yielding a valid one-step
-trace.  The full happy-path protocol run follows in plan Step 2.
+trace whose only label is the built-in `Fresh ~0` (Tamarin's Fresh rule logs no action;
+`fr` logs this one, a deliberate difference, see `AttackerRules.fr`).  The full
+happy-path protocol run follows in plan Step 2.
 -/
 
 namespace TamaleanMinimalExample.ExampleTraces
@@ -22,7 +24,7 @@ def frStep : GStep protocolSig :=
 -- Side conditions are decidable and hold
 example : frStep.sideConditionsHold := by decide
 
--- `fr` fires from no premises, emitting `Fresh ~0` and producing `Fr ~0`
+-- `fr` fires from no premises, logging the built-in `Fresh ~0` and producing `Fr ~0`
 example : (AttackerRules.fr protocolSig).rule.Fires (fun _ => .fresh 0)
     ↑([] : List (GFact protocolSig))
     ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig))
@@ -58,6 +60,9 @@ example : GDetailedTrace.FreshUnique [frStep] := by
   intro t i j ⟨hi, _⟩ ⟨hj, _⟩
   simp only [List.length_singleton] at hi hj
   omega
+
+/-- The step's label is the built-in `Fresh ~0`, never a protocol action. -/
+example : frStep.label = ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig)) := rfl
 
 /-- Existential trace property: some valid trace generates a fresh name. -/
 example : registry.existsTrace

@@ -187,8 +187,9 @@ def conclusionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
     | .Out _ | .ProtoFact _ _ => true
     | _ => false
 
-/-- Protocol rules emit only protocol actions.  `Fresh`, `K`, `KU` labels are
-emitted exclusively by built-in rules. -/
+/-- Protocol rules emit only protocol actions.  The built-in `Fresh`, `K`, `KU` labels are
+emitted exclusively by built-in rules (a model's own action named `Fresh` is a protocol
+action). -/
 def actionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
   rule.actions.all fun ap =>
     match ap with
