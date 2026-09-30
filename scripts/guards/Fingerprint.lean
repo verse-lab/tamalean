@@ -33,6 +33,24 @@ declaration the plan search and the models' registries run:
 * `X module`: every module the compiled code of the search itself (without the visualizer and
   the models) comes from.
 
+A few names embed the module they were made in: a `private` declaration and its auxiliary
+constants (`_private.<module>.0.<name>`), a hygienic name (`x._@.<module>…`, among them the
+universe parameter of an inductive type's auxiliary constructions), an auxiliary lemma
+(`<module>._auxLemma.<n>`) and a syntax auxiliary (`_aux_<module>___…`, the dots written `_`);
+and a syntax declaration quotes the names of the parsers it calls.  To compare two trees whose
+modules have different names, give the new tree's run a table of new and old module names, one
+tab-separated pair per line (`#` starts a comment):
+
+    FP_OUT=fp.tsv FP_MODULE_MAP=map.tsv lake env lean scripts/guards/Fingerprint.lean
+
+Every name, hash and module the run writes then uses the old tree's module names.  A pair that
+renames a library root (`NewRoot.X` and `OldRoot.X`) renames the namespace too: a name whose
+root is `NewRoot` is written with `OldRoot`.  `python3 scripts/restructure/move.py --fp-map
+map.tsv` writes the table for the moves that script makes.  What no table maps: the number of a
+hygiene context (`_@.<module>.<n>._hygCtx`) that Lean derives from source text the rename
+changed, and the order in which the compiler numbers a declaration's specializations (which
+`compare.py` already reads up to their names).
+
 The file is a script, not a library module: no library imports it, so it never slows a build.
 -/
 
@@ -44,6 +62,156 @@ namespace TamaleanGuards
 def libs : List Name :=
   [`TamaleanCore, `TamaleanTheories, `TamaleanMinimalExample, `TamaleanDHExample,
     `TamaleanXorExample, `TamaleanSpthy]
+
+/-- New module names to old ones (`FP_MODULE_MAP`), with the renamed library roots. -/
+structure ModuleMap where
+  mods : Std.HashMap Name Name := {}
+  roots : Std.HashMap Name Name := {}
+  /-- `mods` as text, for the names in IR bodies. -/
+  modText : Std.HashMap String String := {}
+  /-- `mods` with dots written `_`, as in a syntax auxiliary's name `_aux_<module>___…`. -/
+  auxText : Std.HashMap String String := {}
+  /-- `roots` as text: `(new, old)` pairs to replace at the start of a name in an IR body. -/
+  rootText : Array (String × String) := #[]
+
+def ModuleMap.isEmpty (mm : ModuleMap) : Bool := mm.mods.isEmpty
+
+def readModuleMap : IO ModuleMap := do
+  let some path ← IO.getEnv "FP_MODULE_MAP" | return {}
+  let mut mods : Std.HashMap Name Name := {}
+  let mut roots : Std.HashMap Name Name := {}
+  for line in ← IO.FS.lines path do
+    let line := line.trimAscii.toString
+    if line.isEmpty || line.startsWith "#" then continue
+    match line.splitOn "\t" with
+    | [new, old] =>
+      let (new, old) := (new.toName, old.toName)
+      if new == old then continue
+      mods := mods.insert new old
+      if new.getRoot != old.getRoot then roots := roots.insert new.getRoot old.getRoot
+    | _ => throw <| IO.userError s!"FP_MODULE_MAP: not a pair of modules: {line}"
+  let modText := mods.fold (init := {}) fun m new old => m.insert new.toString old.toString
+  let mangle := fun (n : Name) => n.toString.replace "." "_"
+  let auxText := mods.fold (init := {}) fun m new old => m.insert (mangle new) (mangle old)
+  let mut rootText : Array (String × String) := #[]
+  for (new, old) in roots.toList do
+    for pre in [" ", "(", "[", "{", ",", "\n", ".0.", "_at_."] do
+      rootText := rootText.push (s!"{pre}{new}.", s!"{pre}{old}.")
+  return { mods, roots, modText, auxText, rootText }
+
+/-- A name's components, root first. -/
+def comps (n : Name) : List Name := n.components
+
+/-- The name with components `cs`, built with the constructors: `Name.append` would read a
+component `_hyg` as a macro scope. -/
+def ofComps (cs : List Name) : Name :=
+  cs.foldl (init := .anonymous) fun
+    | acc, .str _ s => .str acc s
+    | acc, .num _ k => .num acc k
+    | acc, .anonymous => acc
+
+def ModuleMap.oldModule (mm : ModuleMap) (m : Name) : Name :=
+  match mm.mods.get? m with
+  | some old => old
+  | none => match mm.roots.get? m.getRoot with
+    | some old => ofComps (old :: (comps m).drop 1)
+    | none => m
+
+/-- The longest prefix of `cs` made of string components that is a mapped module, mapped, and
+the rest. -/
+def ModuleMap.modPrefix (mm : ModuleMap) (cs : List Name) : List Name :=
+  -- a hygienic name made in a quotation reads `_@._internal.<n>.<module>…`
+  let (pre, cs) := match cs with
+    | c :: k :: rest => if c == `_internal && k.isNum then ([c, k], rest) else ([], cs)
+    | _ => ([], cs)
+  let strs := cs.takeWhile fun c => c.isStr && c != `_hyg && c != `_hygCtx
+  let rec go : Nat → List Name
+    | 0 => pre ++ cs
+    | k + 1 =>
+      let m := ofComps (strs.take (k + 1))
+      if mm.mods.contains m || mm.roots.contains m.getRoot then
+        pre ++ comps (mm.oldModule m) ++ cs.drop (k + 1)
+      else go k
+  go strs.length
+
+/-- A syntax auxiliary's component `_aux_<module>___<rest>`, with the old module. -/
+def ModuleMap.oldAux (mm : ModuleMap) (s : String) : String :=
+  match (s.drop 5).toString.splitOn "___" with
+  | m :: rest@(_ :: _) =>
+    if s.startsWith "_aux_" then
+      match mm.auxText.get? m with
+      | some old => "_aux_" ++ "___".intercalate (old :: rest)
+      | none => s
+    else s
+  | _ => s
+
+/-- The old tree's name for `n`: the module a private, hygienic, auxiliary-lemma or syntax
+auxiliary name embeds (`_private.<module>.0.x`, `x._@.<module>…`, `<module>._auxLemma.<n>`,
+`_aux_<module>___…`), and the renamed roots. -/
+partial def ModuleMap.oldName (mm : ModuleMap) (n : Name) : Name :=
+  if mm.isEmpty then n else
+    let cs := comps n
+    match cs.findIdx? (· == `_auxLemma) with
+    | some k => ofComps (comps (mm.oldModule (ofComps (cs.take k))) ++ cs.drop k)
+    | none => ofComps (decl true cs)
+where
+  /-- The components of a name; `start`: they begin a declaration name (at the start of the
+  name, after a private prefix, or naming where a specialization was made), whose root is
+  renamed. -/
+  decl (start : Bool) : List Name → List Name
+    | [] => []
+    | c :: cs =>
+      if c == `_private then
+        -- `_private.<module>.0.<name>`
+        let m := cs.takeWhile (·.isStr)
+        match cs.drop m.length with
+        | k :: rest => c :: comps (mm.oldModule (ofComps m)) ++ k :: decl true rest
+        | [] => c :: cs
+      else if c == .str .anonymous "_@" then c :: mm.modPrefix cs
+      else if c == `_at_ then c :: decl true cs
+      else
+        let c := if start then mm.roots.getD c c else c
+        let c := match c with
+          | .str .anonymous s => if s.startsWith "_aux_" then .str .anonymous (mm.oldAux s) else c
+          | _ => c
+        c :: decl false cs
+
+/-- `seg`, the text after a `_private.` or `_@.`, with the new module it starts with replaced by
+the old one.  The module is followed by `0` (a private name), by `_hyg` or `_hygCtx`, or by a
+number (a hygienic name); a hygienic name made in a quotation first reads `_internal.<n>`. -/
+def ModuleMap.oldModuleAt (mm : ModuleMap) (seg : String) : String :=
+  let parts := seg.splitOn "."
+  let (keep, parts) := match parts with
+    | "_internal" :: k :: rest =>
+      if k.all Char.isDigit then (["_internal", k], rest) else ([], parts)
+    | _ => ([], parts)
+  let ends := fun (p : String) =>
+    p == "_hyg" || p == "_hygCtx" || (!p.isEmpty && p.all Char.isDigit)
+  let rec go : Nat → String
+    | 0 => seg
+    | k + 1 =>
+      match mm.modText.get? (".".intercalate (parts.take (k + 1))), parts[k + 1]? with
+      | some old, some next =>
+        if ends next then ".".intercalate (keep ++ old :: parts.drop (k + 1)) else go k
+      | _, _ => go k
+  go (min (parts.length - 1) 8)
+
+/-- An IR body with the old tree's module names, and the renamed roots. -/
+def ModuleMap.oldText (mm : ModuleMap) (s : String) : String := Id.run do
+  if mm.isEmpty then return s
+  let mut s := s
+  for marker in ["_private.", "_@."] do
+    match s.splitOn marker with
+    | first :: rest@(_ :: _) =>
+      s := first ++ String.join (rest.map fun seg => marker ++ mm.oldModuleAt seg)
+    | _ => pure ()
+  match s.splitOn "_aux_" with
+  | first :: rest@(_ :: _) =>
+    s := first ++ String.join (rest.map fun seg => mm.oldAux ("_aux_" ++ seg))
+  | _ => pure ()
+  for (new, old) in mm.rootText do
+    s := s.replace new old
+  return s
 
 def modOf (env : Environment) (n : Name) : Name :=
   match env.getModuleIdxFor? n with
@@ -58,10 +226,78 @@ def normName (env : Environment) (n : Name) : Name :=
     `TamaleanCore ++ n
   else n
 
-def normExpr (env : Environment) (e : Expr) : Expr :=
+/-- `l` with every universe parameter renamed by `f`. -/
+def mapLevel (f : Name → Name) : Level → Level
+  | .param n => .param (f n)
+  | .succ l => .succ (mapLevel f l)
+  | .max a b => .max (mapLevel f a) (mapLevel f b)
+  | .imax a b => .imax (mapLevel f a) (mapLevel f b)
+  | l => l
+
+/-- The number a `Nat` literal denotes, as `ToExpr Nat` writes it. -/
+def natLit? (e : Expr) : Option Nat :=
+  match e with
+  | .lit (.natVal n) => some n
+  | _ => if e.isAppOfArity ``OfNat.ofNat 3 then
+      match e.appFn!.appArg! with
+      | .lit (.natVal n) => some n
+      | _ => none
+    else none
+
+/-- The name `e` quotes, if it is a name written with literals: `Name.anonymous`, and
+`Name.mkStr` and `Name.mkNum` (or the constructors `Name.str` and `Name.num`, then `true`), or
+`Name.mkStr1`…`Name.mkStr8`. -/
+partial def quotedName? (e : Expr) : Option (Name × Bool) := do
+  let some c := e.getAppFn.constName? | none
+  let args := e.getAppArgs
+  if c == ``Name.anonymous && args.isEmpty then return (.anonymous, false)
+  if (c == ``Name.mkStr || c == ``Name.str) && args.size == 2 then
+    let .lit (.strVal s) := args[1]! | none
+    return (.str (← quotedName? args[0]!).1 s, c == ``Name.str)
+  if (c == ``Name.mkNum || c == ``Name.num) && args.size == 2 then
+    return (.num (← quotedName? args[0]!).1 (← natLit? args[1]!), c == ``Name.num)
+  if c == Name.str ``Name s!"mkStr{args.size}" && 1 ≤ args.size && args.size ≤ 8 then
+    let n ← args.foldlM (init := Name.anonymous) fun n a => do
+      let .lit (.strVal s) := a | none
+      return .str n s
+    return (n, false)
+  none
+
+/-- `n` quoted as `quotedName?` reads it: with `Name.mkStr1`…`Name.mkStr8` if its at most eight
+components are strings, else with `Name.mkStr` and `Name.mkNum`, or with the constructors. -/
+def quoteName (ctors : Bool) (n : Name) : Expr :=
+  let cs := n.components
+  if !ctors && cs.all (·.isStr) && 1 ≤ cs.length && cs.length ≤ 8 then
+    mkAppN (mkConst (Name.str ``Name s!"mkStr{cs.length}"))
+      (cs.toArray.map fun c => mkStrLit (c.getString!))
+  else go n
+where
+  go : Name → Expr
+    | .anonymous => mkConst ``Name.anonymous
+    | .str p s => mkApp2 (mkConst (if ctors then ``Name.str else ``Name.mkStr)) (go p) (mkStrLit s)
+    | .num p k => mkApp2 (mkConst (if ctors then ``Name.num else ``Name.mkNum)) (go p) (mkNatLit k)
+
+/-- `e` with every constant renamed by `f`, and every structure projection, universe parameter
+and quoted name by `g`.  A universe parameter an inductive type's auxiliary constructions
+introduce is a hygienic name, `v._@.<module>…`, and a syntax declaration quotes the names of
+the parsers it calls, private ones included. -/
+partial def mapExpr (f g : Name → Name) (e : Expr) : Expr :=
   e.replace fun
-    | .const n ls => some (.const (normName env n) ls)
+    | .const n ls => some (.const (f n) (ls.map (mapLevel g)))
+    | .sort l => some (.sort (mapLevel g l))
+    | .proj s i b => some (.proj (g s) i (mapExpr f g b))
+    | e@(.app ..) => match quotedName? e with
+      | some (n, ctors) => let n' := g n; if n' == n then none else some (quoteName ctors n')
+      | none => none
     | _ => none
+
+/-- `e` with the old tree's names. -/
+def rawExpr (mm : ModuleMap) (e : Expr) : Expr :=
+  if mm.isEmpty then e else mapExpr mm.oldName mm.oldName e
+
+/-- `e` with the old tree's names and Mathlib's collection API renamed into `TamaleanCore`. -/
+def normExpr (mm : ModuleMap) (env : Environment) (e : Expr) : Expr :=
+  mapExpr (fun n => mm.oldName (normName env n)) mm.oldName e
 
 /-- One bit per axiom of interest; anything else sets bit 64. -/
 def axBit : Name → Nat
@@ -190,22 +426,22 @@ def weaken (body : String) : String :=
 
 /-- Hashes of a declaration's IR, with each specialization it calls (or is) replaced by the
 specialization's own hash: exactly, and after `weaken`. -/
-partial def canonIR (env : Environment) (n : Name) :
+partial def canonIR (mm : ModuleMap) (env : Environment) (n : Name) :
     StateM (Std.HashMap Name (UInt64 × UInt64)) (UInt64 × UInt64) := do
   if let some h := (← get).get? n then return h
   modify (·.insert n (0, 0))
   let h ← match IR.findEnvDecl env n with
-    | none => pure (hash n.toString, hash n.toString)
+    | none => pure (hash (mm.oldName n).toString, hash (mm.oldName n).toString)
     | some d => do
       let mut body := toString (format d)
       let mut weak := body
       let specs := (IR.collectUsedDecls env [d]).toList.filter isSpec
       let specs := specs.toArray.qsort (fun a b => a.toString.length > b.toString.length)
       for u in specs do
-        let (hu, wu) ← if u == n then pure (0, 0) else canonIR env u
+        let (hu, wu) ← if u == n then pure (0, 0) else canonIR mm env u
         body := body.replace u.toString s!"SPEC{hu}"
         weak := weak.replace u.toString s!"SPEC{wu}"
-      pure (hash body, hash (weaken weak))
+      pure (hash (mm.oldText body), hash (weaken (mm.oldText weak)))
   modify (·.insert n h)
   return h
 
@@ -250,6 +486,7 @@ def hex (h : UInt64) : String := String.ofList (Nat.toDigits 16 h.toNat)
 run_meta do
   let env ← getEnv
   let out := (← IO.getEnv "FP_OUT").getD "fingerprint.tsv"
+  let mm ← readModuleMap
   let mut lines : Array String := #[]
   let mut modelRoots : List Name := []
   let fingerprinted := env.constants.toList.filter fun (n, _) => libs.contains (modOf env n).getRoot
@@ -257,16 +494,17 @@ run_meta do
   for (n, ci) in fingerprinted do
     let lib := (modOf env n).getRoot
     unless libs.contains lib do continue
+    let lib' := (mm.oldModule (modOf env n)).getRoot
     let kind := match ci with
       | .thmInfo _ => "thm" | .defnInfo _ => "def" | .axiomInfo _ => "ax"
       | .opaqueInfo _ => "opaque" | .inductInfo _ => "ind" | .ctorInfo _ => "ctor"
       | .recInfo _ => "rec" | .quotInfo _ => "quot"
     let (vh, vn) := match ci.value? (allowOpaque := true) with
-      | some v => (hex (hash v), hex (hash (normExpr env v)))
+      | some v => (hex (hash (rawExpr mm v)), hex (hash (normExpr mm env v)))
       | none => ("-", "-")
     let ax := masks.getD n 0
-    let (th, tn) := (hex (hash ci.type), hex (hash (normExpr env ci.type)))
-    lines := lines.push s!"C\t{n}\t{lib}\t{kind}\t{th}\t{vh}\t{tn}\t{vn}\t{ax}"
+    let (th, tn) := (hex (hash (rawExpr mm ci.type)), hex (hash (normExpr mm env ci.type)))
+    lines := lines.push s!"C\t{mm.oldName n}\t{lib'}\t{kind}\t{th}\t{vh}\t{tn}\t{vn}\t{ax}"
     if lib != `TamaleanCore && ci matches .defnInfo _ && modelHeads.contains (resultHead ci.type)
     then modelRoots := n :: modelRoots
   let present := fun (ns : List Name) => ns.filter env.contains
@@ -275,14 +513,15 @@ run_meta do
   let mut cst : Std.HashMap Name (UInt64 × UInt64) := {}
   for n in seen.toList do
     let body := match IR.findEnvDecl env n with
-      | some d => toString (format d)
+      | some d => mm.oldText (toString (format d))
       | none => "<none>"
-    let ((c, w), cst') := (canonIR env n).run cst
+    let ((c, w), cst') := (canonIR mm env n).run cst
     cst := cst'
     let tag := if isSpec n then "S" else "I"
-    lines := lines.push s!"{tag}\t{n}\t{modOf env n}\t{hex (hash body)}\t{hex c}\t{hex w}"
+    lines := lines.push
+      s!"{tag}\t{mm.oldName n}\t{mm.oldModule (modOf env n)}\t{hex (hash body)}\t{hex c}\t{hex w}"
   for n in (irClosure env (present searchRoots)).toList do
-    mods := mods.insert (modOf env n)
+    mods := mods.insert (mm.oldModule (modOf env n))
   for m in mods.toList do
     lines := lines.push s!"X\t{m}"
   IO.FS.writeFile out (String.intercalate "\n" (lines.qsort (· < ·)).toList ++ "\n")

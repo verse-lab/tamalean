@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Move Tamalean's modules into one folder per semantic layer, and rename `TamaleanTheories`.
+
+The moves are pure renames, generated from a table (`module-map.tsv`, next to this script), so
+the commits they produce can be regenerated on any new base instead of rebased:
+
+    git reset --hard <base>
+    python3 scripts/restructure/move.py --phase core --apply --commit
+    python3 scripts/restructure/move.py --phase theories --apply --commit
+
+Phases, one commit each:
+
+* `core`: `git mv` every `TamaleanCore` module into its folder (`TamaleanCore/<Layer>/X.lean`,
+  `TamaleanCore/Proof/<Sub>/X.lean`); rewrite the module names on every `import` line; and, in
+  Markdown and in Lean comments only, rewrite `TamaleanCore/X.lean` paths (a `:line` suffix is
+  kept), dotted module names that name nothing but a module (`TamaleanCore.Rewrite`, not
+  `TamaleanCore.Refutation`, which is also a namespace), and bare `X.lean` citations of a
+  module whose file name changes.  Import blocks keep their length, so no line citation moves.
+* `theories`: `git mv TamaleanTheories Theories` and its root file, move each single-file theory
+  into a folder of its own with a new umbrella module, and replace the word `TamaleanTheories`
+  by `Theories` in every tracked text file: imports, namespaces, qualified names, the
+  frontend's emitted text, the lakefile, the scripts and the docs.  The files of this script
+  are left alone.
+
+Without `--apply` the script prints what it would do and changes nothing.  It refuses to run
+on a tree with uncommitted changes, on a tree the table does not cover (a rebase brought a new
+module), or on a tree the phase was already applied to.
+
+`--fp-map PATH` writes the table `scripts/guards/Fingerprint.lean` reads as `FP_MODULE_MAP`:
+every new module name with the old one, for both phases, so that a fingerprint of the moved
+tree can be compared with one of the tree before it.
+"""
+
+import argparse
+import collections
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+IMPORT_RE = re.compile(r'^(\s*(?:public\s+)?(?:meta\s+)?import\s+)([^-]*?)(\s*(?:--.*)?)$')
+TEXT_EXT = ('.lean', '.md', '.toml', '.py', '.yml', '.yaml')
+CORE, OLD_THEORIES, NEW_THEORIES = 'TamaleanCore', 'TamaleanTheories', 'Theories'
+
+
+def git(repo, *args, check=True):
+    return subprocess.run(['git', '-C', repo, *args], capture_output=True, text=True,
+                          check=check).stdout
+
+
+def tracked(repo):
+    return [f for f in git(repo, 'ls-files').split('\n') if f]
+
+
+def mod_path(mod):
+    return mod.replace('.', '/') + '.lean'
+
+
+def path_mod(path):
+    return path[:-len('.lean')].replace('/', '.')
+
+
+def own_files(repo):
+    """This script and its table, relative to the repository (left out of every rewrite)."""
+    rel = os.path.relpath(HERE, os.path.abspath(repo))
+    return rel if not rel.startswith('..') else None
+
+
+def read_map(path):
+    """Rows `(old, new, imports)`; `old` is `-` for a new module, `imports` its import list."""
+    rows = []
+    with open(path, encoding='utf-8') as fh:
+        for n, line in enumerate(fh, 1):
+            line = line.rstrip('\n')
+            if not line.strip() or line.startswith('#'):
+                continue
+            cells = line.split('\t')
+            if len(cells) not in (2, 3):
+                sys.exit(f'{path}:{n}: expected old, new and optionally imports')
+            old, new = cells[0].strip(), cells[1].strip()
+            imports = cells[2].split() if len(cells) == 3 else []
+            rows.append((old, new, imports))
+    olds = collections.Counter(o for o, _, _ in rows if o != '-')
+    news = collections.Counter(n for _, n, _ in rows)
+    dup = [m for m, k in (olds + news).items() if k > 1 and (olds[m] > 1 or news[m] > 1)]
+    if dup:
+        sys.exit(f'{path}: modules listed twice: {dup}')
+    return rows
+
+
+# ------------------------------------------------------------------------------------------
+# Names that are more than a module
+# ------------------------------------------------------------------------------------------
+
+DECL_RE = re.compile(r'^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|partial|unsafe|'
+                     r'nonrec)\s+)*(?:class\s+inductive|class|structure|inductive|def|abbrev|'
+                     r'theorem|lemma|instance|opaque|axiom)\s+([^\s:({\[]+)')
+NS_RE = re.compile(r'^\s*namespace\s+(\S+)')
+SECTION_RE = re.compile(r'^\s*(?:(?:public|noncomputable)\s+)*(?:section|mutual)\b\s*(\S*)')
+END_RE = re.compile(r'^\s*end\b\s*(\S*)')
+
+
+def declared_names(repo, files, lib):
+    """Every namespace and declaration of library `lib`, with all their prefixes.  A dotted name
+    among them is a reference to a namespace or a declaration, whether or not a module has the
+    same name, so the rewrite leaves it alone."""
+    out = set()
+    for f in files:
+        if not (f.startswith(lib) and f.endswith('.lean')):
+            continue
+        stack = []                       # ('ns', [components]) or ('sec', name)
+        with open(os.path.join(repo, f), encoding='utf-8') as fh:
+            text = fh.read()
+        code = ''.join(re.sub(r'[^\n]', ' ', seg) if is_comment else seg
+                       for is_comment, seg in comment_segments(text))
+        for line in code.split('\n'):
+            m = NS_RE.match(line)
+            if m:
+                stack.append(('ns', m.group(1).split('.')))
+                continue
+            m = SECTION_RE.match(line)
+            if m:
+                stack.append(('sec', m.group(1)))
+                continue
+            m = END_RE.match(line)
+            if m and stack:
+                stack.pop()
+                continue
+            m = DECL_RE.match(line)
+            if m:
+                name = m.group(1)
+                ns = [c for kind, cs in stack if kind == 'ns' for c in cs]
+                full = name[len('_root_.'):].split('.') if name.startswith('_root_.') \
+                    else ns + name.split('.')
+                for k in range(1, len(full) + 1):
+                    out.add('.'.join(full[:k]))
+            ns = [c for kind, cs in stack if kind == 'ns' for c in cs]
+            for k in range(1, len(ns) + 1):
+                out.add('.'.join(ns[:k]))
+    return out
+
+
+# ------------------------------------------------------------------------------------------
+# Text rewriting (pure functions)
+# ------------------------------------------------------------------------------------------
+
+def rewrite_imports(text, table):
+    """Rewrite the module names on `import` lines; the line count never changes."""
+    out, changed = [], 0
+    for line in text.split('\n'):
+        m = IMPORT_RE.match(line)
+        if m:
+            toks = m.group(2).split()
+            new = [table.get(t, t) for t in toks]
+            if new != toks:
+                changed += 1
+                line = m.group(1) + ' '.join(new) + m.group(3)
+        out.append(line)
+    return '\n'.join(out), changed
+
+
+PATH_RE = re.compile(r'(?<![A-Za-z0-9_.])TamaleanCore/([A-Za-z0-9_/]+)\.lean')
+DOT_RE = re.compile(r'(?<![A-Za-z0-9_.])TamaleanCore(?:\.[A-Za-z0-9_]+)+')
+
+
+def bare_re(base):
+    return re.compile(r'(?<![A-Za-z0-9_/.])' + re.escape(base) + r'\.lean')
+
+
+def comment_segments(text):
+    """Split Lean source into (is_comment, text) segments: `--` and nested `/- -/` comments,
+    doc comments included; string literals are code."""
+    segments, i, n, depth, start = [], 0, len(text), 0, 0
+    while i < n:
+        if text.startswith('/-', i):
+            if depth == 0:
+                segments.append((False, text[start:i]))
+                start = i
+            depth += 1
+            i += 2
+            continue
+        if depth and text.startswith('-/', i):
+            depth -= 1
+            i += 2
+            if depth == 0:
+                segments.append((True, text[start:i]))
+                start = i
+            continue
+        if depth == 0 and text.startswith('--', i):
+            j = text.find('\n', i)
+            j = n if j < 0 else j
+            segments.append((False, text[start:i]))
+            segments.append((True, text[i:j]))
+            start = i = j
+            continue
+        if depth == 0 and text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            i = j + 1
+            continue
+        if depth == 0 and text[i] == "'" and i + 2 < n and (text[i + 2] == "'" or text[i + 1] == '\\'):
+            i += 3 if text[i + 2] == "'" else 4    # a character literal such as '"'
+            continue
+        i += 1
+    segments.append((depth > 0, text[start:]))
+    return segments
+
+
+def rewrite_doc_refs(text, table, not_modules, renamed_bases, lean):
+    """Paths, module-only dotted names and bare citations of renamed files.  In a Lean file only
+    comments are touched: a dotted name in code is a namespace or a declaration."""
+    def fix_path(m):
+        new = table.get(CORE + '.' + m.group(1).replace('/', '.'))
+        return mod_path(new) if new else m.group(0)
+
+    def fix_dot(m):
+        name = m.group(0)
+        return table[name] if name in table and name not in not_modules else name
+
+    def fix(seg):
+        seg = DOT_RE.sub(fix_dot, PATH_RE.sub(fix_path, seg))
+        for old, new in renamed_bases.items():
+            seg = bare_re(old).sub(new + '.lean', seg)
+        return seg
+
+    if not lean:
+        return fix(text)
+    return ''.join(fix(seg) if is_comment else seg for is_comment, seg in comment_segments(text))
+
+
+def rename_theories(text):
+    return re.sub(r'(?<![A-Za-z0-9_])' + OLD_THEORIES + r'(?![A-Za-z0-9_])', NEW_THEORIES, text)
+
+
+# ------------------------------------------------------------------------------------------
+# The phases
+# ------------------------------------------------------------------------------------------
+
+def core_table(rows):
+    return {o: n for o, n, _ in rows if o.split('.')[0] == CORE and o != '-' and o != n}
+
+
+def theories_rows(rows):
+    return [(o, n, i) for o, n, i in rows if n.split('.')[0] == NEW_THEORIES]
+
+
+def text_files(repo, files):
+    skip = own_files(repo)
+    return [f for f in files if f.endswith(TEXT_EXT) and f != 'lake-manifest.json'
+            and not (skip and f.startswith(skip + '/'))]
+
+
+def preflight(repo, rows, phase):
+    if git(repo, 'status', '--porcelain', '--untracked-files=no').strip():
+        sys.exit('refusing: the working tree has uncommitted changes')
+    files = tracked(repo)
+    mods = {path_mod(f) for f in files if f.endswith('.lean')}
+    if phase == 'core':
+        mapped = {o for o, _, _ in rows if o.split('.')[0] == CORE}
+        targets = {n for o, n, _ in rows if o in mapped and o != n}
+        if targets & mods:
+            sys.exit(f'refusing: already moved ({sorted(targets & mods)[:3]} exist)')
+        core = {m for m in mods if m.split('.')[0] == CORE}
+        if core - mapped:
+            sys.exit(f'refusing: modules the table does not cover: {sorted(core - mapped)}')
+        if mapped - core:
+            sys.exit(f'refusing: the table lists modules the tree does not have: '
+                     f'{sorted(mapped - core)}')
+    else:
+        if any(m.split('.')[0] == NEW_THEORIES for m in mods):
+            sys.exit('refusing: `Theories` already exists')
+        old = {m for m in mods if m.split('.')[0] == OLD_THEORIES}
+        mapped = {o for o, _, _ in theories_rows(rows) if o != '-'}
+        if old - mapped:
+            sys.exit(f'refusing: modules the table does not cover: {sorted(old - mapped)}')
+        if mapped - old:
+            sys.exit(f'refusing: the table lists modules the tree does not have: '
+                     f'{sorted(mapped - old)}')
+    return files
+
+
+def write(repo, f, text, apply):
+    if apply:
+        with open(os.path.join(repo, f), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+
+
+def phase_core(repo, rows, apply, verbose):
+    files = preflight(repo, rows, 'core')
+    table = core_table(rows)
+    not_modules = declared_names(repo, files, CORE)
+    bases = collections.Counter(m.split('.')[-1] for m in table.values())
+    renamed_bases = {o.split('.')[-1]: n.split('.')[-1] for o, n in table.items()
+                     if o.split('.')[-1] != n.split('.')[-1]}
+    for old, new in renamed_bases.items():
+        # a bare `old.lean` is rewritten only if no other core module is still called `old`
+        if bases[old]:
+            sys.exit(f'refusing: the file name {old}.lean stays in use, so a bare citation of it '
+                     'is ambiguous')
+    for old, new in sorted(table.items()):
+        src, dst = mod_path(old), mod_path(new)
+        print(f'git mv {src} {dst}')
+        if apply:
+            os.makedirs(os.path.join(repo, os.path.dirname(dst)), exist_ok=True)
+            git(repo, 'mv', src, dst)
+    stats = collections.Counter()
+    for f in text_files(repo, tracked(repo) if apply else files):
+        with open(os.path.join(repo, f), encoding='utf-8') as fh:
+            text = fh.read()
+        new = text
+        if f.endswith('.lean'):
+            new, k = rewrite_imports(new, table)
+            stats['import lines'] += k
+        imported = new
+        new = rewrite_doc_refs(new, table, not_modules, renamed_bases, lean=f.endswith('.lean'))
+        if new != text:
+            stats['files changed'] += 1
+            for k, (a, b) in enumerate(zip(imported.split('\n'), new.split('\n')), 1):
+                if a != b:
+                    stats['doc and comment lines'] += 1
+                    if verbose:
+                        print(f'{f}:{k}: {b.strip()}')
+            write(repo, f, new, apply)
+    print(dict(stats))
+
+
+def phase_theories(repo, rows, apply, verbose):
+    files = preflight(repo, rows, 'theories')
+    steps = [(OLD_THEORIES, NEW_THEORIES), (OLD_THEORIES + '.lean', NEW_THEORIES + '.lean')]
+    for old, new, _ in theories_rows(rows):          # a theory's own folder
+        if old == '-':
+            continue
+        plain = NEW_THEORIES + old[len(OLD_THEORIES):]
+        if new != plain:
+            steps.append((mod_path(plain), mod_path(new)))
+    for src, dst in steps:
+        print(f'git mv {src} {dst}')
+        if apply:
+            os.makedirs(os.path.join(repo, os.path.dirname(dst) or '.'), exist_ok=True)
+            git(repo, 'mv', src, dst)
+    created = []
+    for old, new, imports in theories_rows(rows):
+        if old != '-':
+            continue
+        body = ''.join(f'import {m}\n' for m in imports)
+        print(f'create {mod_path(new)}: {" ".join(imports)}')
+        if apply:
+            write(repo, mod_path(new), body, apply)
+            git(repo, 'add', mod_path(new))
+        created.append(mod_path(new))
+    stats = collections.Counter()
+    for f in text_files(repo, tracked(repo) if apply else files):
+        if f in created:
+            continue
+        with open(os.path.join(repo, f), encoding='utf-8') as fh:
+            text = fh.read()
+        new = rename_theories(text)
+        if new != text:
+            stats['files'] += 1
+            stats['lines'] += sum(1 for a, b in zip(text.split('\n'), new.split('\n')) if a != b)
+            if verbose:
+                print(f'rename in {f}')
+            write(repo, f, new, apply)
+    print(f'{OLD_THEORIES} -> {NEW_THEORIES}: {dict(stats)}')
+
+
+def write_fp_map(rows, path):
+    """New module -> old module, as the moved tree and the tree before it name them."""
+    pairs = sorted((n, o) for o, n, _ in rows if o != '-' and o != n)
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('# new_module\told_module\n')
+        for new, old in pairs:
+            fh.write(f'{new}\t{old}\n')
+    print(f'wrote {len(pairs)} module pairs to {path}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--repo', default='.')
+    ap.add_argument('--map', default=os.path.join(HERE, 'module-map.tsv'))
+    ap.add_argument('--phase', choices=['core', 'theories'])
+    ap.add_argument('--apply', action='store_true')
+    ap.add_argument('--commit', action='store_true')
+    ap.add_argument('--fp-map', help='write the new -> old module table for the fingerprint')
+    ap.add_argument('--message', help='a file holding the commit message')
+    ap.add_argument('--verbose', action='store_true', help='print every rewritten line')
+    a = ap.parse_args()
+    rows = read_map(a.map)
+    if a.fp_map:
+        write_fp_map(rows, a.fp_map)
+    if not a.phase:
+        return
+    (phase_core if a.phase == 'core' else phase_theories)(a.repo, rows, a.apply, a.verbose)
+    if a.apply and a.commit:
+        git(a.repo, 'add', '-u')
+        if a.message:
+            git(a.repo, 'commit', '-q', '-F', os.path.abspath(a.message))
+        else:
+            git(a.repo, 'commit', '-q', '-m', DEFAULT_MSG[a.phase])
+        print(git(a.repo, 'log', '--oneline', '-1').strip())
+
+
+DEFAULT_MSG = {'core': 'core: one folder per semantic layer\n\n'
+                       'Generated by scripts/restructure/move.py --phase core.',
+               'theories': 'theories: TamaleanTheories becomes Theories\n\n'
+                           'Generated by scripts/restructure/move.py --phase theories.'}
+
+if __name__ == '__main__':
+    main()

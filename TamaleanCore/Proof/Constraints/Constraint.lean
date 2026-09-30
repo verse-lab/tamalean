@@ -6,7 +6,7 @@ import TamaleanCore.Proof.Matching.Unify
 
 This module contains the single constraint representation shared by refutation
 plans, source analyses, and the verified checker.  It deliberately sits below
-`Sources` and `RefutationChecker`: a proof-carrying source refinement may therefore
+`SourceSets` and `RefutationChecker`: a proof-carrying source refinement may therefore
 describe a context reduction without introducing a parallel `SourceAnalysis`
 layer or a second logical language.
 -/
