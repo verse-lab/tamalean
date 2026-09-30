@@ -159,7 +159,7 @@ theorem exposureLaw_withDestructors
     rw [← hcs] at hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hc hd (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
   -- an application kept as it is exposes through one of its arguments
   have kept : exposes opn n (.func f cs) = true → ∃ c ∈ cs, exposes opn n c = true := by
     intro he
@@ -170,12 +170,12 @@ theorem exposureLaw_withDestructors
       -- a symbol of `R`: the layer-atom law
       have hopn : ∀ g, (fun g => !R.isOpaque g) g = true → ∀ i k, opn g i k = true :=
         fun g hg => hth g (by simpa using hg)
-      rw [destrTop_of_none R D (ruleFor_of_inTheory R D hc hd hop)] at h
+      rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hop)] at h
       obtain ⟨w, hw, hew⟩ := (exposes_iff_layerAtoms hopn _).mp h
       obtain ⟨c, hc', hwc⟩ := hR f (by simp [hop]) cs w hw
       exact ⟨c, hc', (exposes_iff_layerAtoms hopn c).mpr ⟨w, hwc, hew⟩⟩
   | true =>
-      have hid : R.top f cs = .func f cs := top_opaque_id R D hc hd hop hcsR
+      have hid : R.top f cs = .func f cs := top_opaque_id R hop hcsR
       cases hr : D.ruleFor f with
       | none =>
           rw [destrTop_of_none R D hr, hid] at h

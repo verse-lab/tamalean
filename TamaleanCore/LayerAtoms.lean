@@ -188,12 +188,11 @@ theorem LayerAtomsClosed.alien_subterm {top : NormConstructor TSig}
 with `R.top` at every symbol of `R` (destructor heads are foreign to `R`), so a layer-atom law
 for `R` read with `inT = !R.isOpaque` is one for the combination. -/
 theorem destrTop_layerAtomsClosed (R : RTheory TSig) (D : DestructorRules TSig)
-    (hc : R.Composable) (hd : D.DisjointFrom R)
-    (h : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
+    (hd : D.DisjointFrom R) (h : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
     LayerAtomsClosed (fun f => !R.isOpaque f) (destrTop R D) := by
   intro f hf args u hu
   have hf' : R.isOpaque f = false := by simpa using hf
-  rw [destrTop_of_none R D (ruleFor_of_inTheory R D hc hd hf')] at hu
+  rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hf')] at hu
   exact h f hf args u hu
 
 end Layer

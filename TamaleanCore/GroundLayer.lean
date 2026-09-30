@@ -211,7 +211,7 @@ theorem RTheory.Composable.toAlienSubterm {R : RTheory TSig} (hc : R.Composable)
   alien_subterm f hf args _ u hu hal := hc.alien_subterm f hf args u hu hal
 
 /-- On canonical arguments, `B.top` is the identity at a `B`-opaque head.  (The destructor
-layer's `top_opaque_id`, without its layer hypotheses.) -/
+layer's `top_opaque_id`, in `RTheory`'s namespace.) -/
 theorem RTheory.top_eq_of_opaque (B : RTheory TSig) {f : TSig.FunSym} (hf : B.isOpaque f = true)
     {args : List (GTerm TSig)} (hargs : ∀ a ∈ args, Canon B.top a) :
     B.top f args = .func f args := by
@@ -245,9 +245,9 @@ theorem withDestructors_alienSubterm (R : RTheory TSig) (D : DestructorRules TSi
             exact ⟨a, ha, hu.trans hsub⟩
         | none =>
             have hargsR : ∀ a ∈ args, Canon R.top a := fun a ha =>
-              canon_c_to_r R D hc hd (hargs a ha)
+              canon_c_to_r R D (hargs a ha)
             rw [destrTop_of_nomatch R D hfr hm,
-              top_opaque_id R D hc hd (hd.head_opaque r hr) hargsR] at hu
+              top_opaque_id R (hd.head_opaque r hr) hargsR] at hu
             cases hu with
             | refl =>
                 have hnone := ((destrOpaque_iff R D).mp (hal _ _ rfl)).2

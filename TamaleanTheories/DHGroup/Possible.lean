@@ -288,7 +288,7 @@ theorem DHCarrier.ofWithDestructors (S : Symbols Sig.toGTermSignature)
   dh := by
     intro f hf ts
     show norm (destrTop (rtheory S) D) (.func f ts) = _
-    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory (rtheory S) D hc hd
+    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory (rtheory S) D hd
       (by simpa [dhLayer, rtheory] using hf))]
     rfl
   argw_not_dh := by
@@ -511,7 +511,7 @@ theorem towerMetas_nf (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : Term
       | [_], _, hx => simp [towerMetas] at hx
       | _ :: _ :: _ :: _, _, hx => simp [towerMetas] at hx
 
-theorem two_le_length_filter {l : List Nat} (hnd : l.Nodup) {p : Nat → Bool} {a b : Nat}
+theorem two_le_length_filter {l : List Nat} {p : Nat → Bool} {a b : Nat}
     (ha : a ∈ l) (hb : b ∈ l) (hab : a ≠ b) (hpa : p a = true) (hpb : p b = true) :
     2 ≤ (l.filter p).length := by
   have hsub : [a, b] ⊆ l.filter p := by
@@ -524,7 +524,7 @@ theorem two_le_length_filter {l : List Nat} (hnd : l.Nodup) {p : Nat → Bool} {
   exact (List.subperm_of_subset hnd2 hsub).length_le
 
 /-- Two honest names with positive coefficients, or one with coefficient `≥ 2`: not `adm1`. -/
-theorem not_adm1_of_counts {H : List Nat} (hnd : H.Nodup) {c : Nat → Int}
+theorem not_adm1_of_counts {H : List Nat} {c : Nat → Int}
     (ns : List Nat) (hns : ∀ n ∈ ns, n ∈ H) (hk : 2 ≤ ns.length)
     (hcount : ∀ h, c h = (ns.count h : Int)) : adm1 (H.map c) = false := by
   match ns, hk with
@@ -546,7 +546,7 @@ theorem not_adm1_of_counts {H : List Nat} (hnd : H.Nodup) {c : Nat → Int}
           omega
         have hlen : 2 ≤ ((H.map c).filter (· != 0)).length := by
           rw [List.filter_map, List.length_map]
-          exact two_le_length_filter hnd ha hb hab (by simpa using hca) (by simpa using hcb)
+          exact two_le_length_filter ha hb hab (by simpa using hca) (by simpa using hcb)
         simp only [adm1, Bool.and_eq_false_iff, decide_eq_false_iff_not]
         right; omega
 
@@ -563,7 +563,7 @@ theorem not_poss_tower (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : Ter
   simp only [Bool.and_eq_false_iff]
   right
   unfold hcoef
-  exact not_adm1_of_counts (List.nodup_dedup _) (xs.map ν)
+  exact not_adm1_of_counts (xs.map ν)
     (fun n hn => List.mem_dedup.mpr hn) (by simpa using hk) hcE
 
 end TamaleanTheories.DHGroup.Possible

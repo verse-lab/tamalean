@@ -176,7 +176,7 @@ theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hc hd (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
   suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := this
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
@@ -191,7 +191,7 @@ theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
           exact ⟨c, hcmem, h.trans hsub⟩
       | none =>
           rw [destrTop_of_nomatch R D hf hm,
-            top_opaque_id R D hc hd (hd.head_opaque r hr) hcsR] at h
+            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
           exact GTerm.IsSubterm.fresh_func h
   | none =>
       rw [destrTop_of_none R D hf] at h

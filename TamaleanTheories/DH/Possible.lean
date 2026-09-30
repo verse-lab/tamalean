@@ -238,7 +238,7 @@ theorem TowerCarrier.ofWithDestructors (exp : Sig.FunSym)
     have hop : (RTheory.ofAC (AC.towerSpec₁ exp)).isOpaque exp = false := by
       simp [RTheory.ofAC, AC.declFor_towerSpec₁_self]
     show norm (destrTop (RTheory.ofAC (AC.towerSpec₁ exp)) D) (.func exp ts) = _
-    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ D hc hd hop)]
+    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ D hd hop)]
     show AC.acTop (AC.towerSpec₁ exp) exp _ = _
     rw [AC.acTop_towerSpec₁]
     rfl

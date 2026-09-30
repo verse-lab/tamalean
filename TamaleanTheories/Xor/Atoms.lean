@@ -123,7 +123,7 @@ variable (xr zr)
 theorem withDestructors_xorAtomsClosed (D : DestructorRules TSig)
     (hd : D.DisjointFrom (xorTheory xr zr)) :
     LayerAtomsClosed (xorLayer xr zr) (destrTop (xorTheory xr zr) D) :=
-  destrTop_layerAtomsClosed (xorTheory xr zr) D (xorTheory_composable xr zr) hd
+  destrTop_layerAtomsClosed (xorTheory xr zr) D hd
     xorTop_layerAtomsClosed
 
 /-- **The collapse case, once and for all**: for a predicate transparent through the xor

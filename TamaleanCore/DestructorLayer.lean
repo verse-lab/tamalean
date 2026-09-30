@@ -248,6 +248,7 @@ theorem match_result_ne {r : GRewriteRule TSig} (hr : r ∈ D.rules) {f : TSig.F
 variable (hc : R.Composable) (hd : D.DisjointFrom R)
 include hc hd
 
+omit hc in
 /-- A symbol of the theory has no destructor rule. -/
 theorem ruleFor_of_inTheory {f : TSig.FunSym} (hf : R.isOpaque f = false) : D.ruleFor f = none := by
   cases h : D.ruleFor f with
@@ -257,6 +258,7 @@ theorem ruleFor_of_inTheory {f : TSig.FunSym} (hf : R.isOpaque f = false) : D.ru
       have := hd.head_opaque r hr
       rw [hf] at this; cases this
 
+omit hc hd in
 /-- On canonical (for `R`) arguments, `R.top` is the identity at opaque heads. -/
 theorem top_opaque_id {f : TSig.FunSym} (hf : R.isOpaque f = true) {args : List (GTerm TSig)}
     (hargs : ∀ a ∈ args, Canon R.top a) : R.top f args = .func f args := by
@@ -266,6 +268,7 @@ theorem top_opaque_id {f : TSig.FunSym} (hf : R.isOpaque f = true) {args : List 
   rw [norm_func, hmap] at h
   exact h
 
+omit hc hd in
 /-- **Canonical for the combination ⇒ canonical for `R`.** -/
 theorem canon_c_to_r : ∀ {t : GTerm TSig}, Canon (destrTop R D) t → Canon R.top t
   | .fresh _, _ => trivial
@@ -284,6 +287,7 @@ theorem canon_c_to_r : ∀ {t : GTerm TSig}, Canon (destrTop R D) t → Canon R.
               rw [destrTop_of_match R D hg hm] at hfix
               exact absurd hfix (match_result_ne D hr hm)
 
+omit hc in
 /-- **Canonical for `R`, with combination-canonical foreign subterms ⇒ canonical for the
 combination.** -/
 theorem canon_r_to_c : ∀ {u : GTerm TSig}, Canon R.top u →
@@ -301,14 +305,14 @@ theorem canon_r_to_c : ∀ {u : GTerm TSig}, Canon R.top u →
           · intro b hb
             exact canon_r_to_c (hbs b hb) fun v hv hal =>
               halien v (hv.trans (.func hb (.refl _))) hal
-          · rw [destrTop_of_none R D (ruleFor_of_inTheory R D hc hd hg)]
+          · rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)]
             exact hfix
 
 /-- **The combination sends canonical arguments to a canonical result.** -/
 theorem destrTop_topCanon : TopCanon (destrTop R D) := by
   intro f args hargs
   have hargs' : ∀ a ∈ args, Canon (destrTop R D) a := canonList_iff.mp hargs
-  have hargsR : ∀ a ∈ args, Canon R.top a := fun a ha => canon_c_to_r R D hc hd (hargs' a ha)
+  have hargsR : ∀ a ∈ args, Canon R.top a := fun a ha => canon_c_to_r R D (hargs' a ha)
   cases hf : D.ruleFor f with
   | some r =>
       obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
@@ -318,18 +322,18 @@ theorem destrTop_topCanon : TopCanon (destrTop R D) := by
           obtain ⟨a, ha, hsub⟩ := match_result_subterm D hr hm
           exact canon_of_subterm hsub (hargs' a ha)
       | none =>
-          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R D hc hd (hd.head_opaque r hr) hargsR]
+          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R (hd.head_opaque r hr) hargsR]
           refine canon_func.mpr ⟨hargs', ?_⟩
-          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R D hc hd (hd.head_opaque r hr) hargsR]
+          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R (hd.head_opaque r hr) hargsR]
   | none =>
       rw [destrTop_of_none R D hf]
       cases hop : R.isOpaque f with
       | true =>
-          rw [top_opaque_id R D hc hd hop hargsR]
+          rw [top_opaque_id R hop hargsR]
           refine canon_func.mpr ⟨hargs', ?_⟩
-          rw [destrTop_of_none R D hf, top_opaque_id R D hc hd hop hargsR]
+          rw [destrTop_of_none R D hf, top_opaque_id R hop hargsR]
       | false =>
-          refine canon_r_to_c R D hc hd (hc.topCanon f args (canonList_iff.mpr hargsR)) ?_
+          refine canon_r_to_c R D hd (hc.topCanon f args (canonList_iff.mpr hargsR)) ?_
           intro v hv hal
           obtain ⟨a, ha, hva⟩ := hc.alien_subterm f hop args v hv hal
           exact canon_of_subterm hva (hargs' a ha)
@@ -338,6 +342,7 @@ theorem destrTop_idem (t : GTerm TSig) :
     norm (destrTop R D) (norm (destrTop R D) t) = norm (destrTop R D) t :=
   norm_idempotent_of_topCanon (destrTop_topCanon R D hc hd) t
 
+omit hc in
 /-- On a pattern over theory symbols, evaluated at combination-canonical values, the
 combination normalizes exactly as `R` does. -/
 theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop R D) (τ x)) :
@@ -345,13 +350,13 @@ theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop
       norm (destrTop R D) (p.eval τ) = norm R.top (p.eval τ)
   | .metaVar x, _ => by
       simp only [GTermPattern.eval_metaVar]
-      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D hc hd (hτ x))]
+      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D (hτ x))]
   | .concrete _, h => by simp [patInTheory] at h
   | .func f ps, h => by
       simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
       obtain ⟨hf, hps⟩ := h
       simp only [GTermPattern.eval_func, norm_func, List.map_map, Function.comp_def]
-      rw [destrTop_of_none R D (ruleFor_of_inTheory R D hc hd hf)]
+      rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hf)]
       congr 1
       exact List.map_congr_left fun p hp =>
         norm_c_eq_norm_r hτ (patInTheoryList_iff.mp hps p hp)
@@ -374,14 +379,15 @@ theorem norm_c_constructor {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrT
       have hmap : ps.map (fun p => norm (destrTop R D) (p.eval τ)) = ps.map (·.eval τ) :=
         List.map_congr_left fun p hp => norm_c_constructor hτ (patConstructorList_iff.mp hps p hp)
       rw [hmap, destrTop_of_none R D hrule]
-      refine top_opaque_id R D hc hd hf ?_
+      refine top_opaque_id R hf ?_
       intro a ha
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
       have := norm_c_constructor hτ (patConstructorList_iff.mp hps p hp)
-      exact canon_c_to_r R D hc hd ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) _).mp this)
+      exact canon_c_to_r R D ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) _).mp this)
 
 /-! ## The certificate -/
 
+omit hc hd in
 theorem destrTop_stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
     EquationalEq (R.equations ++ D.equations) (.func f args) (destrTop R D f args) := by
   cases hf : D.ruleFor f with
@@ -412,7 +418,7 @@ theorem destrTop_equations_agree (lhs rhs : GTermPattern TSig)
   rw [norm_eval_normTerm_valuation hidem tv lhs, norm_eval_normTerm_valuation hidem tv rhs]
   rcases List.mem_append.mp hmem with h | h
   · obtain ⟨hl, hr⟩ := hc.equations_inTheory _ h
-    rw [norm_c_eq_norm_r R D hc hd hτ hl, norm_c_eq_norm_r R D hc hd hτ hr]
+    rw [norm_c_eq_norm_r R D hd hτ hl, norm_c_eq_norm_r R D hd hτ hr]
     exact R.cert.equations_agree lhs rhs h τ
   · obtain ⟨r, hr, heq⟩ := List.mem_map.mp h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
@@ -430,7 +436,7 @@ theorem destrTop_equations_agree (lhs rhs : GTermPattern TSig)
     exact (canon_norm_eq (hτ x)).symm
 
 theorem destrTop_cert : NormalizerCert (R.equations ++ D.equations) (destrTop R D) where
-  stays_equal := destrTop_stays_equal R D hc hd
+  stays_equal := destrTop_stays_equal R D
   output_normal := output_normal_of_topCanon (destrTop_topCanon R D hc hd)
   equations_agree := fun lhs rhs hmem tv => destrTop_equations_agree R D hc hd lhs rhs hmem tv
 
@@ -444,7 +450,7 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hc hd (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
   -- reduce to a statement about `cs`
   suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := this
@@ -459,7 +465,7 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
           obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
           exact ⟨c, hcmem, h ▸ hsub⟩
       | none =>
-          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R D hc hd (hd.head_opaque r hr) hcsR] at h
+          rw [destrTop_of_nomatch R D hf hm, top_opaque_id R (hd.head_opaque r hr) hcsR] at h
           cases h
   | none =>
       rw [destrTop_of_none R D hf] at h
@@ -474,7 +480,7 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
 theorem destrTop_acNormal (t : GTerm TSig) :
     norm (AC.acTop R.ac) (norm (destrTop R D) t) = norm (destrTop R D) t := by
   have hR : Canon R.top (norm (destrTop R D) t) :=
-    canon_c_to_r R D hc hd (canon_norm (destrTop_topCanon R D hc hd) t)
+    canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) t)
   have := R.acNormal (norm (destrTop R D) t)
   rwa [canon_norm_eq hR] at this
 
@@ -494,7 +500,7 @@ theorem destrTop_gated :
     have hcsR : ∀ c ∈ cs, Canon R.top c := by
       intro c hc'
       obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-      exact canon_c_to_r R D hc hd (canon_norm (destrTop_topCanon R D hc hd) a)
+      exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
     have hmap : cs.map (norm R.top) = cs :=
       (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
     have := R.gated.shape f hf.1 cs
@@ -509,8 +515,8 @@ theorem destrTop_gated :
     have hcsR : ∀ c ∈ cs, Canon R.top c := by
       intro c hc'
       obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-      exact canon_c_to_r R D hc hd (canon_norm (destrTop_topCanon R D hc hd) a)
-    exact top_opaque_id R D hc hd hf.1 hcsR
+      exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
+    exact top_opaque_id R hf.1 hcsR
   opaque_shape f hf := by
     simp only [destrOpaque, destrShapeSafe, Bool.and_eq_true] at hf ⊢
     exact ⟨R.gated.opaque_shape f hf.1, hf.2⟩
@@ -534,7 +540,7 @@ theorem destrTop_opaque_occurs :
   have hcsR : ∀ c ∈ cs, Canon R.top c := by
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_c_to_r R D hc hd (canon_norm (destrTop_topCanon R D hc hd) a)
+    exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
   suffices hsuf : ∃ c ∈ cs, (GTerm.func g bs).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := hsuf
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
@@ -549,7 +555,7 @@ theorem destrTop_opaque_occurs :
           exact ⟨c, hcmem, h ▸ hsub⟩
       | none =>
           rw [destrTop_of_nomatch R D hfr hm,
-            top_opaque_id R D hc hd (hd.head_opaque r hr) hcsR] at h
+            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
           injection h with h1 _
           subst h1
           exact absurd (hfr.symm.trans hgnone) (by simp)
