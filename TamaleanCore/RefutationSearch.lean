@@ -170,14 +170,37 @@ the corpus never needs more than `chaseBound`, and a higher bound only makes the
 chase more. -/
 def protoChaseBound : Nat := 3
 
-/-- May `F` still be chased, given the facts chased so far?  `wide` raises the bound for
-protocol state facts to `protoChaseBound`. -/
-def Memo.mayChase (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false) : Bool :=
-  let bound := match F with
-    | .ProtoFact _ _ => if wide then protoChaseBound else chaseBound
-    | _ => chaseBound
-  !memo.chased.contains F
-    && (memo.chased.countP (fun G => factSkeleton G == factSkeleton F) < bound)
+/-- Whether the search chases a reachable fact (`producer`), and if not, why.  The move
+generators filter by it (`premiseGate`, `lastResortGate`), and the goal table
+(`SearchGoals.openGoals`) reports it, so the two cannot disagree. -/
+inductive PremiseGate where
+  /-- It is chased. -/
+  | chase
+  /-- The identical fact was chased on this path already. -/
+  | chased
+  /-- Facts of its skeleton were chased `count` times on this path: the bound `which`. -/
+  | bound (which : String) (count : Nat)
+  /-- An attacker fact no source refinement abstracts in this context. -/
+  | noSource
+  /-- Its schema asks to be chased last (`lastResortMoves`). -/
+  | lastResort
+  /-- A `KU` of a constructor application whose arguments are all message variables nothing
+  constrains, which `lastResortMoves` does not chase. -/
+  | trivial
+  deriving Inhabited
+
+/-- Whether `F` may still be chased, given the facts chased so far: `.chase`, `.chased` or
+`.bound`.  `wide` raises the bound for protocol state facts to `protoChaseBound`. -/
+def Memo.chaseGate (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false) :
+    PremiseGate :=
+  let proto := match F with
+    | .ProtoFact _ _ => wide
+    | _ => false
+  if memo.chased.contains F then .chased
+  else
+    let count := memo.chased.countP (fun G => factSkeleton G == factSkeleton F)
+    if count < (if proto then protoChaseBound else chaseBound) then .chase
+    else .bound (if proto then "protoChaseBound" else "chaseBound") count
 
 /-- The formulas a branch `c` of a step at `ctx` added. -/
 def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
@@ -289,26 +312,34 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 Pure enumeration: every proposed tuple is read off the context or the
 registry; validity is always `checkReduction`'s to decide. -/
 
-/-- `decomposeFormula` on ∧/∨, `openExistsAction` on `∃#i. A@#i`,
-`openExistsFormula` on other time existentials, `openExistsMsg` on message existentials. -/
+/-- The formula move on the context formula `phi`: `decomposeFormula` on ∧/∨,
+`openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
+`openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
+(opened on this path, or an existential whose witness is present); `none` when it is none of
+them (an atom, a universal). -/
+def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
+    Option (Option (Reduction Sig)) :=
+  let solved := memo.opened.contains phi
+  let move := fun (r : Reduction Sig) => some (if solved then none else some r)
+  match phi with
+  | .and _ _ | .or _ _ => move (.decomposeFormula phi)
+  | .exT bound (.atom true (.action A bodySlot)) =>
+      if bodySlot = bound then
+        -- context-derived gate (the memo's intent, robust to per-step invocation
+        -- with a fresh memo, e.g. the interactive `chase`): an existential whose
+        -- witness observation is already present is never worth reopening
+        if solved || ctx.any fun c => match c with
+            | .formula (.atom true (.action A' _)) => A' == A
+            | _ => false then some none
+        else some (some (.openExistsAction phi))
+      else move (.openExistsFormula phi)
+  | .exT _ _ => move (.openExistsFormula phi)
+  | .exM _ _ _ => move (.openExistsMsg phi)
+  | _ => none
+
+/-- `formulaMove?` on every formula of the context, in context order. -/
 def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
-  (formulaList ctx).filterMap fun phi =>
-    if memo.opened.contains phi then none else
-    match phi with
-    | .and _ _ | .or _ _ => some (.decomposeFormula phi)
-    | .exT bound (.atom true (.action A bodySlot)) =>
-        if bodySlot = bound then
-          -- context-derived gate (the memo's intent, robust to per-step invocation
-          -- with a fresh memo, e.g. the interactive `chase`): an existential whose
-          -- witness observation is already present is never worth reopening
-          if ctx.any fun c => match c with
-              | .formula (.atom true (.action A' _)) => A' == A
-              | _ => false then none
-          else some (.openExistsAction phi)
-        else some (.openExistsFormula phi)
-    | .exT _ _ => some (.openExistsFormula phi)
-    | .exM _ _ _ => some (.openExistsMsg phi)
-    | _ => none
+  (formulaList ctx).filterMap fun phi => (formulaMove? ctx memo phi).join
 
 /-! ## Instantiating guarded universals before any other move
 
@@ -562,9 +593,10 @@ def freeSaturation : Nat := 16
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
-instances leave. -/
-def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Option (Reduction Sig) :=
+instances leave.  With `chainBound := false` the instances `reuseChainBound` withholds are
+candidates too (the goal table asks, to report the bound). -/
+def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (chainBound : Bool := true) : Option (Reduction Sig) :=
   let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
   -- only observations some guard could match are worth resolving
   let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
@@ -610,7 +642,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           | _ =>
               let σx := σ.filter fun b => g.xs.contains b.1
               if taken σx ρ then none
-              else if memo.chainLink ρ && reuseChainBound ≤ memo.chainCount then none
+              else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
+              then none
               else if usefulInstance registry ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
@@ -656,6 +689,15 @@ def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
   | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
   | _ => none
 
+/-- `p` is, after substituting the definitions `defs`, a message variable that the fresh-sorted
+metavariables `fresh` do not include: a variable nothing constrains, whose `KU` Tamarin never
+solves (it is no open goal, `openGoals` in `Theory/Constraint/Solver/Goals.hs`). -/
+def unconstrainedMeta (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (fresh : List TermMetaId) (p : Sig.GTermPattern) : Bool :=
+  match resolveN defs n p with
+  | .metaVar m => !fresh.contains m
+  | _ => false
+
 /-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
 constrains is dropped: Tamarin never solves `KU` of such a variable (it is no open goal,
 `openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on `KU` of a variable the context
@@ -671,9 +713,7 @@ def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (R
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
-  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
-    | .metaVar m => !fresh.contains m
-    | _ => false
+  let unconstrained := unconstrainedMeta defs n fresh
   let freshValue := fun (p : Sig.GTermPattern) => match resolveN defs n p with
     | .metaVar m => fresh.contains m
     | .concrete (.fresh _) => true
@@ -819,29 +859,32 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         lr.rule.premises.map fun fp =>
           .consumes A (fp.subst (σ.toSubstOffset off)) off
 
+/-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
+at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
+anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through. -/
+def originMove? (ctx : Ctx Sig) (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId)
+    (r : Reduction Sig) : Option (Reduction Sig) :=
+  if hasRuleAt ctx s then none else
+  match A with
+  | .KU t =>
+      -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
+      -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
+      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
+      let reached := ctx.any fun c => match c with
+        | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx s p)
+        | _ => false
+      if memo.kuFacts.contains (t, s) || reached then none else some (Reduction.kuFact t s)
+  | _ => some r
+
 /-- `actionOrigin A` for observed actions whose slot carries no rule identity
-yet (the gate doubles as the anti-loop guard).  `actionOrigin A` reaches only the newest
-observation of `A`; an older observation of the same pattern at another slot gets
-`actionOriginAt A slot`. -/
+yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
+observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
 def actionOriginMoves (ctx : Ctx Sig) (memo : Memo Sig := {}) : List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
-  -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of the
-  -- reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
-  -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
-  let reached := fun (t : Sig.GTermPattern) (j : TimeMetaId) => ctx.any fun c => match c with
-    | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx j p)
-    | _ => false
-  let origin := fun (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig) =>
-    match A with
-    | .KU t =>
-        if memo.kuFacts.contains (t, s) || reached t s then none else some (Reduction.kuFact t s)
-    | _ => some r
-  (newest.filterMap fun (A, s) =>
-    if hasRuleAt ctx s then none else origin A s (.actionOrigin A))
+  (newest.filterMap fun (A, s) => originMove? ctx memo A s (.actionOrigin A))
   ++ (obs.filterMap fun (A, s) =>
-    if hasRuleAt ctx s || newest.contains (A, s) then none
-    else origin A s (.actionOriginAt A s))
+    if newest.contains (A, s) then none else originMove? ctx memo A s (.actionOriginAt A s))
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -889,19 +932,25 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
           | _ => false
     | _ => false
 
-/-- `producer F` frontmost-first over unchased reachable facts.  Attacker
-facts are chased only when a refinement abstracts them; a fact-skeleton is
-chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
-demoted last (their producer is the attacker's `fr`, which logs nothing).  Facts whose
-schema is a last resort are left to `lastResortMoves`. -/
+/-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton is chased at most
+`chaseBound` times per path (loop backstop), an attacker fact only when a refinement abstracts
+it, and a fact whose schema is a last resort is left to `lastResortMoves`. -/
+def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig) : PremiseGate :=
+  match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
+  | .chase =>
+      if isAttackerFact F && !hasRefinement registry refs ctx F then .noSource
+      else if chasedLast refs F then .lastResort
+      else .chase
+  | g => g
+
+/-- `producer F` frontmost-first over the reachable facts `premiseGate` chases; `.Fr` facts are
+demoted last (their producer is the attacker's `fr`, which logs nothing). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let facts := dedupFirst (factInStateList ctx)
-  let allowed := facts.filter fun (F, _) =>
-    memo.mayChase F (wide := !registry.theory.constructorStructural)
-      && (!isAttackerFact F || hasRefinement registry refs ctx F)
-      && !chasedLast refs F
+  let allowed := facts.filter fun (F, _) => premiseGate registry refs ctx memo F matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
@@ -914,6 +963,28 @@ def producerMoves (registry : GRuleRegistry Sig)
 
 /-- The most chases of last-resort schemas one path takes. -/
 def lastResortBound : Nat := 1
+
+/-- Is the last-resort fact `F` worth chasing: not a `KU` of a constructor application whose
+arguments are all message variables nothing constrains (`unconstrainedMeta`)? -/
+def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    GFactPattern Sig → Bool :=
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n ctx
+  fun F => match F with
+    | .KU (.func _ args) => args.any fun a => !unconstrainedMeta defs n fresh a
+    | _ => true
+
+/-- Whether `lastResortMoves` chases the fact `F`, whose schema is a last resort, given its
+`worth` test: at most `lastResortBound` such chases per path, then as `premiseGate`. -/
+def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) :
+    PremiseGate :=
+  if lastResortBound ≤ memo.lastResortChases then .bound "lastResortBound" memo.lastResortChases
+  else if !worth F then .trivial
+  else match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
+    | .chase => if hasRefinement registry refs ctx F then .chase else .noSource
+    | g => g
 
 /-- `producer F` for the facts whose schema is a last resort (`SourceRefinement.lastResort`),
 frontmost-first, at most `lastResortBound` per path: `acceptedMoves` proposes them only at a
@@ -928,19 +999,10 @@ def lastResortMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   if lastResortBound ≤ memo.lastResortChases then [] else
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
-  let fresh := freshMetasR defs n ctx
-  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
-    | .metaVar m => !fresh.contains m
-    | _ => false
-  let worth := fun (F : GFactPattern Sig) => match F with
-    | .KU (.func _ args) => args.any fun a => !unconstrained a
-    | _ => true
+  let worth := lastResortWorth registry ctx
   ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
-    chasedLast refs F && worth F
-      && memo.mayChase F (wide := !registry.theory.constructorStructural)
-      && hasRefinement registry refs ctx F).map fun (F, _) => .producer F
+    chasedLast refs F && lastResortGate registry refs ctx memo worth F matches .chase).map
+      fun (F, _) => .producer F
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/
@@ -1025,6 +1087,15 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
         || decide (maxSplitAtoms < ms.length) || l'.freshCeil != 0 || r'.freshCeil != 0)
   eqs.eraseDups.map fun (l, r) => .splitAtoms l r
 
+/-- The move is not on what a sending step that `inLog` added already solved: the chase of an
+`In t` it sent, or the origin of its `K t`. -/
+def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
+  | .producer (.In t) => !memo.inLogged.any (·.1 == t)
+  | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
+  | .actionOrigin (.K t) =>
+      !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
+  | _ => true
+
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
 (`freshUnique`/`chainUnique`/`stepActionEq`/`decomposeTermEq`/
@@ -1100,13 +1171,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
     -- renaming copy of a fact would only be chased again
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
     ++ producerMoves registry refs ctx memo
-  -- an `In t` whose sending step `inLog` added is not chased again, nor is that step's `K t`
-  let main := main.filter fun r => match r with
-    | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-    | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
-    | .actionOrigin (.K t) =>
-        !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
-    | _ => true
+  let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition memo.derivedTarget
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
