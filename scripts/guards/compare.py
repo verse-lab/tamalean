@@ -10,8 +10,8 @@ Fails (exit status 1) when
 * with `--types raw` (or `norm`), a constant's type differs (after renaming Mathlib's
   multiset, finite-set and set API into TamaleanCore, for `norm`).
 
-Everything else that differs (definition values, types when not checked, removed or added
-constants, axioms dropped) is listed for review.
+Everything else that differs (definition values, theorem values, i.e. proof terms, types when
+not checked, removed or added constants, axioms dropped) is listed for review.
 """
 
 import collections
@@ -104,8 +104,14 @@ def main():
     if types == 'norm' and norm_ty:
         fail = True
 
-    raw_val = [n for n in common if ca[n]['val'] != cb[n]['val']]
-    norm_val = [n for n in common if ca[n]['nval'] != cb[n]['nval']]
+    proofs = [n for n in common if ca[n]['kind'] == 'thm' and ca[n]['nval'] != cb[n]['nval']]
+    print(f'  theorem values (proof terms) differing after renaming: {len(proofs)}, by library: '
+          f'{dict(collections.Counter(ca[n]["lib"] for n in proofs))}')
+    show('  theorem values differing after renaming, downstream of TamaleanCore',
+         [n for n in proofs if ca[n]['lib'] != 'TamaleanCore'])
+    defs = [n for n in common if ca[n]['kind'] != 'thm']
+    raw_val = [n for n in defs if ca[n]['val'] != cb[n]['val']]
+    norm_val = [n for n in defs if ca[n]['nval'] != cb[n]['nval']]
     print(f'  definition values differing: {len(raw_val)} raw, {len(norm_val)} after renaming')
     show('  definition values differing after renaming, in the IR closure',
          [n for n in norm_val if n in ib])
