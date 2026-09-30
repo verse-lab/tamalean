@@ -86,6 +86,7 @@ TamaleanCore.FreshSafeOnConstructors	TamaleanCore.Proof.Sources.FreshSafeOnConst
 TamaleanCore.FreshSourcesWeak	TamaleanCore.Proof.Sources.FreshSourcesWeak
 TamaleanCore.KeyedExtraction	TamaleanCore.Proof.Sources.KeyedExtraction
 TamaleanCore.RawSources	TamaleanCore.Proof.Sources.RawSources
+TamaleanCore.RegistrySources	TamaleanCore.Proof.Sources.RegistrySources
 TamaleanCore.Sources	TamaleanCore.Proof.Sources.SourceSets
 TamaleanCore.TheorySources	TamaleanCore.Proof.Sources.TheorySources
 TamaleanCore.ACLayerAtoms	TamaleanCore.Proof.Invariants.ACLayerAtoms

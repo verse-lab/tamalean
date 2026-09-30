@@ -64,6 +64,7 @@ import TamaleanCore.Search.RefutationSearch
 import TamaleanCore.Tactics.RefutationTactic
 import TamaleanCore.Tactics.RefutationVisualize
 import TamaleanCore.Normalized.Registry
+import TamaleanCore.Proof.Sources.RegistrySources
 import TamaleanCore.Syntax.Rule
 import TamaleanCore.Proof.Matching.ReplayCert
 import TamaleanCore.Syntax.Rewrite
