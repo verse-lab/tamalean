@@ -1125,28 +1125,32 @@ closers are still incomplete on the path the other order takes.  The departures 
 temporary workarounds for that incompleteness, not design choices; the ranking is to be
 re-evaluated, and ideally returned to Tamarin's order, once the completeness work (exact
 sources, chain goals, a solved-form theorem) lands.  Measured on the corpus's certified goals,
-each departure undone on its own (step counts of the synthesized plans; a failure names its
-missing source):
+each departure undone on its own (step counts of the synthesized plans; for a failure, where
+measured, the dead end its report names, `SearchGoals`):
 * **A fresh value's `KU` with the action goals, before the premises.**  In Tamarin's position,
   after the protocol's and the `In` premises and before the other `KU` goals, nothing fails,
   but the guided nonce-secrecy leaves of `TacticShowcase` grow from 22 and 21 steps to 36 and
   53, a `certify_leaf` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52
   to 56.
   After every premise, `KU` premises included, as this search ranked it before,
-  `secrecy_KU_ordered` fails (no source for `KU` of a public name, a goal Tamarin never has),
-  and so does `secrecy_KU_ordered_honest`, with and without `secrecy_KU` seeded; `secrecy_KU`
-  grows from 52 to 91 and `Equalities.secrecy_KU_eq` from 55 to 92.
+  `secrecy_KU_ordered` fails, at the chase bound on the `Fr` of a third `initA`, and so does
+  `secrecy_KU_ordered_honest`: at the last-resort bound on `KU(h(n))` with `secrecy_KU` seeded,
+  at the chase bound without; `secrecy_KU` grows from 52 to 91 and `Equalities.secrecy_KU_eq`
+  from 55 to 92.  (These failures were first recorded as a missing source for `KU` of a public
+  name; that was the earlier report, which named any attacker fact without a source.  `KU` of a
+  public name is a trivial goal, as in Tamarin, and the dead ends are the search's bounds.)
 * **The action goals before the protocol's premises.**  With the protocol's premises first
   nothing fails; the first guided nonce-secrecy leaf grows from 22 to 36 steps, DH's
   `iAgreementInit_base` from 89 to 90 and `iAgreementResp_base` from 116 to 117.  With every
   premise first, `KU` premises included, `secrecy_KU_ordered` and `secrecy_KU_ordered_honest`
-  fail as above, the other guided leaf grows from 21 to 53, `iAgreementInit_base` to 94 and
+  fail too, the other guided leaf grows from 21 to 53, `iAgreementInit_base` to 94 and
   `iAgreementResp_base` to 121.
 * **Moves on what instances added after the other origins on `KU`, and newest first within a
   class.**  Without the tier nothing fails, but `secrecy_KU_ordered_honest` grows from 27 to 51
   steps (the responder's agreement with `first_message_KU` seeded shrinks from 27 to 25).  Oldest
   first within each class, as Tamarin orders by age, `secrecy_KU_ordered` and
-  `secrecy_KU_ordered_honest` fail (no source for `KU` of a public name), and the others grow:
+  `secrecy_KU_ordered_honest` fail, with and without `secrecy_KU` seeded, at the last-resort
+  bound on `KU(h(n))`, the hashed nonce, and the others grow:
   `iAgreementInit_base` from 89 to 115, `iAgreementResp_base` from 116 to 124, `secrecy_KU` from
   52 to 83, the guided leaves from 22 and 21 to 46 and 49 (nonce secrecy shrinks from 88 to 84).
 * **A disjunction an instance left that genuinely branches split last.**  Split right after the
