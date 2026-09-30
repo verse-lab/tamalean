@@ -15,7 +15,8 @@ context — its term patterns resolved through the leaf's definitions, `~?n` a f
 sources, on their own models).  `certify`'s full report, for four of its dead ends:
 
 * **a missing source** — `secret_s` of the xor gap is false, and the search stops at the
-  attacker's knowledge of `~s`, for which no source refinement is in use;
+  attacker's knowledge of `~s`, for which no source refinement is in use; the report says why
+  the model has no default sources (an equational builtin, `SourcesDiagnostic`);
 * **nothing left to do** — nonce secrecy without the compromise escape is false; the search
   reaches a leaf where no goal it tracks is open or blocked: the attacker, after a reveal of the
   key, encrypts a value of its own for the responder, who then claims it secret;
@@ -72,6 +73,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (∃#1. K(~?0) @ #1)
 other goals of this leaf that are not solved:
   Fr(~?3) at #0: chaseBound reached
+no default sources: the frontend derived none for this model, since the derivation is for models without an equational builtin, and this one has `xor`
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

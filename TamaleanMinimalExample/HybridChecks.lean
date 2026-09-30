@@ -35,8 +35,10 @@ open TamaleanCore TamaleanCore.Refutation.Checker
   TamaleanMinimalExample.RefutationPlans
 
 /- Tripwire: the bare `check_open` plans below were synthesized against raw
-sources — this file must resolve the blanket `[]` `DefaultSources` instance
-(see the twin note in `RefutationPlans.lean`). -/
+sources, so this file restores them locally over the frontend's derived sources (see the
+twin note in `RefutationPlans.lean`). -/
+local instance (priority := high) : DefaultSources registry := ⟨[]⟩
+
 example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
 
 set_option maxHeartbeats 2000000 in

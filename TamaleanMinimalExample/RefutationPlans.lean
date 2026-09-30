@@ -31,12 +31,13 @@ namespace TamaleanMinimalExample.RefutationPlans
 open TamaleanCore TamaleanCore.Refutation.Checker TamaleanMinimalExample.MinimalPSK
   TamaleanMinimalExample.Pattern TamaleanMinimalExample.NonceSources
 
-/- Tripwire: every bare `check`/`check_open` in this file replays a plan that was
-synthesized against **raw sources** (`[]` refinements).  Bare tactics resolve the
-registry's `DefaultSources` instance, so this file must see only the blanket `[]`
-instance — no import here may (transitively) register a protocol instance (that
-lives in `AnchoredIntegration`, which imports *us*).  If this `rfl` breaks, an
-instance leaked upstream and every bare `check` below silently changed meaning. -/
+/- Every bare `check`/`check_open` in this file replays a plan that was synthesized against
+**raw sources** (`[]` refinements).  Bare tactics resolve the registry's `DefaultSources`
+instance, and the frontend registers derived sources for every model (`MinimalPSK.lean`), so
+this file restores the raw sources locally, at a priority above the frontend's.  The tripwire
+`rfl` checks that the bare tactics below see them. -/
+local instance (priority := high) : DefaultSources registry := ⟨[]⟩
+
 example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
