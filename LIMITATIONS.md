@@ -662,9 +662,8 @@ bridgeable formula is bridgeable, so the bridge also turns a counterexample on a
 trace into one on a non-redundant trace (`RedundancyCriteria.eliminate_counterexample`).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
-lemma of a model whose criteria's elimination is definitionally the identity (the
-tactics cross the bridge only for those yet), and a statement over non-redundant
-traces, are entered over non-redundant traces by `refute_enter`
+lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
+non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,

@@ -22,9 +22,8 @@ What is checked here:
   explicit ones;
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
   the composition obligation, and a model declaring them as its criteria;
-* the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode;
-* criteria whose elimination is the identity only propositionally, which the tactics do not
-  cross the bridge for yet;
+* the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode, and crossed by the
+  tactics for criteria whose elimination is the identity only propositionally;
 * how the tactics enter a goal: a bridgeable lemma over non-redundant traces when it is entered
   without a plan (`refute_enter`, which introduces `hnonredundant`), a lemma that mentions `KU`
   over every trace, even when the entry over non-redundant traces is asked for; and `certify`'s
@@ -262,9 +261,8 @@ end Declared
 
 /-! ### Criteria whose elimination is the identity only propositionally
 
-`dt ++ []` is `dt`, but not by `rfl`: the tactics cross the bridge only for eliminations that are
-definitionally the identity yet, so a lemma over every trace stays there, while a statement over
-the non-redundant traces is still entered over them. -/
+`dt ++ []` is `dt`, but not by `rfl`.  The bridge is proved for all criteria, so a lemma over
+every trace is entered over the non-redundant traces all the same, as a statement over them is. -/
 
 /-- A criterion whose elimination appends nothing. -/
 def appendNilStep :
@@ -286,13 +284,13 @@ local instance (priority := high) appendNilDeclared : HasRedundancyCriteria regi
   ⟨appendNilCriteria⟩
 
 set_option maxRecDepth 8000 in
-/-- The bridge does not apply: the lemma is refuted over every trace. -/
+/-- The bridge applies: the lemma is refuted over the non-redundant traces. -/
 theorem running_implies_fresh_appendNil :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   refute_enter
-  fail_if_success have := hnonredundant
+  have _hn : appendNilCriteria.NonRedundant _ := hnonredundant
   certify_leaf
 
 set_option maxRecDepth 8000 in
@@ -425,7 +423,7 @@ private def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := do
     throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
 
 run_meta do
-  let bridge := ``TamaleanCore.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id
+  let bridge := ``TamaleanCore.ModuloTheory.holds_iff_holdsNonRedundant
   -- `certify` proves a bridgeable lemma over every trace, `hnonredundant` never introduced
   expectMention ``running_implies_fresh ``RedundancyCriteria.NonRedundant false
   expectMention ``running_implies_fresh bridge false
@@ -449,11 +447,15 @@ run_meta do
   -- entered without a plan, over non-redundant traces
   expectMention ``running_implies_fresh_nonRedundant_steps ``leavesClosedR_sound true
   expectMention ``register_fresh_unique_user_steps ``leavesClosedR_sound true
-  -- criteria whose elimination is the identity only propositionally: no bridge
-  expectMention ``running_implies_fresh_appendNil ``RedundancyCriteria.NonRedundant false
-  expectMention ``running_implies_fresh_appendNil bridge false
+  -- criteria whose elimination is the identity only propositionally: bridged all the same
+  expectMention ``running_implies_fresh_appendNil bridge true
+  expectMention ``running_implies_fresh_appendNil ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
   expectMention ``running_implies_fresh_appendNil_explicit ``leavesClosedR_sound true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
+  -- the identity bridge is no longer what the tactics cross
+  expectMention ``running_implies_fresh_bridged
+    ``TamaleanCore.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id false
 
 -- Lean's axioms only.
 run_meta do

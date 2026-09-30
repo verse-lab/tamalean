@@ -52,9 +52,9 @@ trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that th
 tactics may refute such a lemma over non-redundant traces, where the checker may
 use what the criteria rule out (`checkPlanR`, which accepts exactly `checkPlan`'s
 plans while there are no hooks). The bridge is proved for all criteria
-(`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`); the
-tactics cross it only for criteria whose elimination is definitionally the
-identity yet. Every generated model registers none yet (`RedundancyCriteria.none`). The soundness of
+(`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
+the tactics cross it for every model's criteria. Every generated model registers
+none yet (`RedundancyCriteria.none`). The soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
