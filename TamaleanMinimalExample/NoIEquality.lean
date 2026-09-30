@@ -1,5 +1,6 @@
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanCore.NonRedundant.TraceSurgery
+import TamaleanCore.Proof.Checker.RedundancyPatterns
 import TamaleanCore.Tactics.RefutationInteractive
 import TamaleanCore.Frontend.DSL
 
@@ -18,7 +19,9 @@ What its author proves is about traces only, from `TraceSurgery`:
 * it logs nothing, so dropping it keeps `kuFreeLabels` (`GDetailedTrace.kuFreeLabels_filter`), and
   with them fresh-name uniqueness (`GRuleRegistry.ValidTrace.of_kuFreeLabels`);
 * the elimination is a filter, so it establishes the criterion (`StepLocal.filter`) and keeps
-  every earlier criterion that survives dropping steps.
+  every earlier criterion that survives dropping steps;
+* a context that names an equality check (`ruleAt iequality j`) is a forbidden pattern
+  (`ForbiddenPattern.ofStep`), which the checker over non-redundant traces closes.
 
 No formula appears: the bridge to the traces the criterion keeps is proved once, for every
 criteria (`RedundancyCriteria.holds_iff`).
@@ -31,7 +34,8 @@ What is checked here, on MinimalPSK:
   equality checks, through the bridge for all criteria;
 * a witness with an equality check turned into a non-redundant one by the elimination
   (`RedundancyCriteria.eliminate_witness`), the step a completeness argument over non-redundant
-  traces takes to reach every trace.
+  traces takes to reach every trace;
+* the criterion's pattern closing a leaf that the checker over every trace cannot close.
 -/
 
 namespace TamaleanMinimalExample.NoIEquality
@@ -73,6 +77,8 @@ def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Pro
   establishes dt _ _ st hst := by
     simpa [FiresIEquality] using StepLocal.filter _ dt st hst
   preserves dt _ hpre := hPre _ _ List.filter_sublist hpre
+  patterns := [ForbiddenPattern.ofStep "iequality" (fun r _ _ => r == AttackerRules.iequality Sig)
+    fun hn st hst _ _ _ _ hbad hm => hn.2 st hst (hm.1.trans (by simpa using hbad))]
 
 end Criterion
 
@@ -206,6 +212,24 @@ example : someReveal.SatNonRedundant registry criteria :=
 example : someReveal.SatNonRedundant registry criteria :=
   (criteria.sat_iff (by decide)).mp ⟨dt, dt_valid.1, dt_valid.2, dt_reveals⟩
 
+/-! ## The criterion's pattern closes a leaf -/
+
+/-- A leaf whose context names an equality check. -/
+private def checkCtx : Ctx S := [.ruleAt (AttackerRules.iequality S) ⟨0⟩]
+
+/-- The checker over every trace cannot close it… -/
+example : checkPlan registry [] checkCtx (.close .contra) = false := by decide
+
+/-- …the checker over the traces without equality checks can, by the criterion's pattern. -/
+example : checkPlanR registry [] criteria checkCtx (.close .contra) = true := by decide
+
+example : criteria.patterns.map (·.name) = ["iequality"] := rfl
+
+/-- So no trace without equality checks realizes the context. -/
+theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
+  checkPlanR_sound registry [] criteria hv hn (.close .contra) checkCtx (by decide)
+
 /-! ## Which proofs go through the bridge -/
 
 open Lean Meta in
@@ -234,7 +258,7 @@ run_meta do
 -- Lean's axioms only.
 run_meta do
   for thm in [``running_implies_fresh, ``running_implies_fresh_certify,
-      ``running_implies_fresh_nonRedundant, ``dt_valid, ``dt_reveals] do
+      ``running_implies_fresh_nonRedundant, ``dt_valid, ``dt_reveals, ``checkCtx_not_realized] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

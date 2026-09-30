@@ -13,6 +13,7 @@ import TamaleanCore.Proof.Constraints.ClashCloser
 import TamaleanCore.Theory.ClashGated
 import TamaleanCore.Proof.Checker.ClosureRegression
 import TamaleanCore.Proof.Constraints.Constraint
+import TamaleanCore.Normalized.ConstraintLanguage
 import TamaleanCore.Proof.Sources.ConsumeBridge
 import TamaleanCore.Proof.Sources.CyclicCover
 import TamaleanCore.Proof.Sources.Deduction
@@ -51,6 +52,7 @@ import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.NonRedundant.Redundancy
 import TamaleanCore.Proof.Checker.RedundancyChecker
+import TamaleanCore.Proof.Checker.RedundancyPatterns
 import TamaleanCore.Proof.Checker.Refutation
 import TamaleanCore.Proof.Checker.RefutationChecker
 import TamaleanCore.Search.RefutationGraph

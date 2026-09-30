@@ -1,5 +1,6 @@
 import TamaleanCore.NonRedundant.GuardedInvariance
 import TamaleanCore.Normalized.ModuloTheory
+import TamaleanCore.Normalized.ConstraintLanguage
 
 /-!
 # Redundancy criteria and non-redundant traces
@@ -60,13 +61,44 @@ abbrev GRuleRegistry.ValidTrace (registry : GRuleRegistry Sig) (dt : GDetailedTr
     Prop :=
   registry.DetailedTraces dt ∧ dt.FreshUnique
 
+/-! ## Forbidden patterns
+
+What a criterion rules out can close a branch of a refutation: a context that only a redundant
+trace realizes is contradictory on the non-redundant ones.  A criterion states this as forbidden
+patterns, which the checker over non-redundant traces consults at its leaves (`checkCloserR`).
+`RedundancyPatterns.lean` builds them for the three criterion shapes. -/
+
+/-- **A forbidden pattern**: a decidable property of a refutation context that no trace meeting
+`NR` realizes.  `check` is evaluated by the kernel when a plan is checked, so it must be
+computable and reduce well, as the checker's own closers do; `sound` is only type-checked.  It
+asks for `NR dt` alone: a criterion that needs a fact of valid traces for its patterns states that
+fact as part of itself, where its elimination establishes it. -/
+structure ForbiddenPattern (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) where
+  /-- The name reports give the pattern. -/
+  name : String
+  /-- Whether a context has the pattern. -/
+  check : Refutation.Checker.Ctx Sig → Bool
+  /-- No trace meeting `NR` realizes a context that has it. -/
+  sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ ctx, check ctx = true →
+    Refutation.Checker.CtxRealized registry dt ctx → False
+
+/-- A pattern forbidden on the traces meeting `NR` is forbidden on those meeting anything
+stronger. -/
+def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+    (p : ForbiddenPattern registry NR) (h : ∀ dt, NR' dt → NR dt) : ForbiddenPattern registry NR'
+    where
+  name := p.name
+  check := p.check
+  sound hn := p.sound (h _ hn)
+
 /-! ## Redundancy criteria -/
 
 /-- **One redundancy criterion, on top of the earlier criteria `Pre`**: all a criterion's author
 proves.  `eliminate` is its redundancy elimination, computable, so that witnesses and attacks can
 be run through it.  From a valid trace meeting `Pre` it yields a valid trace (`valid`) that meets
 the criterion (`establishes`) and still meets `Pre` (`preserves`: the composition obligation),
-with the same labels once `KU` actions and silent steps are dropped (`labels`). -/
+with the same labels once `KU` actions and silent steps are dropped (`labels`).  It may also
+contribute forbidden patterns to the checker over non-redundant traces (`patterns`). -/
 structure RedundancyStep (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Prop) where
   /-- The traces the criterion keeps. -/
   criterion : GDetailedTrace Sig → Prop
@@ -77,11 +109,14 @@ structure RedundancyStep (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Si
   preserves : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (eliminate dt)
   labels : ∀ dt, registry.ValidTrace dt → Pre dt →
     (eliminate dt).kuFreeLabels = dt.kuFreeLabels
+  /-- Forbidden patterns: contexts no trace meeting `Pre` and the criterion realizes. -/
+  patterns : List (ForbiddenPattern registry fun dt => Pre dt ∧ criterion dt) := []
 
 /-- **A model's redundancy criteria**: the traces they keep (`NonRedundant`, the conjunction of the
-criteria), and their composed redundancy elimination with its specification.  Built from
+criteria), their composed redundancy elimination with its specification, and the forbidden
+patterns they contribute to the checker over non-redundant traces.  Built from
 `RedundancyCriteria.none` by `RedundancyCriteria.extend`.  The evidence the checker's reductions
-and closers take from the criteria will be further fields, with defaults. -/
+that need non-redundant traces take from the criteria will be further fields, with defaults. -/
 structure RedundancyCriteria (registry : GRuleRegistry Sig) where
   /-- The non-redundant traces. -/
   NonRedundant : GDetailedTrace Sig → Prop
@@ -92,20 +127,23 @@ structure RedundancyCriteria (registry : GRuleRegistry Sig) where
   eliminate_spec : ∀ dt, registry.ValidTrace dt →
     registry.ValidTrace (eliminate dt) ∧ NonRedundant (eliminate dt) ∧
       (eliminate dt).kuFreeLabels = dt.kuFreeLabels
+  /-- Forbidden patterns: contexts no non-redundant trace realizes. -/
+  patterns : List (ForbiddenPattern registry NonRedundant) := []
 
 namespace RedundancyCriteria
 
 variable {registry : GRuleRegistry Sig}
 
-/-- **No criterion**: every trace is non-redundant, and elimination is the identity.  Sound for
-every theory. -/
+/-- **No criterion**: every trace is non-redundant, elimination is the identity, and no pattern is
+forbidden.  Sound for every theory. -/
 def none : RedundancyCriteria registry where
   NonRedundant _ := True
   eliminate := id
   eliminate_spec _ hv := ⟨hv, trivial, rfl⟩
 
 /-- Add the criterion `S`.  Its elimination runs after the earlier ones, and keeps them
-(`S.preserves`). -/
+(`S.preserves`).  The earlier patterns stay forbidden, since the traces kept only become
+fewer. -/
 def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonRedundant) :
     RedundancyCriteria registry where
   NonRedundant dt := R.NonRedundant dt ∧ S.criterion dt
@@ -114,6 +152,7 @@ def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonR
     let ⟨hv₁, hn₁, hl₁⟩ := R.eliminate_spec dt hv
     ⟨S.valid _ hv₁ hn₁, ⟨S.preserves _ hv₁ hn₁, S.establishes _ hv₁ hn₁⟩,
       (S.labels _ hv₁ hn₁).trans hl₁⟩
+  patterns := R.patterns.map (·.weaken fun _ h => h.1) ++ S.patterns
 
 end RedundancyCriteria
 

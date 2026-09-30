@@ -23,6 +23,7 @@ with a Lean expert. Performance is a first-class criterion here.
 - **`TamaleanCore/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
 - **`TamaleanCore/NonRedundant/Redundancy.lean`, `TamaleanCore/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
 - **`TamaleanCore/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
+- **`TamaleanCore/Proof/Checker/RedundancyPatterns.lean`** — forbidden patterns (`ForbiddenPattern`, a context no non-redundant trace realizes, which `checkCloserR` closes) for criteria on single steps, facts and ordered pairs of steps (`ofStep`, `ofFact`, `ofPair`).
 - **`TamaleanCore/NonRedundant/TraceSurgery.lean`** — the lemmas redundancy eliminations are proved with: rewriting a trace step by step and the simulation lemma for its runs (`GSteps.rewrite`), removal, insertion and replacement of steps, `kuFreeLabels` of rewritten traces, fresh-name uniqueness from `kuFreeLabels`, and the criterion shapes (`StepLocal`, `PairwiseOrdered`, `ConclusionOnly`) with what each pass keeps.
 - **`TamaleanCore/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
 - **`TamaleanCore/Search/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
@@ -51,8 +52,8 @@ actions. For a *bridgeable* formula — no `KU` action, every time quantifier
 guarded, closed (`TraceFormula.bridgeableB`) — that is to make holding on every
 trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that the
 tactics may refute such a lemma over non-redundant traces, where the checker may
-use what the criteria rule out (`checkPlanR`, which accepts exactly `checkPlan`'s
-plans while there are no hooks). The bridge is proved for all criteria
+use what the criteria rule out (`checkPlanR`, which accepts every plan `checkPlan`
+accepts, and also closes a leaf by a forbidden pattern of the criteria). The bridge is proved for all criteria
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
 none yet (`RedundancyCriteria.none`). The soundness of

@@ -656,10 +656,11 @@ only those labels), and what removals and local rewritings keep of step-local an
 pairwise criteria. `NoIEquality.lean` is a complete criterion built from them, and
 `GuardedInvariance.lean` (in `TamaleanMinimalExample`) shows, for each side
 condition of the bridge, a formula without it that tells apart two traces with
-the same labels once `KU` actions and silent steps are dropped. The soundness of a lemma over every trace never depends on the
-criteria; they only affect proof search. The bridge from every trace to the
-non-redundant ones is proved for all criteria (`RedundancyCriteria.holds_iff`,
-and `RedundancyCriteria.sat_iff` for witnesses), from Tamarin's Lemma 19: a
+the same labels once `KU` actions and silent steps are dropped. The soundness of
+a lemma over every trace never depends on the criteria; they only affect proof
+search. The bridge from every trace to the non-redundant ones is proved for all
+criteria (`RedundancyCriteria.holds_iff`, and `RedundancyCriteria.sat_iff` for
+witnesses), from Tamarin's Lemma 19: a
 bridgeable formula has the same value on any two traces with the same labels once
 `KU` actions and silent steps are dropped (`TraceFormula.evalT_congr_kuFreeLabels`,
 `GuardedInvariance.lean`), and an elimination keeps those labels. No atom of the
@@ -667,6 +668,17 @@ property logic compares a time point with the length of a trace or names its las
 position, so no atom besides `KU` actions has to be excluded. The negation of a
 bridgeable formula is bridgeable, so the bridge also turns a counterexample on any
 trace into one on a non-redundant trace (`RedundancyCriteria.eliminate_counterexample`).
+
+A criterion may also contribute *forbidden patterns* (`RedundancyStep.patterns`,
+`ForbiddenPattern`): decidable properties of a refutation context that no
+non-redundant trace realizes, each with its proof. The checker over non-redundant
+traces closes a leaf whose context has one (`checkCloserR`), and
+`RedundancyPatterns.lean` builds them for criteria on single steps, on facts in a
+state and on ordered pairs of steps. The proof search looks for no pattern yet,
+and there is no reduction that needs non-redundant traces yet (the evidence such
+a reduction takes from the criteria comes with the first of them), so
+`checkPlanR` accepts every plan `checkPlan` accepts and closes more leaves only
+through patterns.
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
