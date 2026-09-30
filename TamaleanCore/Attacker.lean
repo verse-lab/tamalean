@@ -599,9 +599,11 @@ def minimizeGo : List (GLawfulProtocolRule Sig) → List (GLawfulProtocolRule Si
           else r :: checked)
         unchecked
 
-/-- Tamarin's `minimizeIntruderRules` in trace mode.  It removes only rules whose conclusion
-another rule derives from fewer premises, so it changes neither what the attacker derives nor
-which traces exist. -/
+/-- Tamarin's `minimizeIntruderRules` in trace mode.  It removes a rule when another rule has the
+same conclusions and some of its premises, an exact duplicate included, so whatever an instance
+of a removed rule concludes, a remaining rule concludes from the same premises.  The attacker
+derives the same messages and the traces have the same actions, which is all a lemma reads;
+what changes is only which rules a trace's steps may name. -/
 def minimizeDestructionRules (rules : List (GLawfulProtocolRule Sig)) :
     List (GLawfulProtocolRule Sig) :=
   (minimizeGo Sig [] rules).filter fun r => !doublePremise Sig r.rule
@@ -675,22 +677,6 @@ theorem kdRulesOf_actions {ax : GLawfulRewriteRule Sig.toGTermSignature}
   rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, hr, -⟩
   · rfl
   · rw [hr]; rfl
-
-/-- A destruction rule has only `KD` and `KU` premises. -/
-theorem kdRulesOf_premise {ax : GLawfulRewriteRule Sig.toGTermSignature}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) {fp : GFactPattern Sig}
-    (hfp : fp ∈ lr.rule.premises) : (∃ a, fp = .KD a) ∨ (∃ a, fp = .KU a) := by
-  rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, hr, -⟩
-  · simp only [kdApply, kdApplyRule, List.mem_map] at hfp
-    obtain ⟨a, -, rfl⟩ := hfp
-    by_cases hocc : ax.rule.rhs.occursIn a = true
-    · exact .inl ⟨a, by simp [hocc]⟩
-    · exact .inr ⟨a, by simp [hocc]⟩
-  · rw [hr] at hfp
-    simp only [kdRule, List.mem_cons, List.mem_map] at hfp
-    rcases hfp with rfl | ⟨k, -, rfl⟩
-    · exact .inl ⟨_, rfl⟩
-    · exact .inr ⟨_, rfl⟩
 
 /-! ### Right-hand sides directly below their carrier's root -/
 

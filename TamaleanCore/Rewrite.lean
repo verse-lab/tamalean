@@ -19,7 +19,7 @@ signature verification.  These properties are decidable (`GRewriteRule.valid`) a
 are discharged by `rfl` at declaration time (`GLawfulRewriteRule`).
 
 The framework *derives* the attacker's destruction capabilities from these
-rules (`TamaleanCore.Attacker.kdApply`), so a protocol author states axioms,
+rules (`AttackerRules.kdApplyRules`), so a protocol author states axioms,
 never intruder rules.
 
 **Stage-1 limitation (no stuck terms).**  The term algebra remains free: terms

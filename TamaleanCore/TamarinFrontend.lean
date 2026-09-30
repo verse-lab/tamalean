@@ -851,7 +851,7 @@ destructor equations (`RTheory.withDestructors`) on top of it, and the ground eq
   same rules.
 
 Each registry gets its `ModuloTheory` instance.  The ground equations are neither
-destructors nor `axioms` (so they give no `kdApply` rule), and their symbols keep their
+destructors nor `axioms` (so they give no destruction rule), and their symbols keep their
 construction rules, as in Tamarin.  Every side condition of the layer is re-checked by
 `decide`. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))

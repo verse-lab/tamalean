@@ -36,9 +36,10 @@ Not to be confused with Tamarin's **auto-sources** (automatic *sources-lemma gen
 proved by induction to resolve partial deconstructions): that is deliberately out of scope.
 
 The theorem is fully proved: `KU` reduces to coerce/construct (pub/genFresh excluded
-structurally on a compound term); `KD` reduces to received (`irecv`) or deconstruct
-(`kdApply`), the latter matched back to a `deconstructionRules` entry and realized by
-extending the trace valuation onto freshly-shifted carrier/key metavariables.
+structurally on a compound term); `KD` reduces to received (`irecv`) or deconstruct (a
+destruction rule of an axiom, read through its shape, `DeconShape`), the latter matched back to
+a `deconstructionRules` entry and realized by extending the trace valuation onto
+freshly-shifted carrier/key metavariables.
 -/
 
 namespace TamaleanCore
@@ -215,7 +216,8 @@ some rewrite axioms and the theory-deconstruction rules for `thys`
 (`AttackerRules.kdTheoryRules`), followed by protocol rules that conclude no `KU`/`KD` fact
 directly, with well-formed destructor axioms.  The `KU` producers are the same for every
 `thys` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`); the `KD`
-producers are `irecv`/`kdApply` and, when `thys ≠ []`, the theory-deconstruction rules.
+producers are `irecv`, the destruction rules of the axioms (`kd_producer_classification_with`)
+and, when `thys ≠ []`, the theory-deconstruction rules.
 
 Decidable for a concrete registry — `⟨by decide, _, _, _, rfl, by decide, by decide⟩`, or
 `by decide` outright. -/
@@ -232,7 +234,7 @@ def _root_.TamaleanCore.GRuleRegistry.StandardWith (registry : GRuleRegistry Sig
 theory-deconstruction rules**, followed by protocol rules that conclude no `KU`/`KD` fact
 directly, with well-formed destructor axioms.  This is what lets us classify the producers
 of an attacker fact (any `KU`-producer is `coerce`/`pub`/`genFresh`/`kuApply`; any
-`KD`-producer is `irecv`/`kdApply`).
+`KD`-producer is `irecv` or a destruction rule of an axiom).
 
 It is `StandardWith registry []`: every free-algebra registry is standard, a registry over an
 equational builtin (whose theory symbols generate `kdTheory` rules) is `StandardWith` its
@@ -549,7 +551,7 @@ theorem kd_producer_classification {registry : GRuleRegistry Sig}
 
 `IsSubterm` is too coarse to anchor outputs precisely.  What the attacker can actually reach
 inside a received message is the *deconstruction chain*: each step must match a destruction
-rule's **carrier** (the unique argument its rhs occurs in).  A subterm sitting anywhere else
+rule's **carrier** (its `KD` premise, which contains its rhs).  A subterm sitting anywhere else
 — a hash argument, or an encryption **key** — is a subterm but is not extractable, because no
 destructor's carrier exposes it.  This is Tamarin's deconstruction-chain notion, and it is
 what the hand-written ciphertext refinements really argue by. -/
@@ -599,50 +601,6 @@ theorem Extractable.head_cases {registry : GRuleRegistry Sig} {o c : Sig.GTerm}
       rcases ih with rfl | ⟨m, hom, hchain⟩
       · exact Or.inr ⟨_, hstep, .refl _⟩
       · exact Or.inr ⟨m, hom, hchain.step hstep⟩
-
-/-- The premise list of a generated `kdApply` rule determines its arguments. -/
-theorem kdPrem_map_inj {r : Sig.GTermPattern} :
-    ∀ {l₁ l₂ : List Sig.GTermPattern},
-      l₁.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) =
-        l₂.map (fun a => if r.occursIn a then GFactPattern.KD a else .KU a) → l₁ = l₂ := by
-  intro l₁
-  induction l₁ with
-  | nil => intro l₂ h; cases l₂ with
-    | nil => rfl
-    | cons b bs => simp at h
-  | cons a as ih => intro l₂ h; cases l₂ with
-    | nil => simp at h
-    | cons b bs =>
-        simp only [List.map_cons, List.cons.injEq] at h
-        obtain ⟨hhd, htl⟩ := h
-        refine congr (congrArg _ ?_) (ih htl)
-        by_cases ha : r.occursIn a <;> by_cases hb : r.occursIn b <;>
-          simp [ha, hb] at hhd <;> simp [hhd]
-
-/-- A theory-deconstruction rule is no `kdApply` rule: its `KD` premise is the bare argument
-`xᵢ`, while a `kdApply` rule's `KD` premises are the arguments its rhs occurs in — and the rhs
-would have to be the conclusion `f(x₁,…,xₙ)`, which occurs in no metavariable. -/
-theorem kdTheoryRule_ne_kdApplyRule {f : Sig.FunSym} {i : Nat} (hi : i < Sig.funArity f)
-    (ρ : GRewriteRule Sig.toGTermSignature) :
-    AttackerRules.kdTheoryRule Sig f i ≠ AttackerRules.kdApplyRule Sig ρ := by
-  intro heq
-  have hrhs : ρ.rhs = .func f ((List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩) := by
-    have := congrArg GProtocolRule.conclusions heq
-    simp [AttackerRules.kdTheoryRule, AttackerRules.kdApplyRule] at this
-    exact this.symm
-  have hprem : GFactPattern.KD (.metaVar ⟨i⟩) ∈ (AttackerRules.kdApplyRule Sig ρ).premises := by
-    rw [← heq]
-    simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range]
-    exact ⟨i, hi, by simp⟩
-  simp only [AttackerRules.kdApplyRule, List.mem_map] at hprem
-  obtain ⟨a, _, ha⟩ := hprem
-  by_cases hocc : ρ.rhs.occursIn a = true
-  · rw [if_pos hocc, GFactPattern.KD.injEq] at ha
-    subst ha
-    rw [hrhs] at hocc
-    simp [GTermPattern.occursIn] at hocc
-  · rw [if_neg hocc] at ha
-    cases ha
 
 /-- **Deconstruction rules come from the declared rewrite axioms.**  In a registry built from
 the default attacker, a registered rule of the deconstruction shape whose rhs occurs in its
@@ -724,10 +682,11 @@ theorem deconShape_inversion {registry : GRuleRegistry Sig}
 
 /-- **Extraction steps come from the declared rewrite axioms.**  Over axioms that have no rule
 below the root (`pathDestructions` empty — every builtin's equation), the only rules that
-conclude `KD` from a `KD` premise are the generated `kdApply` rules, so every extraction step is
-one destructor axiom in action: its carrier matched the parent, and the child is the
-corresponding instance of its rhs.  Case-splitting on the (concrete, finite) axiom list is how a
-protocol discharges `SelfAnchored`; `deconShape_inversion` is the general statement. -/
+conclude `KD` of a subterm of their `KD` premise are the generated `kdApply` rules, so every
+extraction step is one destructor axiom in action: its carrier matched the parent, and the
+child is the corresponding instance of its rhs.  Case-splitting on the (concrete, finite) axiom
+list is how a protocol discharges `SelfAnchored`; `deconShape_inversion` is the general
+statement. -/
 theorem ExtractStep.axiom_inversion {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys : List Sig.FunSym}
@@ -875,7 +834,7 @@ its own normal form (`ArgwiseAt.normTerm_id`) — exactly as `constructorOnly` t
 What the anchoring induction itself consumes is abstracted as `PatternLaw`: any decidable class
 of patterns, containing every metavariable, on which normalization commutes with instantiation —
 plus (`KDPatternsOK`) the promise that every `KD` pattern the registry's rules carry is in the
-class, since a `kdApply` step's *carrier* is read off at the normalized valuation too.  The old
+class, since a destruction step's *carrier* is read off at the normalized valuation too.  The old
 gate is the instance `ok := constructorOnly` (every rule is valid, hence constructor-only); the
 pattern-local gate is `ok := argwiseAlong argwise`, with the `KD` promise decided on the registry
 (`kdPatternsB`). -/
@@ -986,7 +945,7 @@ theorem PatternLaw.factEvalT_Out {T : GTheory Sig} {ok : Sig.GTermPattern → Bo
   exact congrArg _ (h.normTerm_eval ρ q hq)
 
 /-- Every `KD` premise or conclusion pattern of every rule of the registry is `ok`.  The
-`kdApply` steps' carriers are what the anchoring induction reads off at the normalized
+destruction steps' carriers are what the anchoring induction reads off at the normalized
 valuation, and `Standard` alone does not pin their shape. -/
 def KDPatternsOK (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
@@ -1027,9 +986,9 @@ The anchoring lemma only ever reads `KD`/`Out` patterns, so `KDPatternsOK` / `Ou
 suffice there.  The **message-deduction** derivation below reads more: a `coerce` step's `KU`
 conclusion, a `kuApply f` step's `KU` conclusion `f(x₁,…,xₙ)` (this is the one that really
 bites — over a carrier where `f` collapses, `KU(f …)` need not have been *constructed* from
-the query's own arguments, so the `construct` branch would be unsound), and a `kdApply` step's
-`KU` key premises.  `KUPatternsOK` is that promise; `kuPatternsB` decides it.  And since the
-`construct` branch hands back the query's *arguments*, the class must be closed under them
+the query's own arguments, so the `construct` branch would be unsound), and a destruction
+step's `KU` key premises.  `KUPatternsOK` is that promise; `kuPatternsB` decides it.  And since
+the `construct` branch hands back the query's *arguments*, the class must be closed under them
 (`ArgClosed`). -/
 
 /-- A fact pattern every term pattern of which lies in the class `ok`. -/
@@ -1215,8 +1174,8 @@ theorem anchorGateAlong_of_anchorGate {registry : GRuleRegistry Sig} {argwise : 
 /-- **The anchoring lemma.**  In a standard registry whose carrier passes `anchorGate`,
 whenever `KD(c)` is reachable there is an output `Out(o)` reachable strictly before it from
 which `c` is **extractable**.  By strong induction on trace position: `irecv` gives `o = c`
-directly; `kdApply` appends one extraction step to the chain that, by induction, already
-reaches its carrier from an earlier output.
+directly; a destruction rule appends one extraction step to the chain that, by induction,
+already reaches its carrier from an earlier output.
 
 Modulo a collapsing carrier the fired step pins its parameters only through `normTerm`, so
 the chain is realized at the step's *normalized* valuation — which is exactly what
