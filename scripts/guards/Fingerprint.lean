@@ -1,5 +1,5 @@
 import TamaleanCore
-import TamaleanTheories
+import Theories
 import TamaleanMinimalExample
 import TamaleanDHExample
 import TamaleanXorExample
@@ -60,7 +60,7 @@ namespace TamaleanGuards
 
 /-- The libraries fingerprinted; `Tamalean` does not use `TamaleanCore`. -/
 def libs : List Name :=
-  [`TamaleanCore, `TamaleanTheories, `TamaleanMinimalExample, `TamaleanDHExample,
+  [`TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
     `TamaleanXorExample, `TamaleanSpthy]
 
 /-- New module names to old ones (`FP_MODULE_MAP`), with the renamed library roots. -/

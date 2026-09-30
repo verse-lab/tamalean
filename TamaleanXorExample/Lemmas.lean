@@ -8,7 +8,7 @@ import TamaleanXorExample.AgreementTag
 Every `lemma` of the upstream theory `LAK06.spthy` (`tamarin-prover/examples/csf18-xor/`),
 each stated in `Properties.lean` in source order and settled here over the model of
 `Model.lean`: Tamarin's xor theory (`builtins: xor`: `⊕` AC with unit `zero` and
-nilpotence, `TamaleanTheories.Xor`), together with the model's two pair projections.
+nilpotence, `Theories.Xor`), together with the model's two pair projections.
 
 | upstream lemma                      | Tamarin 1.10.0 | here                                     |
 |-------------------------------------|----------------|------------------------------------------|
@@ -29,7 +29,7 @@ the checker's normalized reading and transferred by the registry's faithfulness 
 generic exposure analysis (`LAK06.ExposureLaw`), is checked over every rule of the registry,
 those included, with the xor theory's exposure law.  The invariant proof of
 `noninjectiveagreementTAG` handles them in its theory-deconstruction case, by the same xor
-layer-atom law as construction at `xor` (`TamaleanTheories.Xor.theory_head_closure`).
+layer-atom law as construction at `xor` (`Theories.Xor.theory_head_closure`).
 
 **Model fidelity.**  The model matches upstream up to the lexical deviations listed in
 `Model.lean`: `hashing` and Tamarin's built-in pairing are declared as `functions:` and

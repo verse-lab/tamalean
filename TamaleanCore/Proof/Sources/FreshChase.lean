@@ -22,7 +22,7 @@ The weak freshness law `NormFreshOccurs` every `GTheory` carries only speaks abo
 that *is* `~n`.  Chasing a `KU v` with `~n` merely *inside* `v` needs its subterm form,
 `NormFreshSubterm`: a fresh atom occurring in the normal form of `f(args)` already occurred in the
 normal form of some argument.  It is a per-theory obligation of the same shape and size as the
-alien-head law `NormOpaqueOccurs` (`TamaleanTheories/DHGroup/Sources.lean`, `Xor/Sources.lean`).
+alien-head law `NormOpaqueOccurs` (`Theories/DHGroup/Sources.lean`, `Xor/Sources.lean`).
 
 **Reconciliation note.**  `NormFreshSubterm` is being proved for the shipped theories in a
 parallel development that also defines it; the copy below is local to this namespace so the two

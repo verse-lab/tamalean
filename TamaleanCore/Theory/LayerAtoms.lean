@@ -22,8 +22,8 @@ keeps its **position** (it stays reachable through theory symbols only), not mer
 presence (`LayerAtomsClosed.alien_subterm`).  The law survives a destructor layer unchanged
 (`destrTop_layerAtomsClosed`), since destructor heads are not layer symbols.
 
-Instances: `TamaleanTheories.DHGroup.top_layerAtomsClosed` and
-`TamaleanTheories.Xor.xorTop_layerAtomsClosed`.
+Instances: `Theories.DHGroup.top_layerAtomsClosed` and
+`Theories.Xor.xorTop_layerAtomsClosed`.
 -/
 
 namespace TamaleanCore

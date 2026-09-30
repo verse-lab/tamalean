@@ -2,7 +2,7 @@ import TamaleanDHExample.Trace
 import TamaleanDHExample.Properties
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.Normalized.GroundConservative
-import TamaleanTheories.DHGroup
+import Theories.DHGroup
 
 /-!
 # The DH model modulo its equations, and the transfer from the base model
@@ -10,7 +10,7 @@ import TamaleanTheories.DHGroup
 `Model.lean` registers every equation of `dh.spthy`:
 
 * Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`TamaleanTheories.DHGroup.eqs`);
+  Lankford's thirteen rules (`Theories.DHGroup.eqs`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
 
@@ -54,7 +54,7 @@ open TamaleanCore TamaleanDHExample.DH
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-def dhSyms : TamaleanTheories.DHGroup.Symbols protocolSig.toGTermSignature :=
+def dhSyms : Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
@@ -66,12 +66,12 @@ abbrev dhE : Normalization.Equations protocolSig.toGTermSignature :=
   rtheory.equations
 
 /-- The builtin half of it is Tamarin's own DH theory… -/
-example : (TamaleanTheories.DHGroup.rtheory theorySymbols).equations
-    = TamaleanTheories.DHGroup.eqs dhSyms := rfl
+example : (Theories.DHGroup.rtheory theorySymbols).equations
+    = Theories.DHGroup.eqs dhSyms := rfl
 
 /-- …and `dhE` is that, the model's six destructor equations, and the ground equation. -/
 theorem dhE_eq :
-    dhE = TamaleanTheories.DHGroup.eqs dhSyms ++ destructors.equations ++
+    dhE = Theories.DHGroup.eqs dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
   erw [rtheory, withGround_equations]
@@ -115,7 +115,7 @@ theorem registry_faithful :
 abbrev baseE : Normalization.Equations protocolSig.toGTermSignature :=
   baseRtheory.equations
 
-example : baseE = TamaleanTheories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
+example : baseE = Theories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
 
 theorem baseRegistry_faithful :
     Normalization.IsNormalizingFor baseE baseRegistry.theory.normTerm :=

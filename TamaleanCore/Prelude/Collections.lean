@@ -51,7 +51,7 @@ compiled to native code on its own.
   observes (`∈`, `∪`, `⊆`, `∅`); it is in bijection with Mathlib's `Finset α`.
 * `Set α` is `α → Prop`, as in Mathlib; it is used only by the modulo-`E` specification.
 
-`TamaleanTheories.MathlibBridge` proves the agreement with Mathlib's types and operations.
+`Theories.MathlibBridge` proves the agreement with Mathlib's types and operations.
 -/
 
 namespace TamaleanCore
@@ -249,7 +249,7 @@ theorem filter_map (p : β → Prop) [DecidablePred p] (f : α → β) (s : Mult
 /-! ### Order
 
 `s ≤ t` when `t = s + u` for some `u`.  Mathlib defines it as sub-permutation; the two agree
-(`TamaleanTheories.MathlibBridge.le_iff`). -/
+(`Theories.MathlibBridge.le_iff`). -/
 
 /-- `s` is contained in `t`, multiplicities included. -/
 protected def Le (s t : Multiset α) : Prop := ∃ u, t = s + u

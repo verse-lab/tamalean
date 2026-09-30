@@ -1,0 +1,9 @@
+import Theories.Xor.Normalize
+import Theories.Xor.NormalizeSpec
+import Theories.Xor.Theory
+import Theories.Xor.Sources
+import Theories.Xor.Composable
+import Theories.Xor.FreshSubterm
+import Theories.Xor.Atoms
+import Theories.Xor.Bag
+import Theories.Xor.Exposure

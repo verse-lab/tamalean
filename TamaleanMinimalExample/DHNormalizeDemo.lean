@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.DhTranslated
-import TamaleanTheories.DH.Normalize
+import Theories.DH.Normalize
 import TamaleanCore.Proof.Constraints.Constraint
 import TamaleanCore.Proof.Sources.SourceSets
 
@@ -20,7 +20,7 @@ inverses of exponents are not present in its signature.
 
 namespace TamaleanMinimalExample.DHNormalizeDemo
 
-open TamaleanCore TamaleanTheories.DH
+open TamaleanCore Theories.DH
 
 abbrev T := GTerm Dh.protocolSig.toGTermSignature
 
@@ -138,12 +138,12 @@ example : Dh.registry.theory = GTheory.ofRTheory Dh.rtheory := rfl
 -- the DH one, so everything below still reads as DH normalization.
 example (t : Dh.protocolSig.GTerm) (ht : destrFree Dh.destructors t = true) :
     Dh.registry.theory.normTerm t
-      = (TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t :=
+      = (Theories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t :=
   withDestructors_rNorm_eq _ Dh.destructors _ _ t ht
 
--- `TamaleanTheories.DH.theory` is the AC-engine instance `AC.towerSpec₁`, definitionally, at a generic term.
+-- `Theories.DH.theory` is the AC-engine instance `AC.towerSpec₁`, definitionally, at a generic term.
 example (t : Dh.protocolSig.GTerm) :
-    (TamaleanTheories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t = AC.acNorm (AC.towerSpec₁ Dh.Fun.exp) t := rfl
+    (Theories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t = AC.acNorm (AC.towerSpec₁ Dh.Fun.exp) t := rfl
 
 -- Noncanonical rule syntax becomes canonical in all four semantic checks/projections.
 example : seedStep.conclusion = {normalizedSessionFact} := by decide

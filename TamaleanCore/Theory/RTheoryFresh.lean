@@ -377,7 +377,7 @@ example : Equations.noFreshCollapse
 end Sanity
 
 /-! The test is not vacuous on a shipped theory either: xor's unit and nilpotence rules fail
-it (`TamaleanTheories/Xor/Theory.lean`). -/
+it (`Theories/Xor/Theory.lean`). -/
 
 end TamaleanCore
 

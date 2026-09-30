@@ -1,5 +1,5 @@
 import TamaleanCore.Frontend.DSL
-import TamaleanTheories.DH.DeterminateMatch
+import Theories.DH.DeterminateMatch
 import TamaleanMinimalExample.DhTranslated
 
 /-!
@@ -46,7 +46,7 @@ proves the same lemmas over the full theory.
   `decide` checks: the signature source (`TamaleanCore.KeyedOrigin`: a known `sign(m, k)` was
   sent by an honest role, or `m` and `k` were known), which plays the part of `dh.spthy`'s
   sources lemma `types`; the exposure analysis for registered keys; and the fragment's
-  possibility analysis for DH keys (`TamaleanTheories.DH.PossCover`).
+  possibility analysis for DH keys (`Theories.DH.PossCover`).
 * `exec` is an exists-trace lemma.  Its witness is written down, and checked by replaying it
   with `decide` (`DhTrace.lean`, `TamaleanCore.Normalized.TraceReplay`).
 
@@ -252,14 +252,14 @@ observations use the same syntactic normal form. -/
 
 /-! ## Routing: which positions a search may invert at
 
-`TamaleanTheories.DH.Determinate` decides where matching still pins the valuation modulo
+`Theories.DH.Determinate` decides where matching still pins the valuation modulo
 exponent commutativity.  Read off the *generated* rules, it separates this model's
 positions exactly — which is what makes "route rather than guess" a plan rather than a
 hope. -/
 
 section Routing
 
-open TamaleanTheories.DH
+open Theories.DH
 
 /-- The term Alice receives, projected out of the generated rule. -/
 def aliceInTerm : protocolSig.GTermPattern :=

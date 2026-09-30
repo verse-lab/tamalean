@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active `TamaleanCore` stack
-(with `TamaleanTheories` and the example libraries) as of 2026-09-30. It does
+(with `Theories` and the example libraries) as of 2026-09-30. It does
 not describe the legacy `Tamalean` library.
 
 The distinction between the following statuses matters:
@@ -560,7 +560,7 @@ through the registry's `ModuloTheory` instance, which names `E` and proves the
 normalizer faithful to it (`ModuloTheory.lean`), typically from a
 `NormalizerCert` (`NormalizationSpec.lean`). A frontend model's theory is the
 certified theory of its equational builtin, if any (Diffie-Hellman, xor,
-multiset: `TamaleanTheories`), with the model's destructor axioms layered on it
+multiset: `Theories`), with the model's destructor axioms layered on it
 (`RTheory.withDestructors`) and ground equations above those
 (`RTheory.withGround`), and the frontend registers the instance. Every step's
 premises, actions, and conclusions are the normalized instances of its

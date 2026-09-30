@@ -1,5 +1,5 @@
 import TamaleanXorExample.Carrier
-import TamaleanTheories.Xor.Exposure
+import Theories.Xor.Exposure
 
 /-!
 # LAK06's carrier, for the generic exposure analysis
@@ -9,7 +9,7 @@ the rules alone, given which argument positions expose (`OpenTable`) and one law
 carrier (`ExposureLaw`: normalization never invents exposure).  For this model's carrier —
 Tamarin's xor theory with the two pair projections — both are generic: the table is
 `theoryOpen`, read off the theory and the destructor equations (both arguments of `xor`, both
-arguments of `pair`), and the law is `TamaleanTheories.Xor.exposureLaw_withDestructors`, which
+arguments of `pair`), and the law is `Theories.Xor.exposureLaw_withDestructors`, which
 holds for xor with any destructors.  Every other position is closed; in particular `h` hides
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
@@ -28,7 +28,7 @@ def xorOpen : OpenTable protocolSig := theoryOpen xorR destructors
 
 /-- **The carrier's exposure law**, the xor theory's (`Xor.exposureLaw_withDestructors`). -/
 theorem law : ExposureLaw registry.theory xorOpen :=
-  TamaleanTheories.Xor.exposureLaw_withDestructors (Sig := protocolSig) Fun.xor Fun.zero
+  Theories.Xor.exposureLaw_withDestructors (Sig := protocolSig) Fun.xor Fun.zero
     destructors _ _
 
 theorem consts : ConstsFixed registry.theory :=

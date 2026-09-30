@@ -21,7 +21,7 @@ import TamaleanCore.Proof.Invariants.FreshOrigin
 -/
 
 open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanCore.Normalization
-open TamaleanTheories.Xor (subterm_theory_head)
+open Theories.Xor (subterm_theory_head)
 
 namespace TamaleanXorExample.LAK06
 

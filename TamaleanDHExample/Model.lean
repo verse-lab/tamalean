@@ -1,5 +1,5 @@
 import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanTheories.DHGroup
+import Theories.DHGroup
 
 /-!
 # Signed Diffie--Hellman model
@@ -30,7 +30,7 @@ The checker-level proofs run over `baseRegistry`.  `GroundConservative.lean` tra
 them to `registry` (`Modulo.groundExtension`).
 
 `builtins: diffie-hellman` selects Tamarin's own DH theory,
-`TamaleanTheories.DHGroup.theory`: AC multiplication of exponents with `inv`, `one` and
+`Theories.DHGroup.theory`: AC multiplication of exponents with `inv`, `one` and
 `DH_neutral`, certified against Lankford's thirteen rules (`DHGroup.top_cert`).  So the
 theorems below are theorems modulo the same equations Tamarin uses for this model.
 
@@ -147,7 +147,7 @@ top of it (`baseRtheory`), and the ground verify equation on top of that (`rtheo
 is the union of the three. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : baseRtheory.equations
-    = (TamaleanTheories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
+    = (Theories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
 example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
   withGround_equations _ _ _ _
 /- The ground layer holds exactly the upstream equation, and nothing else. -/

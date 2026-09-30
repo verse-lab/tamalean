@@ -1,5 +1,5 @@
 import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanTheories.Xor
+import Theories.Xor
 
 /-!
 # LAK06: the model
@@ -21,7 +21,7 @@ same with the `[reuse]`/`[use_induction]` annotations deleted.  The four lemmas 
 
 ## The equational theory
 
-`builtins: xor` selects Tamarin's xor theory, `TamaleanTheories.Xor`: `⊕` associative and
+`builtins: xor` selects Tamarin's xor theory, `Theories.Xor`: `⊕` associative and
 commutative, with unit `zero` and nilpotence `x ⊕ x = zero`.  The model's two pair
 projections are layered on top as destructor equations (`RTheory.withDestructors`), so the
 statements in `Properties.lean` are modulo exactly xor plus `fst`/`snd`.  The registry's
@@ -132,7 +132,7 @@ example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : registry.theory.openSubst = true := by decide
 
 example : rtheory.equations
-    = (TamaleanTheories.Xor.xorTheory Fun.xor Fun.zero).equations
+    = (Theories.Xor.xorTheory Fun.xor Fun.zero).equations
         ++ destructors.equations := rfl
 
 /-- The statements' equations: xor (AC, unit, nilpotence) and the two projections. -/

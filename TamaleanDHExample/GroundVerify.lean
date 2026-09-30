@@ -58,7 +58,7 @@ theorem rtheory_eq :
 together with the upstream verify equation. -/
 theorem rtheory_equations :
     rtheory.equations =
-      TamaleanTheories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
+      Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq] :=
   Modulo.dhE_eq
 
@@ -72,7 +72,7 @@ theorem cert :
 /-- **Faithfulness**: equal normal forms is equality modulo the full upstream theory. -/
 theorem faithful :
     IsNormalizingFor
-      (TamaleanTheories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++ [Modulo.verifyEq])
+      (Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++ [Modulo.verifyEq])
       rtheory.rNorm := by
   rw [← rtheory_equations]
   exact rtheory.rNorm_isNormalizingFor

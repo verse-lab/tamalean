@@ -43,7 +43,7 @@ the search instead.
 | Library | Contents |
 |---------|----------|
 | `TamaleanCore/` | The prover. It has one folder per layer of the semantics, plus folders for the proof machinery, the untrusted search, the tactics and the frontends (see below). It imports nothing outside Lean but ProofWidgets. |
-| `TamaleanTheories/` | Certified equational theories for the frontend's builtins, one per builtin, and `MathlibBridge.lean`, which relates core's collections to Mathlib's (see below). |
+| `Theories/` | Certified equational theories for the frontend's builtins, one per builtin, and `MathlibBridge.lean`, which relates core's collections to Mathlib's (see below). |
 | `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), statements over non-redundant traces and a user-supplied redundancy criterion (`NonRedundantTraces.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos, among them a DH model over the exponent-commutation fragment (`DhTranslated.lean`, `DhProperties.lean`). |
 | `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`). |
 | `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
@@ -84,7 +84,7 @@ The sub-folders of `Proof/`, also in import order:
 | `Uniqueness/` | Uniqueness of linear facts along a chain (`Lineage*`), and the collision of two actions that consume the top of such a chain (`LinearCollision`). |
 | `Checker/` | • Refutation plans (`Refutation`).<br>• Reusing proved lemmas (`Instantiate`, `LemmaReuse`).<br>• The verified plan checkers and their soundness, over every trace (`RefutationChecker`) and over non-redundant traces (`RedundancyChecker`).<br>• `ClosureRegression`: why two of the checker's closers are gated. |
 
-### `TamaleanTheories/`, certified equational theories
+### `Theories/`, certified equational theories
 
 Each builtin has its own theory:
 

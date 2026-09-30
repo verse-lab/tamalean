@@ -1,0 +1,12 @@
+import Theories.DHGroup.Normalize
+import Theories.DHGroup.Signed
+import Theories.DHGroup.NormalizeSpec
+import Theories.DHGroup.Theory
+import Theories.DHGroup.Conservative
+import Theories.DHGroup.Sources
+import Theories.DHGroup.Composable
+import Theories.DHGroup.FreshSubterm
+import Theories.DHGroup.Atoms
+import Theories.DHGroup.Possible
+import Theories.DHGroup.PossCover
+import Theories.DHGroup.Exposure

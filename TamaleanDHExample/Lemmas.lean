@@ -13,7 +13,7 @@ order and proved here over the model of `Model.lean`, `DH.registry`.  Its equati
 of the upstream ones** (`Modulo.dhE`):
 
 * Tamarin's own Diffie–Hellman theory (`builtins: diffie-hellman`: AC `mult`, `inv`, `one`,
-  `DH_neutral`, Lankford's thirteen rules, `TamaleanTheories.DHGroup`);
+  `DH_neutral`, Lankford's thirteen rules, `Theories.DHGroup`);
 * the model's six destructor equations;
 * the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
 

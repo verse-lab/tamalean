@@ -28,8 +28,8 @@ This module states that law as a standalone proposition about a normalizer (it i
 * through the destructor layer (`destrTop_normFreshSubterm`, `withDestructors_normFreshSubterm`),
   so every folded model — builtin plus its own destructor equations — gets it for free.
 
-The concrete theories (`TamaleanTheories/DHGroup/FreshSubterm.lean`,
-`TamaleanTheories/Xor/FreshSubterm.lean`) are instances of the generic theorem at their
+The concrete theories (`Theories/DHGroup/FreshSubterm.lean`,
+`Theories/Xor/FreshSubterm.lean`) are instances of the generic theorem at their
 `Composable` proofs.
 
 `NormFreshSubterm.subterm_of_norm` is the closed form the iteration actually uses: for a

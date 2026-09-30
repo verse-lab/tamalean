@@ -26,7 +26,7 @@ source (`SignatureCheck.sources`, derived by `TamaleanCore.KeyedOrigin`, the cou
 exposure analysis (`TamaleanCore.Exposure`, with the carrier's law from
 `DHGroup.exposureLaw_withDestructors`) gives a registered key the single source "`Corrupt_Ltk`
 output it", as Tamarin's precomputed source does.  For an honest DH key `('g'^~y)^~x`, the
-possibility analysis (`TamaleanTheories.DHGroup.PossCover`, an invariant of the attacker's
+possibility analysis (`Theories.DHGroup.PossCover`, an invariant of the attacker's
 knowledge checked over every rule) gives no source at all, which is what closes
 `forward_secrecy`.  None of the three is a proof about this protocol: the model supplies tables
 that `decide` checks.

@@ -81,14 +81,14 @@ theorem registry_split : ProtocolSplit registry axioms protocolRules builtinSymb
 
 /-- The base theory: Tamarin's DH group, before the model's destructors are layered on. -/
 private abbrev dhR : RTheory protocolSig.toGTermSignature :=
-  TamaleanTheories.DHGroup.rtheory theorySymbols
+  Theories.DHGroup.rtheory theorySymbols
 
 private theorem dh_disjoint : destructors.DisjointFrom dhR := ⟨by decide, by decide⟩
 
 theorem normTerm_eq (t : Term) :
     registry.theory.normTerm t =
       (RTheory.withDestructors dhR destructors
-        (TamaleanTheories.DHGroup.rtheory_composable theorySymbols) dh_disjoint).rNorm t :=
+        (Theories.DHGroup.rtheory_composable theorySymbols) dh_disjoint).rNorm t :=
   rfl
 
 /-- Normalization is argument-wise at a combined-opaque head. -/
@@ -104,7 +104,7 @@ theorem alien_subterm {f : Fun} (hf : dhR.isOpaque f = false) (args : List Term)
     (hhead : ∀ g bs, u = .func g bs → dhR.isOpaque g = true) :
     ∃ a ∈ args, u.IsSubterm (registry.theory.normTerm a) :=
   withDestructors_alien_subterm dhR destructors
-    (TamaleanTheories.DHGroup.rtheory_composable theorySymbols) dh_disjoint hf args hu hhead
+    (Theories.DHGroup.rtheory_composable theorySymbols) dh_disjoint hf args hu hhead
 
 /-- Every non-destructor symbol is either argument-wise for the combined carrier, or a
 symbol of the DH theory. -/

@@ -1,6 +1,6 @@
 import TamaleanDHExample.Model
 import TamaleanCore.Frontend.DSL
-import TamaleanTheories.DH.DeterminateMatch
+import Theories.DH.DeterminateMatch
 
 /-!
 # The signed-DH model's lemmas, stated
@@ -37,7 +37,7 @@ that on the *generated* rules rather than on hand-written terms.
 
 Since 2026-09-20 this model selects `builtins: diffie-hellman`, i.e. **Tamarin's own DH
 theory**: AC multiplication of exponents with `inv`, `one` and `DH_neutral`, certified
-against Lankford's thirteen rules (`TamaleanTheories.DHGroup.top_cert`).  So the equations
+against Lankford's thirteen rules (`Theories.DHGroup.top_cert`).  So the equations
 are Tamarin's, and `Modulo.exec_modE` states `exec` modulo exactly them.  Tamarin's
 per-builtin constraint solving (its DH deduction rules and normal-form conditions) has no
 counterpart here; the plan search reasons about DH terms through the certified normalizer
