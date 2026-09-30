@@ -27,8 +27,9 @@ The solver contributes only *choice*:
   every proof step;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
-  never retried with another configuration.  `certify` runs it compiled (`goGreedyMin`),
-  `check?`, `check!` and `refute!` run its kernel-reducible form (`goGreedyKernel`).
+  never retried with another configuration.  `certify` and `check?` run it compiled, emitting
+  a minimal plan (`goGreedyMin`) that the kernel checks; `check!` and `refute!` run the form
+  that emits it unminimized (`goGreedyKernel`), natively.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -1335,7 +1336,7 @@ def combineBranches :
       | .ok _, .error e => .error e
       | .error e, .error e' => .error (e.pick e')
 
-/-! ## Kernel-reducible greedy — the `check?` engine -/
+/-! ## The unminimized greedy — the `check!` and `refute!` engine -/
 
 /-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
@@ -1349,8 +1350,10 @@ def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
 
 /-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first
 `freeSaturation` saturation steps cost none (`Memo.freeStep`), as in `goGreedyMin`; `budget`
-bounds every step, so the recursion is structural on it and the whole search kernel-reduces.
-Started at `fuel + freeSaturation` it never binds before `fuel` does. -/
+bounds every step, so the recursion is structural on it.  That made the whole search
+kernel-reducible, but nothing evaluates it in the kernel any more: it is kept, as it is, for
+`check!` and `refute!`, which run it compiled, until a follow-up.  Started at
+`fuel + freeSaturation` it never binds before `fuel` does. -/
 def goGreedyKernelB (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
@@ -1371,24 +1374,24 @@ def goGreedyKernelB (registry : GRuleRegistry Sig)
                 goGreedyKernelB registry refs budget fuel' c memo')).map (.reduce r)
   termination_by structural b _ _ _ => b
 
-/-- The greedy search as a **total, structurally recursive** definition, so the whole search
-kernel-reduces: `check?` evaluates it via `Kernel.whnf` on the reflected goal context and hands
-the emitted plan straight to the verified checker.  The chain search is fueled, so the full
-closing suffix — `chainUnique` collisions included — is covered.  (Recursion through `List.map`
-on the structurally smaller budget: the same shape as the kernel-reducing fuel checkers.) -/
+/-- The greedy search as a **total, structurally recursive** definition, emitting its plan
+unminimized: `check!` and `refute!` hand it to compiled code (`synthPlan` under `native_decide`),
+after the precheck `synthOutcome`.  The chain search is fueled, so the full closing suffix —
+`chainUnique` collisions included — is covered.  (Recursion through `List.map` on the
+structurally smaller budget: the same shape as the kernel-reducing fuel checkers.) -/
 def goGreedyKernel (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) :
     Except (SearchError Sig) (Plan Sig) :=
   goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
 
-/-- The message a failed `check?` or `check!` search reports. -/
+/-- The message a failed `check!` or `refute!` search reports (`check?` reports the same one,
+through `synthPlanReport`). -/
 def searchErrorMessage (fuel : Nat) (e : SearchError Sig) : String :=
   e.message fuel s!"`check? {fuel * 2}` / `check! {fuel * 2}`"
 
 /-- Render the outcome of `goGreedyKernel` from the empty memo (`""` = success), through the
-**compiler**: the precheck of `check?`, `check!` and `refute!`, which reports a failure fast and
-cleanly.  `check?` then runs the same search in the kernel, `check!` and `refute!` hand its plan
-to compiled code. -/
+**compiler**: the precheck of `check!` and `refute!`, which reports a failure fast and cleanly
+before they hand its plan to compiled code. -/
 def synthOutcome (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
   match goGreedyKernel registry refs fuel ctx {} with
@@ -1497,8 +1500,7 @@ post-hoc minimizer finds — but produced directly, in one pass.
 
 Both tests are the *verified* checker run on the candidate, so this is choice,
 not trust: whatever is emitted is checked again.  These live apart from
-`goGreedyKernel`, which `check?` reduces **in the kernel** and must stay as lean
-as possible. -/
+`goGreedyKernel`, the unminimized form that `check!` and `refute!` run. -/
 
 /-- Drop every step a linear chain does not need — at any position, not just at
 the head: the tail is minimized first, then this step is tested against the
@@ -1575,8 +1577,8 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
-/-- The plan `certify` transports out of the kernel's world: the one greedy search, from the
-empty memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
+/-- The plan `certify` and `check?` hand to the kernel: the one greedy search, from the empty
+memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, its failure is reported, the
 most actionable first (`SearchError.pick`), and no other search runs.  A lemma can cost plan size:

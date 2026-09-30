@@ -163,8 +163,8 @@ theorem running_implies_fresh_reuse :
 They take a `with` clause as `certify` does. -/
 
 set_option maxRecDepth 8000 in
-/-- `check?` seeds the lemma and runs the search in the kernel; without the lemma the search has
-no source for the attacker's knowledge. -/
+/-- `check?` seeds the lemma; without the lemma the search has no source for the attacker's
+knowledge. -/
 theorem leak_needs_reveal_check :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
@@ -197,7 +197,7 @@ theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
   certify
 
 set_option maxRecDepth 8000 in
-/-- So does a bare `check?`, whose search runs in the kernel. -/
+/-- So does a bare `check?`. -/
 theorem nonce_secrecy_by_default_check : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   check?
@@ -236,6 +236,16 @@ theorem secrecy_KU_ordered_honest :
   certify with [secrecyKU]
 
 set_option maxRecDepth 8000 in
+/-- The same by `check?`, which is `certify` with other messages: its search runs compiled and
+the kernel checks only the plan it emits, so this takes as long as `certify` (about three
+seconds, most of it the kernel's check). -/
+theorem secrecy_KU_ordered_honest_check :
+    tamarinProperty
+      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
+  check? with [secrecyKU]
+
+set_option maxRecDepth 8000 in
 /-- The same proof, checked to solve the `KU(n)` action through the sources of the reachable
 `KU(n)` (`kuFact`) and to use instances (`instantiate`). -/
 example :
@@ -260,7 +270,7 @@ theorem first_message_KU :
   certify
 
 set_option maxRecDepth 8000 in
-/-- The same by `check?`, which runs the same search in the kernel. -/
+/-- The same by `check?`. -/
 theorem first_message_KU_check :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
@@ -306,6 +316,7 @@ example :
 #print axioms leak_needs_reveal_check
 #print axioms nonce_secrecy_by_default_check
 #print axioms secrecy_KU_ordered_honest
+#print axioms secrecy_KU_ordered_honest_check
 #print axioms first_message_KU
 #print axioms first_message_KU_check
 #print axioms noninjective_agreement_B_by_reuse
