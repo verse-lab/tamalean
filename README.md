@@ -94,9 +94,9 @@ Each builtin has its own theory:
 | `DHMonoid/` | Its `inv`-free fragment, on which `DHGroup` is built. |
 | `DH/` | The exponent-commutation fragment (`builtins: diffie-hellman-commutation`). |
 | `Xor/` | xor (`builtins: xor`). |
-| `Multiset.lean` | Multiset union (`builtins: multiset`): the AC carrier of one symbol, in a single file. |
+| `Multiset/` | Multiset union (`builtins: multiset`): the AC carrier of one symbol (`Theory.lean`). |
 
-The four folders have the same core files:
+The other four folders have the same core files:
 - `Normalize`: the normalizer;
 - `NormalizeSpec`: its certificate for the theory's equations;
 - `Theory`: the carrier the frontend installs.

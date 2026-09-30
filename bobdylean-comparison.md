@@ -99,7 +99,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
 | DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `Theories/DH`) |
 | DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`Theories/DH/Normalize.lean`) |
 | DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Theories/DHGroup`) |
-| XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Theories/Xor`, `Multiset.lean`); blind signatures no |
+| XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Theories/Xor`, `Theories/Multiset`); blind signatures no |
 | Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrder.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
 | E-unification / narrowing / variants | none; all symbolic bytestrings are ground (§2.2) | none; `Unify.lean` is matching + schema freshening |
 | Terms | ground only | patterns with metavariables — which is *why* normalization does not lift for free |
