@@ -272,16 +272,16 @@ Tamalean differs in two ways, on purpose:
    (`Semantics.lean`) says that two steps whose labels contain the same built-in
    `Fresh t` are the same step. Tamarin's DG4 — two steps concluding the same
    `Fr t` are the same step — is the predicate `GDetailedTrace.FreshInstanceUnique`,
-   and a theorem here, not a definition.
+   a theorem here, not a definition, on every registry that passes the check
+   described below.
 
 The reason is refinement. A refinement proof relates an implementation's observable
 traces to the model, so the generation of a name, and the assumption that it happens
 once, must be on the trace. Stated on the label, the assumption is decided by the
 observable trace alone: a trace of `Traces'` whose labels never repeat a `Fresh t` is
 a trace of `Traces` (`GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique`),
-inclusion of observable traces transfers to valid ones
-(`GRuleRegistry.Traces'_inclusion_to_Trace_inclusion`), and a transformation that
-keeps the labels other than `KU` keeps it for free.
+and inclusion of observable traces transfers to valid ones
+(`GRuleRegistry.Traces'_inclusion_to_Trace_inclusion`).
 
 Both differences are safe:
 
@@ -293,15 +293,30 @@ Both differences are safe:
   the decidable check `GRuleRegistry.frFromFreshB` (`Freshness.lean`), label
   uniqueness and DG4 are equivalent
   (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`). The check asks that every
-  rule concluding `Fr` have `fr`'s shape and log the built-in `Fresh` of that term,
-  and that every rule logging the built-in `Fresh` be such a rule. Every model
-  derived from a Tamarin theory passes it by construction: only `fr` concludes `Fr`
-  (Tamarin's well-formedness check 3, here `conclusionsProtocolOnly`) and only `fr`
-  logs `Fresh` (`actionsProtocolOnly`). The case studies check it by `decide`
-  (`TamaleanMinimalExample/FreshLabel.lean` for MinimalPSK,
-  `TamaleanDHExample/FreshLabel.lean` for `dh.spthy`, and the models' source
-  analyses, which need it), so their valid traces are exactly Tamarin's, and every
-  all-traces and exists-trace statement about them means what it means in Tamarin.
+  rule concluding `Fr p` or logging the built-in `Fresh p` have `fr`'s shape: no
+  premises, the sole action `Fresh p`, the sole conclusion `Fr p`, and `isFresh p`.
+  The equivalence uses the sole action and the sole conclusion; the empty premises
+  are what make `FreshInstanceUnique` DG4, which is about the nodes of the Fresh
+  rule.
+
+  The check constrains only attacker-role rules. A protocol-role rule can neither
+  conclude `Fr` (`conclusionsProtocolOnly`, Tamarin's well-formedness check 3) nor
+  log a built-in action (`actionsProtocolOnly`), but attacker-role rules skip both
+  checks. A hand-built attacker rule can therefore log `Fresh` or conclude `Fr` in
+  another shape; its registry fails `frFromFreshB`, and the equivalence says nothing
+  about it. Every registry built the standard way, the default attacker rules
+  followed by protocol-role rules, passes the check
+  (`GRuleRegistry.frFromFresh_of_default`), and the `tamarin_theory` command, which
+  the `.spthy` reader goes through, emits every model in that shape. The case
+  studies also check it by `decide` (`TamaleanMinimalExample/FreshLabel.lean` for
+  MinimalPSK, `TamaleanDHExample/FreshLabel.lean` for `dh.spthy`, and the models'
+  source analyses, which need it).
+
+  On such a registry the valid traces are the executions Tamarin considers, step
+  for step, and they differ from Tamarin's traces only in `fr`'s label. So every
+  all-traces and exists-trace statement about a case study that does not mention
+  the built-in action means what it means in Tamarin. That follows from the
+  equivalence together with the first point; no single theorem states it.
 
 A formula that does mention the built-in action says something Tamarin cannot
 express: when a name was generated. That time is not canonical. A Fresh step has no

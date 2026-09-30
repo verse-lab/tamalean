@@ -175,8 +175,9 @@ right-hand side.
   hand-write specifications in a monadic Lean DSL. No equivalent on their side. The models
   mean what the files mean in Tamarin, with two documented differences about fresh names:
   our `fr` rule logs a built-in action, and the uniqueness of fresh names is stated on it
-  (`LIMITATIONS.md` §3.1). On every model read from a Tamarin theory the two readings of
-  uniqueness coincide, a theorem (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), so no
+  (`LIMITATIONS.md` §3.1). The two readings of uniqueness coincide on every registry that
+  passes the check `frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), and
+  every registry the frontend builds passes it (`GRuleRegistry.frFromFresh_of_default`), so no
   lemma of a case study changes meaning.
 
 ---
