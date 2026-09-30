@@ -10,6 +10,7 @@ import TamaleanMinimalExample.DHNormalizeDemo
 import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.Equalities
 import TamaleanMinimalExample.ExampleTraces
+import TamaleanMinimalExample.FreshLabel
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.InteractiveRefutation
