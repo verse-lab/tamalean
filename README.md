@@ -6,6 +6,18 @@ The backward search emits a refutation plan that the Lean kernel checks: when ev
 See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` stack
 and the boundary between representability, plan checking, and plan search.
 
+The trace semantics is Tamarin's, with two deliberate differences, both about fresh
+names ([LIMITATIONS §3.1](LIMITATIONS.md#31-deliberate-differences-from-tamarin-fr-logs-an-action-and-freshness-is-stated-on-it)):
+the attacker's `fr` rule logs a built-in action, `[] --[Fresh(~x)]-> [Fr(~x)]`, where
+Tamarin's Fresh rule logs none, and the assumption that a name is generated at most once
+is stated on that label, where Tamarin states it on rule instances (its constraint rule
+DG4). Refinement proofs need both on the observable trace. On every model that passes
+the registry check `frFromFreshB`, which every model read from a Tamarin theory does, the
+two readings of freshness coincide (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
+so a lemma that does not mention the built-in action means what it means in Tamarin. The
+built-in action has no spelling in the property DSL or a `.spthy` file, where `Fresh(…)`
+is a protocol action, as in Tamarin.
+
 Built on Lean 4 (v4.34.1). `TamaleanCore` depends on nothing outside Lean but
 ProofWidgets; the other libraries use Mathlib.
 

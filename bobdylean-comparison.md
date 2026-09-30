@@ -172,7 +172,12 @@ right-hand side.
   artifact; Table 1's only cross-tool content is a binary ✔/✘ "DY* supports this feature".
 * **Frontend**: we read `.spthy` files as written, lemmas included
   (`tamarin_theory_file`), or state them near-verbatim in the `tamarin_theory` command; they
-  hand-write specifications in a monadic Lean DSL. No equivalent on their side.
+  hand-write specifications in a monadic Lean DSL. No equivalent on their side. The models
+  mean what the files mean in Tamarin, with two documented differences about fresh names:
+  our `fr` rule logs a built-in action, and the uniqueness of fresh names is stated on it
+  (`LIMITATIONS.md` §3.1). On every model read from a Tamarin theory the two readings of
+  uniqueness coincide, a theorem (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), so no
+  lemma of a case study changes meaning.
 
 ---
 

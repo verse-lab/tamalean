@@ -53,6 +53,17 @@ deeply-embedded proof object**, discharged by the kernel's evaluation of
 `checkPlan_sound`. (The opt-in development mode `tamalean.nativeCheck` has
 compiled code evaluate it instead, as `native_decide` does.)
 
+**The traces are Tamarin's, with two documented differences about fresh names**
+(`LIMITATIONS.md` §3.1). The attacker's `fr` rule logs a built-in action
+(`[] --[Fresh(~x)]-> [Fr(~x)]`, where Tamarin's logs none), and trace validity
+(`GDetailedTrace.FreshUnique`: a name is generated at most once) is stated on that label,
+where Tamarin's DG4 states it on rule instances. Refinement proofs need both on the
+observable trace. On every registry that passes the check `frFromFreshB` the two readings
+coincide (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), so no case-study statement
+means anything other than what it means in Tamarin, and the reasoning about `Fr` facts
+(`Freshness.lean`) uses DG4 as a theorem. In a refutation context the action shows up as
+the observation that every `fr` step the chase adds carries, printed `FreshBuiltin(…)`.
+
 Why the statement is modulo `E` and the proof deep: the statement is what the
 theorem means, so no normalizer may occur in it; the proof steps are deep so
 that (a) acceptance is a decidable Bool with a single soundness theorem (no

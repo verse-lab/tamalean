@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active `TamaleanCore` stack
-(with `TamaleanTheories` and the example libraries) as of 2026-09-29. It does
+(with `TamaleanTheories` and the example libraries) as of 2026-09-30. It does
 not describe the legacy `TamaleanMinimal` implementation.
 
 The distinction between the following statuses matters:
@@ -16,7 +16,9 @@ is intentionally ahead of plan search.
 Most items below are soundness-safe incompleteness: they cause a plan or match to
 be rejected, retain conservative branches, or fall back to a broader source set.
 Section 7.1 is different—it is a fidelity caveat in the formal trace model and
-requires an explicit invariant audit or strengthening.
+requires an explicit invariant audit or strengthening. Section 3.1 is different
+again: it records two deliberate differences from Tamarin's trace semantics, and
+the theorem that makes them safe.
 
 ## 1. Source refinements and matching
 
@@ -246,6 +248,70 @@ carrier that keeps equations), so no pair has to be selected.
 These gaps do not block any of the `minimal.spthy` security lemmas: the secrecy
 and agreement tiers (including injective agreement) are proved by hand-written
 plans (`RefutationPlans.lean`) and by `certify` (`CertifiedProofs.lean`).
+
+### 3.1 Deliberate differences from Tamarin: `fr` logs an action, and freshness is stated on it
+
+Tamarin's built-in Fresh rule is `[] --[]-> [Fr(~x)]`: it logs no action
+(`mkFreshRuleAC`, `lib/theory/src/Theory/Constraint/Solver/Reduction.hs`). That a
+name is generated at most once is a condition on rule instances: two Fresh-rule
+instances with the same conclusion `Fr(t)` are one node (constraint rule DG4,
+`enforceNodeUniqueness` in `lib/theory/src/Theory/Constraint/Solver/Simplify.hs`).
+Tamalean differs in two ways, on purpose:
+
+1. **`fr` logs a built-in action.** The attacker's `fr` rule (`AttackerRules.fr`,
+   `Attacker.lean`) is `[] --[Fresh(~x)]-> [Fr(~x)]`, where `Fresh` is the built-in
+   `GAction.Fresh` (`GActionPattern.Fresh` in a rule). It is a constructor of its
+   own, next to `K` and `KU`, so it is never a protocol action: no protocol rule can
+   log it (`GProtocolRule.actionsProtocolOnly`), and a model's own action named
+   `Fresh` is a `ProtoAction`. It has no surface spelling: in the property DSL and
+   in a `.spthy` file, `Fresh(…)` is a protocol action, as in Tamarin, so
+   `minimal.spthy`'s `Fresh(~n)` (logged by `I_1_send`) is read verbatim. A
+   statement about the built-in action is written in Lean with the constructors;
+   renderings print it `FreshBuiltin(t)`.
+2. **Trace validity is stated on that label.** `GDetailedTrace.FreshUnique`
+   (`Semantics.lean`) says that two steps whose labels contain the same built-in
+   `Fresh t` are the same step. Tamarin's DG4 — two steps concluding the same
+   `Fr t` are the same step — is the predicate `GDetailedTrace.FreshInstanceUnique`,
+   and a theorem here, not a definition.
+
+The reason is refinement. A refinement proof relates an implementation's observable
+traces to the model, so the generation of a name, and the assumption that it happens
+once, must be on the trace. Stated on the label, the assumption is decided by the
+observable trace alone: a trace of `Traces'` whose labels never repeat a `Fresh t` is
+a trace of `Traces` (`GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique`),
+inclusion of observable traces transfers to valid ones
+(`GRuleRegistry.Traces'_inclusion_to_Trace_inclusion`), and a transformation that
+keeps the labels other than `KU` keeps it for free.
+
+Both differences are safe:
+
+- **Formulas that do not mention the built-in action keep their truth value.** Every
+  step keeps its position, and only `fr`'s label, which is empty in Tamarin, gains
+  one action; no step is inserted or removed. So on every trace, a formula that does
+  not mention `GAction.Fresh` has the value it has without the action.
+- **The two readings of freshness coincide.** On the traces of a registry that passes
+  the decidable check `GRuleRegistry.frFromFreshB` (`Freshness.lean`), label
+  uniqueness and DG4 are equivalent
+  (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`). The check asks that every
+  rule concluding `Fr` have `fr`'s shape and log the built-in `Fresh` of that term,
+  and that every rule logging the built-in `Fresh` be such a rule. Every model
+  derived from a Tamarin theory passes it by construction: only `fr` concludes `Fr`
+  (Tamarin's well-formedness check 3, here `conclusionsProtocolOnly`) and only `fr`
+  logs `Fresh` (`actionsProtocolOnly`). The case studies check it by `decide`
+  (`TamaleanMinimalExample/FreshLabel.lean` for MinimalPSK,
+  `TamaleanDHExample/FreshLabel.lean` for `dh.spthy`, and the models' source
+  analyses, which need it), so their valid traces are exactly Tamarin's, and every
+  all-traces and exists-trace statement about them means what it means in Tamarin.
+
+A formula that does mention the built-in action says something Tamarin cannot
+express: when a name was generated. That time is not canonical. A Fresh step has no
+premises, so it can be scheduled anywhere before the step that consumes its `Fr`, and
+an all-traces lemma about it quantifies over every such schedule. Only "generated no
+later than consumed" is robust, as in `generation_precedes_use`
+(`TamaleanMinimalExample/FreshLabel.lean`). A lemma that places the generation after
+some other step fails, since the `fr` step can move to the start of the trace; one
+that places it before some other step holds only if that step cannot come before the
+consumer.
 
 ## 4. Formula reductions and contradiction checking
 
@@ -517,9 +583,9 @@ In `TamaleanMinimalExample`:
   by the accepted finite `nonceSecrecyWoHonestyPlan`, and the full
   `nonce_secrecy`, both noninjective agreement lemmas, and injective agreement
   by their own plans; the full running/fresh-or-reveal statement is proved by
-  `certify` there, since its stored plan chased `Fresh` to the attacker's `fr`
-  rule, which no longer logs that action (as in Tamarin, `Fresh` is
-  MinimalPSK's own action).
+  `certify` there: it is about MinimalPSK's own `Fresh` action, which its
+  initiator logs (as in `minimal.spthy`), not the built-in `Fresh` that the
+  attacker's `fr` rule logs (§3.1).
 
 Every `minimal.spthy` lemma that holds is now covered. The stored plans'
 fresh-meta indices depend on the checker's deterministic freshening.
