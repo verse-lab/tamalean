@@ -1,5 +1,6 @@
 import TamaleanCore.RefutationTactic
 import TamaleanCore.RefutationSearch
+import TamaleanCore.SearchGoals
 import TamaleanCore.LemmaReuse
 
 /-!
@@ -31,7 +32,7 @@ does there; only its answer, a literal reduction or a literal plan, goes into th
 
 * `chase [using refs]` — one greedy node action: close if possible (directly or via
   the saturation suffix), else apply the first accepted chase move; a stuck node
-  reports `stuckReason`'s actionable `missingSource F`.
+  reports its dead end (`Search.nodeFailure`).
 * `close_suffix [using refs]` (or `saturate`) — run the saturation suffix
   (`tryCloseSuffixMin`) and close if it reaches a contradiction.
 * `refute [using refs]` — run the greedy driver to completion; leaves genuinely stuck leaves
@@ -470,6 +471,13 @@ private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) :
 private def evalOutline (_e : Expr) : MetaM (Option Search.OutlineD) :=
   return none
 
+private unsafe def evalReportImpl (e : Expr) : MetaM String :=
+  evalExpr String (mkConst ``String) e
+
+@[implemented_by evalReportImpl]
+private def evalReport (_e : Expr) : MetaM String :=
+  return ""
+
 /-! ## Basic per-step tactics -/
 
 /-- Apply one reduction step, leaving one subgoal per successor case. -/
@@ -515,13 +523,6 @@ Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep
 literal reduction, re-derived by the kernel through `checkReductionPruned_step`, or a literal
 plan, checked through `checkPlan_sound`. -/
 
-/-- Why no move is accepted, as a user-facing error message. -/
-private def stuckMessage (sc : SymCtx) : Option Checker.FactD → MetaM MessageData
-  | some F => do
-      return m!"no accepted move and no source abstracts the attacker fact\
-        {indentExpr (← factE sc F)}\nadd a `SourceRefinement` for it and pass it via `using`."
-  | none => return m!"no accepted move (search exhausted at this node)."
-
 /-- One greedy step from the live goal, leaving successor branches as goals: close the leaf if
 it closes at once (directly or by the closing suffix), else take the first accepted move. -/
 def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
@@ -539,7 +540,7 @@ def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
     | .ok (.move r) =>
         replaceMainGoal
           (← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r))
-    | .ok (.stuck missing) => throwError ("chase: " ++ (← stuckMessage sc missing))
+    | .ok (.stuck report) => throwError "chase: {report}"
 
 /-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
 def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
@@ -555,13 +556,16 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
         closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
         replaceMainGoal []
     | .ok none =>
-        throwError "close_suffix: the saturation suffix did not reach a contradiction here."
+        let report ← evalReport (← mkAppM ``Search.nodeReport #[registry, refsExpr, ctx])
+        throwError "close_suffix: the saturation suffix did not reach a contradiction here; \
+          {report}"
 
-/-- Replay `refute`'s outline under `g`, returning the leaves it leaves open: a closed subtree
-is discharged by its plan, a step is applied through `applyReductionCore`. -/
+/-- Replay `refute`'s outline under `g`, returning the leaves it leaves open, each with the
+headline of its dead end: a closed subtree is discharged by its plan, a step is applied through
+`applyReductionCore`. -/
 private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
-    Search.OutlineD → TacticM (List MVarId)
-  | .stuck => return [g]
+    Search.OutlineD → TacticM (List (MVarId × String))
+  | .stuck why => return [(g, why)]
   | .closed p => g.withContext do
       let (sig, registry, dt, ctx) ← parseInteractiveGoal g
       let (htr, hfu) ← recoverTraceHyps
@@ -573,13 +577,13 @@ private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
       let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)
       unless subs.length == cases.length do
         throwError "refute: the search and the checker disagree on the cases of a step"
-      let mut leftover : List MVarId := []
+      let mut leftover : List (MVarId × String) := []
       for (sub, c) in subs.zip cases do
         leftover := leftover ++ (← replayOutline sc refsExpr sub c)
       return leftover
 
 /-- Run the greedy driver to completion from the live goal (`Search.outline`, with fuel
-`maxFuel`), leaving stuck leaves as open goals. -/
+`maxFuel`), leaving stuck leaves as open goals, and say why each is stuck. -/
 def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit := do
   let g ← getMainGoal
   let leftover ← g.withContext do
@@ -590,10 +594,11 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
         (← mkAppM ``Search.outlineData #[registry, refsExpr, mkNatLit maxFuel, ctx])
       | throwError "refute: the search's outline could not be encoded"
     replayOutline sc refsExpr g o
-  replaceMainGoal leftover
+  replaceMainGoal (leftover.map (·.1))
   unless leftover.isEmpty do
+    let whys := leftover.zipIdx.map fun ((_, why), i) => s!"\n  {i + 1}. {why}"
     logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
-      or add sources so the chase can close them."
+      or add sources so the chase can close them:{String.join whys}"
 
 /-! ## Named-fact surface
 

@@ -57,6 +57,7 @@ import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
 import TamaleanCore.RTheory
+import TamaleanCore.SearchGoals
 import TamaleanCore.Semantics
 import TamaleanCore.Signature
 import TamaleanCore.SortedInsert
