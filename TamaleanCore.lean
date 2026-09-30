@@ -48,6 +48,7 @@ import TamaleanCore.QuotientSemantics
 import TamaleanCore.QuotientTransfer
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
+import TamaleanCore.RefutationGraph
 import TamaleanCore.RefutationInteractive
 import TamaleanCore.RefutationSearch
 import TamaleanCore.RefutationTactic

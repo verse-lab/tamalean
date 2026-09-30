@@ -1,0 +1,377 @@
+import TamaleanCore.RefutationChecker
+
+/-!
+# The graph model of a refutation context, and its text rendering
+
+A constraint context is drawn the way Tamarin's GUI draws a (partial) dependency graph: one node
+per **rule instance** (its rule, the premises it consumes, its actions, the facts in the state
+at it), and an edge per **direct happens-before** constraint (`#a < #b`), labelled with the facts
+the earlier step supplies.  Slots identified by an equality constraint (`#a = #b`) are one node,
+as Tamarin shows one node per rule instance.  A reduction is rendered as the tactic that selects
+it and a description (`stepText`).
+
+This is the part of the visualizer (`RefutationVisualize`) that needs no widgets: the visualizer
+draws the same graph as SVG and lists the applicable steps with it, and the search's dead-end
+reports (`SearchGoals`) print the leaf a failed search stopped at with it.  Every rendering takes
+a `Printer`, how it prints term patterns: the visualizer's is `toString`, a dead end's resolves
+them through the leaf's definitions and marks their sorts.  Display only: nothing here is trusted.
+-/
+
+namespace TamaleanCore.Refutation.Interactive.Visualize
+
+open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Printing -/
+
+/-- How a rendering prints term patterns.  Facts, actions and formulas are printed as their
+`toString` prints them, with `pat` for the terms in them. -/
+structure Printer (Sig : GProtocolSignature) where
+  pat : Sig.GTermPattern → String
+
+namespace Printer
+
+/-- `toString`: the visualizer's printer. -/
+def plain : Printer Sig := ⟨toString⟩
+
+variable (pr : Printer Sig)
+
+/-- Terms separated by commas. -/
+def pats (ps : List Sig.GTermPattern) : String := String.intercalate ", " (ps.map pr.pat)
+
+/-- A fact, as `GFactPattern.toString` prints it. -/
+def fact : GFactPattern Sig → String
+  | .In t => s!"In({pr.pat t})"
+  | .Out t => s!"Out({pr.pat t})"
+  | .Fr t => s!"Fr({pr.pat t})"
+  | .KD t => s!"KD({pr.pat t})"
+  | .KU t => s!"KU({pr.pat t})"
+  | .ProtoFact s args => s!"{Sig.factName s}({pr.pats args})"
+
+/-- An action, as `GActionPattern.toString` prints it. -/
+def act : GActionPattern Sig → String
+  | .K t => s!"K({pr.pat t})"
+  | .KU t => s!"KU({pr.pat t})"
+  | .ProtoAction a args => s!"{Sig.actionName a}({pr.pats args})"
+
+/-- A side condition, as `GTermCondition.toString` prints it. -/
+def cond : GTermCondition Sig.toGTermSignature → String
+  | .isFresh t => s!"isFresh({pr.pat t})"
+  | .isConst t => s!"isConst({pr.pat t})"
+
+/-- A signed atom. -/
+def atom : Bool → FormulaAtom Sig → String
+  | pos, .action A i => s!"{if pos then "" else "¬"}{pr.act A} @ #{i.val}"
+  | pos, .tLt i j => s!"#{i.val} {if pos then "<" else "≮"} #{j.val}"
+  | pos, .tEq i j => s!"#{i.val} {if pos then "=" else "≠"} #{j.val}"
+  | pos, .mEq a b => s!"{pr.pat a} {if pos then "=" else "≠"} {pr.pat b}"
+
+/-- A formula, every compound parenthesized. -/
+def formula : NNFFormula Sig → String
+  | .tt => "⊤"
+  | .ff => "⊥"
+  | .atom pos a => pr.atom pos a
+  | .and f g => s!"({formula f} ∧ {formula g})"
+  | .or f g => s!"({formula f} ∨ {formula g})"
+  | .allM _ x f => s!"(∀?{x.val}. {formula f})"
+  | .exM _ x f => s!"(∃?{x.val}. {formula f})"
+  | .allT i f => s!"(∀#{i.val}. {formula f})"
+  | .exT i f => s!"(∃#{i.val}. {formula f})"
+
+end Printer
+
+/-- A formula, printed plainly. -/
+def renderFormula (φ : NNFFormula Sig) : String := Printer.plain.formula φ
+
+/-! ## The computable graph model -/
+
+/-- One Tamarin-style node: an equality-merged class of time slots, with
+everything the context knows about it. -/
+structure Node where
+  /-- The merged slot ids, ascending; the head is the representative. -/
+  slots : List Nat := []
+  /-- Rule names pinned by `ruleAt` (normally zero or one). -/
+  rules : List String := []
+  /-- Head symbols of the pinned rules' conclusions (for edge labelling). -/
+  conclHeads : List String := []
+  /-- Instantiated premises consumed here (`premiseAt` / `frPremise`). -/
+  premises : List String := []
+  /-- Observed actions at this slot. -/
+  actions : List String := []
+  /-- Facts in the state at this slot (`factInState`) beyond the premise view. -/
+  facts : List String := []
+  deriving Repr, Inhabited
+
+/-- The rendered graph: nodes in happens-before layers plus labelled edges and
+global notes (side conditions, `≠`, quantified formulas). -/
+structure Graph where
+  /-- Topological layers of node representatives, producers first. -/
+  layers : List (List Nat) := []
+  nodes : List Node := []
+  /-- `(src, dst, labels)` — a direct `#src < #dst` edge with transported facts. -/
+  edges : List (Nat × Nat × List String) := []
+  notes : List String := []
+  deriving Repr, Inhabited
+
+/-! ## Collection -/
+
+/-- The head symbol of a rendered fact/action, e.g. `"Psk"` from `"Psk(?1, ?0)"`. -/
+def headOfStr (s : String) : String := (s.takeWhile (· != '(')).copy
+
+private structure Raw where
+  ruleAts : List (Nat × String × List String) := []
+  prems : List (Nat × String) := []
+  facts : List (Nat × String) := []
+  acts : List (Nat × String) := []
+  lts : List (Nat × Nat) := []
+  eqs : List (Nat × Nat) := []
+  nes : List (Nat × Nat) := []
+  notes : List String := []
+
+private def collect (pr : Printer Sig) : Ctx Sig → Raw
+  | [] => {}
+  | c :: rest =>
+    let r := collect pr rest
+    match c with
+    | .ruleAt R s =>
+      let heads := R.rule.conclusions.map fun c => headOfStr (toString c)
+      { r with ruleAts := (s.val, R.rule.name, heads) :: r.ruleAts }
+    | .premiseAt F s => { r with prems := (s.val, pr.fact F) :: r.prems }
+    | .frPremise n s => { r with prems := (s.val, s!"Fr({pr.pat n})") :: r.prems }
+    | .factInState F s => { r with facts := (s.val, pr.fact F) :: r.facts }
+    | .termCondition c => { r with notes := pr.cond c :: r.notes }
+    -- a step's conclusions are drawn from its rule; the records add nothing to the graph
+    | .conclusionAt _ _ => r
+    | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
+    | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
+    | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
+    | .formula (.atom false (.tEq a b)) => { r with nes := (a.val, b.val) :: r.nes }
+    | .formula f => { r with notes := pr.formula f :: r.notes }
+
+/-! ## Equality classes, edges, layers -/
+
+/-- Merge slots into `=`-classes (small contexts: quadratic union is fine). -/
+private def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
+  let init := slots.eraseDups.map ([·])
+  eqs.foldl (init := init) fun gs (a, b) =>
+    let ga := (gs.find? (·.contains a)).getD [a]
+    let gb := (gs.find? (·.contains b)).getD [b]
+    if ga == gb then gs
+    else (ga ++ gb) :: gs.filter (fun g => g != ga && g != gb)
+
+private def repOf (gs : List (List Nat)) (s : Nat) : Nat :=
+  match gs.find? (·.contains s) with
+  | some [] | none => s
+  | some (x :: xs) => xs.foldl Nat.min x
+
+private def lookupAll (xs : List (Nat × String)) (g : List Nat) : List String :=
+  ((xs.filter (fun p => g.contains p.1)).map (·.2)).eraseDups
+
+/-- Kahn layering over the happens-before edges, producers first.  Fuelled by
+the node count; on a (semantically impossible) cycle the remainder becomes one
+final layer. -/
+private def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
+  | 0, rem, _ => if rem.isEmpty then [] else [rem]
+  | fuel + 1, rem, es =>
+    if rem.isEmpty then []
+    else
+      let ready := rem.filter fun n => !es.any (fun e => e.2 == n && rem.contains e.1)
+      if ready.isEmpty then [rem]
+      else
+        ready.mergeSort (fun a b => a ≤ b) ::
+          layersOf fuel (rem.filter (fun n => !ready.contains n))
+            (es.filter (fun e => !ready.contains e.1))
+
+/-- Build the Tamarin-style graph from a constraint context, printing terms with `pr`. -/
+def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
+  let r := collect pr ctx
+  let slots :=
+    (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
+    (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
+    r.eqs.map (·.1) ++ r.eqs.map (·.2) ++ r.nes.map (·.1) ++ r.nes.map (·.2)
+  let gs := groupsOf slots.eraseDups r.eqs
+  let nodes := gs.map fun g =>
+    let prems := lookupAll r.prems g
+    let facts := lookupAll r.facts g
+    let ras := r.ruleAts.filter (fun p => g.contains p.1)
+    { slots := g.mergeSort (fun a b => Nat.ble a b)
+      rules := (ras.map (·.2.1)).eraseDups
+      conclHeads := (ras.flatMap (·.2.2)).eraseDups
+      premises := prems
+      actions := lookupAll r.acts g
+      -- the premise view usually re-lists the in-state fact; show only the rest
+      facts := facts.filter (fun f => !prems.contains f) : Node }
+  let reps := nodes.map fun n => (n.slots.headD 0)
+  let edgePairs := (r.lts.map fun (a, b) => (repOf gs a, repOf gs b)).eraseDups
+    |>.filter fun (a, b) => a != b
+  -- label an edge with what the destination consumes, narrowed to facts the
+  -- source rule can actually conclude (by head symbol; a pinned rule with no
+  -- conclusions narrows to nothing, only an *undetermined* source keeps all).
+  -- A fact claimable by several in-edges is a heuristic guess — mark it `?`.
+  let claimed := fun (a : Nat) (b : Nat) =>
+    let src := ((nodes.find? fun n => n.slots.headD 0 == a).getD {})
+    let dst := ((nodes.find? fun n => n.slots.headD 0 == b).getD {})
+    let incoming := (dst.premises ++ dst.facts).eraseDups
+    if src.rules.isEmpty then incoming
+    else incoming.filter fun f => src.conclHeads.contains (headOfStr f)
+  let edges := edgePairs.map fun (a, b) =>
+    let rivals := edgePairs.filter fun (a', b') => b' == b && a' != a
+    let labels := (claimed a b).map fun f =>
+      if rivals.any fun (a', b') => (claimed a' b').contains f then f ++ " ?" else f
+    (a, b, labels)
+  let neNotes := (r.nes.map fun (a, b) =>
+    s!"#{repOf gs a} ≠ #{repOf gs b}").eraseDups
+  -- drop a formula note when a *parenthesized* sub-formula of it is its own
+  -- note (the printer parenthesizes every compound, so `(A ∧ B)` is dropped
+  -- next to its conjunct notes; atoms never subsume — `¬A @ #1` cannot
+  -- accidentally swallow `¬A @ #12`)
+  let baseNotes := r.notes.eraseDups
+  let notes := baseNotes.filter fun n =>
+    !baseNotes.any fun m =>
+      m != n && m.startsWith "(" && m.endsWith ")" && (n.splitOn m).length > 1
+  { layers := layersOf reps.length reps (edgePairs)
+    nodes := nodes
+    edges := edges
+    notes := notes ++ neNotes }
+
+/-- Build the Tamarin-style graph from a constraint context. -/
+def buildGraph (ctx : Ctx Sig) : Graph := buildGraphWith .plain ctx
+
+/-! ## Text rendering -/
+
+/-- The node whose representative slot is `rep`. -/
+def nodeAt (g : Graph) (rep : Nat) : Node :=
+  (g.nodes.find? (fun n => n.slots.headD 0 == rep)).getD {}
+
+/-- A node's slots, `#a = #b`. -/
+def slotsLabel (n : Node) : String :=
+  String.intercalate " = " (n.slots.map (s!"#{·}"))
+
+/-- A rule-less node with actions is an action node (Tamarin's lemma/adversary
+nodes) and shows the actions as its title. -/
+def titleOf (n : Node) : String :=
+  match n.rules with
+  | [] => if n.actions.isEmpty then "?" else String.intercalate "  " n.actions
+  | rs => String.intercalate " = " rs
+
+/-- Show the separate action row only for proper rule instances. -/
+def rowActions (n : Node) : List String :=
+  if n.rules.isEmpty then [] else n.actions
+
+/-- The plain-text rendering: nodes in happens-before order with their
+outgoing edges, then the global notes. -/
+def renderText (g : Graph) : String := Id.run do
+  let mut out := "── constraint graph (happens-before order) ──\n"
+  for layer in g.layers do
+    for rep in layer do
+      let n := nodeAt g rep
+      out := out ++ s!"■ {slotsLabel n}  {titleOf n}\n"
+      unless n.premises.isEmpty do
+        out := out ++ s!"    consumes: {String.intercalate ", " n.premises}\n"
+      unless (rowActions n).isEmpty do
+        out := out ++ s!"    actions:  {String.intercalate ", " n.actions}\n"
+      unless n.facts.isEmpty do
+        out := out ++ s!"    in state: {String.intercalate ", " n.facts}\n"
+      for (a, b, labels) in g.edges do
+        if a == rep then
+          let lab := if labels.isEmpty then "" else s!"  [{String.intercalate ", " labels}]"
+          out := out ++ s!"    ⤷ before #{b}{lab}\n"
+  unless g.notes.isEmpty do
+    out := out ++ s!"constraints: {String.intercalate "; " g.notes}\n"
+  return out
+
+/-! ## Rendering a reduction as the tactic that selects it
+
+Each reduction is rendered back into the *named tactic* that selects exactly it (`chase Psk 2`,
+`origin Secret`, `collide 7`, …), replicating the candidate enumeration and 1-based indexing of
+`pickMatch`, so the printed text can be pasted verbatim. -/
+
+/-- Spell a head as a Lean identifier: a name the parser cannot read as an
+identifier (spaces, `.`, a leading digit — `Sig.factName` is an arbitrary
+string) is `«…»`-quoted, exactly as `Name.mkSimple` round-trips it. -/
+def identOf (s : String) : String :=
+  let ok := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
+  if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
+
+/-- Candidate facts for `chase <head>`, in context order — mirrors `ctxFacts`
++ `pickMatch`, which select by the registry's own name, exactly. -/
+private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
+  ctx.filterMap fun
+    | .factInState F _ => if headOfStr (toString F) == head then some F else none
+    | _ => none
+
+/-- Candidate observed actions for `origin <head>`, in context order. -/
+private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
+  ctx.filterMap fun
+    | .formula (.atom true (.action A _)) =>
+        if headOfStr (toString A) == head then some A else none
+    | _ => none
+
+/-- The 1-based disambiguation index the named tactic needs (empty when the
+name alone is unambiguous). -/
+private def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
+  if cands.length ≤ 1 then ""
+  else match cands.findIdx? (· == x) with
+    | some i => s!" {i + 1}"
+    | none => ""
+
+/-- What a step with the successor contexts `cs` does to the goal. -/
+def branchSuffix (cs : List (Ctx Sig)) : String :=
+  match cs.length with
+  | 0 => " — closes this goal"
+  | 1 => ""
+  | n => s!" — splits this goal into {n}"
+
+/-- Render the reduction `r` at `ctx` as `(tactic text, description)`, printing terms with
+`pr`.  The tactic text is empty when no named tactic selects the move individually (it is then
+the head move for bare `chase`, or swept by `saturate`). -/
+def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × String
+  | .producer F =>
+      let head := headOfStr (toString F)
+      (s!"chase {identOf head}{idxSuffix (factCandidates ctx head) F}",
+       s!"case-split the sources of {pr.fact F}")
+  | .actionOrigin A =>
+      let head := headOfStr (toString A)
+      (s!"origin {identOf head}{idxSuffix (actionCandidates ctx head) A}",
+       s!"the step that emitted {pr.act A}")
+  | .freshUnique n =>
+      (match n with
+        | .metaVar id => s!"collide {id.val}"
+        | _ => "",
+       s!"the two consumers of Fr({pr.pat n}) coincide")
+  | .consumes A L _ => ("", s!"{pr.act A} consumes {pr.fact L} from the state")
+  | .openExistsAction phi => ("", s!"open the witness of {pr.formula phi}")
+  | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
+  | .stepActionEq A B => ("", s!"equate the step actions {pr.act A} and {pr.act B}")
+  | .rewriteObserved A src dst =>
+      ("", s!"rewrite {pr.act A} along {pr.pat src} = {pr.pat dst}")
+  | .rewriteFact F src dst => ("", s!"rewrite {pr.fact F} along {pr.pat src} = {pr.pat dst}")
+  | .decomposeTermEq l r => ("", s!"split the equation {pr.pat l} = {pr.pat r}")
+  | .openExistsFormula phi => ("", s!"open {pr.formula phi}")
+  | .chainUnique A n _ _ =>
+      ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
+  | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
+  | .splitEq a b => ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
+  | .consumerCollide n _ _ =>
+      ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
+  | .splitAtoms l r =>
+      ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
+  | .conclusionEq F G s t =>
+      ("", s!"#{s.val} and #{t.val} are one step: {pr.fact F} = {pr.fact G}")
+  | .instantiate φ σ ρ =>
+      let bs := σ.map (fun (m, p) => s!"?{m.val} ↦ {pr.pat p}")
+        ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")
+      ("", s!"instantiate {pr.formula φ} with {", ".intercalate bs}")
+  | .openExistsMsg φ => ("", s!"open {pr.formula φ}")
+  | .kuLog t s => ("", s!"KU({pr.pat t}) at #{s.val} was logged earlier")
+  | .kuFact t j => ("", s!"KU({pr.pat t}) logged at #{j.val} is known after it")
+  | .inLog t s => ("", s!"In({pr.pat t}) at #{s.val} was sent earlier")
+
+/-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
+def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
+  | (r, cs) =>
+      let (t, d) := stepText .plain ctx r
+      (t, d ++ branchSuffix cs)
+
+end TamaleanCore.Refutation.Interactive.Visualize
