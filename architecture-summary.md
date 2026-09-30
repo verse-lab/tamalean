@@ -20,7 +20,8 @@ with a Lean expert. Performance is a first-class criterion here.
 
 - **`TamaleanCore/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
 - **`TamaleanCore/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
-- **`TamaleanCore/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound`.
+- **`TamaleanCore/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
+- **`TamaleanCore/Redundancy.lean`, `RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge's side condition (`bridgeableB`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
 - **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
 - **`TamaleanCore/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
 - **`TamaleanCore/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
@@ -37,6 +38,27 @@ faithfulness to `E`, into the checker's reading and unfold that into an
 ordinary Lean `Prop` over `registry.actionAtIdx dt (…) i`, real `∀/∃/∧/∨/¬`,
 real `Nat` timepoints. (`tamarinCheckerProperty` states that shallow reading
 directly, for theorems about the checker itself.)
+
+**Redundancy criteria are an add-on for proof search.** A model may declare
+classes of attacker derivations it rules out because an equivalent derivation
+always remains (`RedundancyCriteria`, `Redundancy.lean`); the traces they keep are
+its *non-redundant* traces. Each criterion (`RedundancyStep`) ships a redundancy
+elimination with trace-level facts only: it keeps the trace valid, establishes the
+criterion, keeps the earlier criteria, and keeps the labels that are not `KU`
+actions. For a *bridgeable* formula — no `KU` action, every time quantifier
+guarded, closed (`TraceFormula.bridgeableB`) — that makes holding on every trace
+and on every non-redundant trace the same, so the tactics may refute such a
+lemma over non-redundant traces, where the checker may use what the criteria rule
+out (`checkPlanR`, which accepts exactly `checkPlan`'s plans while there are no
+hooks). Soundness never depends on the criteria. Every generated model registers
+none yet (`RedundancyCriteria.none`), and the bridge is proved for criteria whose
+elimination changes no trace; the general one needs Tamarin's Lemma 19. A tactic
+without a plan (`refute_enter`, `check_open_partial`) enters a bridgeable lemma
+over non-redundant traces; a proof by a plan that uses no reduction needing them
+(`certify`, `check`, `check_open`) is made over every trace, so its proof term
+does not go through them at all. A lemma that mentions `KU` is always refuted
+over every trace; stating it over the model's non-redundant traces by hand
+(`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading.
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
 tactic the negated consequent of that shallow reading is *reflected once* into a
@@ -111,7 +133,8 @@ came later.
 Three distinct shallow roles, none of which is the "real" proof search:
 
 1. **The reflection bridge** (`check`/`check_open`, `RefutationTactic.lean`):
-   rewrite a `tamarinProperty` with `holds_iff`, intros, unfold, reflect the
+   rewrite a `tamarinProperty` with `holds_iff` (or, entering it over
+   non-redundant traces, with the bridge to them), intros, unfold, reflect the
    goal, build the seed `Ctx` + realisation witness, `decide`/`mkDecideProof`
    the `checkPlan … = true` equation, apply `checkPlan_sound`, wrap in
    `Classical.byContradiction`. This is glue, not search — it is linear in the
@@ -132,9 +155,10 @@ Three distinct shallow roles, none of which is the "real" proof search:
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 
-Correctness rests only on `checkPlan_sound` + the reduction lemmas (+ for a
-`tamarinProperty`, the faithfulness proof `holds_iff` spends) + the Lean
-kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
+Correctness rests only on `checkPlan_sound` (or `checkPlanR_sound`) + the
+reduction lemmas (+ for a `tamarinProperty`, the faithfulness proof `holds_iff`
+spends, and, for one entered over non-redundant traces, the bridge to them) +
+the Lean kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
 leaf cocktail (emits kernel proofs) add nothing to the TCB: every tactic puts
 only the search's answer, a literal plan or reduction, into the proof, so no
 search code appears in any proof term. All shipped theorems are axiom-clean:
