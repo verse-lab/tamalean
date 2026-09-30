@@ -46,17 +46,19 @@ its *non-redundant* traces. Each criterion (`RedundancyStep`) ships a redundancy
 elimination with trace-level facts only: it keeps the trace valid, establishes the
 criterion, keeps the earlier criteria, and keeps the labels that are not `KU`
 actions. For a *bridgeable* formula — no `KU` action, every time quantifier
-guarded, closed (`TraceFormula.bridgeableB`) — that makes holding on every trace
-and on every non-redundant trace the same, so the tactics may refute such a
-lemma over non-redundant traces, where the checker may use what the criteria rule
-out (`checkPlanR`, which accepts exactly `checkPlan`'s plans while there are no
-hooks). Soundness never depends on the criteria. Every generated model registers
-none yet (`RedundancyCriteria.none`), and the bridge is proved for criteria whose
-elimination changes no trace; the general one needs Tamarin's Lemma 19. A tactic
-without a plan (`refute_enter`, `check_open_partial`) enters a bridgeable lemma
-over non-redundant traces; a proof by a plan that uses no reduction needing them
-(`certify`, `check`, `check_open`) is made over every trace, so its proof term
-does not go through them at all. A lemma that mentions `KU` is always refuted
+guarded, closed (`TraceFormula.bridgeableB`) — that is to make holding on every
+trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that the
+tactics may refute such a lemma over non-redundant traces, where the checker may
+use what the criteria rule out (`checkPlanR`, which accepts exactly `checkPlan`'s
+plans while there are no hooks). So far the bridge is proved only for criteria
+whose elimination changes no trace; the general one needs Lemma 19. Every
+generated model registers none yet (`RedundancyCriteria.none`). The soundness of
+a lemma over every trace never depends on the criteria. `refute_enter` (which has
+no plan) and `check_open_partial` (whose open leaves the user proves) enter a
+bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
+a proof by a plan that uses no reduction needing them (`certify`, `check`,
+`check_open`) is made over every trace, so its proof term does not go through them
+at all. A lemma that mentions `KU` is always refuted
 over every trace; stating it over the model's non-redundant traces by hand
 (`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading.
 

@@ -2,7 +2,7 @@
 
 A Lean 4 formalization of Tamarin-style protocol verification with **certified backward search**.
 The backward search emits a refutation plan that the Lean kernel checks: when every branch of the plan closes, the kernel has verified that the security property holds for all valid protocol traces.
-A model can declare redundancy criteria, classes of attacker derivations the proof search may rule out because an equivalent derivation always remains; they never affect what a theorem means ([Current limitations](LIMITATIONS.md), §7.2).
+A model can declare redundancy criteria, classes of attacker derivations the proof search may rule out because an equivalent derivation always remains. They never affect what a lemma stated over every trace means; a statement written by hand over the model's non-redundant traces refers to the criteria it declares ([Current limitations](LIMITATIONS.md), §8).
 
 See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` stack
 and the boundary between representability, plan checking, and plan search.
