@@ -59,8 +59,9 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
 
 
 /-- The DH monoid, as a `ModuloTheory`. -/
-def moduloTheory (registry : GRuleRegistry Sig) {syms : Symbols Sig.toGTermSignature}
-    (hth : registry.theory = theory Sig syms) : ModuloTheory registry :=
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+    {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
+    ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 

@@ -21,7 +21,7 @@ def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
 
 
 /-- xor, as a `ModuloTheory`. -/
-def moduloTheory (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym}
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym}
     (hth : registry.theory = theory Sig xr zr) : ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (xorEqs xr zr) _ hth
     (fun s t => (GTheory.ofRTheory_termEq_iff (xorTheory xr zr) s t).symm)

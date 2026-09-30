@@ -91,7 +91,7 @@ theorem evalT_determinesFact (exp : Sig.FunSym) {v₁ v₂ : Sig.TermValuation}
 
 /-- The exponent-commutation fragment, as a `ModuloTheory`: what a model over this carrier
 states its theorems modulo. -/
-def moduloTheory (registry : GRuleRegistry Sig) {exp : Sig.FunSym}
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) {exp : Sig.FunSym}
     (hth : registry.theory = theory Sig exp) : ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (dhEq exp) _ hth
     (fun s t => (theory_termEq_iff exp s t).symm) (fun _ => rfl) (fun _ => rfl)

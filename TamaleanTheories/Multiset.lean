@@ -21,7 +21,7 @@ def theory (Sig : GProtocolSignature) (mun : Sig.FunSym) : GTheory Sig :=
 
 
 /-- The multiset theory, as a `ModuloTheory`. -/
-def moduloTheory (registry : GRuleRegistry Sig) {mun : Sig.FunSym}
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) {mun : Sig.FunSym}
     (hth : registry.theory = theory Sig mun) : ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (AC.acSpec₁ mun).equations _ hth
     (fun s t => (GTheory.ofACSpec_termEq_iff (AC.acSpec₁ mun) s t).symm)
