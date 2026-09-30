@@ -299,14 +299,21 @@ theorem not_holds_of_not_holdsNonRedundant (h : ¬ HoldsNonRedundant registry φ
     ¬ Holds registry φ :=
   fun hh => h (holdsNonRedundant_of_holds hh)
 
-/-- **The bridge, from the statement of a lemma**, for a model whose criteria's elimination
-changes no trace.  The tactics rewrite a bridgeable lemma with it before refuting it over
-non-redundant traces. -/
-theorem holds_iff_holdsNonRedundant_of_eliminate_id (h : ∀ dt, H.criteria.eliminate dt = dt) :
+/-- **The bridge, from the statement of a lemma**, for a bridgeable formula and a model whose
+criteria's elimination changes no trace.  The tactics rewrite a bridgeable lemma with it before
+refuting it over non-redundant traces.
+
+The side condition `_hb` is not needed while the elimination changes no trace.  It is part of the
+statement because the bridge for criteria in general needs it: whoever applies the bridge
+establishes it, here as there. -/
+theorem holds_iff_holdsNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true)
+    (h : ∀ dt, H.criteria.eliminate dt = dt) :
     Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
   (holds_iff registry φ).trans (H.criteria.holds_iff_of_eliminate_id h)
 
-theorem sat_iff_satNonRedundant_of_eliminate_id (h : ∀ dt, H.criteria.eliminate dt = dt) :
+/-- The bridge for witnesses, with the same side condition. -/
+theorem sat_iff_satNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true)
+    (h : ∀ dt, H.criteria.eliminate dt = dt) :
     Sat registry φ ↔ φ.SatNonRedundant registry H.criteria :=
   (sat_iff registry φ).trans (H.criteria.sat_iff_of_eliminate_id h)
 

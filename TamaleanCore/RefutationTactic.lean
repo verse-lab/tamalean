@@ -652,16 +652,20 @@ model's redundancy criteria `R` keep (`checkPlanR_sound`, with the hypothesis
   `TraceFormula.HoldsNonRedundant`) admits both: over every trace through
   `holdsNonRedundant_of_holds`.
 * A lemma over every trace (`ModuloTheory.Holds`) admits non-redundant traces through the bridge
-  when its formula is bridgeable (`TraceFormula.bridgeableB`: no `KU` action, time-guarded,
-  closed), the registry has a `HasRedundancyCriteria` instance, and the bridge is proved for its
-  criteria: for now, when their elimination changes no trace
-  (`ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id`), as for `RedundancyCriteria.none`.
+  (`ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id`) when `bridge?` finds it applies:
+  the option `tamalean.redundancyBridge` is on, the registry has a `HasRedundancyCriteria`
+  instance, the formula is bridgeable (`TraceFormula.bridgeableB`: no `KU` action, time-guarded,
+  closed), and the bridge is proved for the criteria: for now, when their elimination changes no
+  trace, as for `RedundancyCriteria.none`.  `bridge?` also produces the evidence the bridge takes,
+  and the entry applies the bridge only through it.
 * Any other goal, the checker's shallow reading among them, is refuted over every trace.
 
-A tactic without a plan (`refute_enter`, `check_open_partial`) enters a goal over non-redundant
-traces when it admits them.  A proof by a plan that uses no reduction needing non-redundant traces
-(`Plan.needsNonRedundant`) is always made over every trace: its proof term does not go through
-non-redundant traces at all. -/
+`refute_enter`, which has no plan, and `check_open_partial`, whose open leaves the user proves,
+enter a goal over non-redundant traces when it admits them: `hnonredundant` is then in scope for
+the step tactics and the user's leaf proofs, and their proofs go through `leavesClosedR_sound`.
+`certify`, `check` and `check_open` prove a goal over every trace unless their plan uses a
+reduction that needs non-redundant traces (`Plan.needsNonRedundant`); their proof terms then do
+not go through non-redundant traces at all. -/
 
 /-- **Opting out of the bridge**, for debugging and regression comparison only.  With
 `set_option tamalean.redundancyBridge false`, a lemma stated over every trace is always refuted
@@ -742,22 +746,44 @@ private def eliminateIsId? (R : Expr) : MetaM (Option Expr) := do
   let pf ← withLocalDeclD `dt dtTy fun dt => do mkLambdaFVars #[dt] (← mkEqRefl dt)
   return some (← mkExpectedTypeHint pf ty)
 
+/-- The bridge from `ModuloTheory.Holds registry φ` to the traces the model's criteria keep, with
+the evidence it takes. -/
+structure BridgeEvidence where
+  /-- The registry's `HasRedundancyCriteria` instance. -/
+  inst : Expr
+  /-- Its criteria. -/
+  criteria : Expr
+  /-- `hb : φ.bridgeableB = true`, by `rfl`, which the kernel checks. -/
+  hb : Expr
+  /-- `hid : ∀ dt, criteria.eliminate dt = dt`, by `rfl`. -/
+  hid : Expr
+
+/-- **The gate of the bridge**, for a lemma over every trace of `registry` with formula `φ`: the
+bridge and its evidence, or `none` when it does not apply: the option `tamalean.redundancyBridge`
+is off, the registry has no `HasRedundancyCriteria` instance, `φ` is not bridgeable, or the
+criteria's elimination is not definitionally the identity (the bridge for criteria in general is
+still to come).  The mode decision and the entry both go through it. -/
+def bridge? (registry φ : Expr) : MetaM (Option BridgeEvidence) := do
+  unless tamalean.redundancyBridge.get (← getOptions) do return none
+  let some inst ← synthInstance? (← mkAppM ``HasRedundancyCriteria #[registry]) | return none
+  unless ← bridgeable φ do return none
+  let criteria ← criteriaOf registry inst
+  let some hid ← eliminateIsId? criteria | return none
+  let hbTy ← mkEq (← mkAppM ``TraceFormula.bridgeableB #[φ]) (mkConst ``Bool.true)
+  let hb ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) hbTy
+  return some { inst, criteria, hb, hid }
+
 /-- The redundancy criteria a goal with statement `st` is entered over non-redundant traces with,
 if it admits them (see above). -/
 def nonRedundantCriteria? (st : PropertyStatement) : MetaM (Option Expr) := do
   match st with
-  | .holds (some registry) φ =>
-      unless tamalean.redundancyBridge.get (← getOptions) do return none
-      let some inst ← synthInstance? (← mkAppM ``HasRedundancyCriteria #[registry]) | return none
-      unless ← bridgeable φ do return none
-      let R ← criteriaOf registry inst
-      unless (← eliminateIsId? R).isSome do return none
-      return some R
+  | .holds (some registry) φ => return (← bridge? registry φ).map (·.criteria)
   | .holdsNonRedundant _ R _ => return some R
   | _ => return none
 
-/-- The mode a goal is entered in by a tactic without a plan: over non-redundant traces when it
-admits them. -/
+/-- The mode a goal is entered in by `refute_enter`, which has no plan, and by
+`check_open_partial`, whose open leaves the user proves: over non-redundant traces when it admits
+them. -/
 def preferredMode (g : MVarId) : MetaM EntryMode := do
   let admits := (← nonRedundantCriteria? (← readStatement (← g.getType))).isSome
   return if admits then .nonRedundant else .allTraces
@@ -797,18 +823,20 @@ private def holdsOfHoldsNonRedundant (g : MVarId) (registry R φ : Expr) : MetaM
   return g'.mvarId!
 
 /-- Move a goal stated over non-redundant traces, or bridgeable to them, to the checker's
-statement over them, `φ.HoldsNonRedundant registry R`. -/
+statement over them, `φ.HoldsNonRedundant registry R`.  A lemma over every trace crosses the bridge
+only through its gate (`bridge?`), whatever mode the caller asked for. -/
 private def nonRedundantTarget (g : MVarId) : PropertyStatement → MetaM MVarId
   | .holds (some registry) φ => do
-      -- the bridge: `ModuloTheory.Holds registry φ ↔ φ.HoldsNonRedundant registry R`, for criteria
-      -- whose elimination changes no trace (by `rfl`, which the kernel checks)
-      let some inst ← synthInstance? (← mkAppM ``HasRedundancyCriteria #[registry])
-        | throwError "check: the registry has no `HasRedundancyCriteria` instance"
-      let some hid ← eliminateIsId? (← criteriaOf registry inst)
-        | throwError "check: the bridge does not apply to this model's redundancy criteria"
+      -- the bridge: `ModuloTheory.Holds registry φ ↔ φ.HoldsNonRedundant registry R`, with the
+      -- evidence its gate produced
+      let some b ← bridge? registry φ
+        | throwError "check: the bridge to non-redundant traces does not apply to this goal (the \
+            option `tamalean.redundancyBridge` is off, the registry has no \
+            `HasRedundancyCriteria` instance, the formula is not bridgeable, or the model's \
+            criteria change traces)"
       replaceByMpr g
         (← mkAppOptM ``TamaleanCore.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id
-          #[none, some registry, none, some inst, some φ, some hid])
+          #[none, some registry, none, some b.inst, some φ, some b.hb, some b.hid])
   | .holdsNonRedundant registry R φ => do
       g.replaceTargetDefEq (← mkAppM ``TraceFormula.HoldsNonRedundant #[registry, R, φ])
   | _ => throwError "check: this goal is not stated over non-redundant traces, and does not \

@@ -14,9 +14,12 @@ the hypothesis `hn : R.NonRedundant dt`.
 It mirrors `checkPlan` node for node, and differs from it only at the reductions that need
 non-redundant traces (`Reduction.needsNonRedundant`) and at its leaf closer (`checkCloserR`).
 There are no such reductions yet, so `checkPlanR` accepts exactly what `checkPlan` accepts, and on
-a plan that uses none (`Plan.needsNonRedundant`) it always will (`checkPlanR_eq_checkPlan`).  The
-tactics therefore check such a plan with `checkPlan` and prove the goal over every trace: its
-proof does not go through non-redundant traces at all.
+a plan that uses none (`Plan.needsNonRedundant`) it always will (`checkPlanR_eq_checkPlan`).
+`certify`, `check` and `check_open` therefore check such a plan with `checkPlan` and prove the
+goal over every trace, so their proofs do not go through non-redundant traces at all.
+`refute_enter`, which has no plan, and `check_open_partial`, whose open leaves the user proves,
+enter a goal that admits non-redundant traces over them, through `checkPlanLeavesR` and
+`leavesClosedR_sound`.
 
 `checkPlan` itself and its soundness theorem are unchanged.
 -/

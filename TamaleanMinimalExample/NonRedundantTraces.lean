@@ -110,9 +110,9 @@ example {φ : TraceFormula S} (h : ModuloTheory.SatNonRedundant registry φ) :
     ModuloTheory.Sat registry φ :=
   ModuloTheory.sat_of_satNonRedundant h
 
-example {φ : TraceFormula S} (h : ModuloTheory.Sat registry φ) :
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
     ModuloTheory.SatNonRedundant registry φ :=
-  (ModuloTheory.sat_iff_satNonRedundant_of_eliminate_id fun _ => rfl).mp h
+  (ModuloTheory.sat_iff_satNonRedundant_of_eliminate_id hb fun _ => rfl).mp h
 
 set_option maxRecDepth 8000 in
 /-- A hand-written statement over the model's non-redundant traces. -/
