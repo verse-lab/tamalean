@@ -31,6 +31,7 @@ import TamaleanCore.Proof.Matching.Determinacy
 import TamaleanCore.Frontend.DSL
 import TamaleanCore.Proof.Sources.FreshChase
 import TamaleanCore.Normalized.Freshness
+import TamaleanCore.Normalized.FreshPositions
 import TamaleanCore.Theory.FreshSubterm
 import TamaleanCore.Proof.Sources.FreshSourcesWeak
 import TamaleanCore.NonRedundant.GuardedInvariance

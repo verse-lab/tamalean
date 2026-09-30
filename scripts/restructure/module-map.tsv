@@ -45,6 +45,7 @@ TamaleanCore.ConstructorLaws	TamaleanCore.Normalized.ConstructorLaws
 TamaleanCore.DestructorFree	TamaleanCore.Normalized.DestructorFree
 TamaleanCore.FormulaInst	TamaleanCore.Normalized.FormulaInst
 TamaleanCore.Freshness	TamaleanCore.Normalized.Freshness
+TamaleanCore.FreshPositions	TamaleanCore.Normalized.FreshPositions
 TamaleanCore.GroundConservative	TamaleanCore.Normalized.GroundConservative
 TamaleanCore.Linearity	TamaleanCore.Normalized.Linearity
 TamaleanCore.ModuloTheory	TamaleanCore.Normalized.ModuloTheory
