@@ -738,8 +738,9 @@ theorem noninjective_agreement_B_check :
 The roles are quantified, so neither emitter's `.Running` pattern directionally
 matches the query.  The initiator's `i1Send` logs the `Fresh` witness itself; for the
 responder's `b2Send` the nonce must be traced back to an initiator's send unless the psk was
-revealed.  The stored plan for this lemma chased the consumed `Fr` to the attacker's `fr`,
-which no longer logs anything, so the lemma is proved by `certify`. -/
+revealed.  The stored plan for this lemma chased the consumed `Fr` to the attacker's `fr` for
+the built-in `Fresh` action that `fr` logs, which is not this lemma's `Fresh`, so the lemma is
+proved by `certify`. -/
 
 private def noFreshAll : NNFFormula protocolSig :=
   .allT ⟨1⟩ (.atom false (.action (.ProtoAction .Fresh [mv 4]) ⟨1⟩))

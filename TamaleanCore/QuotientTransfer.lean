@@ -320,22 +320,6 @@ theorem GStep.mem_label_toQ_iff (hT : IsNormalizingFor E T.normTerm) {st : GStep
   · intro h
     exact ⟨T.normAction a, h, T.mk_normAction hT a⟩
 
-/-- A fact class occurs in the quotient conclusions exactly when the fact's normal form
-occurs in the normalized conclusions. -/
-theorem GStep.mem_conclusion_toQ_iff (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
-    (hst : st.theory = T) (f : GFact Sig) :
-    Quotient.mk (factSetoid E) f ∈ st.toQ.conclusion E ↔ T.normFact f ∈ st.conclusion := by
-  rw [GStep.conclusion_toQ hT hst, Multiset.mem_map]
-  constructor
-  · rintro ⟨g, hg, hgf⟩
-    have hgn : T.normFact g = g := by rw [← hst]; exact st.conclusion_normalized g hg
-    have hfg : T.normFact g = T.normFact f :=
-      (T.factEqModE_iff hT g f).mp (Quotient.exact hgf)
-    rw [← hfg, hgn]
-    exact hg
-  · intro h
-    exact ⟨T.normFact f, h, T.mk_normFact hT f⟩
-
 end StepTransfer
 
 /-! ## States and transitions -/
@@ -529,26 +513,6 @@ theorem GDetailedTrace.actionAtIdx_map_toQ_iff (hT : IsNormalizingFor E T.normTe
     refine ⟨by simpa using hi, ?_⟩
     rw [List.getElem_map]
     exact (GStep.mem_label_toQ_iff hT (hth _ (List.getElem_mem hi)) a).mpr hmem
-
-/-- `Fr` conclusions: a class occurs in the quotient trace's conclusions at `i` exactly when
-the normal form occurs in the normalized trace's conclusions at `i`. -/
-theorem GDetailedTrace.concludesFr_map_toQ_iff (hT : IsNormalizingFor E T.normTerm)
-    {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (t : Sig.GTerm) (i : Nat) :
-    (∃ hi : i < (dt.map GStep.toQ).length,
-        Quotient.mk (factSetoid E) (.Fr t) ∈ ((dt.map GStep.toQ)[i]).conclusion E) ↔
-      ∃ hi : i < dt.length, GFact.Fr (T.normTerm t) ∈ dt[i].conclusion := by
-  constructor
-  · rintro ⟨hi, hmem⟩
-    have hi' : i < dt.length := by simpa using hi
-    refine ⟨hi', ?_⟩
-    rw [List.getElem_map] at hmem
-    have := (GStep.mem_conclusion_toQ_iff hT (hth _ (List.getElem_mem hi')) (.Fr t)).mp hmem
-    rwa [T.normFact_eq] at this
-  · rintro ⟨hi, hmem⟩
-    refine ⟨by simpa using hi, ?_⟩
-    rw [List.getElem_map]
-    refine (GStep.mem_conclusion_toQ_iff hT (hth _ (List.getElem_mem hi)) (.Fr t)).mpr ?_
-    rwa [T.normFact_eq]
 
 /-- The normalized freshness discipline gives the one modulo `E`. -/
 theorem GDetailedTrace.freshUniqueE_map_toQ (hT : IsNormalizingFor E T.normTerm)

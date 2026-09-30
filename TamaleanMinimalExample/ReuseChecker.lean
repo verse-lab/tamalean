@@ -219,12 +219,11 @@ example : checkInstantiateReduction registry (.formula (eqClause (cst "R") (cst 
 
 /-! ## A fresh-sorted message existential -/
 
-private def exF : NNFFormula S :=
-  .exM .fresh ⟨0⟩ (.atom true (.action (.ProtoAction .Fresh [mv 0]) ⟨1⟩))
+private def exF : NNFFormula S := .exM .fresh ⟨0⟩ (.atom true (.action (.Fresh (mv 0)) ⟨1⟩))
 
 /-- The witness is a new metavariable, with its sort's condition. -/
 example : checkReduction registry [] [.formula exF] (.openExistsMsg exF) =
-    some [[.formula (.atom true (.action (.ProtoAction .Fresh [mv 1]) ⟨1⟩)),
+    some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
       .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
 
 /-! ## Equalities in the antecedent: Tamarin's equality guards

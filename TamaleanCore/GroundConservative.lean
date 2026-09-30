@@ -350,8 +350,7 @@ theorem filterLinear_eq_zero {P : Multiset (GFact Sig)}
 /-- One `regV` step at a rule avoiding the ground-rule heads, as a `regB` step. -/
 theorem transition_avoids {s s' : GState Sig} {ra : GStep Sig}
     (h : GTransition regV s ra s') (hav : ra.lawfulRule.rule.avoids X.ground.hasRule = true) :
-    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label ∧
-      rb.conclusion = ra.conclusion := by
+    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label := by
   cases h with
   | mk ra frame hmem htheory hside hpers =>
     simp only [GProtocolRule.avoids, Bool.and_eq_true, List.all_eq_true] at hav
@@ -378,7 +377,7 @@ theorem transition_avoids {s s' : GState Sig} {ra : GStep Sig}
       rw [htheory] at this
       exact (X.cond_iff (hsc c hc) ra.valuation).mpr this
     refine ⟨rb, GTransition.mk' rb frame (X.rules_eq ▸ hmem) rfl hS (hP ▸ hpers)
-      (by rw [hP]) (by rw [hC]), hL, hC⟩
+      (by rw [hP]) (by rw [hC]), hL⟩
 
 /-- The construction rule at a ground-rule head, as a `regB` step.  Either the construction
 is stuck (then it is the same construction in `regB`), or it collapses to the ground
@@ -386,8 +385,7 @@ right-hand side `c()` (then it is the construction of `c` in `regB`). -/
 theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
     (h : GTransition regV s ra s') {r : GRewriteRule Sig.toGTermSignature}
     (hr : r ∈ X.ground.rules) (hrule : ra.lawfulRule.rule = AttackerRules.kuApplyRule Sig r.head) :
-    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label ∧
-      rb.conclusion = ra.conclusion := by
+    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label := by
   cases h with
   | mk ra frame hmem htheory hside hpers =>
     set f := r.head with hf
@@ -478,7 +476,7 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
           intro c hc
           simp [rb, hrule, AttackerRules.kuApplyRule] at hc
         exact ⟨rb, GTransition.mk' rb frame hmemB rfl hS (hP ▸ hpers)
-          (by rw [hP]) (by rw [hC]), hL, hC⟩
+          (by rw [hP]) (by rw [hC]), hL⟩
     | some τ =>
         -- collapsed: the construction of the ground right-hand side `c()`
         obtain ⟨c, hrhs, harity, lr, hlr, hlrule⟩ :=
@@ -514,7 +512,7 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
         have hS : rb.sideConditionsHold := by
           intro c hc
           simp [rb, hlrule, AttackerRules.kuApplyRule] at hc
-        refine ⟨rb, GTransition.mk' rb frame hlr rfl hS ?_ ?_ ?_, hL, hC⟩
+        refine ⟨rb, GTransition.mk' rb frame hlr rfl hS ?_ ?_ ?_, hL⟩
         · rw [hP]; simp [filterPersistent]
         · rw [hlin, hP]; rfl
         · rw [hC]
@@ -522,8 +520,7 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
 include X in
 /-- **One step of the simulation.** -/
 theorem transition_V_to_B {s s' : GState Sig} {ra : GStep Sig} (h : GTransition regV s ra s') :
-    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label ∧
-      rb.conclusion = ra.conclusion := by
+    ∃ rb : GStep Sig, GTransition regB s rb s' ∧ rb.label = ra.label := by
   have hmem : ra.lawfulRule ∈ regB.rules := by
     cases h with
     | mk _ _ hmem _ _ _ => exact X.rules_eq ▸ hmem
@@ -534,30 +531,25 @@ theorem transition_V_to_B {s s' : GState Sig} {ra : GStep Sig} (h : GTransition 
 
 include X in
 /-- **The simulation**: every run of `regV` is a run of `regB` with the same action labels
-and the same conclusions (and the same states). -/
+(and the same states). -/
 theorem steps_V_to_B {s s' : GState Sig} {dt' : GDetailedTrace Sig}
     (h : GSteps regV s dt' s') :
-    ∃ dt : GDetailedTrace Sig, GSteps regB s dt s' ∧ dt.toTrace = dt'.toTrace ∧
-      dt.map GStep.conclusion = dt'.map GStep.conclusion := by
+    ∃ dt : GDetailedTrace Sig, GSteps regB s dt s' ∧ dt.toTrace = dt'.toTrace := by
   induction h with
-  | refl => exact ⟨[], .refl _, rfl, rfl⟩
+  | refl => exact ⟨[], .refl _, rfl⟩
   | ext _ hlast ih =>
-      obtain ⟨dt, hdt, hlab, hcon⟩ := ih
-      obtain ⟨rb, hrb, hl, hc⟩ := X.transition_V_to_B hlast
-      refine ⟨dt ++ [rb], .ext hdt hrb, ?_, ?_⟩
-      · simp only [GDetailedTrace.toTrace, List.map_append, List.map_cons, List.map_nil]
-          at hlab ⊢
-        rw [hlab, hl]
-      · simp only [List.map_append, List.map_cons, List.map_nil]
-        rw [hcon, hc]
+      obtain ⟨dt, hdt, hlab⟩ := ih
+      obtain ⟨rb, hrb, hl⟩ := X.transition_V_to_B hlast
+      refine ⟨dt ++ [rb], .ext hdt hrb, ?_⟩
+      simp only [GDetailedTrace.toTrace, List.map_append, List.map_cons, List.map_nil] at hlab ⊢
+      rw [hlab, hl]
 
 include X in
 theorem traces_V_to_B {dt' : GDetailedTrace Sig} (h : regV.DetailedTraces dt') :
-    ∃ dt : GDetailedTrace Sig, regB.DetailedTraces dt ∧ dt.toTrace = dt'.toTrace ∧
-      dt.map GStep.conclusion = dt'.map GStep.conclusion := by
+    ∃ dt : GDetailedTrace Sig, regB.DetailedTraces dt ∧ dt.toTrace = dt'.toTrace := by
   obtain ⟨s', hs⟩ := h
-  obtain ⟨dt, hdt, hlab, hcon⟩ := X.steps_V_to_B hs
-  exact ⟨dt, ⟨s', hdt⟩, hlab, hcon⟩
+  obtain ⟨dt, hdt, hlab⟩ := X.steps_V_to_B hs
+  exact ⟨dt, ⟨s', hdt⟩, hlab⟩
 
 /-! ### Labels decide action atoms and freshness -/
 
@@ -677,7 +669,7 @@ without message quantifiers whose patterns avoid the ground-rule heads. -/
 theorem holds {φ : TraceFormula Sig} (hφ : φ.forallAvoids X.ground.hasRule = true)
     (h : φ.Holds regB) : φ.Holds regV := by
   intro dt' htr' hfu'
-  obtain ⟨dt, htr, hlab, -⟩ := X.traces_V_to_B htr'
+  obtain ⟨dt, htr, hlab⟩ := X.traces_V_to_B htr'
   exact X.evalT_forall_imp hlab φ hφ _ _ (fun x => by
       show regV.theory.normTerm (.const "") = .const ""
       rw [X.normV_eq]; rfl)
@@ -794,14 +786,6 @@ theorem transition_B_to_V {s s' : GState Sig} {rb : GStep Sig} (h : GTransition 
       exact X.cond_B_to_V this
     exact GTransition.mk' _ frame (X.rules_eq ▸ hmem) rfl hS (hP ▸ hpers)
       (by rw [hP]) (by rw [hC])
-
-theorem retheory_conclusion_eq {rb : GStep Sig} (htheory : rb.theory = regB.theory)
-    (hav : rb.exposedAvoid X.ground.hasRule = true) :
-    (retheory (regV := regV) rb).conclusion = rb.conclusion := by
-  simp only [GStep.exposedAvoid, Bool.and_eq_true, List.all_eq_true, htheory] at hav
-  simp only [retheory, GStep.conclusion, htheory]
-  congr 1
-  exact List.map_congr_left fun F hF => X.fact_fix (hav.2 F hF)
 
 theorem retheory_label_eq {rb : GStep Sig} (htheory : rb.theory = regB.theory)
     (hav : rb.exposedAvoid X.ground.hasRule = true) :

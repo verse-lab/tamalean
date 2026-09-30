@@ -64,10 +64,9 @@ example : GDetailedTrace.FreshUnique [frStep] := by
 /-- The step's label is the built-in `Fresh ~0`, never a protocol action. -/
 example : frStep.label = ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig)) := rfl
 
-/-- Existential trace property: some valid trace generates the fresh name `~0`, that is, its
-first step concludes `Fr ~0`. -/
+/-- Existential trace property: some valid trace generates a fresh name. -/
 example : registry.existsTrace
-    (fun dt => ∃ h : 0 < dt.length, GFact.Fr (.fresh 0) ∈ dt[0].conclusion) := by
+    (fun dt => dt.actionAtIdx (GAction.Fresh (.fresh 0)) 0) := by
   refine ⟨[frStep], ⟨_, GSteps.ext (GSteps.refl initialState) frTransition⟩, ?_, ?_⟩
   · intro t i j ⟨hi, _⟩ ⟨hj, _⟩
     simp only [List.length_singleton] at hi hj

@@ -216,10 +216,10 @@ private def badFrRule : GProtocolRule protocolSig :=
   { i1SendRule with conclusions := [.Fr (.metaVar ⟨4⟩)] }
 example : badFrRule.conclusionsProtocolOnly = false := rfl
 
--- Negative: a protocol rule may not emit the attacker's `K` actions
-private def badKRule : GProtocolRule protocolSig :=
-  { i1SendRule with actions := [.K (.metaVar ⟨4⟩)] }
-example : badKRule.actionsProtocolOnly = false := rfl
+-- Negative: a protocol rule may not emit the built-in Fresh action
+private def badFreshRule : GProtocolRule protocolSig :=
+  { i1SendRule with actions := [.Fresh (.metaVar ⟨4⟩)] }
+example : badFreshRule.actionsProtocolOnly = false := rfl
 
 /-- `Fresh(~n)` is the protocol's own action, declared by the block like `Running`. -/
 example : i1SendRule.actions =
