@@ -139,7 +139,13 @@ right-hand side.
 * **No comparison against Tamarin, ProVerif, Squirrel or DY\*** appears anywhere in their
   artifact; Table 1's only cross-tool content is a binary ✔/✘ "DY* supports this feature".
 * **Frontend**: we translate `.spthy` near-verbatim via the `tamarin_theory` command; they
-  hand-write specifications in a monadic Lean DSL. No equivalent on their side.
+  hand-write specifications in a monadic Lean DSL. No equivalent on their side. The models
+  mean what the files mean in Tamarin, with two documented differences about fresh names:
+  our `fr` rule logs a built-in action, and the uniqueness of fresh names is stated on it
+  (`LIMITATIONS.md` §3.1). The two readings of uniqueness coincide on every registry that
+  passes the check `frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), and
+  every registry the frontend builds passes it (`GRuleRegistry.frFromFresh_of_default`), so no
+  lemma of a case study changes meaning.
 
 ---
 
