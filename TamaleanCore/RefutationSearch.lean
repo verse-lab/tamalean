@@ -966,7 +966,7 @@ def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
   | g => g
 
 /-- `producer F` frontmost-first over the reachable facts `premiseGate` chases; `.Fr` facts are
-demoted last (their producer is the attacker's `fr`, which logs nothing). -/
+demoted last (their producer is the attacker's `fr`, which logs only the built-in `Fresh`). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=

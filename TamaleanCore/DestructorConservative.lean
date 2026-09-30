@@ -147,7 +147,7 @@ def GFact.destrFree (D : DestructorRules Sig.toGTermSignature) : GFact Sig → B
 
 /-- Every term of the action is destructor-free. -/
 def GAction.destrFree (D : DestructorRules Sig.toGTermSignature) : GAction Sig → Bool
-  | .K t | .KU t => TamaleanCore.destrFree D t
+  | .Fresh t | .K t | .KU t => TamaleanCore.destrFree D t
   | .ProtoAction _ args => args.all (TamaleanCore.destrFree D)
 
 private theorem map_free_id (D : DestructorRules Sig.toGTermSignature)

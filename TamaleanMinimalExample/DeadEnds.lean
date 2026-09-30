@@ -57,8 +57,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(~?0)
     actions:  K(~?0)
 ■ #3  fr
+    actions:  FreshBuiltin(~?0)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
 ■ #4  fr
+    actions:  FreshBuiltin(~?2)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
 ■ #0  R
     consumes: Fr(~?0), Fr(~?2), Fr(~?3)
@@ -106,8 +108,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Register($?1, $?0, ~?6)
     ⤷ before #4  [Psk($?1, $?0, ~?6)]
 ■ #12  fr
+    actions:  FreshBuiltin(~?6)
     ⤷ before #11  [Fr(~?6)]
 ■ #13  fr
+    actions:  FreshBuiltin(~?4)
     ⤷ before #4  [Fr(~?4)]
 ■ #14  ?
     in state: KU($1)
@@ -188,8 +192,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Register($?5, $?7, ~?4)
     ⤷ before #7  [Psk($?5, $?7, ~?4)]
 ■ #12  fr
+    actions:  FreshBuiltin(~?4)
     ⤷ before #11  [Fr(~?4)]
 ■ #13  fr
+    actions:  FreshBuiltin(~?6)
     ⤷ before #7  [Fr(~?6)]
 ■ #7  initA
     consumes: Fr(~?6), Psk($?5, $?7, ~?4)

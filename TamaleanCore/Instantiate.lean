@@ -66,6 +66,7 @@ namespace Refutation.Checker
 /-- Substitute the context's definitions into every argument of an action. -/
 def resolveAct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
     GActionPattern Sig → GActionPattern Sig
+  | .Fresh a => .Fresh (resolveN defs n a)
   | .K a => .K (resolveN defs n a)
   | .KU a => .KU (resolveN defs n a)
   | .ProtoAction x as => .ProtoAction x (as.map (resolveN defs n))

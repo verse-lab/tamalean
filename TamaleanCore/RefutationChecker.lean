@@ -969,7 +969,7 @@ private def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
 ground action.  The action analogue of `sourceFactEquations`. -/
 def actionArgEquations : GActionPattern Sig → GActionPattern Sig →
     Option (List (Sig.GTermPattern × Sig.GTermPattern))
-  | .K a, .K b | .KU a, .KU b => some [(a, b)]
+  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => some [(a, b)]
   | .ProtoAction s as, .ProtoAction t bs =>
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none
@@ -1685,7 +1685,7 @@ private theorem actionPatternEvalT_congr_termEq (T : GTheory Sig)
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       simp only [GActionPattern.eval, GAction.mapTerms]
       congr 1
       exact termPatternEvalT_congr_termEq T p h

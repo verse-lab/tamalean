@@ -26,7 +26,7 @@ Validity is a decidable check `GProtocolRule.valid` combining:
   guarantees like "only the built-in `fr` rule produces freshness" provable
   generically);
 * `actionsProtocolOnly` — protocol rules emit only protocol actions
-  (`K`/`KU` labels belong to built-in rules).
+  (`Fresh`/`K`/`KU` labels belong to built-in rules).
 -/
 
 namespace TamaleanCore
@@ -141,7 +141,7 @@ structure GProtocolRule (Sig : GProtocolSignature) where
 Protocol rules are subject to the full discipline.  Attacker/built-in rules
 (freshness generation, the Dolev-Yao intruder, and the generated
 construction/destruction rules) legitimately consume/produce
-`In`/`Fr`/`KD`/`KU` facts and emit `K`/`KU` labels, so the
+`In`/`Fr`/`KD`/`KU` facts and emit `Fresh`/`K`/`KU` labels, so the
 protocol-only checks are skipped for them. -/
 inductive RuleRole
   | protocol
@@ -187,8 +187,9 @@ def conclusionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
     | .Out _ | .ProtoFact _ _ => true
     | _ => false
 
-/-- Protocol rules emit only protocol actions.  `K`, `KU` labels are
-emitted exclusively by built-in rules. -/
+/-- Protocol rules emit only protocol actions.  The built-in `Fresh`, `K`, `KU` labels are
+emitted exclusively by built-in rules (a model's own action named `Fresh` is a protocol
+action). -/
 def actionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
   rule.actions.all fun ap =>
     match ap with

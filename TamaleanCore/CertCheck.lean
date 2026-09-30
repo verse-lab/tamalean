@@ -241,12 +241,12 @@ namespace GActionPattern
 /-- Every term argument of the action pattern is in the pattern-local class. -/
 def argwiseNormal (nrm : Sig.GTerm → Sig.GTerm) (argwise : Sig.FunSym → Bool) :
     GActionPattern Sig → Bool
-  | .K t | .KU t => t.argwiseNormal nrm argwise
+  | .Fresh t | .K t | .KU t => t.argwiseNormal nrm argwise
   | .ProtoAction _ args => args.all (GTermPattern.argwiseNormal nrm argwise)
 
 /-- Same constructor and, for a protocol action, the same symbol. -/
 def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
-  | .K _, .K _ | .KU _, .KU _ => true
+  | .Fresh _, .Fresh _ | .K _, .K _ | .KU _, .KU _ => true
   | .ProtoAction s _, .ProtoAction t _ => decide (s = t)
   | _, _ => false
 
@@ -369,7 +369,7 @@ theorem GActionPattern.evalT_eq_eval_normTv_of_argwiseNormal (T : GTheory Sig)
     A.evalT T ρ = A.eval (fun m => T.normTerm (ρ m)) := by
   rw [GActionPattern.evalT, T.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       exact congrArg _ (GTermPattern.normTerm_eval_of_argwiseNormal T hfun ρ p hA)
   | ProtoAction a args =>
       simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]

@@ -76,7 +76,7 @@ inductive FactD where
   deriving Inhabited, Repr
 
 inductive ActD where
-  | k (t : PatD) | ku (t : PatD)
+  | fresh (t : PatD) | k (t : PatD) | ku (t : PatD)
   | proto (a : Nat) (args : List PatD)
   deriving Inhabited, Repr
 
@@ -181,6 +181,7 @@ def encFactList (registry : GRuleRegistry Sig) :
       let d ← encFact registry F; let ds ← encFactList registry Fs; some (d :: ds)
 
 def encAction (registry : GRuleRegistry Sig) : GActionPattern Sig → Option ActD
+  | .Fresh t => (encPat Sig t).map .fresh
   | .K t => (encPat Sig t).map .k
   | .KU t => (encPat Sig t).map .ku
   | .ProtoAction a args => do
@@ -309,6 +310,7 @@ def decFactList (ftab : List Sig.FactSym) :
       let d ← decFact ftab F; let ds ← decFactList ftab Fs; some (d :: ds)
 
 def decAction (atab : List Sig.ActionSym) : ActD → Option (GActionPattern Sig)
+  | .fresh t => (decPat Sig t).map .Fresh
   | .k t => (decPat Sig t).map .K
   | .ku t => (decPat Sig t).map .KU
   | .proto i args => do

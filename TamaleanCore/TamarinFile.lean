@@ -40,9 +40,10 @@ tighter), `==>`/`⇒` (right-associative), `<=>`/`⇔` (read as the conjunction 
 implications), `T`/`⊤`, `F`/`⊥`, and the atoms `F(t⃗) @ #i` (also `@ i`), `#i < #j`
 (also `i < j`), `#i = #j`, `t = u`.  `K(t) @ #i` is the attacker's knowledge action
 (`GAction.K`), `KU(t) @ #i` (or `!KU`) its construction action; every other action must be
-one some rule of the theory has, with the same arity.  `Fresh(n)` is no exception: Tamarin's
-Fresh rule logs no action, so it is the theory's own protocol action (as in `minimal.spthy`,
-whose `I_1_send` logs it), and an error if no rule has it.
+one some rule of the theory has, with the same arity.  `Fresh(n)` is no exception: as in
+Tamarin, it is the theory's own protocol action (as in `minimal.spthy`, whose `I_1_send` logs
+it), and an error if no rule has it.  The built-in action `GAction.Fresh` that the attacker's
+`fr` rule logs, unlike Tamarin's Fresh rule, has no spelling in a `.spthy` file.
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,

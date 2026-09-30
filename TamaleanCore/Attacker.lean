@@ -7,7 +7,8 @@ import TamaleanCore.Rewrite
 The signature-independent Dolev-Yao rules, provided once by the framework and
 prepended by every protocol's registry:
 
-* `fr` — freshness generation, Tamarin's Fresh rule `[] --[]-> [Fr(~x)]`;
+* `fr` — freshness generation, `[] --[Fresh(~x)]-> [Fr(~x)]`: Tamarin's Fresh rule, except
+  that it logs the built-in action `Fresh(~x)` (a deliberate difference, see `fr`);
 * `pub` — the attacker knows all public constants;
 * `gen_fresh` — the attacker can generate its own fresh values;
 * `irecv` / `isend` — the network is the attacker: sent messages enter the
@@ -49,24 +50,40 @@ variable (Sig : GProtocolSignature)
 abbrev x_id : TermMetaId := ⟨0⟩
 abbrev x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar x_id
 
-/-- `[] --[]-> [Fr(~x)]` — freshness generation, exactly Tamarin's built-in Fresh rule.
-Tamarin builds its instances in `lib/theory/src/Theory/Constraint/Solver/Reduction.hs` as
-`Rule (ProtoInfo (ProtoRuleACInstInfo FreshRule mempty [])) [] [freshFact m] [] [m]`: no
-premises, the one conclusion `Fr(m)`, and no action.  So the rule logs nothing, and a
-trace carries no label for the names it generates.  The `isFresh` side condition is the
-sort of Tamarin's `~x`.
+/-- `[] --[Fresh(~x)]-> [Fr(~x)]` — freshness generation.  The `isFresh` side condition is
+the sort of Tamarin's `~x`.
+
+**A deliberate difference from Tamarin** (`LIMITATIONS.md`, §3.1).  Tamarin's Fresh rule logs
+no action: `mkFreshRuleAC` in `lib/theory/src/Theory/Constraint/Solver/Reduction.hs` builds
+its instances as `Rule (ProtoInfo (ProtoRuleACInstInfo FreshRule [] [])) [] [freshFact m] []
+[m]`, with no premises, the one conclusion `Fr(m)` and no action.  This rule logs the built-in
+action `Fresh(~x)` (`GActionPattern.Fresh`), because refinement proofs, which relate an
+implementation's observable traces to the model, need the generation of a name on the trace.
+The built-in action is its own constructor, never a protocol action: a model's own `Fresh`
+(such as `minimal.spthy`'s, logged by `I_1_send`) is a `ProtoAction`, the property DSL and
+the `.spthy` reader read `Fresh(…)` as that protocol action, and the built-in has no surface
+spelling there.  No protocol rule can log it (`GProtocolRule.actionsProtocolOnly`).
+
+The difference is safe.  Every step keeps its position and only this rule's label, empty in
+Tamarin, gains an action, so every formula that does not mention the built-in action has the
+truth value it has in Tamarin.  A formula that mentions it says what Tamarin cannot express:
+when a name was generated.  That time is not canonical, since a step with no premises can be
+scheduled anywhere before its consumer; only "generated no later than consumed" is robust.
 
 That a name is generated at most once is not part of the rule.  It is trace validity,
-`GDetailedTrace.FreshUnique`: two steps concluding the same `Fr(t)` are one step.  This is
-Tamarin's constraint rule DG4 (`enforceNodeUniqueness` in
-`lib/theory/src/Theory/Constraint/Solver/Simplify.hs`), which merges any two Fresh-rule
-nodes with the same instance. -/
+`GDetailedTrace.FreshUnique`, stated on this label: two steps logging the same `Fresh(t)` are
+one step.  Tamarin states it on rule instances instead — constraint rule DG4
+(`enforceNodeUniqueness` in `lib/theory/src/Theory/Constraint/Solver/Simplify.hs`) merges any
+two Fresh-rule nodes with the same instance — and the two readings coincide on every registry
+that passes `GRuleRegistry.frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
+since there only this rule concludes `Fr` (Tamarin's well-formedness check 3) and only this
+rule logs `Fresh`. -/
 def fr : GLawfulProtocolRule Sig where
   rule :=
     { name := "fr"
       params := [x_id]
       premises := []
-      actions := []
+      actions := [.Fresh x]
       conclusions := [.Fr x]
       sideConditions := [.isFresh x] }
   role := .attacker

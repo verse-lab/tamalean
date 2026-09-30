@@ -118,8 +118,9 @@ example : Lemmas.injective_agreement_A =
               & (All #ii. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #ii ==> #i = #ii))
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
 
-/-- `runningImpliesFreshLemma`: `Fresh` is an ordinary protocol action, which `I_1_send` logs
-(Tamarin's Fresh rule logs none), in the file and in `tamarinProperty` alike. -/
+/-- `runningImpliesFreshLemma`: `Fresh` is an ordinary protocol action, which `I_1_send` logs,
+in the file and in `tamarinProperty` alike (Tamarin's Fresh rule logs none; the built-in
+`GAction.Fresh` that the attacker's `fr` logs has no spelling in either). -/
 example : Lemmas.runningImpliesFreshLemma =
     tamarinProperty
       All S1 S2 I R n #i. Running(S1, S2, ⟨I, ⟨R, n⟩⟩) @ #i
@@ -177,8 +178,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  K(senc(pair($1, ?4), ~?9))
     ⤷ before #2  [In(senc(pair($1, ?4), ~?9))]
 ■ #6  fr
+    actions:  FreshBuiltin(~?9)
     ⤷ before #4  [Fr(~?9)]
 ■ #7  fr
+    actions:  FreshBuiltin(~?7)
     ⤷ before #3  [Fr(~?7)]
 ■ #4  Register_psk
     consumes: Fr(~?9)

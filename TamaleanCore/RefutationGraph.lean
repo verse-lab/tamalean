@@ -52,6 +52,7 @@ def fact : GFactPattern Sig → String
 
 /-- An action, as `GActionPattern.toString` prints it. -/
 def act : GActionPattern Sig → String
+  | .Fresh t => s!"FreshBuiltin({pr.pat t})"
   | .K t => s!"K({pr.pat t})"
   | .KU t => s!"KU({pr.pat t})"
   | .ProtoAction a args => s!"{Sig.actionName a}({pr.pats args})"

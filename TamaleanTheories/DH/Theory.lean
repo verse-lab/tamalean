@@ -52,7 +52,7 @@ def DeterminateFact (exp : Sig.FunSym) : GFactPattern Sig → Bool
 
 /-- `Determinate`, at an action pattern. -/
 def DeterminateAction (exp : Sig.FunSym) : GActionPattern Sig → Bool
-  | .K t | .KU t => Determinate exp t
+  | .Fresh t | .K t | .KU t => Determinate exp t
   | .ProtoAction _ args => DeterminateList exp args
 
 private theorem det_of_list {exp : Sig.FunSym} {args : List Sig.GTermPattern}

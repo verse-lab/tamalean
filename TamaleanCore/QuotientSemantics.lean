@@ -160,6 +160,7 @@ inductive GFact.EqModE (E : Equations Sig.toGTermSignature) : GFact Sig → GFac
 /-- Two actions are equal modulo `E`: same head, pairwise `E`-equal arguments. -/
 inductive GAction.EqModE (E : Equations Sig.toGTermSignature) :
     GAction Sig → GAction Sig → Prop
+  | Fresh {s t : Sig.GTerm} : EquationalEq E s t → GAction.EqModE E (.Fresh s) (.Fresh t)
   | K {s t : Sig.GTerm} : EquationalEq E s t → GAction.EqModE E (.K s) (.K t)
   | KU {s t : Sig.GTerm} : EquationalEq E s t → GAction.EqModE E (.KU s) (.KU t)
   | ProtoAction (a : Sig.ActionSym) {as bs : List Sig.GTerm} :
@@ -202,18 +203,21 @@ theorem GFact.EqModE.isPersistent_eq {f g : GFact Sig} :
   | .ProtoFact _ _ => rfl
 
 protected theorem GAction.EqModE.refl : ∀ a : GAction Sig, GAction.EqModE E a a
+  | .Fresh t => .Fresh (.refl t)
   | .K t => .K (.refl t)
   | .KU t => .KU (.refl t)
   | .ProtoAction a as => .ProtoAction a (EquationalEqList.reflList as)
 
 protected theorem GAction.EqModE.symm {a b : GAction Sig} :
     GAction.EqModE E a b → GAction.EqModE E b a
+  | .Fresh h => .Fresh h.symm
   | .K h => .K h.symm
   | .KU h => .KU h.symm
   | .ProtoAction a h => .ProtoAction a h.symmList
 
 protected theorem GAction.EqModE.trans {a b c : GAction Sig} :
     GAction.EqModE E a b → GAction.EqModE E b c → GAction.EqModE E a c
+  | .Fresh h₁, .Fresh h₂ => .Fresh (h₁.trans h₂)
   | .K h₁, .K h₂ => .K (h₁.trans h₂)
   | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
   | .ProtoAction a h₁, .ProtoAction _ h₂ => .ProtoAction a (h₁.transList h₂)
@@ -277,6 +281,7 @@ theorem GActionPattern.eval_eqModE {tv₁ tv₂ : Sig.TermValuation}
     (h : ∀ x, EquationalEq E (tv₁ x) (tv₂ x)) (A : GActionPattern Sig) :
     GAction.EqModE E (A.eval tv₁) (A.eval tv₂) := by
   cases A with
+  | Fresh p => exact .Fresh (GTermPattern.eval_equationalEq h p)
   | K p => exact .K (GTermPattern.eval_equationalEq h p)
   | KU p => exact .KU (GTermPattern.eval_equationalEq h p)
   | ProtoAction a args =>
@@ -403,30 +408,28 @@ def QDetailedTrace.actionAtIdx (E : Equations Sig.toGTermSignature) (dt : QDetai
   ∃ h : i < dt.length, a ∈ (dt[i]).label E
 
 /-- Freshness discipline modulo `E`: a fresh name is generated at most once, that is, two
-steps concluding (the class of) the same `Fr t` are the same step.  It mirrors
-`GDetailedTrace.FreshUnique`, which is Tamarin's uniqueness of Fresh-rule instances.  The
-membership is of classes, so this identifies every two `Fr` conclusions whose arguments are
-`E`-equal (`freshUniqueE_iff`). -/
+steps whose labels contain (the class of) the same built-in `Fresh t` are the same step.  It
+mirrors `GDetailedTrace.FreshUnique`.  The membership is of classes, so this identifies every
+two `Fresh` actions whose arguments are `E`-equal (`freshUniqueE_iff`). -/
 def QDetailedTrace.FreshUniqueE (E : Equations Sig.toGTermSignature)
     (dt : QDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
-    (∃ hi : i < dt.length, Quotient.mk (factSetoid E) (.Fr t) ∈ (dt[i]).conclusion E) →
-    (∃ hj : j < dt.length, Quotient.mk (factSetoid E) (.Fr t) ∈ (dt[j]).conclusion E) → i = j
+    dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) i →
+    dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) j → i = j
 
-/-- The freshness discipline, read with two representatives: `Fr` conclusions whose
+/-- The freshness discipline, read with two representatives: `Fresh` actions whose
 arguments are `E`-equal occur at one index. -/
 theorem QDetailedTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
     {dt : QDetailedTrace Sig} :
     dt.FreshUniqueE E ↔
       ∀ (t t' : Sig.GTerm) (i j : Nat), EquationalEq E t t' →
-        (∃ hi : i < dt.length, Quotient.mk (factSetoid E) (.Fr t) ∈ (dt[i]).conclusion E) →
-        (∃ hj : j < dt.length, Quotient.mk (factSetoid E) (.Fr t') ∈ (dt[j]).conclusion E) →
-          i = j := by
+        dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) i →
+        dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t')) j → i = j := by
   constructor
   · intro h t t' i j htt' hi hj
-    have hcls : Quotient.mk (factSetoid E) (GFact.Fr t') =
-        Quotient.mk (factSetoid E) (.Fr t) :=
-      Quotient.sound (GFact.EqModE.Fr htt'.symm)
+    have hcls : Quotient.mk (actionSetoid E) (GAction.Fresh t') =
+        Quotient.mk (actionSetoid E) (.Fresh t) :=
+      Quotient.sound (GAction.EqModE.Fresh htt'.symm)
     rw [hcls] at hj
     exact h t i j hi hj
   · intro h t i j hi hj

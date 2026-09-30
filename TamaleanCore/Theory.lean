@@ -60,6 +60,7 @@ def GFact.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GFact Sig → GFact Sig
   | .ProtoFact s args => .ProtoFact s (args.map nrm)
 
 def GAction.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GAction Sig → GAction Sig
+  | .Fresh t => .Fresh (nrm t)
   | .K t => .K (nrm t)
   | .KU t => .KU (nrm t)
   | .ProtoAction a args => .ProtoAction a (args.map nrm)
@@ -423,7 +424,7 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       simp only [GActionPattern.replaceP, GActionPattern.eval, GAction.mapTerms]
       congr 1
       exact GTermPattern.evalT_replaceP T h p
@@ -468,7 +469,7 @@ def GTheory.clashFact (T : GTheory Sig) :
 
 def GTheory.clashAction (T : GTheory Sig) :
     GActionPattern Sig → GActionPattern Sig → Bool
-  | .K a, .K b | .KU a, .KU b => T.clashTerm a b
+  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => T.clashTerm a b
   | .ProtoAction s as, .ProtoAction t bs =>
       decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
   | _, _ => true

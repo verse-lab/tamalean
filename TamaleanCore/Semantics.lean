@@ -18,8 +18,12 @@ registered rule fired and with which valuation; its premises/label/conclusion
 are *computed* from that, not carried separately.  Trace validity
 (`GDetailedTrace.FreshUnique`) imposes the freshness discipline that the `fr`
 step alone cannot: every fresh name is generated at most once, that is, two steps
-concluding the same `Fr t` are one step.  As in Tamarin, `fr` logs no action, so
-the discipline is stated on the steps, not on the observable labels.
+whose labels contain the same built-in `Fresh t` are one step.  The discipline is
+stated on the observable labels.  Tamarin's Fresh rule logs no action, and Tamarin states
+the discipline on rule instances instead (constraint rule DG4);
+`GRuleRegistry.freshUnique_iff_freshInstanceUnique` (`Freshness.lean`) proves the two
+readings equivalent on the traces of every registry that passes
+`GRuleRegistry.frFromFreshB`.
 -/
 
 namespace TamaleanCore
@@ -355,65 +359,148 @@ def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig)
 -- Trace validity: freshness discipline
 -- ============================================================================
 
-/-- Every fresh name is generated at most once: two steps that conclude the same `Fr t` are
-the same step.  The `fr` rule alone cannot impose this, so it is part of trace validity.
+/-- Every fresh name is generated at most once: two steps whose labels contain the same
+built-in `Fresh t` (`GAction.Fresh`, never a protocol action of that name) are the same step.
+The `fr` rule alone cannot impose this, so it is part of trace validity.
 
-This is Tamarin's semantics.  Its Fresh rule `[] --[]-> [Fr(~x)]` logs no action, and the
-freshness discipline is a condition on the execution: Fresh-rule instances are unique
-(constraint rule DG4, `enforceNodeUniqueness` in Tamarin's
-`lib/theory/src/Theory/Constraint/Solver/Simplify.hs`).  An instance of the Fresh rule is
-determined by its conclusion `Fr(t)`, so "one instance per name" is "one step concluding
-`Fr(t)`".  In a registry that passes `GRuleRegistry.frFromFreshB` every rule concluding `Fr`
-has exactly the Fresh rule's shape (no premises, no actions, the sole conclusion `Fr(p)` with
-`isFresh(p)`), so on its traces this is DG4.  A protocol rule may not conclude `Fr` at all
-(`conclusionsProtocolOnly`, Tamarin's "special facts" check); the attacker's `fr` is the one
-such rule in every registry here. -/
+This is stated on the label `fr` logs, and so differs from Tamarin in two deliberate ways
+(`LIMITATIONS.md`, §3.1).  Tamarin's Fresh rule `[] --[]-> [Fr(~x)]` logs no action
+(`mkFreshRuleAC` in `lib/theory/src/Theory/Constraint/Solver/Reduction.hs`), and its
+freshness discipline is a condition on rule instances: Fresh-rule instances are unique
+(constraint rule DG4, `enforceNodeUniqueness` in
+`lib/theory/src/Theory/Constraint/Solver/Simplify.hs`), that is, two steps concluding the same
+`Fr(t)` are one step (`GDetailedTrace.FreshInstanceUnique`).  Here `fr` logs `Fresh(~x)`, and
+uniqueness is read off the observable trace, which is what a refinement proof relates to an
+implementation.  On the traces of a registry that passes `GRuleRegistry.frFromFreshB` the two
+readings coincide (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`): there the steps whose
+label contains `Fresh t` are exactly the steps that conclude `Fr t`. -/
 def GDetailedTrace.FreshUnique (dt : GDetailedTrace Sig) : Prop :=
+  ∀ (t : Sig.GTerm) (i j : Nat),
+    (∃ hi : i < dt.length, GAction.Fresh t ∈ dt[i].label) →
+    (∃ hj : j < dt.length, GAction.Fresh t ∈ dt[j].label) → i = j
+
+/-- Tamarin's reading of freshness (constraint rule DG4): two steps that conclude the same
+`Fr t` are the same step, that is, Fresh-rule instances are unique.  It is not trace validity
+here (`GDetailedTrace.FreshUnique` is), but equivalent to it on the traces of every registry
+that passes `GRuleRegistry.frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
+which is how the reasoning about `Fr` facts (`Freshness.lean`) uses it. -/
+def GDetailedTrace.FreshInstanceUnique (dt : GDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
     (∃ hi : i < dt.length, GFact.Fr t ∈ dt[i].conclusion) →
     (∃ hj : j < dt.length, GFact.Fr t ∈ dt[j].conclusion) → i = j
 
-/-- `FreshUnique` reads only the steps' conclusions: two traces with the same conclusions,
-step by step, satisfy it together. -/
-theorem GDetailedTrace.freshUnique_of_conclusions {dt dt' : GDetailedTrace Sig}
-    (h : dt.map GStep.conclusion = dt'.map GStep.conclusion) (hfu : dt'.FreshUnique) :
-    dt.FreshUnique := by
+/-- `FreshUnique` reads only the labels: two traces with the same labels, step by step,
+satisfy it together. -/
+theorem GDetailedTrace.freshUnique_of_toTrace {dt dt' : GDetailedTrace Sig}
+    (h : dt.toTrace = dt'.toTrace) (hfu : dt'.FreshUnique) : dt.FreshUnique := by
   have hlen : dt.length = dt'.length := by
-    simpa using congrArg List.length h
+    simpa [GDetailedTrace.toTrace] using congrArg List.length h
   have hget : ∀ (k : Nat) (h1 : k < dt.length) (h2 : k < dt'.length),
-      dt[k].conclusion = dt'[k].conclusion := by
+      dt[k].label = dt'[k].label := by
     intro k h1 h2
     have := congrArg (fun l => l[k]?) h
-    simpa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] using this
+    simpa [GDetailedTrace.toTrace, List.getElem?_eq_getElem h1,
+      List.getElem?_eq_getElem h2] using this
   intro t i j ⟨hi, hmi⟩ ⟨hj, hmj⟩
   exact hfu t i j ⟨hlen ▸ hi, hget i hi (hlen ▸ hi) ▸ hmi⟩
     ⟨hlen ▸ hj, hget j hj (hlen ▸ hj) ▸ hmj⟩
 
-/-- The `Fr` conclusions of a trace, with the indices of the steps concluding them.
-Computed from the rules' conclusion patterns (lists), so it stays kernel-computable. -/
+/-- Observable freshness discipline: the same fresh value does not occur in
+two distinct action labels. -/
+def GTrace.FreshUnique {ActionSig : GActionSignature}
+    (trace : GTrace ActionSig) : Prop :=
+  trace.Pairwise fun left right =>
+    ∀ t : ActionSig.GTerm,
+      GAction.Fresh t ∈ left → GAction.Fresh t ∈ right → False
+
+/-- `FreshUnique` is equivalently pairwise uniqueness across action labels. -/
+theorem GDetailedTrace.freshUnique_iff_toTrace
+    {dt : GDetailedTrace Sig} :
+    dt.FreshUnique ↔ dt.toTrace.FreshUnique := by
+  constructor
+  · intro hunique
+    rw [GTrace.FreshUnique, List.pairwise_iff_getElem]
+    intro i j hi hj hij t hleft hright
+    have hi' : i < dt.length := by
+      simpa [GDetailedTrace.toTrace] using hi
+    have hj' : j < dt.length := by
+      simpa [GDetailedTrace.toTrace] using hj
+    have heq := hunique t i j
+      ⟨hi', by simpa [GDetailedTrace.toTrace] using hleft⟩
+      ⟨hj', by simpa [GDetailedTrace.toTrace] using hright⟩
+    exact (Nat.ne_of_lt hij) heq
+  · intro hunique t i j hi hj
+    obtain ⟨hi', hleft⟩ := hi
+    obtain ⟨hj', hright⟩ := hj
+    rw [GTrace.FreshUnique, List.pairwise_iff_getElem] at hunique
+    rcases Nat.lt_trichotomy i j with hij | hij | hij
+    · exfalso
+      exact hunique i j (by simpa [GDetailedTrace.toTrace])
+        (by simpa [GDetailedTrace.toTrace]) hij t
+        (by simpa [GDetailedTrace.toTrace] using hleft)
+        (by simpa [GDetailedTrace.toTrace] using hright)
+    · exact hij
+    · exfalso
+      exact hunique j i (by simpa [GDetailedTrace.toTrace])
+        (by simpa [GDetailedTrace.toTrace]) hij t
+        (by simpa [GDetailedTrace.toTrace] using hright)
+        (by simpa [GDetailedTrace.toTrace] using hleft)
+
+/-- The observable discipline survives putting back the silent (empty) labels, which log no
+`Fresh`. -/
+theorem GTrace.pairwise_fresh_of_filterEmpty {ActionSig : GActionSignature}
+    {trace : GTrace ActionSig}
+    (hunique : trace.filterEmpty.FreshUnique) :
+    trace.FreshUnique := by
+  induction trace with
+  | nil => simp [GTrace.FreshUnique]
+  | cons label tail ih =>
+      by_cases hempty : label = 0
+      · subst label
+        rw [GTrace.FreshUnique, List.pairwise_cons]
+        refine ⟨?_, ih ?_⟩
+        · intro right _ t hmem _
+          simp at hmem
+        · simpa [GTrace.filterEmpty] using hunique
+      · have hcons : GTrace.filterEmpty (label :: tail) =
+            label :: GTrace.filterEmpty tail := by
+          simp [GTrace.filterEmpty, hempty]
+        rw [hcons, GTrace.FreshUnique, List.pairwise_cons] at hunique
+        rw [GTrace.FreshUnique, List.pairwise_cons]
+        refine ⟨?_, ih hunique.2⟩
+        intro right hright
+        by_cases hrightEmpty : right = 0
+        · subst right
+          intro t _ hmem
+          simp at hmem
+        · apply hunique.1 right
+          simp [GTrace.filterEmpty, hright, hrightEmpty]
+
+/-- The built-in `Fresh` occurrences of a trace, with their indices.  Computed
+from the rules' action patterns (lists), so it stays kernel-computable. -/
 def GDetailedTrace.freshOccurrences (dt : GDetailedTrace Sig) :
     List (GTerm Sig.toGTermSignature × Nat) :=
   dt.zipIdx.flatMap fun p =>
-    (p.1.lawfulRule.rule.conclusions.filterMap fun fp =>
-      match fp.evalT p.1.theory p.1.valuation with
-      | .Fr t => some t
+    (p.1.lawfulRule.rule.actions.filterMap fun ap =>
+      match ap.evalT p.1.theory p.1.valuation with
+      | .Fresh t => some t
       | _ => none).map ((·, p.2))
 
 theorem GDetailedTrace.mem_freshOccurrences {dt : GDetailedTrace Sig}
     {t : Sig.GTerm} {i : Nat} (hi : i < dt.length)
-    (hmem : GFact.Fr t ∈ dt[i].conclusion) :
+    (hmem : GAction.Fresh t ∈ dt[i].label) :
     (t, i) ∈ dt.freshOccurrences := by
   rw [GDetailedTrace.freshOccurrences, List.mem_flatMap]
   refine ⟨(dt[i], i), ?_, ?_⟩
   · rw [List.mem_zipIdx_iff_getElem?]
     simp [List.getElem?_eq_getElem hi]
-  · rw [GStep.conclusion, Multiset.mem_coe, List.mem_map] at hmem
-    obtain ⟨fp, hfp, heval⟩ := hmem
+  · rw [GStep.label, Multiset.mem_coe, List.mem_map] at hmem
+    obtain ⟨ap, hap, heval⟩ := hmem
     rw [List.mem_map]
-    exact ⟨t, List.mem_filterMap.mpr ⟨fp, hfp, by rw [heval]⟩, rfl⟩
+    exact ⟨t, List.mem_filterMap.mpr ⟨ap, hap, by rw [heval]⟩, rfl⟩
 
 /-- Freshness discipline from a decidable pairwise check on the (finitely
-many) `Fr` conclusions — concrete traces discharge the hypothesis by
+many) built-in `Fresh` occurrences — concrete traces discharge the hypothesis by
 `decide`. -/
 theorem GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
     (h : dt.freshOccurrences.Pairwise fun a b => a.1 = b.1 → a.2 = b.2) :
@@ -464,6 +551,34 @@ theorem GRuleRegistry.Traces_subset_Traces'
   rintro trace ⟨dt, htrace, _, hproject⟩
   exact ⟨dt, htrace, hproject⟩
 
+/-- Freshness is decided by the observable trace: a trace of `Traces'` whose labels never
+repeat a built-in `Fresh t` is a trace of `Traces`. -/
+theorem GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique
+    {registry : GRuleRegistry Sig} {trace : GTrace Sig.toGActionSignature}
+    (htrace : trace ∈ registry.Traces') (hfresh : trace.FreshUnique) :
+    trace ∈ registry.Traces := by
+  obtain ⟨dt, hdetailed, hproject⟩ := htrace
+  refine ⟨dt, hdetailed, ?_, hproject⟩
+  rw [GDetailedTrace.freshUnique_iff_toTrace]
+  apply GTrace.pairwise_fresh_of_filterEmpty
+  rwa [hproject]
+
+/-- Inclusion of the observable traces without the freshness discipline gives inclusion of
+the valid ones, since that discipline reads only the observable labels. -/
+theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
+    {registryA registryB : GRuleRegistry Sig}
+    (hinclusion : registryA.Traces' ⊆ registryB.Traces') :
+    registryA.Traces ⊆ registryB.Traces := by
+  rintro trace ⟨traceA, htraceA, hfreshA, hprojectA⟩
+  obtain ⟨traceB, htraceB, hprojectB⟩ :=
+    hinclusion ⟨traceA, htraceA, hprojectA⟩
+  refine ⟨traceB, htraceB, ?_, hprojectB⟩
+  rw [GDetailedTrace.freshUnique_iff_toTrace]
+  apply GTrace.pairwise_fresh_of_filterEmpty
+  rw [hprojectB, ← hprojectA]
+  exact List.Pairwise.filter (fun label => label ≠ 0)
+    (GDetailedTrace.freshUnique_iff_toTrace.mp hfreshA)
+
 -- ============================================================================
 -- Consequences of the validity checks
 -- ============================================================================
@@ -509,6 +624,7 @@ theorem GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
       exact ⟨s, args.map (fun p => T.normTerm (p.eval ρ)), by
         simp [GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms,
           List.map_map, Function.comp_def]⟩
+  | Fresh tp => simp at hcheck
   | K tp => simp at hcheck
   | KU tp => simp at hcheck
 
@@ -519,5 +635,14 @@ theorem GProtocolRule.fires_no_Fr {step : GProtocolRule Sig}
     (hf : step.Fires ρ P L Q T) (t : Sig.GTerm) : GFact.Fr t ∉ Q := by
   intro hmem
   rcases step.fires_conclusion_shape hC hf hmem with ⟨t', h⟩ | ⟨s, args, h⟩ <;> simp at h
+
+/-- A protocol-disciplined step never logs the built-in `Fresh` — only the
+attacker-role `fr` step does. -/
+theorem GProtocolRule.fires_no_Fresh {step : GProtocolRule Sig}
+    (hA : step.actionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
+    (hf : step.Fires ρ P L Q T) (t : Sig.GTerm) : GAction.Fresh t ∉ L := by
+  intro hmem
+  obtain ⟨s, args, h⟩ := step.fires_action_shape hA hf hmem
+  simp at h
 
 end TamaleanCore

@@ -16,7 +16,8 @@ theorem running_implies_fresh :
 ```
 
 (`Fresh` here is MinimalPSK's own action, logged by its initiator rule as in
-`minimal.spthy`; the framework has no built-in `Fresh` action.)
+`minimal.spthy`, not the framework's built-in `GAction.Fresh`, which the attacker's `fr`
+rule logs and which has no spelling in this DSL.)
 
 The statement it elaborates to is the property **modulo the registry's equational
 theory** — `ModuloTheory.Holds registry φ`, where `φ` is the surface property reflected
@@ -52,9 +53,11 @@ dot notation, resolved against the protocol's symbol types):
   `registry`;
 * an action name elaborates to the protocol's `ActionSym` constructor of the same
   name (`Running(…)` ↦ `.Running`), except the attacker built-ins `K`/`KU`.  As in
-  Tamarin, `Fresh` is not a built-in: it is an ordinary protocol action, which a
-  model may declare and a lemma may then mention, and which is an unknown-constructor
-  error in a model that does not declare it;
+  Tamarin, `Fresh(…)` is an ordinary protocol action, which a model may declare and a
+  lemma may then mention, and which is an unknown-constructor error in a model that
+  does not declare it.  The built-in `GAction.Fresh` that `fr` logs (a deliberate
+  difference from Tamarin, `AttackerRules.fr`) has no spelling here: a statement about it
+  is written in Lean with the constructors;
 * `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
   `f(…)` elaborates to the function symbol constructor literally named `f`;
 * string literals are public constants (`"R"` ↦ `GTerm.const "R"`);

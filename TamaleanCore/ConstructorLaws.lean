@@ -47,7 +47,7 @@ def GFact.constructorOnly : GFact Sig → Bool
 
 /-- No destructor symbol occurs anywhere in the action. -/
 def GAction.constructorOnly : GAction Sig → Bool
-  | .K t | .KU t => t.constructorOnly
+  | .Fresh t | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTerm.constructorOnly
 
 theorem GTheory.normFact_eq_self_of_constructorId (T : GTheory Sig)
@@ -69,7 +69,7 @@ theorem GTheory.normAction_eq_self_of_constructorId (T : GTheory Sig)
     {A : GAction Sig} (hA : A.constructorOnly = true) : T.normAction A = A := by
   rw [T.normAction_eq]
   cases A with
-  | K t | KU t =>
+  | Fresh t | K t | KU t =>
       simp only [GAction.mapTerms, hid t hA]
   | ProtoAction s args =>
       simp only [GAction.mapTerms]

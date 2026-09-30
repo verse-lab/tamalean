@@ -80,7 +80,7 @@ def matchFactPat : GFactPattern Sig → GFactPattern Sig → Bindings Sig → Op
 
 /-- Match a schema action pattern against a query action pattern. -/
 def matchActionPat : GActionPattern Sig → GActionPattern Sig → Bindings Sig → Option (Bindings Sig)
-  | .K a, .K b, σ | .KU a, .KU b, σ => matchTermPat a b σ
+  | .Fresh a, .Fresh b, σ | .K a, .K b, σ | .KU a, .KU b, σ => matchTermPat a b σ
   | .ProtoAction s as, .ProtoAction s' bs, σ =>
     if s = s' then matchTermPatList as bs σ else none
   | _, _, _ => none

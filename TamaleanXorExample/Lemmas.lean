@@ -88,8 +88,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  K(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
     ⤷ before #0  [In(pair(?3, h(xor(xor(~?2, ?3), ~?1))))]
 ■ #5  fr
+    actions:  FreshBuiltin(~?1)
     ⤷ before #3  [Fr(~?1)]
 ■ #6  fr
+    actions:  FreshBuiltin(~?2)
     ⤷ before #2  [Fr(~?2)]
 ■ #3  setup
     consumes: Fr(~?1)

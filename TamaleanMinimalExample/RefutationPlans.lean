@@ -120,8 +120,8 @@ Where `registerPlan` was a *collision* (linear `consumes` ×2 + `freshUnique` +
 `contra`), this is the other shape — **reachability** `A@i ⟹ Ex #j. C@j`.  `Fresh(n)` is
 MinimalPSK's own action: `i1Send`, the only rule logging `Running("R", "I", …)`, logs
 `Fresh(~n)` in the same step, as `I_1_send` does in `minimal.spthy`.  The stored plans that
-chased the consumed `Fr n` back to the attacker's `fr` (which used to log a built-in `Fresh`
-action) no longer describe the model, so the lemmas of this section are proved by `certify`.
+chased the consumed `Fr n` back to the attacker's `fr` were about the built-in `Fresh` action
+that `fr` logs, not about this one, so the lemmas of this section are proved by `certify`.
 -/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/

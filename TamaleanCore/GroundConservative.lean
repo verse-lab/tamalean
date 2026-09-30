@@ -69,7 +69,7 @@ def GFactPattern.avoids (heads : Sig.FunSym → Bool) : GFactPattern Sig → Boo
 
 /-- Every term pattern of the action avoids `heads`. -/
 def GActionPattern.avoids (heads : Sig.FunSym → Bool) : GActionPattern Sig → Bool
-  | .K t | .KU t => patAvoids heads t
+  | .Fresh t | .K t | .KU t => patAvoids heads t
   | .ProtoAction _ args => patAvoidsList heads args
 
 /-- The side condition's pattern avoids `heads`. -/
@@ -170,7 +170,7 @@ def GFact.avoidsHeads (heads : Sig.FunSym → Bool) : GFact Sig → Bool
 
 /-- Every term of the action avoids `heads`. -/
 def GAction.avoidsHeads (heads : Sig.FunSym → Bool) : GAction Sig → Bool
-  | .K t | .KU t => t.avoidsHeads heads
+  | .Fresh t | .K t | .KU t => t.avoidsHeads heads
   | .ProtoAction _ args => GTerm.avoidsHeadsList heads args
 
 /-- **The witness check.**  Every fact and action the step exposes avoids `heads`.  It is
@@ -317,7 +317,7 @@ theorem action_eq {A : GActionPattern Sig} (hA : A.avoids X.ground.hasRule = tru
   unfold GActionPattern.evalT
   rw [regB.theory.normAction_eq, regV.theory.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       simp only [GActionPattern.avoids] at hA
       simp only [GActionPattern.eval, GAction.mapTerms, X.key hA σ]
   | ProtoAction s args =>
@@ -559,7 +559,7 @@ theorem traces_V_to_B {dt' : GDetailedTrace Sig} (h : regV.DetailedTraces dt') :
   obtain ⟨dt, hdt, hlab, hcon⟩ := X.steps_V_to_B hs
   exact ⟨dt, ⟨s', hdt⟩, hlab, hcon⟩
 
-/-! ### Labels decide action atoms, conclusions decide freshness -/
+/-! ### Labels decide action atoms and freshness -/
 
 omit X in
 theorem actionAtIdx_iff_of_toTrace {dt dt' : GDetailedTrace Sig}
@@ -677,11 +677,11 @@ without message quantifiers whose patterns avoid the ground-rule heads. -/
 theorem holds {φ : TraceFormula Sig} (hφ : φ.forallAvoids X.ground.hasRule = true)
     (h : φ.Holds regB) : φ.Holds regV := by
   intro dt' htr' hfu'
-  obtain ⟨dt, htr, hlab, hcon⟩ := X.traces_V_to_B htr'
+  obtain ⟨dt, htr, hlab, -⟩ := X.traces_V_to_B htr'
   exact X.evalT_forall_imp hlab φ hφ _ _ (fun x => by
       show regV.theory.normTerm (.const "") = .const ""
       rw [X.normV_eq]; rfl)
-    (h dt htr (GDetailedTrace.freshUnique_of_conclusions hcon hfu'))
+    (h dt htr (GDetailedTrace.freshUnique_of_toTrace hlab hfu'))
 
 /-- …and so do the statements **modulo the equations** (`tamarinProperty`), through the two
 registries' faithfulness certificates. -/
@@ -731,7 +731,7 @@ theorem action_fix {A : GActionPattern Sig} {ρ : Sig.TermValuation}
   rw [regB.theory.normAction_eq] at hav ⊢
   rw [regV.theory.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       simp only [GActionPattern.eval, GAction.mapTerms, GAction.avoidsHeads] at hav ⊢
       rw [hfix _ hav]
   | ProtoAction s args =>
@@ -956,13 +956,7 @@ theorem sat_of_base {φ : TraceFormula Sig} (hφ : φ.positive = true) {dt : GDe
     φ.Sat regV := by
   have hav' : ∀ rb ∈ dt, rb.exposedAvoid X.ground.hasRule = true := List.all_eq_true.mp hav
   obtain ⟨htr', hlab⟩ := X.traces_B_to_V htr hav'
-  have hcon :
-      (dt.map (retheory (regV := regV))).map GStep.conclusion = dt.map GStep.conclusion := by
-    obtain ⟨_, hs⟩ := htr
-    rw [List.map_map]
-    exact List.map_congr_left fun rb hrb =>
-      X.retheory_conclusion_eq (hs.step_theory rb hrb) (hav' rb hrb)
-  refine ⟨_, htr', GDetailedTrace.freshUnique_of_conclusions hcon hfu, ?_⟩
+  refine ⟨_, htr', GDetailedTrace.freshUnique_of_toTrace hlab hfu, ?_⟩
   have := X.evalT_positive_imp hlab (X.label_normal htr hav') φ hφ _ _ h
   have hdummy : (fun x => regV.theory.normTerm (TraceFormula.dummyTV Sig x)) =
       TraceFormula.dummyTV Sig := by

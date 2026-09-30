@@ -15,7 +15,7 @@ sources); `executable`, an exists-trace lemma, is proved by a witness trace.
 * **`noninjective_agreement_A`**, **`noninjective_agreement_B`**, **`injective_agreement_A`**.
 * **`runningImpliesFreshLemma`**, in its full form (any roles, with the compromise escape).
   `Fresh` is the protocol's own action, logged by the initiator's `i1Send` as by `I_1_send`
-  in `minimal.spthy`; the framework's freshness rule logs nothing, as in Tamarin.
+  in `minimal.spthy`, not the built-in `GAction.Fresh` that the framework's `fr` logs.
 
 `injective_agreement_B` is commented out in `minimal.spthy`: it does not hold (the responder
 commits before the initiator confirms, so one first message replayed to two responder sessions

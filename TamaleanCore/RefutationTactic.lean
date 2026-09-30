@@ -187,6 +187,8 @@ private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e 
     MetaM Expr := do
   let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
   match (← whnf e).getAppFnArgs with
+  | (``GAction.Fresh, #[_, t]) =>
+    mkAppOptM ``GActionPattern.Fresh #[some actionSig, some (← reflectTermPat tsig binds t)]
   | (``GAction.K, #[_, t]) =>
     mkAppOptM ``GActionPattern.K #[some actionSig, some (← reflectTermPat tsig binds t)]
   | (``GAction.KU, #[_, t]) =>

@@ -358,6 +358,7 @@ argument pair equal modulo the theory after substituting the definitions. -/
 def actOpenEq (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (A B : GActionPattern Sig) : Bool :=
   match A, B with
+  | .Fresh a, .Fresh b => openEq T (resolveN defs n a) (resolveN defs n b)
   | .K a, .K b => openEq T (resolveN defs n a) (resolveN defs n b)
   | .KU a, .KU b => openEq T (resolveN defs n a) (resolveN defs n b)
   | .ProtoAction x as, .ProtoAction y bs =>
@@ -389,6 +390,7 @@ theorem actOpenEq_sound (T : GTheory Sig) (hs : T.openSubst = true) (tv : Sig.Te
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A <;> cases B <;> simp only [actOpenEq, reduceCtorEq] at h
+  case Fresh.Fresh a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
   case K.K a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
   case KU.KU a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
   case ProtoAction.ProtoAction x as y bs =>
@@ -435,7 +437,7 @@ def negEqs (ctx : Ctx Sig) : List (Sig.GTermPattern × Sig.GTermPattern) :=
 /-- Same constructor, and for protocol actions the same symbol and arity: the only pairs
 `actOpenEq` can accept. -/
 def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
-  | .K _, .K _ | .KU _, .KU _ => true
+  | .Fresh _, .Fresh _ | .K _, .K _ | .KU _, .KU _ => true
   | .ProtoAction x as, .ProtoAction y bs => decide (x = y) && as.length == bs.length
   | _, _ => false
 

@@ -92,7 +92,7 @@ def GFact.terms : GFact Sig → List Sig.GTerm
   | .ProtoFact _ args => args
 
 def GAction.terms : GAction Sig → List Sig.GTerm
-  | .K t | .KU t => [t]
+  | .Fresh t | .K t | .KU t => [t]
   | .ProtoAction _ args => args
 
 def GFactPattern.termArgs : GFactPattern Sig → List Sig.GTermPattern
@@ -100,7 +100,7 @@ def GFactPattern.termArgs : GFactPattern Sig → List Sig.GTermPattern
   | .ProtoFact _ args => args
 
 def GActionPattern.termArgs : GActionPattern Sig → List Sig.GTermPattern
-  | .K t | .KU t => [t]
+  | .Fresh t | .K t | .KU t => [t]
   | .ProtoAction _ args => args
 
 @[simp] theorem GFact.terms_mapTerms (nrm : Sig.GTerm → Sig.GTerm) (f : GFact Sig) :
@@ -351,7 +351,7 @@ theorem GActionPattern.evalT_normalize_valuation (T : GTheory Sig) (A : GActionP
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | K p | KU p =>
+  | Fresh p | K p | KU p =>
       simp only [GActionPattern.eval, GAction.mapTerms]
       exact congrArg _ (GTermPattern.evalT_normalize_valuation T p ρ)
   | ProtoAction a args =>
