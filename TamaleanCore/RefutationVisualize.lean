@@ -45,6 +45,7 @@ tactic are `RefutationGraph`'s, which the search's dead-end reports use too.
 namespace TamaleanCore.Refutation.Interactive.Visualize
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+open TamaleanCore.Refutation.Graph
 
 variable {Sig : GProtocolSignature}
 
