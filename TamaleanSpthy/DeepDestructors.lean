@@ -33,7 +33,7 @@ namespace Deep
 pairing's projections. -/
 example : (registry.rules.filter (·.rule.name.startsWith "kd_")).map (toString ·.rule) =
     ["kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] --[]-> [KD(?0)]",
-     "kd_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]",
+     "kd_0_0_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
      "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]"] := by decide +kernel
 
@@ -46,15 +46,15 @@ private def k : Term := .fresh 1
 private def vals (ts : List Term) : protocolSig.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
-/-- `kd_dec_enc`, the rule below the root of `dec`'s equation. -/
+/-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 private def kdDecEnc : GLawfulProtocolRule protocolSig :=
   ⟨AttackerRules.kdRule protocolSig decAxiom.rule.rhs
-      { name := "kd_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
+      { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
 
 /-- **The attack**: `Setup` sends `g(~s)` and `~k`; the attacker receives both and applies
-`kd_dec_enc` to `g(~s)` with the key `~k`. -/
+`kd_0_0_dec_enc` to `g(~s)` with the key `~k`. -/
 def attack : List (GLawfulProtocolRule protocolSig × protocolSig.TermValuation) :=
   [(AttackerRules.fr protocolSig, vals [s]),
    (AttackerRules.fr protocolSig, vals [k]),
@@ -98,22 +98,24 @@ namespace Destructions
 /-- `mc`'s right-hand side is in both arguments: a rule at the root for each, Tamarin's `d_0_mc`
 and `d_1_mc`. -/
 example : (AttackerRules.pathDestructions protocolSig mcAxiom.rule).map
-      (fun d => (d.carrier.toString, d.keys.map GTermPattern.toString)) =
-    [("c(?0, ?1)", ["h(?0)"]), ("h(?0)", ["c(?0, ?1)"])] := by decide +kernel
+      (fun d => (d.name, d.carrier.toString, d.keys.map GTermPattern.toString)) =
+    [("kd_0_mc", "c(?0, ?1)", ["h(?0)"]), ("kd_1_mc", "h(?0)", ["c(?0, ?1)"])] := by
+  decide +kernel
 
 /-- `idk`'s right-hand side is an argument: no rule. -/
 example : (AttackerRules.kdRulesOf protocolSig idkAxiom).length = 0 := by decide +kernel
 
 /-- The attacker's deconstruction rules: Tamarin's seven, in declaration order.  `sdec`'s rule is
 gone, since `leak`'s concludes the same from fewer premises.  Below `keyed`'s root are `mc`'s two
-rules; of two identical rules minimization keeps the later, so here they carry `keyed`'s name,
-and in Tamarin, which orders the equations alphabetically, `mc`'s. -/
+rules; of two identical rules minimization keeps the later, so here they carry `keyed`'s names
+(Tamarin's `d_0_0_keyed_c` and `d_1_0_keyed_c`), and in Tamarin, which orders the equations
+alphabetically, `mc`'s. -/
 example : (registry.rules.filter (·.rule.name.startsWith "kd_")).map (toString ·.rule) =
     ["kd_leak: [KD(senc(?0, ?1))] --[]-> [KD(?0)]",
      "kd_dup: [KD(c(?0, h(?0)))] --[]-> [KD(?0)]",
      "kd_keyed: [KD(c(c(?0, ?1), h(?0)))] --[]-> [KD(?0)]",
-     "kd_keyed_c: [KD(c(?0, ?1)), KU(h(?0))] --[]-> [KD(?0)]",
-     "kd_keyed_c: [KD(h(?0)), KU(c(?0, ?1))] --[]-> [KD(?0)]",
+     "kd_0_0_keyed_c: [KD(c(?0, ?1)), KU(h(?0))] --[]-> [KD(?0)]",
+     "kd_1_0_keyed_c: [KD(h(?0)), KU(c(?0, ?1))] --[]-> [KD(?0)]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
      "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]"] := by decide +kernel
 

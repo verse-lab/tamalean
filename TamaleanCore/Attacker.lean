@@ -272,10 +272,12 @@ arise.
 Tamarin then removes every rule another rule makes redundant (`minimizeIntruderRules`,
 here `minimizeDestructionRules`).
 
-The outermost rule of an equation with one carrier is `kdApplyRule`, whose premises follow the
-arguments' order where Tamarin puts the `KD` premise first; the premises are the same set, and
-for a carrier in first position the same list.  A ground right-hand side gets no rule in
-Tamarin's trace mode, since the attacker can build it; `kdRulesOf` keeps `kdApplyRule` for it. -/
+The outermost rule of an equation with one carrier is `kdApplyRule`, named `kd_f` for the
+destructor `f`, whose premises follow the arguments' order where Tamarin puts the `KD` premise
+first; the premises are the same set, and for a carrier in first position the same list.  The
+other rules are `kdRule`s, named as Tamarin names them with `kd` for its `d`
+(`kd_0_0_dec_enc`).  A ground right-hand side gets no rule in Tamarin's trace mode, since the
+attacker can build it; `kdRulesOf` keeps `kdApplyRule` for it. -/
 
 mutual
 
@@ -312,30 +314,35 @@ def kdRule (rhs : Sig.GTermPattern) (d : Destruction Sig) : GProtocolRule Sig :=
     sideConditions := [] }
 
 /-- Tamarin's walk (`go` in `destructionRules`) down the position `pos` of `rhs`, at a node
-whose arguments are `as`: `uprems` are the siblings met on the levels above, and `name` names
-the rule this node emits. -/
+whose arguments are `as`: `uprems` are the siblings met on the levels above.  The rule this
+node emits is named as Tamarin names it, with `kd` for its `d`: the argument indices on the
+way, innermost first (`pd` holds those above this node), then the symbols passed, this node's
+last (`funs`). -/
 def destructionWalk (rhs : Sig.GTermPattern) :
-    List Sig.GTermPattern → String → List Sig.GTermPattern → List Nat → List (Destruction Sig)
-  | _, _, _, [] => []
-  | uprems, name, as, i :: rest =>
+    List Sig.GTermPattern → String → String → List Sig.GTermPattern → List Nat →
+      List (Destruction Sig)
+  | _, _, _, _, [] => []
+  | uprems, funs, pd, as, i :: rest =>
       if rest.isEmpty then [] else
       match as[i]? with
       | none => []
       | some t =>
           (if t ≠ rhs ∧ rhs ∉ uprems ++ as.eraseIdx i then
-            [{ name, carrier := t, keys := uprems ++ as.eraseIdx i }] else []) ++
+            [{ name := s!"kd_{i}{pd}{funs}", carrier := t, keys := uprems ++ as.eraseIdx i }]
+            else []) ++
           match t with
           | .func g bs =>
-              destructionWalk rhs (uprems ++ as.eraseIdx i) s!"{name}_{Sig.funName g}" bs rest
+              destructionWalk rhs (uprems ++ as.eraseIdx i) s!"{funs}_{Sig.funName g}"
+                s!"_{i}{pd}" bs rest
           | _ => []
 
 /-- Tamarin's destruction rules for the equation `rule` with a right-hand side that is not
-ground, before minimization: the walks down every position of the right-hand side.  The rule
-emitted at the root is named `kd_f` for the destructor `f`, and one emitted further down adds
-the symbols passed (`kd_dec_enc`); Tamarin's names add the positions (`d_0_0_dec_enc`). -/
+ground, before minimization: the walks down every position of the right-hand side.  The rules
+carry Tamarin's names with `kd` for `d` (`kd_0_mc`, `kd_0_0_dec_enc`), which tell the rules of
+one equation apart. -/
 def destructions (rule : GRewriteRule Sig.toGTermSignature) : List (Destruction Sig) :=
   (positionsList rule.rhs 0 rule.args).flatMap
-    (destructionWalk Sig rule.rhs [] s!"kd_{Sig.funName rule.head}" rule.args)
+    (destructionWalk Sig rule.rhs [] s!"_{Sig.funName rule.head}" "" rule.args)
 
 /-- `destructions` without the rules emitted at the root. -/
 def deeperDestructions (rule : GRewriteRule Sig.toGTermSignature) : List (Destruction Sig) :=
@@ -345,7 +352,7 @@ def deeperDestructions (rule : GRewriteRule Sig.toGTermSignature) : List (Destru
         match rule.args[i]? with
         | some (.func g bs) =>
             destructionWalk Sig rule.rhs (rule.args.eraseIdx i)
-              s!"kd_{Sig.funName rule.head}_{Sig.funName g}" bs rest
+              s!"_{Sig.funName rule.head}_{Sig.funName g}" s!"_{i}" bs rest
         | _ => []
 
 /-- Is the equation's outermost destruction rule `kdApplyRule`?  For a right-hand side that is
@@ -451,16 +458,16 @@ subterms of the left-hand side, so any property of the arguments that passes to 
 (`hQ`) holds of all of them. -/
 theorem destructionWalk_spec {rhs : Sig.GTermPattern} {Q : Sig.GTermPattern → Prop}
     (hQ : ∀ g bs, Q (.func g bs) → ∀ b ∈ bs, Q b) :
-    ∀ (pos : List Nat) (uprems : List Sig.GTermPattern) (name : String)
+    ∀ (pos : List Nat) (uprems : List Sig.GTermPattern) (funs pd : String)
       (as : List Sig.GTermPattern),
       pos ∈ positionsList rhs 0 as → (∀ u ∈ uprems, Q u) → (∀ a ∈ as, Q a) →
-      ∀ d ∈ destructionWalk Sig rhs uprems name as pos,
+      ∀ d ∈ destructionWalk Sig rhs uprems funs pd as pos,
         rhs.occursIn d.carrier = true ∧ Q d.carrier ∧ ∀ k ∈ d.keys, Q k := by
   intro pos
   induction pos with
-  | nil => intro _ _ _ _ _ _ d hd; simp [destructionWalk] at hd
+  | nil => intro _ _ _ _ _ _ _ d hd; simp [destructionWalk] at hd
   | cons i rest ih =>
-      intro uprems name as hpos hu ha d hd
+      intro uprems funs pd as hpos hu ha d hd
       obtain ⟨i', rest', a, hpeq, -, ha', hrest⟩ := mem_positionsList hpos
       obtain ⟨rfl, rfl⟩ := List.cons.inj hpeq
       rw [Nat.sub_zero] at ha'
@@ -485,7 +492,7 @@ theorem destructionWalk_spec {rhs : Sig.GTermPattern} {Q : Sig.GTermPattern → 
           · rename_i g bs _
             have hrne : rest ≠ [] := by
               intro h; rw [h] at hne; exact hne rfl
-            exact ih _ _ bs (positions_func hrest hrne) hQu (hQ g bs hQa) d hd
+            exact ih _ _ _ bs (positions_func hrest hrne) hQu (hQ g bs hQa) d hd
           · simp at hd
 
 /-- `destructionWalk_spec` for every rule `pathDestructions` emits, the arguments' property
@@ -511,13 +518,13 @@ theorem pathDestructions_spec {rule : GRewriteRule Sig.toGTermSignature}
         have hQa : Q (.func g bs) := hargs _ (List.mem_of_getElem? ha)
         by_cases hr : rest = []
         · subst hr; simp [destructionWalk] at hd
-        · exact destructionWalk_spec Sig hQ rest _ _ bs (positions_func hrest hr)
+        · exact destructionWalk_spec Sig hQ rest _ _ _ bs (positions_func hrest hr)
             (fun u hu => hargs u (List.mem_of_mem_eraseIdx hu)) (hQ g bs hQa) d hd
       · simp at hd
     · -- every rule
       rw [destructions, List.mem_flatMap] at hd
       obtain ⟨pos, hpos, hd⟩ := hd
-      exact destructionWalk_spec Sig hQ pos [] _ rule.args hpos (by simp) hargs d hd
+      exact destructionWalk_spec Sig hQ pos [] _ _ rule.args hpos (by simp) hargs d hd
 
 theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
     {d : Destruction Sig} (hd : d ∈ pathDestructions Sig rule) :
@@ -689,14 +696,14 @@ theorem kdRulesOf_premise {ax : GLawfulRewriteRule Sig.toGTermSignature}
 
 /-- Once the right-hand side is among the siblings met, the walk emits nothing more. -/
 theorem destructionWalk_eq_nil_of_mem {rhs : Sig.GTermPattern} :
-    ∀ (pos : List Nat) (uprems : List Sig.GTermPattern) (name : String)
+    ∀ (pos : List Nat) (uprems : List Sig.GTermPattern) (funs pd : String)
       (as : List Sig.GTermPattern), rhs ∈ uprems →
-      destructionWalk Sig rhs uprems name as pos = [] := by
+      destructionWalk Sig rhs uprems funs pd as pos = [] := by
   intro pos
   induction pos with
   | nil => intros; simp [destructionWalk]
   | cons i rest ih =>
-      intro uprems name as hmem
+      intro uprems funs pd as hmem
       rw [destructionWalk]
       split
       · rfl
@@ -706,7 +713,7 @@ theorem destructionWalk_eq_nil_of_mem {rhs : Sig.GTermPattern} :
           have hmem' : rhs ∈ uprems ++ as.eraseIdx i := List.mem_append_left _ hmem
           rw [ite_eq_right (fun h => h.2 hmem'), List.nil_append]
           split
-          · exact ih _ _ _ hmem'
+          · exact ih _ _ _ _ hmem'
           · rfl
 
 /-- **No rule below the root** for an axiom whose right-hand side is a variable standing
@@ -760,7 +767,7 @@ theorem pathDestructions_eq_nil_of_flat {rule : GRewriteRule Sig.toGTermSignatur
           exact ⟨i, hij, hi⟩
         rw [ite_eq_right (fun h => h.2 hy), List.nil_append]
         split
-        · exact destructionWalk_eq_nil_of_mem Sig _ _ _ _ hy
+        · exact destructionWalk_eq_nil_of_mem Sig _ _ _ _ _ hy
         · rfl
 
 /-- **Theory deconstruction** at one symbol `f` of the model's equational theory and one
