@@ -47,10 +47,13 @@ open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
 
 /-! ## A test aid: the steps of a synthesized plan -/
 
-/-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one. -/
+/-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one, over
+the traces the criteria `R` keep. -/
 def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (List String) :=
-  (Refutation.Search.synthPlan? registry refs 26 ctx).map Refutation.Search.planTags
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) :
+    Option (List String) :=
+  (Refutation.Search.synthPlan? registry refs R 26 ctx).map Refutation.Search.planTags
 
 open Lean Meta in
 private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
@@ -69,7 +72,7 @@ def leafPlanTags (tactic : String) : TacticM (List String) := do
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
     let refs ← elabRefs registry none
-    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ctx]) with
+    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ← searchCriteria registry, ctx]) with
     | some tags => return tags
     | none => throwError "{tactic}: the search finds no plan here"
 

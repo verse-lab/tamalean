@@ -64,6 +64,7 @@ model without an equational builtin. The soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
+`certify` searches it over them too, splitting pairs eagerly as Tamarin does, and
 a proof by a plan that uses no reduction needing them (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
 at all. A lemma that mentions `KU` is always refuted
@@ -154,14 +155,17 @@ Three distinct shallow roles, none of which is the "real" proof search:
    Shallow Lean-context reasoning, deliberately confined to the leaves.
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
-   space** — `checkReduction` is the transition, `checkCloserT` the leaf test —
-   so any plan it emits is `checkPlan`-accepted by construction. It contributes
+   space** — `checkReduction` is the transition (`checkReductionR` over
+   non-redundant traces, which also splits pairs), `checkCloserT` the leaf test —
+   so any plan it emits is `checkPlan`-accepted (or `checkPlanR`-accepted) by
+   construction. It contributes
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
-   it instantiates the context's guarded universals — the negated goal's and
-   those of lemmas seeded with `certify … with [lemmas]` (or a model's
-   `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
+   it splits a logged `KU` of a pair over non-redundant traces, as Tamarin's
+   `insertAction` does, and instantiates the context's guarded universals — the
+   negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
+   model's `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 

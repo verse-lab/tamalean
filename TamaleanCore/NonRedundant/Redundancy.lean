@@ -155,6 +155,11 @@ def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonR
       (S.labels _ hv₁ hn₁).trans hl₁⟩
   patterns := R.patterns.map (·.weaken fun _ h => h.1) ++ S.patterns
 
+/-- The same criteria without their forbidden patterns: what the plan search checks with, which
+closes its leaves by the checker's own closer and never by a pattern. -/
+def withoutPatterns (R : RedundancyCriteria registry) : RedundancyCriteria registry :=
+  { R with patterns := [] }
+
 end RedundancyCriteria
 
 /-- **A model's redundancy criteria**, registered once.  The tactics refute a bridgeable lemma of a

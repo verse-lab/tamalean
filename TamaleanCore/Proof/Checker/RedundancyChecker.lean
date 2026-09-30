@@ -112,6 +112,13 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   transparent := e.transparent
   transparent_sound p hp := (e.transparent_sound p hp).weaken fun _ h => h.1
 
+/-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
+instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
+    {R : RedundancyCriteria registry} [e : ReductionEvidence R] :
+    ReductionEvidence R.withoutPatterns where
+  transparent := e.transparent
+  transparent_sound := e.transparent_sound
+
 /-! ## Eager splitting of transparent constructor applications -/
 
 /-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the

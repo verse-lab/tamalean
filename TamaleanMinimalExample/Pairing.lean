@@ -1,4 +1,4 @@
-import TamaleanMinimalExample.CertifiedProofs
+import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.DhTranslated
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 
@@ -9,8 +9,8 @@ Every generated model declares the built-in redundancy criteria (`Builtin.criter
 Tamarin's normal-form condition N2, for implicit pairing's `pair` — no `coerce` step concludes
 `KU(<a, b>)`, since the attacker can take the pair apart and rebuild it.  MinimalPSK has no
 equational builtin, so its criteria also let the checker split a logged `KU(<a, b>)` into
-`KU(a)` and `KU(b)` at earlier slots (`Reduction.kuImplicit`), as Tamarin's `insertAction`
-does.
+`KU(a)` and `KU(b)` at earlier slots (`Reduction.kuImplicit`), and the search does so eagerly,
+as Tamarin's `insertAction` does.
 
 What is checked here:
 
@@ -25,6 +25,8 @@ What is checked here:
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
 * the forbidden pattern closing a leaf that names a coerced pair;
+* `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace (`CertifiedProofs`), proved by
+  `certify` as an explicit statement over non-redundant traces, in one split;
 * the proofs' axioms.
 -/
 
@@ -32,7 +34,7 @@ namespace TamaleanMinimalExample.Pairing
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
   TamaleanCore.Refutation.Interactive
-open TamaleanMinimalExample.MinimalPSK
+open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.LemmaReuse
 
 private abbrev S := protocolSig
 
@@ -177,9 +179,69 @@ theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkPlanR_sound registry [] criteria hv hn (.close .contra) coerceCtx (by decide)
 
+/-! ## A lemma on `KU`, in Tamarin's reading -/
+
+set_option maxRecDepth 8000 in
+/-- **`KU(<'1', x>) ⇒ KU(x)` over non-redundant traces**: Tamarin's reading of the lemma, where no
+pair is coerced.  `certify` splits the logged pair into its components' `KU`, and the component's
+`KU(x)` contradicts the negated consequent: a plan of one step.  Over every trace the same
+lemma is false (`CertifiedProofs`). -/
+theorem ku_pair_component :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
+  certify
+
+open Lean Elab Tactic in
+/-- `guard_plan_exactly "t₁" … "tₙ"` fails unless the plan the search synthesizes at the current
+refutation leaf has exactly the steps tagged `t₁`, …, `tₙ`, in pre-order. -/
+elab (name := guardPlanExactly) "guard_plan_exactly " tags:str* : tactic => do
+  let found ← leafPlanTags "guard_plan_exactly"
+  unless found == tags.toList.map (·.getString) do
+    throwError "guard_plan_exactly: the synthesized plan has the steps {found}"
+
+-- A check by design, which leaves the goal as it is.
+#allow_unused_tactic! TamaleanMinimalExample.Pairing.guardPlanExactly
+
+set_option maxRecDepth 8000 in
+/-- The search's plan is the split, alone: the component's `KU` contradicts the negated
+consequent, so its one branch closes at once. -/
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
+  refute_enter
+  guard_plan_exactly "kuImplicit"
+  certify_leaf
+
+/-- The same lemma with the order: the component is known strictly before the pair. -/
+theorem ku_pair_component_before :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
+  certify
+
+/-! ## Which proofs go through non-redundant traces -/
+
+open Lean Meta in
+/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
+private partial def proofConstants (thm : Name) : MetaM NameSet := do
+  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
+    let some info := (← getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+run_meta do
+  let consts ← proofConstants ``ku_pair_component
+  for c in [``checkPlanR_sound, ``Reduction.kuImplicit] do
+    unless consts.contains c do throwError "the proof of ku_pair_component does not mention {c}"
+
 -- Lean's axioms only.
 run_meta do
-  for thm in [``eliminate_dt, ``dt_valid,
+  for thm in [``ku_pair_component, ``ku_pair_component_before, ``eliminate_dt, ``dt_valid,
       ``coerceCtx_not_realized,
       ``TamaleanCore.pairingEliminate_valid, ``TamaleanCore.pairingEliminate_criterion,
       ``TamaleanCore.kuFreeLabels_pairingEliminate, ``TamaleanCore.deriveKU_runs,
@@ -191,6 +253,7 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
+#print axioms ku_pair_component
 #print axioms TamaleanCore.pairingEliminate_valid
 #print axioms TamaleanCore.transparentSplit
 

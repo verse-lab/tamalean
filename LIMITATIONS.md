@@ -630,7 +630,8 @@ readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
-  (the `fail_if_success` in `CertifiedProofs.lean`);
+  (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
+  the model's non-redundant traces (`Pairing.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -700,8 +701,8 @@ splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which adds to a lo
 `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f` the evidence
 names; its soundness is the evidence's `TransparentSplit`. The checker over every
 trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
-plans that split eagerly, and leaves closed by a pattern. The proof search uses
-neither yet: it splits no pair and looks for no pattern.
+plans that split eagerly, and leaves closed by a pattern. The proof search uses the
+evidence (it splits eagerly, below) but looks for no pattern.
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -709,17 +710,20 @@ non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
-the bridge. `certify`, `check` and `check_open` prove a goal over every trace
-unless the plan uses a reduction that needs non-redundant traces
-(`Plan.needsNonRedundant`): only a plan that splits a pair, a hand-written one
-since the search splits none yet, is checked with `checkPlanR`, over the
-non-redundant traces, and any other plan's proof does not go through them (a
-statement over non-redundant traces is then proved through
-`holdsNonRedundant_of_holds`). Every
+the bridge. `certify` searches such a goal over its non-redundant traces: it splits
+a logged `KU` of a pair (and a reachable one, once logged) into its components'
+`KU` before any other move, as Tamarin's `insertAction` does, and never solves the
+pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
+`certify`, `check` and `check_open` prove a goal over every trace unless the plan
+uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`): only
+a plan that splits a pair is checked with `checkPlanR`, over the non-redundant
+traces, and any other plan's proof does not go through them (a statement over
+non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
 other goal, a lemma that mentions `KU` among them, is refuted over every trace.
 `set_option
 tamalean.redundancyBridge false` switches the bridge off, for debugging and
-regression comparison only.
+regression comparison only; `set_option tamalean.certifyStats true` has `certify`
+log the size of its plans and the traces they are checked over.
 
 ## 9. Trace reasoning not currently automated
 

@@ -62,6 +62,16 @@ register_option tamalean.nativeCheck : Bool := {
     Lean compiler, and every use logs a warning"
 }
 
+/-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`
+and `certify_leaf` log the size of the plan they check (its nodes, and its eager splits,
+`Reduction.kuImplicit`) and whether it is checked over every trace or over non-redundant traces.
+For measurements only: the proof is the same. -/
+register_option tamalean.certifyStats : Bool := {
+  defValue := false
+  descr := "`certify` and `certify_leaf` log the size of the plan they check, and whether it is \
+    checked over every trace or over non-redundant traces (measurements only)"
+}
+
 namespace TamaleanCore.Refutation.Interactive
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
@@ -95,6 +105,14 @@ def recoverNonRedundantHyp? : MetaM (Option (Expr × FVarId)) := do
   for ldecl in (← getLCtx) do
     unless ldecl.isImplementationDetail do fvars := fvars.push ldecl.fvarId
   nonRedundantHyp? fvars
+
+/-- The criteria the search runs with at an interactive goal: those of `hnonredundant` on a goal
+entered over non-redundant traces, where the search splits the pairs they make it split
+eagerly, and `RedundancyCriteria.none` on a goal entered over every trace. -/
+def searchCriteria (registry : Expr) : MetaM Expr := do
+  match ← recoverNonRedundantHyp? with
+  | some (R, _) => return R
+  | none => mkAppOptM ``RedundancyCriteria.none #[none, some registry]
 
 /-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
 `⊢ CtxRealized registry dt ctx → False`. -/
@@ -581,7 +599,8 @@ def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
     let sc ← mkSymCtx "chase" sig registry
-    match ← evalNodeStep (← mkAppM ``Search.nodeStep #[registry, refsExpr, ctx]) with
+    match ← evalNodeStep
+        (← mkAppM ``Search.nodeStep #[registry, refsExpr, ← searchCriteria registry, ctx]) with
     | .error msg => throwError "chase: {msg}"
     | .ok (.closes p) =>
         closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
@@ -605,7 +624,8 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
         closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
         replaceMainGoal []
     | .ok none =>
-        let report ← evalReport (← mkAppM ``Search.nodeReport #[registry, refsExpr, ctx])
+        let report ← evalReport
+          (← mkAppM ``Search.nodeReport #[registry, refsExpr, ← searchCriteria registry, ctx])
         throwError "close_suffix: the saturation suffix did not reach a contradiction here; \
           {report}"
 
@@ -639,8 +659,8 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx?
     let sc ← mkSymCtx "refute" sig registry
-    let some o ← evalOutline
-        (← mkAppM ``Search.outlineData #[registry, refsExpr, mkNatLit maxFuel, ctx])
+    let some o ← evalOutline (← mkAppM ``Search.outlineData
+        #[registry, refsExpr, ← searchCriteria registry, mkNatLit maxFuel, ctx])
       | throwError "refute: the search's outline could not be encoded"
     replayOutline sc refsExpr g o
   replaceMainGoal (leftover.map (·.1))
@@ -827,6 +847,13 @@ private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.
 private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
   return .error "not evaluated"
 
+/-- The nodes of an encoded plan, and its eager splits (`Reduction.kuImplicit`). -/
+private partial def planDStats : Checker.PlanD → Nat × Nat
+  | .close => (1, 0)
+  | .reduce r cases =>
+      let (n, k) := cases.foldl (fun (a, b) c => let (x, y) := planDStats c; (a + x, b + y)) (0, 0)
+      (n + 1, k + match r with | .kuImplicit _ _ => 1 | _ => 0)
+
 /-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`. -/
 private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr) : TacticM Unit := do
   let g ← getMainGoal
@@ -840,30 +867,47 @@ private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr) : TacticM 
 leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
 
+The search runs with the criteria `searchR?` (else those of the leaf, `searchCriteria`): over
+non-redundant traces it splits pairs eagerly.
+
 `reenter?` enters the goal again over non-redundant traces, for `certify` on a goal it entered
 over every trace although it admits them: it is run when the plan uses a reduction that needs
 non-redundant traces, and the plan closes the leaf it leaves. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none) :
-    TacticM Unit := do
+    (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none)
+    (searchR? : Option Expr := none) : TacticM Unit := do
   let g ← getMainGoal
-  let plan ← g.withContext do
+  let (plan, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
+    let R ← match searchR? with
+      | some R => pure R
+      | none => searchCriteria registry
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let planD ← match ← evalPlanReport
-        (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
+        (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, R, fuelE, ctx, raise]) with
       | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
+    let (nodes, splits) := planDStats planD
+    -- a plan that splits no pair is checked with `checkPlan` (`closeWithPlan`)
+    let over := if splits > 0 then "non-redundant traces" else "every trace"
+    let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, checked over {over}"
     let sc ← mkSymCtx tacticName sig registry
-    planE sc planD
+    return (← planE sc planD, stats)
+  -- logged after the entry over non-redundant traces, which restores the state before it
+  let logStats : TacticM Unit := do
+    if tamalean.certifyStats.get (← getOptions) then logInfo stats
   if let some reenter := reenter? then
     if ← planNeedsNonRedundant plan then
       reenter
+      logStats
       if (← getGoals).isEmpty then return
+      closeCurrentLeaf refsStx? plan
+      return
+  logStats
   closeCurrentLeaf refsStx? plan
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
@@ -882,12 +926,16 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
 
-The goal is entered over every trace.  If it admits non-redundant traces and the plan uses a
-reduction that needs them, it is entered again over them, and the plan is checked there with
-`checkPlanR`; otherwise the proof does not go through non-redundant traces at all. -/
+The goal is entered over every trace.  If it admits non-redundant traces, the search runs over
+them (and splits pairs eagerly there); if its plan uses a reduction that needs them, the goal is
+entered again over them, and the plan is checked there with `checkPlanR`; otherwise the proof does
+not go through non-redundant traces at all. -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  let admitsNonRedundant := (← preferredMode (← getMainGoal)) == .nonRedundant
+  let st ← readStatement (← (← getMainGoal).getType)
+  -- the criteria the goal admits: the search splits pairs eagerly over their traces
+  let searchR? ← nonRedundantCriteria? st
+  let admitsNonRedundant := searchR?.isSome
   let saved ← saveState
   refuteEnterCore refsStx? (mode? := some .allTraces)
   if (← getGoals).isEmpty then return
@@ -901,7 +949,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel reenter?
+    refsStx? fuel reenter? (searchR? := searchR?)
 
 /-! ## Tactic surface
 
