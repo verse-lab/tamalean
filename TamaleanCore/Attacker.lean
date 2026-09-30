@@ -1,4 +1,4 @@
-import TamaleanCore.Registry
+import TamaleanCore.Rule
 import TamaleanCore.Rewrite
 
 /-!

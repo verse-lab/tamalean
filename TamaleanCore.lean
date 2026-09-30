@@ -22,6 +22,7 @@ import TamaleanCore.DestructorConservative
 import TamaleanCore.ConstructorLaws
 import TamaleanCore.ConstructorSources
 import TamaleanCore.RTheoryFresh
+import TamaleanCore.FreshSafeOnConstructors
 import TamaleanCore.DestructorAlienHead
 import TamaleanCore.DestructorMatch
 import TamaleanCore.DerivedSources
@@ -41,6 +42,7 @@ import TamaleanCore.MatchDom
 import TamaleanCore.MatchSound
 import TamaleanCore.ModuloTheory
 import TamaleanCore.NormalizationSpec
+import TamaleanCore.Equations
 import TamaleanCore.Origination
 import TamaleanCore.Pattern
 import TamaleanCore.PlanEncoding
@@ -56,6 +58,7 @@ import TamaleanCore.RefutationSearch
 import TamaleanCore.RefutationTactic
 import TamaleanCore.RefutationVisualize
 import TamaleanCore.Registry
+import TamaleanCore.Rule
 import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
 import TamaleanCore.RTheory
@@ -75,6 +78,7 @@ import TamaleanCore.Term
 import TamaleanCore.TermOrder
 import TamaleanCore.TheorySources
 import TamaleanCore.TraceFormula
+import TamaleanCore.Formula
 import TamaleanCore.Unify
 import TamaleanCore.ValuationsBridge
 import TamaleanCore.KnowledgeInvariant

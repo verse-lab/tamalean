@@ -29,7 +29,7 @@ compete, and enumeration is needed only where a carried equation must be solved.
 were surprises when the code was actually read.
 
 *No new constraint is needed.*  `Constraint.eqTerm` already exists as
-`.formula (.atom true (.mEq a b))`, and `TraceFormula.lean` already documents `mEq` as
+`.formula (.atom true (.mEq a b))`, and `Formula.lean` already documents `mEq` as
 "syntactic for now; `=E` once the term theory is …".  The delayed match is representable
 today; it *becomes* `=E` the moment evaluation normalizes.
 

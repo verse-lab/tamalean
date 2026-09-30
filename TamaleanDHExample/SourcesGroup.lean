@@ -2,6 +2,7 @@ import TamaleanDHExample.Modulo
 import TamaleanCore.DerivedSources
 import TamaleanCore.Deduction
 import TamaleanCore.DestructorAlienHead
+import TamaleanCore.TheorySources
 
 /-!
 # Source refinements for the signed-DH model, over Tamarin's full DH theory

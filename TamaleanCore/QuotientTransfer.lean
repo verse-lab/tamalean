@@ -1,4 +1,5 @@
 import TamaleanCore.QuotientSemantics
+import TamaleanCore.TraceFormula
 
 /-!
 # The quotient semantics is the normalized semantics — for a faithful normalizer

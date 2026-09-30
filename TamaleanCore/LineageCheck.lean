@@ -1,6 +1,7 @@
 import TamaleanCore.CertCheck
 import TamaleanCore.ConstructorLaws
 import TamaleanCore.Lineage
+import TamaleanCore.ConsumeBridge
 
 /-!
 # Decidable lineage cover: per-step `linProduces ≤ linConsumes` from a registry check

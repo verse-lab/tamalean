@@ -1,11 +1,10 @@
 import TamaleanCore.Semantics
+import TamaleanCore.Formula
 
 /-!
-# Trace formulas (deep embedding)
+# Trace formulas (deep embedding): evaluation
 
-Tamarin's property logic: a two-sorted first-order logic over traces.  This is
-the *deep* embedding — formulas as data — that the soundness/completeness
-meta-theory quantifies over (`∀ φ, …`, which a shallow `Prop` cannot express).
+The trace formulas of `Formula.lean`, read over the traces of a registry.
 
 In *practice* properties are written with the `tamarinProperty` notation, which states
 that a `TraceFormula` φ holds on every trace of the registry (`ModuloTheory.Holds`); the
@@ -14,76 +13,15 @@ refutation tactics work on φ.
 The interpreter `eval` is deliberately written to mirror Lean's own
 connectives (`∧`, `∨`, `→`, `∀`, `∃`, `=`, `<`), so `⟦φ⟧` reduces to exactly
 the proposition a human would write.
-
-Message variables are `TermMetaId`s (as in `GTermPattern`); timepoint variables
-are `TimeMetaId`s interpreted as trace positions (`Nat`); quantifiers update the
-respective valuation, sort-restricted for message variables.
 -/
 
 namespace TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/-- Opaque ID for timepoint variables (distinct from term meta variables). -/
-structure TimeMetaId where
-  val : Nat
-  deriving DecidableEq, Repr, Hashable, Ord
-
-/-- The sort of a quantified message variable (Tamarin's `x` / `~x` / `$x`). -/
-inductive VarSort
-  | msg    -- any term
-  | fresh  -- fresh names (`~x`)
-  | pub    -- public constants (`$x`)
-  deriving DecidableEq, Repr
-
-/-- A term satisfies a sort constraint. -/
-def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
-  | .msg, _ => True
-  | .fresh, t => t.IsFresh
-  | .pub, t => t.IsConst
-
 -- ============================================================================
--- The formula AST
+-- The interpreter
 -- ============================================================================
-
-/-- Trace formulas, at least as expressive as Tamarin's core property logic.
-
-`mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
-`tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
-as Tamarin reads `=` between messages; and `evalT`, the checker's reading over normalized
-traces, as equality of normal forms (`GTheory.TermEq`).  Subterm, naturals, and user
-predicates are deferred extensions. -/
-inductive TraceFormula (Sig : GProtocolSignature) where
-  | tt | ff
-  | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
-  | tLt : TimeMetaId → TimeMetaId → TraceFormula Sig                   -- i < j
-  | tEq : TimeMetaId → TimeMetaId → TraceFormula Sig                   -- i = j
-  | mEq : Sig.GTermPattern → Sig.GTermPattern → TraceFormula Sig       -- t₁ = t₂
-  | neg : TraceFormula Sig → TraceFormula Sig
-  | and : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | or : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | imp : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | allM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig  -- ∀ (x : sort)
-  | exM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig   -- ∃ (x : sort)
-  | allT : TimeMetaId → TraceFormula Sig → TraceFormula Sig            -- ∀ #i
-  | exT : TimeMetaId → TraceFormula Sig → TraceFormula Sig             -- ∃ #i
-  deriving DecidableEq
-
--- ============================================================================
--- Valuations and the interpreter
--- ============================================================================
-
-/-- Valuation of timepoint variables to trace positions. -/
-abbrev TimeValuation := TimeMetaId → Nat
-
-/-- Update a term valuation at one meta variable. -/
-def TermValuation.set (tv : TermValuation Sig.toGTermSignature) (x : TermMetaId)
-    (t : GTerm Sig.toGTermSignature) : TermValuation Sig.toGTermSignature :=
-  fun y => if y = x then t else tv y
-
-/-- Update a time valuation at one timepoint variable. -/
-def TimeValuation.set (iv : TimeValuation) (i : TimeMetaId) (k : Nat) : TimeValuation :=
-  fun j => if j = i then k else iv j
 
 /-- Interpret a formula on a detailed trace under message/time valuations.
 
@@ -143,25 +81,6 @@ def TraceFormula.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) :
       simp [TraceFormula.evalT, TraceFormula.eval, ih]
   | allT i body ih | exT i body ih =>
       simp [TraceFormula.evalT, TraceFormula.eval, ih]
-
-/-- Term metavariables occurring in a trace formula.  Bound variables are kept
-in this conservative support set; this is harmless for congruence and makes the
-definition compositional. -/
-def TraceFormula.termMetas : TraceFormula Sig → List TermMetaId
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => []
-  | .action A _ => A.metas
-  | .mEq a b => a.metas ++ b.metas
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.termMetas
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.termMetas ++ ψ.termMetas
-
-/-- Time metavariables occurring in a trace formula.  As for `termMetas`, the
-support conservatively includes bound identifiers. -/
-def TraceFormula.timeMetas : TraceFormula Sig → List TimeMetaId
-  | .tt | .ff | .mEq _ _ => []
-  | .action _ i => [i]
-  | .tLt i j | .tEq i j => [i, j]
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.timeMetas
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.timeMetas ++ ψ.timeMetas
 
 /-- Formula evaluation depends on the term valuation only at `termMetas`. -/
 theorem TraceFormula.eval_congr_tv (dt : GDetailedTrace Sig) (iv : TimeValuation)
@@ -398,15 +317,6 @@ theorem TraceFormula.evalT_congr_iv (T : GTheory Sig) (dt : GDetailedTrace Sig)
 -- Negation normal form
 -- ============================================================================
 
-/-- Atomic trace propositions.  Negation normal form stores negation only as a
-polarity on these atoms. -/
-inductive FormulaAtom (Sig : GProtocolSignature) where
-  | action : GActionPattern Sig → TimeMetaId → FormulaAtom Sig
-  | tLt : TimeMetaId → TimeMetaId → FormulaAtom Sig
-  | tEq : TimeMetaId → TimeMetaId → FormulaAtom Sig
-  | mEq : Sig.GTermPattern → Sig.GTermPattern → FormulaAtom Sig
-  deriving DecidableEq
-
 def FormulaAtom.eval (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
     (iv : TimeValuation) : FormulaAtom Sig → Prop
   | .action A i => dt.actionAtIdx (A.eval tv) (iv i)
@@ -420,19 +330,6 @@ def FormulaAtom.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig)
   | .tLt i j => iv i < iv j
   | .tEq i j => iv i = iv j
   | .mEq a b => T.TermEq (a.eval tv) (b.eval tv)
-
-/-- Trace formulas in negation normal form.  `atom true a` is `a`; `atom false a`
-is `¬a`.  There is no general negation constructor. -/
-inductive NNFFormula (Sig : GProtocolSignature) where
-  | tt | ff
-  | atom : Bool → FormulaAtom Sig → NNFFormula Sig
-  | and : NNFFormula Sig → NNFFormula Sig → NNFFormula Sig
-  | or : NNFFormula Sig → NNFFormula Sig → NNFFormula Sig
-  | allM : VarSort → TermMetaId → NNFFormula Sig → NNFFormula Sig
-  | exM : VarSort → TermMetaId → NNFFormula Sig → NNFFormula Sig
-  | allT : TimeMetaId → NNFFormula Sig → NNFFormula Sig
-  | exT : TimeMetaId → NNFFormula Sig → NNFFormula Sig
-  deriving DecidableEq
 
 def NNFFormula.eval (dt : GDetailedTrace Sig) :
     NNFFormula Sig → Sig.TermValuation → TimeValuation → Prop
@@ -461,20 +358,6 @@ def NNFFormula.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) :
       body.evalT T dt (tv.set x (T.normTerm t)) iv
   | .allT i body, tv, iv => ∀ k, body.evalT T dt tv (iv.set i k)
   | .exT i body, tv, iv => ∃ k, body.evalT T dt tv (iv.set i k)
-
-def FormulaAtom.toTrace : FormulaAtom Sig → TraceFormula Sig
-  | .action A i => .action A i
-  | .tLt i j => .tLt i j
-  | .tEq i j => .tEq i j
-  | .mEq a b => .mEq a b
-
-/-- Rename one time slot in an atom (used when opening a bound slot at a fresh
-witness slot). -/
-def FormulaAtom.renameSlot (src dst : TimeMetaId) : FormulaAtom Sig → FormulaAtom Sig
-  | .action A s => .action A (if s = src then dst else s)
-  | .tLt s t => .tLt (if s = src then dst else s) (if t = src then dst else t)
-  | .tEq s t => .tEq (if s = src then dst else s) (if t = src then dst else t)
-  | .mEq a b => .mEq a b
 
 /-- Evaluating a renamed atom under `iv'` agrees with the original under `ivb`
 when `iv'` reads `dst` as `ivb src` and agrees with `ivb` on the atom's other
@@ -559,25 +442,6 @@ theorem FormulaAtom.renameSlot_evalT (T : GTheory Sig) {dt : GDetailedTrace Sig}
           h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
   | mEq a b => simp [renameSlot, evalT]
 
-/-- Forget the NNF invariant, yielding an equivalent ordinary trace formula. -/
-def NNFFormula.toTrace : NNFFormula Sig → TraceFormula Sig
-  | .tt => .tt
-  | .ff => .ff
-  | .atom true a => a.toTrace
-  | .atom false a => .neg a.toTrace
-  | .and a b => .and a.toTrace b.toTrace
-  | .or a b => .or a.toTrace b.toTrace
-  | .allM s x body => .allM s x body.toTrace
-  | .exM s x body => .exM s x body.toTrace
-  | .allT i body => .allT i body.toTrace
-  | .exT i body => .exT i body.toTrace
-
-def NNFFormula.termMetas (phi : NNFFormula Sig) : List TermMetaId :=
-  phi.toTrace.termMetas
-
-def NNFFormula.timeMetas (phi : NNFFormula Sig) : List TimeMetaId :=
-  phi.toTrace.timeMetas
-
 theorem NNFFormula.eval_toTrace (phi : NNFFormula Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     phi.eval dt tv iv ↔ phi.toTrace.eval dt tv iv := by
@@ -638,31 +502,6 @@ theorem NNFFormula.evalT_congr_iv (T : GTheory Sig) (phi : NNFFormula Sig)
   rw [phi.evalT_toTrace, phi.evalT_toTrace]
   exact phi.toTrace.evalT_congr_iv T dt tv h
 
-/-- Normalize `phi` under a polarity.  `positive = true` preserves `phi`; false
-normalizes its negation. -/
-def TraceFormula.toNNF (positive : Bool) : TraceFormula Sig → NNFFormula Sig
-  | .tt => if positive then .tt else .ff
-  | .ff => if positive then .ff else .tt
-  | .action A i => .atom positive (.action A i)
-  | .tLt i j => .atom positive (.tLt i j)
-  | .tEq i j => .atom positive (.tEq i j)
-  | .mEq a b => .atom positive (.mEq a b)
-  | .neg body => body.toNNF (!positive)
-  | .and a b => if positive then .and (a.toNNF true) (b.toNNF true)
-      else .or (a.toNNF false) (b.toNNF false)
-  | .or a b => if positive then .or (a.toNNF true) (b.toNNF true)
-      else .and (a.toNNF false) (b.toNNF false)
-  | .imp a b => if positive then .or (a.toNNF false) (b.toNNF true)
-      else .and (a.toNNF true) (b.toNNF false)
-  | .allM s x body => if positive then .allM s x (body.toNNF true)
-      else .exM s x (body.toNNF false)
-  | .exM s x body => if positive then .exM s x (body.toNNF true)
-      else .allM s x (body.toNNF false)
-  | .allT i body => if positive then .allT i (body.toNNF true)
-      else .exT i (body.toNNF false)
-  | .exT i body => if positive then .exT i (body.toNNF true)
-      else .allT i (body.toNNF false)
-
 /-- Normalization preserves the requested polarity. -/
 theorem TraceFormula.toNNF_eval (phi : TraceFormula Sig) (positive : Bool)
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -688,12 +527,6 @@ theorem TraceFormula.toNNF_evalT (T : GTheory Sig) (phi : TraceFormula Sig)
 -- The two lemma modes (closed formulas)
 -- ============================================================================
 
-/-- Dummy valuations for interpreting a *closed* formula (its value does not
-depend on them). -/
-def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermSignature :=
-  fun _ => .const ""
-def TraceFormula.dummyIV : TimeValuation := fun _ => 0
-
 /-- `all-traces φ`: the property holds on every valid trace. -/
 def TraceFormula.Holds (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) : Prop :=
   ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
@@ -713,25 +546,5 @@ theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig}
   obtain ⟨dt, htr, hvalid, hne⟩ := h
   intro hall
   exact hne (hall dt htr hvalid)
-
--- ============================================================================
--- Guardedness
--- ============================================================================
-
-/-- The variables of `ug` still unguarded once the equalities `eqs` are read, in order, each
-given by the variables of its two sides: an equality one side of which mentions no unguarded
-variable guards the variables of its other side.  This is Tamarin's `remainingUnguarded`
-(`Theory/Constraint/System/Guarded.hs`), which reads the equalities of a quantifier's guard once,
-in order, after its actions have guarded their variables; the property DSL and the search's
-reading of guarded universals both use it. -/
-def remainingUnguarded {α : Type} [BEq α] : List α → List (List α × List α) → List α
-  | ug, [] => ug
-  | ug, (s, t) :: eqs =>
-      let covered := fun (vs : List α) => !vs.any ug.contains
-      let ug :=
-        if covered s then ug.filter (!t.contains ·)
-        else if covered t then ug.filter (!s.contains ·)
-        else ug
-      remainingUnguarded ug eqs
 
 end TamaleanCore

@@ -1,5 +1,4 @@
 import TamaleanCore.Origination
-import TamaleanCore.DSL
 
 /-!
 # A registry-scan tactic for source lemmas

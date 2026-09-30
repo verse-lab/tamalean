@@ -1,4 +1,7 @@
-import TamaleanCore.TraceFormula
+import TamaleanCore.Collections
+import TamaleanCore.Rule
+import TamaleanCore.Formula
+import TamaleanCore.Equations
 
 /-!
 # The protocol semantics modulo an equational theory, with no normalizer in it

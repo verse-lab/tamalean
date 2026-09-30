@@ -17,25 +17,6 @@ open TamaleanCore
 
 variable {Sig : GProtocolSignature}
 
-/- `GLawfulProtocolRule` contains a proof field, so its computational equality
-is equality of the underlying rule and role; proof irrelevance closes validity. -/
-instance : DecidableEq (GProtocolRule Sig) := fun a b =>
-  if h : a.name = b.name ∧
-      a.params = b.params ∧
-      a.premises = b.premises ∧
-      a.actions = b.actions ∧
-      a.conclusions = b.conclusions ∧
-      a.sideConditions = b.sideConditions then
-    isTrue (by cases a; cases b; simp_all)
-  else
-    isFalse (by intro hab; subst b; exact h ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩)
-
-instance : DecidableEq (GLawfulProtocolRule Sig) := fun a b =>
-  if h : a.rule = b.rule ∧ a.role = b.role then
-    isTrue (by cases a; cases b; simp_all)
-  else
-    isFalse (by intro hab; subst b; exact h ⟨rfl, rfl⟩)
-
 /-- A reified hypothesis about the trace, parameterised over abstract step slots.
 Trace-level propositions use NNF; the remaining constructors expose semantic
 facts needed by protocol and source reductions. -/
