@@ -40,7 +40,7 @@ example : registry.Fires
    fun _ => .fresh 0, rfl, rfl, rfl, by decide⟩
 
 /-- `fr` makes a step from the initial state. -/
-def frTransition : GTransition registry
+theorem frTransition : GTransition registry
     ⟨initialState.linear + filterLinear frStep.premise, initialState.persistent⟩
     frStep
     ⟨initialState.linear + filterLinear frStep.conclusion,
@@ -162,78 +162,78 @@ private def st17 : GState protocolSig :=
   ⟨{stR2F, stI2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
 
 -- The seventeen transitions: membership by simp, everything else by decide
-private def t01 : GTransition registry st00 s01 st01 :=
+private theorem t01 : GTransition registry st00 s01 st01 :=
   .mk' s01 ⟨0, ∅⟩ (by simp [s01, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t02 : GTransition registry st01 s02 st02 :=
+private theorem t02 : GTransition registry st01 s02 st02 :=
   .mk' s02 ⟨0, ∅⟩ (by simp [s02, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t03 : GTransition registry st02 s03 st03 :=
+private theorem t03 : GTransition registry st02 s03 st03 :=
   .mk' s03 ⟨0, {pskF}⟩ (by simp [s03, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t04 : GTransition registry st03 s04 st04 :=
+private theorem t04 : GTransition registry st03 s04 st04 :=
   .mk' s04 ⟨0, {pskF}⟩ (by simp [s04, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t05 : GTransition registry st04 s05 st05 :=
+private theorem t05 : GTransition registry st04 s05 st05 :=
   .mk' s05 ⟨{setIF}, {pskF}⟩ (by simp [s05, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t06 : GTransition registry st05 s06 st06 :=
+private theorem t06 : GTransition registry st05 s06 st06 :=
   .mk' s06 ⟨{setIF}, {pskF}⟩ (by simp [s06, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t07 : GTransition registry st06 s07 st07 :=
+private theorem t07 : GTransition registry st06 s07 st07 :=
   .mk' s07 ⟨{setIF, setRF}, {pskF}⟩ (by simp [s07, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t08 : GTransition registry st07 s08 st08 :=
+private theorem t08 : GTransition registry st07 s08 st08 :=
   .mk' s08 ⟨{setRF}, {pskF}⟩ (by simp [s08, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t09 : GTransition registry st08 s09 st09 :=
+private theorem t09 : GTransition registry st08 s09 st09 :=
   .mk' s09 ⟨{setRF, stI1F}, {pskF}⟩ (by simp [s09, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t10 : GTransition registry st09 s10 st10 :=
+private theorem t10 : GTransition registry st09 s10 st10 :=
   .mk' s10 ⟨{setRF, stI1F}, {pskF, .KD m1}⟩
     (by simp [s10, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t11 : GTransition registry st10 s11 st11 :=
+private theorem t11 : GTransition registry st10 s11 st11 :=
   .mk' s11 ⟨{setRF, stI1F}, {pskF, .KD m1, .KU m1}⟩
     (by simp [s11, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t12 : GTransition registry st11 s12 st12 :=
+private theorem t12 : GTransition registry st11 s12 st12 :=
   .mk' s12 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
     (by simp [s12, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t13 : GTransition registry st12 s13 st13 :=
+private theorem t13 : GTransition registry st12 s13 st13 :=
   .mk' s13 ⟨{stI1F}, {pskF, .KD m1, .KU m1}⟩
     (by simp [s13, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t14 : GTransition registry st13 s14 st14 :=
+private theorem t14 : GTransition registry st13 s14 st14 :=
   .mk' s14 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1}⟩
     (by simp [s14, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t15 : GTransition registry st14 s15 st15 :=
+private theorem t15 : GTransition registry st14 s15 st15 :=
   .mk' s15 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1, .KD m2}⟩
     (by simp [s15, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t16 : GTransition registry st15 s16 st16 :=
+private theorem t16 : GTransition registry st15 s16 st16 :=
   .mk' s16 ⟨{stI1F, stR2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
     (by simp [s16, mkStep, registry, defaultAttackerRules])
     rfl
     (by decide) (by decide) (by decide) (by decide)
-private def t17 : GTransition registry st16 s17 st17 :=
+private theorem t17 : GTransition registry st16 s17 st17 :=
   .mk' s17 ⟨{stR2F}, {pskF, .KD m1, .KU m1, .KD m2, .KU m2}⟩
     (by simp [s17, mkStep, registry, defaultAttackerRules])
     rfl

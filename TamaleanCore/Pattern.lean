@@ -104,7 +104,7 @@ instance : DecidableEq (GTermPattern TSig) := decEq
 mutual
 
 /-- Custom induction principle for the nested inductive. -/
-def inductionOn {motive : GTermPattern TSig → Prop}
+theorem inductionOn {motive : GTermPattern TSig → Prop}
     (metaVar : ∀ id, motive (.metaVar id))
     (concrete : ∀ t, motive (.concrete t))
     (func : ∀ f args, (∀ q ∈ args, motive q) → motive (.func f args)) :
@@ -113,7 +113,7 @@ def inductionOn {motive : GTermPattern TSig → Prop}
   | .concrete t => concrete t
   | .func f args => func f args (inductionOnList metaVar concrete func args)
 
-def inductionOnList {motive : GTermPattern TSig → Prop}
+theorem inductionOnList {motive : GTermPattern TSig → Prop}
     (metaVar : ∀ id, motive (.metaVar id))
     (concrete : ∀ t, motive (.concrete t))
     (func : ∀ f args, (∀ q ∈ args, motive q) → motive (.func f args)) :
