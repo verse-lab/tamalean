@@ -10,14 +10,15 @@ the earlier step supplies.  Slots identified by an equality constraint (`#a = #b
 as Tamarin shows one node per rule instance.  A reduction is rendered as the tactic that selects
 it and a description (`stepText`).
 
-This is the part of the visualizer (`RefutationVisualize`) that needs no widgets: the visualizer
-draws the same graph as SVG and lists the applicable steps with it, and the search's dead-end
-reports (`SearchGoals`) print the leaf a failed search stopped at with it.  Every rendering takes
-a `Printer`, how it prints term patterns: the visualizer's is `toString`, a dead end's resolves
-them through the leaf's definitions and marks their sorts.  Display only: nothing here is trusted.
+This is the part of the visualizer (`RefutationVisualize`) that needs no widgets, in a namespace
+of its own: the visualizer draws the same graph as SVG and lists the applicable steps with it,
+and the search's dead-end reports (`SearchGoals`) print the leaf a failed search stopped at with
+it.  Every rendering takes a `Printer`, how it prints term patterns: the visualizer's is
+`toString`, a dead end's resolves them through the leaf's definitions and marks their sorts.
+Display only: nothing here is trusted.
 -/
 
-namespace TamaleanCore.Refutation.Interactive.Visualize
+namespace TamaleanCore.Refutation.Graph
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 
@@ -375,4 +376,4 @@ def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × S
       let (t, d) := stepText .plain ctx r
       (t, d ++ branchSuffix cs)
 
-end TamaleanCore.Refutation.Interactive.Visualize
+end TamaleanCore.Refutation.Graph

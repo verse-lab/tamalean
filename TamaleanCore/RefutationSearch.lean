@@ -170,6 +170,27 @@ the corpus never needs more than `chaseBound`, and a higher bound only makes the
 chase more. -/
 def protoChaseBound : Nat := 3
 
+/-- The search's loop backstops: bounds on what one path may repeat, which withhold a goal once
+the path reaches them. -/
+inductive SearchBound where
+  /-- `chaseBound`: chases of one fact skeleton. -/
+  | chase
+  /-- `protoChaseBound`: chases of one protocol fact skeleton, under a carrier whose
+  constructors are not structural. -/
+  | protoChase
+  /-- `lastResortBound`: chases through last-resort schemas. -/
+  | lastResort
+  /-- `reuseChainBound`: instances matched on what earlier instances added. -/
+  | reuseChain
+  deriving Inhabited, BEq
+
+/-- The name of the constant that sets a bound. -/
+def SearchBound.name : SearchBound → String
+  | .chase => "chaseBound"
+  | .protoChase => "protoChaseBound"
+  | .lastResort => "lastResortBound"
+  | .reuseChain => "reuseChainBound"
+
 /-- Whether the search chases a reachable fact (`producer`), and if not, why.  The move
 generators filter by it (`premiseGate`, `lastResortGate`), and the goal table
 (`SearchGoals.openGoals`) reports it, so the two cannot disagree. -/
@@ -178,8 +199,8 @@ inductive PremiseGate where
   | chase
   /-- The identical fact was chased on this path already. -/
   | chased
-  /-- Facts of its skeleton were chased `count` times on this path: the bound `which`. -/
-  | bound (which : String) (count : Nat)
+  /-- The bound `which` is reached: `count` chases of the kind it bounds on this path. -/
+  | bound (which : SearchBound) (count : Nat)
   /-- An attacker fact no source refinement abstracts in this context. -/
   | noSource
   /-- Its schema asks to be chased last (`lastResortMoves`). -/
@@ -200,7 +221,7 @@ def Memo.chaseGate (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := fals
   else
     let count := memo.chased.countP (fun G => factSkeleton G == factSkeleton F)
     if count < (if proto then protoChaseBound else chaseBound) then .chase
-    else .bound (if proto then "protoChaseBound" else "chaseBound") count
+    else .bound (if proto then .protoChase else .chase) count
 
 /-- The formulas a branch `c` of a step at `ctx` added. -/
 def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
@@ -980,7 +1001,7 @@ def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) :
     PremiseGate :=
-  if lastResortBound ≤ memo.lastResortChases then .bound "lastResortBound" memo.lastResortChases
+  if lastResortBound ≤ memo.lastResortChases then .bound .lastResort memo.lastResortChases
   else if !worth F then .trivial
   else match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
     | .chase => if hasRefinement registry refs ctx F then .chase else .noSource

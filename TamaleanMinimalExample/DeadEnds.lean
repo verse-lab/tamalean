@@ -72,8 +72,9 @@ example : XorPairGap.secret_s := by
 /-! ## Nothing left to do -/
 
 /--
-error: certify: nothing left to do on this branch: every goal is solved or trivial, so the lemma is probably false (a candidate attack; the search does not extract attack traces yet)
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
   trivial goals left, as in Tamarin: KU($1) at #14, KU(?2) at #15
+  fresh values consumed at several steps the leaf does not identify (no goal of the search; identifying them does not close the branch): Fr(~?6) at #5, #11
 path from the goal (15 steps):
   1. open the witness of (∃#1. K(?2) @ #1) → K(?2) @ #2
   2. K(?2) consumes KU(?2) from the state → KU(?2) at #2
@@ -142,7 +143,15 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_R_1($?0, ~?4, $?1, ~?6, ?2)
     actions:  Secret($?0, $?1, ?2), Running($I, $R, pair(pair($?1, $?0), ?2)), Commit($R, $I, pair(pair($?1, $?0), ?2)), Honest($?0), Honest($?1)
 constraints: (∃#1. K(?2) @ #1)
-8 other open leaves: 8 at a bound
+8 other open leaves, in the search's order:
+  - the chase bound withholds Psk(?10, ?11, ~?6) at #14: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds KU(?12) at #19: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Psk(?13, ?14, ~?6) at #19: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Psk($?12, $?14, ~?6) at #20: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Setup_I(?19, ?20, ?21, ?18) at #25: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the last-resort bound withholds KU(h(~?2)) at #19: this path already chased 1 fact through a last-resort source (lastResortBound = 1)
+  - the chase bound withholds Setup_I(?19, ?20, ?21, ?15) at #25: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the last-resort bound withholds KU(pair($1, ~?2)) at #24: this path already chased 1 fact through a last-resort source (lastResortBound = 1)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

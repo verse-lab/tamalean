@@ -12,23 +12,36 @@ module reads the goals of a leaf off its context and its path's bookkeeping, and
 leaf's dead end:
 
 * **a missing source** — an attacker fact no source refinement abstracts in this context, which
-  the search may not chase through raw sources (`KD` would regress without chain goals): the
-  fact, resolved, who consumes it, and which refinement declined;
+  the search may not chase through raw sources (`KD` would regress without chain goals), or a
+  fact whose last-resort schema declines it: the fact, resolved, who consumes it, and which
+  refinement declined;
 * **a bound** — a goal the search's loop backstops withhold (`chaseBound`, `protoChaseBound`,
   `lastResortBound`, `reuseChainBound`);
 * **the fuel** — the path used up its proof steps, with the move the search would take next;
-* **nothing left to do** — every goal is solved or trivial: the lemma is probably false, and
-  the branch is a candidate attack.
+* **nothing left to do** — no goal the search tracks is open or blocked: the lemma is probably
+  false, and the branch a candidate attack, which nothing checks yet.
 
 **One source of truth.**  The goal table (`openGoals`) is not a second implementation of the
 search: it runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
 `formulaMove?`, `notSent`, `saturationMove?`) and records what they decide instead of dropping
 the goals they withhold.  A goal is `open` when a generator proposes a move for it that the
 checker accepts, `blocked` when a gate withholds it (or the checker refuses the move), `solved`
-when the path already solved it, and `trivial` when it is one of Tamarin's trivial goals: `KU` of
-a message variable nothing constrains, or of a public name.  Pending collisions of fresh values
-(Tamarin's `DG4`) are not goals: the closing suffix applies them at every node, and they merge
-steps rather than solve anything.
+when the gates say the path is done with it, and `trivial` when it is one of Tamarin's trivial
+goals: `KU` of a message variable nothing constrains, or of a public name.  "Solved" is the
+search's notion, not a check of the leaf: an action is solved when its slot has a rule, a
+reachable fact when its pattern was chased on the path (the search does not chase it again; the
+table has one entry per fact pattern, at its frontmost occurrence, as the search's `dedupFirst`
+does, not one per occurrence), a formula when it was opened.
+
+**What the table leaves out.**  Some constraints are no goal of the table, so "nothing left to
+do" says nothing about them:
+* pending collisions of fresh values (Tamarin's `DG4`): the closing suffix tries them at every
+  node, and they merge steps rather than solve anything; a report lists those still pending;
+* equations that no split or decomposition addresses;
+* the moves `consumes` (an observed action's rule premise, put in the state) and `rewriteFact`
+  (a reachable fact rewritten along an equation): they work on goals the table has (actions,
+  facts), and have no key of their own.  At a leaf with no accepted move they are not accepted
+  either.
 
 When several leaves fail, the report names the most telling: a leaf with nothing left to do
 first, then a missing source, (an over-approximating source case, a chain from a variable: kinds
@@ -39,7 +52,7 @@ decides no move, so the search's choices, and the plans it emits, are what they 
 namespace TamaleanCore.Refutation.Search
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
-open TamaleanCore.Refutation.Interactive.Visualize (Printer stepText buildGraphWith renderText)
+open TamaleanCore.Refutation.Graph (Printer stepText buildGraphWith renderText)
 
 variable {Sig : GProtocolSignature}
 
@@ -49,7 +62,8 @@ variable {Sig : GProtocolSignature}
 inductive GoalKey (Sig : GProtocolSignature) where
   /-- An observed action whose step is not known (no rule at its slot). -/
   | action (A : GActionPattern Sig) (slot : TimeMetaId)
-  /-- A reachable fact whose producer is not chased, per occurrence. -/
+  /-- A reachable fact, its producer to chase: one entry per fact pattern, at its frontmost
+  occurrence `slot` (the one `producer` consumes), as the search tracks facts. -/
   | premise (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- A conjunction or disjunction not decomposed, an existential not opened. -/
   | formula (φ : NNFFormula Sig)
@@ -62,23 +76,30 @@ inductive GoalKey (Sig : GProtocolSignature) where
 
 /-- What keeps the search from a goal. -/
 inductive Blocked (Sig : GProtocolSignature) where
-  /-- No source refinement abstracts the attacker fact `F` in this context; `declined` names
-  the refinement that matches it and declines. -/
+  /-- No source covers the fact `F` in this context: an attacker fact no source refinement
+  abstracts, or a fact whose last-resort schema declines it; `declined` names the refinement
+  that matches it and declines. -/
   | noSource (F : GFactPattern Sig) (declined : List String)
   /-- A loop backstop: `count` against the bound `which`. -/
-  | bound (which : String) (count : Nat)
-  /-- The checker refuses the move the search proposes, or it makes no progress. -/
+  | bound (which : SearchBound) (count : Nat)
+  /-- The checker refuses the move the search proposes. -/
   | notAccepted (r : Reduction Sig)
-  /-- An over-approximating source case (the dead end may be spurious); not produced yet. -/
+  /-- An over-approximating source case (the dead end may be spurious).  Nothing produces it
+  yet: it waits for source cases that say whether they are exact. -/
   | inexact (source caseDesc : String)
-  /-- A deconstruction chain from a message variable; not produced yet. -/
+  /-- A deconstruction chain from a message variable.  Nothing produces it yet: it waits for
+  chain goals. -/
   | openChain (x : TermMetaId)
 
-/-- The status of a goal. -/
+/-- The status of a goal, as the move generators' gates decide it. -/
 inductive GoalStatus (Sig : GProtocolSignature) where
+  /-- The gates say the path is done with it (see the module doc for what that means). -/
   | solved
+  /-- One of Tamarin's trivial goals, which the search does not solve. -/
   | trivial
+  /-- A generator proposes `moves` for it, which the checker accepts. -/
   | open (moves : List (Reduction Sig))
+  /-- A gate withholds it, or the checker refuses its move. -/
   | blocked (b : Blocked Sig)
 
 /-- Why a leaf is a dead end. -/
@@ -87,7 +108,7 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | stuck (g : GoalKey Sig) (why : Blocked Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- Nothing left to do: every goal is solved or trivial (a candidate attack). -/
+  /-- Nothing left to do: no goal of the table is open or blocked (a candidate attack). -/
   | solved
 
 /-- Ranking of what blocks a goal: a missing source first, then (kinds still to come) an
@@ -116,8 +137,8 @@ def firstBest (rank : α → Nat) : List α → Option α
 /-! ## The goal table -/
 
 /-- The status of a goal the move `r` works on: `open` when the checker accepts it with progress
-(as `acceptedMoves` does), `solved` when it accepts it and it adds nothing, `blocked` when it
-refuses it. -/
+(as `acceptedMoves` does), `solved` when it accepts it and it adds nothing the context does not
+hold, `blocked` when it refuses it. -/
 def moveStatus (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (r : Reduction Sig) : GoalStatus Sig :=
   match checkReductionPruned registry refs ctx r with
@@ -176,8 +197,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     (GoalKey.premise F s,
       if !notSent ctx memo (.producer F) then GoalStatus.solved else
       match gate with
-      | .chase => status (.producer F)
-      | .chased | .lastResort => .solved
+      -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
+      -- proposed, as a fact `premiseGate` lets through)
+      | .chase | .lastResort => status (.producer F)
+      | .chased => .solved
       | .bound which count => .blocked (.bound which count)
       | .trivial => .trivial
       | .noSource =>
@@ -194,7 +217,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | some r => [(satKey r, status r)]
     | none =>
         match saturationMove? registry ctx memo (chainBound := false) with
-        | some r => [(satKey r, GoalStatus.blocked (.bound "reuseChainBound" memo.chainCount))]
+        | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
       ++ splitEqMoves registry ctx).filterMap fun r =>
@@ -233,27 +256,18 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 /-! ## Failures -/
 
 /-- A failed search, reported at one of its leaves: the leaf's dead end, the leaf and its
-path's bookkeeping, the path of moves from the root, the leaf's goal table, and the dead ends of
-the other leaves that fail. -/
+path's bookkeeping, the path of moves from the root, the leaf's goal table, and the headlines of
+the dead ends of the other leaves that fail, in the search's order. -/
 structure Failure (Sig : GProtocolSignature) where
   deadEnd : DeadEnd Sig
   leaf : Ctx Sig
   memo : Memo Sig
   path : List (PathStep Sig)
   others : List (GoalKey Sig × GoalStatus Sig)
-  rest : List (DeadEnd Sig) := []
+  rest : List String := []
 
 /-- The rank of a failure: its dead end's. -/
 def Failure.priority (f : Failure Sig) : Nat := f.deadEnd.priority
-
-/-- The failure to report among the open leaves of a search: the first leaf whose dead end
-ranks highest. -/
-def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (leaves : List (OpenLeaf Sig)) : Option (Failure Sig) :=
-  let judged := leaves.zipIdx.map fun (l, i) => (l, leafDeadEnd registry refs l, i)
-  (firstBest (fun x => x.2.1.1.priority) judged).map fun (l, (d, goals), i) =>
-    { deadEnd := d, leaf := l.ctx, memo := l.memo, path := l.path, others := goals
-      rest := (judged.filter (·.2.2 != i)).map (·.2.1.1) }
 
 /-! ## Rendering
 
@@ -386,18 +400,42 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
       | [] => none
       | x :: xs => some (s!"needed before {x}" ++ feeds xs)
 
-/-- The headline of a bound `which` that withholds the goal `g` at `count`. -/
-def boundText (g : String) (which : String) (count : Nat) : String :=
-  if which == "lastResortBound" then
-    s!"the last-resort bound withholds {g}: this path already chased \
-{plural count "fact" "facts"} through a last-resort source ({which} = {lastResortBound})"
-  else if which == "reuseChainBound" then
-    s!"the lemma-chaining bound withholds {g}: this path already took \
+/-- The value of a bound. -/
+def SearchBound.value : SearchBound → Nat
+  | .chase => chaseBound
+  | .protoChase => protoChaseBound
+  | .lastResort => lastResortBound
+  | .reuseChain => reuseChainBound
+
+/-- The headline of a bound that withholds the goal `g` when `count` things of the kind it
+bounds were done on the path. -/
+def boundText (g : String) : SearchBound → Nat → String
+  | .lastResort, count =>
+      s!"the last-resort bound withholds {g}: this path already chased \
+{plural count "fact" "facts"} through a last-resort source (lastResortBound = {lastResortBound})"
+  | .reuseChain, count =>
+      s!"the lemma-chaining bound withholds {g}: this path already took \
 {plural count "instance" "instances"} matched on what earlier instances added \
-({which} = {reuseChainBound})"
-  else
-    s!"the chase bound withholds {g}: facts of its shape were chased \
-{plural count "time" "times"} on this path already ({which})"
+(reuseChainBound = {reuseChainBound})"
+  | b, count =>
+      s!"the chase bound withholds {g}: facts of its shape were chased \
+{plural count "time" "times"} on this path already ({b.name} = {b.value})"
+
+/-- The fresh values of `ctx` consumed at more than one step that the context does not
+identify (`freshUniqueMovesE`), with the slots of the steps: collisions the search does not
+track as goals. -/
+def pendingCollisions (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig) :
+    List String :=
+  let defs := ctxDefs registry.theory ctx
+  let k := defs.length + 1
+  let same := fun (a b : Sig.GTermPattern) =>
+    if registry.theory.constructorStructural then a == b
+    else resolveN defs k a == resolveN defs k b
+  (freshUniqueMovesE registry ctx).filterMap fun r => match r with
+    | .freshUnique n =>
+        let slots := ((((frPremiseList ctx).filter (same ·.1 n)).map (·.2.val)).eraseDups).mergeSort
+        some s!"Fr({pr.pat n}) at {String.intercalate ", " (slots.map (s!"#{·}"))}"
+    | _ => none
 
 /-- The status of a goal, in a word or two. -/
 def GoalStatus.render : GoalStatus Sig → String
@@ -405,34 +443,29 @@ def GoalStatus.render : GoalStatus Sig → String
   | .trivial => "trivial"
   | .open _ => "open"
   | .blocked (.noSource ..) => "no source"
-  | .blocked (.bound which _) => s!"{which} reached"
+  | .blocked (.bound which _) => s!"{which.name} reached"
   | .blocked (.notAccepted _) => "its move is not accepted"
   | .blocked (.inexact ..) => "over-approximating source case"
   | .blocked (.openChain _) => "chain from a variable"
 
-/-- The kind of a dead end, for the summary of the other leaves. -/
-def DeadEnd.kind : DeadEnd Sig → String
-  | .solved => "with nothing left to do"
-  | .stuck _ (.noSource ..) => "with no source"
-  | .stuck _ (.bound ..) => "at a bound"
-  | .stuck _ (.notAccepted _) => "at a move the checker does not accept"
-  | .stuck _ (.inexact ..) => "at an over-approximating source case"
-  | .stuck _ (.openChain _) => "at a chain from a variable"
-  | .fuel _ => "out of fuel"
-
 /-- The headline and the detail lines of a dead end at `ctx`, with the leaf's goal table
 `goals`; `fuel` is the search's fuel bound and how to raise it, when a whole search ran. -/
-def DeadEnd.lines (pr : Printer Sig) (ctx : Ctx Sig)
+def DeadEnd.lines (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig)
     (goals : List (GoalKey Sig × GoalStatus Sig)) (fuel : Option (Nat × String)) :
     DeadEnd Sig → String × List String
   | .solved =>
       let trivial := goals.filterMap fun (g, st) => match st with
         | .trivial => some (g.render pr)
         | _ => none
-      ("nothing left to do on this branch: every goal is solved or trivial, so the lemma is \
-probably false (a candidate attack; the search does not extract attack traces yet)",
-        if trivial.isEmpty then []
-        else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"])
+      let pending := pendingCollisions registry pr ctx
+      ("nothing left to do on this branch: no goal the search tracks is open or blocked, so the \
+lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no \
+attack trace)",
+        (if trivial.isEmpty then []
+          else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"])
+        ++ (if pending.isEmpty then []
+          else [s!"fresh values consumed at several steps the leaf does not identify (no goal \
+of the search; identifying them does not close the branch): {String.intercalate "; " pending}"]))
   | .stuck g (.noSource F declined) =>
       let at_ := match g with
         | .premise _ s => s!" at #{s.val}"
@@ -443,10 +476,14 @@ probably false (a candidate attack; the search does not extract attack traces ye
       let why := match declined with
         | [] => "no source refinement matches it"
         | ds => String.intercalate "; " ds
-      (s!"no source for the attacker fact {pr.fact F}{at_}",
+      let (what, refused) := if isAttackerFact F then
+          ("the attacker fact", "raw sources are refused for attacker facts (KD regresses \
+without chain goals)")
+        else ("the fact", "a fact whose schema is a last resort is chased only through that \
+schema's refinement")
+      (s!"no source for {what} {pr.fact F}{at_}",
         consumer ++
-        [s!"{why}, and raw sources are refused for attacker facts (KD regresses without \
-chain goals)",
+        [s!"{why}, and {refused}",
          "add a `SourceRefinement` for it and pass it via `using` (or extend the context so a \
 refinement's guard fires)"])
   | .stuck g (.bound which count) =>
@@ -474,6 +511,24 @@ the dead end may be spurious", [])
         match fuel with
         | some (_, raise) => [s!"raise it ({raise}) or continue by hand"]
         | none => [])
+
+/-- The headline of the dead end of the leaf `ctx`, with its goal table `goals`. -/
+def DeadEnd.headline (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (goals : List (GoalKey Sig × GoalStatus Sig)) (d : DeadEnd Sig) : String :=
+  (d.lines registry (leafPrinter registry ctx) ctx goals none).1
+
+/-- The most other open leaves a report lists. -/
+def maxOtherLeaves : Nat := 12
+
+/-- The failure to report among the open leaves of a search: the first leaf whose dead end
+ranks highest, with the headlines of the others (`DeadEnd.headline`). -/
+def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (leaves : List (OpenLeaf Sig)) : Option (Failure Sig) :=
+  let judged := leaves.zipIdx.map fun (l, i) => (l, leafDeadEnd registry refs l, i)
+  (firstBest (fun x => x.2.1.1.priority) judged).map fun (l, (d, goals), i) =>
+    { deadEnd := d, leaf := l.ctx, memo := l.memo, path := l.path, others := goals
+      rest := (judged.filter (·.2.2 != i)).map fun (l', (d', goals'), _) =>
+        d'.headline registry l'.ctx goals' }
 
 /-- What a case of a step added, in a few words: the rule instance it introduces, else the
 facts a source case needs, else the formula it adds. -/
@@ -509,7 +564,7 @@ when a whole search ran. -/
 def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
-  let (headline, details) := f.deadEnd.lines pr f.leaf f.others fuel
+  let (headline, details) := f.deadEnd.lines registry pr f.leaf f.others fuel
   let reported := match f.deadEnd with
     | .stuck g _ => some (g.render pr)
     | _ => none
@@ -520,11 +575,11 @@ def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
   let path := if f.path.isEmpty then []
     else s!"path from the goal ({plural f.path.length "step" "steps"}):"
       :: renderPath pr raw f.path f.leaf
-  let kinds := (f.rest.map DeadEnd.kind).eraseDups.map fun k =>
-    s!"{(f.rest.filter (·.kind == k)).length} {k}"
   let rest := if f.rest.isEmpty then []
-    else [s!"{plural f.rest.length "other open leaf" "other open leaves"}: \
-{String.intercalate ", " kinds}"]
+    else s!"{plural f.rest.length "other open leaf" "other open leaves"}, in the search's order:"
+      :: (f.rest.take maxOtherLeaves).map ("  - " ++ ·)
+      ++ (if f.rest.length ≤ maxOtherLeaves then []
+        else [s!"  … and {f.rest.length - maxOtherLeaves} more"])
   let graph := ((renderText (buildGraphWith pr (displayCtx registry f.leaf))).splitOn "\n").filter
     (!·.isEmpty)
   String.intercalate "\n" <|
@@ -606,7 +661,7 @@ def nodeDeadEnd? (registry : GRuleRegistry Sig)
   | _ :: _ => none
   | [] =>
       let f := nodeFailure registry refs ctx
-      some (f.deadEnd.lines (leafPrinter registry ctx) ctx f.others none).1
+      some (f.deadEnd.headline registry ctx f.others)
 
 /-- `Outline`, encoded; a stuck leaf carries the headline of its dead end. -/
 inductive OutlineD where
@@ -621,7 +676,7 @@ def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
   | .closed p => (Checker.encodePlan registry p).map .closed
   | .stuck l =>
       let (d, goals) := leafDeadEnd registry refs l
-      some (.stuck (d.lines (leafPrinter registry l.ctx) l.ctx goals none).1)
+      some (.stuck (d.headline registry l.ctx goals))
   | .step r cases => do
       let rd ← Checker.encRed registry r
       let cs ← encodeOutlineList registry refs cases
