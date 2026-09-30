@@ -310,7 +310,7 @@ theorem adm1_zero (H : List Nat) : adm1 (H.map fun _ => (0 : Int)) = true := by
   | nil => rfl
   | cons _ _ ih =>
       simp only [adm1, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ih ⊢
-      simpa using ih
+      simp
 
 variable (S : Symbols Sig.toGTermSignature)
 
@@ -414,7 +414,7 @@ theorem prodMetas_nf (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : TermM
       subst hx
       refine ⟨by simp, fun h => ?_⟩
       rw [GTermPattern.eval_metaVar, hν m (by simp), coef_fresh_fresh]
-      by_cases hh : h = ν m <;> simp [hh, List.count_singleton, eq_comm]
+      by_cases hh : h = ν m <;> simp [hh, eq_comm]
   | concrete t => intro xs hx; simp [prodMetas] at hx
   | func f ps ih =>
       intro xs hx hν
@@ -534,7 +534,7 @@ theorem not_adm1_of_counts {H : List Nat} {c : Nat → Int}
       by_cases hab : a = b
       · subst hab
         have h2 : (2 : Int) ≤ c a := by
-          rw [hcount]; simp [List.count_cons]; omega
+          rw [hcount]; simp; omega
         simp only [adm1, Bool.and_eq_false_iff]
         left
         rw [List.all_eq_false]

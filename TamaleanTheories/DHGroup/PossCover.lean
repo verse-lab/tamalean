@@ -251,7 +251,7 @@ theorem possArgs_iff (S : Symbols Sig.toGTermSignature) (opn) (H) (adm) (f : Sig
         cases j with
         | zero =>
             simp only [List.getElem?_cons_zero, Option.some.injEq] at hb; subst hb
-            simp only [Nat.add_zero, Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h0
+            simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h0
             rcases h0 with h0 | h0
             · rw [Nat.add_zero, h0] at hopn; cases hopn
             · exact h0
@@ -343,7 +343,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         by_cases hfe : f = V.S.exp
         · subst hfe
           simp only [decide_true, ite_true]
-          simp only [List.map_cons, List.map_nil, top_exp]
+          simp only [top_exp]
           have hb := ih b (by simp)
           have he := ih e (by simp)
           unfold pexp
@@ -363,7 +363,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
             have heu := he.2.1; rw [hu] at heu
             exact poss_expTop_flat V.S hbp hbn hba heu.1 heu.2
           · trivial
-        · simp only [hfe, decide_false, ite_false]
+        · simp only [hfe, decide_false]
           exact hgen
     | [], _, _, _, hgen => exact hgen
     | [_], _, _, _, hgen => exact hgen
@@ -384,7 +384,7 @@ theorem pcFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         · rename_i hopn
           cases hsome
           have := List.mem_zipIdx_iff_getElem?.mp hmem
-          simp only [Nat.zero_add, vs, List.getElem?_map, Option.map_eq_some_iff] at this
+          simp only [vs, List.getElem?_map, Option.map_eq_some_iff] at this
           obtain ⟨p, hp, rfl⟩ := this
           exact ⟨j, p, hp, by simpa [vs] using hopn, rfl⟩
         · simp at hsome
@@ -437,7 +437,7 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
           | exact poss_gmul false ha hb
           | exact (unit_gmul V.S hb.1 hb.2 ha).2.2
           | exact ⟨(unit_gmul V.S ha.1 ha.2 hb).1, (unit_gmul V.S ha.1 ha.2 hb).2.1⟩
-      · simp only [hfm, decide_false, ite_false]; exact hfallback
+      · simp only [hfm, decide_false]; exact hfallback
   | [a], ih, hfallback =>
       simp only [List.map_cons, List.map_nil]
       by_cases hfi : f = V.S.inv
@@ -447,8 +447,8 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         simp only [List.map_cons, List.map_nil, top_inv]
         have ha := (ih a (by simp)).2.1
         cases hea : pe V env a <;> rw [hea] at ha <;> simp only [ecInv, γE] at ha ⊢
-        all_goals first | exact ha.elim | exact poss_ginv false ha | trivial
-      · simp only [hfi, decide_false, ite_false]; exact hfallback
+        all_goals first | exact ha.elim | exact poss_ginv false ha
+      · simp only [hfi, decide_false]; exact hfallback
   | [], _, hfallback => exact hfallback
   | _ :: _ :: _ :: _, _, hfallback => exact hfallback
 
