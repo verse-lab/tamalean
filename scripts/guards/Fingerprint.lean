@@ -154,7 +154,7 @@ def searchRoots : List Name :=
     ``TamaleanCore.Refutation.Search.synthPlanData,
     ``TamaleanCore.Refutation.Search.synthPlanE,
     ``TamaleanCore.Refutation.Search.acceptedMoves,
-    ``TamaleanCore.Refutation.Search.stuckReason,
+    ``TamaleanCore.Refutation.Search.pickFailure,
     ``TamaleanCore.Refutation.Search.nodeStep,
     ``TamaleanCore.Refutation.Search.closingPlanData,
     ``TamaleanCore.Refutation.Search.outlineData,

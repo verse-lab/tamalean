@@ -228,9 +228,14 @@ def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 
-private def renderStepsText (steps : List (String × String)) : String := Id.run do
+/-- The applicable steps as text; `deadEnd` is the dead end's headline when there are none. -/
+private def renderStepsText (steps : List (String × String)) (deadEnd : Option String := none) :
+    String := Id.run do
   if steps.isEmpty then
     return "no applicable steps — the search is stuck here\n"
+      ++ (match deadEnd with
+        | some d => s!"dead end: {d}\n"
+        | none => "")
   let mut out := "applicable steps (bare `chase` applies the first):\n"
   let mut i : Nat := 1
   for (t, d) in steps do
@@ -245,7 +250,8 @@ def renderPanel (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (ctx : Ctx Sig) : String × String :=
   let g := buildGraph ctx
   let steps := nextSteps registry refs ctx
-  (renderText g ++ renderStepsText steps, renderSvg g (some steps))
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs ctx else none
+  (renderText g ++ renderStepsText steps deadEnd, renderSvg g (some steps))
 
 /-- Everything the widget layer needs, in one compiled evaluation: the plain-text
 panel, the graph SVG *without* the steps block (the infoview renders those as
@@ -254,7 +260,8 @@ def renderForWidget (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (ctx : Ctx Sig) : String × String × List (String × String) :=
   let g := buildGraph ctx
   let steps := nextSteps registry refs ctx
-  (renderText g ++ renderStepsText steps, renderSvg g none, steps)
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs ctx else none
+  (renderText g ++ renderStepsText steps deadEnd, renderSvg g none, steps)
 
 end TamaleanCore.Refutation.Interactive.Visualize
 
@@ -288,6 +295,13 @@ private unsafe def evalStepsImpl (e : Expr) : MetaM (List (String × String)) :=
 private def evalSteps (_e : Expr) : MetaM (List (String × String)) :=
   return []
 
+private unsafe def evalDeadEndImpl (e : Expr) : MetaM (Option String) := do
+  evalExpr (Option String) (← mkAppM ``Option #[mkConst ``String]) e
+
+@[implemented_by evalDeadEndImpl]
+private def evalDeadEnd (_e : Expr) : MetaM (Option String) :=
+  return none
+
 /-- `steps?` — Tamarin's applicable-proof-methods list for the current context:
 every accepted move, in the order the automation tries them (bare `chase`
 applies the first).  Each named step is offered as a clickable "try this"
@@ -309,8 +323,10 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
       | none => ""
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, ctx])
     if steps.isEmpty then
-      logInfo "no applicable steps — the search is stuck here; inspect the context \
-        with `visualize`, or realize the leaf (`realize!`) and close it by hand"
+      let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, ctx])
+      logInfo m!"no applicable steps — the search is stuck here; inspect the context \
+        with `visualize`, or realize the leaf (`realize!`) and close it by hand\
+        {match deadEnd with | some d => s!"\ndead end: {d}" | none => ""}"
       return
     let openGoals := (← getGoals).length
     let scope := if openGoals ≤ 1 then "" else s!" for goal 1 of {openGoals}"
