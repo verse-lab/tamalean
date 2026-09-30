@@ -115,8 +115,9 @@ structure RedundancyStep (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Si
 /-- **A model's redundancy criteria**: the traces they keep (`NonRedundant`, the conjunction of the
 criteria), their composed redundancy elimination with its specification, and the forbidden
 patterns they contribute to the checker over non-redundant traces.  Built from
-`RedundancyCriteria.none` by `RedundancyCriteria.extend`.  The evidence the checker's reductions
-that need non-redundant traces take from the criteria will be further fields, with defaults. -/
+`RedundancyCriteria.none` by `RedundancyCriteria.extend`.  The criteria know no checker: the
+evidence the checker's reductions that need non-redundant traces take from them is the checker's
+(`Refutation.Checker.ReductionEvidence`, a class indexed by the criteria). -/
 structure RedundancyCriteria (registry : GRuleRegistry Sig) where
   /-- The non-redundant traces. -/
   NonRedundant : GDetailedTrace Sig → Prop
@@ -160,9 +161,10 @@ end RedundancyCriteria
 registry with an instance over its non-redundant traces, and a statement over non-redundant traces
 of the model (`ModuloTheory.HoldsNonRedundant`) refers to the instance's criteria.
 
-The `tamarin_theory` frontend registers `RedundancyCriteria.none` for every model it generates; a
-hand-built registry declares its own.  There is no default instance: which criteria a statement
-refers to is always the model's explicit declaration. -/
+The `tamarin_theory` frontend registers the built-in criteria for every model it generates
+(`Builtin.criteria`, `RedundancyBuiltin.lean`); a hand-built registry declares its own.  There
+is no default instance: which criteria a statement refers to is always the model's explicit
+declaration. -/
 class HasRedundancyCriteria (registry : GRuleRegistry Sig) where
   criteria : RedundancyCriteria registry
 

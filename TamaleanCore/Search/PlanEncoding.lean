@@ -117,6 +117,7 @@ inductive RedD where
   | kuLog (t : PatD) (s : Nat)
   | kuFact (t : PatD) (j : Nat)
   | inLog (t : PatD) (s : Nat)
+  | kuImplicit (t : PatD) (j : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -231,6 +232,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .kuLog t s => (encPat Sig t).map (.kuLog · s.val)
   | .kuFact t j => (encPat Sig t).map (.kuFact · j.val)
   | .inLog t s => (encPat Sig t).map (.inLog · s.val)
+  | .kuImplicit t j => (encPat Sig t).map (.kuImplicit · j.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -360,6 +362,7 @@ def decRed (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) : RedD → Opti
   | .kuLog t s => (decPat Sig t).map (.kuLog · ⟨s⟩)
   | .kuFact t j => (decPat Sig t).map (.kuFact · ⟨j⟩)
   | .inLog t s => (decPat Sig t).map (.inLog · ⟨s⟩)
+  | .kuImplicit t j => (decPat Sig t).map (.kuImplicit · ⟨j⟩)
   | .freshUnique n => (decPat Sig n).map .freshUnique
   | .openExistsAction f => (decFml atab f).map .openExistsAction
   | .decomposeFormula f => (decFml atab f).map .decomposeFormula

@@ -212,6 +212,15 @@ inductive Reduction (Sig : GProtocolSignature) where
   `K t` and had `KU t` available: only the attacker's `isend` concludes `In` (`inFromSendB`).
   Tamarin inserts this node as soon as an `In` premise appears. -/
   | inLog (t : Sig.GTermPattern) (s : TimeMetaId)
+  /-- **Eager splitting of a transparent constructor application**: the context's logged
+  `KU (f(a₁, …, aₙ))` at `#j` had each `KU aₖ` logged at a fresh slot before `#j`.  Tamarin's
+  `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) adds these actions as soon as a `KU`
+  action of a pair appears (`requiresKU`), and never solves the pair's own `KU` as a goal
+  (`openGoals`, `Goals.hs`).  It is sound only on the traces a model's redundancy criteria keep,
+  where no pair is coerced from deconstruction knowledge (Tamarin's normal-form condition N2):
+  the checker over every trace rejects it, and the checker over non-redundant traces accepts it
+  for the heads the criteria's evidence names (`ReductionEvidence.transparent`). -/
+  | kuImplicit (t : Sig.GTermPattern) (j : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

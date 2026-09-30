@@ -1449,6 +1449,7 @@ def reductionTag : Reduction Sig → String
   | .kuLog _ _ => "kuLog"
   | .kuFact _ _ => "kuFact"
   | .inLog _ _ => "inLog"
+  | .kuImplicit _ _ => "kuImplicit"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

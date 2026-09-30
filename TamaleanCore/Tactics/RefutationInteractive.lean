@@ -225,14 +225,17 @@ with `checkPlanR` through `checkPlanR_sound`; any other plan is checked as on ev
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr planExpr : Expr) : MetaM Unit := do
   let nonRedundant? ← match ← recoverNonRedundantHyp? with
-    | some n => do
-        let needs ← planNeedsNonRedundant planExpr
-        pure (if needs then some n else none)
+    | some (R, hn) => do
+        if ← planNeedsNonRedundant planExpr then
+          -- the checker's evidence for the criteria (`ReductionEvidence`)
+          let ev ← synthInstance (← mkAppM ``ReductionEvidence #[R])
+          pure (some (R, ev, hn))
+        else pure none
     | none => pure none
   let chk ← match nonRedundant? with
     | none => pure (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
-    | some (R, _) =>
-        pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, R, ctx, planExpr])
+    | some (R, ev, _) =>
+        pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, R, ev, ctx, planExpr])
   let hchk ← if tamalean.nativeCheck.get (← getOptions) then
       nativeCheckPlan chk
     else
@@ -241,10 +244,10 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   | none =>
       g.assign (mkAppN (mkConst ``checkPlan_sound)
         #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
-  | some (R, hn) =>
+  | some (R, ev, hn) =>
       g.assign (mkAppN (mkConst ``checkPlanR_sound)
-        #[sig, registry, refsExpr, R, dt, ← mkValidTrace registry dt htr hfu, .fvar hn, planExpr,
-          ctx, hchk])
+        #[sig, registry, refsExpr, R, ev, dt, ← mkValidTrace registry dt htr hfu, .fvar hn,
+          planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
@@ -464,6 +467,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
   | .inLog t s => do
       return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
+  | .kuImplicit t j => do
+      return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
