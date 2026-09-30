@@ -407,9 +407,10 @@ def QDetailedTrace.actionAtIdx (E : Equations Sig.toGTermSignature) (dt : QDetai
     (a : QAction E) (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ (dt[i]).label E
 
-/-- Freshness discipline modulo `E`: a fresh name is generated at most once.  The
-membership is of classes, so this identifies every two `Fresh` actions whose arguments
-are `E`-equal (`freshUniqueE_iff`). -/
+/-- Freshness discipline modulo `E`: a fresh name is generated at most once, that is, two
+steps whose labels contain (the class of) the same built-in `Fresh t` are the same step.  It
+mirrors `GDetailedTrace.FreshUnique`.  The membership is of classes, so this identifies every
+two `Fresh` actions whose arguments are `E`-equal (`freshUniqueE_iff`). -/
 def QDetailedTrace.FreshUniqueE (E : Equations Sig.toGTermSignature)
     (dt : QDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),

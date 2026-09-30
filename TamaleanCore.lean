@@ -8,7 +8,6 @@ import TamaleanCore.BackwardSearch
 import TamaleanCore.BagCount
 import TamaleanCore.Canon
 import TamaleanCore.CertCheck
-import TamaleanCore.Checker
 import TamaleanCore.Clash
 import TamaleanCore.ClashCloser
 import TamaleanCore.ClashGated

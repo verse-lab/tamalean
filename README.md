@@ -7,6 +7,21 @@ See [Current limitations](LIMITATIONS.md) for the active `TamaleanCore` /
 `TamaleanMinimalExample` stack and the boundary between representability,
 plan checking, and plan search.
 
+The trace semantics is Tamarin's, with two deliberate differences, both about fresh
+names ([LIMITATIONS §3.1](LIMITATIONS.md#31-deliberate-differences-from-tamarin-fr-logs-an-action-and-freshness-is-stated-on-it)):
+the attacker's `fr` rule logs a built-in action, `[] --[Fresh(~x)]-> [Fr(~x)]`, where
+Tamarin's Fresh rule logs none, and the assumption that a name is generated at most once
+is stated on that label, where Tamarin states it on rule instances (its constraint rule
+DG4). Refinement proofs need both on the observable trace. On every model that passes
+the registry check `frFromFreshB` the two readings of freshness coincide
+(`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), so a lemma that does not mention
+the built-in action means what it means in Tamarin. Every registry built from the default
+attacker rules and protocol-role rules passes the check
+(`GRuleRegistry.frFromFresh_of_default`), and that is how the `tamarin_theory` command
+builds every model; a hand-built attacker rule that logs the built-in action can fail it. The
+built-in action has no spelling in the property DSL, where `Fresh(…)` is a protocol action,
+as in Tamarin.
+
 Built on Lean 4 (v4.26.0) with Mathlib.
 
 ## Building

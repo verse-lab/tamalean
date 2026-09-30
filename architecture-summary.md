@@ -46,6 +46,18 @@ seed into `False`. So the whole proof is **proof-by-reflection over a
 deeply-embedded proof object**, discharged by `decide`/`native_decide` +
 `checkPlan_sound`.
 
+**The traces are Tamarin's, with two documented differences about fresh names**
+(`LIMITATIONS.md` §3.1). The attacker's `fr` rule logs a built-in action
+(`[] --[Fresh(~x)]-> [Fr(~x)]`, where Tamarin's logs none), and trace validity
+(`GDetailedTrace.FreshUnique`: a name is generated at most once) is stated on that label,
+where Tamarin's DG4 states it on rule instances. Refinement proofs need both on the
+observable trace. On every registry that passes the check `frFromFreshB` the two readings
+coincide (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`). Every registry the frontend
+builds passes it (`GRuleRegistry.frFromFresh_of_default`), so no case-study statement means
+anything other than what it means in Tamarin, and the reasoning about `Fr` facts
+(`Freshness.lean`) uses DG4 as a theorem. In a refutation context the action shows up as
+the observation that every `fr` step the chase adds carries, printed `FreshBuiltin(…)`.
+
 Why deep here and shallow there: the property must be shallow to be
 *expressive* and to be what the user reads; the proof steps are deep so that
 (a) acceptance is a decidable Bool with a single soundness theorem (no

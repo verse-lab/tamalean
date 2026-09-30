@@ -627,6 +627,7 @@ end GFactPattern
 
 /-- An action fact with pattern arguments: mirrors `GAction`. -/
 inductive GActionPattern (Sig : GActionSignature) where
+  /-- The built-in freshness action (`GAction.Fresh`), logged by the attacker's `fr` rule. -/
   | Fresh : Sig.GTermPattern → GActionPattern Sig
   | K : Sig.GTermPattern → GActionPattern Sig
   | KU : Sig.GTermPattern → GActionPattern Sig
@@ -739,8 +740,9 @@ def constructorOnly : GActionPattern Sig → Bool
 @[simp] lemma constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
     (ProtoAction a args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
+/-- Printed as `GAction.toString` prints actions: the built-in `Fresh` as `FreshBuiltin(t)`. -/
 def toString : GActionPattern Sig → String
-  | .Fresh t => s!"Fresh({t})"
+  | .Fresh t => s!"FreshBuiltin({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>

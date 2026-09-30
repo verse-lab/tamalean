@@ -15,6 +15,10 @@ theorem running_implies_fresh :
   certify
 ```
 
+(`Fresh` here is MinimalPSK's own action, logged by its initiator rule as in
+`minimal.spthy`, not the framework's built-in `GAction.Fresh`, which the attacker's `fr`
+rule logs and which has no spelling in this DSL.)
+
 The statement it elaborates to is the property **modulo the registry's equational
 theory** — `ModuloTheory.Holds registry φ`, where `φ` is the surface property reflected
 as a `TraceFormula`.  That semantics quantifies over `E`-classes of traces
@@ -35,7 +39,7 @@ themselves, so a proof script sees exactly the goal it saw before.
   registry.forallTraces fun dt =>
     registry.actionAtIdx dt
       (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
-      ∃ j : Nat, registry.actionAtIdx dt (GAction.Fresh n) j
+      ∃ j : Nat, registry.actionAtIdx dt (GAction.ProtoAction .Fresh [n]) j
 ```
 
 It is for theorems that are *about the checker* — stored refutation plans, hand-written
@@ -47,9 +51,13 @@ dot notation, resolved against the protocol's symbol types):
 * `registry` is resolved *unhygienically* in the caller's scope — the protocol
   file is expected to have its `GRuleRegistry` named (or `open`ed as)
   `registry`;
-* action names elaborate to the protocol's `ActionSym` constructor obtained by
-  lowercasing the first letter (`Running(…)` ↦ `.running`), except the
-  built-ins `Fresh`/`K`/`KU`;
+* an action name elaborates to the protocol's `ActionSym` constructor of the same
+  name (`Running(…)` ↦ `.Running`), except the attacker built-ins `K`/`KU`.  As in
+  Tamarin, `Fresh(…)` is an ordinary protocol action, which a model may declare and a
+  lemma may then mention, and which is an unknown-constructor error in a model that
+  does not declare it.  The built-in `GAction.Fresh` that `fr` logs (a deliberate
+  difference from Tamarin, `AttackerRules.fr`) has no spelling here: a statement about it
+  is written in Lean with the constructors;
 * `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
   `f(…)` elaborates to the function symbol constructor literally named `f`;
 * string literals are public constants (`"R"` ↦ `GTerm.const "R"`);
@@ -152,10 +160,6 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
   | `(tamAction| $f:ident($args:tamTerm,*)) => do
     let es ← args.getElems.mapM (elabTamTerm vars)
     match f.getId.toString with
-    | "Fresh" =>
-      match es with
-      | #[t] => `(GAction.Fresh $t)
-      | _ => Macro.throwErrorAt stx "Fresh takes exactly one argument"
     | "K" =>
       match es with
       | #[t] => `(GAction.K $t)
@@ -330,10 +334,6 @@ def elabTamActionPat (vars : List (Name × Nat)) (stx : Syntax) : MacroM (TSynta
   | `(tamAction| $f:ident($args:tamTerm,*)) => do
     let es ← args.getElems.mapM (elabTamTermPat vars)
     match f.getId.toString with
-    | "Fresh" =>
-      match es with
-      | #[t] => `(GActionPattern.Fresh $t)
-      | _ => Macro.throwErrorAt stx "Fresh takes exactly one argument"
     | "K" =>
       match es with
       | #[t] => `(GActionPattern.K $t)
