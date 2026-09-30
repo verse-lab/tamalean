@@ -1,5 +1,5 @@
-import TamaleanCore.DerivedSources
-import TamaleanCore.Anchoring
+import TamaleanCore.Proof.Sources.DerivedSources
+import TamaleanCore.Proof.Sources.Anchoring
 import TamaleanMinimalExample.NonceSecrecy
 
 /-!

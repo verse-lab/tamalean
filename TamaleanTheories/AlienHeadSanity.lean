@@ -1,4 +1,4 @@
-import TamaleanCore.DestructorAlienHead
+import TamaleanCore.Theory.DestructorAlienHead
 import TamaleanTheories.Xor.Composable
 import TamaleanTheories.DHGroup.Composable
 

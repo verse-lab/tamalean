@@ -1,6 +1,6 @@
 import TamaleanTheories.Xor.Theory
 import TamaleanTheories.Xor.Composable
-import TamaleanCore.TheorySources
+import TamaleanCore.Proof.Sources.TheorySources
 
 /-!
 # `KU` sources over xor

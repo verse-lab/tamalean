@@ -1,6 +1,6 @@
 import TamaleanMinimalExample.DhTranslated
-import TamaleanCore.KeyedOrigin
-import TamaleanCore.ACLayerAtoms
+import TamaleanCore.Proof.Invariants.KeyedOrigin
+import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanTheories.DH.PossCover
 
 /-!

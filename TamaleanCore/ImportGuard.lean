@@ -1,11 +1,11 @@
-import TamaleanCore.RefutationSearch
-import TamaleanCore.RefutationInteractive
-import TamaleanCore.LemmaReuse
-import TamaleanCore.RTheoryFresh
-import TamaleanCore.FreshSafeOnConstructors
-import TamaleanCore.ConstructorSources
-import TamaleanCore.GroundLayer
-import TamaleanCore.KeyedOrigin
+import TamaleanCore.Search.RefutationSearch
+import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanCore.Proof.Checker.LemmaReuse
+import TamaleanCore.Theory.RTheoryFresh
+import TamaleanCore.Proof.Sources.FreshSafeOnConstructors
+import TamaleanCore.Proof.Sources.ConstructorSources
+import TamaleanCore.Theory.GroundLayer
+import TamaleanCore.Proof.Invariants.KeyedOrigin
 
 /-!
 # The plan search is built on Lean alone

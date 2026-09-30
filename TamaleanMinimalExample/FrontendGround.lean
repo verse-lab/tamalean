@@ -1,5 +1,5 @@
-import TamaleanCore.TamarinFrontend
-import TamaleanCore.GroundConservative
+import TamaleanCore.Frontend.TamarinFrontend
+import TamaleanCore.Normalized.GroundConservative
 import TamaleanTheories.DHGroup
 
 /-!

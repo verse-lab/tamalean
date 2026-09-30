@@ -1,9 +1,9 @@
 import Mathlib.Tactic.Lemma
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
-import TamaleanCore.TamarinFile
-import TamaleanCore.DSL
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Frontend.TamarinFile
+import TamaleanCore.Frontend.DSL
+import TamaleanCore.Tactics.RefutationInteractive
 
 /-!
 # `minimal.spthy`, read as written

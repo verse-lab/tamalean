@@ -1,6 +1,6 @@
 import TamaleanTheories.DH.Theory
-import TamaleanCore.SpineSpec
-import TamaleanCore.DestructorLayer
+import TamaleanCore.Theory.SpineSpec
+import TamaleanCore.Theory.DestructorLayer
 
 /-!
 # What the attacker can know of honest exponents, over the exponent-commutation fragment

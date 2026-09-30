@@ -1,6 +1,6 @@
-import TamaleanCore.AtomicSources
-import TamaleanCore.KeyedExtraction
-import TamaleanCore.ConstructorSources
+import TamaleanCore.Proof.Sources.AtomicSources
+import TamaleanCore.Proof.Sources.KeyedExtraction
+import TamaleanCore.Proof.Sources.ConstructorSources
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.HybridChecks
@@ -289,7 +289,7 @@ def derivedHonestFreshKUFlatSources : SourceRefinement registry where
 open TamaleanCore.DerivedSources.Keyed in
 /-- `KU` of every other constructor application — a pair, a hash — by the generic
 `compoundKUSchemas`: constructed from the arguments, or extracted from an output at a position
-that could be the query (`TamaleanCore.ConstructorSources`).  For `KU(<'1', x>)` that is Tamarin's
+that could be the query (`TamaleanCore.Proof.Sources.ConstructorSources`).  For `KU(<'1', x>)` that is Tamarin's
 split into `KU('1')` and `KU(x)`, plus the coercion of the pair the attacker decrypts out of the
 first message, which Tamarin's normal form rules out and Tamalean's traces do not.  Every
 hypothesis is a registry `decide` except the atomicity oracle. -/

@@ -1,5 +1,5 @@
 import TamaleanDHExample.Model
-import TamaleanCore.DSL
+import TamaleanCore.Frontend.DSL
 import TamaleanTheories.DH.DeterminateMatch
 
 /-!
@@ -166,7 +166,7 @@ from the responder.
 
 Upstream this is annotated `[sources]`, which in Tamarin means it is used to
 refine the precomputed sources rather than being a property of interest.  The
-framework's corresponding device is a `SourceRefinement` (see `Sources.lean`);
+framework's corresponding device is a `SourceRefinement` (see `SourceSets.lean`);
 stating it *also* as a trace property, as here, is what lets it be proved and
 read like the other lemmas. -/
 def types : Prop :=

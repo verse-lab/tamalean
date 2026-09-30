@@ -1,6 +1,6 @@
 import TamaleanTheories.Xor.Theory
-import TamaleanCore.DestructorLayer
-import TamaleanCore.SpineSubterm
+import TamaleanCore.Theory.DestructorLayer
+import TamaleanCore.Theory.SpineSubterm
 
 /-!
 # xor is composable

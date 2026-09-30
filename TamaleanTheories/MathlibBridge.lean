@@ -1,5 +1,5 @@
-import TamaleanCore.Collections
-import TamaleanCore.RefutationVisualize
+import TamaleanCore.Prelude.Collections
+import TamaleanCore.Tactics.RefutationVisualize
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Set.Image
 import Mathlib.Tactic.Linter.UnusedTactic
@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linter.UnusedTactic
 # `TamaleanCore`'s collections agree with Mathlib's
 
 `TamaleanCore` states its trace semantics over its own `Multiset`, `Finset` and `Set`
-(`TamaleanCore/Collections.lean`), so that it needs no Mathlib.  This file, which imports both,
+(`TamaleanCore/Prelude/Collections.lean`), so that it needs no Mathlib.  This file, which imports both,
 shows that nothing a theorem states changes by that:
 
 * `Multiset α` is Mathlib's `Multiset α` (the identity `toMathlib` is a bijection), and `0`,

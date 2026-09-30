@@ -1,5 +1,5 @@
 import TamaleanTheories.DHGroup.Composable
-import TamaleanCore.LayerAtoms
+import TamaleanCore.Theory.LayerAtoms
 
 /-!
 # DH-layer atoms: normalization rearranges and cancels them, never invents one
@@ -27,7 +27,7 @@ the old law (`LayerAtomsClosed.alien_subterm`, re-deriving `rtheory_alien_subter
 
 The generic layer-atom machinery (`layerAtoms`, `LayerAtomsClosed`, the normalized form
 `LayerAtomsClosed.norm_func`, the alien-subterm consequence, and the lift through a destructor
-layer `destrTop_layerAtomsClosed`) is in `TamaleanCore.LayerAtoms`.  This file proves the law
+layer `destrTop_layerAtomsClosed`) is in `TamaleanCore.Theory.LayerAtoms`.  This file proves the law
 for the DH group: the layer is `dhLayer S = !opaqueGate S`, and the law follows from the
 normalizer's structure — a Lankford normal form `genc P Q` is a `mult`/`inv` comb over the
 bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments

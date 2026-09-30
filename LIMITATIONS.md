@@ -150,7 +150,7 @@ selected refinement, with no composition/overlap diagnostics.
 
 Refinements, hand-written or derived (§3), are `SourceRefinement` values for a
 fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
-`TermSourceRefinement` wrapper (`Sources.lean`, unused by the models) expands a
+`TermSourceRefinement` wrapper (`SourceSets.lean`, unused by the models) expands a
 `KU`-only term refinement, optionally with AND--OR cases, into a
 `SourceRefinement`.
 
@@ -163,7 +163,7 @@ reduction first tries the selected proof-carrying AND--OR refinement and
 otherwise branches over `(registry.resolveSources refs F).rules`. Without
 `using`, a tactic takes the registry's `DefaultSources` instance, which is `[]`
 — conservative raw-source behavior — unless the model registers its own list
-(`Sources.lean`).
+(`SourceSets.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan

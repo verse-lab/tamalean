@@ -1,8 +1,8 @@
 import Mathlib.Tactic.Lemma
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
-import TamaleanCore.Term
-import TamaleanCore.ACNormalize
+import TamaleanCore.Syntax.Term
+import TamaleanCore.Theory.ACNormalize
 
 open TamaleanCore
 
@@ -40,7 +40,7 @@ variable {TSig : GTermSignature}
 
 The term order (`cmp`/`le`), sorted insertion and the spine algebra
 (`spineOf`/`rebuild`/`canonTop`) were born here and are now the generic modules
-`TamaleanCore/TermOrder.lean`, `SortedInsert.lean`, `Spine.lean`, so an AC engine can
+`TamaleanCore/Theory/TermOrder.lean`, `SortedInsert.lean`, `Spine.lean`, so an AC engine can
 share them without importing DH.  The names below are aliases of those constants:
 `DH.cmp`, `DH.le`, `DH.sortedInsert`, `DH.spineOf`, `DH.rebuild`, `DH.canonTop` are
 unchanged for every client. -/
@@ -51,7 +51,7 @@ export TamaleanCore.Spine (spineOf rebuild canonTop)
 
 /-! ## The normalizer, as an instance of the spine engine
 
-`TamaleanCore/ACNormalize.lean` builds one normalizer out of a list of spine
+`TamaleanCore/Theory/ACNormalize.lean` builds one normalizer out of a list of spine
 declarations.  The DH fragment is the one-declaration, base-not-in-the-bag case, so
 `dhNorm` is *defined* as that instance rather than recursing again: `AC.acSpec`'s
 `baseInBag := false` branch literally calls `Spine.canonTop`, which is what the old

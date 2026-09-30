@@ -1,12 +1,12 @@
 import TamaleanTheories.DH.Theory
-import TamaleanCore.TheorySources
+import TamaleanCore.Proof.Sources.TheorySources
 
 open TamaleanCore
 
 /-!
 # DH source lemmas
 
-The theory-generic source lemmas of `TamaleanCore.TheorySources`, instantiated at the
+The theory-generic source lemmas of `TamaleanCore.Proof.Sources.TheorySources`, instantiated at the
 DH carrier `TamaleanTheories.DH.theory`: every constructor but `exp` is injective modulo
 DH (`theory_headInjective`), and `KU` of such a constructor was coerced from `KD` or
 built from `KU` of its arguments (`ku_nonExp_sources`).

@@ -1,10 +1,10 @@
 import TamaleanTheories.DHGroup.Atoms
-import TamaleanCore.TheoryExposure
+import TamaleanCore.Proof.Invariants.TheoryExposure
 
 /-!
 # The exposure law for Tamarin's DH theory with a model's destructors
 
-`TamaleanCore.TheoryExposure` proves the exposure law for any certified theory with
+`TamaleanCore.Proof.Invariants.TheoryExposure` proves the exposure law for any certified theory with
 destructors from the theory's layer-atom law.  For Tamarin's `diffie-hellman` that law is
 `top_layerAtomsClosed`.  A model over DH gets its exposure law from here for its carrier
 `GTheory.ofRTheory (RTheory.withDestructors (rtheory S) D …)` (the base registry, for a model

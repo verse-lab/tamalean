@@ -1,5 +1,5 @@
 import TamaleanTheories.ACU
-import TamaleanCore.RTheory
+import TamaleanCore.Theory.RTheory
 
 open TamaleanCore
 

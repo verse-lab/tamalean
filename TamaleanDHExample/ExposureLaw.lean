@@ -4,7 +4,7 @@ import TamaleanTheories.DHGroup.Exposure
 /-!
 # The model's carrier, for the generic exposure analysis
 
-`TamaleanCore.ExposureCover` derives where an honest fresh name can reach the attacker from
+`TamaleanCore.Proof.Invariants.ExposureCover` derives where an honest fresh name can reach the attacker from
 the rules alone, given which argument positions expose (`OpenTable`) and one law of the
 carrier (`ExposureLaw`: normalization never invents exposure).  For this model's carrier —
 Tamarin's DH group with the model's six destructor equations — both are generic: the table is

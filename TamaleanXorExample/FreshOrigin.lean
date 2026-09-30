@@ -1,5 +1,5 @@
 import TamaleanXorExample.Secrecy
-import TamaleanCore.FreshOrigin
+import TamaleanCore.Proof.Invariants.FreshOrigin
 
 /-!
 # LAK06: state provenance and the fresh-origin law

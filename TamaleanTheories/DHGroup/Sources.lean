@@ -1,6 +1,6 @@
 import TamaleanTheories.DHGroup.Theory
 import TamaleanTheories.DHGroup.Composable
-import TamaleanCore.TheorySources
+import TamaleanCore.Proof.Sources.TheorySources
 
 /-!
 # `KU` sources over the full DH theory

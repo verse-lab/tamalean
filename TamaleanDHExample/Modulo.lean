@@ -1,7 +1,7 @@
 import TamaleanDHExample.Trace
 import TamaleanDHExample.Properties
-import TamaleanCore.QuotientTransfer
-import TamaleanCore.GroundConservative
+import TamaleanCore.Normalized.QuotientTransfer
+import TamaleanCore.Normalized.GroundConservative
 import TamaleanTheories.DHGroup
 
 /-!

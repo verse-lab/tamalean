@@ -1,8 +1,8 @@
 import Mathlib.Tactic.Lemma
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
-import TamaleanCore.Theory
-import TamaleanCore.ModuloTheory
+import TamaleanCore.Theory.Theory
+import TamaleanCore.Normalized.ModuloTheory
 
 open TamaleanCore
 
