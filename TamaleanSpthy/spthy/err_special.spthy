@@ -1,0 +1,5 @@
+theory ErrSpecial
+begin
+// `Out` is produced, never consumed: Tamarin rejects it in a premise
+rule Echo: [ Out(x) ] --> [ Out(x) ]
+end

@@ -1,0 +1,5 @@
+theory ErrUnbound
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ ]
+lemma unbound: "All n #i. Start(n) @ #i ==> n = m"
+end

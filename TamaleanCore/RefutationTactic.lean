@@ -633,6 +633,14 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
         introPrefixAndAntecedent g' (acc.push x)
   | _ => throwError "check: no antecedent to introduce{indentExpr tgt}"
 
+/-- Unfold the head of a statement until it is `ModuloTheory.Holds` (or nothing unfolds). -/
+partial def exposeHolds (e : Expr) : MetaM Expr := do
+  if e.isAppOf ``TamaleanCore.ModuloTheory.Holds || e.isAppOf ``TraceFormula.HoldsE then
+    return e
+  match ← unfoldDefinition? e with
+  | some e' => exposeHolds e'
+  | none => return e
+
 /-- Enter a property goal, in either of its two shapes.
 
 * the **shallow** shape `∀ x⃗ i⃗, registry.forallTraces fun dt => hyp → conseq`, as
@@ -655,6 +663,13 @@ def enterPropertyGoal (g : MVarId) : Lean.Elab.Tactic.TacticM (Array FVarId × F
       -- modulo-E shape: spend faithfulness, then unfold the interpreter
       -- `ModuloTheory.Holds` is an abbreviation for `HoldsE`, so the goal may present as
       -- either; spend faithfulness in both cases.
+      -- A goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to
+      -- the `ModuloTheory.Holds` it names, so that the bridge's rewrite finds it.
+      let g ← do
+        let t ← instantiateMVars (← g.getType)
+        if t.isAppOf ``TamaleanCore.ModuloTheory.Holds || t.isAppOf ``TraceFormula.HoldsE then
+          pure g
+        else g.replaceTargetDefEq (← exposeHolds t)
       let g ← do
         let (gs, _) ← Lean.Elab.runTactic g
           (← `(tactic| rw [TamaleanCore.ModuloTheory.holds_iff]))

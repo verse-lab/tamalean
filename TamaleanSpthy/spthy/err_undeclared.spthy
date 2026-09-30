@@ -1,0 +1,5 @@
+theory ErrUndeclared
+begin
+// `senc` without `builtins: symmetric-encryption`: Tamarin rejects it
+rule Send: [ Fr(~k), Fr(~m) ] --> [ Out(senc(~m, ~k)) ]
+end

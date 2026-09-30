@@ -13,6 +13,7 @@ import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.FreshLabel
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
+import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK

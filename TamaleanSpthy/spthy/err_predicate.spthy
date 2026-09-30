@@ -1,0 +1,5 @@
+theory ErrPredicate
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ ]
+lemma started: "All n #i. Start(n) @ #i ==> Fresh(n)"
+end

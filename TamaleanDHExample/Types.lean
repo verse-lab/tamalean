@@ -485,8 +485,11 @@ theorem axiom_carrier : ∀ ax ∈ axioms, ∃ (h : Fun) (ps : List protocolSig.
     rtheory.isOpaque h = true ∧ ax.rule.rhs ∈ ps := by
   intro ax hax
   simp only [axioms, List.mem_cons, List.not_mem_nil, or_false] at hax
-  rcases hax with rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hax with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact ⟨.sign, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide, by decide, by decide, by decide⟩
+  rotate_right 2
+  · exact ⟨.pair, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide, by decide, by decide, by decide⟩
+  · exact ⟨.pair, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide, by decide, by decide, by decide⟩
   all_goals exact ⟨.format, [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩,
     .metaVar ⟨4⟩], by decide, by decide, by decide, by decide⟩
 

@@ -230,11 +230,11 @@ Tamalean differs in two ways, on purpose:
    `GAction.Fresh` (`GActionPattern.Fresh` in a rule). It is a constructor of its
    own, next to `K` and `KU`, so it is never a protocol action: no protocol rule can
    log it (`GProtocolRule.actionsProtocolOnly`), and a model's own action named
-   `Fresh` is a `ProtoAction`. It has no surface spelling: in the property DSL,
-   `Fresh(…)` is a protocol action, as in Tamarin, so MinimalPSK's `i1Send` logs
-   `minimal.spthy`'s own `Fresh(~n)`, as `I_1_send` does, and its lemmas speak
-   about that action. A statement about the built-in action is written in Lean
-   with the constructors; renderings print it `FreshBuiltin(t)`.
+   `Fresh` is a `ProtoAction`. It has no surface spelling: in the property DSL and
+   in a `.spthy` file, `Fresh(…)` is a protocol action, as in Tamarin, so
+   `minimal.spthy`'s `Fresh(~n)` (logged by `I_1_send`) is read verbatim. A
+   statement about the built-in action is written in Lean with the constructors;
+   renderings print it `FreshBuiltin(t)`.
 2. **Trace validity is stated on that label.** `GDetailedTrace.FreshUnique`
    (`Semantics.lean`) says that two steps whose labels contain the same built-in
    `Fresh t` are the same step. Tamarin's DG4 — two steps concluding the same
@@ -273,8 +273,8 @@ Both differences are safe:
   another shape; its registry fails `frFromFreshB`, and the equivalence says nothing
   about it. Every registry built the standard way, the default attacker rules
   followed by protocol-role rules, passes the check
-  (`GRuleRegistry.frFromFresh_of_default`), and the `tamarin_theory` command emits
-  every model in that shape. The case
+  (`GRuleRegistry.frFromFresh_of_default`), and the `tamarin_theory` command, which
+  the `.spthy` reader goes through, emits every model in that shape. The case
   studies also check it by `decide` (`TamaleanMinimalExample/FreshLabel.lean` for
   MinimalPSK, `TamaleanDHExample/FreshLabel.lean` for `dh.spthy`, and the models'
   source analyses, which need it).
@@ -407,6 +407,14 @@ Additional DSL restrictions:
   guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
   equality whose other side is guarded fixes it. Unguarded formulas are
   rejected.
+
+Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
+Tamarin's own formula grammar. What the core cannot represent is an error
+reported at its `path:line:column`, never skipped: among others restrictions,
+`last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
+equivalence lemmas, a lemma quantifier over fresh or public names, and a
+reducible function symbol in a lemma term (the module doc of
+`TamarinFile.lean` has the full list).
 
 The legacy `tamarin_check` tactic path, which accepted a different fragment
 with its own certificate format, has been removed; refutation plans are the

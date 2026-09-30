@@ -14,6 +14,8 @@ Tamarin's FULL DH theory (`TamaleanTheories.DHGroup.theory`).  Here we write
 `DHNormalizeDemo`) are stated for that fragment; results here are modulo the fragment, not
 Tamarin's DH theory.  (Stage M of the AC-engine plan moves the DH example to the full
 theory.)  Every instantiated fact/action is normalized before it reaches a trace or state.
+Tamarin's implicit pairing (`pair`, `fst`, `snd` and the projection equations) is part of the
+model, as in Tamarin.
 -/
 
 open TamaleanCore.Frontend

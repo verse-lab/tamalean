@@ -34,10 +34,12 @@ Dolev–Yao rules it has the KD-side theory-deconstruction rules for `xor` (Tama
 All are lexical or forced by the frontend.  None changes a rule, an equation or a lemma.
 
 * `theory LAK06 begin … end` is `tamarin_theory LAK06 … end`.
-* `builtins: xor, hashing` is `builtins: xor` plus `functions: h/1`.  The frontend accepts
-  only equational builtins, and Tamarin's `hashing` is exactly one free unary symbol `h`.
-* Tamarin's pairing is built in: `pair/2` with `fst(<x, y>) = x`, `snd(<x, y>) = y`.  Here it
-  is declared explicitly (`functions: pair/2, fst/1, snd/1` and the two `equations:`).
+* `builtins: xor, hashing` is `builtins: xor` plus `functions: h/1`, which declares exactly
+  what `hashing` does (Tamarin's `hashing` is one free unary symbol `h`).  The frontend now
+  accepts `hashing` itself; the model keeps the form it was written in.
+* Tamarin's pairing is built in: `pair/2` with `fst(<x, y>) = x`, `snd(<x, y>) = y`, and so it
+  is in the frontend.  Here it is also declared explicitly (`functions: pair/2, fst/1, snd/1`
+  and the two `equations:`), which both tools accept as a restatement.
   `<a, b, c>` is the right-nested pair `<a, <b, c>>` in both tools.
 * `XOR` is `⊕`.  The frontend does not support the `XOR` spelling, which would have to be a
   global Lean token.  Both are infix xor; a chain `a ⊕ b ⊕ c` parses left-nested, which is

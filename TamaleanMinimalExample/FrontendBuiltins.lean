@@ -8,7 +8,8 @@ import TamaleanTheories.Multiset
 # Frontend builtins: one small `tamarin_theory` per equational builtin
 
 Each block below selects one equational builtin and checks, by `rfl`, that the emitted
-registry carries exactly the certified theory carrier from `TamaleanTheories`:
+registry's theory is the certified theory carrier from `TamaleanTheories` with Tamarin's
+implicit pair projections layered on top as destructors (`RTheory.withDestructors`):
 
 * `diffie-hellman` — Tamarin's full DH theory, `TamaleanTheories.DHGroup.theory`
   (`^`, `*`, `inv(·)`, `one` (also the literal `1`), `DH_neutral`);
@@ -52,9 +53,11 @@ rule L5: [Fr(~x)] --> [Out(DH_neutral^~x)]
 rule R5: [Fr(~x)] --> [Out(DH_neutral)]
 end
 
-example : FbDHG.registry.theory =
-    TamaleanTheories.DHGroup.theory FbDHG.protocolSig
-      ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩ := rfl
+example : FbDHG.registry.theory = GTheory.ofRTheory FbDHG.rtheory := rfl
+example : FbDHG.rtheory.equations =
+    (TamaleanTheories.DHGroup.rtheory FbDHG.theorySymbols).equations
+      ++ FbDHG.destructors.equations := rfl
+example : FbDHG.axioms = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 
 section
 open FbDHG
@@ -96,7 +99,10 @@ rule R1: [Fr(~x), Fr(~y)] --> [Out('g'^~y^~x)]
 rule R2: [Fr(~x), Fr(~y)] --> [Out('g'^~x)]
 end
 
-example : FbDHC.registry.theory = TamaleanTheories.DH.theory FbDHC.protocolSig .exp := rfl
+example : FbDHC.registry.theory = GTheory.ofRTheory FbDHC.rtheory := rfl
+example : FbDHC.rtheory.equations =
+    (RTheory.ofAC (AC.towerSpec₁ FbDHC.Fun.exp)).equations ++ FbDHC.destructors.equations :=
+  rfl
 
 section
 open FbDHC
@@ -118,7 +124,10 @@ rule L4: [Fr(~x)] --> [Out(~x ⊕ ~x)]
 rule R4: [Fr(~x)] --> [Out(zero)]
 end
 
-example : FbXor.registry.theory = TamaleanTheories.Xor.theory FbXor.protocolSig .xor .zero := rfl
+example : FbXor.registry.theory = GTheory.ofRTheory FbXor.rtheory := rfl
+example : FbXor.rtheory.equations =
+    (TamaleanTheories.Xor.xorTheory FbXor.Fun.xor FbXor.Fun.zero).equations
+      ++ FbXor.destructors.equations := rfl
 
 section
 open FbXor
@@ -142,7 +151,9 @@ rule L2: [Fr(~x), Fr(~y)] --> [Out(~x + ~x)]
 rule R2: [Fr(~x), Fr(~y)] --> [Out(~x)]
 end
 
-example : FbMset.registry.theory = TamaleanTheories.Multiset.theory FbMset.protocolSig .mun := rfl
+example : FbMset.registry.theory = GTheory.ofRTheory FbMset.rtheory := rfl
+example : FbMset.rtheory.equations =
+    (RTheory.ofAC (AC.acSpec₁ FbMset.Fun.mun)).equations ++ FbMset.destructors.equations := rfl
 
 section
 open FbMset
@@ -164,11 +175,11 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: unsupported builtin `signing` (supported: diffie-hellman, diffie-hellman-commutation, xor, multiset)
+error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, and the non-Tamarin diffie-hellman-commutation)
 -/
 #guard_msgs in
 tamarin_theory FbErrUnknown
-builtins: signing
+builtins: bilinear-pairing
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
