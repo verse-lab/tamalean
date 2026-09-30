@@ -54,6 +54,7 @@ TamaleanCore.Registry	TamaleanCore.Normalized.Registry
 TamaleanCore.Semantics	TamaleanCore.Normalized.Semantics
 TamaleanCore.TraceFormula	TamaleanCore.Normalized.TraceFormula
 TamaleanCore.TraceReplay	TamaleanCore.Normalized.TraceReplay
+TamaleanCore.GuardedInvariance	TamaleanCore.NonRedundant.GuardedInvariance
 TamaleanCore.Redundancy	TamaleanCore.NonRedundant.Redundancy
 TamaleanCore.BackwardSearch	TamaleanCore.Proof.Matching.BackwardSearch
 TamaleanCore.CertCheck	TamaleanCore.Proof.Matching.CertCheck

@@ -624,9 +624,9 @@ is written with `tamarinProperty`, read from a `.spthy` file, or written by
 hand. For a formula that mentions no `KU` action, whose time quantifiers are all
 guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
 Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
-silent steps, which such a formula cannot see (Tamarin's Lemma 19; in Tamalean
-this bridge is proved so far only for criteria whose elimination changes no
-trace, see below). For a lemma that mentions `KU` the readings may differ:
+silent steps, which such a formula cannot see (Tamarin's Lemma 19; the bridge is
+proved for all criteria, see below). For a lemma that mentions `KU` the
+readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
@@ -650,15 +650,21 @@ may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
 not `KU` actions). The soundness of a lemma over every trace never depends on the
-criteria; they only affect proof search. The bridge from every trace to the non-redundant ones is proved
-for criteria whose elimination changes no trace
-(`RedundancyCriteria.holds_iff_of_eliminate_id`), not yet for criteria in
-general, which needs Tamarin's Lemma 19 (a guarded formula sees only the labels
-an elimination keeps).
+criteria; they only affect proof search. The bridge from every trace to the
+non-redundant ones is proved for all criteria (`RedundancyCriteria.holds_iff`,
+and `RedundancyCriteria.sat_iff` for witnesses), from Tamarin's Lemma 19: a
+bridgeable formula has the same value on any two traces with the same labels once
+`KU` actions and silent steps are dropped (`TraceFormula.evalT_congr_kuFreeLabels`,
+`GuardedInvariance.lean`), and an elimination keeps those labels. No atom of the
+property logic compares a time point with the length of a trace or names its last
+position, so no atom besides `KU` actions has to be excluded. The negation of a
+bridgeable formula is bridgeable, so the bridge also turns a counterexample on any
+trace into one on a non-redundant trace (`RedundancyCriteria.eliminate_counterexample`).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
-lemma of a model whose criteria the bridge applies to, and a statement over
-non-redundant traces, are entered over non-redundant traces by `refute_enter`
+lemma of a model whose criteria's elimination is definitionally the identity (the
+tactics cross the bridge only for those yet), and a statement over non-redundant
+traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,

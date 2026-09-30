@@ -655,9 +655,10 @@ model's redundancy criteria `R` keep (`checkPlanR_sound`, with the hypothesis
   (`ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id`) when `bridge?` finds it applies:
   the option `tamalean.redundancyBridge` is on, the registry has a `HasRedundancyCriteria`
   instance, the formula is bridgeable (`TraceFormula.bridgeableB`: no `KU` action, time-guarded,
-  closed), and the bridge is proved for the criteria: for now, when their elimination changes no
-  trace, as for `RedundancyCriteria.none`.  `bridge?` also produces the evidence the bridge takes,
-  and the entry applies the bridge only through it.
+  closed), and the criteria's elimination is definitionally the identity, as for
+  `RedundancyCriteria.none`: the tactics do not cross the bridge for all criteria
+  (`ModuloTheory.holds_iff_holdsNonRedundant`) yet.  `bridge?` also produces the evidence the
+  bridge takes, and the entry applies the bridge only through it.
 * Any other goal, the checker's shallow reading among them, is refuted over every trace.
 
 `refute_enter`, which has no plan, and `check_open_partial`, whose open leaves the user proves,
@@ -761,8 +762,8 @@ structure BridgeEvidence where
 /-- **The gate of the bridge**, for a lemma over every trace of `registry` with formula `φ`: the
 bridge and its evidence, or `none` when it does not apply: the option `tamalean.redundancyBridge`
 is off, the registry has no `HasRedundancyCriteria` instance, `φ` is not bridgeable, or the
-criteria's elimination is not definitionally the identity (the bridge for criteria in general is
-still to come).  The mode decision and the entry both go through it. -/
+criteria's elimination is not definitionally the identity (the tactics do not cross the bridge for
+all criteria yet).  The mode decision and the entry both go through it. -/
 def bridge? (registry φ : Expr) : MetaM (Option BridgeEvidence) := do
   unless tamalean.redundancyBridge.get (← getOptions) do return none
   let some inst ← synthInstance? (← mkAppM ``HasRedundancyCriteria #[registry]) | return none

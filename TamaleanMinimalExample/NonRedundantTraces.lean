@@ -22,8 +22,9 @@ What is checked here:
   explicit ones;
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
   the composition obligation, and a model declaring them as its criteria;
-* criteria whose elimination is the identity only propositionally, which the bridge does not
-  cover yet;
+* the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode;
+* criteria whose elimination is the identity only propositionally, which the tactics do not
+  cross the bridge for yet;
 * how the tactics enter a goal: a bridgeable lemma over non-redundant traces when it is entered
   without a plan (`refute_enter`, which introduces `hnonredundant`), a lemma that mentions `KU`
   over every trace, even when the entry over non-redundant traces is asked for; and `certify`'s
@@ -116,6 +117,16 @@ example {φ : TraceFormula S} (h : ModuloTheory.SatNonRedundant registry φ) :
 example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
     ModuloTheory.SatNonRedundant registry φ :=
   (ModuloTheory.sat_iff_satNonRedundant_of_eliminate_id hb fun _ => rfl).mp h
+
+/-- The same through the bridge for all criteria. -/
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
+    ModuloTheory.SatNonRedundant registry φ :=
+  (ModuloTheory.sat_iff_satNonRedundant hb).mp h
+
+/-- An attack on a bridgeable lemma is an attack on the model's non-redundant traces. -/
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ ModuloTheory.Holds registry φ) :
+    ¬ ModuloTheory.HoldsNonRedundant registry φ :=
+  (ModuloTheory.not_holds_iff_not_holdsNonRedundant hb).mp h
 
 set_option maxRecDepth 8000 in
 /-- A hand-written statement over the model's non-redundant traces. -/
@@ -220,6 +231,12 @@ example : (tamarinFormula All a b c d n #i #j.
     registry :=
   (userCriteria.holds_iff_of_eliminate_id fun _ => rfl).mpr register_fresh_unique_user_steps
 
+/-- The same through the bridge for all criteria, which takes the side condition instead. -/
+example : (tamarinFormula All a b c d n #i #j.
+      Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j : TraceFormula S).Holds
+    registry :=
+  (userCriteria.holds_iff (by decide)).mpr register_fresh_unique_user_steps
+
 section Declared
 
 /-- A model that declares the user's criteria as its own: here MinimalPSK, locally. -/
@@ -245,9 +262,9 @@ end Declared
 
 /-! ### Criteria whose elimination is the identity only propositionally
 
-`dt ++ []` is `dt`, but not by `rfl`: the bridge is proved only for eliminations that are
-definitionally the identity, so a lemma over every trace stays there, while a statement over the
-non-redundant traces is still entered over them. -/
+`dt ++ []` is `dt`, but not by `rfl`: the tactics cross the bridge only for eliminations that are
+definitionally the identity yet, so a lemma over every trace stays there, while a statement over
+the non-redundant traces is still entered over them. -/
 
 /-- A criterion whose elimination appends nothing. -/
 def appendNilStep :

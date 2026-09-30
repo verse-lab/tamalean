@@ -32,6 +32,7 @@ import TamaleanCore.Proof.Sources.FreshChase
 import TamaleanCore.Normalized.Freshness
 import TamaleanCore.Theory.FreshSubterm
 import TamaleanCore.Proof.Sources.FreshSourcesWeak
+import TamaleanCore.NonRedundant.GuardedInvariance
 import TamaleanCore.Proof.Uniqueness.Lineage
 import TamaleanCore.Proof.Uniqueness.LineageCheck
 import TamaleanCore.Proof.Sources.KeyedExtraction
