@@ -119,6 +119,12 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   transparent := e.transparent
   transparent_sound := e.transparent_sound
 
+/-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
+evidence for a reduction. -/
+def _root_.TamaleanCore.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
+    (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
+  !R.patterns.isEmpty || !e.transparent.isEmpty
+
 /-! ## Eager splitting of transparent constructor applications -/
 
 /-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the

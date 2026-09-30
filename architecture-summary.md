@@ -69,7 +69,8 @@ a proof by a plan that uses no reduction needing them (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
 at all. A lemma that mentions `KU` is always refuted
 over every trace; stating it over the model's non-redundant traces by hand
-(`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading.
+(`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading, and
+a failure of `certify` on such a lemma says so.
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
 tactic the negated consequent of that shallow reading is *reflected once* into a

@@ -26,7 +26,8 @@ What is checked here:
   do criteria without the evidence;
 * the forbidden pattern closing a leaf that names a coerced pair;
 * `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace (`CertifiedProofs`), proved by
-  `certify` as an explicit statement over non-redundant traces, in one split;
+  `certify` as an explicit statement over non-redundant traces, in one split; stated over every
+  trace it still fails, and the failure says how to state Tamarin's reading;
 * the proofs' axioms.
 -/
 
@@ -216,6 +217,23 @@ example :
 theorem ku_pair_component_before :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
+  certify
+
+/-!
+Over every trace the lemma still fails, and the failure says why the bridge does not apply (the
+lemma mentions `KU`) and how to state Tamarin's reading.  The note is decided from the statement:
+no second search runs for it.  (`DeadEnds` pins the whole report.)
+-/
+
+/--
+error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  needed by i1Send at #6
+note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
+path from the goal (10 steps):
+-/
+#guard_msgs (substring := true) in
+set_option maxRecDepth 8000 in
+example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
   certify
 
 /-! ## Which proofs go through non-redundant traces -/

@@ -863,19 +863,42 @@ private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr) : TacticM 
     closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) plan
   replaceMainGoal []
 
+/-- **The note a failure carries when the bridge does not apply** (`Search.bridgeNote`), for a
+lemma over every trace of `registry` with formula `φ`: when the option `tamalean.redundancyBridge`
+is on, the registry has a `HasRedundancyCriteria` instance whose criteria have hooks, and `φ` is
+not bridgeable, the note, which says why the bridge does not apply (the lemma mentions `KU`, is
+not time-guarded, or is not closed) and how to state the lemma over non-redundant traces; `none`
+otherwise.  Decided from the statement alone: no search runs for it. -/
+def bridgeNote? (registry φ : Expr) : MetaM (Option String) := do
+  unless tamalean.redundancyBridge.get (← getOptions) do return none
+  let some inst ← synthInstance? (← mkAppM ``HasRedundancyCriteria #[registry]) | return none
+  if ← bridgeable φ then return none
+  let criteria ← mkAppOptM ``HasRedundancyCriteria.criteria #[none, some registry, some inst]
+  -- the evidence is the last argument: `mkAppOptM` synthesizes it
+  let hooks ← mkAppOptM ``RedundancyCriteria.hasHooks #[none, none, some criteria, none]
+  unless (← kernelWhnf hooks).isConstOf ``Bool.true do return none
+  let isTrue := fun (e : Expr) => do return (← kernelWhnf e).isConstOf ``Bool.true
+  let ku ← isTrue (← mkAppM ``TraceFormula.mentionsKU #[φ])
+  let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
+  let guarded ← isTrue (← mkAppM ``NNFFormula.timeGuarded #[nnf])
+  let why := if ku then "the lemma mentions `KU`"
+    else if !guarded then "the lemma is not time-guarded" else "the lemma is not closed"
+  return some (Search.bridgeNote why ku)
+
 /-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
 leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
 
 The search runs with the criteria `searchR?` (else those of the leaf, `searchCriteria`): over
-non-redundant traces it splits pairs eagerly.
+non-redundant traces it splits pairs eagerly.  `notes` are printed with a failure's report after
+its dead end's details (the note of a lemma the bridge does not apply to, `bridgeNote?`).
 
 `reenter?` enters the goal again over non-redundant traces, for `certify` on a goal it entered
 over every trace although it admits them: it is run when the plan uses a reduction that needs
 non-redundant traces, and the plan closes the leaf it leaves. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none)
-    (searchR? : Option Expr := none) : TacticM Unit := do
+    (searchR? : Option Expr := none) (notes : List String := []) : TacticM Unit := do
   let g ← getMainGoal
   let (plan, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
@@ -888,7 +911,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let planD ← match ← evalPlanReport
-        (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, R, fuelE, ctx, raise]) with
+        (← mkAppM ``Search.synthPlanReport
+          #[registry, refsExpr, R, fuelE, ctx, raise, toExpr notes]) with
       | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
     let (nodes, splits) := planDStats planD
@@ -936,6 +960,10 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   -- the criteria the goal admits: the search splits pairs eagerly over their traces
   let searchR? ← nonRedundantCriteria? st
   let admitsNonRedundant := searchR?.isSome
+  -- a lemma the bridge does not apply to gets a note on failure (`bridgeNote?`)
+  let note? ← match st with
+    | .holds (some registry) φ => bridgeNote? registry φ
+    | _ => pure none
   let saved ← saveState
   refuteEnterCore refsStx? (mode? := some .allTraces)
   if (← getGoals).isEmpty then return
@@ -949,7 +977,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel reenter? (searchR? := searchR?)
+    refsStx? fuel reenter? (searchR? := searchR?) (notes := note?.toList)
 
 /-! ## Tactic surface
 

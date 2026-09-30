@@ -566,9 +566,10 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 
 /-- A failure's report: its dead end, the path to its leaf, the leaf, the leaf's other open
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
-when a whole search ran. -/
+when a whole search ran; `notes` are printed after the dead end's details (the mode note of a
+lemma the bridge to non-redundant traces does not apply to, `bridgeNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
-    (fuel : Option (Nat × String) := none) : String :=
+    (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
   let (headline, details) := f.deadEnd.lines registry pr f.leaf f.others fuel
   let reported := match f.deadEnd with
@@ -589,7 +590,7 @@ def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
   let graph := ((renderText (buildGraphWith pr (displayCtx registry f.leaf))).splitOn "\n").filter
     (!·.isEmpty)
   String.intercalate "\n" <|
-    headline :: details.map ("  " ++ ·) ++ path
+    headline :: details.map ("  " ++ ·) ++ notes ++ path
       ++ "leaf (~?n is fresh, $?n public; definitions substituted):" :: graph
       ++ (if others.isEmpty then [] else "other goals of this leaf that are not solved:" :: others)
       ++ rest
@@ -607,13 +608,32 @@ def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 failure comes back as its report (`Failure.render`), rendered here, in compiled code: only the
 string leaves the search. -/
 
+/-- **The note on a failure of a lemma the bridge to non-redundant traces does not apply to**, for
+a model whose criteria have hooks: the search ran over every trace, `why` says why the bridge does
+not apply, and the note says how to state the lemma over the model's non-redundant traces (for a
+lemma that mentions `KU`, Tamarin's reading of it).  The note is static: it runs no search, so it
+says nothing of whether that statement holds.  `mentionsKU` adds the advice to restate the lemma
+without `KU`. -/
+def bridgeNote (why : String) (mentionsKU : Bool) : String :=
+  let reading := if mentionsKU then
+      "Tamarin reads such a lemma over its normal dependency graphs, where it may hold although \
+it fails over all traces.  To prove that reading, state the theorem as \
+`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, \
+e.g. with `K`, the action logged when the attacker sends a message"
+    else
+      "Over the model's non-redundant traces it may hold although it fails over all traces; to \
+state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registry \
+(tamarinFormula …)`"
+  s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
+apply: {why}.  {reading}."
+
 /-- `synthPlanE` over the traces the criteria `R` keep, encoded for transport out of the
-elaborator, or the report of its failure (`pickFailure`); `raise` says how to run it again with
-more fuel. -/
+elaborator, or the report of its failure (`pickFailure`), with the `notes` after its dead end's
+details; `raise` says how to run it again with more fuel. -/
 def synthPlanReport (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    [ReductionEvidence R] (fuel : Nat) (ctx : Ctx Sig) (raise : String) :
-    Except String Checker.PlanD :=
+    [ReductionEvidence R] (fuel : Nat) (ctx : Ctx Sig) (raise : String)
+    (notes : List String := []) : Except String Checker.PlanD :=
   match synthPlanE registry refs R fuel ctx with
   | .ok plan =>
       match Checker.encodePlan registry plan with
@@ -621,7 +641,7 @@ def synthPlanReport (registry : GRuleRegistry Sig)
       | none => .error "the synthesized plan could not be encoded"
   | .error leaves =>
       match pickFailure registry refs R leaves with
-      | some f => .error (f.render registry (some (fuel, raise)))
+      | some f => .error (f.render registry (some (fuel, raise)) notes)
       | none => .error "the search failed without an open leaf"
 
 /-- One node action of the greedy search, encoded. -/

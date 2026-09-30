@@ -21,7 +21,9 @@ sources, on their own models).  `certify`'s full report, for four of its dead en
   key, encrypts a value of its own for the responder, who then claims it secret;
 * **the chase bound** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see
   `CertifiedProofs`); the search follows the pair back to an initiator's first message, and the
-  chase bound withholds that initiator's `Fr`, the third `Fr` on the path;
+  chase bound withholds that initiator's `Fr`, the third `Fr` on the path.  The lemma mentions
+  `KU`, so the bridge to non-redundant traces does not apply, and the report notes how to state
+  Tamarin's reading, over non-redundant traces, where `certify` proves it (`Pairing`);
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next.
 
 A report also lists the headline of every other leaf that fails: the nonce-secrecy report below
@@ -173,6 +175,7 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 /--
 error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   needed by i1Send at #6
+note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
 path from the goal (10 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5

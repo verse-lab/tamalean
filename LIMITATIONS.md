@@ -719,11 +719,18 @@ uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`): onl
 a plan that splits a pair is checked with `checkPlanR`, over the non-redundant
 traces, and any other plan's proof does not go through them (a statement over
 non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
-other goal, a lemma that mentions `KU` among them, is refuted over every trace.
-`set_option
+other goal, a lemma that mentions `KU` among them, is refuted over every trace;
+when `certify` fails on a lemma over every trace that the bridge does not apply to,
+of a model whose criteria have hooks, its report says why the bridge does not
+apply and how to state the lemma over non-redundant traces
+(`ModuloTheory.HoldsNonRedundant`), Tamarin's reading of a lemma on `KU`. The note
+is decided from the statement: no second search runs for it, so it does not say
+whether that statement holds. `set_option
 tamalean.redundancyBridge false` switches the bridge off, for debugging and
-regression comparison only; `set_option tamalean.certifyStats true` has `certify`
-log the size of its plans and the traces they are checked over.
+regression comparison only; `set_option tamalean.certifyStats true`, off by default,
+has `certify` and `certify_leaf` log the size of the plans they check, their eager
+splits and the traces they are checked over, for measurements only (the proof is the
+same).
 
 ## 9. Trace reasoning not currently automated
 
