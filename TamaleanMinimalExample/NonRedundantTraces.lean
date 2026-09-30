@@ -22,10 +22,13 @@ What is checked here:
   explicit ones;
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
   the composition obligation, and a model declaring them as its criteria;
+* criteria whose elimination is the identity only propositionally, which the bridge does not
+  cover yet;
 * how the tactics enter a goal: a bridgeable lemma over non-redundant traces when it is entered
   without a plan (`refute_enter`, which introduces `hnonredundant`), a lemma that mentions `KU`
-  over every trace; and `certify`'s proof of a bridgeable lemma, whose plan uses no reduction that
-  needs non-redundant traces, does not go through them at all.
+  over every trace, even when the entry over non-redundant traces is asked for; and `certify`'s
+  proof of a bridgeable lemma, whose plan uses no reduction that needs non-redundant traces, does
+  not go through them at all.
 -/
 
 namespace TamaleanMinimalExample.NonRedundantTraces
@@ -240,6 +243,53 @@ theorem register_fresh_unique_declared :
 
 end Declared
 
+/-! ### Criteria whose elimination is the identity only propositionally
+
+`dt ++ []` is `dt`, but not by `rfl`: the bridge is proved only for eliminations that are
+definitionally the identity, so a lemma over every trace stays there, while a statement over the
+non-redundant traces is still entered over them. -/
+
+/-- A criterion whose elimination appends nothing. -/
+def appendNilStep :
+    RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
+    where
+  criterion _ := True
+  eliminate dt := dt ++ []
+  valid dt hv _ := by simpa using hv
+  establishes _ _ _ := trivial
+  preserves _ _ _ := trivial
+  labels dt _ _ := by simp
+
+/-- The criteria with it. -/
+def appendNilCriteria : RedundancyCriteria registry := RedundancyCriteria.none.extend appendNilStep
+
+section AppendNil
+
+local instance (priority := high) appendNilDeclared : HasRedundancyCriteria registry :=
+  ⟨appendNilCriteria⟩
+
+set_option maxRecDepth 8000 in
+/-- The bridge does not apply: the lemma is refuted over every trace. -/
+theorem running_implies_fresh_appendNil :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  refute_enter
+  fail_if_success have := hnonredundant
+  certify_leaf
+
+set_option maxRecDepth 8000 in
+/-- A statement over the model's non-redundant traces needs no bridge: it is entered over them. -/
+theorem running_implies_fresh_appendNil_explicit :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All I R n #i.
+        Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
+  refute_enter
+  have _hn : appendNilCriteria.NonRedundant _ := hnonredundant
+  certify_leaf
+
+end AppendNil
+
 /-! ## How the tactics enter a lemma over every trace -/
 
 set_option maxRecDepth 8000 in
@@ -298,6 +348,39 @@ theorem dh_ni_agreement_init_bridged : DhProperties.niAgreementInit := by
   have _hn := hnonredundant
   certify_leaf
 
+/-- Entry over non-redundant traces, asked for whatever the goal: the bridge's gate still
+decides. -/
+elab "refute_enter_over_nonredundant" : tactic =>
+  refuteEnterCore none (mode? := some .nonRedundant)
+
+set_option maxRecDepth 8000 in
+/-- Asked for on a bridgeable lemma, the entry crosses the bridge. -/
+example :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  refute_enter_over_nonredundant
+  have _hn := hnonredundant
+  certify_leaf
+
+set_option maxRecDepth 8000 in
+/-- Asked for on a lemma that mentions `KU`, or with the bridge switched off, it is refused. -/
+example :
+    tamarinProperty
+      All x #i. KU(⟨"1", x⟩) @ #i
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+  fail_if_success refute_enter_over_nonredundant
+  certify
+
+set_option maxRecDepth 8000 in
+example :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  set_option tamalean.redundancyBridge false in
+  fail_if_success refute_enter_over_nonredundant
+  certify
+
 /-! ### Which proofs go through non-redundant traces
 
 A proof goes through non-redundant traces exactly when it mentions
@@ -334,6 +417,7 @@ run_meta do
   expectMention ``running_implies_fresh_bridged bridge true
   expectMention ``running_implies_fresh_bridged ``leavesClosedR_sound true
   expectMention ``dh_ni_agreement_init_bridged bridge true
+  expectMention ``dh_ni_agreement_init_bridged ``leavesClosedR_sound true
   expectMention ``register_fresh_unique_declared bridge true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- unless the bridge is switched off
@@ -348,6 +432,11 @@ run_meta do
   -- entered without a plan, over non-redundant traces
   expectMention ``running_implies_fresh_nonRedundant_steps ``leavesClosedR_sound true
   expectMention ``register_fresh_unique_user_steps ``leavesClosedR_sound true
+  -- criteria whose elimination is the identity only propositionally: no bridge
+  expectMention ``running_implies_fresh_appendNil ``RedundancyCriteria.NonRedundant false
+  expectMention ``running_implies_fresh_appendNil bridge false
+  expectMention ``running_implies_fresh_appendNil_explicit ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_appendNil_explicit bridge false
 
 -- Lean's axioms only.
 run_meta do
@@ -356,7 +445,8 @@ run_meta do
       ``register_fresh_unique_user_steps, ``register_fresh_unique_declared,
       ``running_implies_fresh, ``running_implies_fresh_bridged,
       ``running_implies_fresh_unbridged, ``first_payload_pair, ``first_payload_pair_certify,
-      ``dh_ni_agreement_init_bridged] do
+      ``dh_ni_agreement_init_bridged, ``running_implies_fresh_appendNil,
+      ``running_implies_fresh_appendNil_explicit] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
