@@ -649,7 +649,11 @@ Tamarin's conditions are to come as built-in criteria, pairing first. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
-not `KU` actions). The soundness of a lemma over every trace never depends on the
+not `KU` actions). `TraceSurgery.lean` has the generic lemmas those proofs are
+made of: runs of rewritten traces (monotonicity, removal, insertion,
+replacement), the labels an elimination keeps, fresh-name uniqueness (which reads
+only those labels), and what removals and local rewritings keep of step-local and
+pairwise criteria. The soundness of a lemma over every trace never depends on the
 criteria; they only affect proof search. The bridge from every trace to the
 non-redundant ones is proved for all criteria (`RedundancyCriteria.holds_iff`,
 and `RedundancyCriteria.sat_iff` for witnesses), from Tamarin's Lemma 19: a

@@ -94,6 +94,7 @@ import TamaleanCore.Proof.Invariants.TheoryExposure
 import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanCore.Proof.Invariants.KeyedOrigin
 import TamaleanCore.Normalized.TraceReplay
+import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.ImportGuard
 
 /-! The library as a whole may import ProofWidgets too (the visualizer's panel), and nothing
