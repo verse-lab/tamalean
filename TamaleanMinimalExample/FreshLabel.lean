@@ -11,8 +11,11 @@ stated on that label.  Both are deliberate differences from Tamarin (`LIMITATION
 This file pins them down on MinimalPSK:
 
 * the shape of `fr`;
-* the registry check `frFromFreshB`, by `decide`, and with it the equivalence of the label
-  reading of freshness and Tamarin's DG4 on MinimalPSK's traces;
+* the registry check `frFromFreshB`, by `decide` and from the way the registry is built, and
+  with it the equivalence of the label reading of freshness and Tamarin's DG4 on MinimalPSK's
+  traces;
+* that the check rejects an attacker rule other than `fr` logging the built-in `Fresh`, and a
+  silent Fresh rule of Tamarin's shape;
 * statements about the built-in action: a name is generated at most once, and it is generated
   before the protocol consumes it (by `certify`);
 * `minimal.spthy`'s own `Fresh(~n)`, logged by `I_1_send`, is a protocol action, which the
@@ -54,11 +57,43 @@ example : (GAction.Fresh (Sig := protocolSig) (.fresh 3)).toString = "FreshBuilt
 `Fresh`. -/
 theorem frFromFresh : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
 
+/-- It passes because it is built the standard way: the default attacker rules, then the
+model's rules, all of protocol role. -/
+example : registry.frFromFresh := GRuleRegistry.frFromFresh_of_default rfl (by decide)
+
 /-- On MinimalPSK's traces, trace validity (two steps logging the same built-in `Fresh t` are
 one step) is Tamarin's DG4 (two steps concluding the same `Fr t` are one step). -/
 theorem freshUnique_iff_freshInstanceUnique {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) : dt.FreshUnique ↔ dt.FreshInstanceUnique :=
   registry.freshUnique_iff_freshInstanceUnique frFromFresh htr
+
+/-! ## The check is not vacuous on attacker rules
+
+Attacker-role rules skip the protocol-only checks, so a hand-built one can log the built-in
+`Fresh` or conclude `Fr` in a shape other than `fr`'s.  Its registry fails `frFromFreshB`, and
+the equivalence above says nothing about it. -/
+
+/-- An attacker rule other than `fr` that logs the built-in `Fresh`: `[KU x] --[Fresh(x)]->
+[Out x]`. -/
+def leakRule : GLawfulProtocolRule protocolSig where
+  rule := { name := "leak", params := [⟨0⟩], premises := [.KU (.metaVar ⟨0⟩)],
+            actions := [.Fresh (.metaVar ⟨0⟩)], conclusions := [.Out (.metaVar ⟨0⟩)] }
+  role := .attacker
+  valid := by decide
+
+example : ({ registry with rules := registry.rules ++ [leakRule] } :
+    GRuleRegistry protocolSig).frFromFreshB = false := by decide
+
+/-- A silent Fresh rule of Tamarin's shape, `[] --[]-> [Fr(~x)]`, which concludes `Fr` without
+logging the built-in `Fresh`. -/
+def silentFr : GLawfulProtocolRule protocolSig where
+  rule := { name := "fr_silent", params := [⟨0⟩], premises := [], actions := [],
+            conclusions := [.Fr (.metaVar ⟨0⟩)], sideConditions := [.isFresh (.metaVar ⟨0⟩)] }
+  role := .attacker
+  valid := by decide
+
+example : ({ registry with rules := registry.rules ++ [silentFr] } :
+    GRuleRegistry protocolSig).frFromFreshB = false := by decide
 
 /-! ## Statements about the built-in action -/
 
