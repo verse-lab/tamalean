@@ -1,2 +1,3 @@
 import TamaleanSpthy.MinimalSpthy
 import TamaleanSpthy.SpthyReader
+import TamaleanSpthy.DeepDestructors
