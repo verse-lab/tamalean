@@ -1,6 +1,7 @@
 import TamaleanMinimalExample.XorGap
 import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanCore.RefutationInteractive
+import TamaleanCore.RefutationVisualize
 
 /-!
 # Dead ends: what a failed search says
@@ -9,20 +10,26 @@ The search never backtracks, so a lemma it does not prove ends in a leaf it coul
 and its failure names that leaf's dead end (`TamaleanCore.SearchGoals`): the goal that blocks it
 and why, the path of moves from the goal to it, and the leaf, drawn as the visualizer draws a
 context — its term patterns resolved through the leaf's definitions, `~?n` a fresh-sorted and
-`$?n` a public-sorted metavariable.  The messages below are pinned, one per kind of dead end
+`$?n` a public-sorted metavariable.  The messages below are pinned
 (`TamaleanSpthy/MinimalSpthy.lean` and `TamaleanXorExample/Lemmas.lean` pin two more missing
-sources, on their own models):
+sources, on their own models).  `certify`'s full report, for four of its dead ends:
 
 * **a missing source** — `secret_s` of the xor gap is false, and the search stops at the
   attacker's knowledge of `~s`, for which no source refinement is in use;
 * **nothing left to do** — nonce secrecy without the compromise escape is false; the search
-  reaches a leaf whose goals are all solved or trivial: the attacker, after a reveal of the key,
-  encrypts a nonce of its own for the responder, who then claims it secret;
+  reaches a leaf where no goal it tracks is open or blocked: the attacker, after a reveal of the
+  key, encrypts a value of its own for the responder, who then claims it secret;
+* **the chase bound** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see
+  `CertifiedProofs`); the search follows the pair back to an initiator's first message, and the
+  chase bound withholds that initiator's `Fr`, the third `Fr` on the path;
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next.
 
-The step tactics report on the leaf they stand at in the same terms: `close_suffix` names the
-move the search would take there (below), `chase` the dead end when no move is accepted, and
-`refute` the dead end of each leaf it leaves open.
+A report also lists the headline of every other leaf that fails: the nonce-secrecy report below
+lists the chase bound and the last-resort bound among them.  The step tactics report on their
+leaf in the same terms: `refute` gives the headline of each leaf it leaves open, `close_suffix`
+names the move the search would take, and at a leaf where no move is accepted `chase` prints the
+full report and `steps?` and `visualize` the headline.  One dead end is reached by no test: the
+lemma-chaining bound (`reuseChainBound`), which needs lemmas whose instances feed each other.
 -/
 
 namespace TamaleanMinimalExample.DeadEnds
@@ -160,6 +167,71 @@ open MinimalPSK in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify
 
+/-! ## The chase bound -/
+
+/--
+error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  needed by i1Send at #6
+path from the goal (10 steps):
+  1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
+  2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
+  3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #6
+  4. `chase Setup_I` — case-split the sources of Setup_I($?5, ~?6, $?7, ~?4) → initA at #7
+  5. `chase Psk` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #8
+  6. `chase KU 1` — case-split the sources of KU(~?4) → Out(~?4) at #9
+  7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #10
+  8. `chase Psk 1` — case-split the sources of Psk($?8, $?9, ~?4) → registerPsk at #11
+  9. `chase Fr 1` — case-split the sources of Fr(~?4) → fr at #12
+  10. `chase Fr 3` — case-split the sources of Fr(~?6) → fr at #13
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  KU(pair($1, ~?0))
+    ⤷ before #2  [KU(pair($1, ~?0)) ?]
+■ #8  registerPsk
+    consumes: Fr(~?4)
+    actions:  Register($?5, $?7, ~?4)
+    ⤷ before #7  [Psk($?5, $?7, ~?4)]
+■ #12  fr
+    actions:  FreshBuiltin(~?4)
+    ⤷ before #11  [Fr(~?4)]
+■ #13  fr
+    actions:  FreshBuiltin(~?6)
+    ⤷ before #7  [Fr(~?6)]
+■ #7  initA
+    consumes: Fr(~?6), Psk($?5, $?7, ~?4)
+    ⤷ before #6  [Setup_I($?5, ~?6, $?7, ~?4)]
+■ #11  registerPsk
+    consumes: Fr(~?4)
+    actions:  Register($?8, $?9, ~?4)
+    ⤷ before #10  [Psk($?8, $?9, ~?4)]
+■ #6  i1Send
+    consumes: Setup_I($?5, ~?6, $?7, ~?4), Fr(~?0)
+    actions:  Running($R, $I, pair(pair($?5, $?7), ~?0)), Fresh(~?0)
+    ⤷ before #4  [Out(senc(pair($1, ~?0), ~?4))]
+■ #10  revealPsk
+    consumes: Psk($?8, $?9, ~?4)
+    actions:  Reveal($?8), Reveal($?9)
+    ⤷ before #9  [Out(~?4)]
+■ #4  ?
+    in state: Out(senc(pair($1, ~?0), ~?4))
+    ⤷ before #2  [KU(pair($1, ~?0)) ?]
+■ #9  ?
+    in state: Out(~?4)
+    ⤷ before #5  [KU(~?4)]
+■ #5  ?
+    in state: KU(~?4)
+    ⤷ before #2  [KU(pair($1, ~?0)) ?]
+■ #2  ?
+    in state: KU(pair($1, ~?0))
+constraints: (∀#3. (#0 ≮ #3 ∨ #3 ≮ #2)); (∀#1. ¬KU(~?0) @ #1)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+open MinimalPSK in
+example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+  certify
+
 /-! ## Out of fuel -/
 
 /--
@@ -200,5 +272,49 @@ example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   refute_enter
   close_suffix
+
+/--
+info: refute: 1 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
+  1. no source for the attacker fact KU(~?0) at #2
+---
+error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: `chase Fr 1` — case-split the sources of Fr(~?0)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  refute_enter
+  refute
+  close_suffix
+
+/-! At the goal's root, `KU(x) ⇒ K(x)` has no move: the attacker's knowledge of `x` is a trivial
+goal, and nothing else is to be done.  The lemma is false (the attacker knows a public name
+without sending it). -/
+
+/--
+info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or realize the leaf (`realize!`) and close it by hand
+dead end: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
+---
+info: ── constraint graph (happens-before order) ──
+■ #0  KU(?0)
+constraints: (∀#1. ¬K(?0) @ #1)
+no applicable steps — the search is stuck here
+dead end: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
+---
+error: chase: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
+  trivial goals left, as in Tamarin: KU(?0) at #0
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  KU(?0)
+constraints: (∀#1. ¬K(?0) @ #1)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+open MinimalPSK in
+example : tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+  refute_enter
+  steps?
+  visualize
+  chase
 
 end TamaleanMinimalExample.DeadEnds
