@@ -386,7 +386,23 @@ tactics run (`RefutationInteractive.lean`); `checkPlan` checks it either way.
 Limitations:
 
 - the search is one greedy pass (`goGreedyMin`), run once, with no backtracking
-  or retry; a goal it does not close fails;
+  or retry; a goal it does not close fails. The failure names one dead end among
+  the leaves it could not close (`SearchGoals.lean`), with the path of moves to
+  that leaf and the leaf drawn as `visualize` draws it: a missing source (the
+  attacker fact, resolved through the leaf's definitions, the step that consumes
+  it, and the refinement that declined it), a bound of the search (`chaseBound`,
+  `protoChaseBound`, `lastResortBound`, `reuseChainBound`), the fuel (with the
+  move the search would take next), or nothing left to do. The step tactics
+  report on their leaf the same way;
+- "nothing left to do" means that every goal of the leaf is solved or one of
+  Tamarin's trivial goals (`KU` of a message variable nothing constrains, or of a
+  public name), so the lemma is probably false; no attack trace is extracted or
+  checked from such a leaf yet, and no solved-form theorem makes it an attack.
+  The goal table leaves out what the search solves by no move: pending
+  collisions of fresh values (the closing suffix tries them at every node) and
+  equations no split or decomposition addresses;
+- the bounds are constants of the search: a dead end at a bound is continued by
+  hand (`steps?`, the step tactics);
 - `certify` proves all-traces `tamarinProperty` goals only: exists-trace lemmas
   are proved by explicit witness traces, and sources lemmas and invariant
   proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) by hand;
