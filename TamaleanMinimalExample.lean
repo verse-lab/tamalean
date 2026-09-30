@@ -15,10 +15,12 @@ import TamaleanMinimalExample.FreshLabel
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.FrontendSignature
+import TamaleanMinimalExample.GuardedInvariance
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NativeCheck
+import TamaleanMinimalExample.NoIEquality
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.NonRedundantTraces

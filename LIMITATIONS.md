@@ -653,7 +653,10 @@ not `KU` actions). `TraceSurgery.lean` has the generic lemmas those proofs are
 made of: runs of rewritten traces (monotonicity, removal, insertion,
 replacement), the labels an elimination keeps, fresh-name uniqueness (which reads
 only those labels), and what removals and local rewritings keep of step-local and
-pairwise criteria. The soundness of a lemma over every trace never depends on the
+pairwise criteria. `NoIEquality.lean` is a complete criterion built from them, and
+`GuardedInvariance.lean` (in `TamaleanMinimalExample`) shows, for each side
+condition of the bridge, a formula without it that tells apart two traces with
+the same labels once `KU` actions and silent steps are dropped. The soundness of a lemma over every trace never depends on the
 criteria; they only affect proof search. The bridge from every trace to the
 non-redundant ones is proved for all criteria (`RedundancyCriteria.holds_iff`,
 and `RedundancyCriteria.sat_iff` for witnesses), from Tamarin's Lemma 19: a

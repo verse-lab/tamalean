@@ -23,7 +23,8 @@ What is checked here:
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
   the composition obligation, and a model declaring them as its criteria;
 * the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode, and crossed by the
-  tactics for criteria whose elimination is the identity only propositionally;
+  tactics for criteria whose elimination is the identity only propositionally
+  (`TamaleanMinimalExample.NoIEquality` has criteria whose elimination changes traces);
 * how the tactics enter a goal: a bridgeable lemma over non-redundant traces when it is entered
   without a plan (`refute_enter`, which introduces `hnonredundant`), a lemma that mentions `KU`
   over every trace, even when the entry over non-redundant traces is asked for; and `certify`'s
