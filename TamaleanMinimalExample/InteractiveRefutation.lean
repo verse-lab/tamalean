@@ -45,7 +45,7 @@ theorem register_fresh_unique_interactive :
   -- `freshUnique`'s only branch is contra-closable, so the pruned step closes the proof
 
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
--- interactive analogue of `synthesize`.  No reduction is named by hand.
+-- interactive analogue of the plan search.  No reduction is named by hand.
 set_option maxRecDepth 8000 in
 theorem register_fresh_unique_auto :
     tamarinProperty

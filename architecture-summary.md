@@ -113,10 +113,12 @@ Three distinct shallow roles, none of which is the "real" proof search:
    search that constructs a `Plan`. It searches **in the checker's own state
    space** — `checkReduction` is the transition, `checkCloser` the leaf test —
    so any plan it emits is `checkPlan`-accepted by construction. It contributes
-   only *choice* (a move ranking; greedy pass + iterative-deepening DFS
-   fallback). Proved lemmas seeded with `certify … with [lemmas]` (or a model's
-   `DefaultLemmas`) are instantiated first wherever a guard matches, as
-   Tamarin's simplifier does for `[reuse]` lemmas. This is the "shallow proof
+   only *choice*: a move ranking, and a driver that runs one greedy search,
+   once — it commits to the first applicable move, only the checker's case
+   splits branch, nothing is undone and nothing is retried. Before every move
+   it instantiates the context's guarded universals — the negated goal's and
+   those of lemmas seeded with `certify … with [lemmas]` (or a model's
+   `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 
@@ -156,9 +158,12 @@ proof*:
 
 Two separate performance issues, both understood:
 
-1. **DFS blow-up.** When the greedy pass fails to close a goal, the
-   iterative-deepening DFS fallback backtracks over a large space and can run
-   for minutes. This is a *heuristic* failure, not a checker cost — see §6.
+1. **DFS blow-up.** When the greedy pass failed to close a goal, the
+   iterative-deepening DFS fallback backtracked over a large space and could
+   run for minutes. This was a *heuristic* failure, not a checker cost — see
+   §6. The fallback has since been deleted: the search is one greedy pass, run
+   once, with no restarts and no backtracking, so a goal it cannot close fails
+   after that one pass.
 2. **`native_decide` compile overhead** dominated the acid tests (the Phase A
    `native_decide` checks of synthesized plans, since deleted: `certify`
    superseded them); for a production `check?` tactic the plan would be searched by a compiled
