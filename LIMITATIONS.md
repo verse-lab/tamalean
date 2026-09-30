@@ -280,12 +280,9 @@ hold names, from the largest set of fact positions that always hold a fresh name
 (`derivedDefaultSources`) as the `DefaultSources` of every model without an
 equational builtin whose registry checks pass. Otherwise it records why as the
 registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
-want of a source, and logs it under `set_option tamalean.sourcesInfo true`; the model read from `minimal.spthy` (`TamaleanSpthy/MinimalSpthy.lean`)
-uses it. MinimalPSK's registered default, `minimalPSKSourcesFlat`
-(`AnchoredIntegration.lean`), overrides it: it is built from the same core
-refinements, with the model supplying its schemas, `decide`-checked side
-conditions, and a short atomicity proof (`atomicMeta_oracle`). Models over an
-equational builtin get no derived sources (their
+want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK's `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`)
+and the model read from `minimal.spthy` (`TamaleanSpthy/MinimalSpthy.lean`)
+use it. Models over an equational builtin get no derived sources (their
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).

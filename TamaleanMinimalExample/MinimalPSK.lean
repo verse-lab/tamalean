@@ -10,9 +10,11 @@ The running example, stated once — as a `tamarin_theory` block that reads like
 `.spthy` a Tamarin user would write.  The command *generates* everything the framework
 needs: the `Fun`/`Fact`/`Action` symbol enums, the `GProtocolSignature`, the destructor
 axioms, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the `GRuleRegistry`
-(`defaultAttackerRules … ++ protocol rules`).  Nothing here is trusted: every generated
-rule's `valid` field is discharged by `rfl`, exactly as a hand-written rule's was, and
-the smoke tests at the end pin the generated signature down symbol by symbol.
+(`defaultAttackerRules … ++ protocol rules`), and the registry's default sources, derived from
+it (`TamaleanCore.RegistrySources`, pinned in `AnchoredIntegration.lean`).  Nothing here is
+trusted: every generated rule's `valid` field is discharged by `rfl`, exactly as a hand-written
+rule's was, the sources carry their soundness proofs, and the smoke tests at the end pin the
+generated signature down symbol by symbol.
 
 The block is native `.spthy` spelling: `$A` public variables, `'1'` public constants,
 `-->` and `--[…]->` arrows — all exactly as Tamarin writes them.  It declares its symbols with

@@ -9,9 +9,10 @@ the synthesizer find the refutation) and **guided** (the named surface — every
 still runs through the verified `checkReductionPruned_step`; the names only *select*
 facts and actions from what the goal displays, they never trust anything).
 
-No tactic below names a source list: `AnchoredIntegration` registers the fully derived
-`minimalPSKSourcesFlat` as the registry's `DefaultSources` instance, so importing it is
-all the setup a proof needs.  An explicit `using refs` overrides the default (e.g.
+No tactic below names a source list: the frontend registers the sources it derives from the
+registry (`minimalPSKSourcesFlat`, `AnchoredIntegration.lean`) as the registry's
+`DefaultSources` instance (`MinimalPSK.lean`), so importing the model is all the setup a proof
+needs.  An explicit `using refs` overrides the default (e.g.
 `certify using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
 
 The guided proofs demonstrate the intended workflow:

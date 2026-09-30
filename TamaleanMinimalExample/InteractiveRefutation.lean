@@ -154,8 +154,9 @@ theorem register_fresh_unique_certified :
   certify
 
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
--- Since `AnchoredIntegration` registers `minimalPSKSourcesFlat` as the registry's
--- `DefaultSources` instance, bare `certify` is equivalent (see `TacticShowcase`).
+-- Since the frontend registers the derived `minimalPSKSourcesFlat` as the registry's
+-- `DefaultSources` instance (`MinimalPSK.lean`), bare `certify` is equivalent (see
+-- `TacticShowcase`).
 set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
 theorem nonce_secrecy_certified : nonceSecrecyProperty := by

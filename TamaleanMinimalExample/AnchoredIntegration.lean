@@ -1,23 +1,29 @@
 import TamaleanCore.Proof.Sources.AtomicSources
 import TamaleanCore.Proof.Sources.KeyedExtraction
 import TamaleanCore.Proof.Sources.ConstructorSources
+import TamaleanCore.Proof.Sources.RegistrySources
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.HybridChecks
 
 /-!
-# The derived anchored source, integrated into MinimalPSK
+# The derived sources, integrated into MinimalPSK
 
 The two hand-written ciphertext `KD` refinements in `NonceSources.lean` each rest on a
 protocol-specific extraction argument (`firstCiphertext_KD_source_Out`,
 `secondCiphertext_KD_source_Out`, and the `ExtractionPath` inductive they share).  Here they are
-replaced by the **framework's** anchored source: `DerivedSources.anchoredReceived_sound`, whose
-only obligation is `SelfAnchored`, discharged by the `Anchoring` decision procedure.
+replaced by the **framework's** anchored source, and every other hand-written refinement by a
+derived one.  Nothing in this file is written for MinimalPSK: the sources are the core's
+(`TamaleanCore.RegistrySources`), derived from the registry — which ciphertexts to anchor, from
+the rules' `Out` conclusions, and which rule variables hold names, from the fixpoint over fact
+positions — and the registry checks they rest on are one `decide`.
 
-`minimalPSKSourcesAnchored` is `minimalPSKSources` with those two entries swapped out.  The end
-of the file re-proves the protocol's real properties against it, reusing the **existing plans
-verbatim** — the derived source has the same single-`Out` branch structure as the hand-written
-one, so nothing downstream changes.
+The `tamarin_theory` frontend registers the flat list, `derivedDefaultSources`, as the
+registry's `DefaultSources` (`MinimalPSK.lean`).  `minimalPSKSourcesFlat` names it here.
+`minimalPSKSourcesAnchored` is the older, non-flat list, assembled from the same core pieces.
+The end of the file re-proves the protocol's real properties against both, reusing the
+**existing plans verbatim** — the derived sources have the branch structure of the hand-written
+ones, so nothing downstream changes.
 -/
 
 namespace TamaleanMinimalExample.AnchoredIntegration
@@ -28,7 +34,7 @@ open TamaleanCore TamaleanCore.DerivedSources TamaleanCore.Refutation.Checker
   TamaleanMinimalExample.RefutationPlans TamaleanMinimalExample.AnchoredSources
 open TamaleanCore.Refutation
 
-/-! ## The anchored refinement, instantiated -/
+/-! ## The anchored refinements, derived -/
 
 /-- The MinimalPSK registry is standard: the default attacker over the declared axioms, with
 protocol rules that conclude no attacker fact. -/
@@ -41,56 +47,35 @@ theorem registry_standard : registry.Standard :=
 carrier is no longer syntactic. -/
 abbrev constructorArgwise : protocolSig.FunSym → Bool := fun f => !protocolSig.isDestructor f
 
-/-- The anchored alternatives: one case, `Out t`, no deconstruct branches. -/
-def anchoredKDAlternatives (t : protocolSig.GTermPattern) (_ctx : Ctx protocolSig) :
-    Option (List (FactSourceCase protocolSig)) :=
-  some [{ description := "received (anchored)", ingredientFacts := [.Out t] }]
+/-- The registry checks the derived sources rest on, with the anchored heads `[senc]`: one
+kernel `decide`. -/
+theorem registry_checked :
+    RegistrySources.structuralCheck registry axioms protocolRules [Fun.senc] = true := by
+  decide +kernel
 
-/-- **The derived `KD` refinement**, for any term the framework can see is self-anchored.  No
-protocol-specific extraction reasoning appears here — `anchoredReceived_sound` supplies it.
+/-- What the check gives, one field per check. -/
+theorem checked :
+    RegistrySources.Checked registry axioms protocolRules constructorArgwise [Fun.senc] :=
+  RegistrySources.checked_of_sourcesCheck
+    (RegistrySources.structuralCheck_iff.mp registry_checked).2
 
-`hgate` is what the modulo-theory anchoring lemma asks of the *query* now that the carrier is
-no longer syntactic: MinimalPSK's folded carrier is `constructorStructural`, so the gate holds
-of every constructor-built pattern.  It is a computation on `t`, and the two schemas below
-supply it from the query they actually matched. -/
-def anchoredKDRefined (t : protocolSig.GTermPattern)
-    (hgate : anchoredGate registry t = true)
-    (hmax : ∀ {dt : GDetailedTrace protocolSig}, registry.DetailedTraces dt →
-      SelfAnchored registry dt t) :
-    RefinedSources registry (.KD t) where
-  alternatives := anchoredKDAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact anchoredReceived_sound registry registry_standard t hgate htr hfu (hmax htr)
-      hcases hknow hreal
+/-- The derived atomicity oracle, for this registry. -/
+theorem registry_oracle {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt) :
+    Anchoring.AtomicOracleNorm registry (RegistrySources.registryAtomic registry) dt :=
+  RegistrySources.registryAtomic_oracle registry checked.payload htr
 
-/-- The first ciphertext, sourced by the derived refinement at its decided self-anchoring.
-The gate is *decided on the matched query*: for a constructor-built instantiation — every
-instantiation the plans produce, a metavariable included — it holds and the refinement is
-attached; a query carrying a destructor declines to the raw sources rather than claiming an
-anchored source it cannot justify. -/
-def anchoredFirstCipherKDSources : SourceRefinement registry where
-  pattern := .KD (firstCipherP (mv 0) (mv 1))
-  sourcesFor := fun σ =>
-    let s := (mv 0).subst σ.toSubst
-    let k := (mv 1).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KD (firstCipherP s k))
-    if hgate : anchoredGate registry (firstCipherP s k) = true then
-      { raw with refined := some (anchoredKDRefined (firstCipherP s k) hgate
-          (fun htr => firstCipher_selfAnchored_decided htr s k)) }
-    else raw
+/-- **The anchored `KD` refinements**, derived: one per ciphertext the protocol outputs, from
+`i1Send`'s and `b2Send`'s `Out` conclusions, sourced by `[Out t]` alone at the decided
+self-anchoring.  The gate is decided on the matched query: a query carrying a destructor
+declines to the raw sources rather than claiming an anchored source it cannot justify. -/
+def anchoredCipherKDSources : List (SourceRefinement registry) :=
+  RegistrySources.anchoredKDSchemas registry axioms protocolRules rfl registry_standard
+    checked.protocol checked.flat theory_argwiseAt registry_oracle [Fun.senc] checked.heads
 
-/-- The second ciphertext, likewise — the *same* decided check covers it. -/
-def anchoredSecondCipherKDSources : SourceRefinement registry where
-  pattern := .KD (secondCipherP (mv 0) (mv 1))
-  sourcesFor := fun σ =>
-    let s := (mv 0).subst σ.toSubst
-    let k := (mv 1).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KD (secondCipherP s k))
-    if hgate : anchoredGate registry (secondCipherP s k) = true then
-      { raw with refined := some (anchoredKDRefined (secondCipherP s k) hgate
-          (fun htr => secondCipher_selfAnchored_decided htr s k)) }
-    else raw
+/-- They are the two ciphertext patterns, in rule order. -/
+example : anchoredCipherKDSources.map (·.pattern) =
+    [.KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
+     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3))] := by decide +kernel
 
 /-! ## The derived atomic `KU` refinement
 
@@ -139,22 +124,16 @@ resource (`fresh_consumed_unique`), and the recorded `premiseAt` view pinning th
 parameters.  On MinimalPSK this reproduces the hand-written case structures exactly: a nonce
 query yields `[Out t]` and `[Out (senc(⟨'1',t⟩, ?psk)), KU ?psk]` with the psk pinned to the
 context's `setupI` view, and a registered-psk query yields `[Out t]` alone.  Every hypothesis
-but the atomicity oracle is a registry `decide`. -/
+is a registry `decide`, the atomicity oracle included: it is derived from the registry
+(`RegistrySources.registryAtomic_oracle`). -/
 
-open TamaleanCore.DerivedSources.Keyed in
-/-- The derived atomic `KD` refinement, instantiated on MinimalPSK. -/
-def derivedHonestFreshKDSources : SourceRefinement registry where
-  pattern := .KD (mv 0)
-  sourcesFor := fun σ =>
-    let t := (mv 0).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KD t)
-    if hokt : t.argwiseAlong constructorArgwise = true then
-      { raw with
-          refined := some (derivedFreshKD_along registry axioms protocolRules rfl
-            (by decide) (by decide) (by decide) (by decide) theory_argwiseAt (by decide)
-            atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
-            (GRuleRegistry.frFromFresh_of_B (by decide)) t hokt) }
-    else raw
+/-- The derived atomic `KD` refinement, instantiated on MinimalPSK: the core's
+`freshKDSchema` at the derived atomicity flags. -/
+def derivedHonestFreshKDSources : SourceRefinement registry :=
+  RegistrySources.freshKDSchema registry axioms protocolRules rfl checked.protocol checked.decon
+    checked.payload checked.keyedFlat theory_argwiseAt checked.posWF
+    (RegistrySources.registryAtomic registry) checked.collect registry_oracle
+    (GRuleRegistry.frFromFresh_of_B checked.frFresh)
 
 section KDRegression
 open TamaleanCore.DerivedSources.Keyed
@@ -189,13 +168,13 @@ example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ pskKDCtx).map
 end KDRegression
 
 /-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
-derived anchored one, and the hand-written honest-fresh `KU` refinement replaced by the derived
+derived anchored ones, and the hand-written honest-fresh `KU` refinement replaced by the derived
 atomic one, both ciphertext `KU` refinements by the derived compound one, and the honest-fresh
-`KD` refinement by the keyed-extraction one.  **Every entry is now derived**: no hand-written
+`KD` refinement by the keyed-extraction one.  **Every entry is derived**: no hand-written
 source lemma remains. -/
 def minimalPSKSourcesAnchored : List (SourceRefinement registry) :=
-  [anchoredFirstCipherKDSources, anchoredSecondCipherKDSources,
-    sencKUDerivedSources, derivedHonestFreshKUSources, derivedHonestFreshKDSources]
+  anchoredCipherKDSources
+    ++ [sencKUDerivedSources, derivedHonestFreshKUSources, derivedHonestFreshKDSources]
 
 /-! ### The derived source really is the hand-written one
 
@@ -203,13 +182,13 @@ Not just "same shape" as prose: the alternatives agree on the nose, ingredient f
 Only the `description` string differs, and the checker never reads it. -/
 
 example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (anchoredKDAlternatives (firstCipherP s k) ctx).map
+    (some (RegistrySources.anchoredKDCases (firstCipherP s k))).map
         (List.map FactSourceCase.ingredientFacts)
       = (firstCipherKDAlternatives s k ctx).map
         (List.map FactSourceCase.ingredientFacts) := rfl
 
 example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (anchoredKDAlternatives (secondCipherP s k) ctx).map
+    (some (RegistrySources.anchoredKDCases (secondCipherP s k))).map
         (List.map FactSourceCase.ingredientFacts)
       = (secondCipherKDAlternatives s k ctx).map
         (List.map FactSourceCase.ingredientFacts) := rfl
@@ -249,54 +228,39 @@ theorem noninjective_agreement_A_ordered_anchored :
 
 /-! ## The flat source list and the shortened plans
 
-Flattening + pruning together: `sencKUFlatSources` fuses the `KU → KD → Out` cipher chase
-into one node (`anchoredKUFlat`); `derivedHonestFreshKUFlatSources` fuses the atomic
-`KU → KD` hop (`derivedFreshKUFlat`); and the pruned `checkPlan` acceptance lets the plans
-omit every branch the contra closer discharges. -/
+Flattening + pruning together: the anchored flat `KU` schema
+(`RegistrySources.anchoredKUFlatSchema`) fuses the `KU → KD → Out` cipher chase into one node
+(`anchoredKUFlat_along`); the flat atomic `KU` schema (`RegistrySources.freshKUFlatSchema`)
+fuses the atomic `KU → KD` hop (`derivedFreshKUFlat_along`); and the pruned `checkPlan`
+acceptance lets the plans omit every branch the contra closer discharges. -/
 
-open TamaleanCore.DerivedSources.Keyed TamaleanCore.Anchoring in
-/-- Flat cipher-`KU`: `[Out (senc s k)]` or `[KU s, KU k]`, directly. -/
-def sencKUFlatSources : SourceRefinement registry where
-  pattern := .KU (sencP (mv 0) (mv 1))
-  sourcesFor := fun σ =>
-    let s := (mv 0).subst σ.toSubst
-    let k := (mv 1).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KU (sencP s k))
-    if hgate : derivedGateAlong registry constructorArgwise
-        (.KU (.func Fun.senc [s, k])) = true then
-      { raw with
-          refined := some (anchoredKUFlat_along registry registry_standard theory_argwiseAt
-            Fun.senc [s, k] hgate
-            (fun htr => selfAnchored_of_outputsSafeAlong (ps := protocolRules) rfl (by decide)
-              (by decide) theory_argwiseAt (atomicMeta_oracle htr) senc_outputs_safe)) }
-    else raw
+/-- The flat source list: all derived (`RegistrySources.derivedDefaultSources`), with the
+knowledge-chase hops fused.  `KU(senc(…))` is received in an output or constructed
+(`anchoredKUFlat_along`, for every head the anchoring walk accepts — here `senc`); the two
+ciphertexts' `KD` are anchored; `KU` of every other constructor application, a pair or a hash, is
+constructed from its arguments or extracted from an output at a position that could be the
+query (`compoundKUSchemas`, `TamaleanCore.Proof.Sources.ConstructorSources`); and the catch-all
+atomic `KU` and `KD` schemas come last, after the constructor schemas they would otherwise
+shadow.  For `KU(<'1', x>)` the constructor schema is Tamarin's split into `KU('1')` and
+`KU(x)`, plus the coercion of the pair the attacker decrypts out of the first message, which
+Tamarin's normal form rules out and Tamalean's traces do not. -/
+def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
+  RegistrySources.derivedDefaultSourcesStructural registry axioms protocolRules [Fun.senc] rfl
+    registry_checked
 
-open TamaleanCore.DerivedSources.Keyed in
-/-- Flat atomic `KU`: the `KD`-level cases, directly. -/
-def derivedHonestFreshKUFlatSources : SourceRefinement registry where
-  pattern := .KU (mv 0)
-  sourcesFor := fun σ =>
-    let t := (mv 0).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KU t)
-    if hokt : t.argwiseAlong constructorArgwise = true then
-      { raw with
-          refined := some (derivedFreshKUFlat_along registry axioms protocolRules rfl
-            (by decide) (by decide) (by decide) (by decide) theory_argwiseAt (by decide)
-            atomicMeta (by decide) (fun htr => atomicMeta_oracle htr)
-            (GRuleRegistry.frFromFresh_of_B (by decide)) t hokt) }
-    else raw
+/-- The frontend registered exactly this list as the registry's default (`MinimalPSK.lean`):
+every tactic front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) works without a
+`using` clause wherever the model is imported; an explicit `using refs` still overrides. -/
+example : (DefaultSources.sources : List (SourceRefinement registry)) = minimalPSKSourcesFlat :=
+  rfl
 
-open TamaleanCore.DerivedSources.Keyed in
-/-- `KU` of every other constructor application — a pair, a hash — by the generic
-`compoundKUSchemas`: constructed from the arguments, or extracted from an output at a position
-that could be the query (`TamaleanCore.Proof.Sources.ConstructorSources`).  For `KU(<'1', x>)` that is Tamarin's
-split into `KU('1')` and `KU(x)`, plus the coercion of the pair the attacker decrypts out of the
-first message, which Tamarin's normal form rules out and Tamalean's traces do not.  Every
-hypothesis is a registry `decide` except the atomicity oracle. -/
-def constructorKUSources : List (SourceRefinement registry) :=
-  compoundKUSchemas registry axioms protocolRules rfl (by decide) (by decide) (by decide)
-    (by decide) theory_argwiseAt (by decide) atomicMeta (by decide)
-    (fun htr => atomicMeta_oracle htr)
+/-- The schemas, in order. -/
+example : minimalPSKSourcesFlat.map (·.pattern) =
+    [.KU (sencP (mv 0) (mv 1)),
+     .KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
+     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3)),
+     .KU (hashP (mv 0)), .KU (sencP (mv 0) (mv 1)), .KU (pairP (mv 0) (mv 1)),
+     .KU (mv 0), .KD (mv 0)] := by decide +kernel
 
 section ConstructorKURegression
 open TamaleanCore.DerivedSources.Keyed
@@ -337,20 +301,6 @@ example : (compoundKUCases registry axioms .pair [mv 1, mv 2] pairAnyKUCtx).map
      [.Out (secondCipherP (mv 7) (mv 6)), .KU (mv 6)]] := by decide +kernel
 
 end ConstructorKURegression
-
-/-- The flat source list: all derived, with the knowledge-chase hops fused.  The cipher
-schemas come first, the catch-all atomic `KU` schema after the constructor schemas it would
-otherwise shadow. -/
-def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
-  [sencKUFlatSources, anchoredFirstCipherKDSources, anchoredSecondCipherKDSources]
-    ++ constructorKUSources
-    ++ [derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
-
-/-- Register the derived flat sources as the registry's **default**: every tactic
-front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) now works without a
-`using` clause wherever this file is imported; an explicit `using refs` still
-overrides. -/
-instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩
 
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** against the flat sources with the flattened + pruned plan. -/
