@@ -78,6 +78,7 @@ import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanCore.Proof.Invariants.KeyedOriginSound
 import TamaleanCore.Normalized.TraceReplay
 import TamaleanCore.NonRedundant.TraceSurgery
+import TamaleanCore.Normalized.WellFormed
 import TamaleanCore.EngineNames
 import Mathlib.Tactic.Linter.UnusedTactic
 
