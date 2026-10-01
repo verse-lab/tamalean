@@ -51,6 +51,7 @@ import TamaleanCore.NonRedundant.DeconstructionFirst
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
 import TamaleanCore.Proof.Checker.RedundancyFreshSound
+import TamaleanCore.Proof.Checker.RedundancyNormal
 import TamaleanCore.Proof.Checker.RedundancyPairingSound
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
