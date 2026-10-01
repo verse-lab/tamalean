@@ -4,8 +4,6 @@ import Theories.DHGroup.NormalizeSpec
 import Theories.DHGroup.Theory
 import Theories.DHGroup.Composable
 import Theories.DHGroup.Atoms
-import Mathlib.Data.List.Dedup
-import Batteries.Data.List.Perm
 
 /-!
 # What the attacker can know of honest DH exponents
