@@ -720,8 +720,12 @@ exactly when they are equal modulo the equations, so no normalizer is involved a
 the merges hold for every model, Diffie-Hellman, xor, multiset union and ground
 equations included. They come after pairing and fresh names, whose eliminations
 insert steps; theirs only removes steps, so it keeps the criteria before it. The
-other built-in criterion (deconstruction before construction) is to come, so a
-statement over a model's non-redundant traces says less than Tamarin's normal
+frontend also registers the checker's evidence for them for every model
+(`Builtin.evidence`, `Builtin.mergeEvidence`), after deciding in the kernel that the
+registry's rules derive the knowledge they log or conclude (`MergeFacts`): on a
+non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
+step. The other built-in criterion (deconstruction before construction) is to come,
+so a statement over a model's non-redundant traces says less than Tamarin's normal
 dependency graphs do: it rules out coerced pairs, deconstructed messages without
 fresh names and repeated derivations only. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
@@ -758,17 +762,22 @@ state and on ordered pairs of steps. The checker also keeps, for criteria, the
 the criteria themselves know no checker), as data, with its certificate apart
 (`ReductionEvidenceSound R`). Every criteria have evidence that enables
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
-(`Builtin.evidence`, `Builtin.evidence_sound`) for the models that split. There is one
-such reduction: eager splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which
-adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f`
-the evidence names; its soundness is the certificate's `TransparentSplit`. The checker over every
-trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
-plans that split eagerly, and leaves closed by a pattern. The checker and the search
-take the data they read from the criteria, the patterns' checks and the heads the
-evidence names (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not
-the criteria, which describe traces; the checker's soundness takes the criteria. The
-proof search uses the evidence (it splits eagerly, below), and `certify` closes a leaf
-by a pattern (below).
+for every model (`Builtin.evidence` for the models that split, `Builtin.mergeEvidence`
+for the others, each with its certificate, `Builtin.evidence_sound`,
+`Builtin.mergeEvidence_sound`). There are three such reductions, and the checker over
+every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
+`insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
+slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`;
+and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules
+N5↑ and N5↓, which add the equality of two slots that log one `KU` or record one
+conclusion `KD`, sound by the certificate's `KUUnique` and `KDUnique`. So `checkPlanR`
+accepts every plan `checkPlan` accepts, and more: plans that split eagerly or merge, and
+leaves closed by a pattern. The checker and the search take the data they read from the
+criteria, the patterns' checks, the heads the evidence names and the merges it enables
+(`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not the criteria,
+which describe traces; the checker's soundness takes the criteria. The proof search uses
+the evidence (it splits eagerly, below), and `certify` closes a leaf by a pattern
+(below).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -789,9 +798,10 @@ that sends `h('c')`, as Tamarin does (`FreshNames.lean`). The search of the step
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
 closes the rest. `certify`, `check` and `check_open` prove a goal over every trace
 unless the plan uses a reduction that needs non-redundant traces
-(`Plan.needsNonRedundant`) or, for `certify`, closes a leaf by a pattern (the
-compiled checker decides it after the search, `Search.checksOverEveryTrace`): only
-such a plan is checked with `checkPlanR`, over the non-redundant traces, and any
+(`Plan.needsNonRedundant`: it splits a pair or merges two slots) or, for `certify`,
+closes a leaf by a pattern (the compiled checker decides it after the search,
+`Search.checksOverEveryTrace`): only such a plan is checked with `checkPlanR`, over
+the non-redundant traces, and any
 other plan's proof does not go through them (a statement over
 non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
 other goal, a lemma that mentions `KU` among them, is refuted over every trace;
@@ -804,8 +814,8 @@ whether that statement holds. `set_option
 tamalean.redundancyBridge false` switches the bridge off, for debugging and
 regression comparison only; `set_option tamalean.certifyStats true`, off by default,
 has `certify` and `certify_leaf` log the size of the plans they check, their eager
-splits and the traces they are checked over, for measurements only (the proof is the
-same).
+splits and merges, and the traces they are checked over, for measurements only (the
+proof is the same).
 
 ## 9. Trace reasoning not currently automated
 

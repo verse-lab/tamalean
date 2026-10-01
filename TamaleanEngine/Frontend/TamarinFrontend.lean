@@ -884,15 +884,16 @@ def builtinRTheory : Option String → String × String
 * For every model that passes their requirements, fresh names, Tamarin's forbidden-`KD`
   condition (`{registry}FreshNames`): the kernel decides them here, and a model that fails them
   (one with an equational builtin or ground equations) is declared without the package.
+* For every model, the merges, Tamarin's N5↑ and N5↓.
 
-`split?` is the list of the model's protocol rules when the registry's normalizer is structural (a
-model without an equational builtin or ground equations): the model then also registers the
-checker's evidence for its criteria (`Builtin.evidence`) and its certificate
-(`Builtin.evidence_sound`), both from the theorem `<registry>_splitFacts` (`SplitFacts`, decided
-once too), so that the checker over its non-redundant traces splits a logged `KU` of a pair
-eagerly.  Under
-Diffie-Hellman, xor, multiset union or ground equations the criteria come without that evidence:
-a construction there can cancel to a pair. -/
+Every model also registers the checker's evidence for its criteria and the evidence's certificate
+(`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
+merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFacts`).  `split?`
+is the list of the model's protocol rules when the registry's normalizer is structural (a model
+without an equational builtin or ground equations): the evidence then also has the checker over
+its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`, from
+`{registry}_splitFacts`).  Under Diffie-Hellman, xor, multiset union or ground equations it has the
+merges alone (`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
 def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
     CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
@@ -907,16 +908,23 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   let freshArg := if fresh then s!" (some {freshName})" else ""
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
     s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{freshArg}")
-  if let some ps := split? then
-    let facts := s!"{registry}_splitFacts"
-    emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
-      s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
-    emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
-      s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence {registry} [{head}] {facts}{freshArg}")
-    emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
-      s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts}{freshArg}")
+  let merges := s!"{registry}_mergeFacts"
+  emitCmd (s!"theorem {merges} : TamaleanCore.MergeFacts {registry} :=\n" ++
+    "  ⟨by decide +kernel, by decide +kernel⟩")
+  let (evidence, sound) ← match split? with
+    | some ps => do
+        let facts := s!"{registry}_splitFacts"
+        emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
+          s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
+        pure (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{freshArg}",
+          s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{freshArg}")
+    | none =>
+        pure (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{freshArg}",
+          s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{freshArg}")
+  emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
+    s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
+  emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
+    s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ sound)
 
 /-! ## The model's default sources -/
 
