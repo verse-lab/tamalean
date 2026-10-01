@@ -30,10 +30,10 @@ What is checked here, on MinimalPSK:
 * the elimination on a concrete trace with an equality check, by `decide`: the check is gone, the
   other steps are unchanged and still replay, the labels are the same, and the result meets the
   criterion while the input does not;
-* the model declaring the criterion on top of its built-in criteria (pairing), the composition
-  obligation discharged because pairing's criterion survives dropping steps, and a bridgeable
-  lemma refuted over the traces without coerced pairs and equality checks, through the bridge for
-  all criteria;
+* the model declaring the criterion on top of its built-in criteria (pairing and fresh names),
+  the composition obligation discharged because their criteria survive dropping steps, and a
+  bridgeable lemma refuted over the traces without coerced pairs, deconstructed messages without
+  fresh names and equality checks, through the bridge for all criteria;
 * a witness with an equality check turned into a non-redundant one by the elimination
   (`RedundancyCriteria.eliminate_witness`), the step a completeness argument over non-redundant
   traces takes to reach every trace;
@@ -84,14 +84,14 @@ def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Pro
 
 end Criterion
 
-/-- MinimalPSK's criteria with the template: the built-in ones the model declares (pairing), then
-no equality checks, on top of them.  Pairing's criterion is step-local, so it survives dropping
-steps. -/
+/-- MinimalPSK's criteria with the template: the built-in ones the model declares (pairing and
+fresh names), then no equality checks, on top of them.  The built-in criteria are step-local, so
+they survive dropping steps (`Builtin.nonRedundant_sublist`). -/
 def criteria : RedundancyCriteria registry :=
   (HasRedundancyCriteria.criteria (registry := registry)).extend
-    (noIEquality registry _ fun _ _ hs h => ⟨h.1, StepLocal.sublist h.2 hs⟩)
+    (noIEquality registry _ fun _ _ hs h => Builtin.nonRedundant_sublist hs h)
 
-/-- The traces they keep: those without a coerced pair and without an equality check. -/
+/-- The traces they keep: those the built-in criteria keep, without an equality check. -/
 example (dt : GDetailedTrace protocolSig) :
     criteria.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt
       ∧ StepLocal (fun st => ¬ FiresIEquality st) dt := Iff.rfl
@@ -230,7 +230,7 @@ example : checkPlan registry [] checkCtx (.close .contra) = false := by decide
 example : checkPlanR registry [] criteria.checkerData checkCtx (.close .contra) = true := by
   decide
 
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "iequality"] := rfl
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequality"] := rfl
 
 /-- So no trace without equality checks realizes the context. -/
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)

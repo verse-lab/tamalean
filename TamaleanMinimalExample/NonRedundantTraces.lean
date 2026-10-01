@@ -12,7 +12,8 @@ equivalent derivation remains, and the tactics may refute a bridgeable lemma ove
 criteria keep.  A lemma that mentions `KU` may be stated by hand over them, as a fallback, to
 prove it in Tamarin's exact reading: `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`.
 Every generated model has the built-in criteria (`Builtin.criteria`): pairing, whose elimination
-changes traces (`TamaleanMinimalExample.Pairing`).
+changes traces (`TamaleanMinimalExample.Pairing`), and, for a model without an equational builtin,
+fresh names (`TamaleanMinimalExample.FreshNames`).
 
 What is checked here:
 
@@ -102,8 +103,8 @@ example : (Plan.reduce (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩) [.close .contra]
 
 /-! ## Every generated model declares its criteria -/
 
-/-- MinimalPSK's are the built-in ones, pairing among them, whose elimination keeps the empty
-trace. -/
+/-- MinimalPSK's are the built-in ones, pairing and fresh names, whose elimination keeps the
+empty trace. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] = [] := rfl
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
