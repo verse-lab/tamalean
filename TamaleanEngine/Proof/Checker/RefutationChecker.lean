@@ -709,6 +709,7 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none
   | .kdUnique _ _ _ => none
+  | .kdBeforeKu _ _ _ => none
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and

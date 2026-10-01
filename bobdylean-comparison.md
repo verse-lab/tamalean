@@ -48,7 +48,7 @@ at a reported 1–3 person-days each.
 
 We run a backward refutation search: given an observed action, ask *which rule produced
 it, with what parameters*, and chase premises to a contradiction. Plans are untrusted
-data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3579`), and
+data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3580`), and
 `certify` synthesizes them automatically.
 
 ### 1.1 Consequences that are ours alone

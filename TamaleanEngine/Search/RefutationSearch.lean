@@ -1635,6 +1635,7 @@ def reductionTag : Reduction Sig → String
   | .kuImplicit _ _ => "kuImplicit"
   | .kuUnique _ _ _ => "kuUnique"
   | .kdUnique _ _ _ => "kdUnique"
+  | .kdBeforeKu _ _ _ => "kdBeforeKu"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

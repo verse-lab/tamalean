@@ -36,7 +36,10 @@ keeps the criteria before it.
   concluding `KD t` is a `coerce` unless `t` is transparent.  It needs the merges before it.  Its
   elimination keeps the conclusions and labels of the steps it keeps, and its new `coerce`s are
   of terms that are not transparent, so it keeps the criteria before it
-  (`Builtin.withMerges_deconstructionFirst`).
+  (`Builtin.withMerges_deconstructionFirst`).  The checker's evidence (`Builtin.evidence`) then
+  also orders a deconstruction before a construction of one term (`Reduction.kdBeforeKu`), as
+  Tamarin's simplifier does (`exploitUniqueMsgOrder`); its proof is the evidence's certificate
+  (`Builtin.evidence_sound`).
 -/
 
 namespace TamaleanCore
@@ -237,12 +240,32 @@ theorem Builtin.kdUnique (hm : MergeFacts registry) :
   fun _ hv hn _ _ hi hj _ hci hcj =>
     kdConcluded_unique hm.kd hv.1 (Builtin.withMerges_of_criteria hn).2 hi hj hci hcj
 
+/-- **On the traces the built-in criteria keep with deconstruction before construction, a step
+concluding `KD u` comes before a step logging `KU u`, which is a `coerce` unless `u` is an
+application of a transparent head** (Tamarin's N6). -/
+theorem Builtin.kdBeforeKu (ho : DeconstructionFirst.Requirements registry) :
+    Refutation.Checker.KDBeforeKU registry
+      (Builtin.criteria registry heads fresh (some ho)).NonRedundant
+      (heads.map fun h => (h.f, h.arity)) := by
+  intro dt hv hn i j hi hj u hkd hku
+  obtain ⟨hlt, hor⟩ := DeconstructionFirst.kdBeforeKu_of_deconstructionFirst ho hv.1 hn.2 hi hj hkd hku
+  refine ⟨hlt, hor.imp_right fun ht => ?_⟩
+  cases u with
+  | func f args =>
+      simp only [transparentTerm, Option.isSome_iff_exists] at ht
+      obtain ⟨h, hh⟩ := ht
+      obtain ⟨hmem, hf, hlen⟩ := headFor_spec registry heads hh
+      exact ⟨(h.f, h.arity), List.mem_map_of_mem hmem, args, hlen.symm, by rw [hf]⟩
+  | fresh _ => simp [transparentTerm] at ht
+  | const _ => simp [transparentTerm] at ht
+
 end Evidence
 
 /-- **The checker's evidence for the built-in criteria**, with `SplitFacts` and `MergeFacts`:
-eager splitting of every transparent head (`Reduction.kuImplicit`), and the merges
-(`Reduction.kuUnique`, `Reduction.kdUnique`).  Its certificate is `Builtin.evidence_sound`.  The
-frontend registers both for a model without an equational builtin or ground equations. -/
+eager splitting of every transparent head (`Reduction.kuImplicit`), the merges
+(`Reduction.kuUnique`, `Reduction.kdUnique`), and, with deconstruction before construction, its
+ordering (`Reduction.kdBeforeKu`).  Its certificate is `Builtin.evidence_sound`.  The frontend
+registers both for a model without an equational builtin or ground equations. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hf : SplitFacts registry) (_hm : MergeFacts registry)
@@ -252,9 +275,11 @@ def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHe
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
   kdUnique := true
+  kdBeforeKu := order.isSome
 
 /-- **The certificate of `Builtin.evidence`**: every transparent head splits (`transparentSplit`),
-and the merges hold (`Builtin.kuUnique`, `Builtin.kdUnique`). -/
+the merges hold (`Builtin.kuUnique`, `Builtin.kdUnique`), and so does the ordering it enables
+(`Builtin.kdBeforeKu`). -/
 theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hf : SplitFacts registry) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
@@ -264,10 +289,13 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
       (Builtin.evidence registry heads hf hm fresh order) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.evidence registry heads hf hm fresh order) (fun p hp => ?_)
-    (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
-  obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
-  exact (transparentSplit registry heads hf hh).weaken fun _ h =>
-    Builtin.inserting_pairing (Builtin.withMerges_of_criteria h).1.1
+    (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) (fun hk => ?_)
+  · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
+    exact (transparentSplit registry heads hf hh).weaken fun _ h =>
+      Builtin.inserting_pairing (Builtin.withMerges_of_criteria h).1.1
+  · cases order with
+    | none => exact absurd hk Bool.false_ne_true
+    | some ho => exact Builtin.kdBeforeKu ho
 
 /-- **The checker's evidence for the built-in criteria**, with `MergeFacts` alone: the merges,
 without eager splitting.  Its certificate is `Builtin.mergeEvidence_sound`.  The frontend
@@ -281,7 +309,7 @@ def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (Transpar
   kuUnique := true
   kdUnique := true
 
-/-- The certificate of `Builtin.mergeEvidence`: the merges hold. -/
+/-- The certificate of `Builtin.mergeEvidence`: the merges hold, and it enables no ordering. -/
 theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
@@ -292,5 +320,6 @@ theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
   @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.mergeEvidence registry heads hm fresh order) (fun _ hp => nomatch hp)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
+    (fun hk => absurd hk Bool.false_ne_true)
 
 end TamaleanCore
