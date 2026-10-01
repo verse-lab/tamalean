@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Origination
+import TamaleanCore.Normalized.Registry
 
 /-!
 # A registry-scan tactic for source lemmas

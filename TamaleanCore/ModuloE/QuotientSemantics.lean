@@ -1,7 +1,7 @@
 import TamaleanCore.Prelude.Collections
 import TamaleanCore.Syntax.Rule
 import TamaleanCore.Syntax.Formula
-import TamaleanCore.ModuloE.Equations
+import TamaleanCore.ModuloE.EquationsSound
 
 /-!
 # The protocol semantics modulo an equational theory, with no normalizer in it

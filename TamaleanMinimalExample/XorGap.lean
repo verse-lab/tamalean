@@ -1,5 +1,4 @@
-import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 import Theories.Xor
 
 /-!

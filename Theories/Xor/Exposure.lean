@@ -1,5 +1,5 @@
 import Theories.Xor.Atoms
-import TamaleanCore.Proof.Invariants.TheoryExposure
+import TamaleanCore.Proof.Invariants.TheoryExposureSound
 
 /-!
 # The exposure law for Tamarin's xor theory with a model's destructors

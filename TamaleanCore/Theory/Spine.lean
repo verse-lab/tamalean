@@ -1,4 +1,5 @@
 import TamaleanCore.Theory.SortedInsert
+import TamaleanCore.Theory.NormalizationSpec
 
 /-!
 # Spines: flattened left-nested applications of one binary symbol
@@ -58,8 +59,24 @@ def topShape (t : GTerm TSig) : Option (TSig.FunSym × Nat) :=
   | .func f args => some (f, args.length)
   | _ => none
 
-/-- `t` is a two-argument application of `f` — exactly the shape `spineOf` and
-`canonTop` look through. -/
-def IsApp (f : TSig.FunSym) (t : GTerm TSig) : Prop := ∃ a b, t = .func f [a, b]
+end TamaleanCore.Spine
+
+namespace TamaleanCore.Spine
+
+open TamaleanCore TamaleanCore.TermOrder TamaleanCore.Sorted TamaleanCore.Normalization
+
+variable {TSig : GTermSignature}
+
+/-! ## The equation set and the normalizing constructor -/
+
+/-- The spine-reordering theory of `exp`: `exp(exp(b,x),y) = exp(exp(b,y),x)`.  For
+DH this is exponent commutativity; it is the equation every spine symbol satisfies. -/
+def towerEq (exp : TSig.FunSym) : Equations TSig :=
+  [(.func exp [.func exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩],
+    .func exp [.func exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨1⟩])]
+
+/-- The normalizing constructor: build with `func`, then canonicalize the top spine. -/
+def towerTop (exp : TSig.FunSym) : NormConstructor TSig :=
+  fun f args => canonTop exp (.func f args)
 
 end TamaleanCore.Spine

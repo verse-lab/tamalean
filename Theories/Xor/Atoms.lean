@@ -1,5 +1,5 @@
 import Theories.Xor.Composable
-import TamaleanCore.Theory.LayerAtoms
+import TamaleanCore.Theory.LayerAtomsSound
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one

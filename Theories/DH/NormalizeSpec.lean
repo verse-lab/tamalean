@@ -2,7 +2,7 @@ import Mathlib.Data.List.Basic
 import Theories.DH.Normalize
 import TamaleanCore.Theory.ACNormalizeSpec
 import TamaleanCore.Theory.SpineSpec
-import TamaleanCore.Theory.NormalizationSpec
+import TamaleanCore.Theory.NormalizationSpecSound
 
 open TamaleanCore
 

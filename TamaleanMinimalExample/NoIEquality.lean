@@ -1,8 +1,8 @@
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanCore.NonRedundant.TraceSurgery
-import TamaleanCore.Proof.Checker.RedundancyPatterns
+import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Tactics.RefutationInteractive
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 
 /-!
 # A redundancy criterion end to end: no equality checks

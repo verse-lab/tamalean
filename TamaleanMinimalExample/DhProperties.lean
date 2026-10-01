@@ -1,4 +1,4 @@
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 import Theories.DH.DeterminateMatch
 import TamaleanMinimalExample.DhTranslated
 

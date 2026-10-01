@@ -26,6 +26,8 @@ and `reuse` at any point of an interactive refutation.  A model registers the le
 by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes them
 explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
 not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
+
+The proofs about these definitions are in `LemmaReuseSound.lean`.
 -/
 
 namespace TamaleanCore
@@ -41,18 +43,6 @@ structure ReusableLemma (registry : GRuleRegistry Sig) where
   formula : NNFFormula Sig
   closed : formula.closed = true
 
-/-- **The certificate of a reusable lemma**: it holds on every valid trace. -/
-def ReusableLemma.Holds {registry : GRuleRegistry Sig} (L : ReusableLemma registry) : Prop :=
-  ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ (tv : Sig.TermValuation) (iv : TimeValuation), L.formula.evalT registry.theory dt tv iv
-
-/-- **A certificate for a lemma**, registered as an instance: the tactics seed a lemma only with a
-certificate.  A lemma made from its proof (by `ofHolds` or `ofModuloHolds`) needs none: the
-tactics unfold a lemma's definition to that constructor and take its certificate
-(`ofHolds_holds`, `ofModuloHolds_holds`). -/
-class CertifiedLemma {registry : GRuleRegistry Sig} (L : ReusableLemma registry) : Prop where
-  holds : L.Holds
-
 /-- The ids of a formula's message and time binders. -/
 def NNFFormula.binderIds : NNFFormula Sig → List Nat × List Nat
   | .tt | .ff | .atom _ _ => ([], [])
@@ -63,32 +53,6 @@ def NNFFormula.binderIds : NNFFormula Sig → List Nat × List Nat
 namespace ReusableLemma
 
 variable {registry : GRuleRegistry Sig}
-
-/-- The lemma of a proved closed trace formula: its negation normal form.  The proof `h` is
-what makes it a lemma; its certificate is `ofHolds_holds`. -/
-def ofHolds {ψ : TraceFormula Sig} (_h : ψ.Holds registry)
-    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
-  formula := ψ.toNNF true
-  closed := hc
-
-/-- The lemma of a proof holds. -/
-theorem ofHolds_holds {ψ : TraceFormula Sig} (h : ψ.Holds registry)
-    (hc : (ψ.toNNF true).closed = true) : (ofHolds h hc).Holds := by
-  intro dt htr hfu tv iv
-  simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hc
-  exact NNFFormula.realize_closed_lemma h hc.1 hc.2 htr hfu tv iv
-
-/-- The lemma of a proved closed formula stated modulo the model's equations. -/
-def ofModuloHolds [ModuloTheory registry] {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry ψ)
-    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
-  ofHolds ((ModuloTheory.holds_iff registry ψ).mp h) hc
-
-/-- The lemma of a proof modulo the model's equations holds. -/
-theorem ofModuloHolds_holds [ModuloTheory registry] {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry ψ) (hc : (ψ.toNNF true).closed = true) :
-    (ofModuloHolds h hc).Holds :=
-  ofHolds_holds _ hc
 
 /-- The formula seeded into a context: the lemma with its variables moved up by the offsets. -/
 def seeded (L : ReusableLemma registry) (offM offT : Nat) : NNFFormula Sig :=
@@ -111,22 +75,6 @@ def seededIn (L : ReusableLemma registry) (ctx : Ctx Sig) : Bool :=
         φ == L.seeded (binderOffset ms ms') (binderOffset ts ts')
     | _ => false
 
-/-- **Seeding is sound**: a context extended by a seeded lemma that holds is realized wherever
-the context is. -/
-theorem seed (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat)
-    {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) {ctx : Ctx Sig}
-    (h : CtxRealized registry dt (.formula (L.seeded offM offT) :: ctx) → False) :
-    CtxRealized registry dt ctx → False := by
-  rintro ⟨tv, iv, henv⟩
-  apply h
-  refine ⟨tv, iv, ?_⟩
-  intro c hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · exact (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr
-      (hL htr hfu tv iv)
-  · exact henv c hc
-
 end ReusableLemma
 
 /-- The lemmas `certify` and `certify_leaf` seed for a registry when no `with` clause gives them
@@ -134,7 +82,5 @@ end ReusableLemma
 seeded. -/
 class DefaultLemmas (registry : GRuleRegistry Sig) where
   lemmas : List (ReusableLemma registry)
-
-instance (priority := low) (registry : GRuleRegistry Sig) : DefaultLemmas registry := ⟨[]⟩
 
 end TamaleanCore

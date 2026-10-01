@@ -1,6 +1,6 @@
-import TamaleanCore.NonRedundant.GuardedInvariance
-import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.Normalized.ConstraintLanguage
+import TamaleanCore.NonRedundant.GuardedInvarianceSound
+import TamaleanCore.Normalized.ModuloTheorySound
+import TamaleanCore.Normalized.ConstraintLanguageSound
 
 /-!
 # Redundancy criteria and non-redundant traces

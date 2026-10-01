@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.DestructorLayer
+import TamaleanCore.Theory.DestructorLayerSound
 import TamaleanCore.Theory.ACComposable
 
 /-!

@@ -1,5 +1,9 @@
-import TamaleanCore.Proof.Sources.Deduction
-import TamaleanCore.Normalized.TraceFormula
+import TamaleanCore.Proof.Sources.SourceSets
+import TamaleanCore.Proof.Sources.ConsumeBridge
+import TamaleanCore.Normalized.Freshness
+import TamaleanCore.Syntax.Attacker
+import TamaleanCore.Normalized.Registry
+import TamaleanCore.Syntax.Formula
 
 /-!
 # Refutation plans: a generic constraint-refutation framework

@@ -1,7 +1,7 @@
-import TamaleanCore.Proof.Sources.AtomicSources
-import TamaleanCore.Proof.Sources.KeyedExtraction
-import TamaleanCore.Proof.Sources.ConstructorSources
-import TamaleanCore.Proof.Sources.RegistrySources
+import TamaleanCore.Proof.Sources.AtomicSourcesSound
+import TamaleanCore.Proof.Sources.KeyedExtractionSound
+import TamaleanCore.Proof.Sources.ConstructorSourcesSound
+import TamaleanCore.Proof.Sources.RegistrySourcesSound
 import TamaleanMinimalExample.AnchoredSources
 import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.HybridChecks

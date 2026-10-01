@@ -1,6 +1,6 @@
 import Theories.DH.DeterminateMatch
-import TamaleanCore.Theory.Clash
-import TamaleanCore.Theory.ClashGated
+import TamaleanCore.Theory.ClashSound
+import TamaleanCore.Theory.ClashGatedSound
 
 open TamaleanCore
 

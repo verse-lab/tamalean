@@ -1,4 +1,5 @@
 import TamaleanCore.Normalized.Semantics
+import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Checking a concrete trace by evaluation

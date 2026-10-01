@@ -1,6 +1,6 @@
-import TamaleanCore.Proof.Sources.SourceSets
-import TamaleanCore.Proof.Sources.ConsumeBridge
-import TamaleanCore.Normalized.Freshness
+import TamaleanCore.Proof.Sources.SourceSetsSound
+import TamaleanCore.Proof.Sources.ConsumeBridgeSound
+import TamaleanCore.Normalized.FreshnessSound
 import TamaleanCore.Syntax.Attacker
 
 /-!

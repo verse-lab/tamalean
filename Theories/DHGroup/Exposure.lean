@@ -1,5 +1,5 @@
 import Theories.DHGroup.Atoms
-import TamaleanCore.Proof.Invariants.TheoryExposure
+import TamaleanCore.Proof.Invariants.TheoryExposureSound
 
 /-!
 # The exposure law for Tamarin's DH theory with a model's destructors

@@ -1,4 +1,4 @@
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Tactics.Tactic
 import TamaleanMinimalExample.Pattern

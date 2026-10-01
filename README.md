@@ -58,6 +58,8 @@ A lemma is stated over every trace of the protocol, with terms taken modulo the 
 
 The folders are listed in import order: a module imports only modules of its own folder and of the folders above it in this table.
 
+A module whose definitions the plan search, the checker or the tactics run keeps only those definitions, and the theorems about them are in a companion module of the same folder, `<Module>Sound.lean` (`RefutationChecker.lean` and `RefutationCheckerSound.lean`).  The tables name such a pair by its first module.
+
 | Folder | Contents |
 |---|---|
 | `Prelude/` | The few parts of Mathlib the core needs, because the core imports no Mathlib. `Collections` holds `Multiset`, `Finset` and `Set`, from which trace states are built. `ListCompat` holds list lemmas, and `PortedTactics` the `set`, `split_ifs` and `by_contra` tactics. |
