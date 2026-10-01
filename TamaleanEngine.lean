@@ -15,6 +15,7 @@ import TamaleanEngine.Normalized.Registry
 import TamaleanEngine.Proof.Checker.Instantiate
 import TamaleanEngine.Proof.Checker.LemmaReuse
 import TamaleanEngine.Proof.Checker.RedundancyChecker
+import TamaleanEngine.Proof.Checker.RedundancyFresh
 import TamaleanEngine.Proof.Checker.RedundancyPairing
 import TamaleanEngine.Proof.Checker.RedundancyPatterns
 import TamaleanEngine.Proof.Checker.Refutation

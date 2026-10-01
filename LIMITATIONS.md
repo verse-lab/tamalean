@@ -650,9 +650,11 @@ proved for all criteria, see below). For a lemma that mentions `KU` the
 readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
-  unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
+  false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
   (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
-  the model's non-redundant traces (`Pairing.lean`);
+  the model's non-redundant traces (`Pairing.lean`), and
+  `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
+  (`FreshNames.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -664,7 +666,7 @@ so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are one: *pairing*, Tamarin's
+`RedundancyBuiltin.lean`), which so far are two. The first is *pairing*, Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -679,11 +681,34 @@ the checker's evidence for eager splitting (below): there a logged `KU(<a, b>)`
 always follows the logged `KU(a)` and `KU(b)`. Under Diffie-Hellman, xor, multiset union or ground
 equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
 Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
-conditions for those theories (normal construction instances), still to come. The
-other built-in criteria (the merges of repeated knowledge, fresh names,
-deconstruction before construction) are to come too, so a statement over a model's
-non-redundant traces says less than Tamarin's normal dependency graphs do: it rules
-out coerced pairs only. A model
+conditions for those theories (normal construction instances), still to come.
+
+The second is *fresh names*, Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
+`Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
+is not among the paper's N1–N7; `RedundancyFresh.lean`): no step concludes `KD(t)` for
+a term `t` without a fresh name, since the attacker can build such a message from
+public names. (Tamarin also exempts a term with a private function symbol; Tamalean
+has none.) Its redundancy elimination replaces a `coerce` of such a `KD(t)` by the
+construction of `t` (`pub` for its constants, `ku_f` for its applications), and
+removes every other step that reads or concludes such a `KD`: the reception of such
+a message, an equality check on one, and every destruction with such a `KD`
+premise, whose conclusion has no fresh name either. It rests on every reachable
+term being destructor-free and well-formed (§7.1), so that it can be built. The
+frontend decides its requirements once per model, in the kernel
+(`FreshNames.okB`: a structural normalizer, variable origination, `pub` and every
+construction rule, and rules whose `KD` conclusion is carried by each of their `KD`
+premises), and declares the package for exactly the models that pass: those
+without an equational builtin or ground equations. Under Diffie-Hellman or xor a
+theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fresh
+name from a `KD` without one, and a ground equation (`verify(sign(m, k), m, pk(k)) =
+true`) makes the normalizer non-structural; the versions of the package for them
+are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
+in a state, for a ground `t` without a fresh name.
+
+The other built-in criteria (the merges of repeated knowledge, deconstruction before
+construction) are to come, so a statement over a model's non-redundant traces says
+less than Tamarin's normal dependency graphs do: it rules out coerced pairs and
+deconstructed messages without fresh names only. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are

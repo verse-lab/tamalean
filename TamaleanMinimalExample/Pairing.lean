@@ -14,13 +14,14 @@ as Tamarin's `insertAction` does.
 
 What is checked here:
 
-* the model's criteria: pairing with the pattern `illegalCoerce`, and the checker's evidence the
-  model registers for them, eager splitting of `pair`; and a Diffie-Hellman model's, pairing
-  without eager splitting;
+* the model's criteria: pairing with the pattern `illegalCoerce` (then fresh names, with
+  `kdFresh`: `FreshNames`), and the checker's evidence the model registers for them, eager
+  splitting of `pair`; and a Diffie-Hellman model's, pairing without eager splitting;
 * the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
   message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
   projections, the components' coercions and `ku_pair`; the result replays, has the same labels
-  once `KU` actions and silent steps are dropped, and coerces no pair;
+  once `KU` actions and silent steps are dropped, and coerces no pair (the model's fresh names
+  then construct the component `'1'` instead of projecting and coercing it);
 * the branch of eager splitting, by `decide`: the checker over non-redundant traces adds the
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
@@ -48,13 +49,15 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 its arity… -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
-/-- …and the forbidden pattern `illegalCoerce`. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce"] := rfl
+/-- …and the forbidden pattern `illegalCoerce`, then fresh names' `kdFresh` (`FreshNames`). -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
-/-- The traces they keep: those without a coerced pair. -/
+/-- The traces they keep: those without a coerced pair, and without a deconstructed message
+without a fresh name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt := Iff.rfl
+      (True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt) ∧
+        freshNamesCriterion dt := Iff.rfl
 
 /-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
 construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so it registers no evidence, and
@@ -105,11 +108,18 @@ example : dt.map (·.lawfulRule.rule.name) =
     ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "coerce",
       "irecv", "kd_sdec", "coerce", "isend"] := by decide
 
-/-- **The elimination replaces the coerced pair** by its projections, the components'
+/-- **The pairing elimination replaces the coerced pair** by its projections, the components'
 coercions and `ku_pair`, and keeps every other step… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+example : (pairingEliminate registry [registryPairingHead] dt).map (·.lawfulRule.rule.name) =
     ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "coerce",
       "irecv", "kd_sdec", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "isend"] := by
+  decide
+
+/-- …and the model's fresh names, which come next, construct the public `'1'` instead of
+projecting and coercing it: -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "coerce",
+      "irecv", "kd_sdec", "pub", "kd_snd", "coerce", "ku_pair", "isend"] := by
   decide
 
 /-- …which still replay… -/
