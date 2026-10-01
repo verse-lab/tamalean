@@ -1,5 +1,7 @@
 import TamaleanMinimalExample.LemmaReuse
 import TamaleanMinimalExample.DhTranslated
+import TamaleanMinimalExample.FrontendBuiltins
+import TamaleanMinimalExample.FrontendGround
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 
 /-!
@@ -17,7 +19,12 @@ What is checked here:
 * the model's criteria: pairing with the pattern `illegalCoerce` (then fresh names, with
   `kdFresh`: `FreshNames`; the merges, `Merges`; and deconstruction before construction,
   `DeconstructionFirst`), and the checker's evidence the model registers for them, eager
-  splitting of `pair`; and a Diffie-Hellman model's, pairing without eager splitting;
+  splitting of `pair`;
+* which other models split eagerly: those whose normalizer brings no argument-wise head to the
+  root (`GTheory.KeepsArgwiseRoots`), over the exponent-commutation fragment, multiset union or a
+  ground equation; not those over Diffie-Hellman or xor, where a construction can cancel to a
+  pair; and `KU(<'1', x>) ⇒ KU(x)` over a multiset model's and a ground-equation model's
+  non-redundant traces, by `certify`;
 * the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
   message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
   projections, the components' coercions and `ku_pair`; the result replays, has the same labels
@@ -62,14 +69,47 @@ example (dt : GDetailedTrace S) :
         freshNamesCriterion dt) ∧ MergedBy GFact.isKU dt) ∧ MergedBy GFact.isKD dt) ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt := Iff.rfl
 
-/-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
-construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so the evidence it registers names
-no transparent head (it has the merges', `Merges`). -/
+/-! ## Which models split eagerly -/
+
+/-- A model over the exponent-commutation fragment has pairing, and eager splitting: its
+normalizer keeps the head of every constructor (AC flattening of exponents keeps `exp` at the
+root), so it brings no pair to the root of another construction. -/
 example : ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := Dh.registry)) = [] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := Dh.registry)) = [(.pair, 2)] := by decide
 
 example : (HasRedundancyCriteria.criteria (registry := Dh.registry)).patterns.map (·.name) =
     ["illegalCoerce"] := rfl
+
+/-- So does a multiset model (AC union keeps `+` at the root)… -/
+example : ReductionEvidence.transparent
+    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbMset.registry)) =
+      [(.pair, 2)] := by decide
+
+/-- …whose theory passes the decidable side condition: every constructor is argument-wise or
+keeps its head (`RTheory.rootsKeptB`)… -/
+example : FrontendBuiltins.FbMset.rtheory.rootsKeptB = true := by decide +kernel
+
+/-- …and a model with a ground equation, `verify(sign(m, k), pk(k)) = true`, whose ground head
+`verify` normalizes to itself or to the constant `true` (`RTheory.withGround_keepsArgwiseRoots`). -/
+example : ReductionEvidence.transparent
+    (R := HasRedundancyCriteria.criteria (registry := FrontendGround.GrPair.registry)) =
+      [(.pair, 2)] := by decide
+
+/-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
+construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so its theory fails the side
+condition and the evidence it registers names no transparent head (it has the merges', `Merges`).
+The same holds over xor, where `(<a, b> ⊕ c) ⊕ c = <a, b>`. -/
+example : FrontendBuiltins.FbDHG.rtheory.rootsKeptB = false := by decide +kernel
+
+example : ReductionEvidence.transparent
+    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbDHG.registry)) = [] := by
+  decide
+
+example : FrontendBuiltins.FbXor.rtheory.rootsKeptB = false := by decide +kernel
+
+example : ReductionEvidence.transparent
+    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbXor.registry)) = [] := by
+  decide
 
 /-! ## The elimination on a concrete trace -/
 
@@ -235,6 +275,20 @@ theorem ku_pair_component_before :
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
   certify
 
+set_option maxRecDepth 8000 in
+/-- The same lemma over a multiset model's non-redundant traces, by the same one split. -/
+theorem mset_ku_pair_component :
+    ModuloTheory.HoldsNonRedundant FrontendBuiltins.FbMset.registry
+      (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- …and over a ground-equation model's. -/
+theorem ground_ku_pair_component :
+    ModuloTheory.HoldsNonRedundant FrontendGround.GrPair.registry
+      (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
+  certify
+
 /-!
 Over every trace the lemma still fails, and the failure says why the bridge does not apply (the
 lemma mentions `KU`) and how to state Tamarin's reading.  The note is decided from the statement:
@@ -276,7 +330,9 @@ run_meta do
 -- Lean's axioms only.
 run_meta do
   for thm in [``ku_pair_component, ``ku_pair_component_before, ``eliminate_dt, ``dt_valid,
-      ``coerceCtx_not_realized,
+      ``coerceCtx_not_realized, ``mset_ku_pair_component, ``ground_ku_pair_component,
+      ``TamaleanCore.RTheory.keepsArgwiseRoots, ``TamaleanCore.RTheory.withGround_keepsArgwiseRoots,
+      ``TamaleanCore.GTheory.keepsArgwiseRoots_of_constructorStructural,
       ``TamaleanCore.pairingEliminate_valid, ``TamaleanCore.pairingEliminate_criterion,
       ``TamaleanCore.kuFreeLabels_pairingEliminate, ``TamaleanCore.deriveKU_runs,
       ``TamaleanCore.transparentSplit, ``TamaleanCore.Builtin.nonRedundant_iff,
@@ -290,5 +346,8 @@ run_meta do
 #print axioms ku_pair_component
 #print axioms TamaleanCore.pairingEliminate_valid
 #print axioms TamaleanCore.transparentSplit
+#print axioms TamaleanCore.RTheory.keepsArgwiseRoots
+#print axioms TamaleanCore.RTheory.withGround_keepsArgwiseRoots
+#print axioms mset_ku_pair_component
 
 end TamaleanMinimalExample.Pairing

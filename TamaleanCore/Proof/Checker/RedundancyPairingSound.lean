@@ -3,6 +3,7 @@ import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
 import TamaleanCore.Proof.Invariants.KnowledgeAtom
+import TamaleanCore.Theory.RootHeads
 import Mathlib.Data.List.GetD
 
 /-!
@@ -651,14 +652,17 @@ variable (registry)
 /-- **What eager splitting needs of the registry, besides the criterion**: the registry is the
 default attacker followed by protocol rules (so the steps that log `KU` are `coerce`, `pub`,
 `gen_fresh` and the construction rules), a reachable `Fr` holds a fresh name, and the normalizer
-is structural, so that no construction but `ku_f` builds an `f`-application.  Decided once per
-model.  A model over Diffie-Hellman or xor has no structural normalizer: there a construction can
+brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`), so that no construction
+but `ku_f` builds an `f`-application.  Decided once per model: a structural normalizer has the
+law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do multiset union, the
+exponent-commutation fragment and a ground layer over them (`RTheory.keepsArgwiseRoots`,
+`RTheory.withGround_keepsArgwiseRoots`).  Diffie-Hellman and xor do not: there a construction can
 cancel to a pair (`(<a, b>^x)^(x⁻¹)`, `<a, b> ⊕ c ⊕ c`), which Tamarin's normal-form conditions
 for those theories rule out. -/
 structure SplitFacts : Prop where
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
   payload : registry.freshPayloadCheck = true
-  structural : registry.theory.constructorStructural = true
+  roots : registry.theory.KeepsArgwiseRoots
 
 variable (heads : List (TransparentHead registry))
 
@@ -679,7 +683,6 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
   have hrule := htrans.rule_mem
   have hconcl := ku_label_conclusion hs hrule hlab
   have hth : (dt[j]'hj).theory = registry.theory := registry.step_theory hv.1 hj
-  have hcs := registry.theory.constructorStructural_sound hf.structural
   rcases ku_producer hs hrule hconcl with hc | hp | hg | ⟨g, hnd, hku⟩
   · -- `coerce`: what the criterion rules out
     exact absurd hconcl (hn.2 _ (List.getElem_mem hj) hc h hh args hlen)
@@ -692,7 +695,7 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
       htrans.premise_avail _ (Multiset.mem_of_mem_filter hFr)
     have := reachable_Fr_isFresh registry hf.payload hpre0 hFrs
     simp [GTerm.IsFresh] at this
-  · -- a construction: `ku_f` itself, since the normalizer keeps heads
+  · -- a construction: `ku_f` itself, since the normalizer brings no other head to the root
     set vs : List Sig.GTerm :=
       (List.range (Sig.funArity g)).map fun n => (dt[j]'hj).valuation ⟨n⟩ with hvs
     have hT : GTerm.func h.f args = registry.theory.normTerm (.func g vs) := by
@@ -701,7 +704,8 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
         List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func,
         List.map_map, Function.comp_def, GTermPattern.eval_metaVar] at hconcl
       rw [hconcl, hth]
-    rw [hcs.2.2 g hnd, GTerm.func.injEq] at hT
+    obtain rfl := hf.roots g hnd h.f h.ok'.2.1 vs args hT.symm
+    rw [registry.theory.argwise_sound _ h.ok'.2.1, GTerm.func.injEq] at hT
     obtain ⟨-, rfl⟩ := hT
     obtain ⟨v, hv', rfl⟩ := List.mem_map.mp ha
     rw [hvs, List.mem_map] at hv'

@@ -13,9 +13,11 @@ keeps the criteria before it.
 
 * **Pairing** (`pairing`, Tamarin's N2), for every model: no `coerce` of an application of a
   transparent constructor, implicit pairing's `pair` in every model, with the forbidden pattern
-  `illegalCoerce`.  With `SplitFacts` (a model without an equational builtin), the checker's
-  evidence for these criteria (`Builtin.evidence`) also makes it split a logged `KU` of a pair
-  eagerly (`Reduction.kuImplicit`), as Tamarin's `insertAction` does.
+  `illegalCoerce`.  With `SplitFacts` (a model whose normalizer brings no argument-wise head to
+  the root: one without an equational builtin, over multiset union or the exponent-commutation
+  fragment, with or without ground equations), the checker's evidence for these criteria
+  (`Builtin.evidence`) also makes it split a logged `KU` of a pair eagerly
+  (`Reduction.kuImplicit`), as Tamarin's `insertAction` does.
 * **Fresh names** (`freshNames`, Tamarin's forbidden-`KD` condition), for a model that passes
   their requirements (`FreshNames.Requirements`, which the kernel decides once per model; every
   model without an equational builtin or ground equations passes): no step concludes `KD` of a
@@ -265,7 +267,8 @@ end Evidence
 eager splitting of every transparent head (`Reduction.kuImplicit`), the merges
 (`Reduction.kuUnique`, `Reduction.kdUnique`), and, with deconstruction before construction, its
 ordering (`Reduction.kdBeforeKu`).  Its certificate is `Builtin.evidence_sound`.  The frontend
-registers both for a model without an equational builtin or ground equations. -/
+registers both for every model whose `SplitFacts` the kernel accepts: all but those over
+Diffie-Hellman or xor. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hf : SplitFacts registry) (_hm : MergeFacts registry)
@@ -299,8 +302,8 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
 
 /-- **The checker's evidence for the built-in criteria**, with `MergeFacts` alone: the merges,
 without eager splitting.  Its certificate is `Builtin.mergeEvidence_sound`.  The frontend
-registers both for a model over Diffie-Hellman, xor, multiset union or ground equations, where a
-construction can cancel to a pair. -/
+registers both for a model over Diffie-Hellman or xor, where a construction can cancel to a
+pair. -/
 @[instance_reducible]
 def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hm : MergeFacts registry) (fresh : Option (FreshNames.Requirements registry) := none)
