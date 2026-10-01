@@ -666,18 +666,24 @@ structure SplitFacts : Prop where
 
 variable (heads : List (TransparentHead registry))
 
-/-- **Eager splitting is sound on the traces the pairing criterion keeps** (with `SplitFacts`): a
-logged `KU (f(a₁, …, aₙ))` was logged by `ku_f` itself, whose premises `KU aₖ` were logged
-earlier.  The other steps that log `KU` cannot: `coerce` of a transparent application is what the
-criterion rules out, `pub` logs a public name, `gen_fresh` a fresh one, and another construction
-an application of its own head. -/
-theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig → Prop}
-    {h : TransparentHead registry} (hh : h ∈ heads) :
-    Refutation.Checker.TransparentSplit registry
-      (fun dt => Pre dt ∧ pairingCriterion registry heads dt)
-      h.f h.arity := by
+/-- **Eager splitting is sound where only a head's own construction builds its applications**: on
+a registry of the default attacker's shape whose `Fr` facts hold fresh names, if the traces
+meeting `NR` meet the pairing criterion (`hpair`) and a construction step on them that concludes
+`KU (f(a₁, …, aₙ))` for the transparent head `f` is `ku_f` itself (`hown`), a logged
+`KU (f(a₁, …, aₙ))` was logged by `ku_f`, whose premises `KU aₖ` were logged earlier.  The other
+steps that log `KU` cannot: `coerce` of a transparent application is what the criterion rules
+out, `pub` logs a public name, `gen_fresh` a fresh one. -/
+theorem transparentSplit_of (hs : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hpay : registry.freshPayloadCheck = true) {NR : GDetailedTrace Sig → Prop}
+    (hpair : ∀ dt, NR dt → pairingCriterion registry heads dt) {h : TransparentHead registry}
+    (hh : h ∈ heads)
+    (hown : ∀ dt, registry.ValidTrace dt → NR dt → ∀ st ∈ dt, ∀ g : Sig.FunSym,
+      Sig.isDestructor g = false → st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+      ∀ args : List Sig.GTerm, args.length = h.arity → GFact.KU (.func h.f args) ∈ st.conclusion →
+        g = h.f) :
+    Refutation.Checker.TransparentSplit registry NR h.f h.arity := by
   intro dt hv hn j hj args hlen hlab a ha
-  obtain ⟨axioms, ps, thys, hs⟩ := hf.split
+  obtain ⟨axioms, ps, thys, hs⟩ := hs
   obtain ⟨_final, hsteps⟩ := hv.1
   obtain ⟨s0, _s1, hpre0, htrans⟩ := hsteps.decompose hj
   have hrule := htrans.rule_mem
@@ -685,7 +691,7 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
   have hth : (dt[j]'hj).theory = registry.theory := registry.step_theory hv.1 hj
   rcases ku_producer hs hrule hconcl with hc | hp | hg | ⟨g, hnd, hku⟩
   · -- `coerce`: what the criterion rules out
-    exact absurd hconcl (hn.2 _ (List.getElem_mem hj) hc h hh args hlen)
+    exact absurd hconcl (hpair dt hn _ (List.getElem_mem hj) hc h hh args hlen)
   · -- `pub`: a public name
     have := AttackerRules.pub_concludes_const hj hp hconcl htrans.side
     simp [GTerm.IsConst] at this
@@ -693,18 +699,18 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
     have hFr := AttackerRules.genFresh_consumes_fresh hj hg hconcl
     have hFrs : GFact.Fr (.func h.f args) ∈ s0 :=
       htrans.premise_avail _ (Multiset.mem_of_mem_filter hFr)
-    have := reachable_Fr_isFresh registry hf.payload hpre0 hFrs
+    have := reachable_Fr_isFresh registry hpay hpre0 hFrs
     simp [GTerm.IsFresh] at this
-  · -- a construction: `ku_f` itself, since the normalizer brings no other head to the root
+  · -- a construction: `ku_f` itself
+    obtain rfl := hown dt hv hn _ (List.getElem_mem hj) g hnd hku args hlen hconcl
     set vs : List Sig.GTerm :=
-      (List.range (Sig.funArity g)).map fun n => (dt[j]'hj).valuation ⟨n⟩ with hvs
-    have hT : GTerm.func h.f args = registry.theory.normTerm (.func g vs) := by
+      (List.range (Sig.funArity h.f)).map fun n => (dt[j]'hj).valuation ⟨n⟩ with hvs
+    have hT : GTerm.func h.f args = registry.theory.normTerm (.func h.f vs) := by
       rw [GStep.conclusion, hku] at hconcl
       simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
         List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func,
         List.map_map, Function.comp_def, GTermPattern.eval_metaVar] at hconcl
       rw [hconcl, hth]
-    obtain rfl := hf.roots g hnd h.f h.ok'.2.1 vs args hT.symm
     rw [registry.theory.argwise_sound _ h.ok'.2.1, GTerm.func.injEq] at hT
     obtain ⟨-, rfl⟩ := hT
     obtain ⟨v, hv', rfl⟩ := List.mem_map.mp ha
@@ -719,6 +725,25 @@ theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig �
       exact ⟨.metaVar ⟨n⟩, ⟨n, hn', rfl⟩, rfl⟩
     obtain ⟨k, hk, hkj, hconc', hrule', -⟩ := fact_origin hpre0 hprem
     exact ⟨k, hk, hkj, ku_logged_of_concluded hs hrule' hconc'⟩
+
+/-- **Eager splitting is sound on the traces the pairing criterion keeps** (with `SplitFacts`): a
+construction concluding `KU (f(a₁, …, aₙ))` is `ku_f` itself, since the normalizer brings no
+other head to the root (`transparentSplit_of`). -/
+theorem transparentSplit (hf : SplitFacts registry) {Pre : GDetailedTrace Sig → Prop}
+    {h : TransparentHead registry} (hh : h ∈ heads) :
+    Refutation.Checker.TransparentSplit registry
+      (fun dt => Pre dt ∧ pairingCriterion registry heads dt)
+      h.f h.arity := by
+  refine transparentSplit_of registry heads hf.split hf.payload (fun _ h => h.2) hh ?_
+  intro dt hv _ st hst g hg hr args _ hc
+  have hth : st.theory = registry.theory := by
+    obtain ⟨_, hs⟩ := hv.1
+    exact hs.step_theory st hst
+  rw [GStep.conclusion, hr] at hc
+  simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func, List.map_map,
+    Function.comp_def, GTermPattern.eval_metaVar, hth] at hc
+  exact hf.roots g hg h.f h.ok'.2.1 _ args hc.symm
 
 end Evidence
 
@@ -740,6 +765,20 @@ def pairing : RedundancyStep registry (fun _ => True) where
   preserves _ _ _ := trivial
   labels _ hv _ := kuFreeLabels_pairingEliminate registry heads hv.1
   patterns := [illegalCoerce registry heads]
+
+/-- **Pairing on top of earlier criteria `Pre`** that its elimination keeps (`hpre`): the same
+criterion, elimination and pattern as `pairing`.  The built-in criteria put it after normal
+construction (`Builtin.inserting`). -/
+def pairingStep (Pre : GDetailedTrace Sig → Prop)
+    (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (pairingEliminate registry heads dt)) :
+    RedundancyStep registry Pre where
+  criterion := pairingCriterion registry heads
+  eliminate := pairingEliminate registry heads
+  valid _ hv _ := pairingEliminate_valid registry heads hv
+  establishes _ hv _ := pairingEliminate_criterion registry heads hv.1
+  preserves := hpre
+  labels _ hv _ := kuFreeLabels_pairingEliminate registry heads hv.1
+  patterns := [(illegalCoerce registry heads).weaken fun _ h => ⟨trivial, h.2⟩]
 
 end Package
 

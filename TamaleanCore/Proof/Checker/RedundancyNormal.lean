@@ -871,4 +871,95 @@ def normalConstruction (registry : GRuleRegistry Sig) (hn : NormalConstruction.R
   preserves _ _ _ := trivial
   labels dt _ _ := kuFreeLabels_normalEliminate hn dt
 
+/-! ## How it composes with pairing -/
+
+section Compose
+
+variable {registry : GRuleRegistry Sig}
+
+/-- **Pairing's elimination keeps the criterion**: it inserts `coerce`s, projections and
+constructions of transparent heads, and a transparent head is argument-wise, so its construction
+concludes an application of itself. -/
+theorem normalConstructionCriterion_pairingEliminate (inT : Sig.FunSym → Bool)
+    (heads : List (TransparentHead registry)) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (h : normalConstructionCriterion inT dt) :
+    normalConstructionCriterion inT (pairingEliminate registry heads dt) := by
+  refine StepLocal.rewrite h fun pre st hp st' hst' => ?_
+  by_cases hk : transparentCoerce registry heads st = true
+  · right
+    simp only [pairingBlock, hk, ↓reduceIte] at hst'
+    simp only [transparentCoerce, Bool.and_eq_true, decide_eq_true_eq] at hk
+    have hth : st.theory = registry.theory := by
+      obtain ⟨_, hs⟩ := htr
+      exact hs.step_theory st (hp.subset (by simp))
+    have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+      simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
+    cases derivedStep_of_mem registry heads _ hnorm st' hst' with
+    | coerce v _ _ => intro g _ hr; exact absurd hr coerce_not_construction
+    | proj h _ i hi whole =>
+        intro g _ hr
+        have hc := congrArg GProtocolRule.conclusions hr
+        simp only [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+          Option.getD_some, (h.ok'.2.2.2.2.2 i hi).2.2.1, AttackerRules.kuApplyRule,
+          List.cons.injEq, and_true] at hc
+        cases hc
+    | construct h _ whole =>
+        intro g hgT hr t ht
+        have hhr : (constructStep registry h whole).lawfulRule.rule =
+            AttackerRules.kuApplyRule Sig h.f := h.ok'.2.2.2.2.1
+        obtain rfl : g = h.f := kuApplyRule_inj (hr.symm.trans hhr)
+        rw [construction_mem_conclusion hhr, GFact.KU.injEq] at ht
+        subst ht
+        simp only [constructStep]
+        rw [registry.theory.argwise_sound _ h.ok'.2.1]
+        exact hgT
+  · left
+    simp only [pairingBlock, Bool.not_eq_true] at hk hst'
+    simpa [hk] using hst'
+
+/-- **Under a structural normalizer every trace meets the criterion**: a construction at a theory
+symbol concludes an application of that symbol.  So the criterion costs nothing next to the
+criteria that need a structural normalizer (fresh names, deconstruction before construction). -/
+theorem normalConstructionCriterion_of_structural (hn : NormalConstruction.Requirements registry)
+    (hs : registry.theory.ConstructorStructural) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) : normalConstructionCriterion hn.inT dt := by
+  intro st hst g hgT hr t ht
+  have hth : st.theory = registry.theory := by
+    obtain ⟨_, hs'⟩ := htr
+    exact hs'.step_theory st hst
+  rw [construction_mem_conclusion hr, hth, hs.argwise g (hn.not_destructor hgT),
+    GFact.KU.injEq] at ht
+  subst ht
+  exact hgT
+
+/-- **Eager splitting is sound on the traces normal construction and pairing keep**: a
+construction at a symbol of the theory concludes no transparent application, which is off the
+theory's layer (a transparent head is argument-wise, a theory symbol is not), and every other
+construction is argument-wise, so it concludes an application of its own head
+(`transparentSplit_of`). -/
+theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
+    {heads : List (TransparentHead registry)} {NR : GDetailedTrace Sig → Prop}
+    (hpair : ∀ dt, NR dt → pairingCriterion registry heads dt)
+    (hnc : ∀ dt, NR dt → normalConstructionCriterion hn.inT dt)
+    {h : TransparentHead registry} (hh : h ∈ heads) :
+    Refutation.Checker.TransparentSplit registry NR h.f h.arity := by
+  refine transparentSplit_of registry heads hn.split hn.payload hpair hh ?_
+  intro dt hv hN st hst g hg hr args _ hc
+  have hth : st.theory = registry.theory := by
+    obtain ⟨_, hs⟩ := hv.1
+    exact hs.step_theory st hst
+  cases hgT : hn.inT g with
+  | false =>
+      rw [construction_mem_conclusion hr, hth,
+        registry.theory.argwise_sound g (hn.argwise hg hgT), GFact.KU.injEq] at hc
+      injection hc with hgf _
+      exact hgf.symm
+  | true =>
+      have hon := hnc dt hN st hst g hgT hr _ hc
+      have : registry.theory.argwise h.f = false := hn.not_argwise hon
+      rw [h.ok'.2.1] at this
+      cases this
+
+end Compose
+
 end TamaleanCore
