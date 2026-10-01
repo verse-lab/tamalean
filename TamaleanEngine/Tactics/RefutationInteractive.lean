@@ -63,8 +63,9 @@ register_option tamalean.nativeCheck : Bool := {
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`
-and `certify_leaf` log the size of the plan they check (its nodes, and its eager splits,
-`Reduction.kuImplicit`) and whether it is checked over every trace or over non-redundant traces.
+and `certify_leaf` log the size of the plan they check (its nodes, its eager splits,
+`Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`) and whether
+it is checked over every trace or over non-redundant traces.
 For measurements only: the proof is the same. -/
 register_option tamalean.certifyStats : Bool := {
   defValue := false
@@ -534,6 +535,10 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
+  | .kuUnique t i j => do
+      return mkAppN (mkConst ``Reduction.kuUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
+  | .kdUnique t i j => do
+      return mkAppN (mkConst ``Reduction.kdUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -896,12 +901,15 @@ private unsafe def evalPlanReportImpl (e : Expr) :
 private def evalPlanReport (_e : Expr) : MetaM (Except String (Checker.PlanD × Bool)) :=
   return .error "not evaluated"
 
-/-- The nodes of an encoded plan, and its eager splits (`Reduction.kuImplicit`). -/
-private partial def planDStats : Checker.PlanD → Nat × Nat
-  | .close => (1, 0)
+/-- The nodes of an encoded plan, its eager splits (`Reduction.kuImplicit`) and its merges
+(`Reduction.kuUnique`, `Reduction.kdUnique`). -/
+private partial def planDStats : Checker.PlanD → Nat × Nat × Nat
+  | .close => (1, 0, 0)
   | .reduce r cases =>
-      let (n, k) := cases.foldl (fun (a, b) c => let (x, y) := planDStats c; (a + x, b + y)) (0, 0)
-      (n + 1, k + match r with | .kuImplicit _ _ => 1 | _ => 0)
+      let (n, k, m) := cases.foldl
+        (fun (a, b, c) p => let (x, y, z) := planDStats p; (a + x, b + y, c + z)) (0, 0, 0)
+      (n + 1, k + (match r with | .kuImplicit _ _ => 1 | _ => 0),
+        m + match r with | .kuUnique _ _ _ | .kdUnique _ _ _ => 1 | _ => 0)
 
 /-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`
 (over non-redundant traces when `nonRedundant`). -/
@@ -985,10 +993,11 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       | .error msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
-    let (nodes, splits) := planDStats planD
+    let (nodes, splits, merges) := planDStats planD
     -- a plan that checks over every trace is checked with `checkPlan` (`closeWithPlan`)
     let over := if overEvery then "every trace" else "non-redundant traces"
-    let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, checked over {over}"
+    let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, {merges} merges, \
+      checked over {over}"
     let sc ← mkSymCtx tacticName sig registry
     return (← planE sc planD, overEvery, stats)
   -- logged after the entry over non-redundant traces, which restores the state before it

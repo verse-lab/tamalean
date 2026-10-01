@@ -225,6 +225,19 @@ inductive Reduction (Sig : GProtocolSignature) where
   the checker over every trace rejects it, and the checker over non-redundant traces accepts it
   for the heads the criteria's evidence names (`ReductionEvidence.transparent`). -/
   | kuImplicit (t : Sig.GTermPattern) (j : TimeMetaId)
+  /-- **The merge of two logged `KU` of one term**: the context's `KU t` logged at `#i` and at
+  `#j` was logged by one step, so `#i = #j`.  Tamarin's simplifier merges the two nodes
+  (`enforceNodeUniqueness`, `Theory/Constraint/Solver/Simplify.hs`, the constraint rule N5↑).
+  It is sound only on the traces a model's redundancy criteria keep, where the attacker derives
+  each `KU` fact once (Tamarin's normal-form condition N5↑): the checker over every trace rejects
+  it, and the checker over non-redundant traces accepts it when the criteria's evidence enables it
+  (`ReductionEvidence.kuUnique`). -/
+  | kuUnique (t : Sig.GTermPattern) (i j : TimeMetaId)
+  /-- **The merge of two conclusions `KD` of one term**: the steps at `#i` and at `#j` both
+  conclude `KD t`, so they are one step, `#i = #j` (Tamarin's constraint rule N5↓, in
+  `enforceNodeUniqueness`).  Sound only on non-redundant traces, where the attacker derives each
+  `KD` fact once (N5↓); enabled by `ReductionEvidence.kdUnique`. -/
+  | kdUnique (t : Sig.GTermPattern) (i j : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the
