@@ -35,15 +35,24 @@ theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
   ⟨fun h => h.2, fun h => ⟨trivial, h⟩⟩
 
 /-- **The checker's evidence for the built-in criteria**, with `SplitFacts`: eager splitting of
-every transparent head (`Reduction.kuImplicit`), sound by `transparentSplit`.  The frontend
-registers it for a model without an equational builtin or ground equations. -/
+every transparent head (`Reduction.kuImplicit`), sound by `transparentSplit`
+(`Builtin.evidence_sound`).  The frontend registers both for a model without an equational
+builtin or ground equations. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
-    (hf : SplitFacts registry) :
+    (_hf : SplitFacts registry) :
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads) where
   transparent := heads.map fun h => (h.f, h.arity)
-  transparent_sound p hp := by
-    obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
-    exact transparentSplit registry heads hf hh
+
+/-- The certificate of `Builtin.evidence`: every transparent head splits
+(`transparentSplit`). -/
+theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (hf : SplitFacts registry) :
+    @Refutation.Checker.ReductionEvidenceSound Sig registry (Builtin.criteria registry heads)
+      (Builtin.evidence registry heads hf) := by
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+    (Builtin.evidence registry heads hf) fun p hp => ?_
+  obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
+  exact transparentSplit registry heads hf hh
 
 end TamaleanCore

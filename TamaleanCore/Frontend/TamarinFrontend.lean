@@ -866,8 +866,10 @@ normal-form condition N2, for implicit pairing's `pair`, whose projection rules 
 from `fst` and `snd` (`{registry}PairingHead`, whose requirements the kernel decides once, here).
 `split?` is the list of the model's protocol rules when the registry's normalizer is structural (a
 model without an equational builtin or ground equations): the model then also registers the
-checker's evidence for its criteria (`Builtin.evidence`, from `SplitFacts`, decided once too), so
-that the checker over its non-redundant traces splits a logged `KU` of a pair eagerly.  Under
+checker's evidence for its criteria (`Builtin.evidence`) and its certificate
+(`Builtin.evidence_sound`), both from the theorem `<registry>_splitFacts` (`SplitFacts`, decided
+once too), so that the checker over its non-redundant traces splits a logged `KU` of a pair
+eagerly.  Under
 Diffie-Hellman, xor, multiset union or ground equations the criteria come without that evidence:
 a construction there can cancel to a pair. -/
 def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
@@ -880,10 +882,15 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
     s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]")
   if let some ps := split? then
+    let facts := s!"{registry}_splitFacts"
+    emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
+      s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
     emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
       s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence {registry} [{head}]\n" ++
-      s!"    ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
+      s!"  TamaleanCore.Builtin.evidence {registry} [{head}] {facts}")
+    emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
+      s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
+      s!"  TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts}")
 
 /-! ## The model's default sources -/
 
