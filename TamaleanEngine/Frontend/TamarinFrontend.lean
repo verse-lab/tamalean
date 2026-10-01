@@ -875,6 +875,15 @@ def builtinRTheory : Option String → String × String
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
+/-- The proof that a registry's normalizer brings no argument-wise head to the root
+(`GTheory.KeepsArgwiseRoots`), for its carrier over the rewrite theory `rtheory`: by structure
+without an equational builtin (the carrier `GTheory.ofRTheoryCS`), by the theory's gates
+otherwise (`RTheory.keepsArgwiseRoots`), which the kernel accepts for multiset union and the
+exponent-commutation fragment and rejects for Diffie-Hellman and xor. -/
+def rootsProof (theory : Option String) (rtheory : String) : String :=
+  if theory.isNone then "TamaleanCore.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
+  else s!"TamaleanCore.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
 
@@ -891,14 +900,16 @@ def builtinRTheory : Option String → String × String
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
-merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFacts`).  `split?`
-is the list of the model's protocol rules when the registry's normalizer is structural (a model
-without an equational builtin or ground equations): the evidence then also has the checker over
-its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`, from
-`{registry}_splitFacts`), and order a deconstruction before a construction when the model has
-that package.  Under Diffie-Hellman, xor, multiset union or ground equations it has the merges
-alone (`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
-def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
+merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFacts`).  `split`
+names the model's protocol rules, its theory symbols and the proof that the registry's normalizer
+brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`): where the kernel accepts
+that proof (a model without an equational builtin, one over multiset union or the
+exponent-commutation fragment, and a ground layer over one of them), the evidence also has the
+checker over its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
+from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
+has that package.  Under Diffie-Hellman or xor it has the merges alone
+(`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
+def emitRedundancyCriteria (registry : String) (split : String × String × String) :
     CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : TamaleanCore.TransparentHead {registry} :=\n" ++
@@ -920,16 +931,19 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : TamaleanCore.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
-  let (evidence, sound) ← match split? with
-    | some ps => do
-        let facts := s!"{registry}_splitFacts"
-        emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
-          s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
-        pure (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{opts}",
-          s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
-    | none =>
-        pure (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
-          s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
+  let (ps, thys, roots) := split
+  let facts := s!"{registry}_splitFacts"
+  -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
+  let splits ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
+    s!"  ⟨⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n    {roots}⟩")
+  let (evidence, sound) :=
+    if splits then
+      (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{opts}",
+        s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
+    else
+      (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
+        s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
   emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
     s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
@@ -1077,9 +1091,11 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
-  emitRedundancyCriteria "baseRegistry"
-    (if tables.theory.isNone then some ruleNames else none)
-  emitRedundancyCriteria "registry"
+  let thys := if tables.theory.isNone then "[]" else "builtinSymbols"
+  emitRedundancyCriteria "baseRegistry" (ruleNames, thys, rootsProof tables.theory "baseRtheory")
+  emitRedundancyCriteria "registry" (ruleNames, thys,
+    "TamaleanCore.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
+      (by decide +kernel)")
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern
@@ -1255,7 +1271,9 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)"
   -- Its redundancy criteria, for proof search.
-  emitRedundancyCriteria "registry" (if tables.theory.isNone then some ruleNames else none)
+  emitRedundancyCriteria "registry"
+    (ruleNames, if tables.theory.isNone then "[]" else "builtinSymbols",
+      rootsProof tables.theory "rtheory")
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
   else noDerivedSources "registry" (builtinWhy tables)
