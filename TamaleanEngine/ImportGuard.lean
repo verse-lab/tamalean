@@ -19,9 +19,7 @@ nor the proof library `TamaleanCore`, and this module fails the build if that ch
 * here, for the modules whose code the search, the tactics that run it, and the models'
   registries and source lists run: they may import only Lean and `TamaleanEngine`;
 * in the library root `TamaleanEngine`, for the whole library, which may import ProofWidgets as
-  well (the visualizer's panel, `RefutationVisualize`);
-* in the root of the proof library, `TamaleanCore`, which may import `TamaleanEngine`, its own
-  modules and ProofWidgets, and nothing else outside Lean.
+  well (the visualizer's panel, `RefutationVisualize`).
 -/
 
 namespace TamaleanCore.ImportGuard

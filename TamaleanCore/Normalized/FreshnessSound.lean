@@ -1,7 +1,6 @@
 import TamaleanEngine.Normalized.Freshness
 import TamaleanCore.Normalized.LinearitySound
 import TamaleanCore.Normalized.Origination
-import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Freshness bridge: a fresh fact is consumed at most once
@@ -248,7 +247,7 @@ theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig}
     have hcncl := (hwf ra.lawfulRule hmem p (.inl hfp)).2.2.1
     rw [GStep.linProduces, GStep.conclusion, hcncl]
     simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
-      GFact.mapTerms, hpt, filterLinear]
+      GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
   | In p | Out p | KD p | KU p =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
       simp only [GFactPattern.eval, GFact.mapTerms] at hev

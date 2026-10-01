@@ -22,8 +22,9 @@ builds every model; a hand-built attacker rule that logs the built-in action can
 built-in action has no spelling in the property DSL or a `.spthy` file, where `Fresh(…)`
 is a protocol action, as in Tamarin.
 
-Built on Lean 4 (v4.34.1). `TamaleanEngine` and `TamaleanCore` depend on nothing outside
-Lean but ProofWidgets; the other libraries use Mathlib.
+Built on Lean 4 (v4.34.1) and Mathlib. `TamaleanEngine`, the library of everything that runs,
+depends on nothing outside Lean but ProofWidgets; the proof library `TamaleanCore` and the
+other libraries use Mathlib.
 
 ## Building
 
@@ -43,8 +44,8 @@ Plain `lake env lean` does not load it and interprets the search instead.
 | Library | Contents |
 |---------|----------|
 | `TamaleanEngine/` | Everything the plan search, the checker and the tactics run, compiled to native code and built on Lean alone (and ProofWidgets, for the visualizer's panel): the syntax of protocols and formulas, the normalizers' code and the carrier and registry types, the checker's and the source analyses' computations, the plan search, the tactics and the Tamarin frontend. It never imports `TamaleanCore`. |
-| `TamaleanCore/` | What a theorem means and why the engine is right: the semantics modulo an equational theory and over normalized and non-redundant traces, the bridges between them, the normalizer certificates, and the soundness of the checker and of every source analysis, with the few data definitions that take a proof (the carrier constructors, some source bundles), which a model runs once. It imports the engine, so `import TamaleanCore` loads both, and nothing else outside Lean but ProofWidgets. It is not compiled to native code. |
-| `Theories/` | Certified equational theories for the frontend's builtins, one per builtin, and `MathlibBridge.lean`, which relates core's collections to Mathlib's (see below). |
+| `TamaleanCore/` | What a theorem means and why the engine is right: the semantics modulo an equational theory and over normalized and non-redundant traces, the bridges between them, the normalizer certificates, and the soundness of the checker and of every source analysis, with the few data definitions that take a proof (the carrier constructors, some source bundles), which a model runs once. It imports the engine, so `import TamaleanCore` loads both, and Mathlib: trace states are Mathlib's `Multiset`, `Finset` and `Set`, and the proofs use Mathlib's lemmas and tactics. It is not compiled to native code, so nothing compiles Mathlib to native code either. |
+| `Theories/` | Certified equational theories for the frontend's builtins, one per builtin (see below). |
 | `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), statements over non-redundant traces and a user-supplied redundancy criterion (`NonRedundantTraces.lean`), a criterion whose elimination changes traces, end to end (`NoIEquality.lean`), the built-in pairing criterion end to end, with a lemma on `KU` proved in Tamarin's reading (`Pairing.lean`), the invariance behind the bridge to non-redundant traces on concrete traces (`GuardedInvariance.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos, among them a DH model over the exponent-commutation fragment (`DhTranslated.lean`, `DhProperties.lean`). |
 | `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`). |
 | `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
@@ -57,13 +58,12 @@ The design of the active stack is summarised in [architecture-summary.md](archit
 
 A lemma is stated over every trace of the protocol, with terms taken modulo the equational theory E. That is layer 1. Proofs run on two lower layers: layer 2 is the traces over normal forms, and layer 3 is the non-redundant traces among them. A bridge theorem joins each lower layer to the one above it (the one from layer 3 under a side condition on the redundancy criteria), so a proof on a lower layer proves the statement above.
 
-Both libraries use the same folders (`Prelude/` is in `TamaleanCore/` only), listed here in import order: a module imports only modules of its own folder and of the folders above it in this table, in either library, and an engine module imports only engine modules.
+Both libraries use the same folders, listed here in import order: a module imports only modules of its own folder and of the folders above it in this table, in either library, and an engine module imports only engine modules.
 
 A module whose definitions the plan search, the checker or the tactics run is in `TamaleanEngine/`, with the few theorems its definitions need. Its other theorems are in a companion module of the same folder of `TamaleanCore/`, `<Module>Sound.lean` (`TamaleanEngine/Proof/Checker/RefutationChecker.lean` and `TamaleanCore/Proof/Checker/RefutationCheckerSound.lean`). A module the search runs nothing of (the semantics, the bridges, most certificates) is in `TamaleanCore/` alone. The tables name a module by its base name, which is unique across both libraries, and such a pair by its engine module.
 
 | Folder | Contents |
 |---|---|
-| `Prelude/` | The few parts of Mathlib the proof library needs, because it imports no Mathlib (in `TamaleanCore/` only). `Collections` holds `Multiset`, `Finset` and `Set`, from which trace states are built. `ListCompat` holds list lemmas, and `PortedTactics` the `set`, `split_ifs` and `by_contra` tactics. |
 | `Syntax/` | The syntax, with no semantics: terms (`Term`), signatures (`Signature`), patterns (`Pattern`), protocol rules (`Rule`), destructor rewrite rules (`Rewrite`), the attacker's rules (`Attacker`) and trace formulas (`Formula`). |
 | `ModuloE/` | Layer 1, what a lemma means. `Equations` defines equality modulo a list of equations E. `QuotientSemantics` defines traces whose terms are E-classes, and `HoldsE`/`SatE` over them. |
 | `Theory/` | Normalizers and their certificates.<br>• `NormalizationSpec`: what a normalizer must satisfy to decide equality modulo E.<br>• `Theory`: `GTheory`, the interface the semantics uses.<br>• The certified AC engine (`ACNormalize*`, `Spine*`, `SortedInsert`, …).<br>• Rewriting modulo AC (`RTheory*`).<br>• Destructor and ground-equation layers (`Destructor*`, `GroundLayer`).<br>• Clash tests (`Clash*`). |
@@ -74,7 +74,7 @@ A module whose definitions the plan search, the checker or the tactics run is in
 | `Tactics/` | • `RefutationTactic`: entering a goal through the bridges, and `check`/`check_open`.<br>• `RefutationInteractive`: `certify` and the step tactics.<br>• `RefutationVisualize`: the infoview visualizer.<br>• `Tactic`: `tamarin_sources`. |
 | `Frontend/` | • `DSL`: the property DSL.<br>• `TamarinFrontend`: `tamarin_theory`, which also registers the model's derived default sources.<br>• `TamarinFile`: `tamarin_theory_file` and its `.spthy` reader. |
 
-Four files sit outside the folders: the library roots `TamaleanEngine.lean` and `TamaleanCore.lean`; `TamaleanEngine/ImportGuard.lean`, which checks that the plan search is built on Lean alone; and `TamaleanCore/EngineNames.lean`, which checks the names by which the tactics and the frontend refer to the soundness theorems, the semantics and the certificates they build proofs with.
+Four files sit outside the folders: the library roots `TamaleanEngine.lean` and `TamaleanCore.lean` (which also registers the display-only tactics `steps?` and `visualize` with Mathlib's unused-tactic linter); `TamaleanEngine/ImportGuard.lean`, which checks that the plan search is built on Lean alone; and `TamaleanCore/EngineNames.lean`, which checks the names by which the tactics and the frontend refer to the soundness theorems, the semantics and the certificates they build proofs with.
 
 The sub-folders of `Proof/`, also in import order:
 
@@ -106,10 +106,9 @@ The other four folders have the same core files:
 
 The other files prove the laws and source refinements that the proof machinery needs for the theory (`Sources`, `Exposure`, `Atoms`, `FreshSubterm`, `Composable`, …).
 
-Next to the folders and their umbrella modules (`DH.lean`, …), three files sit at the top of the library:
+Next to the folders and their umbrella modules (`DH.lean`, …), two files sit at the top of the library:
 - `ACU.lean`: the AC-with-unit layer used by xor and the DH monoid;
-- `AlienHeadSanity.lean`: examples showing that a core law holds for every composable builtin;
-- `MathlibBridge.lean`: shows that the collections in `TamaleanCore/Prelude/` agree with Mathlib's, so a statement means the same in either reading. It imports Mathlib, which the core does not.
+- `AlienHeadSanity.lean`: examples showing that a core law holds for every composable builtin.
 
 ### `Tamalean/` — Foundational Model
 

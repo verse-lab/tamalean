@@ -54,12 +54,12 @@ def GState.Le (s t : GState Sig) : Prop :=
 namespace GState
 
 theorem Le.refl (s : GState Sig) : s.Le s :=
-  ⟨⟨0, (Multiset.add_zero _).symm⟩, fun _ h => h⟩
+  ⟨le_rfl, fun _ h => h⟩
 
 theorem Le.trans {s t u : GState Sig} (h₁ : s.Le t) (h₂ : t.Le u) : s.Le u := by
-  obtain ⟨⟨a, ha⟩, hp₁⟩ := h₁
-  obtain ⟨⟨b, hb⟩, hp₂⟩ := h₂
-  exact ⟨⟨a + b, by rw [hb, ha, Multiset.add_assoc]⟩, fun _ h => hp₂ (hp₁ h)⟩
+  obtain ⟨hl₁, hp₁⟩ := h₁
+  obtain ⟨hl₂, hp₂⟩ := h₂
+  exact ⟨le_trans hl₁ hl₂, fun _ h => hp₂ (hp₁ h)⟩
 
 end GState
 
@@ -74,7 +74,8 @@ theorem GTransition.mono {s s' t : GState Sig} {st : GStep Sig}
     ∃ t', GTransition registry t st t' ∧ s'.Le t' := by
   cases h with
   | mk _ frame hmem htheory hside hpers =>
-    obtain ⟨⟨u, hu⟩, hp⟩ := hle
+    obtain ⟨hl, hp⟩ := hle
+    obtain ⟨u, hu⟩ := Multiset.le_iff_exists_add.1 hl
     refine ⟨⟨frame.linear + u + filterLinear st.conclusion,
       t.persistent ∪ filterPersistent st.conclusion⟩, ?_, ?_⟩
     · refine GTransition.mk' st ⟨frame.linear + u, t.persistent⟩ hmem htheory hside
@@ -82,7 +83,7 @@ theorem GTransition.mono {s s' t : GState Sig} {st : GStep Sig}
       cases t
       simp only at hu ⊢
       rw [hu, Multiset.add_assoc, Multiset.add_comm (filterLinear _) u, ← Multiset.add_assoc]
-    · refine ⟨⟨u, ?_⟩, fun f hf => ?_⟩
+    · refine ⟨Multiset.le_iff_exists_add.2 ⟨u, ?_⟩, fun f hf => ?_⟩
       · simp only
         rw [Multiset.add_assoc, Multiset.add_comm u, ← Multiset.add_assoc]
       · simp only [Finset.mem_union] at hf ⊢
@@ -275,7 +276,8 @@ theorem GTransition.le_of_concluded {s s' : GState Sig} {st : GStep Sig}
   | mk _ frame hmem htheory hside hpers =>
     have hlin : filterLinear st.conclusion = 0 :=
       Multiset.filter_eq_nil.mpr fun f hf => by simp [(hc f hf).1]
-    refine ⟨⟨filterLinear st.premise, by simp [hlin]⟩, fun f hf => ?_⟩
+    refine ⟨Multiset.le_iff_exists_add.2 ⟨filterLinear st.premise, by simp [hlin]⟩,
+      fun f hf => ?_⟩
     simp only [Finset.mem_union] at hf
     rcases hf with hf | hf
     · exact hf
@@ -335,7 +337,8 @@ theorem GTransition.le_self_of_noLinearPremise {t t' : GState Sig} {st : GStep S
     (h : GTransition registry t st t') (hl : filterLinear st.premise = 0) : t.Le t' := by
   cases h with
   | mk _ frame _ _ _ _ =>
-    refine ⟨⟨filterLinear st.conclusion, ?_⟩, fun _ hf => Finset.mem_union_left _ hf⟩
+    refine ⟨Multiset.le_iff_exists_add.2 ⟨filterLinear st.conclusion, ?_⟩,
+      fun _ hf => Finset.mem_union_left _ hf⟩
     simp [hl]
 
 /-- A run of steps without linear premises only adds facts. -/
@@ -355,7 +358,8 @@ theorem GTransition.of_available {t : GState Sig} {st : GStep Sig}
     (hpers : filterPersistent st.premise ⊆ t.persistent) :
     ∃ t', GTransition registry t st t' ∧ t.Le t' :=
   ⟨_, GTransition.mk' st t hmem htheory hside hpers (by cases t; simp [hl]) rfl,
-    ⟨⟨filterLinear st.conclusion, rfl⟩, fun _ hf => Finset.mem_union_left _ hf⟩⟩
+    ⟨Multiset.le_iff_exists_add.2 ⟨filterLinear st.conclusion, rfl⟩,
+      fun _ hf => Finset.mem_union_left _ hf⟩⟩
 
 /-- **Insertion**: a block without linear premises may be inserted before each step, when it runs
 from any state offering at least what the step starts from. -/
@@ -382,8 +386,9 @@ theorem GTransition.le_of_replacement {s s' t t' : GState Sig} {st : GStep Sig}
   | mk _ frame _ _ _ _ =>
     have hlin : filterLinear st.conclusion = 0 :=
       Multiset.filter_eq_nil.mpr fun f hf => by simp [(hc f hf).1]
-    obtain ⟨⟨u, hu⟩, hp⟩ := hle'
-    refine ⟨⟨filterLinear st.premise + u, ?_⟩, fun f hf => ?_⟩
+    obtain ⟨hl', hp⟩ := hle'
+    obtain ⟨u, hu⟩ := Multiset.le_iff_exists_add.1 hl'
+    refine ⟨Multiset.le_iff_exists_add.2 ⟨filterLinear st.premise + u, ?_⟩, fun f hf => ?_⟩
     · rw [hu, hlin, Multiset.add_zero, Multiset.add_assoc]
     · simp only [Finset.mem_union] at hf
       rcases hf with hf | hf

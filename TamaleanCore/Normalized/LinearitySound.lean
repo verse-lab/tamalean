@@ -1,7 +1,6 @@
 import TamaleanEngine.Normalized.Linearity
 import TamaleanCore.Normalized.Semantics
-import TamaleanCore.Prelude.PortedTactics
-import TamaleanCore.Prelude.ListCompat
+import Mathlib.Data.List.GetD
 
 /-!
 # Linear-fact accounting (the `NonInjectiveFactInstance` kernel)

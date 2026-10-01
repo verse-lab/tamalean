@@ -1,4 +1,5 @@
-import TamaleanCore.Prelude.Collections
+import Mathlib.Data.Multiset.Filter
+import Mathlib.Data.Set.Basic
 import TamaleanEngine.Syntax.Rule
 import TamaleanEngine.Syntax.Formula
 import TamaleanCore.ModuloE.EquationsSound
@@ -309,7 +310,7 @@ def GTermCondition.evalE {TSig : GTermSignature} (E : Equations TSig)
 /-- The persistent facts of a multiset of fact classes, as a set. -/
 def qFilterPersistent {E : Equations Sig.toGTermSignature} (s : Multiset (QFact E)) :
     Set (QFact E) :=
-  setOf fun f => f ∈ s ∧ f.isPersistent = true
+  {f | f ∈ s ∧ f.isPersistent = true}
 
 /-- The linear fact classes of a multiset. -/
 def qFilterLinear {E : Equations Sig.toGTermSignature} (s : Multiset (QFact E)) :

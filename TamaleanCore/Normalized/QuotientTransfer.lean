@@ -348,7 +348,7 @@ theorem image_filterPersistent (C : Multiset (GFact Sig)) :
       qFilterPersistent (C.map (Quotient.mk (factSetoid E))) := by
   ext q
   simp only [Set.mem_image, Finset.mem_coe, filterPersistent, Multiset.mem_toFinset,
-    Multiset.mem_filter, qFilterPersistent, Set.mem_setOf_eq, Multiset.mem_map]
+    Multiset.mem_filter, qFilterPersistent, Set.mem_ofPred_eq, Multiset.mem_map]
   constructor
   · rintro ⟨f, ⟨hf, hp⟩, rfl⟩
     exact ⟨⟨f, hf, rfl⟩, hp⟩
