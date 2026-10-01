@@ -75,8 +75,9 @@ soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
-`certify` searches it over them too, merging repeated knowledge and splitting pairs
-eagerly as Tamarin does and closing a leaf by a forbidden pattern of the criteria,
+`certify` searches it over them too, merging repeated knowledge, ordering
+deconstruction before construction and splitting pairs eagerly as Tamarin does and
+closing a leaf by a forbidden pattern of the criteria,
 and a proof by a plan that uses no reduction needing them and closes no leaf by a
 pattern (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
@@ -170,7 +171,8 @@ Three distinct shallow roles, none of which is the "real" proof search:
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
    space** — `checkReduction` is the transition (`checkReductionR` over
-   non-redundant traces, which also splits pairs and merges repeated knowledge),
+   non-redundant traces, which also splits pairs, merges repeated knowledge and orders
+   deconstruction before construction),
    `checkCloserT` the leaf test (and, for `certify` over non-redundant traces, the
    criteria's forbidden patterns: `checkCloserR`) —
    so any plan it emits is `checkPlan`-accepted (or `checkPlanR`-accepted) by

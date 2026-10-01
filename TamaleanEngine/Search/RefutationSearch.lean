@@ -26,13 +26,15 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
-* **eager merging and splitting** over non-redundant traces: two slots logging one `KU`, or
-  recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
+* **eager merging, ordering and splitting** over non-redundant traces: two slots logging one `KU`,
+  or recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
   simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
-  is solved by the older one's; then a logged `KU` of an application of a transparent constructor
-  the model's criteria split (`CriteriaData.transparent`), a pair say, is split into its
-  components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a
-  reachable `KU` of such a term is ever solved as a goal;
+  is solved by the older one's; a logged `KU` of a message whose `KD` the context has elsewhere is
+  ordered after it and solved by a `coerce` (`kdBeforeKuMoves`), as Tamarin's simplifier orders
+  them (`exploitUniqueMsgOrder`, N6); then a logged `KU` of an application of a transparent
+  constructor the model's criteria split (`CriteriaData.transparent`), a pair say, is split into
+  its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor
+  a reachable `KU` of such a term is ever solved as a goal;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
@@ -465,6 +467,25 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         else none
     | _ => none
   splits ++ logs
+
+/-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
+logged `KU t` at `#j` whose step is not known yet, for which the context has `KD t` in a state, or
+a recorded conclusion `KD t`, at another slot `#i`, and `t` is an application the evidence says is
+no transparent one (`nonTransparentHead`), when the criteria's evidence enables it.  The step at
+`#j` is then a `coerce`, as on Tamarin's normal dependency graphs (N6), where a node concluding
+`KD m` comes before the node with the action `KU m`, which is a `coerce`. -/
+def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
+  if !D.kdBeforeKu then [] else
+  (observedList ctx).filterMap fun (A, j) => match A with
+    | .KU t =>
+        if !hasRuleAt ctx j && nonTransparentHead registry D.transparent t then
+          ctx.findSome? fun c => match c with
+            | .factInState (.KD t') i | .conclusionAt (.KD t') i =>
+                if t' == t && i != j then some (.kdBeforeKu t i j) else none
+            | _ => none
+        else none
+    | _ => none
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
@@ -1513,9 +1534,11 @@ accepted. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
-  -- merges and eager splits first, and alone: Tamarin merges repeated knowledge in its
-  -- simplifier and splits a pair's `KU` as soon as it appears
-  let eager := (mergeMoves D ctx ++ eagerSplitMoves registry D ctx).findSome? fun r =>
+  -- merges, orderings and eager splits first, and alone: Tamarin merges repeated knowledge and
+  -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
+  -- soon as it appears
+  let eager := (mergeMoves D ctx ++ kdBeforeKuMoves registry D ctx ++
+      eagerSplitMoves registry D ctx).findSome? fun r =>
     match checkReductionPrunedR registry refs D ctx r with
     | some [] => some [(r, [])]
     | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none
@@ -1581,9 +1604,10 @@ and `rewriteObserved` only from `equationMoves`; the closing suffix builds its o
 def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
-  -- eager splitting and merging are simplification too, and end: every split is of a smaller
-  -- term, and every merge equates two slots the context has
-  | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ => true
+  -- eager splitting, merging and ordering are simplification too, and end: every split is of a
+  -- smaller term, every merge equates two slots the context has, and every ordering gives a slot
+  -- without a step its `coerce`
+  | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
   | _ => false
 
 /-! ## Debug aids (test-file only) -/
