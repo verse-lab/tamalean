@@ -11,5 +11,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Mathlib's packages alone take about 8 GB, and saving the `.lake` cache packs it into an
+      # archive on the same disk. Remove preinstalled toolchains the build never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force > /dev/null
+          df -h /
       - uses: actions/checkout@v7
       - uses: leanprover/lean-action@v1
