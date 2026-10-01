@@ -4,7 +4,6 @@ import TamaleanCore.Theory.ACComposable
 import TamaleanCore.Proof.Sources.Anchoring
 import TamaleanCore.Proof.Sources.AtomicSources
 import TamaleanCore.Syntax.Attacker
-import TamaleanCore.Proof.Matching.BackwardSearch
 import TamaleanCore.Theory.BagCount
 import TamaleanCore.Theory.Canon
 import TamaleanCore.Proof.Matching.CertCheck
