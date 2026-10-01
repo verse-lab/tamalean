@@ -885,6 +885,9 @@ def builtinRTheory : Option String → String × String
   condition (`{registry}FreshNames`): the kernel decides them here, and a model that fails them
   (one with an equational builtin or ground equations) is declared without the package.
 * For every model, the merges, Tamarin's N5↑ and N5↓.
+* For every model that passes its requirements, deconstruction before construction, Tamarin's
+  N6 (`{registry}DeconstructionFirst`): the kernel decides them here, and a model that fails them
+  (one with an equational builtin or ground equations) is declared without the package.
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -905,7 +908,12 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   let fresh ← tryEmitCmd
     (s!"def {freshName} : TamaleanCore.FreshNames.Requirements {registry} :=\n" ++
       "  ⟨by decide +kernel⟩")
-  let freshArg := if fresh then s!" (some {freshName})" else ""
+  let orderName := s!"{registry}DeconstructionFirst"
+  let order ← tryEmitCmd
+    (s!"def {orderName} : TamaleanCore.DeconstructionFirst.Requirements {registry} :=\n" ++
+      "  ⟨by decide +kernel⟩")
+  let freshArg := (if fresh then s!" (fresh := some {freshName})" else "") ++
+    (if order then s!" (order := some {orderName})" else "")
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
     s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{freshArg}")
   let merges := s!"{registry}_mergeFacts"

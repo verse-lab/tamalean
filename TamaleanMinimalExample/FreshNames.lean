@@ -12,9 +12,9 @@ without a fresh name.
 
 What is checked here, in a model whose one rule sends `h('c')`:
 
-* the model's criteria: pairing, fresh names and the merges, with the patterns `illegalCoerce`
-  and `kdFresh`, and MinimalPSK's; a Diffie-Hellman model and a model with a ground equation fail
-  the requirements, and have pairing and the merges only;
+* the model's criteria: pairing, fresh names, the merges and deconstruction before construction,
+  with the patterns `illegalCoerce` and `kdFresh`, and MinimalPSK's; a Diffie-Hellman model and a
+  model with a ground equation fail the requirements, and have pairing and the merges only;
 * the elimination on a concrete trace, by `decide`: an attacker who receives `h('c')` and
   coerces it has the reception removed and the `coerce` replaced by `pub 'c'` and `ku_h`; the
   result replays, has the same labels once `KU` actions and silent steps are dropped, and
@@ -51,17 +51,18 @@ normalizer, variable origination, `pub` and every construction rule, and the clo
 rules)… -/
 example : FreshNames.okB registry = true := registryFreshNames.ok
 
-/-- …so its criteria are pairing, fresh names and the merges, with the forbidden patterns of the
-first two. -/
+/-- …so its criteria are pairing, fresh names, the merges and deconstruction before construction,
+with the forbidden patterns of the first two. -/
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- The traces they keep: those without a coerced pair, without a step that concludes `KD` of a
-term without a fresh name, and with the merges. -/
+term without a fresh name, with the merges, and with deconstruction before construction. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
-  Builtin.nonRedundant_iff_fresh
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
+  Builtin.nonRedundant_iff_order
 
 /-- MinimalPSK passes them too. -/
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
@@ -255,7 +256,7 @@ run_meta do
       ``TamaleanCore.freshBlock_spec, ``TamaleanCore.dropped_spec,
       ``TamaleanCore.pairingCriterion_freshEliminate,
       ``TamaleanCore.freshNamesCriterion_conclusionOnly,
-      ``TamaleanCore.Builtin.nonRedundant_iff_fresh, ``TamaleanCore.Builtin.nonRedundant_sublist,
+      ``TamaleanCore.Builtin.nonRedundant_iff_order, ``TamaleanCore.Builtin.nonRedundant_sublist,
       ``TamaleanCore.reachable_wellFormed_of_structural,
       ``TamaleanCore.trace_wellFormed_of_structural] do
     for ax in ← Lean.collectAxioms thm do
