@@ -1,4 +1,5 @@
 import TamaleanEngine.Tactics.RefutationTactic
+import TamaleanEngine.Tactics.WitnessTactic
 import TamaleanEngine.Search.RefutationSearch
 import TamaleanEngine.Search.SearchGoals
 import TamaleanEngine.Proof.Checker.LemmaReuse
@@ -1038,6 +1039,11 @@ again over them, and the plan is checked there with `checkPlanR`; otherwise the 
 through non-redundant traces at all. -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  -- a goal proved by a trace: `certify` does not search for one
+  if let some goal ← Witness.Tactic.witnessGoal? (← (← getMainGoal).getType) then
+    throwError "certify: {if goal.attack then "the goal is the negation of an all-traces \
+      lemma, which an attack trace proves" else "the goal is an exists-trace lemma, which a \
+      witness trace proves"}; supply the trace with `witness w`"
   let st ← readStatement (← (← getMainGoal).getType)
   -- the criteria the goal admits: the search splits pairs eagerly over their traces
   let searchR? ← nonRedundantCriteria? st
@@ -1111,7 +1117,8 @@ syntax (name := refuteStx) "refute" (" using " term)? : tactic
 /-- `certify [fuel] [using refs] [with lemmas]` — prove a `tamarinProperty` goal: the search
 synthesizes a plan, compiled, and the kernel checks it.  With `set_option tamalean.nativeCheck
 true` (development mode) compiled code checks the plan instead, and the proof relies on the Lean
-compiler; see `tamalean.nativeCheck`. -/
+compiler; see `tamalean.nativeCheck`.  An exists-trace goal, or the negation of a lemma, is
+proved by a trace instead: `witness w`. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 

@@ -69,6 +69,7 @@ import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanEngine.Tactics.RefutationTactic
 import TamaleanEngine.Tactics.RefutationVisualize
 import TamaleanEngine.Tactics.Tactic
+import TamaleanEngine.Tactics.WitnessTactic
 import TamaleanEngine.Theory.ACNormalize
 import TamaleanEngine.Theory.BagCount
 import TamaleanEngine.Theory.Clash
