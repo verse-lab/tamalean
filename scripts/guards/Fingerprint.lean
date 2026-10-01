@@ -14,14 +14,17 @@ Run from the repository root, after a full `lake build`:
     FP_OUT=fp.tsv lake env lean scripts/guards/Fingerprint.lean
 
 and compare two runs with `python3 scripts/guards/compare.py old.tsv new.tsv`.  It writes one
-line per constant of every library that depends on `TamaleanCore`, and one line per compiled
-declaration the plan search and the models' registries run:
+line per constant of the engine and the proof library and of every library that depends on
+them, and one line per compiled declaration the plan search and the models' registries run:
 
 * `C name lib kind type value norm-type norm-value axioms`: hashes of the constant's type and,
   for a definition, a theorem (its proof term) or an opaque constant, its value; the same hashes
   after renaming Mathlib's `Multiset`, `Finset` and `Set` constants to their `TamaleanCore`
-  counterparts; and the axioms the constant depends on, as a bit mask (see `axBit`), which are
-  the axioms `#print axioms` lists (`axiomMasks`).
+  counterparts, and with the auxiliary constants Lean generates and may share between the
+  declarations of one module (a matcher `….match_<n>`, an abstracted proof `…._proof_<n>`, an
+  auxiliary lemma `<module>._auxLemma.<n>`) named after their own type and value (`canonAux`);
+  and the axioms the constant depends on, as a bit mask (see `axBit`), which are the axioms
+  `#print axioms` lists (`axiomMasks`).
 * `I name module ir canon weak`: a hash of the compiled (IR) body of every declaration reachable
   from the search's entry points and from every registry, source list and lemma list the models
   define; the same hash with every call of a compiler specialization replaced by that
@@ -31,7 +34,7 @@ declaration the plan search and the models' registries run:
   and it numbers variables in the order it created them, which the imports can change too
   (`weaken`).  Specializations get lines of their own, marked `S`.
 * `X module`: every module the compiled code of the search itself (without the visualizer and
-  the models) comes from.
+  the models) comes from, under the name it has in the tree fingerprinted (no table applies).
 
 A few names embed the module they were made in: a `private` declaration and its auxiliary
 constants (`_private.<module>.0.<name>`), a hygienic name (`x._@.<module>…`, among them the
@@ -46,7 +49,9 @@ tab-separated pair per line (`#` starts a comment):
 Every name, hash and module the run writes then uses the old tree's module names.  A pair that
 renames a library root (`NewRoot.X` and `OldRoot.X`) renames the namespace too: a name whose
 root is `NewRoot` is written with `OldRoot`.  `python3 scripts/restructure/move.py --fp-map
-map.tsv` writes the table for the moves that script makes.  What no table maps: the number of a
+map.tsv` writes the table for the moves that script makes.  A declaration that was `private` and
+no longer is gets its old name from a second table, `FP_NAME_MAP` (new full name, old full
+name), which also renames the auxiliary constants named after it.  What no table maps: the number of a
 hygiene context (`_@.<module>.<n>._hygCtx`) that Lean derives from source text the rename
 changed, and the order in which the compiler numbers a declaration's specializations (which
 `compare.py` already reads up to their names).
@@ -60,8 +65,11 @@ namespace TamaleanGuards
 
 /-- The libraries fingerprinted; `Tamalean` does not use `TamaleanCore`. -/
 def libs : List Name :=
-  [`TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
+  [`TamaleanEngine, `TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
     `TamaleanXorExample, `TamaleanSpthy]
+
+/-- The libraries whose definitions are no models: the engine and the proof library. -/
+def coreLibs : List Name := [`TamaleanEngine, `TamaleanCore]
 
 /-- New module names to old ones (`FP_MODULE_MAP`), with the renamed library roots. -/
 structure ModuleMap where
@@ -73,8 +81,17 @@ structure ModuleMap where
   auxText : Std.HashMap String String := {}
   /-- `roots` as text: `(new, old)` pairs to replace at the start of a name in an IR body. -/
   rootText : Array (String × String) := #[]
+  /-- Declarations renamed apart from their module (`FP_NAME_MAP`): new full name to old. -/
+  names : Std.HashMap Name Name := {}
+  /-- `names` as text, longest first. -/
+  nameText : Array (String × String) := #[]
 
-def ModuleMap.isEmpty (mm : ModuleMap) : Bool := mm.mods.isEmpty
+def ModuleMap.isEmpty (mm : ModuleMap) : Bool := mm.mods.isEmpty && mm.names.isEmpty
+
+/-- A name written with dots; a component of digits is a number (`_private.M.0.x`). -/
+def parseName (s : String) : Name :=
+  (s.splitOn ".").foldl (init := .anonymous) fun n c =>
+    if !c.isEmpty && c.all Char.isDigit then .num n c.toNat! else .str n c
 
 def readModuleMap : IO ModuleMap := do
   let some path ← IO.getEnv "FP_MODULE_MAP" | return {}
@@ -97,7 +114,17 @@ def readModuleMap : IO ModuleMap := do
   for (new, old) in roots.toList do
     for pre in [" ", "(", "[", "{", ",", "\n", ".0.", "_at_."] do
       rootText := rootText.push (s!"{pre}{new}.", s!"{pre}{old}.")
-  return { mods, roots, modText, auxText, rootText }
+  let mut names : Std.HashMap Name Name := {}
+  if let some path ← IO.getEnv "FP_NAME_MAP" then
+    for line in ← IO.FS.lines path do
+      let line := line.trimAscii.toString
+      if line.isEmpty || line.startsWith "#" then continue
+      match line.splitOn "\t" with
+      | [new, old] => names := names.insert (parseName new) (parseName old)
+      | _ => throw <| IO.userError s!"FP_NAME_MAP: not a pair of names: {line}"
+  let nameText := (names.toList.map fun (n, o) => (n.toString, o.toString)).toArray.qsort
+    fun a b => a.1.length > b.1.length
+  return { mods, roots, modText, auxText, rootText, names, nameText }
 
 /-- A name's components, root first. -/
 def comps (n : Name) : List Name := n.components
@@ -151,6 +178,10 @@ auxiliary name embeds (`_private.<module>.0.x`, `x._@.<module>…`, `<module>._a
 partial def ModuleMap.oldName (mm : ModuleMap) (n : Name) : Name :=
   if mm.isEmpty then n else
     let cs := comps n
+    -- a declaration that was private: its old name, and the names of its auxiliary constants
+    let renamed := (List.range cs.length).reverse.findSome? fun k =>
+      (mm.names.get? (ofComps (cs.take (k + 1)))).map fun old => ofComps (comps old ++ cs.drop (k + 1))
+    if let some old := renamed then old else
     match cs.findIdx? (· == `_auxLemma) with
     | some k => ofComps (comps (mm.oldModule (ofComps (cs.take k))) ++ cs.drop k)
     | none => ofComps (decl true cs)
@@ -196,10 +227,30 @@ def ModuleMap.oldModuleAt (mm : ModuleMap) (seg : String) : String :=
       | _, _ => go k
   go (min (parts.length - 1) 8)
 
+/-- `s` with every occurrence of the name `new` that stands alone (no name character before it,
+none but a `.` after it) replaced by `old`. -/
+def replaceName (s new old : String) : String :=
+  let nameChar := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '?' || c == '!'
+  match s.splitOn new with
+  | [] => s
+  | first :: rest => Id.run do
+    let mut out := first
+    let mut prev := first
+    for part in rest do
+      let before := prev.back
+      let after := part.front
+      let alone := (prev.isEmpty || !(nameChar before || before == '.')) &&
+        (part.isEmpty || !nameChar after)
+      out := out ++ (if alone then old else new) ++ part
+      prev := part
+    return out
+
 /-- An IR body with the old tree's module names, and the renamed roots. -/
 def ModuleMap.oldText (mm : ModuleMap) (s : String) : String := Id.run do
   if mm.isEmpty then return s
   let mut s := s
+  for (new, old) in mm.nameText do
+    s := replaceName s new old
   for marker in ["_private.", "_@."] do
     match s.splitOn marker with
     | first :: rest@(_ :: _) =>
@@ -225,6 +276,8 @@ def normName (env : Environment) (n : Name) : Name :=
       [`Multiset, `Finset, `Set, `setOf].contains n.getRoot then
     `TamaleanCore ++ n
   else n
+
+def hex (h : UInt64) : String := String.ofList (Nat.toDigits 16 h.toNat)
 
 /-- `l` with every universe parameter renamed by `f`. -/
 def mapLevel (f : Name → Name) : Level → Level
@@ -295,9 +348,42 @@ partial def mapExpr (f g : Name → Name) (e : Expr) : Expr :=
 def rawExpr (mm : ModuleMap) (e : Expr) : Expr :=
   if mm.isEmpty then e else mapExpr mm.oldName mm.oldName e
 
-/-- `e` with the old tree's names and Mathlib's collection API renamed into `TamaleanCore`. -/
+/-- An auxiliary constant Lean generates for a declaration, which a module may share between its
+declarations, number in the order it made them, or make on demand where it is first needed: a
+matcher (`….match_<n>`) and its equations and splitter, an abstracted proof (`…._proof_<n>`),
+a `simp` lemma (`…._simp_<n>…`), an equation lemma (`….eq_<n>`, `….eq_def`), an auxiliary
+lemma (`<module>._auxLemma.<n>`), a sparse case analysis (`…._sparseCasesOn_<n>`, which matchers
+and splitters use).  Splitting a module renames such a constant, or makes it in
+another module, while its content stays. -/
+def isAux (n : Name) : Bool :=
+  let digits := fun (s : String) => !s.isEmpty && s.all Char.isDigit
+  let numbered := fun (s pre : String) =>
+    s.startsWith pre && ((s.drop pre.length).toString.splitOn "_").all digits
+  n.components.any fun
+    | .str _ s => numbered s "match_" || numbered s "_proof_" || numbered s "proof_" ||
+        numbered s "_simp_" || numbered s "eq_" || s == "eq_def" || s == "splitter" ||
+        s == "_auxLemma" || numbered s "_sparseCasesOn_"
+    | _ => false
+
+/-- An auxiliary constant named after its type and value, as the old tree names them, with the
+auxiliary constants they mention named the same way (to depth `fuel`). -/
+def canonAux (mm : ModuleMap) (env : Environment) : Nat → Name → Name
+  | 0, n => mm.oldName n
+  | fuel + 1, n =>
+    match env.find? n with
+    | some ci =>
+      let canon := fun (e : Expr) =>
+        mapExpr (fun m => if isAux m && m != n then canonAux mm env fuel m else mm.oldName m)
+          mm.oldName e
+      let v := (ci.value? (allowOpaque := true)).getD (.sort .zero)
+      .str .anonymous s!"aux#{hex (mixHash (hash (canon ci.type)) (hash (canon v)))}"
+    | none => mm.oldName n
+
+/-- `e` with the old tree's names, Mathlib's collection API renamed into `TamaleanCore`, and
+auxiliary constants named after their type and value (`canonAux`). -/
 def normExpr (mm : ModuleMap) (env : Environment) (e : Expr) : Expr :=
-  mapExpr (fun n => mm.oldName (normName env n)) mm.oldName e
+  mapExpr (fun n => if isAux n then canonAux mm env 3 n else mm.oldName (normName env n))
+    mm.oldName e
 
 /-- One bit per axiom of interest; anything else sets bit 64. -/
 def axBit : Name → Nat
@@ -481,8 +567,6 @@ def modelHeads : List Name :=
   [``TamaleanCore.GRuleRegistry, ``TamaleanCore.DefaultSources, ``TamaleanCore.DefaultLemmas,
     ``TamaleanCore.SourceRefinement, ``TamaleanCore.ReusableLemma]
 
-def hex (h : UInt64) : String := String.ofList (Nat.toDigits 16 h.toNat)
-
 run_meta do
   let env ← getEnv
   let out := (← IO.getEnv "FP_OUT").getD "fingerprint.tsv"
@@ -505,8 +589,9 @@ run_meta do
     let ax := masks.getD n 0
     let (th, tn) := (hex (hash (rawExpr mm ci.type)), hex (hash (normExpr mm env ci.type)))
     lines := lines.push s!"C\t{mm.oldName n}\t{lib'}\t{kind}\t{th}\t{vh}\t{tn}\t{vn}\t{ax}"
-    if lib != `TamaleanCore && ci matches .defnInfo _ && modelHeads.contains (resultHead ci.type)
-    then modelRoots := n :: modelRoots
+    if !coreLibs.contains lib && ci matches .defnInfo _ &&
+        modelHeads.contains (resultHead ci.type) then
+      modelRoots := n :: modelRoots
   let present := fun (ns : List Name) => ns.filter env.contains
   let seen := irClosure env (present searchRoots ++ present visualizerRoots ++ modelRoots)
   let mut mods : NameSet := {}
@@ -521,7 +606,7 @@ run_meta do
     lines := lines.push
       s!"{tag}\t{mm.oldName n}\t{mm.oldModule (modOf env n)}\t{hex (hash body)}\t{hex c}\t{hex w}"
   for n in (irClosure env (present searchRoots)).toList do
-    mods := mods.insert (mm.oldModule (modOf env n))
+    mods := mods.insert (modOf env n)
   for m in mods.toList do
     lines := lines.push s!"X\t{m}"
   IO.FS.writeFile out (String.intercalate "\n" (lines.qsort (· < ·)).toList ++ "\n")

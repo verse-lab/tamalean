@@ -5,7 +5,8 @@
 Fails (exit status 1) when
 * a compiled declaration the search or a model runs changed (beyond the numbering and order of
   its variables and the names of the specializations it calls), appeared or disappeared,
-* the search's compiled code (models aside) comes from a module outside Lean and TamaleanCore,
+* the search's compiled code (models aside) comes from a module outside Lean and the engine
+  library `TamaleanEngine` (for a tree from before the engine library existed, `TamaleanCore`),
 * a theorem or definition depends on an axiom it did not depend on before, or
 * with `--types raw` (or `norm`), a constant's type differs (after renaming Mathlib's
   multiset, finite-set and set API into TamaleanCore, for `norm`).
@@ -14,7 +15,8 @@ Everything else that differs (definition values, theorem values, i.e. proof term
 not checked, removed or added constants, axioms dropped) is listed for review.
 
 To compare trees whose modules have different names, write the new tree's fingerprint with
-`FP_MODULE_MAP` (see `Fingerprint.lean`), so that it uses the old tree's names.
+`FP_MODULE_MAP` (see `Fingerprint.lean`), so that it uses the old tree's names, and with
+`FP_NAME_MAP` for declarations that were private and no longer are.
 """
 
 import collections
@@ -79,12 +81,14 @@ def main():
     show('  only in new', set(ib) - set(ia))
     if changed or set(ia) != set(ib):
         fail = True
-    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std', 'TamaleanCore')]
-    show('  modules outside Lean and TamaleanCore in the search\'s closure', foreign)
+    engine = 'TamaleanEngine' if any(m.split('.')[0] == 'TamaleanEngine' for m in mb) \
+        else 'TamaleanCore'
+    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std', engine)]
+    show(f'  modules outside Lean and {engine} in the search\'s closure', foreign)
     if foreign:
         fail = True
-    core_mods = sorted(m for m in mb if m.startswith('TamaleanCore'))
-    print(f'  TamaleanCore modules in the search\'s new closure: {len(core_mods)}')
+    core_mods = sorted(m for m in mb if m.startswith(engine))
+    print(f'  {engine} modules in the search\'s new closure: {len(core_mods)}')
 
     print('== constants')
     common = [n for n in ca if n in cb]
