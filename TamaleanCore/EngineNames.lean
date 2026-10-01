@@ -111,7 +111,7 @@ def named : List (Name × Kind) := [
 
 /-- The modules whose code names the proof library's constants by literal. -/
 def isMetaModule (m : Name) : Bool :=
-  [`TamaleanCore.Tactics, `TamaleanCore.Frontend, `TamaleanCore.Search].any (·.isPrefixOf m)
+  [`TamaleanEngine.Tactics, `TamaleanEngine.Frontend, `TamaleanEngine.Search].any (·.isPrefixOf m)
 
 /-- The names a value quotes with literals: `Name.mkStr` and `Name.mkNum` chains, the
 constructors, and `Name.mkStr1` … `Name.mkStr8`. -/
