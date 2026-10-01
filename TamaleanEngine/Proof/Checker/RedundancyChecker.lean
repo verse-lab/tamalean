@@ -33,11 +33,14 @@ over every trace rejects it.
 
 So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
 criteria without forbidden patterns, exactly those on a plan that uses no reduction that needs
-non-redundant traces (`Plan.needsNonRedundant`, `checkPlanR_eq_checkPlan`).  `certify`, `check`
-and `check_open` check a plan that uses none with `checkPlan` and prove the goal over every
-trace, so their proofs do not go through non-redundant traces at all; a plan that splits eagerly
-is checked with `checkPlanR`, on a goal that admits non-redundant traces.  Their search looks for
-no forbidden pattern.  `refute_enter`, which has no plan, and `check_open_partial`, whose open
+non-redundant traces (`Plan.needsNonRedundant`, `checkPlanR_eq_checkPlan`).  `check` and
+`check_open` check a plan that uses none with `checkPlan` and prove the goal over every trace, so
+their proofs do not go through non-redundant traces at all; a plan that splits eagerly is checked
+with `checkPlanR`, on a goal that admits non-redundant traces.  `certify` does the same for a plan
+its search found, except that the search, over non-redundant traces, also closes a leaf by a
+forbidden pattern: the compiled checker decides after the search whether the plan checks over
+every trace (`Search.checksOverEveryTrace`).  `refute_enter`, which has no plan, and
+`check_open_partial`, whose open
 leaves the user proves, enter a goal that admits non-redundant traces over them, through
 `checkPlanLeavesR` and `leavesClosedR_sound`.
 

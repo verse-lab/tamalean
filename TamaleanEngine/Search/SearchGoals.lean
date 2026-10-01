@@ -183,7 +183,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let newest := dedupFirst obs
   let actions := obs.eraseDups.map fun (A, s) =>
     let r := if newest.contains (A, s) then Reduction.actionOrigin A else .actionOriginAt A s
-    (GoalKey.action A s, match originMove? (splitsKU registry D) ctx memo A s r with
+    (GoalKey.action A s, match originMove? (splitsKU registry D) ctx memo A s r (kdForbidden D) with
       | none => GoalStatus.solved
       | some m =>
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
@@ -626,16 +626,27 @@ state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registr
   s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
 apply: {why}.  {reading}."
 
+/-- The plan checks over every trace (`checkPlan`): it splits no pair, and the checker's own
+closer closes each of its leaves.  A plan of the search over every trace always does; one over
+the traces the criteria keep may close a leaf by one of their forbidden patterns, and the
+compiled checker decides whether it does. -/
+def checksOverEveryTrace (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
+  !plan.needsNonRedundant && (D.patterns.isEmpty || checkPlan registry refs ctx plan)
+
 /-- `synthPlanE` over the traces the criteria keep, with their data `D`, encoded for transport
-out of the elaborator, or the report of its failure (`pickFailure`), with the `notes` after its
-dead end's details; `raise` says how to run it again with more fuel. -/
+out of the elaborator, with whether it checks over every trace (`checksOverEveryTrace`; otherwise
+only over the traces the criteria keep, with `checkPlanR`), or the report of its failure
+(`pickFailure`), with the `notes` after its dead end's details; `raise` says how to run it again
+with more fuel. -/
 def synthPlanReport (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
-    (raise : String) (notes : List String := []) : Except String Checker.PlanD :=
+    (raise : String) (notes : List String := []) : Except String (Checker.PlanD × Bool) :=
   match synthPlanE registry refs D fuel ctx with
   | .ok plan =>
       match Checker.encodePlan registry plan with
-      | some d => .ok d
+      | some d => .ok (d, checksOverEveryTrace registry refs D ctx plan)
       | none => .error "the synthesized plan could not be encoded"
   | .error leaves =>
       match pickFailure registry refs D leaves with
