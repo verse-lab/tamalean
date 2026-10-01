@@ -389,8 +389,8 @@ every transparent head (`Reduction.kuImplicit`), the merges (`Reduction.kuUnique
 `Reduction.kdUnique`), and, with deconstruction before construction, its ordering
 (`Reduction.kdBeforeKu`).  It is data; its proofs are its certificate: `Builtin.evidence_sound`,
 which takes `SplitFacts`, or `Builtin.normalEvidence_sound`, which takes normal construction.
-The frontend registers it for every model with one of the two: all of them but those with
-ground equations over Diffie-Hellman or xor. -/
+The frontend registers it for every model with one of the two, which every model of the corpus
+has. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hm : MergeFacts registry)
@@ -457,8 +457,9 @@ theorem Builtin.normalEvidence_sound (registry : GRuleRegistry Sig)
 
 /-- **The checker's evidence for the built-in criteria**, with `MergeFacts` alone: the merges,
 without eager splitting.  Its certificate is `Builtin.mergeEvidence_sound`.  The frontend
-registers both for a model with ground equations over Diffie-Hellman or xor, where a
-construction can cancel to a pair and the model has no normal construction. -/
+registers both for a model with neither `SplitFacts` nor normal construction: one whose
+construction may cancel to a pair, with requirements the kernel cannot confirm (none in the
+corpus). -/
 @[instance_reducible]
 def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hm : MergeFacts registry) (fresh : Option (FreshNames.Requirements registry) := none)
