@@ -710,12 +710,13 @@ traces closes a leaf whose context has one (`checkCloserR`), and
 state and on ordered pairs of steps. The checker also keeps, for criteria, the
 *evidence* of the reductions that are sound only on their non-redundant traces
 (`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
-the criteria themselves know no checker). Every criteria have evidence that enables
+the criteria themselves know no checker), as data, with its certificate apart
+(`ReductionEvidenceSound R`). Every criteria have evidence that enables
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
-(`Builtin.evidence`) for the models that split. There is one such reduction: eager
-splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which adds to a logged
-`KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f` the evidence
-names; its soundness is the evidence's `TransparentSplit`. The checker over every
+(`Builtin.evidence`, `Builtin.evidence_sound`) for the models that split. There is one
+such reduction: eager splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which
+adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f`
+the evidence names; its soundness is the certificate's `TransparentSplit`. The checker over every
 trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
 plans that split eagerly, and leaves closed by a pattern. The proof search uses the
 evidence (it splits eagerly, below) but looks for no pattern.

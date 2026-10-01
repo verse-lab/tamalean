@@ -276,14 +276,16 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   let nonRedundant? ← match ← recoverNonRedundantHyp? with
     | some (R, hn) => do
         if ← planNeedsNonRedundant planExpr then
-          -- the checker's evidence for the criteria (`ReductionEvidence`)
+          -- the checker's evidence for the criteria (`ReductionEvidence`), and its certificate
           let ev ← synthInstance (← mkAppM ``ReductionEvidence #[R])
-          pure (some (R, ev, hn))
+          let evs ← synthInstance
+            (← mkAppOptM ``ReductionEvidenceSound #[none, none, some R, some ev])
+          pure (some (R, ev, evs, hn))
         else pure none
     | none => pure none
   let chk ← match nonRedundant? with
     | none => pure (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
-    | some (R, ev, _) =>
+    | some (R, ev, _, _) =>
         pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, R, ev, ctx, planExpr])
   let hchk ← if tamalean.nativeCheck.get (← getOptions) then
       nativeCheckPlan chk
@@ -294,9 +296,9 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   | none =>
       g.assign (mkAppN (mkConst ``checkPlan_sound)
         #[sig, registry, refsExpr, hrefs, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
-  | some (R, ev, hn) =>
+  | some (R, ev, evs, hn) =>
       g.assign (mkAppN (mkConst ``checkPlanR_sound)
-        #[sig, registry, refsExpr, hrefs, R, ev, dt, ← mkValidTrace registry dt htr hfu,
+        #[sig, registry, refsExpr, hrefs, R, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
           .fvar hn, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
