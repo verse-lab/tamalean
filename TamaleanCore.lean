@@ -46,6 +46,7 @@ import TamaleanCore.Search.PlanEncodingSound
 import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.NonRedundant.Merges
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
 import TamaleanCore.Proof.Checker.RedundancyFreshSound
