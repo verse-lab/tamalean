@@ -752,7 +752,8 @@ plans that split eagerly, and leaves closed by a pattern. The checker and the se
 take the data they read from the criteria, the patterns' checks and the heads the
 evidence names (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not
 the criteria, which describe traces; the checker's soundness takes the criteria. The
-proof search uses the evidence (it splits eagerly, below) but looks for no pattern.
+proof search uses the evidence (it splits eagerly, below), and `certify` closes a leaf
+by a pattern (below).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -764,10 +765,19 @@ the bridge. `certify` searches such a goal over its non-redundant traces: it spl
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
 `KU` before any other move, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
-`certify`, `check` and `check_open` prove a goal over every trace unless the plan
-uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`): only
-a plan that splits a pair is checked with `checkPlanR`, over the non-redundant
-traces, and any other plan's proof does not go through them (a statement over
+Over them `certify` also closes a leaf that a forbidden pattern of the criteria
+matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
+rules that log it, as Tamarin solves such a goal by its construction rules alone
+(the forbidden `KD` kills its `coerce` case): so it proves
+`KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
+that sends `h('c')`, as Tamarin does (`FreshNames.lean`). The search of the step
+tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
+closes the rest. `certify`, `check` and `check_open` prove a goal over every trace
+unless the plan uses a reduction that needs non-redundant traces
+(`Plan.needsNonRedundant`) or, for `certify`, closes a leaf by a pattern (the
+compiled checker decides it after the search, `Search.checksOverEveryTrace`): only
+such a plan is checked with `checkPlanR`, over the non-redundant traces, and any
+other plan's proof does not go through them (a statement over
 non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
 other goal, a lemma that mentions `KU` among them, is refuted over every trace;
 when `certify` fails on a lemma over every trace that the bridge does not apply to,
