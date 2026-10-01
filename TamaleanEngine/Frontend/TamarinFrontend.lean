@@ -884,9 +884,26 @@ def rootsProof (theory : Option String) (rtheory : String) : String :=
   if theory.isNone then "TamaleanCore.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
   else s!"TamaleanCore.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
 
+/-- The theory whose constructions can cancel to a pair, for normal construction: the rewrite
+theory of the builtin and its layer-atom law, for `diffie-hellman` and `xor`. -/
+def normalTheory : Option String → Option (String × String)
+  | some "diffie-hellman" =>
+      some ("Theories.DHGroup.rtheory theorySymbols",
+        "Theories.DHGroup.rtheory_layerAtomsClosed theorySymbols")
+  | some "xor" =>
+      some ("_root_.Theories.Xor.xorTheory (TSig := protocolSig.toGTermSignature) .xor .zero",
+        "_root_.Theories.Xor.xorTheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
+  | _ => none
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
 
+* For every model over Diffie-Hellman or xor that passes its requirements, normal construction
+  (`{registry}NormalConstruction`, from `normal?`, the builtin's rewrite theory and its
+  layer-atom law): no construction at a symbol of the theory concludes a pair or another layer
+  atom.  The kernel decides the requirements here.  A model with ground equations over such a
+  theory is declared without it (its ground heads are not argument-wise), and its base registry
+  with it.
 * For every model, pairing, Tamarin's normal-form condition N2, for implicit pairing's `pair`,
   whose projection rules the attacker has from `fst` and `snd` (`{registry}PairingHead`, whose
   requirements the kernel decides once, here).
@@ -907,10 +924,11 @@ that proof (a model without an equational builtin, one over multiset union or th
 exponent-commutation fragment, and a ground layer over one of them), the evidence also has the
 checker over its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
-has that package.  Under Diffie-Hellman or xor it has the merges alone
-(`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
-def emitRedundancyCriteria (registry : String) (split : String × String × String) :
-    CommandElabM Unit := do
+has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
+construction gives the same eager splitting (`Builtin.normalEvidence_sound`); a model with ground
+equations over them has the merges alone (`Builtin.mergeEvidence`). -/
+def emitRedundancyCriteria (registry : String) (split : String × String × String)
+    (normal? : Option (String × String) := none) : CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : TamaleanCore.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
@@ -924,23 +942,37 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let order ← tryEmitCmd
     (s!"def {orderName} : TamaleanCore.DeconstructionFirst.Requirements {registry} :=\n" ++
       "  ⟨by decide +kernel⟩")
-  let opts := (if fresh then s!" (fresh := some {freshName})" else "") ++
+  let (ps, thys, roots) := split
+  let normalName := s!"{registry}NormalConstruction"
+  let normal ← match normal? with
+    | some (base, law) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"def {normalName} : TamaleanCore.NormalConstruction.Requirements {registry} :=\n" ++
+        s!"  ⟨fun f => !({base}).isOpaque f, ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩,\n" ++
+        "    by decide +kernel,\n" ++
+        s!"    TamaleanCore.RTheory.withDestructors_layerAtomsLaw ({base}) destructors _ _ ({law})⟩")
+    | none => pure false
+  let baseOpts := (if fresh then s!" (fresh := some {freshName})" else "") ++
     (if order then s!" (order := some {orderName})" else "")
+  let opts := baseOpts ++ (if normal then s!" (normal := some {normalName})" else "")
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
     s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{opts}")
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : TamaleanCore.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
-  let (ps, thys, roots) := split
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
-  let splits ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+  -- A model with normal construction fails it (its theory cancels), and does not try.
+  let splits ← if normal then pure false else tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
     s!"  ⟨⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n    {roots}⟩")
   let (evidence, sound) :=
     if splits then
       (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {merges}{opts}",
         s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
+    else if normal then
+      (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {merges}{opts}",
+        s!"TamaleanCore.Builtin.normalEvidence_sound {registry} [{head}] {normalName} " ++
+          s!"{merges}{baseOpts}")
     else
       (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
         s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
@@ -1093,6 +1125,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (fun _ => rfl) (fun _ => rfl)")
   let thys := if tables.theory.isNone then "[]" else "builtinSymbols"
   emitRedundancyCriteria "baseRegistry" (ruleNames, thys, rootsProof tables.theory "baseRtheory")
+    (normalTheory tables.theory)
   emitRedundancyCriteria "registry" (ruleNames, thys,
     "TamaleanCore.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)")
@@ -1273,7 +1306,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, if tables.theory.isNone then "[]" else "builtinSymbols",
-      rootsProof tables.theory "rtheory")
+      rootsProof tables.theory "rtheory") (normalTheory tables.theory)
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
   else noDerivedSources "registry" (builtinWhy tables)

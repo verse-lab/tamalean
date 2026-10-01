@@ -73,13 +73,16 @@ example : ReductionEvidence.kdUnique (R := criteria) = true := by decide
 example : registry.kuLogDerivesB = true := by decide +kernel
 
 /-- A Diffie-Hellman model has the merges too, and their evidence: no normalizer decides a fact's
-identity.  It has no eager splitting (`Pairing`). -/
+identity.  So does one with a ground equation over Diffie-Hellman, which has no eager splitting
+(`NormalConstruction`). -/
 example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
     (registry := FrontendBuiltins.FbDHG.registry)) = true := by decide
 example : ReductionEvidence.kdUnique (R := HasRedundancyCriteria.criteria
     (registry := FrontendBuiltins.FbDHG.registry)) = true := by decide
+example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
+    (registry := FrontendGround.GrDH.registry)) = true := by decide
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
-    (registry := FrontendBuiltins.FbDHG.registry)) = [] := by decide
+    (registry := FrontendGround.GrDH.registry)) = [] := by decide
 
 /-- So does a model with a ground equation, `verify(sign(m, k), pk(k)) = true`. -/
 example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
