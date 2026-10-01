@@ -106,6 +106,7 @@ TamaleanCore.Instantiate	TamaleanCore.Proof.Checker.Instantiate
 TamaleanCore.LemmaReuse	TamaleanCore.Proof.Checker.LemmaReuse
 TamaleanCore.RedundancyBuiltin	TamaleanCore.Proof.Checker.RedundancyBuiltin
 TamaleanCore.RedundancyChecker	TamaleanCore.Proof.Checker.RedundancyChecker
+TamaleanCore.RedundancyFresh	TamaleanCore.Proof.Checker.RedundancyFresh
 TamaleanCore.RedundancyPairing	TamaleanCore.Proof.Checker.RedundancyPairing
 TamaleanCore.RedundancyPatterns	TamaleanCore.Proof.Checker.RedundancyPatterns
 TamaleanCore.Refutation	TamaleanCore.Proof.Checker.Refutation

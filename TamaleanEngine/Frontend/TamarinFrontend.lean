@@ -783,6 +783,19 @@ def emitCmd (src : String) : CommandElabM Unit := do
   | .ok stx => elabCommand stx
   | .error e => throwError "tamarin_theory: could not elaborate generated command:\n{src}\n\nerror: {e}"
 
+/-- Elaborate the generated command `src` if it elaborates without an error, and report whether it
+did.  A command that fails leaves no trace: neither its error nor what it added. -/
+def tryEmitCmd (src : String) : CommandElabM Bool := do
+  let saved ← get
+  modify fun s => { s with messages := {} }
+  let ok ← try
+      emitCmd src
+      pure !(← get).messages.hasErrors
+    catch _ => pure false
+  if ok then modify fun s => { s with messages := saved.messages ++ s.messages }
+  else set saved
+  return ok
+
 /-! ## The command -/
 
 /-- The hyphenated name of one `builtins:` entry (`diffie-hellman-commutation`). -/
@@ -863,9 +876,15 @@ def builtinRTheory : Option String → String × String
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
-(`Builtin.criteria`), which affect proof search only.  For every model that is pairing, Tamarin's
-normal-form condition N2, for implicit pairing's `pair`, whose projection rules the attacker has
-from `fst` and `snd` (`{registry}PairingHead`, whose requirements the kernel decides once, here).
+(`Builtin.criteria`), which affect proof search only.
+
+* For every model, pairing, Tamarin's normal-form condition N2, for implicit pairing's `pair`,
+  whose projection rules the attacker has from `fst` and `snd` (`{registry}PairingHead`, whose
+  requirements the kernel decides once, here).
+* For every model that passes their requirements, fresh names, Tamarin's forbidden-`KD`
+  condition (`{registry}FreshNames`): the kernel decides them here, and a model that fails them
+  (one with an equational builtin or ground equations) is declared without the package.
+
 `split?` is the list of the model's protocol rules when the registry's normalizer is structural (a
 model without an equational builtin or ground equations): the model then also registers the
 checker's evidence for its criteria (`Builtin.evidence`) and its certificate
@@ -881,18 +900,23 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
       "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
     "    TamaleanCore.AttackerRules.kuApply protocolSig .pair (by decide), by decide +kernel⟩")
+  let freshName := s!"{registry}FreshNames"
+  let fresh ← tryEmitCmd
+    (s!"def {freshName} : TamaleanCore.FreshNames.Requirements {registry} :=\n" ++
+      "  ⟨by decide +kernel⟩")
+  let freshArg := if fresh then s!" (some {freshName})" else ""
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
-    s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]")
+    s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{freshArg}")
   if let some ps := split? then
     let facts := s!"{registry}_splitFacts"
     emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
       s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
     emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
       s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence {registry} [{head}] {facts}")
+      s!"  TamaleanCore.Builtin.evidence {registry} [{head}] {facts}{freshArg}")
     emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
       s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts}")
+      s!"  TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts}{freshArg}")
 
 /-! ## The model's default sources -/
 

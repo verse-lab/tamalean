@@ -1,0 +1,229 @@
+import TamaleanMinimalExample.Pairing
+import TamaleanMinimalExample.FrontendGround
+
+/-!
+# The fresh-names criterion end to end
+
+Tamarin rejects every node that concludes `KD(t)` for a message `t` without a fresh name
+(`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`): the attacker can build such a
+message from public names.  Every generated model that passes the package's requirements
+declares it among its built-in criteria (`Builtin.criteria`): no step concludes `KD` of a term
+without a fresh name.
+
+What is checked here, in a model whose one rule sends `h('c')`:
+
+* the model's criteria: pairing and fresh names, with the patterns `illegalCoerce` and
+  `kdFresh`, and MinimalPSK's; a Diffie-Hellman model and a model with a ground equation fail
+  the requirements, and have pairing only;
+* the elimination on a concrete trace, by `decide`: an attacker who receives `h('c')` and
+  coerces it has the reception removed and the `coerce` replaced by `pub 'c'` and `ku_h`; the
+  result replays, has the same labels once `KU` actions and silent steps are dropped, and
+  concludes no `KD` without a fresh name, where the input concludes one;
+* the branches of solving `KU(h('c'))`, by `rfl`: the `coerce` branch places `KD(h('c'))` in a
+  state, which `kdFresh` closes over non-redundant traces and nothing closes over every trace;
+* `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i`, which Tamarin 1.10.0 verifies (solving the
+  `KU` goal by `c_h` alone), false over every trace, with the concrete trace as the
+  counterexample;
+* the proofs' axioms.
+-/
+
+open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+  TamaleanCore.Refutation.Interactive
+
+-- A model with `h`, whose one rule sends `h('c')`.
+tamarin_theory FreshNamesModel
+builtins: hashing
+rule Publish: [ ] --> [ Out(h('c')) ]
+end
+
+namespace TamaleanMinimalExample.FreshNames
+
+open FreshNamesModel
+
+private abbrev S := protocolSig
+
+/-! ## The model's criteria -/
+
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- The model passes the requirements of fresh names (the frontend decided them: a structural
+normalizer, variable origination, `pub` and every construction rule, and the closure of its
+rules)… -/
+example : FreshNames.okB registry = true := registryFreshNames.ok
+
+/-- …so its criteria are pairing and fresh names, with their forbidden patterns. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+
+/-- The traces they keep: those without a coerced pair, and without a step that concludes `KD` of
+a term without a fresh name. -/
+example (dt : GDetailedTrace S) :
+    criteria.NonRedundant dt ↔
+      pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_fresh
+
+/-- MinimalPSK passes them too. -/
+example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
+    (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+
+/-- A Diffie-Hellman model does not: its normalizer is not structural, and its
+theory-deconstruction rules (`d_exp`) conclude no subterm of their `KD` premise.  It has
+pairing only. -/
+example : FreshNames.okB Dh.registry = false := by decide +kernel
+
+example : (HasRedundancyCriteria.criteria (registry := Dh.registry)).patterns.map
+    (·.name) = ["illegalCoerce"] := rfl
+
+/-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) does not pass them
+either: its normalizer is not structural.  Without its ground equations (`baseRegistry`) it
+does. -/
+example : FreshNames.okB FrontendGround.GrPair.registry = false := by decide +kernel
+
+example : (HasRedundancyCriteria.criteria
+    (registry := FrontendGround.GrPair.registry)).patterns.map (·.name) = ["illegalCoerce"] :=
+  rfl
+
+example : (HasRedundancyCriteria.criteria
+    (registry := FrontendGround.GrPair.baseRegistry)).patterns.map (·.name) =
+      ["illegalCoerce", "kdFresh"] :=
+  rfl
+
+/-! ## The elimination on a concrete trace -/
+
+private def c : S.GTerm := .const "c"
+private def hc : S.GTerm := .func .h [c]
+
+/-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
+private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+
+/-- The protocol sends `h('c')`; the attacker receives it and coerces it, so it logs `KU(h('c'))`
+with no `KU('c')` before. -/
+private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(Publish, vals []),
+   (AttackerRules.irecv S, vals [hc]),
+   (AttackerRules.coerce S, vals [hc])]
+
+private def dt : GDetailedTrace S := registry.traceOf received
+
+/-- The run is a run of the model. -/
+example : (registry.replay received).isSome = true := by decide
+
+/-- **The elimination removes the reception and constructs the coerced `h('c')`** from the public
+name `'c'`… -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) = ["Publish", "pub", "ku_h"] := by
+  decide
+
+/-- …which still replays… -/
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+
+/-- …with the same labels once `KU` actions and silent steps are dropped… -/
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+
+/-- …and the same `KU(h('c'))`, now after a `KU('c')`. -/
+example : (criteria.eliminate dt).map (·.label) =
+    [0, ((([.KU c] : List (GAction S.toGActionSignature))) : ActionLabel S),
+      ((([.KU hc] : List (GAction S.toGActionSignature))) : ActionLabel S)] := by
+  decide
+
+/-- The input concludes `KD(h('c'))`, without a fresh name… -/
+example : (dt.filter fun st => touchesFreshFreeKD st).map (·.lawfulRule.rule.name) =
+    ["irecv", "coerce"] := by
+  decide
+
+/-- …the result neither reads nor concludes such a `KD`. -/
+example : ((criteria.eliminate dt).filter fun st => touchesFreshFreeKD st) = [] := by decide
+
+private theorem dt_valid : registry.ValidTrace dt :=
+  ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
+
+/-- The same from the elimination's specification: a valid, non-redundant trace. -/
+theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
+    criteria.NonRedundant (criteria.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
+  ⟨hv, hn⟩
+
+/-! ## The branches of solving `KU(h('c'))` -/
+
+private def hcPat : S.GTermPattern := .func .h [.concrete c]
+
+/-- A logged `KU(h('c'))` at `#0`. -/
+private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
+
+/-- **Where `KU(h('c'))` came from**: the rules that log a `KU`, each at `#0`: a `coerce` of
+`KD(h('c'))`, `pub` (of a term that is no constant), `gen_fresh` (from `Fr(h('c'))`), or `ku_h`
+from `KU('c')`. -/
+example : checkReductionPruned registry [] goalCtx (.actionOrigin (.KU hcPat)) =
+    some [
+      [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
+        .factInState (.KD hcPat) ⟨0⟩, .premiseAt (.KD hcPat) ⟨0⟩] ++ goalCtx,
+      [.ruleAt (AttackerRules.pub S) ⟨0⟩, .termCondition (.isConst hcPat),
+        .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
+      [.ruleAt (AttackerRules.genFresh S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
+        .factInState (.Fr hcPat) ⟨0⟩, .frPremise hcPat ⟨0⟩] ++ goalCtx,
+      [.ruleAt (AttackerRules.kuApply S .h (by decide)) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
+        .factInState (.KU (.concrete c)) ⟨0⟩, .premiseAt (.KU (.concrete c)) ⟨0⟩] ++ goalCtx] :=
+  rfl
+
+/-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
+private def coerceCtx : Ctx S :=
+  [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
+    .factInState (.KD hcPat) ⟨0⟩, .premiseAt (.KD hcPat) ⟨0⟩] ++ goalCtx
+
+/-- Over every trace nothing closes it… -/
+example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
+
+/-- …over non-redundant traces `kdFresh` does. -/
+example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
+  decide
+
+example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+  decide
+
+theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
+    (by decide)
+
+/-! ## A lemma on `KU` that the criterion changes -/
+
+/-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
+property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
+private abbrev kuHc : TraceFormula S :=
+  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.concrete (.const "c")])) ⟨0⟩)
+    (.exT ⟨1⟩ (.and (.action (.KU (.concrete (.const "c"))) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
+
+/-- **Over every trace the lemma is false**: on the concrete trace, the attacker logs `KU(h('c'))`
+at `#2`, and `KU('c')` nowhere. -/
+theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
+  rw [ModuloTheory.holds_iff registry kuHc]
+  intro h
+  have hφ := h dt dt_valid.1 dt_valid.2
+  have hku : ∀ k (hk : k < dt.length),
+      (GActionPattern.KU (.concrete (.const "c"))).evalT registry.theory
+        (TraceFormula.dummyTV S) ∈ dt[k].label → k ≥ 2 := by decide
+  simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx, TimeValuation.set] at hφ
+  obtain ⟨j, ⟨hj, hjl⟩, hlt⟩ := hφ 2 ⟨by decide, by decide⟩
+  simp at hj hjl hlt
+  have := hku j hj hjl
+  omega
+
+-- Lean's axioms only.
+run_meta do
+  for thm in [``ku_h_c_fails, ``eliminate_dt, ``dt_valid, ``coerceCtx_not_realized,
+      ``TamaleanCore.freshEliminate_valid, ``TamaleanCore.freshEliminate_criterion,
+      ``TamaleanCore.kuFreeLabels_freshEliminate, ``TamaleanCore.constructKU_runs,
+      ``TamaleanCore.freshBlock_spec, ``TamaleanCore.dropped_spec,
+      ``TamaleanCore.pairingCriterion_freshEliminate,
+      ``TamaleanCore.freshNamesCriterion_conclusionOnly,
+      ``TamaleanCore.Builtin.nonRedundant_iff_fresh, ``TamaleanCore.Builtin.nonRedundant_sublist,
+      ``TamaleanCore.reachable_wellFormed_of_structural,
+      ``TamaleanCore.trace_wellFormed_of_structural] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+#print axioms ku_h_c_fails
+#print axioms TamaleanCore.freshEliminate_valid
+#print axioms TamaleanCore.freshEliminate_criterion
+#print axioms TamaleanCore.reachable_wellFormed_of_structural
+
+end TamaleanMinimalExample.FreshNames
