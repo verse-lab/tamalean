@@ -666,7 +666,8 @@ so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are two. The first is *pairing*, Tamarin's
+`RedundancyBuiltin.lean`), which so far are three packages, *pairing*, *fresh
+names* and the *merges*. Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -683,7 +684,7 @@ equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)
 Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
 conditions for those theories (normal construction instances), still to come.
 
-The second is *fresh names*, Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
+Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
 is not among the paper's N1–N7; `RedundancyFresh.lean`): no step concludes `KD(t)` for
 a term `t` without a fresh name, since the attacker can build such a message from
@@ -705,10 +706,24 @@ true`) makes the normalizer non-structural; the versions of the package for them
 are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, for a ground `t` without a fresh name.
 
-The other built-in criteria (the merges of repeated knowledge, deconstruction before
-construction) are to come, so a statement over a model's non-redundant traces says
-less than Tamarin's normal dependency graphs do: it rules out coerced pairs and
-deconstructed messages without fresh names only. A model
+The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Merges.lean`): no step
+derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step
+derives a fact when it is its only conclusion and the step logs only `KU` actions,
+as every attacker rule that concludes knowledge does (`coerce`, `pub`, `gen_fresh`
+and the construction rules derive the `KU` they log, `irecv` and the deconstruction
+rules the `KD` they conclude). On a model's traces that is exactly Tamarin's
+statement, no two steps conclude one `KU` fact, nor one `KD` fact
+(`kuMerged_iff`, `kdMerged_iff`). `KU` and `KD` facts are persistent, so the redundancy
+elimination drops every such repeated derivation: its conclusion is already in the
+state, and it logs only `KU` actions. Facts are compared as normal forms, equal
+exactly when they are equal modulo the equations, so no normalizer is involved and
+the merges hold for every model, Diffie-Hellman, xor, multiset union and ground
+equations included. They come after pairing and fresh names, whose eliminations
+insert steps; theirs only removes steps, so it keeps the criteria before it. The
+other built-in criterion (deconstruction before construction) is to come, so a
+statement over a model's non-redundant traces says less than Tamarin's normal
+dependency graphs do: it rules out coerced pairs, deconstructed messages without
+fresh names and repeated derivations only. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are

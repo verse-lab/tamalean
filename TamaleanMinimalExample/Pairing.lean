@@ -15,8 +15,9 @@ as Tamarin's `insertAction` does.
 What is checked here:
 
 * the model's criteria: pairing with the pattern `illegalCoerce` (then fresh names, with
-  `kdFresh`: `FreshNames`), and the checker's evidence the model registers for them, eager
-  splitting of `pair`; and a Diffie-Hellman model's, pairing without eager splitting;
+  `kdFresh`: `FreshNames`; and the merges, `Merges`), and the checker's evidence the model
+  registers for them, eager splitting of `pair`; and a Diffie-Hellman model's, pairing without
+  eager splitting;
 * the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
   message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
   projections, the components' coercions and `ku_pair`; the result replays, has the same labels
@@ -52,12 +53,12 @@ example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by dec
 /-- …and the forbidden pattern `illegalCoerce`, then fresh names' `kdFresh` (`FreshNames`). -/
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
-/-- The traces they keep: those without a coerced pair, and without a deconstructed message
-without a fresh name. -/
+/-- The traces they keep: those without a coerced pair, without a deconstructed message without a
+fresh name, and with the merges (`Merges`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      (True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt) ∧
-        freshNamesCriterion dt := Iff.rfl
+      (((True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt) ∧
+        freshNamesCriterion dt) ∧ MergedBy GFact.isKU dt) ∧ MergedBy GFact.isKD dt := Iff.rfl
 
 /-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
 construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so it registers no evidence, and
