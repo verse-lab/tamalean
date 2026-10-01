@@ -22,8 +22,8 @@ What is checked here, in a model whose one rule sends `h('c')`:
 * the branches of solving `KU(h('c'))`, by `rfl`: the `coerce` branch places `KD(h('c'))` in a
   state, which `kdFresh` closes over non-redundant traces and nothing closes over every trace;
 * `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i`, which Tamarin 1.10.0 verifies (solving the
-  `KU` goal by `c_h` alone), false over every trace, with the concrete trace as the
-  counterexample;
+  `KU` goal by `c_h` alone), proved by `certify` as an explicit statement over non-redundant
+  traces; over every trace it is false, with the concrete trace as the counterexample;
 * the proofs' axioms.
 -/
 
@@ -183,13 +183,31 @@ theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace
   checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
     (by decide)
 
-/-! ## A lemma on `KU` that the criterion changes -/
+/-! ## A lemma on `KU`, in Tamarin's reading -/
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
 property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
 private abbrev kuHc : TraceFormula S :=
   .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.concrete (.const "c")])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.concrete (.const "c"))) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
+
+set_option maxRecDepth 8000 in
+/-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,
+where no message without a fresh name is deconstructed.  `certify` solves `KU(h('c'))` by the rules
+that log it: the `coerce` branch is closed by `kdFresh`, `pub` and `gen_fresh` by the checker
+(`h('c')` is no constant, and no fresh name), and `ku_h` by the negated consequent, once its
+premise `KU('c')` is logged. -/
+theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The search's plan, `actionOrigin [• | • | producer [] | kuLog → •]`: where `KU(h('c'))` came
+from; in the `gen_fresh` branch where `Fr(h('c'))` came from (nothing: `fr` makes fresh names);
+in the `ku_h` branch, `KU('c')` logged. -/
+example : ModuloTheory.HoldsNonRedundant registry kuHc := by
+  refute_enter
+  guard_plan_exactly "actionOrigin" "producer" "kuLog"
+  certify_leaf
 
 /-- **Over every trace the lemma is false**: on the concrete trace, the attacker logs `KU(h('c'))`
 at `#2`, and `KU('c')` nowhere. -/
@@ -206,9 +224,30 @@ theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
   have := hku j hj hjl
   omega
 
+/-! ## Which proofs go through non-redundant traces -/
+
+open Lean Meta in
+/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
+private partial def proofConstants (thm : Name) : MetaM NameSet := do
+  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
+    let some info := (← getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+run_meta do
+  let consts ← proofConstants ``ku_h_c
+  unless consts.contains ``checkPlanR_sound do
+    throwError "the proof of ku_h_c does not mention checkPlanR_sound"
+
 -- Lean's axioms only.
 run_meta do
-  for thm in [``ku_h_c_fails, ``eliminate_dt, ``dt_valid, ``coerceCtx_not_realized,
+  for thm in [``ku_h_c, ``ku_h_c_fails, ``eliminate_dt, ``dt_valid, ``coerceCtx_not_realized,
       ``TamaleanCore.freshEliminate_valid, ``TamaleanCore.freshEliminate_criterion,
       ``TamaleanCore.kuFreeLabels_freshEliminate, ``TamaleanCore.constructKU_runs,
       ``TamaleanCore.freshBlock_spec, ``TamaleanCore.dropped_spec,
@@ -221,6 +260,7 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
+#print axioms ku_h_c
 #print axioms ku_h_c_fails
 #print axioms TamaleanCore.freshEliminate_valid
 #print axioms TamaleanCore.freshEliminate_criterion

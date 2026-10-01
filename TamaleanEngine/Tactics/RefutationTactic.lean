@@ -670,8 +670,9 @@ model's redundancy criteria `R` keep (`checkPlanR_sound`, with the hypothesis
 enter a goal over non-redundant traces when it admits them: `hnonredundant` is then in scope for
 the step tactics and the user's leaf proofs, and their proofs go through `leavesClosedR_sound`.
 `certify`, `check` and `check_open` prove a goal over every trace unless their plan uses a
-reduction that needs non-redundant traces (`Plan.needsNonRedundant`); their proof terms then do
-not go through non-redundant traces at all. -/
+reduction that needs non-redundant traces (`Plan.needsNonRedundant`) or, for `certify`, closes a
+leaf by a forbidden pattern of the criteria (`Search.checksOverEveryTrace`); their proof terms
+then do not go through non-redundant traces at all. -/
 
 /-- **Opting out of the bridge**, for debugging and regression comparison only.  With
 `set_option tamalean.redundancyBridge false`, a lemma stated over every trace is always refuted

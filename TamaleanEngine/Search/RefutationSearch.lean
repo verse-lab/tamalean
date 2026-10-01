@@ -39,9 +39,12 @@ The solver contributes only *choice*:
 
 The search runs over the traces a model's redundancy criteria keep when the goal was entered
 over them, and over every trace otherwise.  It takes the data the checker reads from the criteria
-(`Checker.CriteriaData`, empty over every trace), uses of it only the heads to split eagerly, and
-checks its plans with `checkPlanR` without the criteria's forbidden patterns, so that a plan that
-splits no pair is one `checkPlan` accepts.
+(`Checker.CriteriaData`, empty over every trace), and uses of it the heads to split eagerly and the
+forbidden patterns' checks: `goGreedyMin` closes a leaf one of them matches (`patternCloses`), as
+Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
+its plans with `checkPlanR`.  A plan that splits no pair and closes no leaf by a pattern is one
+`checkPlan` accepts; `synthPlanReport` says which kind a plan is.  The step tactics' search
+(`nodeStep`, `outline`) closes leaves by the checker's closer only.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` (or `checkPlanR`/`checkPlanR_sound`) re-checks whatever is emitted.
@@ -71,6 +74,23 @@ from the interpreted search measured 14% slower on MinimalPSK); if the checker's
 changes, this stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx = Checker.checkCloserT registry ctx .contra := rfl
+
+/-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
+(`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
+trace (empty data) there is no pattern. -/
+@[inline] def patternCloses (D : CriteriaData Sig) (ctx : Ctx Sig) : Bool :=
+  D.patterns.any fun p => p ctx
+
+/-- **The criteria forbid deconstructing `t`**: a forbidden pattern of theirs closes the context
+that only places `KD t` in a state, so no trace they keep has a step that concludes `KD t` (the
+fresh-names criterion's `kdFresh`, for a ground `t` without fresh names).  Over every trace
+nothing is forbidden. -/
+def kdForbidden (D : CriteriaData Sig) (t : Sig.GTermPattern) : Bool :=
+  patternCloses D [.factInState (.KD t) ⟨0⟩]
+
+/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces. -/
+example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    (leafCloses registry ctx || patternCloses D ctx) = Checker.checkCloserR registry D ctx := rfl
 
 /-! ## Context scans (read-only views of the constraint store) -/
 
@@ -954,13 +974,18 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
 at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
 anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through.  A `KU`
-the criteria split (`split`) has no origin move: its split solves it. -/
+the criteria split (`split`) has no origin move: its split solves it.  A `KU t` whose
+deconstruction the criteria forbid (`kdForbidden`) has its origin taken: the rules that log it,
+whose `coerce` branch a forbidden pattern closes, as Tamarin solves such a `KU` goal by its
+construction rules alone. -/
 def originMove? (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig)
-    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig) : Option (Reduction Sig) :=
+    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
+    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) : Option (Reduction Sig) :=
   if hasRuleAt ctx s then none else
   match A with
   | .KU t =>
       if split t then none else
+      if kdForbidden t then some r else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
       -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
@@ -973,13 +998,15 @@ def originMove? (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo
 /-- `actionOrigin A` for observed actions whose slot carries no rule identity
 yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
 observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
-def actionOriginMoves (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
+def actionOriginMoves (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig := {})
+    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) :
     List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
-  (newest.filterMap fun (A, s) => originMove? split ctx memo A s (.actionOrigin A))
+  (newest.filterMap fun (A, s) => originMove? split ctx memo A s (.actionOrigin A) kdForbidden)
   ++ (obs.filterMap fun (A, s) =>
-    if newest.contains (A, s) then none else originMove? split ctx memo A s (.actionOriginAt A s))
+    if newest.contains (A, s) then none
+    else originMove? split ctx memo A s (.actionOriginAt A s) kdForbidden)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -1266,7 +1293,8 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let (late, early) := (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
-    kuDiscipline registry ctx (actionOriginMoves (splitsKU registry D) ctx memo)
+    kuDiscipline registry ctx
+      (actionOriginMoves (splitsKU registry D) ctx memo (kdForbidden D))
   let main :=
     consumesMoves registry ctx
     ++ origins
@@ -1634,22 +1662,27 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
 /-- Drop a single-branch step whose continuation checks without it.  One test per node:
 the continuation is already minimal where it stands, so re-minimizing it here (as
 `minimizeChain` does for a closing suffix) would re-check the same subtree once per
-ancestor, which on a deep plan costs more than the search. -/
+ancestor, which on a deep plan costs more than the search.  The test is the checker over the
+traces the criteria keep, with the data `D` it is given: `goGreedyMin`, which closes a leaf by a
+pattern, passes the criteria's data, and `outline`, which does not, passes it without the
+patterns (`CriteriaData.withoutPatterns`). -/
 def dropStep (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Plan Sig
   | .reduce r [sub] =>
-      if checkPlanR registry refs D.withoutPatterns ctx sub then sub else .reduce r [sub]
+      if checkPlanR registry refs D ctx sub then sub else .reduce r [sub]
   | p => p
 
 /-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
 dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
-`freeSaturation` saturation steps on it cost none (`Memo.freeStep`). -/
+`freeSaturation` saturation steps on it cost none (`Memo.freeStep`).  A leaf closes by the
+checker's closer or by a forbidden pattern of the criteria (`patternCloses`), before the closing
+suffix is tried. -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, ctx, memo =>
-    if leafCloses registry ctx then .ok (.close .contra)
+    if leafCloses registry ctx || patternCloses D ctx then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs ctx with
       | some suffix => .ok suffix
       | none =>
@@ -1739,8 +1772,11 @@ def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
 move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the
 outline itself, so it is not recorded), and a node whose cases all close is
-one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan).  Fuel
-is spent as there: the first `freeSaturation` saturation steps on a path cost none. -/
+one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan, but for
+the leaves `goGreedyMin` closes by a forbidden pattern of the criteria: an outline closes a leaf
+by the checker's closer only, and minimizes without the patterns, so that each of its plans
+checks where the step tactics check it).  Fuel is spent as there: the first `freeSaturation`
+saturation steps on a path cost none. -/
 partial def outline (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Outline Sig
@@ -1758,7 +1794,7 @@ partial def outline (registry : GRuleRegistry Sig)
           let fuel' := if memo.freeStep r then fuel + 1 else fuel
           let subs := ctxs.map fun c => outline registry refs D fuel' c memo'
           match Outline.allClosed subs with
-          | some ps => .closed (dropStep registry refs D ctx (.reduce r ps))
+          | some ps => .closed (dropStep registry refs D.withoutPatterns ctx (.reduce r ps))
           | none => .step r subs
 
 end TamaleanCore.Refutation.Search
