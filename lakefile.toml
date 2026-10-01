@@ -15,7 +15,7 @@ name = "Tamalean"
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
 # `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
 # TamaleanEngine holds everything the search runs and imports nothing outside Lean but
-# ProofWidgets (TamaleanEngine.ImportGuard checks), so precompiling it compiles no Mathlib.
+# ProofWidgets (the CI workflow checks), so precompiling it compiles no Mathlib.
 [[lean_lib]]
 name = "TamaleanEngine"
 precompileModules = true
