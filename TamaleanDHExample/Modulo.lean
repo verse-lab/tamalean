@@ -1,4 +1,3 @@
-import TamaleanDHExample.Trace
 import TamaleanDHExample.Properties
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.Normalized.GroundConservativeSound
@@ -20,17 +19,16 @@ Every statement in `Properties.lean` is about `DH.registry` and therefore modulo
 
 ## Where the proofs run
 
-The checker-level proofs (the plan search's in `Certified`, and `Types` and `Trace` by hand)
-run over `DH.baseRegistry`.  It has the same rules and the carrier without the verify
-equation (`baseE`).  `groundExtension` is the setup `GroundConservative.lean` needs, with
-every side condition checked by `decide`.  It carries the results to `DH.registry`:
+The checker-level proofs of the all-traces lemmas (the plan search's in `Certified`, and
+`Types` by hand) run over `DH.baseRegistry`.  It has the same rules and the carrier without
+the verify equation (`baseE`).  `groundExtension` is the setup `GroundConservative.lean`
+needs, with every side condition checked by `decide`.  `holds_of_base` carries the results to
+`DH.registry`.  The formula must be a universal message prefix over a body without message
+quantifiers, avoiding `verify`.  This is checked by `decide`, and every trace lemma of
+`dh.spthy` has that shape.
 
-* `holds_of_base` covers all-traces lemmas.  The formula must be a universal message prefix
-  over a body without message quantifiers, avoiding `verify`.  This is checked by `decide`,
-  and every trace lemma of `dh.spthy` has that shape.
-* `exec_sat` covers the one exists-trace lemma.  The honest trace of `Trace.lean` never
-  mentions `verify` (`honestTrace_avoids`, by `decide`), so it is also a trace of
-  `DH.registry` with the same labels.
+The one exists-trace lemma, `exec`, needs no transfer: its witness, the honest run
+`honestRun`, is checked over `DH.registry` itself (`exec_sat`, by `witness`).
 
 ## `exec`, modulo the equations
 
@@ -160,47 +158,80 @@ def execFormula : TraceFormula protocolSig :=
       (.action (.ProtoAction .Commit
         [.concrete (.const "I"), .concrete (.const "R"), agreed]) ⟨1⟩)
 
+/-! ## The honest run -/
+
+private abbrev Term := protocolSig.GTerm
+
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def skA : Term := .fresh 0
+private def skB : Term := .fresh 1
+private def ridA : Term := .fresh 2
+private def ridB : Term := .fresh 3
+private def x : Term := .fresh 4
+private def y : Term := .fresh 5
+
+private def exp (a b : Term) : Term := .func .exp [a, b]
+private def sign (m k : Term) : Term := .func .sign [m, k]
+private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+
+private def gx : Term := exp (.const "g") x
+private def gy : Term := exp (.const "g") y
+private def bobSignature : Term := sign (format (.const "0") B A gx gy) skB
+private def aliceSignature : Term := sign (format (.const "1") A B gy gx) skA
+
+/-- **The honest run**: two key registrations, both session setups, Alice's share, Bob's signed
+response and Alice's signed confirmation, each relayed by the attacker's `irecv`, `coerce` and
+`isend`, since network delivery is not implicit.  Alice computes `("g"^~y)^~x` and Bob
+`("g"^~x)^~y`; their commits carry the one DH normal form of the key. -/
+def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
+  [("fr", [skA]), ("Register_key", [skA, A]), ("fr", [skB]), ("Register_key", [skB, B]),
+   ("fr", [ridA]), ("Alice_init", [ridA, A, skA, B, skB]),
+   ("fr", [ridB]), ("Bob_init", [ridB, B, skB, A, skA]),
+   ("fr", [x]), ("Alice_send", [ridA, A, B, skA, skB, x]),
+   ("irecv", [gx]), ("coerce", [gx]), ("isend", [gx]),
+   ("fr", [y]), ("Bob_recvAndSend", [ridB, B, A, skB, skA, y, gx]),
+   ("irecv", [bobSignature]), ("coerce", [bobSignature]), ("isend", [bobSignature]),
+   ("Alice_recvAndSend", [ridA, A, B, skA, skB, x, gy]),
+   ("irecv", [aliceSignature]), ("coerce", [aliceSignature]), ("isend", [aliceSignature]),
+   ("Bob_recv", [ridB, B, A, skB, skA, y, gx])]
+
 /-! ## In the checker's semantics -/
 
-/-- The valuation the three message binders of `execFormula` build — each witness
-normalized, as `evalT` stores it — is the normalization of the raw one. -/
-private theorem binders_normalized (T : GTheory protocolSig)
-    (hc : ∀ c, T.normTerm (.const c) = .const c) (a b k : protocolSig.GTerm) :
-    (((TraceFormula.dummyTV protocolSig).set ⟨0⟩ (T.normTerm a)).set ⟨1⟩
-        (T.normTerm b)).set ⟨2⟩ (T.normTerm k) =
-      fun y => T.normTerm
-        ((((TraceFormula.dummyTV protocolSig).set ⟨0⟩ a).set ⟨1⟩ b).set ⟨2⟩ k y) := by
-  funext y
-  simp only [TermValuation.set]
-  split_ifs
-  · rfl
-  · rfl
-  · rfl
-  · exact (hc _).symm
+/-- **`exec` holds in the checker's semantics of the model** (the whole upstream theory): the
+honest run is a witness. -/
+theorem exec_sat : TraceFormula.Sat registry execFormula := by
+  witness honestRun
 
-/-- `exec` on the honest trace, in the base model's checker semantics, read off the
-kernel-checked witness `Trace.honestTrace_commits`. -/
-theorem exec_eval_base :
-    execFormula.evalT baseRegistry.theory Trace.honestTrace (TraceFormula.dummyTV protocolSig)
-      TraceFormula.dummyIV := by
-  obtain ⟨i, j, a, b, k, hi, hj⟩ := Trace.honestTrace_commits
-  refine ⟨a, trivial, b, trivial, k, trivial, i, j, ?_, ?_⟩
-  · simp only [TraceFormula.evalT]
-    rw [binders_normalized _ (fun _ => rfl), GActionPattern.evalT_normTerm_valuation]
-    exact hi
-  · simp only [TraceFormula.evalT]
-    rw [binders_normalized _ (fun _ => rfl), GActionPattern.evalT_normTerm_valuation]
-    exact hj
+/-- `exec` with the agents and the key written out. -/
+private def execWith (k : Term) : TraceFormula protocolSig :=
+  let data : protocolSig.GTermPattern :=
+    .func .pair [.concrete A, .func .pair [.concrete B, .concrete k]]
+  .exT ⟨0⟩ <| .exT ⟨1⟩ <| .and
+    (.action (.ProtoAction .Commit [.concrete (.const "R"), .concrete (.const "I"), data]) ⟨0⟩)
+    (.action (.ProtoAction .Commit [.concrete (.const "I"), .concrete (.const "R"), data]) ⟨1⟩)
 
-/-- The honest trace never exposes a `verify`-headed term. -/
-theorem honestTrace_avoids :
-    Trace.honestTrace.all (GStep.exposedAvoid groundRules.hasRule) = true := by decide
+/-- **The labels are normalized**: both commits carry the one normal form of the key, so a
+formula may write it as Bob computes it, `("g"^~x)^~y`, or as Alice does, `("g"^~y)^~x`… -/
+example : Witness.satisfiesB registry.theory (Witness.labelsD registry honestRun)
+    (execWith (exp gx y)) = true := by decide +kernel
 
-/-- **`exec` holds in the checker's semantics of the model** (the whole upstream theory):
-the honest trace is a trace of `DH.registry` with the same labels. -/
-theorem exec_sat : TraceFormula.Sat registry execFormula :=
-  groundExtension.sat_of_base (by decide) Trace.honestTrace_traces Trace.honestTrace_freshUnique
-    honestTrace_avoids exec_eval_base
+example : Witness.satisfiesB registry.theory (Witness.labelsD registry honestRun)
+    (execWith (exp gy x)) = true := by decide +kernel
+
+/-- …but `"g"^~x` is another key. -/
+example : Witness.satisfiesB registry.theory (Witness.labelsD registry honestRun)
+    (execWith gx) = false := by decide +kernel
+
+/-- A variable that occurs in its guard only under `^`, where normalization does not keep its
+position, has no candidates: the evaluator leaves the quantifier undecided, and `witness` says
+so. -/
+example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
+    ((TraceFormula.exM .msg ⟨0⟩ <| .exT ⟨0⟩ <| .action (.ProtoAction .Commit
+        [.concrete (.const "R"), .concrete (.const "I"), .func .pair [.concrete A,
+          .func .pair [.concrete B, .func .exp [.concrete gx, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
+      TraceFormula protocolSig).toNNF true)
+    (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
 
 /-- **`lemma exec` of `dh.spthy`, in the checker form `Properties.exec`**, over the model with
 all upstream equations. -/

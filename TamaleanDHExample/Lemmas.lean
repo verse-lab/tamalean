@@ -20,9 +20,9 @@ of the upstream ones** (`Modulo.dhE`):
 **How each is proved.**  The five security lemmas are found by the plan search and checked by
 the kernel (`Certified.lean`): `certify`, with no protocol-specific proof.  Where Tamarin needs
 `types`, the search uses a signature source derived from the rules by a generic analysis
-(`SignatureCheck.lean`, `TamaleanCore.KeyedOrigin`).  Two are proved by hand, because the
-search does not do them: `exec` is an exists-trace lemma, proved by a witness trace, and
-`types` is a sources lemma, proved by induction over the trace (Tamarin proves it by induction
+(`SignatureCheck.lean`, `TamaleanCore.KeyedOrigin`).  The search does not do the other two:
+`exec` is an exists-trace lemma, proved by a witness trace that `witness` checks, and `types` is
+a sources lemma, proved by hand by induction over the trace (Tamarin proves it by induction
 too).
 
 The six trace lemmas are `tamarinProperty`s, i.e. statements **modulo the equations**.  They
@@ -32,8 +32,8 @@ rules and every equation except the verify equation.  The proof is then transfer
 `Modulo.holds_of_base`: the conservativity of the ground layer (`GroundExtension.holds`)
 followed by the faithfulness of `DH.registry`'s carrier (`Modulo.registry_faithful`).  `exec`
 is an exists-trace lemma.  `Properties.exec` is its checker form over `DH.registry`, and
-`exec_modE` is its statement modulo the equations.  Its honest witness trace never mentions
-`verify`, so it is a trace of `DH.registry` as well (`GroundExtension.sat_of_base`).
+`exec_modE` is its statement modulo the equations.  Its witness, the honest run, is checked by
+`witness` over `DH.registry` itself (`Modulo.exec_sat`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
