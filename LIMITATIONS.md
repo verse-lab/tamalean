@@ -678,8 +678,7 @@ and whether the checker's evidence lets them split a logged pair eagerly (below)
 | no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ |
 | ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – |
 | multiset union or the exponent-commutation fragment, with or without ground equations | – | ✓ | ✓ | – | ✓ | – |
-| Diffie-Hellman or xor, no ground equation | ✓ | ✓ | ✓ | – | ✓ | – |
-| Diffie-Hellman or xor, with ground equations | – | ✓ | – | – | ✓ | – |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -731,13 +730,16 @@ inserts no construction at a theory symbol). The frontend decides its requiremen
 once per model, in the kernel (`NormalConstruction.okB`: the default attacker's
 shape, fresh names from `fr` alone, `coerce`, the theory's symbols constructors that
 are not argument-wise and have their deconstruction rule at every argument
-position, every other constructor argument-wise), with the theory's layer-atom law
-proved once per theory (`Theories.DHGroup.rtheory_layerAtomsClosed`,
-`Theories.Xor.xorTheory_layerAtomsClosed`) and lifted through the model's
-destructors (`RTheory.withDestructors_layerAtomsLaw`). It declares the package for
-every model over Diffie-Hellman or xor without ground equations, and the base
-registry of one with them; a ground head is not argument-wise, so a model with
-ground equations over these theories has neither the package nor eager splitting.
+position), with the theory's layer-atom law proved once per theory
+(`Theories.DHGroup.rtheory_layerAtomsClosed`, `Theories.Xor.xorTheory_layerAtomsClosed`)
+and lifted through the model's destructors and ground equations
+(`RTheory.withDestructors_layerAtomsLaw`, `RTheory.withGround_layerAtomsLaw`), and
+with the carrier's law that every other constructor keeps its root off the theory's
+layer (`GTheory.OffLayerRoots`: it is argument-wise there, or a ground head, which
+normalizes to itself or to a constant, `RTheory.withGround_offLayerRoots`). It
+declares the package for every model over Diffie-Hellman or xor, the Diffie-Hellman
+case study, whose signing equation is a ground equation, and the xor case study
+among them.
 On the non-redundant traces of a model with the package only `ku_pair` concludes a
 pair (`transparentSplit_normal`), so the frontend registers the evidence for eager
 splitting for it too, with that proof as its certificate

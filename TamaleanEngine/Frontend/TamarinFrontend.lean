@@ -895,15 +895,31 @@ def normalTheory : Option String → Option (String × String)
         "_root_.Theories.Xor.xorTheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
   | _ => none
 
+/-- What the requirements of normal construction are built from, for a model over
+Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
+keeps the other constructors' roots off the layer.  `ground` is the full registry of a model with
+ground equations, whose carrier is a ground layer over `baseRtheory`. -/
+def normalProofs (theory : Option String) (ground : Bool := false) :
+    Option (String × String × String) :=
+  (normalTheory theory).map fun (base, law) =>
+    if ground then
+      (base, "TamaleanCore.RTheory.withGround_layerAtomsLaw baseRtheory groundRules _ _\n" ++
+          s!"      (TamaleanCore.RTheory.withDestructors_layerAtomsClosed ({base}) destructors _ _\n" ++
+          s!"        ({law})) (by decide +kernel)",
+        "TamaleanCore.RTheory.withGround_offLayerRoots baseRtheory groundRules _ _ _ (by decide +kernel)")
+    else
+      (base, s!"TamaleanCore.RTheory.withDestructors_layerAtomsLaw ({base}) destructors _ _ ({law})",
+        "TamaleanCore.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
 
 * For every model over Diffie-Hellman or xor that passes its requirements, normal construction
-  (`{registry}NormalConstruction`, from `normal?`, the builtin's rewrite theory and its
-  layer-atom law): no construction at a symbol of the theory concludes a pair or another layer
-  atom.  The kernel decides the requirements here.  A model with ground equations over such a
-  theory is declared without it (its ground heads are not argument-wise), and its base registry
-  with it.
+  (`{registry}NormalConstruction`, from `normal?`: the theory symbols, the carrier's layer-atom
+  law and the proof that the carrier keeps the other constructors' roots off the layer, for the
+  builtin's rewrite theory with the model's destructors and ground equations, `normalProofs`): no
+  construction at a symbol of the theory concludes a pair or another layer atom.  The kernel
+  decides the requirements here.
 * For every model, pairing, Tamarin's normal-form condition N2, for implicit pairing's `pair`,
   whose projection rules the attacker has from `fst` and `snd` (`{registry}PairingHead`, whose
   requirements the kernel decides once, here).
@@ -925,10 +941,10 @@ exponent-commutation fragment, and a ground layer over one of them), the evidenc
 checker over its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
 has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
-construction gives the same eager splitting (`Builtin.normalEvidence_sound`); a model with ground
-equations over them has the merges alone (`Builtin.mergeEvidence`). -/
+construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A model with
+neither has the merges alone (`Builtin.mergeEvidence`). -/
 def emitRedundancyCriteria (registry : String) (split : String × String × String)
-    (normal? : Option (String × String) := none) : CommandElabM Unit := do
+    (normal? : Option (String × String × String) := none) : CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : TamaleanCore.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
@@ -945,11 +961,10 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let (ps, thys, roots) := split
   let normalName := s!"{registry}NormalConstruction"
   let normal ← match normal? with
-    | some (base, law) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    | some (base, layer, offLayer) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"def {normalName} : TamaleanCore.NormalConstruction.Requirements {registry} :=\n" ++
         s!"  ⟨fun f => !({base}).isOpaque f, ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩,\n" ++
-        "    by decide +kernel,\n" ++
-        s!"    TamaleanCore.RTheory.withDestructors_layerAtomsLaw ({base}) destructors _ _ ({law})⟩")
+        s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
     | none => pure false
   let baseOpts := (if fresh then s!" (fresh := some {freshName})" else "") ++
     (if order then s!" (order := some {orderName})" else "")
@@ -1125,10 +1140,10 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (fun _ => rfl) (fun _ => rfl)")
   let thys := if tables.theory.isNone then "[]" else "builtinSymbols"
   emitRedundancyCriteria "baseRegistry" (ruleNames, thys, rootsProof tables.theory "baseRtheory")
-    (normalTheory tables.theory)
+    (normalProofs tables.theory)
   emitRedundancyCriteria "registry" (ruleNames, thys,
     "TamaleanCore.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
-      (by decide +kernel)")
+      (by decide +kernel)") (normalProofs tables.theory (ground := true))
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern
@@ -1306,7 +1321,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, if tables.theory.isNone then "[]" else "builtinSymbols",
-      rootsProof tables.theory "rtheory") (normalTheory tables.theory)
+      rootsProof tables.theory "rtheory") (normalProofs tables.theory)
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
   else noDerivedSources "registry" (builtinWhy tables)

@@ -36,10 +36,13 @@ normalized to a term that is no longer an application of a symbol of the theory 
 * **What it needs of a registry** (`NormalConstruction.Requirements`): the default attacker
   followed by protocol rules, fresh names from `fr` alone, `coerce`, a symbol predicate `inT`
   whose symbols are constructors that are not argument-wise and have the theory's deconstruction
-  rule at every argument position, every other constructor argument-wise (all decided by the
-  kernel, `okB`), and the carrier's layer-atom law (`GTheory.LayerAtomsLaw`), proved once per
-  theory (`Theories.DHGroup.rtheory_layerAtomsClosed`, `Theories.Xor.xorTheory_layerAtomsClosed`)
-  and lifted through the model's destructors (`RTheory.withDestructors_layerAtomsLaw`).
+  rule at every argument position (all decided by the kernel, `okB`), the carrier's layer-atom law
+  (`GTheory.LayerAtomsLaw`), proved once per theory (`Theories.DHGroup.rtheory_layerAtomsClosed`,
+  `Theories.Xor.xorTheory_layerAtomsClosed`) and lifted through the model's destructors
+  (`RTheory.withDestructors_layerAtomsLaw`) and ground equations
+  (`RTheory.withGround_layerAtomsLaw`), and that the carrier keeps every other constructor's root
+  off the layer (`GTheory.OffLayerRoots`: argument-wise there, `offLayerRoots_of_argwise`, or a
+  ground head, which normalizes to itself or to a constant, `RTheory.withGround_offLayerRoots`).
 
 The criterion asks of a construction's conclusion only that its root stays on the theory's
 layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole instance is
@@ -84,6 +87,97 @@ theorem RTheory.withDestructors_layerAtomsLaw (R : RTheory Sig.toGTermSignature)
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).LayerAtomsLaw
       (fun f => !R.isOpaque f) :=
   fun _ hg vs _ hw => (destrTop_layerAtomsClosed R D hd hR).norm_func hg vs hw
+
+/-- The layer-atom law of a theory, for its combination with the model's destructors. -/
+theorem RTheory.withDestructors_layerAtomsClosed (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
+    LayerAtomsClosed (fun f => !R.isOpaque f) (RTheory.withDestructors R D hc hd).top :=
+  destrTop_layerAtomsClosed R D hd hR
+
+/-- **The layer-atom law survives a ground layer**: a theory symbol is no ground head (ground heads
+are opaque to the theory below, `hT`), so the ground layer normalizes it as the theory does. -/
+theorem RTheory.withGround_layerAtomsLaw (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    {inT : Sig.FunSym → Bool} (hlaw : LayerAtomsClosed inT B.top)
+    (hT : Sig.funSymbols.all (fun g => !inT g || !B.isOpaque g) = true) :
+    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).LayerAtomsLaw inT := by
+  intro g hg vs w hw
+  have hop : B.isOpaque g = false := by
+    have := List.all_eq_true.mp hT g (Sig.funSymbols_complete g)
+    simpa [hg] using this
+  change w ∈ layerAtoms inT (Normalization.norm (groundTop B G) (.func g vs)) at hw
+  rw [Normalization.norm_func, groundTop_of_none B G (ruleFor_of_not_opaque B G hG hop)] at hw
+  obtain ⟨c, hc, hwc⟩ := hlaw g hg _ w hw
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+  exact ⟨v, hv, hwc⟩
+
+/-- **The carrier keeps the other constructors' roots off the layer**: normalizing an
+application of a constructor that is not a symbol of the theory yields a term off the layer,
+and no application of another argument-wise symbol. -/
+def GTheory.OffLayerRoots (T : GTheory Sig) (inT : Sig.FunSym → Bool) : Prop :=
+  ∀ g, Sig.isDestructor g = false → inT g = false → ∀ vs : List Sig.GTerm,
+    onLayer inT (T.normTerm (.func g vs)) = false ∧
+      ∀ f, T.argwise f = true → ∀ bs, T.normTerm (.func g vs) = .func f bs → g = f
+
+/-- A carrier argument-wise at every constructor that is not a symbol of the theory keeps their
+roots. -/
+theorem GTheory.offLayerRoots_of_argwise (T : GTheory Sig) (inT : Sig.FunSym → Bool)
+    (h : Sig.funSymbols.all (fun g => Sig.isDestructor g || inT g || T.argwise g) = true) :
+    T.OffLayerRoots inT := by
+  intro g hd hg vs
+  have hw : T.argwise g = true := by
+    have := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
+    simpa [hd, hg] using this
+  rw [T.argwise_sound g hw]
+  exact ⟨hg, fun f _ bs heq => by injection heq⟩
+
+/-- **A ground layer keeps them too**, when every constructor off the theory is opaque to the
+theory below (which then keeps its head) and no symbol opaque to it is a theory symbol: a ground
+head normalizes to itself or to a ground right-hand side, a quoted constant or a nullary symbol
+opaque to the theory below, which is off the layer and not argument-wise. -/
+theorem RTheory.withGround_offLayerRoots (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    (inT : Sig.FunSym → Bool)
+    (h : Sig.funSymbols.all (fun g =>
+      (Sig.isDestructor g || inT g || B.isOpaque g) && (!B.isOpaque g || !inT g)) = true) :
+    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).OffLayerRoots inT := by
+  have hg' : ∀ g, (Sig.isDestructor g || inT g || B.isOpaque g) = true ∧
+      (!B.isOpaque g || !inT g) = true := fun g => by
+    have := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
+    simpa only [Bool.and_eq_true] using this
+  intro g hd hg vs
+  have hop : B.isOpaque g = true := by simpa [hd, hg] using (hg' g).1
+  change onLayer inT (Normalization.norm (groundTop B G) (.func g vs)) = false ∧
+    ∀ f, groundOpaque B G f = true → ∀ bs,
+      Normalization.norm (groundTop B G) (.func g vs) = .func f bs → g = f
+  rw [Normalization.norm_func]
+  -- `B` keeps the head of `g`, on the combination's (canonical) arguments
+  have hkeep : B.top g (vs.map (Normalization.norm (groundTop B G))) =
+      .func g (vs.map (Normalization.norm (groundTop B G))) :=
+    B.top_eq_of_opaque hop (canon_b_of_norm B G hB hG vs)
+  have kept : onLayer inT (.func g (vs.map (Normalization.norm (groundTop B G)))) = false ∧
+      ∀ f, groundOpaque B G f = true → ∀ bs,
+        GTerm.func g (vs.map (Normalization.norm (groundTop B G))) = .func f bs → g = f :=
+    ⟨hg, fun f _ bs heq => by injection heq⟩
+  cases hr : G.ruleFor g with
+  | none => rw [groundTop_of_none B G hr, hkeep]; exact kept
+  | some r =>
+      cases hm : dmatchList r.args (vs.map (Normalization.norm (groundTop B G))) [] with
+      | none => rw [groundTop_of_nomatch B G hr hm, hkeep]; exact kept
+      | some σ =>
+          rw [groundTop_of_match B G hr hm]
+          obtain ⟨hrmem, -⟩ := G.ruleFor_some hr
+          rcases ground_result_cases B G hG hrmem with ⟨s, hs⟩ | ⟨c, -, hv, hc, -, hrhs⟩
+          · rw [hs]; exact ⟨rfl, fun f _ bs heq => by cases heq⟩
+          · rw [hv]
+            refine ⟨?_, fun f hf bs heq => ?_⟩
+            · have := (hg' c).2
+              simp only [hc, Bool.not_true, Bool.false_or, Bool.not_eq_true'] at this
+              exact this
+            · injection heq with hcf _
+              subst hcf
+              simp [groundOpaque, hrhs] at hf
 
 /-! ## Construction steps -/
 
@@ -196,8 +290,8 @@ namespace NormalConstruction
 variable (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
 
 /-- **What the criterion needs of one symbol**: a destructor is no theory symbol; a theory symbol
-is not argument-wise, and the registry has its deconstruction rule at every argument position;
-every other constructor is argument-wise. -/
+is not argument-wise, and the registry has its deconstruction rule at every argument position.
+(The other constructors are the carrier's law, `GTheory.OffLayerRoots`.) -/
 def symbolOkB (g : Sig.FunSym) : Bool :=
   match h : Sig.isDestructor g with
   | true => !inT g
@@ -205,7 +299,7 @@ def symbolOkB (g : Sig.FunSym) : Bool :=
       if inT g then
         !registry.theory.argwise g && (List.range (Sig.funArity g)).all fun i =>
           decide (AttackerRules.kdTheory Sig g i h ∈ registry.rules)
-      else registry.theory.argwise g
+      else true
 
 /-- **The decidable part of the requirements**: `coerce`, fresh names from `fr` alone, and every
 symbol `symbolOkB`.  Decided once per model by the kernel. -/
@@ -215,14 +309,17 @@ def okB : Bool :=
 
 /-- **A registry's evidence that it passes the criterion's requirements**: the theory symbols
 `inT`, the registry's shape (the default attacker followed by protocol rules), the decidable
-part (`okB`), and the carrier's layer-atom law for `inT`.  A structure in `Type` (it holds the
-symbol predicate), so that the built-in criteria can take it as an option. -/
+part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps the other constructors'
+roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a ground layer over such a
+carrier).  A structure in `Type` (it holds the symbol predicate), so that the built-in criteria
+can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   /-- The symbols of the theory whose constructions may cancel. -/
   inT : Sig.FunSym → Bool
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
   ok : okB registry inT = true
   layer : registry.theory.LayerAtomsLaw inT
+  roots : registry.theory.OffLayerRoots inT
 
 namespace Requirements
 
@@ -256,15 +353,6 @@ theorem not_argwise {g : Sig.FunSym} (hg : hn.inT g = true) :
   · simp [hg] at h
   · simp only [hg, ↓reduceIte, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
     exact h.1
-
-/-- Every other constructor is argument-wise. -/
-theorem argwise {g : Sig.FunSym} (hd : Sig.isDestructor g = false) (hg : hn.inT g = false) :
-    registry.theory.argwise g = true := by
-  have h := hn.parts.2.2 g
-  unfold symbolOkB at h
-  split at h
-  · rename_i h'; rw [hd] at h'; cases h'
-  · simpa [hg] using h
 
 /-- The registry has the deconstruction rule of a theory symbol at each of its positions. -/
 theorem kdTheory_mem {g : Sig.FunSym} (hg : hn.inT g = true) (hgd : Sig.isDestructor g = false)
@@ -564,12 +652,11 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
           · simp [GTerm.IsFresh] at this
         · cases hgT : hn.inT g with
           | false =>
-              -- a construction off the theory: argument-wise, so `g` stays at the root
+              -- a construction off the theory: its root stays off the layer
               refine offLayer ?_
-              rw [construction_mem_conclusion hr, hth,
-                registry.theory.argwise_sound g (hn.argwise hgd hgT), GFact.KU.injEq] at hc
+              rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at hc
               subst hc
-              exact hgT
+              exact (hn.roots g hgd hgT _).1
           | true =>
               -- a construction at a theory symbol: the layer atom is in an argument
               have hco : ra.lawfulRule ≠ AttackerRules.coerce Sig := by
@@ -934,9 +1021,9 @@ theorem normalConstructionCriterion_of_structural (hn : NormalConstruction.Requi
 
 /-- **Eager splitting is sound on the traces normal construction and pairing keep**: a
 construction at a symbol of the theory concludes no transparent application, which is off the
-theory's layer (a transparent head is argument-wise, a theory symbol is not), and every other
-construction is argument-wise, so it concludes an application of its own head
-(`transparentSplit_of`). -/
+theory's layer (a transparent head is argument-wise, a theory symbol is not), and the carrier
+brings no argument-wise head to the root of another construction (`GTheory.OffLayerRoots`), so it
+concludes an application of its own head (`transparentSplit_of`). -/
 theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
     {heads : List (TransparentHead registry)} {NR : GDetailedTrace Sig → Prop}
     (hpair : ∀ dt, NR dt → pairingCriterion registry heads dt)
@@ -950,10 +1037,8 @@ theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
     exact hs.step_theory st hst
   cases hgT : hn.inT g with
   | false =>
-      rw [construction_mem_conclusion hr, hth,
-        registry.theory.argwise_sound g (hn.argwise hg hgT), GFact.KU.injEq] at hc
-      injection hc with hgf _
-      exact hgf.symm
+      rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at hc
+      exact (hn.roots g hg hgT _).2 h.f h.ok'.2.1 args hc.symm
   | true =>
       have hon := hnc dt hN st hst g hgT hr _ hc
       have : registry.theory.argwise h.f = false := hn.not_argwise hon
