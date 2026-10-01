@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.KnowledgeInvariant
+import TamaleanCore.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # Closing `knowledge_induction` at a fresh atom

@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.SourceSets
+import TamaleanCore.Proof.Sources.SourceSetsSound
 
 /-!
 # Well-founded cyclic fact covers

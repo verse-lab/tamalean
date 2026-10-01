@@ -1,8 +1,8 @@
 import TamaleanDHExample.Model
-import TamaleanCore.Proof.Checker.LemmaReuse
-import TamaleanCore.Proof.Checker.RefutationChecker
+import TamaleanCore.Proof.Checker.LemmaReuseSound
+import TamaleanCore.Proof.Checker.RefutationCheckerSound
 import TamaleanCore.Search.RefutationSearch
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 
 /-!
 # Reuse modulo the DH theory

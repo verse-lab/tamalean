@@ -1,5 +1,5 @@
 import Theories.DHMonoid.Normalize
-import TamaleanCore.Theory.RTheory
+import TamaleanCore.Theory.RTheorySound
 
 open TamaleanCore
 

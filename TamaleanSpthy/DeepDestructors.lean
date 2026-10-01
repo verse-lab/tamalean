@@ -1,5 +1,4 @@
-import TamaleanCore.Frontend.TamarinFile
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 import TamaleanCore.Tactics.RefutationInteractive
 import TamaleanCore.Normalized.TraceReplay
 

@@ -1,10 +1,12 @@
 import TamaleanCore.Normalized.Registry
 import TamaleanCore.Syntax.Attacker
 import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.Proof.Checker.RedundancyBuiltin
+import TamaleanCore.Proof.Checker.RedundancyPairing
 import TamaleanCore.Theory.DestructorLayer
-import TamaleanCore.Theory.ACComposable
-import TamaleanCore.Normalized.ConstructorLaws
+import TamaleanCore.Theory.Spine
+import TamaleanCore.Theory.NormalizationSpec
+import TamaleanCore.Normalized.DestructorFree
+import TamaleanCore.Theory.DestructorConservative
 import TamaleanCore.Theory.GroundLayer
 import TamaleanCore.Proof.Sources.RegistrySources
 

@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.RedundancyPairing
+import TamaleanCore.Proof.Checker.RedundancyPairingSound
 
 /-!
 # The built-in redundancy criteria

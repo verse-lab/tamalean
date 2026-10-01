@@ -1,5 +1,5 @@
 import TamaleanXorExample.Model
-import TamaleanCore.Proof.Invariants.KnowledgeInvariant
+import TamaleanCore.Proof.Invariants.KnowledgeInvariantSound
 import TamaleanCore.Proof.Invariants.FreshOrigin
 
 /-!

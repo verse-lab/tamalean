@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Semantics
+import TamaleanCore.Normalized.Registry
 import TamaleanCore.Normalized.ModuloTheory
 
 /-!

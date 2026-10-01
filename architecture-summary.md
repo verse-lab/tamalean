@@ -18,6 +18,8 @@ with a Lean expert. Performance is a first-class criterion here.
   Lean kernel proof                             -- trusted
 ```
 
+A module whose definitions the search, the checker or the tactics run has the theorems about them in a companion `<Module>Sound.lean` of the same folder; the list names such a pair by its first file.
+
 - **`TamaleanCore/Proof/Checker/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
 - **`TamaleanCore/Proof/Checker/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
 - **`TamaleanCore/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).

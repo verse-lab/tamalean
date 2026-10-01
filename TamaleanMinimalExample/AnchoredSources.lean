@@ -1,6 +1,6 @@
-import TamaleanCore.Proof.Sources.DerivedSources
-import TamaleanCore.Proof.Sources.Anchoring
-import TamaleanCore.Proof.Sources.RegistrySources
+import TamaleanCore.Proof.Sources.DerivedSourcesSound
+import TamaleanCore.Proof.Sources.AnchoringSound
+import TamaleanCore.Proof.Sources.RegistrySourcesSound
 import TamaleanMinimalExample.NonceSecrecy
 
 /-!

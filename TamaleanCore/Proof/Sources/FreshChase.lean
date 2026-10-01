@@ -1,5 +1,5 @@
-import TamaleanCore.Proof.Sources.AtomicSources
-import TamaleanCore.Theory.FreshSubterm
+import TamaleanCore.Proof.Sources.AtomicSourcesSound
+import TamaleanCore.Theory.FreshSubtermSound
 
 /-!
 # Chasing an honest nonce's `KU` down to a `KD` fact

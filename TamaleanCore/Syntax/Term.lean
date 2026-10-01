@@ -1,5 +1,4 @@
-import TamaleanCore.Prelude.PortedTactics
-import TamaleanCore.Prelude.ListCompat
+import Lean
 
 /-!
 # Terms over a user-declared function signature

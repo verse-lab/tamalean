@@ -2,8 +2,17 @@ import TamaleanCore.Tactics.RefutationVisualize
 import TamaleanCore.Tactics.Tactic
 import TamaleanCore.Frontend.TamarinFile
 import TamaleanCore.Frontend.DSL
+import TamaleanCore.ModuloE.QuotientSemantics
+import TamaleanCore.Normalized.Origination
+import TamaleanCore.Normalized.ModuloTheorySound
+import TamaleanCore.Normalized.RegistrySound
+import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.Proof.Sources.SourceSetsSound
+import TamaleanCore.Proof.Checker.RefutationCheckerSound
+import TamaleanCore.Proof.Checker.RedundancyCheckerSound
+import TamaleanCore.Proof.Checker.LemmaReuseSound
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
-import TamaleanCore.Proof.Sources.RegistrySources
+import TamaleanCore.Proof.Sources.RegistrySourcesSound
 
 /-!
 # The proof library's constants that the tactics name

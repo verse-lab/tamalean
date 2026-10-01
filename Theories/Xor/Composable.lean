@@ -1,5 +1,5 @@
 import Theories.Xor.Theory
-import TamaleanCore.Theory.DestructorLayer
+import TamaleanCore.Theory.DestructorLayerSound
 import TamaleanCore.Theory.SpineSubterm
 
 /-!

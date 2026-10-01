@@ -1,8 +1,8 @@
-import TamaleanCore.Proof.Sources.AtomicSources
+import TamaleanCore.Proof.Sources.AtomicSourcesSound
 import TamaleanCore.Proof.Sources.Deduction
-import TamaleanCore.Theory.RTheory
-import TamaleanCore.Theory.Theory
-import TamaleanCore.Theory.GroundLayer
+import TamaleanCore.Theory.RTheorySound
+import TamaleanCore.Theory.TheorySound
+import TamaleanCore.Theory.GroundLayerSound
 
 /-!
 # Theory-generic source lemmas

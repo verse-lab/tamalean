@@ -25,6 +25,8 @@ a plan into one (`encodePlan`, compiled) and reify it as a term.  The kernel
 turns it back (`decodePlan`) and checks the result with the same verified
 `checkPlan`.  Both directions are untrusted: a wrong table, a bad index or a
 mangled tree yields `none`, hence `false`, and never a theorem.
+
+The proofs about these definitions are in `PlanEncodingSound.lean`.
 -/
 
 namespace TamaleanCore.Refutation.Checker
@@ -407,16 +409,5 @@ def checkPlanData (registry : GRuleRegistry Sig)
   match decodePlan (factSyms registry) (actionSyms registry) d with
   | some plan => checkPlan registry refs ctx plan
   | none => false
-
-theorem checkPlanData_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (d : PlanD)
-    (h : checkPlanData registry refs ctx d = true) :
-    CtxRealized registry dt ctx → False := by
-  unfold checkPlanData at h
-  split at h
-  · exact checkPlan_sound registry refs hrefs htr hfu _ ctx h
-  · exact absurd h (by simp)
 
 end TamaleanCore.Refutation.Checker

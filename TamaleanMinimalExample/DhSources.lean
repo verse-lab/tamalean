@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.DhTranslated
-import TamaleanCore.Proof.Invariants.KeyedOrigin
+import TamaleanCore.Proof.Invariants.KeyedOriginSound
 import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import Theories.DH.PossCover
 

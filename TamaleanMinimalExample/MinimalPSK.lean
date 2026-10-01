@@ -1,7 +1,7 @@
 import Mathlib.Tactic.Lemma
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
-import TamaleanCore.Frontend.TamarinFrontend
+import TamaleanCore
 
 /-!
 # MinimalPSK, written in the Tamarin frontend

@@ -1,6 +1,6 @@
 import TamaleanDHExample.ExposureLaw
 import TamaleanDHExample.SourcesGroup
-import TamaleanCore.Proof.Invariants.KeyedOrigin
+import TamaleanCore.Proof.Invariants.KeyedOriginSound
 
 /-!
 # The signature source: this model's counterpart of Tamarin's `types [sources]`

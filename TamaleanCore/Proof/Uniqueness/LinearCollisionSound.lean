@@ -1,0 +1,189 @@
+import TamaleanCore.Proof.Uniqueness.LinearCollision
+import TamaleanCore.Proof.Sources.ConsumeBridgeSound
+import TamaleanCore.Proof.Uniqueness.LineageCheckSound
+
+/-!
+# Linear-fact collision: the proofs
+
+Chain uniqueness, and the collision of two actions that consume the top of a chain at any depth.
+The code they are about is in `LinearCollision.lean`.
+-/
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-- Two elements of a list of length `≤ 1` are equal. -/
+private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
+    {a b : α} (ha : a ∈ l) (hb : b ∈ l) : a = b := by
+  rcases l with _ | ⟨x, _ | ⟨y, t⟩⟩
+  · simp at ha
+  · rw [List.mem_singleton] at ha hb; rw [ha, hb]
+  · simp only [List.length_cons] at h; omega
+
+/-- The `prod≤1` half of `lineageCoverCheck`, as a standalone fact: each rule has
+at most one conclusion that does not `clash` with `Lm`. -/
+theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) {Lm Lprev : GFactPattern Sig}
+    (hchk : lineageCoverCheck registry Lm Lprev = true) {lr : GLawfulProtocolRule Sig}
+    (hmem : lr ∈ registry.rules) :
+    (lr.rule.conclusions.filter fun fp => !fp.clash Lm).length ≤ 1 := by
+  have hchk' := Bool.and_eq_true_iff.mp (by
+    simpa only [lineageCoverCheck] using hchk)
+  obtain ⟨_, hchk⟩ := hchk'
+  obtain ⟨jdx, hjdxlt, hjdxeq⟩ := List.mem_iff_getElem.mp hmem
+  have hcj := (List.all_eq_true.mp hchk) jdx (List.mem_range.mpr hjdxlt)
+  simp only [List.getElem?_eq_getElem hjdxlt, hjdxeq] at hcj
+  rw [Bool.and_eq_true] at hcj
+  exact of_decide_eq_true hcj.1
+
+/-- The top fact of a well-formed chain is linear (`Fr nPat` for the empty
+chain). -/
+theorem chainTop_isLinear (registry : GRuleRegistry Sig) {nPat : Sig.GTermPattern} :
+    ∀ {chain : List (GFactPattern Sig)}, chainLinks registry nPat chain = true →
+      (chainTop nPat chain).isLinear = true
+  | [], _ => rfl
+  | _ :: _, h => by simp only [chainLinks, Bool.and_eq_true] at h; exact h.1.2
+
+/-- The normalized instance of a `Fr` pattern, unfolded once. -/
+private theorem evalT_Fr (T : GTheory Sig) (nPat : Sig.GTermPattern)
+    (ρ : Sig.TermValuation) :
+    (GFactPattern.Fr nPat).evalT T ρ = GFact.Fr (T.normTerm (nPat.eval ρ)) := by
+  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+
+/-- **Chain uniqueness.**  The top of a well-formed chain is uniquely produced:
+fold `uniquelyProduced_link_check` along the chain down to `produced_Fr_le_one`.
+Holds for any valuation `V` agreeing with `qv` below `off` (so `Fr nPat`'s nonce
+is `nPat.eval qv`).  Read modulo the theory, as `lineageCoverCheck`'s soundness is. -/
+theorem chainUniquelyProduced (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+    {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (qv : Sig.TermValuation) :
+    ∀ (chain : List (GFactPattern Sig)), chainLinks registry nPat chain = true →
+    ∀ (V : Sig.TermValuation), (∀ id : TermMetaId, id.val < off → V id = qv id) →
+      dt.produced ((chainTop nPat chain).evalT registry.theory V) ≤ 1
+  | [], _, V, hV => by
+    simp only [chainTop]
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hV id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)),
+      evalT_Fr]
+    exact produced_Fr_le_one hwf htr hfu (registry.theory.normTerm (nPat.eval qv))
+  | L :: rest, hlinks, V, hV => by
+    simp only [chainLinks, Bool.and_eq_true] at hlinks
+    obtain ⟨⟨hcov, _⟩, hrest⟩ := hlinks
+    simp only [chainTop]
+    exact uniquelyProduced_link_check registry htr (Lm := L) (Lprev := chainTop nPat rest) V
+      (chainTop_isLinear registry hrest) hcov
+      (chainUniquelyProduced registry hwf hnoff htr hfu qv rest hrest V hV)
+
+/-- **Depth-`k` collision (the unifying lemma).**  Two steps `x`, `y` that each
+consume the top fact of a well-formed chain — under valuations `vx`, `vy` agreeing
+with `qv` below `off` — are the same step.  By induction on the chain:
+
+* **base** (`k = 0`, top `= Fr nPat`): both consume `Fr n`, so `x = y` by
+  `fresh_consumed_unique`;
+* **step** (`L :: rest`): each consumed `L`-instance was produced by a step
+  (`fact_origin`) that — by the lineage cover — consumes the next fact down; the
+  **IH on those producers** collapses them to one step `p`; `p`'s single
+  non-`clash`ing `L`-conclusion forces the two `L`-instances equal; `linearCollision`
+  (with `chainUniquelyProduced`) then gives `x = y`.
+
+`fresh_consumed_unique` is the `k = 0` case; the old direct/indirect split is now
+two points on one induction.  Everything is read **modulo the theory**: a carrier that
+folds a model's `equations:` into itself pins only the normalized instances, and those
+are exactly what a step's premise and conclusion multisets hold. -/
+theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+    {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (qv : Sig.TermValuation) :
+    ∀ (chain : List (GFactPattern Sig)), chainLinks registry nPat chain = true →
+    ∀ (vx vy : Sig.TermValuation),
+      (∀ id : TermMetaId, id.val < off → vx id = qv id) →
+      (∀ id : TermMetaId, id.val < off → vy id = qv id) →
+    ∀ {x y : Nat} (hx : x < dt.length) (hy : y < dt.length),
+      (chainTop nPat chain).evalT registry.theory vx ∈ filterLinear (dt[x]'hx).premise →
+      (chainTop nPat chain).evalT registry.theory vy ∈ filterLinear (dt[y]'hy).premise →
+      x = y := by
+  obtain ⟨sf, hsteps⟩ := htr
+  intro chain
+  induction chain with
+  | nil =>
+    intro _ vx vy hvx hvy x y hx hy hgx hgy
+    simp only [chainTop] at hgx hgy
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hvx id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)), evalT_Fr] at hgx
+    rw [GFactPattern.evalT_congr registry.theory (GFactPattern.Fr nPat)
+      (fun id hid => hvy id (Nat.lt_of_lt_of_le (metaCeil_gt hid) hnoff)), evalT_Fr] at hgy
+    exact fresh_consumed_unique hwf ⟨sf, hsteps⟩ hfu hx hy hgx hgy
+  | cons L rest ih =>
+    intro hlinks vx vy hvx hvy x y hx hy hgx hgy
+    have hlinksFull := hlinks
+    simp only [chainLinks, Bool.and_eq_true] at hlinks
+    obtain ⟨⟨hcov, hLlin⟩, hrest⟩ := hlinks
+    simp only [chainTop] at hgx hgy
+    -- producers of the two consumed `L`-instances
+    obtain ⟨_, _, hprex, htransx⟩ := hsteps.decompose hx
+    obtain ⟨px, hpxlen, _, hCxconcl, hpxreg, _⟩ :=
+      fact_origin hprex (htransx.premise_avail _ (Multiset.mem_of_mem_filter hgx))
+    obtain ⟨_, _, hprey, htransy⟩ := hsteps.decompose hy
+    obtain ⟨py, hpylen, _, hCyconcl, hpyreg, _⟩ :=
+      fact_origin hprey (htransy.premise_avail _ (Multiset.mem_of_mem_filter hgy))
+    have hCxfl : L.evalT registry.theory vx ∈ filterLinear (dt[px]'hpxlen).conclusion :=
+      Multiset.mem_filter.mpr ⟨hCxconcl,
+        GFactPattern.isPersistent_evalT_eq_false registry.theory hLlin _⟩
+    have hCyfl : L.evalT registry.theory vy ∈ filterLinear (dt[py]'hpylen).conclusion :=
+      Multiset.mem_filter.mpr ⟨hCyconcl,
+        GFactPattern.isPersistent_evalT_eq_false registry.theory hLlin _⟩
+    -- the producing steps, with their own prefixes (what the carrier gate needs)
+    obtain ⟨_, _, hprepx, htranspx⟩ := hsteps.decompose hpxlen
+    obtain ⟨_, _, hprepy, htranspy⟩ := hsteps.decompose hpylen
+    -- the producers consume the next fact down (lineage cover: produces ⇒ consumes)
+    have hconsx : (chainTop nPat rest).evalT registry.theory vx
+        ∈ filterLinear (dt[px]'hpxlen).premise := by
+      have h1 : 1 ≤ (dt[px]'hpxlen).linConsumes
+          ((chainTop nPat rest).evalT registry.theory vx) :=
+        Nat.le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCxfl)
+          (linProduces_le_linConsumes_of_lineageCover registry
+            (chainTop_isLinear registry hrest) hcov vx hprepx htranspx)
+      rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
+    have hconsy : (chainTop nPat rest).evalT registry.theory vy
+        ∈ filterLinear (dt[py]'hpylen).premise := by
+      have h1 : 1 ≤ (dt[py]'hpylen).linConsumes
+          ((chainTop nPat rest).evalT registry.theory vy) :=
+        Nat.le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCyfl)
+          (linProduces_le_linConsumes_of_lineageCover registry
+            (chainTop_isLinear registry hrest) hcov vy hprepy htranspy)
+      rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
+    -- IH on the producers: they coincide
+    have hpxy : px = py := ih hrest vx vy hvx hvy hpxlen hpylen hconsx hconsy
+    subst hpxy
+    -- `px` produces both `L`-instances; its single non-clashing `L`-conclusion → equal
+    have hCxy : L.evalT registry.theory vx = L.evalT registry.theory vy := by
+      obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCxfl)
+      obtain ⟨gp, hgpmem, hgpev⟩ := GStep.mem_conclusion.mp (Multiset.mem_of_mem_filter hCyfl)
+      have hgate : certFactGate registry L = true :=
+        (Bool.and_eq_true_iff.mp (by simpa only [lineageCoverCheck] using hcov)).1
+      -- the gate reads both coincidences plainly, at the normalized valuations
+      have hfpplain := factGate_conclusion_eval hgate hprepx htranspx hfpmem vx hfpev
+      have hgpplain := factGate_conclusion_eval hgate hprepx htranspx hgpmem vy hgpev
+      have hncfp : (!fp.clash L) = true := by
+        cases hcl : fp.clash L with
+        | false => rfl
+        | true => exact absurd hfpplain (GFactPattern.clash_sound hcl _ _)
+      have hncgp : (!gp.clash L) = true := by
+        cases hcl : gp.clash L with
+        | false => rfl
+        | true => exact absurd hgpplain (GFactPattern.clash_sound hcl _ _)
+      have : fp = gp :=
+        eq_of_mem_length_le_one
+          (lineageCover_prod_le_one registry hcov
+            (registry.rule_mem_of_traces ⟨sf, hsteps⟩ hpxlen))
+          (List.mem_filter.mpr ⟨hfpmem, hncfp⟩) (List.mem_filter.mpr ⟨hgpmem, hncgp⟩)
+      rw [← hfpev, ← hgpev, this]
+    -- both `x`, `y` consume the same uniquely-produced `L`-instance
+    have hprod := chainUniquelyProduced registry hwf hnoff ⟨sf, hsteps⟩ hfu qv (L :: rest)
+      hlinksFull vx hvx
+    simp only [chainTop] at hprod
+    rw [hCxy] at hgx
+    exact registry.linearCollision ⟨sf, hsteps⟩ (hCxy ▸ hprod) hx hy hgx hgy
+
+end TamaleanCore

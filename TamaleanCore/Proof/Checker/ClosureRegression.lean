@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.RefutationChecker
+import TamaleanCore.Proof.Checker.RefutationCheckerSound
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`

@@ -1,0 +1,103 @@
+import TamaleanCore.Theory.RTheory
+import TamaleanCore.Theory.ACNormalizeSpec
+import TamaleanCore.Theory.ClashGatedSound
+import TamaleanCore.Theory.TheorySound
+
+/-!
+# Rewriting modulo AC: the proofs
+
+A rewrite theory modulo AC as a theory carrier (`GTheory.ofRTheory`, `RTheory.ofAC`), with its laws.
+The code they are about is in `RTheory.lean`.
+-/
+
+namespace TamaleanCore
+
+open TamaleanCore.Normalization
+
+namespace RTheory
+
+variable {TSig : GTermSignature}
+
+theorem rNorm_idempotent (R : RTheory TSig) (t : GTerm TSig) :
+    R.rNorm (R.rNorm t) = R.rNorm t :=
+  norm_idempotent R.cert.toSoundNormalizer t
+
+/-- **The payoff.**  Equal normal forms is equality modulo the whole theory. -/
+theorem rNorm_isNormalizingFor (R : RTheory TSig) :
+    IsNormalizingFor R.equations R.rNorm :=
+  isNormalizingFor R.cert
+
+/-- Normal forms are fixed points of the AC normalizer. -/
+theorem rNorm_ac (R : RTheory TSig) (t : GTerm TSig) :
+    AC.acNorm R.ac (R.rNorm t) = R.rNorm t :=
+  R.acNormal t
+
+theorem rNorm_func_congr (R : RTheory TSig) (f : TSig.FunSym) (as bs : List (GTerm TSig))
+    (h : as.map R.rNorm = bs.map R.rNorm) : R.rNorm (.func f as) = R.rNorm (.func f bs) :=
+  norm_func_congr R.top f as bs h
+
+/-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`. -/
+def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
+  ac := A
+  rules := []
+  top := AC.acTop A
+  cert := by rw [List.append_nil]; exact AC.acTop_cert A
+  fresh_occurs := .of_not_fresh (AC.acNorm_not_fresh A)
+  acNormal := AC.acNorm_idempotent A
+  isOpaque := fun f => (A.declFor f).isNone
+  shapeSafe := fun _ => true
+  gated := AC.acGatedShape A
+
+theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
+
+end RTheory
+
+namespace GTheory
+
+variable {Sig : GProtocolSignature}
+
+/-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
+with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
+clash test is the gated one, with the theory's own gates. -/
+def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
+  normTerm := R.rNorm
+  normFact := GFact.mapTerms R.rNorm
+  normAction := GAction.mapTerms R.rNorm
+  normTerm_idempotent := R.rNorm_idempotent
+  normFreshOccurs := R.fresh_occurs
+  freshSafe := false
+  normFunc_congr := R.rNorm_func_congr
+  normFact_eq := fun _ => rfl
+  normAction_eq := fun _ => rfl
+  argwise := R.isOpaque
+  argwise_sound := R.gated.argwise
+  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
+  clashTerm_sound := GTermPattern.clashGated_sound R.gated
+  openSubst := Normalization.Equations.freshFree R.equations
+  openSubst_sound := fun h =>
+    Normalization.IsNormalizingFor.freshSubstStable R.rNorm_isNormalizingFor h
+  openAtoms_sound := fun _ =>
+    ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+  alienOpaque := fun f => !R.alienHead || R.isOpaque f
+  alienOpaque_sound := by
+    intro f args hf g bs h hg
+    cases hA : R.alienHead
+    · simp [hA] at hf
+    · simp only [hA, Bool.not_true, Bool.false_or] at hf hg
+      exact R.alienHead_sound hA f args hf g bs h hg
+
+theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
+    (ofRTheory R).freshSafe = false := rfl
+
+/-- The carrier represents precisely the equation closure of the whole theory. -/
+theorem ofRTheory_termEq_iff (R : RTheory Sig.toGTermSignature) (s t : Sig.GTerm) :
+    (ofRTheory R).TermEq s t ↔ Normalization.EquationalEq R.equations s t :=
+  (R.rNorm_isNormalizingFor s t).symm
+
+/-- **Tripwire**: with no rules, the rewrite layer is the AC carrier — definitionally. -/
+theorem ofRTheory_ofAC_normTerm (A : AC.ACSpec Sig.toGTermSignature) :
+    (ofRTheory (RTheory.ofAC A)).normTerm = (ofACSpec A).normTerm := rfl
+
+end GTheory
+
+end TamaleanCore

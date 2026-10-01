@@ -7,6 +7,8 @@ An equational theory `E` is a list of pattern pairs: metavariables are the equat
 variables, and an instance is both sides evaluated at one valuation.  `EquationalEq E` is
 its equational closure: reflexivity, symmetry, transitivity, congruence, and the instances
 of `E`.  `NormalizationSpec.lean` says what a normalizer must satisfy to decide it.
+
+The proofs about these definitions are in `EquationsSound.lean`.
 -/
 
 namespace TamaleanCore.Normalization
@@ -42,20 +44,5 @@ inductive EquationalEqList (E : Equations TSig) :
         EquationalEqList E (a :: as) (b :: bs)
 
 end
-
-/-- Enlarging the theory only adds equalities.  Needed whenever a normalizer is
-certified against *one* declaration's equations and then installed in a spec that
-carries several (`AC.acTop_implies_eq_of_noAC`). -/
-theorem EquationalEq.mono {E E' : Equations TSig} (hsub : E ⊆ E') {s t : GTerm TSig}
-    (h : EquationalEq E s t) : EquationalEq E' s t := by
-  induction h using EquationalEq.rec
-    (motive_2 := fun as bs _ => EquationalEqList E' as bs) with
-  | refl t => exact .refl t
-  | symm _ ih => exact .symm ih
-  | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
-  | congr _ ih => exact .congr ih
-  | equation hmem tv => exact .equation (hsub hmem) tv
-  | nil => exact .nil
-  | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
 end TamaleanCore.Normalization

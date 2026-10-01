@@ -1,6 +1,6 @@
 import Theories.DHGroup.Possible
-import TamaleanCore.Proof.Invariants.InvariantCover
-import TamaleanCore.Proof.Invariants.ExposureCover
+import TamaleanCore.Proof.Invariants.InvariantCoverSound
+import TamaleanCore.Proof.Invariants.ExposureCoverSound
 
 /-!
 # The DH possibility domain, and the zero-case source for honest DH keys

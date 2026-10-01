@@ -1,5 +1,5 @@
 import Theories.DHGroup.Composable
-import TamaleanCore.Theory.LayerAtoms
+import TamaleanCore.Theory.LayerAtomsSound
 
 /-!
 # DH-layer atoms: normalization rearranges and cancels them, never invents one

@@ -1,6 +1,6 @@
 import Theories.Xor.NormalizeSpec
-import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.Theory.RTheoryFresh
+import TamaleanCore.Normalized.ModuloTheorySound
+import TamaleanCore.Theory.RTheoryFreshSound
 
 open TamaleanCore
 
