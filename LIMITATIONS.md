@@ -667,7 +667,18 @@ lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
 `RedundancyBuiltin.lean`), which so far are four packages, *pairing*, *fresh
-names*, the *merges* and *deconstruction before construction*. Pairing is Tamarin's
+names*, the *merges* and *deconstruction before construction*. Which models get
+which, as the frontend decides them once per model in the kernel, and whether the
+checker's evidence lets them split a logged pair eagerly (below):
+
+| Model | pairing | eager splitting | fresh names | merges | deconstruction before construction |
+|---|---|---|---|---|---|
+| no equational builtin, no ground equation | ✓ | ✓ | ✓ | ✓ | ✓ |
+| ground equations, no equational builtin | ✓ | ✓ | – | ✓ | – |
+| multiset union or the exponent-commutation fragment, with or without ground equations | ✓ | ✓ | – | ✓ | – |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | – | – | ✓ | – |
+
+Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -676,11 +687,18 @@ they are pairs, `coerce` otherwise) and `ku_pair`, whose label is the replaced
 step's. The frontend declares it for every model, and decides its requirements
 (the projection and construction rules, a normalizer that is argument-wise at
 `pair`) once, in the kernel. Its forbidden pattern is Tamarin's `illegalCoerce`: a
-context that names a `coerce` of a pair. For a model without an equational builtin
-or ground equations, whose normalizer is structural, the frontend also registers
-the checker's evidence for eager splitting (below): there a logged `KU(<a, b>)`
-always follows the logged `KU(a)` and `KU(b)`. Under Diffie-Hellman, xor, multiset union or ground
-equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
+context that names a `coerce` of a pair. For a model whose normalizer brings no
+argument-wise head to the root of another constructor's application
+(`GTheory.KeepsArgwiseRoots`, `RootHeads.lean`), the frontend also registers the
+checker's evidence for eager splitting (below): there only `ku_pair` constructs a
+pair, so a logged `KU(<a, b>)` always follows the logged `KU(a)` and `KU(b)`. The
+kernel decides that law once per model: a structural normalizer has it (a model
+without an equational builtin), a rewrite theory has it when every constructor is
+argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union and the
+exponent-commutation fragment, whose AC normal forms keep the root), and a ground
+layer keeps the law of the theory below it, since a ground equation's right-hand
+side is a constant (`RTheory.withGround_keepsArgwiseRoots`). Under Diffie-Hellman or
+xor it fails: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
 Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
 conditions for those theories (normal construction instances), still to come.
 

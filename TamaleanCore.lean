@@ -72,6 +72,7 @@ import TamaleanCore.Proof.Invariants.KnowledgeInvariantSound
 import TamaleanCore.Proof.Invariants.KnowledgeAtom
 import TamaleanCore.Proof.Invariants.FreshOrigin
 import TamaleanCore.Theory.GroundLayerSound
+import TamaleanCore.Theory.RootHeads
 import TamaleanCore.Normalized.GroundConservativeSound
 import TamaleanCore.Proof.Invariants.ExposureCoverSound
 import TamaleanCore.Proof.Invariants.InvariantCoverSound
