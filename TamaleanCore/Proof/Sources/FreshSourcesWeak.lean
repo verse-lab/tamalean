@@ -145,22 +145,26 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
 /-! ## The literal-guard refinement -/
 
 /-- The derived weak refinement for an atomic `KU` query.  No `FreshSafe` hypothesis. -/
-def honestFreshKURefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
-    (hwf : registry.frFromFresh) (t : Sig.GTermPattern) :
+def honestFreshKURefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)
+    (_hwf : registry.frFromFresh) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUWeakAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUWeakAlternatives] at hcases
-    cases hslot : honestFreshSlot? t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        exact honestFreshKUWeakCases_realized hstd hwf htr hfu henv hknow
-          (honestFreshUse_of_slot henv hslot)
+
+/-- The certificate of `honestFreshKURefinedWeak`. -/
+theorem honestFreshKURefinedWeak_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) (t : Sig.GTermPattern) :
+    (honestFreshKURefinedWeak registry hstd hwf t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUWeakAlternatives] at hcases
+  cases hslot : honestFreshSlot? t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      exact honestFreshKUWeakCases_realized hstd hwf htr hfu henv hknow
+        (honestFreshUse_of_slot henv hslot)
 
 /-- **The plug-in weak refinement.**  Matches any `KU` query; declines (falls back to raw
 sources) unless the context pins the term to an honest freshness consumption.  Unlike
@@ -174,26 +178,38 @@ def honestFreshKUSourcesWeak (registry : GRuleRegistry Sig) {thys : List Sig.Fun
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (honestFreshKURefinedWeak registry hstd hwf t) }
 
+/-- The certificate of `honestFreshKUSourcesWeak`. -/
+theorem honestFreshKUSourcesWeak_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) :
+    (honestFreshKUSourcesWeak registry hstd hwf).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKURefinedWeak_sound registry hstd hwf _)
+
 /-! ## The alias-aware refinement -/
 
 /-- The alias-aware weak refinement for an atomic `KU` query. -/
-def honestFreshKUAliasedRefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
-    (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
-    (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
+def honestFreshKUAliasedRefinedWeak (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)
+    (_hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
+    (_hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUAliasedWeakAlternatives inj t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUAliasedWeakAlternatives] at hcases
-    cases hslot : honestFreshSlotAliased? inj t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        exact honestFreshKUWeakCases_realized hstd hwf htr hfu henv hknow
-          (honestFreshUseAliased_of_slot hinj henv hslot)
+
+/-- The certificate of `honestFreshKUAliasedRefinedWeak`. -/
+theorem honestFreshKUAliasedRefinedWeak_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
+    (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
+    (honestFreshKUAliasedRefinedWeak registry hstd hwf inj hinj t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUAliasedWeakAlternatives] at hcases
+  cases hslot : honestFreshSlotAliased? inj t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      exact honestFreshKUWeakCases_realized hstd hwf htr hfu henv hknow
+        (honestFreshUseAliased_of_slot hinj henv hslot)
 
 /-- **The alias-aware plug-in weak refinement.**  Declines unless the context joins the
 term — up to the closure of its term equations — to an honest freshness consumption.
@@ -207,6 +223,14 @@ def honestFreshKUAliasedSourcesWeak (registry : GRuleRegistry Sig) {thys : List 
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (honestFreshKUAliasedRefinedWeak registry hstd hwf inj hinj t) }
+
+/-- The certificate of `honestFreshKUAliasedSourcesWeak`. -/
+theorem honestFreshKUAliasedSourcesWeak_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
+    (hinj : HeadInjective registry.theory inj) :
+    (honestFreshKUAliasedSourcesWeak registry hstd hwf inj hinj).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKUAliasedRefinedWeak_sound registry hstd hwf inj hinj _)
 
 /-! ## The chased refinement: `KD ?u` instead of `KU ?u`
 
@@ -291,22 +315,27 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
         GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hKD
 
 /-- The derived chased refinement for an atomic `KU` query. -/
-def honestFreshKURefinedChased (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
-    (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm)
+def honestFreshKURefinedChased (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)
+    (_hwf : registry.frFromFresh) (_hsub : NormFreshSubterm registry.theory.normTerm)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
   alternatives := honestFreshKUChasedAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUChasedAlternatives] at hcases
-    cases hslot : honestFreshSlot? t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu henv hknow
-          (honestFreshUse_of_slot henv hslot)
+
+/-- The certificate of `honestFreshKURefinedChased`. -/
+theorem honestFreshKURefinedChased_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm)
+    (t : Sig.GTermPattern) :
+    (honestFreshKURefinedChased registry hstd hwf hsub t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUChasedAlternatives] at hcases
+  cases hslot : honestFreshSlot? t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu henv hknow
+        (honestFreshUse_of_slot henv hslot)
 
 /-- **The plug-in chased refinement.**  Matches any `KU` query; declines (falls back to raw
 sources) unless the context pins the term to an honest freshness consumption.  Like
@@ -322,25 +351,38 @@ def honestFreshKUSourcesChased (registry : GRuleRegistry Sig) {thys : List Sig.F
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (honestFreshKURefinedChased registry hstd hwf hsub t) }
 
+/-- The certificate of `honestFreshKUSourcesChased`. -/
+theorem honestFreshKUSourcesChased_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm) :
+    (honestFreshKUSourcesChased registry hstd hwf hsub).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKURefinedChased_sound registry hstd hwf hsub _)
+
 /-- The alias-aware chased refinement for an atomic `KU` query. -/
 def honestFreshKUAliasedRefinedChased (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys) (_hwf : registry.frFromFresh)
+    (_hsub : NormFreshSubterm registry.theory.normTerm) (inj : Sig.FunSym → Bool)
+    (_hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
+    RefinedSources registry (.KU t) where
+  alternatives := honestFreshKUAliasedChasedAlternatives inj t
+
+/-- The certificate of `honestFreshKUAliasedRefinedChased`. -/
+theorem honestFreshKUAliasedRefinedChased_sound (registry : GRuleRegistry Sig)
     {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hsub : NormFreshSubterm registry.theory.normTerm) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
-    RefinedSources registry (.KU t) where
-  alternatives := honestFreshKUAliasedChasedAlternatives inj t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUAliasedChasedAlternatives] at hcases
-    cases hslot : honestFreshSlotAliased? inj t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu henv hknow
-          (honestFreshUseAliased_of_slot hinj henv hslot)
+    (honestFreshKUAliasedRefinedChased registry hstd hwf hsub inj hinj t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUAliasedChasedAlternatives] at hcases
+  cases hslot : honestFreshSlotAliased? inj t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu henv hknow
+        (honestFreshUseAliased_of_slot hinj henv hslot)
 
 /-- **The alias-aware plug-in chased refinement.**  Opt-in like the other `KU` catch-alls:
 a source list holds at most one. -/
@@ -354,5 +396,14 @@ def honestFreshKUAliasedSourcesChased (registry : GRuleRegistry Sig)
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with
         refined := some (honestFreshKUAliasedRefinedChased registry hstd hwf hsub inj hinj t) }
+
+/-- The certificate of `honestFreshKUAliasedSourcesChased`. -/
+theorem honestFreshKUAliasedSourcesChased_sound (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
+    (hsub : NormFreshSubterm registry.theory.normTerm) (inj : Sig.FunSym → Bool)
+    (hinj : HeadInjective registry.theory inj) :
+    (honestFreshKUAliasedSourcesChased registry hstd hwf hsub inj hinj).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKUAliasedRefinedChased_sound registry hstd hwf hsub inj hinj _)
 
 end TamaleanCore.AtomicSources

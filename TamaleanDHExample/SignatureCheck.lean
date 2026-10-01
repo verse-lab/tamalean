@@ -88,4 +88,6 @@ theorem checked :
 def sources : List (SourceRefinement baseRegistry) :=
   KeyedOrigin.sources checked
 
+theorem sources_sound : ∀ r ∈ sources, r.Sound := KeyedOrigin.sources_sound checked
+
 end TamaleanDHExample.SignatureCheck

@@ -35,8 +35,8 @@ in `checks` so that a frontend can say which failed; one of them is that every g
 the walk.  `derivedDefaultSourcesStructural` is the version for a structural carrier, the
 frontend's carrier for a model without an equational builtin.
 
-The sources are proof aids: each refinement carries its soundness, and none changes what a
-lemma means.
+The sources are proof aids: each refinement has its soundness theorem (`…_sound`), the derived
+lists too (`derivedDefaultSources_sound`), and none changes what a lemma means.
 -/
 
 namespace TamaleanCore.RegistrySources
@@ -106,17 +106,24 @@ def anchoredKDCases (t : Sig.GTermPattern) : List (FactSourceCase Sig) :=
   [{ description := "received (anchored)", ingredientFacts := [.Out t] }]
 
 /-- The anchored `KD` refinement of a self-anchored term: `[Out t]` alone. -/
-def anchoredKDRefined (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+def anchoredKDRefined (registry : GRuleRegistry Sig) (_hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
+    (t : Sig.GTermPattern) (_hgate : anchoredGateAlong registry argwise t = true)
+    (_hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      SelfAnchored registry dt t) :
+    RefinedSources registry (.KD t) where
+  alternatives := fun _ => some (anchoredKDCases t)
+
+/-- The certificate of `anchoredKDRefined`. -/
+theorem anchoredKDRefined_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
     {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
     (t : Sig.GTermPattern) (hgate : anchoredGateAlong registry argwise t = true)
     (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt t) :
-    RefinedSources registry (.KD t) where
-  alternatives := fun _ => some (anchoredKDCases t)
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact anchoredReceived_sound_along registry hstd hal t hgate htr hfu (hmax htr) hcases
-      hknow hreal
+    (anchoredKDRefined registry hstd hal t hgate hmax).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  exact anchoredReceived_sound_along registry hstd hal t hgate htr hfu (hmax htr) hcases
+    hknow hreal
 
 /-- The anchored `KD` schema of one output `f(args)` whose every `f`-headed instance is
 self-anchored.  A matched query outside the gate's class gets the raw sources. -/
@@ -135,6 +142,17 @@ def anchoredKDSchema (registry : GRuleRegistry Sig) (hstd : registry.Standard)
           (fun htr => hmax htr _)) }
     else raw
 
+/-- The certificate of `anchoredKDSchema`. -/
+theorem anchoredKDSchema_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (f : Sig.FunSym) (args : List Sig.GTermPattern)
+    (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      ∀ targs, SelfAnchored registry dt (.func f targs)) :
+    (anchoredKDSchema registry hstd hal f args hmax).Sound := by
+  intro σ
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact anchoredKDRefined_sound registry hstd hal _ h (fun htr => hmax htr _)
+
 /-- The anchored flat `KU` schema of a head `f` whose every application is self-anchored:
 `KU(f(…))` was received in an output or constructed (`anchoredKUFlat_along`). -/
 def anchoredKUFlatSchema (registry : GRuleRegistry Sig) (hstd : registry.Standard)
@@ -152,6 +170,17 @@ def anchoredKUFlatSchema (registry : GRuleRegistry Sig) (hstd : registry.Standar
       { raw with refined := some (anchoredKUFlat_along registry hstd hal f args hgate
           (fun htr => hmax htr args)) }
     else raw
+
+/-- The certificate of `anchoredKUFlatSchema`. -/
+theorem anchoredKUFlatSchema_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (f : Sig.FunSym)
+    (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      ∀ targs, SelfAnchored registry dt (.func f targs)) :
+    (anchoredKUFlatSchema registry hstd hal f hmax).Sound := by
+  intro σ
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact anchoredKUFlat_along_sound registry hstd hal f _ h (fun htr => hmax htr _)
 
 /-- **The anchored heads**: the output heads that pass the anchoring walk under the registry's
 atomicity flags.  Computed once, by the frontend when it installs a model's sources, and passed
@@ -193,6 +222,30 @@ def anchoredKUFlatSchemas : List (SourceRefinement registry) :=
     anchoredKUFlatSchema registry hstd hal f.1
       (fun htr _ => selfAnchored_of_outputsSafeAlong hrules hps hflat hal (horacle htr)
         (List.all_eq_true.mp hheads _ f.2))
+
+/-- The certificate of `anchoredKDSchemas`. -/
+theorem anchoredKDSchemas_sound :
+    ∀ r ∈ anchoredKDSchemas registry axioms ps hrules hstd hps hflat hal horacle heads hheads,
+      r.Sound := by
+  intro r hr
+  obtain ⟨fa, -, hfa⟩ := List.mem_filterMap.mp hr
+  split at hfa
+  · rename_i hf
+    cases hfa
+    exact anchoredKDSchema_sound registry hstd hal _ _
+      (fun htr _ => selfAnchored_of_outputsSafeAlong hrules hps hflat hal (horacle htr)
+        (List.all_eq_true.mp hheads _ hf))
+  · cases hfa
+
+/-- The certificate of `anchoredKUFlatSchemas`. -/
+theorem anchoredKUFlatSchemas_sound :
+    ∀ r ∈ anchoredKUFlatSchemas registry axioms ps hrules hstd hps hflat hal horacle heads hheads,
+      r.Sound := by
+  intro r hr
+  obtain ⟨f, -, rfl⟩ := List.mem_map.mp hr
+  exact anchoredKUFlatSchema_sound registry hstd hal _
+    (fun htr _ => selfAnchored_of_outputsSafeAlong hrules hps hflat hal (horacle htr)
+      (List.all_eq_true.mp hheads _ f.2))
 
 end Anchors
 
@@ -240,6 +293,24 @@ def freshKDSchema : SourceRefinement registry where
           refined := some (derivedFreshKD_along registry axioms ps hrules hps hdecon hpayload
             hflat hal hwfout atomic hatomOK horacle hwf t hokt) }
     else raw
+
+/-- The certificate of `freshKUFlatSchema`. -/
+theorem freshKUFlatSchema_sound :
+    (freshKUFlatSchema registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
+      hatomOK horacle hwf).Sound := by
+  intro σ
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact derivedFreshKUFlat_along_sound registry axioms ps hrules hps hdecon hpayload hflat hal
+    hwfout atomic hatomOK horacle hwf _ h
+
+/-- The certificate of `freshKDSchema`. -/
+theorem freshKDSchema_sound :
+    (freshKDSchema registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
+      hatomOK horacle hwf).Sound := by
+  intro σ
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact derivedFreshKD_along_sound registry axioms ps hrules hps hdecon hpayload hflat hal
+    hwfout atomic hatomOK horacle hwf _ h
 
 end Atomic
 
@@ -334,6 +405,35 @@ def derivedDefaultSources (registry : GRuleRegistry Sig)
         freshKDSchema registry axioms ps hrules h.protocol h.decon h.payload h.keyedFlat hal
           h.posWF (registryAtomic registry) h.collect horacle hwf]
 
+/-- **The derived default sources are sound.** -/
+theorem derivedDefaultSources_sound (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig)) (heads : List Sig.FunSym)
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (hcheck : sourcesCheck registry axioms ps argwise heads = true) :
+    ∀ r ∈ derivedDefaultSources registry axioms ps heads hrules hal hcheck, r.Sound := by
+  have h := checked_of_sourcesCheck hcheck
+  have hstd : registry.Standard := ⟨h.payload, axioms, ps, hrules, h.protocol, h.decon⟩
+  have horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      AtomicOracleNorm registry (registryAtomic registry) dt :=
+    fun htr => registryAtomic_oracle registry h.payload htr
+  have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B h.frFresh
+  intro r hr
+  simp only [derivedDefaultSources, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hr
+  rcases hr with ((hr | hr) | hr) | rfl | rfl
+  · exact anchoredKUFlatSchemas_sound registry axioms ps hrules hstd h.protocol h.flat hal
+      horacle heads h.heads r hr
+  · exact anchoredKDSchemas_sound registry axioms ps hrules hstd h.protocol h.flat hal
+      horacle heads h.heads r hr
+  · exact compoundKUSchemas_sound registry axioms ps hrules h.protocol h.decon h.payload
+      h.keyedFlat hal h.posWF (registryAtomic registry) h.sub horacle r hr
+  · exact freshKUFlatSchema_sound registry axioms ps hrules h.protocol h.decon h.payload
+      h.keyedFlat hal h.posWF (registryAtomic registry) h.collect horacle hwf
+  · exact freshKDSchema_sound registry axioms ps hrules h.protocol h.decon h.payload
+      h.keyedFlat hal h.posWF (registryAtomic registry) h.collect horacle hwf
+
 /-! ## For a structural carrier -/
 
 /-- The symbols a structural carrier is argument-wise at: every constructor. -/
@@ -377,6 +477,16 @@ def derivedDefaultSourcesStructural (registry : GRuleRegistry Sig)
     (hcheck : structuralCheck registry axioms ps heads = true) :
     List (SourceRefinement registry) :=
   derivedDefaultSources registry axioms ps heads hrules
+    (argwiseAt_of_structural (structuralCheck_iff.mp hcheck).1) (structuralCheck_iff.mp hcheck).2
+
+/-- **The derived default sources over a structural carrier are sound.** -/
+theorem derivedDefaultSourcesStructural_sound (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig)) (heads : List Sig.FunSym)
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hcheck : structuralCheck registry axioms ps heads = true) :
+    ∀ r ∈ derivedDefaultSourcesStructural registry axioms ps heads hrules hcheck, r.Sound :=
+  derivedDefaultSources_sound registry axioms ps heads hrules
     (argwiseAt_of_structural (structuralCheck_iff.mp hcheck).1) (structuralCheck_iff.mp hcheck).2
 
 end TamaleanCore.RegistrySources

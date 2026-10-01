@@ -223,22 +223,25 @@ def firstCipherKUAlternatives (s k : protocolSig.GTermPattern)
 def firstCipherKURefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KU (firstCipherP s k)) where
   alternatives := firstCipherKUAlternatives s k
-  sound := by
-    intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [firstCipherKUAlternatives, Option.some.injEq] at hcases
-    subst cases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-    rw [evalT_KU, normTerm_firstCipherP] at hKU
-    rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
-    · refine ⟨
-        { description := "first ciphertext learned via KD"
-          ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
-      exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
-    · refine ⟨
-        { description := "first ciphertext constructed from known nonce and key"
-          ingredientFacts := [.KU k] }, by simp,
-        realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hkey⟩
+
+/-- The certificate of `firstCipherKURefined`. -/
+theorem firstCipherKURefined_sound (s k : protocolSig.GTermPattern) :
+    (firstCipherKURefined s k).Sound := by
+  intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [firstCipherKUAlternatives, Option.some.injEq] at hcases
+  subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+  rw [evalT_KU, normTerm_firstCipherP] at hKU
+  rcases firstCiphertext_KU_sources htr hpre hKU with hKD | hkey
+  · refine ⟨
+      { description := "first ciphertext learned via KD"
+        ingredientFacts := [.KD (firstCipherP s k)] }, by simp, ?_⟩
+    exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
+  · refine ⟨
+      { description := "first ciphertext constructed from known nonce and key"
+        ingredientFacts := [.KU k] }, by simp,
+      realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hkey⟩
 
 def firstCipherKUSources : SourceRefinement registry where
   pattern := .KU (firstCipherP (mv 0) (mv 1))
@@ -249,6 +252,10 @@ def firstCipherKUSources : SourceRefinement registry where
     let raw := registry.rawSources query
     { raw with refined := some (firstCipherKURefined s k) }
 
+/-- The certificate of `firstCipherKUSources`. -/
+theorem firstCipherKUSources_sound : firstCipherKUSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (firstCipherKURefined_sound _ _)
+
 def firstCipherKDAlternatives (s k : protocolSig.GTermPattern)
     (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   some [
@@ -258,18 +265,21 @@ def firstCipherKDAlternatives (s k : protocolSig.GTermPattern)
 def firstCipherKDRefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KD (firstCipherP s k)) where
   alternatives := firstCipherKDAlternatives s k
-  sound := by
-    intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [firstCipherKDAlternatives, Option.some.injEq] at hcases
-    subst cases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
-    rw [evalT_KD, normTerm_firstCipherP] at hKD
-    have hout := firstCiphertext_KD_source_Out htr hpre hKD
-    refine ⟨
-      { description := "first ciphertext received from the network"
-        ingredientFacts := [.Out (firstCipherP s k)] }, by simp, ?_⟩
-    exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
+
+/-- The certificate of `firstCipherKDRefined`. -/
+theorem firstCipherKDRefined_sound (s k : protocolSig.GTermPattern) :
+    (firstCipherKDRefined s k).Sound := by
+  intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [firstCipherKDAlternatives, Option.some.injEq] at hcases
+  subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+  rw [evalT_KD, normTerm_firstCipherP] at hKD
+  have hout := firstCiphertext_KD_source_Out htr hpre hKD
+  refine ⟨
+    { description := "first ciphertext received from the network"
+      ingredientFacts := [.Out (firstCipherP s k)] }, by simp, ?_⟩
+  exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
 
 def firstCipherKDSources : SourceRefinement registry where
   pattern := .KD (firstCipherP (mv 0) (mv 1))
@@ -279,6 +289,10 @@ def firstCipherKDSources : SourceRefinement registry where
     let query := GFactPattern.KD (firstCipherP s k)
     let raw := registry.rawSources query
     { raw with refined := some (firstCipherKDRefined s k) }
+
+/-- The certificate of `firstCipherKDSources`. -/
+theorem firstCipherKDSources_sound : firstCipherKDSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (firstCipherKDRefined_sound _ _)
 
 /-! ## Structured second-ciphertext sources -/
 
@@ -305,22 +319,25 @@ def secondCipherKUAlternatives (s k : protocolSig.GTermPattern)
 def secondCipherKURefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KU (secondCipherP s k)) where
   alternatives := secondCipherKUAlternatives s k
-  sound := by
-    intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [secondCipherKUAlternatives, Option.some.injEq] at hcases
-    subst cases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-    rw [evalT_KU, normTerm_secondCipherP] at hKU
-    rcases secondCiphertext_KU_sources htr hpre hKU with hKD | hkey
-    · refine ⟨
-        { description := "second ciphertext learned via KD"
-          ingredientFacts := [.KD (secondCipherP s k)] }, by simp, ?_⟩
-      exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
-    · refine ⟨
-        { description := "second ciphertext constructed from known hash and key"
-          ingredientFacts := [.KU k] }, by simp,
-        realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hkey⟩
+
+/-- The certificate of `secondCipherKURefined`. -/
+theorem secondCipherKURefined_sound (s k : protocolSig.GTermPattern) :
+    (secondCipherKURefined s k).Sound := by
+  intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [secondCipherKUAlternatives, Option.some.injEq] at hcases
+  subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+  rw [evalT_KU, normTerm_secondCipherP] at hKU
+  rcases secondCiphertext_KU_sources htr hpre hKU with hKD | hkey
+  · refine ⟨
+      { description := "second ciphertext learned via KD"
+        ingredientFacts := [.KD (secondCipherP s k)] }, by simp, ?_⟩
+    exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
+  · refine ⟨
+      { description := "second ciphertext constructed from known hash and key"
+        ingredientFacts := [.KU k] }, by simp,
+      realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hkey⟩
 
 def secondCipherKUSources : SourceRefinement registry where
   pattern := .KU (secondCipherP (mv 0) (mv 1))
@@ -331,6 +348,10 @@ def secondCipherKUSources : SourceRefinement registry where
     let raw := registry.rawSources query
     { raw with refined := some (secondCipherKURefined s k) }
 
+/-- The certificate of `secondCipherKUSources`. -/
+theorem secondCipherKUSources_sound : secondCipherKUSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (secondCipherKURefined_sound _ _)
+
 def secondCipherKDAlternatives (s k : protocolSig.GTermPattern)
     (_ctx : Ctx protocolSig) : Option (List (FactSourceCase protocolSig)) :=
   some [
@@ -340,18 +361,21 @@ def secondCipherKDAlternatives (s k : protocolSig.GTermPattern)
 def secondCipherKDRefined (s k : protocolSig.GTermPattern) :
     RefinedSources registry (.KD (secondCipherP s k)) where
   alternatives := secondCipherKDAlternatives s k
-  sound := by
-    intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [secondCipherKDAlternatives, Option.some.injEq] at hcases
-    subst cases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
-    rw [evalT_KD, normTerm_secondCipherP] at hKD
-    have hout := secondCiphertext_KD_source_Out htr hpre hKD
-    refine ⟨
-      { description := "second ciphertext received from the network"
-        ingredientFacts := [.Out (secondCipherP s k)] }, by simp, ?_⟩
-    exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
+
+/-- The certificate of `secondCipherKDRefined`. -/
+theorem secondCipherKDRefined_sound (s k : protocolSig.GTermPattern) :
+    (secondCipherKDRefined s k).Sound := by
+  intro dt htr _hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [secondCipherKDAlternatives, Option.some.injEq] at hcases
+  subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+  rw [evalT_KD, normTerm_secondCipherP] at hKD
+  have hout := secondCiphertext_KD_source_Out htr hpre hKD
+  refine ⟨
+    { description := "second ciphertext received from the network"
+      ingredientFacts := [.Out (secondCipherP s k)] }, by simp, ?_⟩
+  exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
 
 def secondCipherKDSources : SourceRefinement registry where
   pattern := .KD (secondCipherP (mv 0) (mv 1))
@@ -361,6 +385,10 @@ def secondCipherKDSources : SourceRefinement registry where
     let query := GFactPattern.KD (secondCipherP s k)
     let raw := registry.rawSources query
     { raw with refined := some (secondCipherKDRefined s k) }
+
+/-- The certificate of `secondCipherKDSources`. -/
+theorem secondCipherKDSources_sound : secondCipherKDSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (secondCipherKDRefined_sound _ _)
 
 /-! ## Honestly consumed fresh atoms -/
 
@@ -375,24 +403,27 @@ def honestFreshKUAlternatives (t : protocolSig.GTermPattern)
 def honestFreshKURefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [honestFreshKUAlternatives] at hcases
-    cases hslot : honestFreshSlot? t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-        have huse := honestFreshUse_of_realized henv hslot
-        rw [evalT_KU] at hKU
-        have hKD := honestFreshUse_KU_source_KD htr hfu hpre huse hKU
-        refine ⟨
-          { description := "honest fresh value learned via KD"
-            ingredientFacts := [.KD t] }, by simp, ?_⟩
-        exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
+
+/-- The certificate of `honestFreshKURefined`. -/
+theorem honestFreshKURefined_sound (t : protocolSig.GTermPattern) :
+    (honestFreshKURefined t).Sound := by
+  intro dt htr hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [honestFreshKUAlternatives] at hcases
+  cases hslot : honestFreshSlot? t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+      have huse := honestFreshUse_of_realized henv hslot
+      rw [evalT_KU] at hKU
+      have hKD := honestFreshUse_KU_source_KD htr hfu hpre huse hKU
+      refine ⟨
+        { description := "honest fresh value learned via KD"
+          ingredientFacts := [.KD t] }, by simp, ?_⟩
+      exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hKD
 
 def honestFreshKUSources : SourceRefinement registry where
   pattern := .KU (mv 0)
@@ -400,6 +431,10 @@ def honestFreshKUSources : SourceRefinement registry where
     let t := (mv 0).subst σ.toSubst
     let raw := registry.rawSources (.KU t)
     { raw with refined := some (honestFreshKURefined t) }
+
+/-- The certificate of `honestFreshKUSources`. -/
+theorem honestFreshKUSources_sound : honestFreshKUSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (honestFreshKURefined_sound _)
 
 /-- The context pattern for the honest sender's psk: when the freshness slot is
 a known `i1Send` step whose `setupI` premise is in the context (`premiseAt`
@@ -475,131 +510,134 @@ def honestFreshKDAlternatives (t : protocolSig.GTermPattern)
 def honestFreshKDRefined (t : protocolSig.GTermPattern) :
     RefinedSources registry (.KD t) where
   alternatives := honestFreshKDAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases knowledgeSlot hknowledge hreal
-    simp only [honestFreshKDAlternatives] at hcases
-    cases hslot : honestFreshSlot? t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        simp only [hslot] at hcases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
-        obtain ⟨hfrMem, _⟩ := honestFreshSlot_mem hslot
-        obtain ⟨_hqfrLen, hqfr⟩ := henv _ hfrMem
-        -- only the *normalized* instance of `t` is pinned by the context
-        rw [evalT_Fr] at hqfr
-        rw [evalT_KD] at hKD
-        by_cases hreg : ctx.contains (.ruleAt registerPsk freshSlot) = true
-        · -- registered psk: one deconstruction-complete source, no cipher case
-          rw [ite_eq_left hreg] at hcases
-          simp only [Option.some.injEq] at hcases
-          subst cases
-          obtain ⟨hq, hqrule⟩ := henv _ (List.contains_iff_mem.mp hreg)
-          have hqrule' : (dt[iv freshSlot]'hq).lawfulRule = registerPsk := by
-            simpa using hqrule
-          have hout := fresh_KD_sources_registeredPsk htr hfu hpre hq hqrule' hqfr hKD
-          refine ⟨{ description := "registered psk revealed to the network"
-                    ingredientFacts := [.Out t] }, by simp, ?_⟩
-          exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
-        rw [ite_eq_right hreg] at hcases
-        have huse := honestFreshUse_of_realized henv hslot
-        cases hpin : pinnedKeyAt? freshSlot ctx with
-        | some pk =>
-            simp only [hpin, Option.some.injEq] at hcases
-            subst cases
-            -- decode the pin: a known `i1Send` slot with its `setupI` premise
-            obtain ⟨hi1mem, args, hpremMem, hargs3⟩ := pinnedKeyAt?_mem hpin
-            obtain ⟨hq, hqrule⟩ := henv _ hi1mem
-            obtain ⟨hq'', hpremHolds⟩ := henv _ hpremMem
-            -- the premise constraint holds of the normalized arguments
-            have hpremHolds' : GFact.ProtoFact Fact.Setup_I
-                ((args.map (fun p => GTermPattern.eval p tv)).map
-                  registry.theory.normTerm) ∈ (dt[iv freshSlot]'hq).premise :=
-              hpremHolds
-            have hargsT3 : ((args.map (fun p => GTermPattern.eval p tv)).map
-                registry.theory.normTerm)[3]? =
-                some (registry.theory.normTerm (pk.eval tv)) := by
-              rw [List.getElem?_map, List.getElem?_map, hargs3]
-              rfl
-            -- so the pinned key is the step's psk parameter, up to normalization
-            have hqkey : registry.theory.normTerm
-                ((dt[iv freshSlot]'hq).valuation ⟨3⟩)
-                = registry.theory.normTerm (pk.eval tv) :=
-              i1Send_psk_of_setupI_premise htr hq hqrule hpremHolds' hargsT3
-            rcases fresh_KD_sources_firstCipher_pinned htr hfu hpre hq hqrule
-                hqfr hqkey hKD with hout | ⟨houtC, hkuK⟩
-            · refine ⟨
-                { description := "honest fresh value received directly from the network"
-                  ingredientFacts := [.Out t] }, by simp, ?_⟩
-              exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
-            · refine ⟨
-                { description := "honest fresh value extracted from a first ciphertext"
-                  ingredientFacts := [.Out (firstCipherP t pk), .KU pk] },
-                by simp, ?_⟩
-              apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-                (querySlot_lt hknowledge)
-              intro G hG
-              change G ∈ [GFactPattern.Out (firstCipherP t pk),
-                GFactPattern.KU pk] at hG
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hG
-              rcases hG with rfl | rfl
-              · exact houtC
-              · exact hkuK
-        | none =>
-        simp only [hpin, Option.some.injEq] at hcases
+
+/-- The certificate of `honestFreshKDRefined`. -/
+theorem honestFreshKDRefined_sound (t : protocolSig.GTermPattern) :
+    (honestFreshKDRefined t).Sound := by
+  intro dt htr hfu ctx cases hcases knowledgeSlot hknowledge hreal
+  simp only [honestFreshKDAlternatives] at hcases
+  cases hslot : honestFreshSlot? t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      simp only [hslot] at hcases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨state, hpre, hKD⟩ := henv _ hknowledge
+      obtain ⟨hfrMem, _⟩ := honestFreshSlot_mem hslot
+      obtain ⟨_hqfrLen, hqfr⟩ := henv _ hfrMem
+      -- only the *normalized* instance of `t` is pinned by the context
+      rw [evalT_Fr] at hqfr
+      rw [evalT_KD] at hKD
+      by_cases hreg : ctx.contains (.ruleAt registerPsk freshSlot) = true
+      · -- registered psk: one deconstruction-complete source, no cipher case
+        rw [ite_eq_left hreg] at hcases
+        simp only [Option.some.injEq] at hcases
         subst cases
-        rcases fresh_KD_sources_firstCipher htr hpre
-            (HonestFreshUse.isFresh (by decide) htr huse) hKD with hout | ⟨key, hout, hkey⟩
-        · refine ⟨
-            { description := "honest fresh value received directly from the network"
-              ingredientFacts := [.Out t] }, by simp, ?_⟩
-          exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
-        · let keyId : TermMetaId := ⟨ctxTermCeil ctx⟩
-          let keyPat : protocolSig.GTermPattern := .metaVar keyId
-          let outPat : GFactPattern protocolSig := .Out (firstCipherP t keyPat)
-          let kuPat : GFactPattern protocolSig := .KU keyPat
-          let tv' : protocolSig.TermValuation := tv.set keyId key
-          have hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas,
-              tv' id = tv id := by
-            intro c hc id hid
-            simp only [tv', TermValuation.set]
-            rw [ite_eq_right]
-            intro heq
-            have hlt := le_ctxTermCeil_of_mem hc hid
-            have hidEq : id.val = ctxTermCeil ctx :=
-              congrArg TermMetaId.val heq
-            omega
-          have htEval : t.eval tv' = t.eval tv := by
-            apply GTermPattern.eval_congr
-            intro id hid
-            exact hagree _ hknowledge id (by
-              simpa [Constraint.termMetas, GFactPattern.metas] using hid)
-          have hkeyEval : keyPat.eval tv' = key := by
-            simp [keyPat, tv', TermValuation.set]
-          have hout' : ReachableFactBefore registry dt (iv knowledgeSlot)
-              (outPat.evalT registry.theory tv') := by
-            refine reachable_Out_evalT (firstCipherP t keyPat) tv' hout ?_
-            show sencT (pairT (.const "1") (registry.theory.normTerm
-                  (registry.theory.normTerm (t.eval tv))))
-                  (registry.theory.normTerm key)
-              = sencT (pairT (.const "1") (registry.theory.normTerm (t.eval tv')))
-                  (registry.theory.normTerm (keyPat.eval tv'))
-            rw [registry.theory.normTerm_idempotent, htEval, hkeyEval]
-          have hkey' : ReachableFactBefore registry dt (iv knowledgeSlot)
-              (kuPat.evalT registry.theory tv') := by
-            refine reachable_KU_evalT keyPat tv' hkey ?_
-            rw [hkeyEval]
-          refine ⟨
-            { description := "honest fresh value extracted from a first ciphertext"
-              ingredientFacts := [outPat, kuPat] },
-            by simp [outPat, kuPat, keyPat, keyId], ?_⟩
-          apply FactSourceCase.realized_of_reachable _ tv iv henv
-            (querySlot_lt hknowledge) tv' hagree
-          intro F hF
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
-          rcases hF with rfl | rfl
-          · exact hout'
-          · exact hkey'
+        obtain ⟨hq, hqrule⟩ := henv _ (List.contains_iff_mem.mp hreg)
+        have hqrule' : (dt[iv freshSlot]'hq).lawfulRule = registerPsk := by
+          simpa using hqrule
+        have hout := fresh_KD_sources_registeredPsk htr hfu hpre hq hqrule' hqfr hKD
+        refine ⟨{ description := "registered psk revealed to the network"
+                  ingredientFacts := [.Out t] }, by simp, ?_⟩
+        exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
+      rw [ite_eq_right hreg] at hcases
+      have huse := honestFreshUse_of_realized henv hslot
+      cases hpin : pinnedKeyAt? freshSlot ctx with
+      | some pk =>
+          simp only [hpin, Option.some.injEq] at hcases
+          subst cases
+          -- decode the pin: a known `i1Send` slot with its `setupI` premise
+          obtain ⟨hi1mem, args, hpremMem, hargs3⟩ := pinnedKeyAt?_mem hpin
+          obtain ⟨hq, hqrule⟩ := henv _ hi1mem
+          obtain ⟨hq'', hpremHolds⟩ := henv _ hpremMem
+          -- the premise constraint holds of the normalized arguments
+          have hpremHolds' : GFact.ProtoFact Fact.Setup_I
+              ((args.map (fun p => GTermPattern.eval p tv)).map
+                registry.theory.normTerm) ∈ (dt[iv freshSlot]'hq).premise :=
+            hpremHolds
+          have hargsT3 : ((args.map (fun p => GTermPattern.eval p tv)).map
+              registry.theory.normTerm)[3]? =
+              some (registry.theory.normTerm (pk.eval tv)) := by
+            rw [List.getElem?_map, List.getElem?_map, hargs3]
+            rfl
+          -- so the pinned key is the step's psk parameter, up to normalization
+          have hqkey : registry.theory.normTerm
+              ((dt[iv freshSlot]'hq).valuation ⟨3⟩)
+              = registry.theory.normTerm (pk.eval tv) :=
+            i1Send_psk_of_setupI_premise htr hq hqrule hpremHolds' hargsT3
+          rcases fresh_KD_sources_firstCipher_pinned htr hfu hpre hq hqrule
+              hqfr hqkey hKD with hout | ⟨houtC, hkuK⟩
+          · refine ⟨
+              { description := "honest fresh value received directly from the network"
+                ingredientFacts := [.Out t] }, by simp, ?_⟩
+            exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
+          · refine ⟨
+              { description := "honest fresh value extracted from a first ciphertext"
+                ingredientFacts := [.Out (firstCipherP t pk), .KU pk] },
+              by simp, ?_⟩
+            apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+              (querySlot_lt hknowledge)
+            intro G hG
+            change G ∈ [GFactPattern.Out (firstCipherP t pk),
+              GFactPattern.KU pk] at hG
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hG
+            rcases hG with rfl | rfl
+            · exact houtC
+            · exact hkuK
+      | none =>
+      simp only [hpin, Option.some.injEq] at hcases
+      subst cases
+      rcases fresh_KD_sources_firstCipher htr hpre
+          (HonestFreshUse.isFresh (by decide) htr huse) hKD with hout | ⟨key, hout, hkey⟩
+      · refine ⟨
+          { description := "honest fresh value received directly from the network"
+            ingredientFacts := [.Out t] }, by simp, ?_⟩
+        exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
+      · let keyId : TermMetaId := ⟨ctxTermCeil ctx⟩
+        let keyPat : protocolSig.GTermPattern := .metaVar keyId
+        let outPat : GFactPattern protocolSig := .Out (firstCipherP t keyPat)
+        let kuPat : GFactPattern protocolSig := .KU keyPat
+        let tv' : protocolSig.TermValuation := tv.set keyId key
+        have hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas,
+            tv' id = tv id := by
+          intro c hc id hid
+          simp only [tv', TermValuation.set]
+          rw [ite_eq_right]
+          intro heq
+          have hlt := le_ctxTermCeil_of_mem hc hid
+          have hidEq : id.val = ctxTermCeil ctx :=
+            congrArg TermMetaId.val heq
+          omega
+        have htEval : t.eval tv' = t.eval tv := by
+          apply GTermPattern.eval_congr
+          intro id hid
+          exact hagree _ hknowledge id (by
+            simpa [Constraint.termMetas, GFactPattern.metas] using hid)
+        have hkeyEval : keyPat.eval tv' = key := by
+          simp [keyPat, tv', TermValuation.set]
+        have hout' : ReachableFactBefore registry dt (iv knowledgeSlot)
+            (outPat.evalT registry.theory tv') := by
+          refine reachable_Out_evalT (firstCipherP t keyPat) tv' hout ?_
+          show sencT (pairT (.const "1") (registry.theory.normTerm
+                (registry.theory.normTerm (t.eval tv))))
+                (registry.theory.normTerm key)
+            = sencT (pairT (.const "1") (registry.theory.normTerm (t.eval tv')))
+                (registry.theory.normTerm (keyPat.eval tv'))
+          rw [registry.theory.normTerm_idempotent, htEval, hkeyEval]
+        have hkey' : ReachableFactBefore registry dt (iv knowledgeSlot)
+            (kuPat.evalT registry.theory tv') := by
+          refine reachable_KU_evalT keyPat tv' hkey ?_
+          rw [hkeyEval]
+        refine ⟨
+          { description := "honest fresh value extracted from a first ciphertext"
+            ingredientFacts := [outPat, kuPat] },
+          by simp [outPat, kuPat, keyPat, keyId], ?_⟩
+        apply FactSourceCase.realized_of_reachable _ tv iv henv
+          (querySlot_lt hknowledge) tv' hagree
+        intro F hF
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
+        rcases hF with rfl | rfl
+        · exact hout'
+        · exact hkey'
 
 def honestFreshKDSources : SourceRefinement registry where
   pattern := .KD (mv 0)
@@ -607,6 +645,10 @@ def honestFreshKDSources : SourceRefinement registry where
     let t := (mv 0).subst σ.toSubst
     let raw := registry.rawSources (.KD t)
     { raw with refined := some (honestFreshKDRefined t) }
+
+/-- The certificate of `honestFreshKDSources`. -/
+theorem honestFreshKDSources_sound : honestFreshKDSources.Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (honestFreshKDRefined_sound _)
 
 /-! ## Source-shape checks -/
 
@@ -649,5 +691,18 @@ def minimalPSKSources : List (SourceRefinement registry) :=
   [firstCipherKUSources, firstCipherKDSources,
     secondCipherKUSources, secondCipherKDSources,
     honestFreshKUSources, honestFreshKDSources]
+
+/-- **The MinimalPSK sources are sound.** -/
+theorem minimalPSKSources_sound : ∀ r ∈ minimalPSKSources, r.Sound := by
+  simp only [minimalPSKSources, List.mem_cons, List.not_mem_nil, or_false]
+  rintro r (rfl | rfl | rfl | rfl | rfl | rfl)
+  · exact firstCipherKUSources_sound
+  · exact firstCipherKDSources_sound
+  · exact secondCipherKUSources_sound
+  · exact secondCipherKDSources_sound
+  · exact honestFreshKUSources_sound
+  · exact honestFreshKDSources_sound
+
+instance : CertifiedSources minimalPSKSources := ⟨minimalPSKSources_sound⟩
 
 end TamaleanMinimalExample.NonceSources

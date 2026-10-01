@@ -648,6 +648,28 @@ the symbols the derivation reads.  A query that is not a function application de
 def compoundKUFlat_along (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))
+    (_hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (_hps : ps.all protoConcludesNoAttacker = true)
+    (_hdecon : axioms.all axiomDeconWF = true)
+    (_hpayload : registry.freshPayloadCheck = true)
+    (_hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
+    (_hwfout : outputsPosWFAlong registry axioms argwise = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (_hatomOK : subAtomicOK registry axioms atomic = true)
+    (_horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracleNorm registry atomic dt)
+    (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
+    RefinedSources registry (.KU t) where
+  alternatives := fun ctx =>
+    match t with
+    | .func f args => some (compoundKUCases registry axioms f args ctx)
+    | _ => none
+
+/-- The certificate of `compoundKUFlat_along`. -/
+theorem compoundKUFlat_along_sound (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
     (hps : ps.all protoConcludesNoAttacker = true)
     (hdecon : axioms.all axiomDeconWF = true)
@@ -660,25 +682,21 @@ def compoundKUFlat_along (registry : GRuleRegistry Sig)
     (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       Anchoring.AtomicOracleNorm registry atomic dt)
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
-    RefinedSources registry (.KU t) where
-  alternatives := fun ctx =>
-    match t with
-    | .func f args => some (compoundKUCases registry axioms f args ctx)
-    | _ => none
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
-    obtain ⟨hkeyed, hwalk⟩ := hwfout
-    cases t with
-    | metaVar _ => simp at hcases
-    | concrete _ => simp at hcases
-    | func f args =>
-        simp only [Option.some.injEq] at hcases
-        subst hcases
-        exact compoundKU_sound_law registry axioms ps hrules hps hdecon hpayload hflat
-          hal.patternLaw (argClosed_argwiseAlong argwise)
-          (keyedPatternsOK_of_keyedPatternsB hkeyed) hwalk atomic hatomOK horacle f args hokt
-          htr hfu hknow hreal
+    (compoundKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
+      hatomOK horacle t hokt).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
+  obtain ⟨hkeyed, hwalk⟩ := hwfout
+  cases t with
+  | metaVar _ => simp at hcases
+  | concrete _ => simp at hcases
+  | func f args =>
+      simp only [Option.some.injEq] at hcases
+      subst hcases
+      exact compoundKU_sound_law registry axioms ps hrules hps hdecon hpayload hflat
+        hal.patternLaw (argClosed_argwiseAlong argwise)
+        (keyedPatternsOK_of_keyedPatternsB hkeyed) hwalk atomic hatomOK horacle f args hokt
+        htr hfu hknow hreal
 
 /-- The pattern `f(?0, …, ?n-1)` of a symbol of arity `n`. -/
 def symbolPattern (f : Sig.FunSym) : Sig.GTermPattern :=
@@ -720,5 +738,28 @@ def compoundKUSchemas (registry : GRuleRegistry Sig)
                 hpayload hflat hal hwfout atomic hatomOK horacle t hokt) }
         else raw
       lastResort := true }
+
+/-- The certificate of `compoundKUSchemas`. -/
+theorem compoundKUSchemas_sound (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    (hdecon : axioms.all axiomDeconWF = true)
+    (hpayload : registry.freshPayloadCheck = true)
+    (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (hwfout : outputsPosWFAlong registry axioms argwise = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (hatomOK : subAtomicOK registry axioms atomic = true)
+    (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracleNorm registry atomic dt) :
+    ∀ r ∈ compoundKUSchemas registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
+      hatomOK horacle, r.Sound := by
+  intro r hr σ
+  obtain ⟨f, -, rfl⟩ := List.mem_map.mp hr
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact compoundKUFlat_along_sound registry axioms ps hrules hps hdecon hpayload hflat hal hwfout
+    atomic hatomOK horacle _ h
 
 end TamaleanCore.DerivedSources.Keyed

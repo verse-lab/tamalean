@@ -178,7 +178,8 @@ example : checkPlanR registry [] criteria coerceCtx (.close .contra) = true := b
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkPlanR_sound registry [] criteria hv hn (.close .contra) coerceCtx (by decide)
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
+    (by decide)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 

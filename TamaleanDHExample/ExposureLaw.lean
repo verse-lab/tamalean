@@ -64,10 +64,16 @@ theorem table_valid :
 def refined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
   tableRefined registry dhOpen law consts payload frFromFresh table table_valid t
 
+theorem refined_sound (t : protocolSig.GTermPattern) : (refined t).Sound :=
+  tableRefined_sound registry dhOpen law consts payload frFromFresh table table_valid t
+
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
 honest fresh name.  (The model's default sources combine this refinement with the DH-key
 one, in `PossibilityLaw.lean`.) -/
 def source : SourceRefinement registry :=
   tableSources registry dhOpen law consts payload frFromFresh table table_valid
+
+theorem source_sound : source.Sound :=
+  tableSources_sound registry dhOpen law consts payload frFromFresh table table_valid
 
 end TamaleanDHExample.ExposureLaw

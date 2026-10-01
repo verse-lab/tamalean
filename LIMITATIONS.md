@@ -70,7 +70,7 @@ A complete lift therefore needs one of the following:
 
 1. apply a structured refinement only after existing context constraints prove
    that the query has the required shape; or
-2. let refinement resolution return proof-carrying conditional cases, each with
+2. let refinement resolution return certified conditional cases, each with
    query-meta equations, and add those equations to the corresponding checker
    branch.
 
@@ -124,16 +124,18 @@ theory (`checkCloserT`, §4).
 - preprocessing cache or indexing by the outer fact/function symbol.
 
 List ordering therefore determines which valid refinement is used. This affects
-performance and plan shape, but not soundness because every selected result
-carries its own coverage proof.
+performance and plan shape, but not soundness because every refinement a proof
+uses is certified (`SourceRefinement.Sound`, which the checker's soundness
+theorems take as the hypothesis `∀ r ∈ refs, r.Sound`).
 
-The `sourcesFor` obligation is quantified over every `Bindings` value, rather
+The `sourcesFor` certificate is quantified over every `Bindings` value, rather
 than only substitutions actually returned by the matcher. This keeps the first
 interface simple but can make user proofs stronger and less ergonomic than
 necessary.
 
 The immediate rule-list contract `SourcesCovered` remains unconditional. A
-`Sources` value may additionally carry checked AND--OR source cases. The outer
+`Sources` value may additionally carry AND--OR source cases, certified with it
+(`Sources.Sound`, `RefinedSources.Sound`). The outer
 list is a disjunction; the `ingredientFacts` within each case are conjunctive.
 The high-level intuition is that a term might have been constructed by either
 case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
@@ -159,13 +161,16 @@ fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
 Refinement lists are threaded through `checkReduction`, `checkPlan`, their
 soundness theorems, and the `using refs` clause of every tactic that resolves
 sources (`check plan using refs`, `certify using refs`, …). A `producer F`
-reduction first tries the selected proof-carrying AND--OR refinement and
+reduction first tries the selected AND--OR refinement and
 otherwise branches over `(registry.resolveSources refs F).rules`. Without
 `using`, a tactic takes the registry's `DefaultSources` instance: a list the
 model registers itself, else the list the `tamarin_theory` frontend derives from
 the registry for a model without an equational builtin whose registry checks
 pass (`RegistrySources.lean`, §3), else `[]` — conservative raw-source behavior
-(`SourceSets.lean`).
+(`SourceSets.lean`). The refinements are data; a tactic that closes a goal also
+needs their certificate, an instance of `CertifiedSources` for the list (the
+frontend registers one for the sources it derives; a model registers one for
+each list it names).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -266,8 +271,8 @@ now proves the well-founded kernel for a finite cyclic cover (back-edges are
 sound because every followed premise lies before its producer), and
 `TamaleanMinimalExample/NonceSecrecy.lean` constructs a path-sensitive KD
 extraction boundary with explicit decryption-key obligations. MinimalPSK packages
-that semantic result as six hand-written proof-carrying AND--OR refinements
-(`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
+that semantic result as six hand-written AND--OR refinements with their
+soundness theorems (`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
 refinements: for standard registries (`GRuleRegistry.Standard`: `DerivedSources`,
 `Anchoring`, `KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
 facts, also over an equational builtin's rules (`StandardWith`:

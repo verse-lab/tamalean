@@ -258,14 +258,15 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
       nativeCheckPlan chk
     else
       pure (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
+  let hrefs ← sourcesCertificate refsExpr
   match nonRedundant? with
   | none =>
       g.assign (mkAppN (mkConst ``checkPlan_sound)
-        #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+        #[sig, registry, refsExpr, hrefs, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
   | some (R, ev, hn) =>
       g.assign (mkAppN (mkConst ``checkPlanR_sound)
-        #[sig, registry, refsExpr, R, ev, dt, ← mkValidTrace registry dt htr hfu, .fvar hn,
-          planExpr, ctx, hchk])
+        #[sig, registry, refsExpr, hrefs, R, ev, dt, ← mkValidTrace registry dt htr hfu,
+          .fvar hn, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
@@ -296,14 +297,15 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     mvars := mvars.push m.mvarId!
     pfs := pfs.push m
   let hcases ← mkMemForall registry dt sig litCtxs pfs
+  let hrefs ← sourcesCertificate refsExpr
   match nonRedundant? with
   | none =>
       g.assign (← mkAppM ``checkReductionPruned_step
-        #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
+        #[registry, refsExpr, hrefs, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
   | some (R, hn) =>
       g.assign (← mkAppM ``checkReductionPrunedR_step
-        #[registry, refsExpr, R, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr, litList,
-          hred, hcases])
+        #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
+          litList, hred, hcases])
   return mvars.toList
 
 /-! ## Rebuilding the search's answers as terms

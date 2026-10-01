@@ -963,6 +963,29 @@ def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) :=
       return some (ty.getAppArgs[2]!, f)
   return none
 
+/-- An instance of the certificate class `cls` for `e`, or for `e` with its head unfolded: a
+certificate instance names the data it certifies (a model's list of sources, a lemma's
+constructor), while the tactics may hold the data under another name (`DefaultSources.sources`
+names its instance's list, a constant names its value).  Each round unfolds the head of `e` once
+(a class projection of an instance, else a definition), at most `fuel` times. -/
+partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
+  let inst? ← synthInstance? (← mkAppM cls #[e])
+  if inst?.isSome || fuel == 0 then return inst?
+  let proj? ← unfoldProjInst? e
+  let next? ← if proj?.isSome then pure (proj?.map (·.headBeta)) else unfoldDefinition? e
+  next?.elim (pure none) fun e' => findCertificate cls e' (fuel - 1)
+
+/-- **The certificate of the source refinements `refs`**, a proof of `∀ r ∈ refs, r.Sound`: the
+hypothesis the checker's soundness theorems take.  It is found as an instance of
+`CertifiedSources` (`findCertificate`); a list without one is an error, which says how to
+register it. -/
+def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
+  let inst ← (← findCertificate ``CertifiedSources refsExpr).getDM <| throwError
+    "no certificate for the source refinements{indentExpr refsExpr}\n\
+      A proof needs one: register `instance : CertifiedSources <list> := ⟨<its soundness>⟩` \
+      for the list (or for the list a `DefaultSources` instance names)."
+  mkAppOptM ``CertifiedSources.sound #[none, none, some refsExpr, some inst]
+
 /-- Internal elaborator shared by the default and refinement-aware `check`
 surface syntaxes below. -/
 elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
@@ -1130,20 +1153,22 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
             (`check_open_partial` exposes the leaves the plan leaves open)"
         else
           throwError "check: plan evaluation got stuck at{indentExpr v}"
+      let hrefs ← sourcesCertificate refsExpr
       let falsePf ← match nonRedundant? with
         | none =>
             mkAppM ``checkPlan_sound
-              #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
+              #[registry, refsExpr, hrefs, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
         | some (R, hn) =>
-            mkAppM ``checkPlanR_sound #[registry, refsExpr, R, ← mkValidTrace registry dt htr hfu,
-              .fvar hn, planExpr, seed, hchk, real]
+            mkAppM ``checkPlanR_sound #[registry, refsExpr, hrefs, R,
+              ← mkValidTrace registry dt htr hfu, .fvar hn, planExpr, seed, hchk, real]
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
 
 /-- `check plan [using refs]` — prove a `tamarinProperty` goal by the plan `plan`, which the
 kernel checks.  Without `using`, with the registry's registered `DefaultSources` (the raw
-auto-computed sources if the protocol registered none); with it, with the proof-carrying
-source refinements `refs`, retaining the raw fallback for unmatched producer queries. -/
+auto-computed sources if the protocol registered none); with it, with the certified
+source refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either
+list needs its certificate (`CertifiedSources`). -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
 macro_rules
@@ -1451,12 +1476,13 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
         mkLambdaFVars #[tv'] innerExTy
       let real ← mkAppOptM ``Exists.intro
         #[some (← inferType qv), some outerPred, some qv, some inner]
+      let hrefs ← sourcesCertificate refsExpr
       let falsePf ← match nonRedundant? with
         | none =>
             mkAppM ``leavesClosed_sound
-              #[registry, refsExpr, .fvar htr, .fvar hfu, seed, planExpr, hclosed, real]
+              #[registry, refsExpr, hrefs, .fvar htr, .fvar hfu, seed, planExpr, hclosed, real]
         | some (R, hn) =>
-            mkAppM ``leavesClosedR_sound #[registry, refsExpr, R,
+            mkAppM ``leavesClosedR_sound #[registry, refsExpr, hrefs, R,
               ← mkValidTrace registry dt htr hfu, .fvar hn, seed, planExpr, hclosed, real]
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])

@@ -635,43 +635,52 @@ def keyGuard (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
 
 /-- **The DH-key closure**, derived: no source case at all. -/
 def keyRefined (registry : GRuleRegistry Sig) (V : View Sig)
+    (_hcar : DHCarrier registry.theory V.S) (_hargw : V.argw = registry.theory.argwise)
+    (names : List String) (P : PosTable Sig PC)
+    (_hcheck : coverCheck (domain V) names P registry.rules = true)
+    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
+  alternatives := fun ctx => if keyGuard registry V.S names ctx t then some [] else none
+
+/-- The certificate of `keyRefined`. -/
+theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
     (hcar : DHCarrier registry.theory V.S) (hargw : V.argw = registry.theory.argwise)
     (names : List String) (P : PosTable Sig PC)
     (hcheck : coverCheck (domain V) names P registry.rules = true)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := fun ctx => if keyGuard registry V.S names ctx t then some [] else none
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    split_ifs at hcases with hg
-    simp only [Option.some.injEq] at hcases
-    subst cases
-    exfalso
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-    rw [KnowledgeInvariant.evalT_KU] at hKU
-    simp only [keyGuard] at hg
-    split at hg
-    · rename_i c xs htw
-      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hg
-      obtain ⟨hk, heph⟩ := hg
-      have hslot : ∀ m ∈ xs, ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧
-          EphUse names dt n := fun m hm => ephSlotN_sound hpayload htr henv (heph m hm)
-      classical
-      let ν : TermMetaId → Nat := fun m =>
-        if h : ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧ EphUse names dt n
-        then h.choose else 0
-      have hν : ∀ m ∈ xs, registry.theory.normTerm (tv m) = .fresh (ν m) ∧
-          EphUse names dt (ν m) := by
-        intro m hm
-        have h := hslot m hm
-        simp only [ν, dite_eq_left h]
-        exact h.choose_spec
-      have hr := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
-        ((ctxDefs registry.theory ctx).length + 1) t
-      rw [← hr] at hKU
-      exact tower_secret registry hcar hargw hcheck hpayload hwf htr hfu htw hk
-        (fun m hm => (hν m hm).1) (fun m hm => (hν m hm).2) _ hpre hKU
-    · simp at hg
+    (t : Sig.GTermPattern) :
+    (keyRefined registry V hcar hargw names P hcheck hpayload hwf t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  dsimp only at hcases
+  split_ifs at hcases with hg
+  simp only [Option.some.injEq] at hcases
+  subst cases
+  exfalso
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+  rw [KnowledgeInvariant.evalT_KU] at hKU
+  simp only [keyGuard] at hg
+  split at hg
+  · rename_i c xs htw
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hg
+    obtain ⟨hk, heph⟩ := hg
+    have hslot : ∀ m ∈ xs, ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧
+        EphUse names dt n := fun m hm => ephSlotN_sound hpayload htr henv (heph m hm)
+    classical
+    let ν : TermMetaId → Nat := fun m =>
+      if h : ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧ EphUse names dt n
+      then h.choose else 0
+    have hν : ∀ m ∈ xs, registry.theory.normTerm (tv m) = .fresh (ν m) ∧
+        EphUse names dt (ν m) := by
+      intro m hm
+      have h := hslot m hm
+      simp only [ν, dite_eq_left h]
+      exact h.choose_spec
+    have hr := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+      ((ctxDefs registry.theory ctx).length + 1) t
+    rw [← hr] at hKU
+    exact tower_secret registry hcar hargw hcheck hpayload hwf htr hfu htw hk
+      (fun m hm => (hν m hm).1) (fun m hm => (hν m hm).2) _ hpre hKU
+  · simp at hg
 
 end Theories.DHGroup.PossCover

@@ -289,36 +289,41 @@ theorem honestFresh_KU_source_KD_of_constructors {registry : GRuleRegistry Sig}
 
 /-- The derived refinement for an atomic `KU` query, under the conditional law. -/
 def honestFreshKURefined_of_constructors (registry : GRuleRegistry Sig)
-    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
-    (hfs : registry.theory.FreshSafeOnConstructors) (t : Sig.GTermPattern) :
+    {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys) (_hwf : registry.frFromFresh)
+    (_hfs : registry.theory.FreshSafeOnConstructors) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
   alternatives := honestFreshKUAlternatives t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUAlternatives] at hcases
-    cases hslot : honestFreshSlot? t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-        have huse := honestFreshUse_of_slot henv hslot
-        have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
-          simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-            GFactPattern.eval, GFact.mapTerms] using hKU
-        have hKD := honestFresh_KU_source_KD_of_constructors hstd hwf htr hfu hpre huse
-          hKU' hfs
-        refine ⟨{ description := "honest fresh value learned via KD",
-                  ingredientFacts := [.KD t] }, by simp, ?_⟩
-        apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-          (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
-        intro G hG
-        simp only [List.mem_singleton] at hG
-        subst G
+
+/-- The certificate of `honestFreshKURefined_of_constructors`. -/
+theorem honestFreshKURefined_of_constructors_sound (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
+    (hfs : registry.theory.FreshSafeOnConstructors) (t : Sig.GTermPattern) :
+    (honestFreshKURefined_of_constructors registry hstd hwf hfs t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUAlternatives] at hcases
+  cases hslot : honestFreshSlot? t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+      have huse := honestFreshUse_of_slot henv hslot
+      have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
         simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-          GFactPattern.eval, GFact.mapTerms] using hKD
+          GFactPattern.eval, GFact.mapTerms] using hKU
+      have hKD := honestFresh_KU_source_KD_of_constructors hstd hwf htr hfu hpre huse
+        hKU' hfs
+      refine ⟨{ description := "honest fresh value learned via KD",
+                ingredientFacts := [.KD t] }, by simp, ?_⟩
+      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      intro G hG
+      simp only [List.mem_singleton] at hG
+      subst G
+      simpa [GFactPattern.evalT, registry.theory.normFact_eq,
+        GFactPattern.eval, GFact.mapTerms] using hKD
 
 /-- **The plug-in refinement**, under the conditional law. -/
 def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)
@@ -333,39 +338,55 @@ def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (honestFreshKURefined_of_constructors registry hstd hwf hfs t) }
 
+/-- The certificate of `honestFreshKUSources_of_constructors`. -/
+theorem honestFreshKUSources_of_constructors_sound (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
+    (hfs : registry.theory.FreshSafeOnConstructors := by
+      exact GTheory.ConstructorStructural.freshSafeOnConstructors
+        (GTheory.constructorStructural_spec _ rfl)) :
+    (honestFreshKUSources_of_constructors registry hstd hwf hfs).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKURefined_of_constructors_sound registry hstd hwf hfs _)
+
 /-- The alias-aware refinement for an atomic `KU` query, under the conditional law. -/
 def honestFreshKUAliasedRefined_of_constructors (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys) (_hwf : registry.frFromFresh)
+    (_hfs : registry.theory.FreshSafeOnConstructors) (inj : Sig.FunSym → Bool)
+    (_hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
+    RefinedSources registry (.KU t) where
+  alternatives := honestFreshKUAliasedAlternatives inj t
+
+/-- The certificate of `honestFreshKUAliasedRefined_of_constructors`. -/
+theorem honestFreshKUAliasedRefined_of_constructors_sound (registry : GRuleRegistry Sig)
     {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
     (hfs : registry.theory.FreshSafeOnConstructors) (inj : Sig.FunSym → Bool)
     (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
-    RefinedSources registry (.KU t) where
-  alternatives := honestFreshKUAliasedAlternatives inj t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    simp only [honestFreshKUAliasedAlternatives] at hcases
-    cases hslot : honestFreshSlotAliased? inj t ctx with
-    | none => rw [hslot] at hcases; simp at hcases
-    | some freshSlot =>
-        rw [hslot] at hcases
-        simp only [Option.some.injEq] at hcases
-        subst cases
-        obtain ⟨tv, iv, henv⟩ := hreal
-        obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-        have huse := honestFreshUseAliased_of_slot hinj henv hslot
-        have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
-          simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-            GFactPattern.eval, GFact.mapTerms] using hKU
-        have hKD := honestFresh_KU_source_KD_of_constructors hstd hwf htr hfu hpre huse
-          hKU' hfs
-        refine ⟨{ description := "honest fresh value learned via KD",
-                  ingredientFacts := [.KD t] }, by simp, ?_⟩
-        apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-          (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
-        intro G hG
-        simp only [List.mem_singleton] at hG
-        subst G
+    (honestFreshKUAliasedRefined_of_constructors registry hstd hwf hfs inj hinj t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  simp only [honestFreshKUAliasedAlternatives] at hcases
+  cases hslot : honestFreshSlotAliased? inj t ctx with
+  | none => rw [hslot] at hcases; simp at hcases
+  | some freshSlot =>
+      rw [hslot] at hcases
+      simp only [Option.some.injEq] at hcases
+      subst cases
+      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+      have huse := honestFreshUseAliased_of_slot hinj henv hslot
+      have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
         simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-          GFactPattern.eval, GFact.mapTerms] using hKD
+          GFactPattern.eval, GFact.mapTerms] using hKU
+      have hKD := honestFresh_KU_source_KD_of_constructors hstd hwf htr hfu hpre huse
+        hKU' hfs
+      refine ⟨{ description := "honest fresh value learned via KD",
+                ingredientFacts := [.KD t] }, by simp, ?_⟩
+      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      intro G hG
+      simp only [List.mem_singleton] at hG
+      subst G
+      simpa [GFactPattern.evalT, registry.theory.normFact_eq,
+        GFactPattern.eval, GFact.mapTerms] using hKD
 
 /-- **The alias-aware plug-in refinement**, under the conditional law. -/
 def honestFreshKUAliasedSources_of_constructors (registry : GRuleRegistry Sig)
@@ -382,5 +403,16 @@ def honestFreshKUAliasedSources_of_constructors (registry : GRuleRegistry Sig)
     { raw with
       refined :=
         some (honestFreshKUAliasedRefined_of_constructors registry hstd hwf hfs inj hinj t) }
+
+/-- The certificate of `honestFreshKUAliasedSources_of_constructors`. -/
+theorem honestFreshKUAliasedSources_of_constructors_sound (registry : GRuleRegistry Sig)
+    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
+    (hinj : HeadInjective registry.theory inj)
+    (hfs : registry.theory.FreshSafeOnConstructors := by
+      exact GTheory.ConstructorStructural.freshSafeOnConstructors
+        (GTheory.constructorStructural_spec _ rfl)) :
+    (honestFreshKUAliasedSources_of_constructors registry hstd hwf inj hinj hfs).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (honestFreshKUAliasedRefined_of_constructors_sound registry hstd hwf hfs inj hinj _)
 
 end TamaleanCore.AtomicSources

@@ -892,27 +892,41 @@ theorem tableAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTable 
 
 /-- **The exposure refinement** for `KU(t)`, from a precomputed table. -/
 def tableRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (_hlaw : ExposureLaw registry.theory opn) (_hconst : ConstsFixed registry.theory)
+    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
+    (table : List (ExposureEntry Sig))
+    (_htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true)
+    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
+  alternatives := tableAlternatives table t
+
+/-- The certificate of `tableRefined`. -/
+theorem tableRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     (table : List (ExposureEntry Sig))
     (htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true)
-    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := tableAlternatives table t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact tableAlternatives_sound registry opn hlaw hconst hpayload hwf htable htr hfu hcases
-      hknow hreal
+    (t : Sig.GTermPattern) :
+    (tableRefined registry opn hlaw hconst hpayload hwf table htable t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  exact tableAlternatives_sound registry opn hlaw hconst hpayload hwf htable htr hfu hcases
+    hknow hreal
 
 /-- **The exposure refinement** for `KU(t)`. -/
 def exposureRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
-    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    (_hlaw : ExposureLaw registry.theory opn) (_hconst : ConstsFixed registry.theory)
+    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
   alternatives := exposureAlternatives registry opn t
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    exact exposureAlternatives_sound registry opn hlaw hconst hpayload hwf htr hfu hcases hknow
-      hreal
+
+/-- The certificate of `exposureRefined`. -/
+theorem exposureRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) :
+    (exposureRefined registry opn hlaw hconst hpayload hwf t).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  exact exposureAlternatives_sound registry opn hlaw hconst hpayload hwf htr hfu hcases hknow
+    hreal
 
 /-- Two refinements of one query, the second consulted when the first declines. -/
 def _root_.TamaleanCore.RefinedSources.orElse {registry : GRuleRegistry Sig}
@@ -920,13 +934,18 @@ def _root_.TamaleanCore.RefinedSources.orElse {registry : GRuleRegistry Sig}
   alternatives := fun ctx => match r₁.alternatives ctx with
     | some cases => some cases
     | none => r₂.alternatives ctx
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    split at hcases
-    · rename_i cases' h
-      cases hcases
-      exact r₁.sound htr hfu h hknow hreal
-    · exact r₂.sound htr hfu hcases hknow hreal
+
+/-- The certificate of `RefinedSources.orElse`: two sound refinements make a sound one. -/
+theorem _root_.TamaleanCore.RefinedSources.orElse_sound {registry : GRuleRegistry Sig}
+    {F : GFactPattern Sig} {r₁ r₂ : RefinedSources registry F} (h₁ : r₁.Sound)
+    (h₂ : r₂.Sound) : (r₁.orElse r₂).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  dsimp only at hcases
+  split at hcases
+  · rename_i cases' h
+    cases hcases
+    exact h₁ htr hfu h hknow hreal
+  · exact h₂ htr hfu hcases hknow hreal
 
 /-- A source for every `KU` query: the raw sources, with the given refinement. -/
 def kuSources (registry : GRuleRegistry Sig)
@@ -936,6 +955,12 @@ def kuSources (registry : GRuleRegistry Sig)
   sourcesFor := fun σ =>
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     { registry.rawSources (GFactPattern.KU t) with refined := some (refined t) }
+
+/-- The certificate of `kuSources`, for refinements that are all sound. -/
+theorem kuSources_sound (registry : GRuleRegistry Sig)
+    {refined : (t : Sig.GTermPattern) → RefinedSources registry (.KU t)}
+    (h : ∀ t, (refined t).Sound) : (kuSources registry refined).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (h _)
 
 /-- **The exposure source**: every `KU` query, refined when the context pins its term as a
 name an honest rule consumed and the analysis succeeds; otherwise the raw sources. -/
@@ -949,6 +974,14 @@ def exposureSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (exposureRefined registry opn hlaw hconst hpayload hwf t) }
 
+/-- The certificate of `exposureSources`. -/
+theorem exposureSources_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh) :
+    (exposureSources registry opn hlaw hconst hpayload hwf).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (exposureRefined_sound registry opn hlaw hconst hpayload hwf _)
+
 /-- **The exposure source** from a precomputed table. -/
 def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
@@ -961,6 +994,16 @@ def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (tableRefined registry opn hlaw hconst hpayload hwf table htable t) }
+
+/-- The certificate of `tableSources`. -/
+theorem tableSources_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    (table : List (ExposureEntry Sig))
+    (htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true) :
+    (tableSources registry opn hlaw hconst hpayload hwf table htable).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined
+    (tableRefined_sound registry opn hlaw hconst hpayload hwf table htable _)
 
 /-! ## A name with no terminal site
 
