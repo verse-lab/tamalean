@@ -613,9 +613,14 @@ What a trace records is the normalized instance. For a variable-originating
 registry (`Grounded`) whose carrier preserves destructor-freeness and reflects it
 at metavariables, every term of every reachable state and action label is proved
 destructor-free (`reachable_destructorFree`, `trace_destructorFree`,
-`DestructorFree.lean`). Arity well-formedness of trace terms is not enforced, so
-comments claiming that every term in every trace is well-formed are stronger
-than the semantics. This needs either:
+`DestructorFree.lean`). If its normalizer is moreover structural (a model without
+an equational builtin or ground equations), every such term is also proved
+well-formed (`reachable_wellFormed_of_structural`, `trace_wellFormed_of_structural`,
+`WellFormed.lean`): normalized, the value of a step's metavariable is a subterm of a
+term of one of its premises, or an atom. For any other registry arity
+well-formedness of trace terms is not enforced, so comments claiming that every
+term in every trace is well-formed are stronger than the semantics there. This
+needs either:
 
 - a well-formed/constructor-only predicate on rule valuations and transitions;
 - an intrinsically well-formed ground-term representation; or
