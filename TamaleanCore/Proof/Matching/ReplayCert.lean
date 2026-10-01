@@ -1,5 +1,4 @@
 import TamaleanCore.Proof.Matching.Match
-import TamaleanCore.Proof.Matching.BackwardSearch
 
 /-!
 # Replay certificates (Phase A output / Phase B input)
