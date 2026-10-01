@@ -83,6 +83,7 @@ import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanCore.Proof.Invariants.KeyedOriginSound
 import TamaleanCore.Normalized.TraceReplay
 import TamaleanCore.Normalized.TraceEvalSound
+import TamaleanCore.Normalized.WitnessSound
 import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.Normalized.WellFormed
 import TamaleanCore.EngineNames
