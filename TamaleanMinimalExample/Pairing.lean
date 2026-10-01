@@ -146,7 +146,7 @@ private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
 
 /-- **Over non-redundant traces the pair splits** into its components' `KU`, logged at fresh
 slots before it: one branch. -/
-example : checkReductionR registry [] criteria splitCtx (.kuImplicit pairPat ⟨0⟩) =
+example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit pairPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] :=
   rfl
@@ -155,11 +155,12 @@ example : checkReductionR registry [] criteria splitCtx (.kuImplicit pairPat ⟨
 example : checkReduction registry [] splitCtx (.kuImplicit pairPat ⟨0⟩) = none := rfl
 
 /-- …and so does the checker over the traces of criteria without the evidence. -/
-example : checkReductionR registry [] RedundancyCriteria.none splitCtx
-    (.kuImplicit pairPat ⟨0⟩) = none := rfl
+example : checkReductionR registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+    splitCtx (.kuImplicit pairPat ⟨0⟩) = none := rfl
 
 /-- A `KU` that is not logged in the context does not split. -/
-example : checkReductionR registry [] criteria [] (.kuImplicit pairPat ⟨0⟩) = none := rfl
+example : checkReductionR registry [] criteria.checkerData [] (.kuImplicit pairPat ⟨0⟩) = none :=
+  rfl
 
 /-- The reduction is one that needs non-redundant traces. -/
 example : (Plan.reduce (.kuImplicit pairPat ⟨0⟩) [] : Plan S).needsNonRedundant = true := rfl
@@ -174,7 +175,8 @@ private def coerceCtx : Ctx S :=
 example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
 
 /-- …the checker over non-redundant traces can, by `illegalCoerce`. -/
-example : checkPlanR registry [] criteria coerceCtx (.close .contra) = true := by decide
+example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
+  decide
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=

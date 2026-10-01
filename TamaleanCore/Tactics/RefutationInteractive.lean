@@ -106,13 +106,14 @@ def recoverNonRedundantHyp? : MetaM (Option (Expr × FVarId)) := do
     unless ldecl.isImplementationDetail do fvars := fvars.push ldecl.fvarId
   nonRedundantHyp? fvars
 
-/-- The criteria the search runs with at an interactive goal: those of `hnonredundant` on a goal
-entered over non-redundant traces, where the search splits the pairs they make it split
-eagerly, and `RedundancyCriteria.none` on a goal entered over every trace. -/
+/-- The data of the criteria the search runs with at an interactive goal (`CriteriaData`): that
+of the criteria of `hnonredundant` on a goal entered over non-redundant traces, where the search
+splits the pairs they make it split eagerly, and that of `RedundancyCriteria.none`, which is
+empty, on a goal entered over every trace. -/
 def searchCriteria (registry : Expr) : MetaM Expr := do
   match ← recoverNonRedundantHyp? with
-  | some (R, _) => return R
-  | none => mkAppOptM ``RedundancyCriteria.none #[none, some registry]
+  | some (R, _) => criteriaData R
+  | none => criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
 
 /-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
 `⊢ CtxRealized registry dt ctx → False`. -/
@@ -286,7 +287,8 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   let chk ← match nonRedundant? with
     | none => pure (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
     | some (R, ev, _, _) =>
-        pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, R, ev, ctx, planExpr])
+        let D := mkAppN (mkConst ``RedundancyCriteria.checkerData) #[sig, registry, R, ev]
+        pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, D, ctx, planExpr])
   let hchk ← if tamalean.nativeCheck.get (← getOptions) then
       nativeCheckPlan chk
     else
@@ -312,7 +314,8 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
   let nonRedundant? ← recoverNonRedundantHyp?
   let scrut ← match nonRedundant? with
     | none => mkAppM ``checkReductionPruned #[registry, refsExpr, ctx, rExpr]
-    | some (R, _) => mkAppM ``checkReductionPrunedR #[registry, refsExpr, R, ctx, rExpr]
+    | some (R, _) => do
+        mkAppM ``checkReductionPrunedR #[registry, refsExpr, ← criteriaData R, ctx, rExpr]
   let scrutV ← kernelWhnf scrut
   let ctxsExpr ← match_expr scrutV with
     | Option.some _ l => pure l
@@ -937,8 +940,8 @@ private def sourcesNote (registry refsExpr : Expr) (refsStx? : Option Syntax) (m
 leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
 
-The search runs with the criteria `searchR?` (else those of the leaf, `searchCriteria`): over
-non-redundant traces it splits pairs eagerly.  `notes` are printed with a failure's report after
+The search runs with the data of the criteria `searchR?` (else that of the leaf's,
+`searchCriteria`): over non-redundant traces it splits pairs eagerly.  `notes` are printed with a failure's report after
 its dead end's details (the note of a lemma the bridge does not apply to, `bridgeNote?`).
 
 `reenter?` enters the goal again over non-redundant traces, for `certify` on a goal it entered
@@ -952,15 +955,15 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
-    let R ← match searchR? with
-      | some R => pure R
+    let D ← match searchR? with
+      | some R => criteriaData R
       | none => searchCriteria registry
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let planD ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport
-          #[registry, refsExpr, R, fuelE, ctx, raise, toExpr notes]) with
+          #[registry, refsExpr, D, fuelE, ctx, raise, toExpr notes]) with
       | .ok d => pure d
       | .error msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
