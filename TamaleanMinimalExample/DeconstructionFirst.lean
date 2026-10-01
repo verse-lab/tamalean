@@ -24,8 +24,8 @@ What is checked here:
   levels below its carrier, `dec(enc(g(x), k), k) = x`: the attacker builds `enc(g(~s), 'k')`,
   has it echoed and decrypts the copy he receives; the decryption is *rebased* onto Tamarin's
   rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
-* the branches of `kdBeforeKu`, by `decide`, and a context closed by it over non-redundant traces
-  only;
+* the branches of `kdBeforeKu`, by `decide`, a context closed by it over non-redundant traces
+  only, and the search's move;
 * the proofs' axioms.
 -/
 
@@ -163,6 +163,19 @@ theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx :=
   checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
     (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) builtCtx (by decide)
+
+/-- **The search's ordering move**: with `KU(senc(?0, ?1))` logged at `#0` by no known step and
+`KD(senc(?0, ?1))` in the state at `#1`, the search orders the two (and takes it first and alone,
+as Tamarin's simplifier adds the ordering). -/
+example : (match Search.kdBeforeKuMoves registry criteria.checkerData
+    [Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩] with
+    | [.kdBeforeKu t i j] => t == cPat && i == ⟨1⟩ && j == ⟨0⟩
+    | _ => false) = true := by
+  decide
+
+/-- Once the step at `#0` is known, there is no move. -/
+example : (Search.kdBeforeKuMoves registry criteria.checkerData builtCtx).isEmpty = true := by
+  decide
 
 end Build
 
