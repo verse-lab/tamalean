@@ -1,11 +1,13 @@
 import TamaleanEngine.Tactics.RefutationVisualize
 import TamaleanEngine.Tactics.Tactic
+import TamaleanEngine.Tactics.WitnessTactic
 import TamaleanEngine.Frontend.TamarinFile
 import TamaleanEngine.Frontend.DSL
 import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Normalized.ModuloTheorySound
 import TamaleanCore.Normalized.RegistrySound
+import TamaleanCore.Normalized.WitnessSound
 import TamaleanCore.NonRedundant.Redundancy
 import TamaleanCore.Proof.Sources.SourceSetsSound
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
@@ -74,8 +76,11 @@ def named : List (Name × Kind) := [
     (`TamaleanCore.HasRedundancyCriteria.criteria, .definition),
     (`TamaleanCore.ModuloTheory.Holds, .definition),
     (`TamaleanCore.ModuloTheory.HoldsNonRedundant, .definition),
+    (`TamaleanCore.ModuloTheory.Sat, .definition),
     (`TamaleanCore.ModuloTheory.holds_iff, .theorem),
     (`TamaleanCore.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
+    (`TamaleanCore.ModuloTheory.not_holds_of_witness, .theorem),
+    (`TamaleanCore.ModuloTheory.sat_of_witness, .theorem),
     (`TamaleanCore.NNFFormula.eval, .definition),
     (`TamaleanCore.NNFFormula.evalT, .definition),
     (`TamaleanCore.RedundancyCriteria.NonRedundant, .definition),
@@ -105,9 +110,13 @@ def named : List (Name × Kind) := [
     (`TamaleanCore.TraceFormula.HoldsE, .definition),
     (`TamaleanCore.TraceFormula.HoldsNonRedundant, .definition),
     (`TamaleanCore.TraceFormula.HoldsNonRedundant.intro, .theorem),
+    (`TamaleanCore.TraceFormula.Sat, .definition),
+    (`TamaleanCore.TraceFormula.SatE, .definition),
     (`TamaleanCore.TraceFormula.evalT, .definition),
     (`TamaleanCore.TraceFormula.holdsNonRedundant_of_holds, .theorem),
-    (`TamaleanCore.TraceFormula.toNNF_evalT, .theorem)]
+    (`TamaleanCore.TraceFormula.toNNF_evalT, .theorem),
+    (`TamaleanCore.Witness.not_holds_of_check, .theorem),
+    (`TamaleanCore.Witness.sat_of_check, .theorem)]
 
 /-- The modules whose code names the proof library's constants by literal. -/
 def isMetaModule (m : Name) : Bool :=
