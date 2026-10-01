@@ -26,6 +26,10 @@ What is checked here:
   rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
 * the branches of `kdBeforeKu`, by `decide`, a context closed by it over non-redundant traces
   only, and the search's move;
+* `KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j`, which Tamarin 1.10.0 verifies,
+  proved by `certify` as an explicit statement over non-redundant traces, and false over every
+  trace; what makes it true there is the merges, as in Tamarin's proof, since no lemma's truth
+  depends on deconstruction before construction;
 * the proofs' axioms.
 -/
 
@@ -177,6 +181,59 @@ example : (match Search.kdBeforeKuMoves registry criteria.checkerData
 example : (Search.kdBeforeKuMoves registry criteria.checkerData builtCtx).isEmpty = true := by
   decide
 
+/-! ## A lemma on `KU`, in Tamarin's reading
+
+No guarded lemma tells the traces the package keeps from the traces the earlier criteria keep:
+its elimination keeps the label of every step it keeps, `KU` actions included, in order
+(`mem_eliminate`, `eliminate_map_sublist`), and the steps it drops log nothing, so a guarded
+formula has the same truth value on a trace and on its elimination (Tamarin's Lemma 19, on
+removing empty steps; not stated here for formulas with `KU`).  What the package gives is the
+checker's ordering, which the context above uses.  The lemma below is one this model's criteria
+make true and every trace does not, through the merges: the attacker's one `KU` of a ciphertext
+comes before the echo of it, as Tamarin proves it in its simplifier, where the `KU` of `isend`'s
+premise is merged with the lemma's (N5↑). -/
+
+/-- `KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j`: the attacker's one `KU` of an
+echoed ciphertext comes before the echo. -/
+private abbrev kuBeforeEcho : TraceFormula S :=
+  tamarinFormula All m k #i #j. KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j
+
+set_option maxRecDepth 8000 in
+/-- **Over non-redundant traces the `KU` of an echoed ciphertext comes before the echo**, as
+Tamarin 1.10.0 verifies (`simplify`, then "by contradiction /* from formulas */"). -/
+theorem ku_before_echo : ModuloTheory.HoldsNonRedundant registry kuBeforeEcho := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The search's plan, `consumes [producer [kuLog [kuUnique]]]`: the echo consumed `In`, which
+`isend` produced from the attacker's `KU`; that `KU` was logged before `isend`, and it is the
+lemma's, so the lemma's comes before the echo.  Tamarin's simplifier makes the same three steps
+(the constraint rules DG2_2 for `In`, DG2_{2,u} for the `KU` premise, and N5↑). -/
+example : ModuloTheory.HoldsNonRedundant registry kuBeforeEcho := by
+  refute_enter
+  guard_plan_exactly "consumes" "producer" "kuLog" "kuUnique"
+  certify_leaf
+
+/-- The attacker builds `senc(~a, ~k)`, has it echoed, receives it and coerces it: a second
+`KU(senc(~a, ~k))`, after the echo. -/
+private def again : List (GLawfulProtocolRule S × S.TermValuation) :=
+  built.take 10 ++ [(AttackerRules.coerce S, vals [c])]
+
+private def dtAgain : GDetailedTrace S := registry.traceOf again
+
+private theorem dtAgain_valid : registry.ValidTrace dtAgain :=
+  ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
+
+/-- **Over every trace the lemma is false**: the second `KU(senc(~a, ~k))`, at `#10`, comes after
+the echo, at `#8`. -/
+theorem ku_before_echo_fails : ¬ ModuloTheory.Holds registry kuBeforeEcho := by
+  rw [ModuloTheory.holds_iff registry kuBeforeEcho]
+  intro h
+  have hφ := h dtAgain dtAgain_valid.1 dtAgain_valid.2
+  simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx, TimeValuation.set] at hφ
+  have := hφ a trivial k trivial 10 8 ⟨⟨by decide, by decide⟩, ⟨by decide, by decide⟩⟩
+  simp at this
+
 end Build
 
 /-! ## A rebase onto the rule one level down -/
@@ -260,9 +317,29 @@ example : DeconstructionFirst.okB FrontendGround.GrPair.baseRegistry = true := b
 
 /-! ## Axioms -/
 
+open Lean Meta in
+/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
+private partial def proofConstants (thm : Name) : MetaM NameSet := do
+  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
+    let some info := (← getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+run_meta do
+  let consts ← proofConstants ``Build.ku_before_echo
+  unless consts.contains ``checkPlanR_sound do
+    throwError "the proof of ku_before_echo does not mention checkPlanR_sound"
+
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Build.eliminate_dt, ``Build.builtCtx_not_realized,
+  for thm in [``Build.ku_before_echo, ``Build.ku_before_echo_fails, ``Build.eliminate_dt,
+      ``Build.builtCtx_not_realized,
       ``TamaleanCore.DeconstructionFirst.eliminate_valid,
       ``TamaleanCore.DeconstructionFirst.eliminate_criterion,
       ``TamaleanCore.DeconstructionFirst.kuFreeLabels_eliminate,
@@ -282,7 +359,7 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
-#print axioms Build.builtCtx_not_realized
+#print axioms Build.ku_before_echo
 #print axioms TamaleanCore.DeconstructionFirst.eliminate_valid
 #print axioms TamaleanCore.DeconstructionFirst.rebaseWalk_spec
 #print axioms TamaleanCore.Refutation.Checker.checkKdBeforeKuReduction_sound
