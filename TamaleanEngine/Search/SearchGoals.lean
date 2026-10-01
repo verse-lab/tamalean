@@ -183,7 +183,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let newest := dedupFirst obs
   let actions := obs.eraseDups.map fun (A, s) =>
     let r := if newest.contains (A, s) then Reduction.actionOrigin A else .actionOriginAt A s
-    (GoalKey.action A s, match originMove? (splitsKU registry D) ctx memo A s r (kdForbidden D) with
+    (GoalKey.action A s, match originMove? (kuSettled registry D ctx) ctx memo A s r
+        (kdForbidden D) with
       | none => GoalStatus.solved
       | some m =>
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
@@ -626,9 +627,10 @@ state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registr
   s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
 apply: {why}.  {reading}."
 
-/-- The plan checks over every trace (`checkPlan`): it splits no pair, and the checker's own
-closer closes each of its leaves.  A plan of the search over every trace always does; one over
-the traces the criteria keep may close a leaf by one of their forbidden patterns, and the
+/-- The plan checks over every trace (`checkPlan`): it neither splits a pair nor merges two slots,
+and the checker's own closer closes each of its leaves.  A plan of the search over every trace
+always does; one over the traces the criteria keep may close a leaf by one of their forbidden
+patterns, and the
 compiled checker decides whether it does. -/
 def checksOverEveryTrace (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)

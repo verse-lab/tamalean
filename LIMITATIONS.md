@@ -652,9 +652,9 @@ readings may differ:
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
   (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
-  the model's non-redundant traces (`Pairing.lean`), and
+  the model's non-redundant traces (`Pairing.lean`), as is
   `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
-  (`FreshNames.lean`);
+  (`FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Merges.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -776,8 +776,8 @@ leaves closed by a pattern. The checker and the search take the data they read f
 criteria, the patterns' checks, the heads the evidence names and the merges it enables
 (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not the criteria,
 which describe traces; the checker's soundness takes the criteria. The proof search uses
-the evidence (it splits eagerly, below), and `certify` closes a leaf by a pattern
-(below).
+the evidence (it merges and splits eagerly, below), and `certify` closes a leaf by a
+pattern (below).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -785,9 +785,12 @@ non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
-the bridge. `certify` searches such a goal over its non-redundant traces: it splits
+the bridge. `certify` searches such a goal over its non-redundant traces. Before any
+other move it merges two slots that log one `KU` (a younger one into the oldest), as
+Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
+by the older one's; and it splits
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
-`KU` before any other move, as Tamarin's `insertAction` does, and never solves the
+`KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
 Over them `certify` also closes a leaf that a forbidden pattern of the criteria
 matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
@@ -796,7 +799,10 @@ rules that log it, as Tamarin solves such a goal by its construction rules alone
 `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
 that sends `h('c')`, as Tamarin does (`FreshNames.lean`). The search of the step
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
-closes the rest. `certify`, `check` and `check_open` prove a goal over every trace
+closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
+the search's reductions record the conclusions of protocol steps only, so this merge
+never fires in a search today (a hand-written plan can use it). `certify`, `check`
+and `check_open` prove a goal over every trace
 unless the plan uses a reduction that needs non-redundant traces
 (`Plan.needsNonRedundant`: it splits a pair or merges two slots) or, for `certify`,
 closes a leaf by a pattern (the compiled checker decides it after the search,

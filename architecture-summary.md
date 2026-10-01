@@ -71,9 +71,10 @@ builtin or ground equations, and the merges, for every model. The soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
-`certify` searches it over them too, splitting pairs eagerly as Tamarin does and
-closing a leaf by a forbidden pattern of the criteria, and a proof by a plan that
-uses no reduction needing them and closes no leaf by a pattern (`certify`, `check`,
+`certify` searches it over them too, merging repeated knowledge and splitting pairs
+eagerly as Tamarin does and closing a leaf by a forbidden pattern of the criteria,
+and a proof by a plan that uses no reduction needing them and closes no leaf by a
+pattern (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
 at all. A lemma that mentions `KU` is always refuted
 over every trace; stating it over the model's non-redundant traces by hand
@@ -173,8 +174,9 @@ Three distinct shallow roles, none of which is the "real" proof search:
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
-   it splits a logged `KU` of a pair over non-redundant traces, as Tamarin's
-   `insertAction` does, and instantiates the context's guarded universals — the
+   it merges two slots logging one `KU` and splits a logged `KU` of a pair over
+   non-redundant traces, as Tamarin's simplifier and its `insertAction` do, and
+   instantiates the context's guarded universals — the
    negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
    model's `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
