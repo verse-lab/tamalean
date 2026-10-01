@@ -10,9 +10,10 @@ after reading the paper, both repositories and the artifact in full.
 five case studies. Their line numbers below are from those commits; the two clones differ
 by a line or two in places; our file:line references are to this repository as of
 2026-09-29. Ours, at the time: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 + mathlib.
-Since then the project has moved to Lean v4.34.1, and the core (now ≈ 47,300 lines, since
-split into the libraries `TamaleanEngine` and `TamaleanCore`) has dropped Mathlib: it depends
-on nothing outside Lean but ProofWidgets (the models and theories still use Mathlib).
+Since then the project has moved to Lean v4.34.1, and the core (now ≈ 55,900 lines) has been
+split into two libraries: `TamaleanEngine`, everything the plan search, the checker and the
+tactics run, depends on nothing outside Lean but ProofWidgets, and the proof library
+`TamaleanCore`, like the models and theories, uses Mathlib.
 
 The full narrative version, with the reasoning, is the gap-analysis report; this file is
 the durable checklist.
@@ -95,7 +96,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 | **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`Theories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
 | Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`, `ModuloTheorySound.lean`) |
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
-| Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:116-123`). It is a definition, not a discipline. |
+| Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:118-125`). It is a definition, not a discipline. |
 | DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `Theories/DH`) |
 | DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`Theories/DH/Normalize.lean`) |
 | DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Theories/DHGroup`) |
@@ -291,8 +292,9 @@ In principle yes, in practice a large addition, and probably not the best trade.
   clauses" as future work. Backward search is on their roadmap.
 * Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
   the module system and `grind` versus our v4.26.0 with mathlib, when this was written.
-  Since then we are on v4.34.1 and the core needs no Mathlib, which narrows the gap
-  to the module system and the Mathlib our models still import. Restating beats depending
+  Since then we are on v4.34.1 and the code that runs (`TamaleanEngine`) needs no Mathlib,
+  which narrows the gap to the module system and the Mathlib our proofs and models import.
+  Restating beats depending
   — `NormalizationSpec.lean` and `NormalizationSpecSound.lean` are their metatheory over our
   terms, and that worked.
 

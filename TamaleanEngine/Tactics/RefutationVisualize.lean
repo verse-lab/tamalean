@@ -356,8 +356,8 @@ syntax (name := stepsStx) "steps?" (" using " term)? : tactic
 elab_rules : tactic
   | `(tactic| steps? $[using $refs]?) => stepsCore (refs.map (·.raw))
 
--- `steps?` is display-only by design.  TamaleanCore imports no Mathlib, so it cannot exempt it
--- from Mathlib's unused-tactic linter, which may flag it in a file that imports Mathlib.
+-- `steps?` is display-only by design.  The engine imports no Mathlib, so the root of the proof
+-- library, `TamaleanCore.lean`, exempts it from Mathlib's unused-tactic linter.
 
 /-! ## The always-on panel
 

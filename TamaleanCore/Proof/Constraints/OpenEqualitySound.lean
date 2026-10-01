@@ -1,6 +1,5 @@
 import TamaleanEngine.Proof.Constraints.OpenEquality
 import TamaleanCore.Proof.Constraints.ConstraintSound
-import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Equalities between open terms: the proofs

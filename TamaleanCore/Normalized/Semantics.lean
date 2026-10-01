@@ -1,5 +1,7 @@
 import TamaleanCore.Normalized.RegistrySound
-import TamaleanCore.Prelude.Collections
+import Mathlib.Data.Multiset.Basic
+import Mathlib.Data.Finset.Basic
+import Mathlib.Data.Set.Basic
 
 /-!
 # Trace semantics
@@ -538,15 +540,15 @@ def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
 traces satisfying the global freshness discipline. Empty labels are silent. -/
 def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
-  setOf fun trace => ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
-      dt.toTrace.filterEmpty = trace
+  {trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
+      dt.toTrace.filterEmpty = trace}
 
 /-- The observable traces admitted by a registry without imposing the global
 freshness discipline. Empty labels are silent. -/
 def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
-  setOf fun trace => ∃ dt, registry.DetailedTraces dt ∧
-      dt.toTrace.filterEmpty = trace
+  {trace | ∃ dt, registry.DetailedTraces dt ∧
+      dt.toTrace.filterEmpty = trace}
 
 theorem GRuleRegistry.Traces_subset_Traces'
     (registry : GRuleRegistry Sig) :

@@ -1,5 +1,5 @@
 import TamaleanEngine.Theory.TermOrder
-import TamaleanCore.Prelude.ListCompat
+import Mathlib.Data.List.Basic
 
 /-!
 # The term order: the proofs

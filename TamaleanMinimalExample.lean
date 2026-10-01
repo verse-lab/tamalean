@@ -31,6 +31,6 @@ import TamaleanMinimalExample.RefutationPlans
 import TamaleanMinimalExample.ReuseChecker
 import TamaleanMinimalExample.SpthyLemmas
 import TamaleanMinimalExample.TacticPriority.AesopFirst
-import TamaleanMinimalExample.TacticPriority.CoreFirst
+import TamaleanMinimalExample.TacticPriority.EngineFirst
 import TamaleanMinimalExample.TacticShowcase
 import TamaleanMinimalExample.XorGap

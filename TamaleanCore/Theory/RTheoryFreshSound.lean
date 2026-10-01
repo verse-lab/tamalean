@@ -1,6 +1,7 @@
 import TamaleanEngine.Theory.RTheoryFresh
 import TamaleanCore.Theory.RTheorySound
 import TamaleanCore.Theory.ACComposable
+import Batteries.Tactic.Init
 
 /-!
 # L3: `ofRTheory` inherits `freshSafe` when the theory has no collapse rules

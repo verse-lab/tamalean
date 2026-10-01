@@ -3,6 +3,7 @@ import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
 import TamaleanCore.Proof.Invariants.KnowledgeAtom
+import Mathlib.Data.List.GetD
 
 /-!
 # Pairing: the proofs

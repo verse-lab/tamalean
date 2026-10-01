@@ -2,7 +2,7 @@ import TamaleanEngine.Theory.DestructorLayer
 import TamaleanCore.Theory.RTheorySound
 import TamaleanCore.Theory.Canon
 import TamaleanCore.Theory.DestructorMatchSound
-import TamaleanCore.Prelude.PortedTactics
+import Mathlib.Tactic.Set
 
 /-!
 # The destructor layer: the proofs
