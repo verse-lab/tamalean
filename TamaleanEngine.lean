@@ -12,6 +12,7 @@ import TamaleanEngine.Normalized.GroundConservative
 import TamaleanEngine.Normalized.Linearity
 import TamaleanEngine.Normalized.ModuloTheory
 import TamaleanEngine.Normalized.Registry
+import TamaleanEngine.Normalized.TraceEval
 import TamaleanEngine.Proof.Checker.Instantiate
 import TamaleanEngine.Proof.Checker.LemmaReuse
 import TamaleanEngine.Proof.Checker.RedundancyChecker
