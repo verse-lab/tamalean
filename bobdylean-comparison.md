@@ -48,7 +48,7 @@ at a reported 1–3 person-days each.
 
 We run a backward refutation search: given an observed action, ask *which rule produced
 it, with what parameters*, and chase premises to a contradiction. Plans are untrusted
-data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3577`), and
+data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3579`), and
 `certify` synthesizes them automatically.
 
 ### 1.1 Consequences that are ours alone
@@ -125,10 +125,10 @@ right-hand side.
   evaluated via `Kernel.whnf`, `kernelWhnf` at `:159`), and `Eq.refl true` in the tactics
   that close a leaf with a plan — `certify`, `certify_leaf`, `refute`, `close_suffix`,
   `rclose`, bare `chase` when it closes the leaf (`closeWithPlan`,
-  `RefutationInteractive.lean:281-312`). A single step (`rstep`, `chase`, `origin`,
+  `RefutationInteractive.lean:282-313`). A single step (`rstep`, `chase`, `origin`,
   `collide`) proves its `checkReductionPruned` equation (`checkReductionPrunedR` on a goal
   entered over non-redundant traces) by `mkDecideProof` after `kernelWhnf`
-  (`applyReductionCore`, `:320-354`). So any normalizer we adopt must be
+  (`applyReductionCore`, `:321-355`). So any normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan

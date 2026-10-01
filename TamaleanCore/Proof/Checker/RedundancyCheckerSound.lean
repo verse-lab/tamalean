@@ -38,24 +38,54 @@ theorem TransparentSplit.weaken {registry : GRuleRegistry Sig}
     TransparentSplit registry NR' f n :=
   fun dt hv hn => h dt hv (hw dt hn)
 
+/-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
+the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
+once (Tamarin's normal-form condition N5↑). -/
+def KUUnique (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+    (u : Sig.GTerm), GAction.KU u ∈ (dt[i]'hi).label → GAction.KU u ∈ (dt[j]'hj).label → i = j
+
+/-- **What merging two conclusions `KD` needs**: on every valid trace meeting `NR`, two steps that
+conclude the same `KD u` are one step (Tamarin's normal-form condition N5↓). -/
+def KDUnique (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+    (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GFact.KD u ∈ (dt[j]'hj).conclusion →
+      i = j
+
+theorem KUUnique.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+    (h : KUUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KUUnique registry NR' :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
+theorem KDUnique.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+    (h : KDUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KDUnique registry NR' :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
 `R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
 kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSound`.
 `transparent` names the transparent constructors, with their arity, whose applications the
-checker splits eagerly (`Reduction.kuImplicit`).  Every criteria have evidence
-(`ReductionEvidence.none`); a model registers its own for its criteria (the frontend does,
-`Builtin.evidence`). -/
+checker splits eagerly (`Reduction.kuImplicit`); `kuUnique` and `kdUnique` enable the merges of
+two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`).
+Every criteria have evidence (`ReductionEvidence.none`); a model registers its own for its
+criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`). -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
+  /-- The checker merges two slots logging one `KU`. -/
+  kuUnique : Bool := false
+  /-- The checker merges two slots concluding one `KD`. -/
+  kdUnique : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
-splits (`TransparentSplit`).  The soundness of the checker over non-redundant traces takes it;
-every evidence below has one, and a model registers one for its own (the frontend does,
-`Builtin.evidence_sound`). -/
+splits (`TransparentSplit`), and the merges it enables hold (`KUUnique`, `KDUnique`).  The
+soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
+model registers one for its own (the frontend does, `Builtin.evidence_sound`,
+`Builtin.mergeEvidence_sound`). -/
 class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry)
     [e : ReductionEvidence R] : Prop where
   transparent_sound : ∀ p ∈ e.transparent, TransparentSplit registry R.NonRedundant p.1 p.2
+  kuUnique_sound : e.kuUnique = true → KUUnique registry R.NonRedundant
+  kdUnique_sound : e.kdUnique = true → KDUnique registry R.NonRedundant
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
@@ -64,45 +94,53 @@ instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
 instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
-  ⟨fun _ hp => nomatch hp⟩
+  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
     [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
     ReductionEvidence (R.extend S) where
   transparent := e.transparent
+  kuUnique := e.kuUnique
+  kdUnique := e.kdUnique
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
     {S : RedundancyStep registry R.NonRedundant} :
     @ReductionEvidenceSound Sig registry (R.extend S) ReductionEvidence.extend :=
-  ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1⟩
+  ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
+    fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
+    fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] :
     ReductionEvidence R.withoutPatterns where
   transparent := e.transparent
+  kuUnique := e.kuUnique
+  kdUnique := e.kdUnique
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
     @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
-  ⟨h.transparent_sound⟩
+  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
 def _root_.TamaleanCore.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
-  !R.patterns.isEmpty || !e.transparent.isEmpty
+  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique
 
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
-forbidden patterns, and the heads the evidence names. -/
+forbidden patterns, the heads the evidence names, and the merges it enables. -/
 def _root_.TamaleanCore.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   patterns := R.patterns.map (·.check)
   transparent := e.transparent
+  kuUnique := e.kuUnique
+  kdUnique := e.kdUnique
 
 /-! ## Eager splitting of transparent constructor applications -/
 
@@ -196,6 +234,75 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
         rw [hiv', hjv]
         exact hlt
     · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
+
+/-! ## The merges of repeated knowledge -/
+
+/-- An equality of slots holds when the slots are valued alike, in either orientation. -/
+theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {i j : TimeMetaId} (h : iv i = iv j) :
+    (Constraint.eqIdx i j : Constraint Sig).holds registry dt tv iv := by
+  unfold Constraint.eqIdx
+  split <;> simp [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, h]
+
+/-- **The merge of two logged `KU` is sound on the traces the evidence covers** (`KUUnique`). -/
+theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KUUnique registry NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKuUniqueReduction enabled ctx t i j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [checkKuUniqueReduction] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
+  obtain ⟨⟨⟨hen, -⟩, hi⟩, hj⟩ := hg
+  simp only [Option.some.injEq] at hred
+  subst hred
+  have hoi := henv _ hi
+  have hoj := henv _ hj
+  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+    evalT_actKU] at hoi hoj
+  obtain ⟨hi', hli⟩ := hoi
+  obtain ⟨hj', hlj⟩ := hoj
+  have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
+  refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+  intro c hc
+  rcases List.mem_cons.mp hc with rfl | hc
+  · exact Constraint.eqIdx_holds heq
+  · exact henv c hc
+
+/-- **The merge of two conclusions `KD` is sound on the traces the evidence covers**
+(`KDUnique`). -/
+theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKdUniqueReduction enabled ctx t i j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [checkKdUniqueReduction] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
+  obtain ⟨⟨⟨hen, -⟩, hi⟩, hj⟩ := hg
+  simp only [Option.some.injEq] at hred
+  subst hred
+  have hci := henv _ hi
+  have hcj := henv _ hj
+  simp only [Constraint.holds, evalT_KD] at hci hcj
+  obtain ⟨hi', hki⟩ := hci
+  obtain ⟨hj', hkj⟩ := hcj
+  have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
+  refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+  intro c hc
+  rcases List.mem_cons.mp hc with rfl | hc
+  · exact Constraint.eqIdx_holds heq
+  · exact henv c hc
 
 /-! ## The checker -/
 
@@ -319,6 +426,12 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     | kuImplicit t j =>
         exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
           ReductionEvidenceSound.transparent_sound hv hn ctx t j ctxs hred hreal
+    | kuUnique t i j =>
+        exact checkKuUniqueReduction_sound registry ReductionEvidenceSound.kuUnique_sound hv hn
+          ctx t i j ctxs hred hreal
+    | kdUnique t i j =>
+        exact checkKdUniqueReduction_sound registry ReductionEvidenceSound.kdUnique_sound hv hn
+          ctx t i j ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
     exact checkReduction_sound registry refs hrefs hv.1 hv.2 ctx r ctxs hred hreal

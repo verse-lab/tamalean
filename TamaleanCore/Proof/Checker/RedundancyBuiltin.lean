@@ -22,9 +22,12 @@ keeps the criteria before it.
   `pub` and construction steps, so it keeps pairing.
 * **The merges** (`kuMerges`, `kdMerges`, Tamarin's N5↑ and N5↓), for every model: no step
   derives a `KU` or a `KD` fact an earlier step concluded.  Their elimination removes steps, so it
-  keeps the criteria before it (`Builtin.inserting_sublist`).  No normalizer decides a fact's
-  identity, so the merges hold under every theory, Diffie-Hellman, xor, multiset union and ground
-  equations included.
+  keeps the criteria before it (`Builtin.inserting_sublist`).  With `MergeFacts` (the registry's
+  rules derive the knowledge they log or conclude, which every model's do), the checker's evidence
+  (`Builtin.evidence`, `Builtin.mergeEvidence`) makes it merge two slots that log one `KU`
+  (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`), as Tamarin's simplifier
+  does (`enforceNodeUniqueness`).  No normalizer decides a fact's identity, so the merges hold
+  under every theory, Diffie-Hellman, xor, multiset union and ground equations included.
 
 The other package (deconstruction before construction) is to come.
 -/
@@ -102,26 +105,77 @@ theorem Builtin.nonRedundant_sublist {registry : GRuleRegistry Sig}
     (Builtin.criteria registry heads fresh).NonRedundant dt' :=
   ⟨⟨Builtin.inserting_sublist hs h.1.1, MergedBy.sublist h.1.2 hs⟩, MergedBy.sublist h.2 hs⟩
 
-/-- **The checker's evidence for the built-in criteria**, with `SplitFacts`: eager splitting of
-every transparent head (`Reduction.kuImplicit`), sound by `transparentSplit`
-(`Builtin.evidence_sound`).  The frontend registers both for a model without an equational
-builtin or ground equations. -/
+/-- **What the merges' evidence needs of the registry**: its rules derive the knowledge they log
+or conclude alone.  Tamalean's attacker rules do, and protocol rules log no `KU` and conclude no
+`KD`, so every model passes; decided once per model. -/
+structure MergeFacts (registry : GRuleRegistry Sig) : Prop where
+  ku : registry.kuLogDerivesB = true
+  kd : registry.kdDerivesB = true
+
+section Evidence
+
+variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+  {fresh : Option (FreshNames.Requirements registry)}
+
+/-- **On the traces the built-in criteria keep, two steps logging one `KU` are one step**
+(Tamarin's N5↑). -/
+theorem Builtin.kuUnique (hm : MergeFacts registry) :
+    Refutation.Checker.KUUnique registry (Builtin.criteria registry heads fresh).NonRedundant :=
+  fun _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.2 hi hj hli hlj
+
+/-- **On the traces the built-in criteria keep, two steps concluding one `KD` are one step**
+(Tamarin's N5↓). -/
+theorem Builtin.kdUnique (hm : MergeFacts registry) :
+    Refutation.Checker.KDUnique registry (Builtin.criteria registry heads fresh).NonRedundant :=
+  fun _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.2 hi hj hci hcj
+
+end Evidence
+
+/-- **The checker's evidence for the built-in criteria**, with `SplitFacts` and `MergeFacts`:
+eager splitting of every transparent head (`Reduction.kuImplicit`), and the merges
+(`Reduction.kuUnique`, `Reduction.kdUnique`).  Its certificate is `Builtin.evidence_sound`.  The
+frontend registers both for a model without an equational builtin or ground equations. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
-    (_hf : SplitFacts registry) (fresh : Option (FreshNames.Requirements registry) := none) :
+    (_hf : SplitFacts registry) (_hm : MergeFacts registry)
+    (fresh : Option (FreshNames.Requirements registry) := none) :
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh) where
   transparent := heads.map fun h => (h.f, h.arity)
+  kuUnique := true
+  kdUnique := true
 
-/-- The certificate of `Builtin.evidence`: every transparent head splits
-(`transparentSplit`). -/
+/-- **The certificate of `Builtin.evidence`**: every transparent head splits (`transparentSplit`),
+and the merges hold (`Builtin.kuUnique`, `Builtin.kdUnique`). -/
 theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
-    (heads : List (TransparentHead registry)) (hf : SplitFacts registry)
+    (heads : List (TransparentHead registry)) (hf : SplitFacts registry) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry (Builtin.criteria registry heads fresh)
-      (Builtin.evidence registry heads hf fresh) := by
+      (Builtin.evidence registry heads hf hm fresh) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.evidence registry heads hf fresh) fun p hp => ?_
+    (Builtin.evidence registry heads hf hm fresh) (fun p hp => ?_) (fun _ => Builtin.kuUnique hm)
+    (fun _ => Builtin.kdUnique hm)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact (transparentSplit registry heads hf hh).weaken fun _ h => Builtin.inserting_pairing h.1.1
+
+/-- **The checker's evidence for the built-in criteria**, with `MergeFacts` alone: the merges,
+without eager splitting.  Its certificate is `Builtin.mergeEvidence_sound`.  The frontend
+registers both for a model over Diffie-Hellman, xor, multiset union or ground equations, where a
+construction can cancel to a pair. -/
+@[instance_reducible]
+def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+    (_hm : MergeFacts registry) (fresh : Option (FreshNames.Requirements registry) := none) :
+    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh) where
+  kuUnique := true
+  kdUnique := true
+
+/-- The certificate of `Builtin.mergeEvidence`: the merges hold. -/
+theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
+    (fresh : Option (FreshNames.Requirements registry) := none) :
+    @Refutation.Checker.ReductionEvidenceSound Sig registry (Builtin.criteria registry heads fresh)
+      (Builtin.mergeEvidence registry heads hm fresh) :=
+  @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+    (Builtin.mergeEvidence registry heads hm fresh) (fun _ hp => nomatch hp)
+    (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
 
 end TamaleanCore

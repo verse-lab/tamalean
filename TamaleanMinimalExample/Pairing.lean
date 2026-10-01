@@ -61,8 +61,8 @@ example (dt : GDetailedTrace S) :
         freshNamesCriterion dt) ∧ MergedBy GFact.isKU dt) ∧ MergedBy GFact.isKD dt := Iff.rfl
 
 /-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
-construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so it registers no evidence, and
-its criteria have none (`ReductionEvidence.none`). -/
+construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so the evidence it registers names
+no transparent head (it has the merges', `Merges`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Dh.registry)) = [] := by decide
 
