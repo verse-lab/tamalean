@@ -19,6 +19,7 @@ import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.GuardedInvariance
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
+import TamaleanMinimalExample.Merges
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NativeCheck
 import TamaleanMinimalExample.NoIEquality

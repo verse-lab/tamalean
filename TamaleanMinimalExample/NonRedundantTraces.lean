@@ -11,9 +11,9 @@ Every lemma is stated over every trace: `tamarinProperty`, a `.spthy` file, or a
 equivalent derivation remains, and the tactics may refute a bridgeable lemma over the traces the
 criteria keep.  A lemma that mentions `KU` may be stated by hand over them, as a fallback, to
 prove it in Tamarin's exact reading: `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`.
-Every generated model has the built-in criteria (`Builtin.criteria`): pairing, whose elimination
-changes traces (`TamaleanMinimalExample.Pairing`), and, for a model without an equational builtin,
-fresh names (`TamaleanMinimalExample.FreshNames`).
+Every generated model has the built-in criteria (`Builtin.criteria`): pairing and the merges, whose
+eliminations change traces (`TamaleanMinimalExample.Pairing`, `TamaleanMinimalExample.Merges`),
+and, for a model without an equational builtin, fresh names (`TamaleanMinimalExample.FreshNames`).
 
 What is checked here:
 
@@ -103,13 +103,13 @@ example : (Plan.reduce (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩) [.close .contra]
 
 /-! ## Every generated model declares its criteria -/
 
-/-- MinimalPSK's are the built-in ones, pairing and fresh names, whose elimination keeps the
-empty trace. -/
+/-- MinimalPSK's are the built-in ones, pairing, fresh names and the merges, whose elimination
+keeps the empty trace. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] = [] := rfl
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 
--- The Diffie-Hellman model has criteria too: pairing, without eager splitting.
+-- The Diffie-Hellman model has criteria too: pairing and the merges, without eager splitting.
 run_meta do
   let inst? ← Lean.Meta.synthInstance?
     (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Dh.registry])
