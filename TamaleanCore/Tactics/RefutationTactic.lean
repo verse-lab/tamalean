@@ -716,6 +716,12 @@ private def registryOfEquations? (E : Expr) : Option Expr :=
 private def criteriaOf (registry inst : Expr) : MetaM Expr :=
   mkAppOptM ``HasRedundancyCriteria.criteria #[none, some registry, some inst]
 
+/-- The data the checker over non-redundant traces reads from the criteria `R`
+(`RedundancyCriteria.checkerData`), with their evidence, which instance search finds. -/
+def criteriaData (R : Expr) : MetaM Expr :=
+  -- the evidence is the last argument: `mkAppOptM` synthesizes it
+  mkAppOptM ``RedundancyCriteria.checkerData #[none, none, some R, none]
+
 /-- Read a goal's statement. -/
 def readStatement (t : Expr) : MetaM PropertyStatement := do
   let t ← exposeStatement (← instantiateMVars t)
@@ -1138,7 +1144,8 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       -- Re-check the supplied plan against this exact normalized seed in the kernel.
       let chk ← match nonRedundant? with
         | none => mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
-        | some (R, _) => mkAppM ``checkPlanR #[registry, refsExpr, R, seed, planExpr]
+        | some (R, _) => do
+            mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
       let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
         -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
         -- reduction of its own, so a plan that does **not** check slipped through here and
@@ -1402,7 +1409,8 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     -- evaluate the spine, collecting open leaves
     let scrut ← match nonRedundant? with
       | none => mkAppM ``checkPlanLeaves #[registry, refsExpr, seed, planExpr]
-      | some (R, _) => mkAppM ``checkPlanLeavesR #[registry, refsExpr, R, seed, planExpr]
+      | some (R, _) => do
+          mkAppM ``checkPlanLeavesR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
     let scrutV ← kernelWhnf scrut
     let leavesExpr ← match_expr scrutV with
       | Option.some _ l => pure l
@@ -1436,7 +1444,8 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       tailList ← mkAppM ``List.cons #[hd, tailList]
     let closedTy ← match nonRedundant? with
       | none => mkAppM ``LeavesClosed #[registry, refsExpr, dt, seed, planExpr]
-      | some (R, _) => mkAppM ``LeavesClosedR #[registry, refsExpr, R, dt, seed, planExpr]
+      | some (R, _) => do
+          mkAppM ``LeavesClosedR #[registry, refsExpr, ← criteriaData R, dt, seed, planExpr]
     -- the rebuilt obligations are validated against `LeavesClosed` by the
     -- kernel when the declaration is accepted (the hint below); checking here
     -- too would run the full spine evaluation one extra time

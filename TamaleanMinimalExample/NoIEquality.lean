@@ -227,7 +227,8 @@ private def checkCtx : Ctx S := [.ruleAt (AttackerRules.iequality S) ⟨0⟩]
 example : checkPlan registry [] checkCtx (.close .contra) = false := by decide
 
 /-- …the checker over the traces without equality checks can, by the criterion's pattern. -/
-example : checkPlanR registry [] criteria checkCtx (.close .contra) = true := by decide
+example : checkPlanR registry [] criteria.checkerData checkCtx (.close .contra) = true := by
+  decide
 
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "iequality"] := rfl
 

@@ -213,8 +213,7 @@ text can be pasted (or clicked, via `steps?`) verbatim. -/
 the automation tries them.  The head entry is what bare `chase` (and the
 synthesizer) would apply; unnamed head moves are labelled `chase` itself. -/
 def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (R : RedundancyCriteria registry)
-    [ReductionEvidence R] (ctx : Ctx Sig) : List (String × String) :=
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
   -- Hide chases of premises the context has already solved (every occurrence of
   -- the fact carries an incoming producer edge).  The search itself is *not*
   -- gated this way — see `Search.hasProducerAt` — so this only prunes the
@@ -222,7 +221,7 @@ def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let solved := fun (F : GFactPattern Sig) =>
     let occs := (Search.factInStateList ctx).filter (·.1 == F)
     !occs.isEmpty && occs.all fun (F', s) => Search.hasProducerAt ctx F' s
-  let moves := (Search.acceptedMoves registry refs R ctx {}).filter fun m =>
+  let moves := (Search.acceptedMoves registry refs D ctx {}).filter fun m =>
     match m.1 with
     | .producer F => !solved F
     | _ => true
@@ -249,21 +248,20 @@ private def renderStepsText (steps : List (String × String)) (deadEnd : Option 
 /-- The full Tamarin-style panel for a context: dependency graph plus the
 applicable-steps list, as `(plain text, SVG)`. -/
 def renderPanel (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (R : RedundancyCriteria registry) [ReductionEvidence R] (ctx : Ctx Sig) : String × String :=
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String :=
   let g := buildGraph ctx
-  let steps := nextSteps registry refs R ctx
-  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs R ctx else none
+  let steps := nextSteps registry refs D ctx
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs D ctx else none
   (renderText g ++ renderStepsText steps deadEnd, renderSvg g (some steps))
 
 /-- Everything the widget layer needs, in one compiled evaluation: the plain-text
 panel, the graph SVG *without* the steps block (the infoview renders those as
 clickable links instead), and the steps themselves. -/
 def renderForWidget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (R : RedundancyCriteria registry)
-    [ReductionEvidence R] (ctx : Ctx Sig) : String × String × List (String × String) :=
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String × List (String × String) :=
   let g := buildGraph ctx
-  let steps := nextSteps registry refs R ctx
-  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs R ctx else none
+  let steps := nextSteps registry refs D ctx
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs D ctx else none
   (renderText g ++ renderStepsText steps deadEnd, renderSvg g none, steps)
 
 end TamaleanCore.Refutation.Interactive.Visualize
@@ -324,10 +322,10 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
       match refsStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
-    let R ← searchCriteria registry
-    let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, R, ctx])
+    let D ← searchCriteria registry
+    let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, D, ctx])
     if steps.isEmpty then
-      let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, R, ctx])
+      let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
       logInfo m!"no applicable steps — the search is stuck here; inspect the context \
         with `visualize`, or realize the leaf (`realize!`) and close it by hand\
         {match deadEnd with | some d => s!"\ndead end: {d}" | none => ""}"
@@ -411,9 +409,10 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
             return some (registry, ctx)
           catch _ => return none)
         | return none
-      -- over non-redundant traces the search splits pairs eagerly: the criteria are part of the key
-      let R ← searchCriteria registry
-      let key := mixHash (mixHash (hash ctx) (hash registry)) (hash R)
+      -- over non-redundant traces the search splits pairs eagerly: the criteria's data is part of
+      -- the key
+      let D ← searchCriteria registry
+      let key := mixHash (mixHash (hash ctx) (hash registry)) (hash D)
       if let some hit := (← panelCache.get)[key]? then
         return some (.ok hit)
       try
@@ -421,7 +420,7 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
         -- the applicable-steps search is the same computation `chase` runs; a
         -- display panel must not be cut short by the default heartbeat budget
         let (_txt, svg, steps) ← Refutation.Checker.unlimited <|
-          evalWidgetData (← Lean.Meta.mkAppM ``Visualize.renderForWidget #[registry, refs, R, ctx])
+          evalWidgetData (← Lean.Meta.mkAppM ``Visualize.renderForWidget #[registry, refs, D, ctx])
         panelCache.modify fun c => (if c.size > 128 then {} else c).insert key (svg, steps)
         return some (.ok (svg, steps))
       catch e =>

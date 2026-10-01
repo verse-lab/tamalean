@@ -48,12 +48,11 @@ open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Pattern
 /-! ## A test aid: the steps of a synthesized plan -/
 
 /-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one, over
-the traces the criteria `R` keep. -/
+the traces the criteria keep, with their data `D`. -/
 def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    [ReductionEvidence R] (ctx : Ctx Sig) :
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (List String) :=
-  (Refutation.Search.synthPlan? registry refs R 26 ctx).map Refutation.Search.planTags
+  (Refutation.Search.synthPlan? registry refs D 26 ctx).map Refutation.Search.planTags
 
 open Lean Meta in
 private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
