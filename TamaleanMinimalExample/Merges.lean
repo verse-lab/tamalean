@@ -10,7 +10,8 @@ derives a `KU` or a `KD` fact that an earlier step concluded.  A second derivati
 knowledge adds nothing, since knowledge is persistent; their redundancy elimination drops it.
 Every model also registers the checker's evidence for them, so that the checker over its
 non-redundant traces merges two slots that log one `KU` (`Reduction.kuUnique`) or conclude one
-`KD` (`Reduction.kdUnique`), as Tamarin's simplifier does (`enforceNodeUniqueness`).
+`KD` (`Reduction.kdUnique`), and the search does so as soon as both are there, as Tamarin's
+simplifier does (`enforceNodeUniqueness`).
 
 What is checked here:
 
@@ -23,12 +24,17 @@ What is checked here:
 * the branches of the two merges, by `rfl`: the checker over non-redundant traces adds the
   equality of the slots, the checker over every trace rejects both, and so do criteria without
   the evidence;
+* `KU(x) @ #i & KU(x) @ #j ⇒ #i = #j`, Tamarin's N5↑ read as a lemma, proved by `certify` as an
+  explicit statement over non-redundant traces, in one merge; over every trace it is false (the
+  attacker may build a term twice), and `certify` fails there, saying how to state Tamarin's
+  reading;
 * the proofs' axioms.
 -/
 
 namespace TamaleanMinimalExample.Merges
 
 open TamaleanCore TamaleanCore.Refutation TamaleanCore.Refutation.Checker
+  TamaleanCore.Refutation.Interactive
 open TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.LemmaReuse
 
 private abbrev S := protocolSig
@@ -197,11 +203,83 @@ theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
 example : checkPlan registry [] distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
   decide
 
+/-! ## Tamarin's N5↑, read as a lemma -/
+
+set_option maxRecDepth 8000 in
+/-- **A `KU` is logged once, over non-redundant traces**: Tamarin's reading of the lemma, where the
+attacker derives each `KU` fact once.  `certify` merges the two loggings, and the equality of
+their slots contradicts the negated consequent: a plan of one step. -/
+theorem ku_once :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The search's plan is the merge, alone. -/
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  refute_enter
+  guard_plan_exactly "kuUnique"
+  certify_leaf
+
+/-!
+Over every trace the lemma is false: the attacker may build a term twice, a public name with two
+`pub` steps say.  `certify` fails there: with the merge out of reach, the two `KU` are trivial
+goals, as in Tamarin, and nothing is left to do on the branch, a candidate attack.  The failure
+says why the bridge does not apply (the lemma mentions `KU`) and how to state Tamarin's reading.
+-/
+
+/--
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
+  trivial goals left, as in Tamarin: KU(?0) at #0, KU(?0) at #1
+note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  KU(?0)
+■ #1  KU(?0)
+constraints: #0 ≠ #1
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+example : tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j := by
+  certify
+
+/-- The counterexample over every trace: `pub` twice. -/
+private def twice : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.pub S, vals [A]), (AttackerRules.pub S, vals [A])]
+
+example : (registry.replay twice).isSome = true := by decide
+
+/-- It derives `KU('A')` twice, which the merges drop to once. -/
+example : (registry.traceOf twice).map (·.label) = [{GAction.KU A}, {GAction.KU A}] := by decide
+example : (criteria.eliminate (registry.traceOf twice)).length = 1 := by decide
+
 /-! ## Axioms -/
+
+open Lean Meta in
+/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
+private partial def proofConstants (thm : Name) : MetaM NameSet := do
+  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
+    let some info := (← getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+run_meta do
+  let consts ← proofConstants ``ku_once
+  for c in [``checkPlanR_sound, ``Reduction.kuUnique] do
+    unless consts.contains c do throwError "the proof of ku_once does not mention {c}"
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``eliminate_dt, ``dt_valid, ``distinctCtx_not_realized,
+  for thm in [``ku_once, ``eliminate_dt, ``dt_valid, ``distinctCtx_not_realized,
       ``TamaleanCore.mergeEliminate_valid, ``TamaleanCore.mergeEliminate_traces,
       ``TamaleanCore.mergeEliminate_mergedBy, ``TamaleanCore.kuFreeLabels_mergeEliminate,
       ``TamaleanCore.mergeEliminate_sublist, ``TamaleanCore.MergedBy.conclusionOnly,
@@ -221,6 +299,7 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
+#print axioms ku_once
 #print axioms TamaleanCore.mergeEliminate_valid
 #print axioms TamaleanCore.mergeEliminate_mergedBy
 #print axioms TamaleanCore.kuLogged_unique

@@ -26,11 +26,13 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
-* **eager splitting** over non-redundant traces: a logged `KU` of an application of a
-  transparent constructor the model's criteria split (`CriteriaData.transparent`), a pair say,
-  is split into its components' `KU` before any other move (`eagerSplitMoves`), as Tamarin's
-  `insertAction` does, and neither it nor a reachable `KU` of such a term is ever solved as a
-  goal;
+* **eager merging and splitting** over non-redundant traces: two slots logging one `KU`, or
+  recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
+  simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
+  is solved by the older one's; then a logged `KU` of an application of a transparent constructor
+  the model's criteria split (`CriteriaData.transparent`), a pair say, is split into its
+  components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a
+  reachable `KU` of such a term is ever solved as a goal;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
@@ -39,12 +41,13 @@ The solver contributes only *choice*:
 
 The search runs over the traces a model's redundancy criteria keep when the goal was entered
 over them, and over every trace otherwise.  It takes the data the checker reads from the criteria
-(`Checker.CriteriaData`, empty over every trace), and uses of it the heads to split eagerly and the
-forbidden patterns' checks: `goGreedyMin` closes a leaf one of them matches (`patternCloses`), as
-Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
-its plans with `checkPlanR`.  A plan that splits no pair and closes no leaf by a pattern is one
-`checkPlan` accepts; `synthPlanReport` says which kind a plan is.  The step tactics' search
-(`nodeStep`, `outline`) closes leaves by the checker's closer only.
+(`Checker.CriteriaData`, empty over every trace), and uses of it the heads to split eagerly, the
+merges the evidence enables, and the forbidden patterns' checks: `goGreedyMin` closes a leaf one of
+them matches (`patternCloses`), as Tamarin's solver rejects a constraint system with a forbidden
+`KD` (`hasForbiddenKD`), and checks its plans with `checkPlanR`.  A plan that neither splits nor
+merges and closes no leaf by a pattern is one `checkPlan` accepts; `synthPlanReport` says which
+kind a plan is.  The step tactics' search (`nodeStep`, `outline`) closes leaves by the checker's
+closer only.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` (or `checkPlanR`/`checkPlanR_sound`) re-checks whatever is emitted.
@@ -397,19 +400,77 @@ def kuLoggedBefore (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Boo
     | .formula (.atom true (.action (.KU t') p)) => t' == t && ctx.contains (Constraint.ltIdx p s)
     | _ => false
 
+/-! ## Merging repeated knowledge
+
+Over non-redundant traces, a model's criteria may make the attacker derive each `KU` and each
+`KD` fact once (Tamarin's normal-form conditions N5↑ and N5↓), which the checker uses to merge two
+slots logging one `KU` (`Reduction.kuUnique`) or recording one conclusion `KD`
+(`Reduction.kdUnique`).  As Tamarin's simplifier does (`enforceNodeUniqueness`,
+`Theory/Constraint/Solver/Simplify.hs`), the search merges them as soon as both are there, before
+any other move: a younger slot is merged into the oldest of its kind, as Tamarin keeps the first
+node of the ones it merges.  A logged `KU` merged into an older one is then solved by it: it gets
+no origin of its own, and is not split again. -/
+
+/-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
+`KU`, and the context has `KU t` logged at an older slot `#i` with `#i = #s` (`kuUnique`). -/
+def kuMergedAway (D : CriteriaData Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
+    Bool :=
+  D.kuUnique && ctx.any fun c => match c with
+    | .formula (.atom true (.action (.KU t') i)) =>
+        t' == t && decide (i.val < s.val) && ctx.contains (Constraint.eqIdx i s)
+    | _ => false
+
+/-- The pairs of slots of `slots` to merge: every slot with an older one of the same term, merged
+into the oldest of them, unless the context already has their equality. -/
+def mergePairs (ctx : Ctx Sig) (slots : List (Sig.GTermPattern × TimeMetaId)) :
+    List (Sig.GTermPattern × TimeMetaId × TimeMetaId) :=
+  slots.filterMap fun (t, j) =>
+    let older := (slots.filter fun (t', i) => t' == t && decide (i.val < j.val)).map (·.2)
+    match older.foldl (fun m i => match m with
+        | some k => if i.val < k.val then some i else some k
+        | none => some i) none with
+    | some i => if ctx.contains (Constraint.eqIdx i j) then none else some (t, i, j)
+    | none => none
+
+/-- **The merge moves**: `kuUnique t i j` for every logged `KU t` at `#j` with an older logging
+`#i` of it, `#i` the oldest, not merged yet; and `kdUnique t i j` likewise for the recorded
+conclusions `KD t`; each when the criteria's evidence enables it. -/
+def mergeMoves (D : CriteriaData Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let ku := if D.kuUnique then
+      (mergePairs ctx ((observedList ctx).filterMap fun (A, s) => match A with
+        | .KU t => some (t, s)
+        | _ => none)).map fun (t, i, j) => Reduction.kuUnique t i j
+    else []
+  let kd := if D.kdUnique then
+      (mergePairs ctx (ctx.filterMap fun c => match c with
+        | .conclusionAt (.KD t) s => some (t, s)
+        | _ => none)).map fun (t, i, j) => Reduction.kdUnique t i j
+    else []
+  ku ++ kd
+
 /-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
-is not split yet, then `kuLog` on every reachable `KU` of such a term that is not logged yet. -/
+is not split yet, nor merged into an older one, then `kuLog` on every reachable `KU` of such a
+term that is not logged yet. -/
 def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   if D.transparent.isEmpty then [] else
   let splits := (observedList ctx).filterMap fun (A, j) => match A with
-    | .KU t => if splitsKU registry D t && !splitDone ctx t j then some (.kuImplicit t j) else none
+    | .KU t =>
+        if splitsKU registry D t && !splitDone ctx t j && !kuMergedAway D ctx t j then
+          some (.kuImplicit t j)
+        else none
     | _ => none
   let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
     | .KU t => if splitsKU registry D t && !kuLoggedBefore ctx t s then some (.kuLog t s)
         else none
     | _ => none
   splits ++ logs
+
+/-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
+merge the logging into an older one. -/
+def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
+  splitsKU registry D t || kuMergedAway D ctx t s
 
 /-! ## Move families
 
@@ -974,17 +1035,17 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
 at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
 anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through.  A `KU`
-the criteria split (`split`) has no origin move: its split solves it.  A `KU t` whose
-deconstruction the criteria forbid (`kdForbidden`) has its origin taken: the rules that log it,
-whose `coerce` branch a forbidden pattern closes, as Tamarin solves such a `KU` goal by its
-construction rules alone. -/
-def originMove? (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig)
-    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
+the criteria settle otherwise (`settled t s`) has no origin move: its split, or the older logging
+it is merged into, solves it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`)
+has its origin taken: the rules that log it, whose `coerce` branch a forbidden pattern closes, as
+Tamarin solves such a `KU` goal by its construction rules alone. -/
+def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
+    (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) : Option (Reduction Sig) :=
   if hasRuleAt ctx s then none else
   match A with
   | .KU t =>
-      if split t then none else
+      if settled t s then none else
       if kdForbidden t then some r else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
@@ -998,15 +1059,15 @@ def originMove? (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo
 /-- `actionOrigin A` for observed actions whose slot carries no rule identity
 yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
 observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
-def actionOriginMoves (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig := {})
-    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) :
+def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
+    (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) :
     List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
-  (newest.filterMap fun (A, s) => originMove? split ctx memo A s (.actionOrigin A) kdForbidden)
+  (newest.filterMap fun (A, s) => originMove? settled ctx memo A s (.actionOrigin A) kdForbidden)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? split ctx memo A s (.actionOriginAt A s) kdForbidden)
+    else originMove? settled ctx memo A s (.actionOriginAt A s) kdForbidden)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -1294,7 +1355,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
-      (actionOriginMoves (splitsKU registry D) ctx memo (kdForbidden D))
+      (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D))
   let main :=
     consumesMoves registry ctx
     ++ origins
@@ -1443,16 +1504,18 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
-progress, paired with their successor contexts, in ranking order.  An eager split the criteria's
-data `D` names (`eagerSplitMoves`) is returned first and alone; then, before the first step, a
+progress, paired with their successor contexts, in ranking order.  A merge or an eager split the
+criteria's data `D` enables (`mergeMoves`, `eagerSplitMoves`) is returned first and alone; then,
+before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
 accepted. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
-  -- eager splitting first, and alone: Tamarin splits a pair's `KU` as soon as it appears
-  let eager := (eagerSplitMoves registry D ctx).findSome? fun r =>
+  -- merges and eager splits first, and alone: Tamarin merges repeated knowledge in its
+  -- simplifier and splits a pair's `KU` as soon as it appears
+  let eager := (mergeMoves D ctx ++ eagerSplitMoves registry D ctx).findSome? fun r =>
     match checkReductionPrunedR registry refs D ctx r with
     | some [] => some [(r, [])]
     | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none
@@ -1518,8 +1581,9 @@ and `rewriteObserved` only from `equationMoves`; the closing suffix builds its o
 def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
-  -- eager splitting is simplification too, and ends: every split is of a smaller term
-  | .kuImplicit _ _ => true
+  -- eager splitting and merging are simplification too, and end: every split is of a smaller
+  -- term, and every merge equates two slots the context has
+  | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ => true
   | _ => false
 
 /-! ## Debug aids (test-file only) -/
