@@ -1488,52 +1488,28 @@ from those symbols) and the query itself (`hokt`).  A third — the recorded pre
 def derivedFreshKD_along (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))
-    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
-    (hps : ps.all protoConcludesNoAttacker = true)
-    (hdecon : axioms.all axiomDeconWF = true)
-    (hpayload : registry.freshPayloadCheck = true)
-    (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
-    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
-    (hwfout : outputsPosWFAlong registry axioms argwise = true)
+    (_hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (_hps : ps.all protoConcludesNoAttacker = true)
+    (_hdecon : axioms.all axiomDeconWF = true)
+    (_hpayload : registry.freshPayloadCheck = true)
+    (_hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
+    (_hwfout : outputsPosWFAlong registry axioms argwise = true)
     (atomic : GProtocolRule Sig → TermMetaId → Bool)
-    (hatomOK : collectAtomicOK registry axioms atomic = true)
-    (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+    (_hatomOK : collectAtomicOK registry axioms atomic = true)
+    (_horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       Anchoring.AtomicOracleNorm registry atomic dt)
-    (hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
+    (_hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
     RefinedSources registry (.KD t) where
   alternatives := fun ctx =>
     (honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
         some (freshKDCases registry axioms t sr.2 sr.1 ctx)
       else none
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion rfl (heq_of_eq hcases)
-    simp only [Option.bind_some] at hcases
-    split at hcases
-    case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
-    case isTrue hpinok =>
-    simp only [Option.some.injEq] at hcases
-    subst hcases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKD⟩ := henv _ hknow
-    rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
-    obtain ⟨hkeyed, hwalk⟩ := hwfout
-    · exact freshKD_analysis_law registry axioms ps hrules hps hdecon hpayload hflat
-        hal.patternLaw (argClosed_argwiseAlong argwise)
-        (keyedPatternsOK_of_keyedPatternsB hkeyed)
-        hwalk atomic hatomOK horacle hwf t hokt htr hfu henv hguard hpinok
-        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
-        (Nat.le_refl _) hpre hKD
 
-/-- **The flattened atomic `KU` source under the pattern-local gate** — `derivedFreshKUFlat`
-over a carrier that is argument-wise at the symbols the derivation reads.  Same hypotheses as
-`derivedFreshKD_along`: the coercion hop needs nothing extra of the carrier, because the `KU`
-promise already makes a construction step's conclusion visibly `f`-headed
-(`honestFresh_KU_source_KD_law`). -/
-def derivedFreshKUFlat_along (registry : GRuleRegistry Sig)
+/-- The certificate of `derivedFreshKD_along`. -/
+theorem derivedFreshKD_along_sound (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
@@ -1549,30 +1525,94 @@ def derivedFreshKUFlat_along (registry : GRuleRegistry Sig)
       Anchoring.AtomicOracleNorm registry atomic dt)
     (hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
+    (derivedFreshKD_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
+      hatomOK horacle hwf t hokt).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  dsimp only at hcases
+  rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
+  · exact Option.noConfusion rfl (heq_of_eq hcases)
+  simp only [Option.bind_some] at hcases
+  split at hcases
+  case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
+  case isTrue hpinok =>
+  simp only [Option.some.injEq] at hcases
+  subst hcases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKD⟩ := henv _ hknow
+  rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
+  obtain ⟨hkeyed, hwalk⟩ := hwfout
+  · exact freshKD_analysis_law registry axioms ps hrules hps hdecon hpayload hflat
+      hal.patternLaw (argClosed_argwiseAlong argwise)
+      (keyedPatternsOK_of_keyedPatternsB hkeyed)
+      hwalk atomic hatomOK horacle hwf t hokt htr hfu henv hguard hpinok
+      (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      (Nat.le_refl _) hpre hKD
+
+/-- **The flattened atomic `KU` source under the pattern-local gate** — `derivedFreshKUFlat`
+over a carrier that is argument-wise at the symbols the derivation reads.  Same hypotheses as
+`derivedFreshKD_along`: the coercion hop needs nothing extra of the carrier, because the `KU`
+promise already makes a construction step's conclusion visibly `f`-headed
+(`honestFresh_KU_source_KD_law`). -/
+def derivedFreshKUFlat_along (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
+    (_hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (_hps : ps.all protoConcludesNoAttacker = true)
+    (_hdecon : axioms.all axiomDeconWF = true)
+    (_hpayload : registry.freshPayloadCheck = true)
+    (_hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
+    (_hwfout : outputsPosWFAlong registry axioms argwise = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (_hatomOK : collectAtomicOK registry axioms atomic = true)
+    (_horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracleNorm registry atomic dt)
+    (_hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
     RefinedSources registry (.KU t) where
   alternatives := fun ctx =>
     (honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
         some (freshKDCases registry axioms t sr.2 sr.1 ctx)
       else none
-  sound := by
-    intro dt htr hfu ctx cases hcases querySlot hknow hreal
-    rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
-    · exact Option.noConfusion rfl (heq_of_eq hcases)
-    simp only [Option.bind_some] at hcases
-    split at hcases
-    case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
-    case isTrue hpinok =>
-    simp only [Option.some.injEq] at hcases
-    subst hcases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
-    obtain ⟨hkeyed, hwalk⟩ := hwfout
-    · exact freshKUFlat_analysis_law registry axioms ps hrules hps hdecon hpayload hflat
-        hal.patternLaw (argClosed_argwiseAlong argwise)
-        (keyedPatternsOK_of_keyedPatternsB hkeyed)
-        hwalk atomic hatomOK horacle hwf t hokt
-        htr hfu henv hguard hpinok hknow
+
+/-- The certificate of `derivedFreshKUFlat_along`. -/
+theorem derivedFreshKUFlat_along_sound (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (ps : List (GLawfulProtocolRule Sig))
+    (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
+    (hps : ps.all protoConcludesNoAttacker = true)
+    (hdecon : axioms.all axiomDeconWF = true)
+    (hpayload : registry.freshPayloadCheck = true)
+    (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (hwfout : outputsPosWFAlong registry axioms argwise = true)
+    (atomic : GProtocolRule Sig → TermMetaId → Bool)
+    (hatomOK : collectAtomicOK registry axioms atomic = true)
+    (horacle : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      Anchoring.AtomicOracleNorm registry atomic dt)
+    (hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
+    (derivedFreshKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout
+      atomic hatomOK horacle hwf t hokt).Sound := by
+  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  dsimp only at hcases
+  rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
+  · exact Option.noConfusion rfl (heq_of_eq hcases)
+  simp only [Option.bind_some] at hcases
+  split at hcases
+  case isFalse => exact Option.noConfusion rfl (heq_of_eq hcases)
+  case isTrue hpinok =>
+  simp only [Option.some.injEq] at hcases
+  subst hcases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
+  obtain ⟨hkeyed, hwalk⟩ := hwfout
+  · exact freshKUFlat_analysis_law registry axioms ps hrules hps hdecon hpayload hflat
+      hal.patternLaw (argClosed_argwiseAlong argwise)
+      (keyedPatternsOK_of_keyedPatternsB hkeyed)
+      hwalk atomic hatomOK horacle hwf t hokt
+      htr hfu henv hguard hpinok hknow
 
 /-- **The flattened anchored `KU` source, at the law level.**  The coercion hop *and* the
 anchored `KD` hop are pre-composed, so `KU(f args)` splits directly into `[Out (f args)]`
@@ -1717,11 +1757,11 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
 `anchoredKUFlat` over a carrier that is not syntactic but is argument-wise at the symbols the
 derivation reads.  The gate is `DerivedSources.derivedGateAlong` at the query `KU(f args)`:
 exactly the `KD` and `KU` patterns of the registry plus the query itself. -/
-def anchoredKUFlat_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+def anchoredKUFlat_along (registry : GRuleRegistry Sig) (_hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
     (f : Sig.FunSym) (args : List Sig.GTermPattern)
-    (hgate : derivedGateAlong registry argwise (.KU (.func f args)) = true)
-    (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+    (_hgate : derivedGateAlong registry argwise (.KU (.func f args)) = true)
+    (_hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt (.func f args)) :
     RefinedSources registry (.KU (.func f args)) where
   alternatives := fun _ =>
@@ -1729,11 +1769,19 @@ def anchoredKUFlat_along (registry : GRuleRegistry Sig) (hstd : registry.Standar
             ingredientFacts := [.Out (.func f args)] },
           { description := "construct",
             ingredientFacts := args.map GFactPattern.KU }]
-  sound := by
-    rw [derivedGateAlong, Bool.and_eq_true, Bool.and_eq_true] at hgate
-    obtain ⟨⟨hkd, hku⟩, hokq⟩ := hgate
-    exact anchoredKUFlat_sound_law registry hstd hal.patternLaw
-      (argClosed_argwiseAlong argwise) (kdPatternsOK_of_kdPatternsB hkd)
-      (kuPatternsOK_of_kuPatternsB hku) f args (by simpa using hokq) hmax
+
+/-- The certificate of `anchoredKUFlat_along`. -/
+theorem anchoredKUFlat_along_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (f : Sig.FunSym) (args : List Sig.GTermPattern)
+    (hgate : derivedGateAlong registry argwise (.KU (.func f args)) = true)
+    (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
+      SelfAnchored registry dt (.func f args)) :
+    (anchoredKUFlat_along registry hstd hal f args hgate hmax).Sound := by
+  rw [derivedGateAlong, Bool.and_eq_true, Bool.and_eq_true] at hgate
+  obtain ⟨⟨hkd, hku⟩, hokq⟩ := hgate
+  exact anchoredKUFlat_sound_law registry hstd hal.patternLaw
+    (argClosed_argwiseAlong argwise) (kdPatternsOK_of_kdPatternsB hkd)
+    (kuPatternsOK_of_kuPatternsB hku) f args (by simpa using hokq) hmax
 
 end TamaleanCore.DerivedSources.Keyed

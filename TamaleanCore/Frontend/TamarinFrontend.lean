@@ -936,12 +936,15 @@ def builtinWhy (tables : Tables) : String :=
 The registry's carrier is structural (`GTheory.ofRTheoryCS`), argument-wise at every
 constructor.  The frontend computes the anchored heads (`RegistrySources.anchoredHeads`) with
 the compiled code and passes them as data, then evaluates the registry checks through the
-kernel.  Only if they pass does it emit the instance, whose checks `decide +kernel` replays, so
-the generated code always compiles; otherwise it registers which checks fail as the registry's
-`SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
+kernel.  Only if they pass does it emit the instance, after the theorem `<registry>_sourcesCheck`
+whose proof `decide +kernel` replays the checks, so the generated code always compiles; and the
+sources' certificate, an instance of `CertifiedSources` proved by
+`derivedDefaultSourcesStructural_sound` from the same theorem.  Otherwise it registers which
+checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
-does a `local instance` in a file that wants other sources.  The sources are proof aids: each
-carries its soundness proof, and none changes what a lemma means. -/
+does a `local instance` in a file that wants other sources.  The sources are proof aids: the
+`DefaultSources` instance registers their data, the `CertifiedSources` instance their
+certificate, and none changes what a lemma means. -/
 def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
   -- Untrusted data: a head the walk rejects makes the kernel check below fail, never unsound.
   let heads : List String ← do
@@ -958,8 +961,13 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
   let checks := s!"TamaleanCore.RegistrySources.structuralChecks {args}"
   let build := s!"TamaleanCore.RegistrySources.derivedDefaultSourcesStructural {args} rfl"
   if (← liftTermElabM do kernelBool? (← elabGenerated check)) == some true then
+    let checked := s!"{registry}_sourcesCheck"
+    emitCmd s!"theorem {checked} : {check} = true := by decide +kernel"
     emitCmd (s!"instance (priority := mid) : TamaleanCore.DefaultSources {registry} :=\n" ++
-      s!"  ⟨{build} (by decide +kernel)⟩")
+      s!"  ⟨{build} {checked}⟩")
+    emitCmd (s!"instance : TamaleanCore.CertifiedSources ({build} {checked}) :=\n" ++
+      s!"  ⟨TamaleanCore.RegistrySources.derivedDefaultSourcesStructural_sound {args} rfl " ++
+        s!"{checked}⟩")
   else
     let failed : List String ← do
       try

@@ -6,7 +6,7 @@ import TamaleanCore.Theory.ACNormalizeSpec
 # `clash`, gated by what a normalizer preserves
 
 `clash` is the checker's "these two patterns cannot denote the same term" test, and
-`rawSources.complete` is proved *from* its soundness — so modulo an equational theory,
+`rawSources_sound` is proved *from* its soundness — so modulo an equational theory,
 where the semantics compare *normal forms*, a wrong `clash` costs soundness.
 
 This file states the test once, for any normalizer `N`, parameterised by two per-symbol

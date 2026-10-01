@@ -864,34 +864,40 @@ theorem cases_realize (hk : Checked V registry thys axioms ps P) (m k : Sig.GTer
     · rw [evalT_KU]; exact h.2
 
 /-- The refined sources of `KU(sym(m, k))`. -/
-def refinedKU (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
+def refinedKU (_hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
     RefinedSources registry (.KU (.func V.sym [m, k])) where
   alternatives := fun _ => some (cases V.sym m k)
-  sound := by
-    intro dt htr hfu ctx cs hcs querySlot hknow hreal
-    simp only [Option.some.injEq] at hcs
-    subst cs
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hF⟩ := henv _ hknow
-    have hq : querySlot.val < ctxSlotCeil ctx :=
-      slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
-    rw [evalT_KU, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
-    exact cases_realize hk m k htr hfu tv iv henv hq (.inl ⟨state, hpre, by simpa using hF⟩)
+
+/-- The certificate of `refinedKU`. -/
+theorem refinedKU_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
+    (refinedKU hk m k).Sound := by
+  intro dt htr hfu ctx cs hcs querySlot hknow hreal
+  simp only [Option.some.injEq] at hcs
+  subst cs
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hF⟩ := henv _ hknow
+  have hq : querySlot.val < ctxSlotCeil ctx :=
+    slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
+  rw [evalT_KU, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
+  exact cases_realize hk m k htr hfu tv iv henv hq (.inl ⟨state, hpre, by simpa using hF⟩)
 
 /-- The refined sources of `KD(sym(m, k))`. -/
-def refinedKD (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
+def refinedKD (_hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
     RefinedSources registry (.KD (.func V.sym [m, k])) where
   alternatives := fun _ => some (cases V.sym m k)
-  sound := by
-    intro dt htr hfu ctx cs hcs querySlot hknow hreal
-    simp only [Option.some.injEq] at hcs
-    subst cs
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hF⟩ := henv _ hknow
-    have hq : querySlot.val < ctxSlotCeil ctx :=
-      slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
-    rw [evalT_KD, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
-    exact cases_realize hk m k htr hfu tv iv henv hq (.inr ⟨state, hpre, by simpa using hF⟩)
+
+/-- The certificate of `refinedKD`. -/
+theorem refinedKD_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
+    (refinedKD hk m k).Sound := by
+  intro dt htr hfu ctx cs hcs querySlot hknow hreal
+  simp only [Option.some.injEq] at hcs
+  subst cs
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hF⟩ := henv _ hknow
+  have hq : querySlot.val < ctxSlotCeil ctx :=
+    slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
+  rw [evalT_KD, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
+  exact cases_realize hk m k htr hfu tv iv henv hq (.inr ⟨state, hpre, by simpa using hF⟩)
 
 private abbrev mv (i : Nat) : Sig.GTermPattern := .metaVar ⟨i⟩
 
@@ -920,6 +926,22 @@ def originKD (hk : Checked V registry thys axioms ps P) : SourceRefinement regis
 /-- **The keyed-origin sources** of a checked model: `KU` and `KD` of `sym(?0, ?1)`. -/
 def sources (hk : Checked V registry thys axioms ps P) : List (SourceRefinement registry) :=
   [originKU hk, originKD hk]
+
+/-- The certificate of `originKU`. -/
+theorem originKU_sound (hk : Checked V registry thys axioms ps P) : (originKU hk).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (refinedKU_sound hk _ _)
+
+/-- The certificate of `originKD`. -/
+theorem originKD_sound (hk : Checked V registry thys axioms ps P) : (originKD hk).Sound :=
+  fun _ => (registry.rawSources_sound _).withRefined (refinedKD_sound hk _ _)
+
+/-- **The keyed-origin sources are sound.** -/
+theorem sources_sound (hk : Checked V registry thys axioms ps P) :
+    ∀ r ∈ sources hk, r.Sound := by
+  simp only [sources, List.mem_cons, List.not_mem_nil, or_false]
+  rintro r (rfl | rfl)
+  · exact originKU_sound hk
+  · exact originKD_sound hk
 
 end Origin
 

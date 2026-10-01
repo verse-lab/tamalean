@@ -57,8 +57,13 @@ honest fresh name. -/
 def source : SourceRefinement registry :=
   tableSources registry xorOpen law consts payload registry_frFromFresh table table_valid
 
+theorem source_sound : source.Sound :=
+  tableSources_sound registry xorOpen law consts payload registry_frFromFresh table table_valid
+
 /-- The default sources for LAK06's registry: the exposure source, which matches every `KU`
 fact. -/
 instance : DefaultSources registry := ⟨[source]⟩
+
+instance : CertifiedSources [source] := ⟨by simp only [List.mem_singleton, forall_eq]; exact source_sound⟩
 
 end TamaleanXorExample.LAK06.ExposureLaw

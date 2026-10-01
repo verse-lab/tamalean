@@ -432,7 +432,9 @@ end Plain
 section Sound
 
 variable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-  (R : RedundancyCriteria registry) [ReductionEvidence R]
+  (hrefs : ∀ r ∈ refs, r.Sound) (R : RedundancyCriteria registry) [ReductionEvidence R]
+
+include hrefs
 
 /-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
 realized: some case is.  An arm for a reduction that needs non-redundant traces uses `hn` with
@@ -448,9 +450,9 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
           ReductionEvidence.transparent_sound hv hn ctx t j ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R (by simpa using hk)] at hred
-    exact checkReduction_sound registry refs hv.1 hv.2 ctx r ctxs hred hreal
+    exact checkReduction_sound registry refs hrefs hv.1 hv.2 ctx r ctxs hred hreal
 
-omit [ReductionEvidence R] in
+omit hrefs [ReductionEvidence R] in
 /-- The leaf closer over non-redundant traces is sound on them: `checkCloserT` on every trace, a
 forbidden pattern on the traces the criteria keep. -/
 theorem checkCloserR_sound {dt : GDetailedTrace Sig} (hn : R.NonRedundant dt)
@@ -473,7 +475,7 @@ theorem checkReductionPrunedR_sound {dt : GDetailedTrace Sig} (hv : registry.Val
   simp only [Option.map_some, Option.some.injEq] at hred
   subst hred
   obtain ⟨ctx', hmem, hreal'⟩ :=
-    checkReductionR_sound registry refs R hv hn ctx r full hfull hreal
+    checkReductionR_sound registry refs hrefs R hv hn ctx r full hfull hreal
   refine ⟨ctx', List.mem_filter.mpr ⟨hmem, ?_⟩, hreal'⟩
   by_contra hcl
   simp only [Bool.not_eq_true', Bool.not_eq_false] at hcl
@@ -488,9 +490,11 @@ theorem checkReductionPrunedR_step {dt : GDetailedTrace Sig} (hv : registry.Vali
     CtxRealized registry dt ctx → False :=
   fun hreal =>
     let ⟨ctx', hmem, hreal'⟩ :=
-      checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal
+      checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal
     hcases ctx' hmem hreal'
 
+-- the companion theorem uses `hrefs` only through the mutual call
+set_option linter.unusedSectionVars false in
 mutual
 /-- **The checker over non-redundant traces is sound**: if `checkPlanR` accepts a plan in a
 context realized on a valid trace that the criteria keep, the context is contradictory. -/
@@ -509,7 +513,7 @@ theorem checkPlanR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
       simp only [Bool.and_eq_true, beq_iff_eq] at hchk
       obtain ⟨hlen, hlist⟩ := hchk
       exact checkPlanListR_sound hv hn ctxs cases hlist hlen
-        (checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal)
+        (checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal)
 /-- Companion induction for `checkPlanR_sound`. -/
 theorem checkPlanListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
@@ -529,6 +533,8 @@ theorem checkPlanListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace
   | _ :: _, [], _, hlen, _ => by simp at hlen
 end
 
+-- the companion theorem uses `hrefs` only through the mutual call
+set_option linter.unusedSectionVars false in
 mutual
 /-- **Open-leaf soundness over non-redundant traces**, as `checkPlanLeaves_sound`. -/
 theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
@@ -556,7 +562,7 @@ theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTra
       · simp only [hlen, ↓reduceIte] at hchk'
         exact checkPlanLeavesListR_sound hv hn ctxs cases leaves hchk'
           (by simpa using hlen) hleaves
-          (checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal)
+          (checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal)
       · simp only [hlen, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hchk'
 /-- Companion induction for `checkPlanLeavesR_sound`. -/
 theorem checkPlanLeavesListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
@@ -602,7 +608,7 @@ theorem leavesClosedR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace 
   | none => rw [hchk] at hclosed; exact hclosed
   | some leaves =>
     rw [hchk] at hclosed
-    exact checkPlanLeavesR_sound registry refs R hv hn plan ctx leaves hchk hclosed hreal
+    exact checkPlanLeavesR_sound registry refs hrefs R hv hn plan ctx leaves hchk hclosed hreal
 
 end Sound
 

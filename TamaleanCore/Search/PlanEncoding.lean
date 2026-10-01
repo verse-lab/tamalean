@@ -409,14 +409,14 @@ def checkPlanData (registry : GRuleRegistry Sig)
   | none => false
 
 theorem checkPlanData_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry))
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (d : PlanD)
     (h : checkPlanData registry refs ctx d = true) :
     CtxRealized registry dt ctx → False := by
   unfold checkPlanData at h
   split at h
-  · exact checkPlan_sound registry refs htr hfu _ ctx h
+  · exact checkPlan_sound registry refs hrefs htr hfu _ ctx h
   · exact absurd h (by simp)
 
 end TamaleanCore.Refutation.Checker

@@ -166,7 +166,8 @@ theorem sk_const_fresh {dt : GDetailedTrace protocolSig}
     simpa [valOf, hna, hns] using h
   obtain ⟨p, hp, _hpi, hrule, hconcl, hside, _s0, _hpre0, _hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.Sk
-      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer htr hpre hmem
+      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer
+        (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Sk
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩])).rules =
       [Register_key] := by rfl
@@ -205,7 +206,8 @@ theorem pubk_const {dt : GDetailedTrace protocolSig}
     simpa [valOf, hna, hnq] using h
   obtain ⟨p, hp, _hpi, hrule, hconcl, hside, _s0, _hpre0, _hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.Pubk
-      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer htr hpre hmem
+      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer
+        (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Pubk
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩])).rules =
       [Register_key] := by rfl
@@ -244,7 +246,8 @@ theorem setupAlice_key_fresh {dt : GDetailedTrace protocolSig}
   obtain ⟨p, hp, _hpi, hrule, hconcl, _hside, s0, hpre0, hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.Setup_Alice
       [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩,
-        .metaVar ⟨4⟩])).producer htr hpre hmem
+        .metaVar ⟨4⟩])).producer
+          (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Setup_Alice
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩, .metaVar ⟨2⟩,
         .metaVar ⟨3⟩, .metaVar ⟨4⟩])).rules = [Alice_init] := by rfl
@@ -287,7 +290,8 @@ theorem stAlice1_key_fresh {dt : GDetailedTrace protocolSig}
   obtain ⟨p, hp, _hpi, hrule, hconcl, _hside, s0, hpre0, hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.St_Alice_1
       [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩, .metaVar ⟨4⟩,
-        .metaVar ⟨5⟩])).producer htr hpre hmem
+        .metaVar ⟨5⟩])).producer
+          (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.St_Alice_1
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩, .metaVar ⟨2⟩,
         .metaVar ⟨3⟩, .metaVar ⟨4⟩, .metaVar ⟨5⟩])).rules = [Alice_send] := by rfl
@@ -337,7 +341,8 @@ theorem setupBob_facts {dt : GDetailedTrace protocolSig}
   obtain ⟨p, hp, _hpi, hrule, hconcl, _hside, s0, hpre0, hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.Setup_Bob
       [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩,
-        .metaVar ⟨4⟩])).producer htr hpre hmem
+        .metaVar ⟨4⟩])).producer
+          (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Setup_Bob
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩, .metaVar ⟨2⟩,
         .metaVar ⟨3⟩, .metaVar ⟨4⟩])).rules = [Bob_init] := by rfl

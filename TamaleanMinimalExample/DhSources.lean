@@ -149,6 +149,10 @@ theorem expTable_valid :
 def expRefined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
   Exposure.tableRefined registry dhOpen law consts payload frFromFresh expTable expTable_valid t
 
+theorem expRefined_sound (t : protocolSig.GTermPattern) : (expRefined t).Sound :=
+  Exposure.tableRefined_sound registry dhOpen law consts payload frFromFresh expTable
+    expTable_valid t
+
 /-! ## Honest DH keys -/
 
 /-- The view: `exp`, the carrier's argument-wise heads, and the destructors' open positions. -/
@@ -197,6 +201,10 @@ def keyRefined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) 
   Theories.DH.PossCover.keyRefined registry possView carrier rfl names possTable
     possTable_valid payload frFromFresh t
 
+theorem keyRefined_sound (t : protocolSig.GTermPattern) : (keyRefined t).Sound :=
+  Theories.DH.PossCover.keyRefined_sound registry possView carrier rfl names possTable
+    possTable_valid payload frFromFresh t
+
 /-! ## The default sources -/
 
 /-- The `KU` source: the exposure analysis for an honest name, then the possibility analysis
@@ -204,8 +212,15 @@ for an honest DH key, then the raw sources. -/
 def kuSource : SourceRefinement registry :=
   Exposure.kuSources registry fun t => (expRefined t).orElse (keyRefined t)
 
+theorem kuSource_sound : kuSource.Sound :=
+  Exposure.kuSources_sound registry fun t =>
+    RefinedSources.orElse_sound (expRefined_sound t) (keyRefined_sound t)
+
 /-- The default sources for `Dh.registry`: the signature source, then the generic `KU` source,
 which matches every `KU` fact and so comes last. -/
 instance : DefaultSources registry := ⟨KeyedOrigin.sources sigChecked ++ [kuSource]⟩
+
+instance : CertifiedSources (KeyedOrigin.sources sigChecked ++ [kuSource]) :=
+  ⟨by simpa [or_imp, forall_and] using ⟨KeyedOrigin.sources_sound sigChecked, kuSource_sound⟩⟩
 
 end TamaleanMinimalExample.DhSources

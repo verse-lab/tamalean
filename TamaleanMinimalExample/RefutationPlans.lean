@@ -350,7 +350,7 @@ example :
 
 set_option maxRecDepth 8000 in
 /-- The requested first secrecy theorem, proved by the supplied finite plan and
-the proof-carrying AND--OR sources. -/
+the certified AND--OR sources. -/
 theorem nonce_secrecy_check : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
   check nonceSecrecyWoHonestyPlan using minimalPSKSources
@@ -895,15 +895,23 @@ renamed meta and with a structured term, while a `KD` query correctly falls back
 private def reversedSources {F : GFactPattern protocolSig}
     (sources : Sources registry F) : Sources registry F where
   rules := sources.rules.reverse
-  subset := fun _ h => sources.subset (by simpa using h)
+
+private theorem reversedSources_sound {F : GFactPattern protocolSig}
+    {sources : Sources registry F} (h : sources.Sound) : (reversedSources sources).Sound where
+  subset := fun _ hr => h.subset (by simpa [reversedSources] using hr)
   complete := by
     intro dt htr k hk qv hproduces
-    simpa using sources.complete htr hk hproduces
+    simpa [reversedSources] using h.complete htr hk hproduces
+  refined := fun _ hr => nomatch hr
 
 private def anyKUSources : SourceRefinement registry where
   pattern := .KU (mv 0)
   sourcesFor := fun σ =>
     reversedSources (registry.rawSources (.KU ((mv 0).subst σ.toSubst)))
+
+private instance : CertifiedSources [anyKUSources] := ⟨by
+  simp only [List.mem_singleton, forall_eq]
+  exact fun _ => reversedSources_sound (registry.rawSources_sound _)⟩
 
 private def kuSourceCtx : Ctx protocolSig :=
   [.factInState (.KU (mv 17)) ⟨0⟩]

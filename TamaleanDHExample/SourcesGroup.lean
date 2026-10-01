@@ -103,63 +103,66 @@ def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
 /-- Package `ku_opaque_sources_weak` in the source-refinement interface consumed by
 the checked search.  The third case introduces one fresh metavariable (above the
 context's ceiling) for the earlier-known term the query collapsed out of. -/
-def nonExpKURefined (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
+def nonExpKURefined (f : Fun) (_hf : rtheory.isOpaque f = true) (args : List TermPattern) :
     RefinedSources registry (.KU (.func f args)) where
   alternatives := nonExpKUAlternatives f args
-  sound := by
-    intro dt htr _hfu ctx cases hcases querySlot hknowledge hreal
-    simp only [nonExpKUAlternatives, Option.some.injEq] at hcases
-    subst cases
-    obtain ⟨tv, iv, henv⟩ := hreal
-    obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-    have hq : querySlot.val < Refutation.Checker.ctxSlotCeil ctx :=
-      Refutation.Checker.slot_lt_ctxSlotCeil hknowledge
-        (by simp [Refutation.Checker.Constraint.timeMetas])
-    have hKU' : GFact.KU
-        (registry.theory.normTerm (.func f (args.map (fun a => a.eval tv)))) ∈ state := by
-      simpa [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval, GTermPattern.eval_func] using hKU
-    rcases ku_opaque_sources_weak f hf _ htr hpre hKU'
-      with hKD | hargs | ⟨u, hu, hsub⟩
-    · refine ⟨
-        { description := s!"{protocolSig.funName f} learned via KD"
-          ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
-      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
-      intro F hF
+
+/-- The certificate of `nonExpKURefined`. -/
+theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
+    (nonExpKURefined f hf args).Sound := by
+  intro dt htr _hfu ctx cases hcases querySlot hknowledge hreal
+  simp only [nonExpKUAlternatives, Option.some.injEq] at hcases
+  subst cases
+  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
+  have hq : querySlot.val < Refutation.Checker.ctxSlotCeil ctx :=
+    Refutation.Checker.slot_lt_ctxSlotCeil hknowledge
+      (by simp [Refutation.Checker.Constraint.timeMetas])
+  have hKU' : GFact.KU
+      (registry.theory.normTerm (.func f (args.map (fun a => a.eval tv)))) ∈ state := by
+    simpa [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
+      GFactPattern.eval, GTermPattern.eval_func] using hKU
+  rcases ku_opaque_sources_weak f hf _ htr hpre hKU'
+    with hKD | hargs | ⟨u, hu, hsub⟩
+  · refine ⟨
+      { description := s!"{protocolSig.funName f} learned via KD"
+        ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
+    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    intro F hF
+    simp only [List.mem_singleton] at hF
+    subst F
+    simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
+      GFactPattern.eval, GTermPattern.eval_func,
+      registry.theory.normTerm_idempotent] using hKD
+  · refine ⟨
+      { description := s!"{protocolSig.funName f} constructed from its arguments"
+        ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
+    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    intro F hF
+    rw [List.mem_map] at hF
+    obtain ⟨a, ha, rfl⟩ := hF
+    have haEval : a.eval tv ∈ args.map (fun q => q.eval tv) :=
+      List.mem_map_of_mem ha
+    simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
+      GFactPattern.eval, registry.theory.normTerm_idempotent] using
+        hargs (a.eval tv) haEval
+  · -- collapsed out of `u`: one fresh metavariable, valued `u`
+    refine ⟨
+      { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
+        ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] },
+      by simp, ?_⟩
+    refine FactSourceCase.realized_of_reachable _ tv iv henv hq
+      (tv.set ⟨Refutation.Checker.ctxTermCeil ctx⟩ u) ?_ ?_
+    · intro c hc id hid
+      have hlt := Refutation.Checker.le_ctxTermCeil_of_mem hc hid
+      simp only [TermValuation.set]
+      rw [ite_eq_right]
+      intro h; subst h; simp at hlt
+    · intro F hF
       simp only [List.mem_singleton] at hF
       subst F
       simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval, GTermPattern.eval_func,
-        registry.theory.normTerm_idempotent] using hKD
-    · refine ⟨
-        { description := s!"{protocolSig.funName f} constructed from its arguments"
-          ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
-      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
-      intro F hF
-      rw [List.mem_map] at hF
-      obtain ⟨a, ha, rfl⟩ := hF
-      have haEval : a.eval tv ∈ args.map (fun q => q.eval tv) :=
-        List.mem_map_of_mem ha
-      simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval, registry.theory.normTerm_idempotent] using
-          hargs (a.eval tv) haEval
-    · -- collapsed out of `u`: one fresh metavariable, valued `u`
-      refine ⟨
-        { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
-          ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] },
-        by simp, ?_⟩
-      refine FactSourceCase.realized_of_reachable _ tv iv henv hq
-        (tv.set ⟨Refutation.Checker.ctxTermCeil ctx⟩ u) ?_ ?_
-      · intro c hc id hid
-        have hlt := Refutation.Checker.le_ctxTermCeil_of_mem hc hid
-        simp only [TermValuation.set]
-        rw [ite_eq_right]
-        intro h; subst h; simp at hlt
-      · intro F hF
-        simp only [List.mem_singleton] at hF
-        subst F
-        simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-          GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hu
+        GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hu
 
 /-- A reusable source schema for an applied combined-opaque constructor. -/
 def nonExpKUSources (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
@@ -183,8 +186,33 @@ def signatureKUSources : SourceRefinement registry :=
 def formatKUSources : SourceRefinement registry :=
   nonExpKUSources .format (by decide) [mv 0, mv 1, mv 2, mv 3, mv 4]
 
+/-- A source set cast along an equation of its queries is sound if it was. -/
+private theorem sound_mpr {F G : GFactPattern protocolSig} (hFG : F = G)
+    (h : Sources registry F = Sources registry G) {S : Sources registry G} (hS : S.Sound) :
+    (h.mpr S).Sound := by
+  subst hFG
+  exact hS
+
+/-- The certificate of `nonExpKUSources`. -/
+theorem nonExpKUSources_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
+    (nonExpKUSources f hf args).Sound := by
+  intro σ
+  have hq : (GFactPattern.KU (.func f args)).subst σ.toSubst =
+      GFactPattern.KU (.func f (args.map fun a => a.subst σ.toSubst)) := by
+    simp [GFactPattern.subst, GTermPattern.subst]
+  dsimp only [nonExpKUSources]
+  refine sound_mpr hq ?_ ?_
+  exact (registry.rawSources_sound _).withRefined (nonExpKURefined_sound f hf _)
+
 /-- Source refinements for the signed-DH proof search over the full theory. -/
 def dhSources : List (SourceRefinement registry) :=
   [signatureKUSources, formatKUSources]
+
+/-- **The signed-DH sources are sound.** -/
+theorem dhSources_sound : ∀ r ∈ dhSources, r.Sound := by
+  simp only [dhSources, List.mem_cons, List.not_mem_nil, or_false]
+  rintro r (rfl | rfl)
+  · exact nonExpKUSources_sound .sign (by decide) _
+  · exact nonExpKUSources_sound .format (by decide) _
 
 end TamaleanDHExample.SourcesGroup

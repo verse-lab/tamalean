@@ -94,6 +94,10 @@ and the exposure analysis of honest names. -/
 def noPossibility : List (SourceRefinement DH.baseRegistry) :=
   SignatureCheck.sources ++ [ExposureLaw.source]
 
+instance : CertifiedSources noPossibility :=
+  ⟨by simpa [noPossibility, or_imp, forall_and] using
+    ⟨SignatureCheck.sources_sound, ExposureLaw.source_sound⟩⟩
+
 set_option maxHeartbeats 1000000 in
 /-- `bob_key_secrecy` over the base model, from `alice_key_secrecy`: its guard meets Bob's
 key only modulo the theory. -/

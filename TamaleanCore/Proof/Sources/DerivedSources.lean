@@ -12,7 +12,7 @@ For a **standard** registry (the default attacker rules plus protocol rules that
 themselves conclude `KU`/`KD`) and a **compound** attacker fact `F = KU/KD (func …)`,
 this **derives** the `RefinedSources` alternatives from the message-deduction structure —
 `coerce`/`construct` for `KU`, `received`/`deconstruct` for `KD`.  The single generic
-theorem `derivedAlternatives_sound` discharges `RefinedSources.sound` for *every* such
+theorem `derivedAlternatives_sound` discharges `RefinedSources.Sound` for *every* such
 fact, so the structured (ciphertext-shaped) refinements a protocol would otherwise write
 by hand are obtained for free.
 
@@ -1540,7 +1540,7 @@ def derivedAlternatives (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
 /-! ## The generic soundness theorem -/
 
 /-- **The prove-once theorem, at the law level.**  For a standard registry and a compound
-attacker fact `F`, the derived alternatives satisfy the `RefinedSources.sound` obligation:
+attacker fact `F`, the derived alternatives satisfy the `RefinedSources.Sound` obligation:
 whenever a realised context holds `F` at `querySlot`, one derived source case's ingredient
 facts are all reachable strictly before it, so materializing that case keeps the context
 realised.
@@ -1895,12 +1895,18 @@ theorem derivedGateAlong_free (registry : GRuleRegistry Sig) (F : GFactPattern S
 /-- **The derived refinement under the pattern-local gate** — for a carrier that is
 argument-wise at the symbols the derivation reads (`ArgwiseAt`), with the gate decided on
 the registry and the query. -/
-def derivedRefinement_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
-    (F : GFactPattern Sig) (hgate : derivedGateAlong registry argwise F = true) :
+def derivedRefinement_along (registry : GRuleRegistry Sig) (_hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
+    (F : GFactPattern Sig) (_hgate : derivedGateAlong registry argwise F = true) :
     RefinedSources registry F where
   alternatives := derivedAlternatives registry F
-  sound := derivedAlternatives_sound_along registry hstd hal F hgate
+
+/-- The certificate of `derivedRefinement_along`. -/
+theorem derivedRefinement_along_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (F : GFactPattern Sig) (hgate : derivedGateAlong registry argwise F = true) :
+    (derivedRefinement_along registry hstd hal F hgate).Sound :=
+  derivedAlternatives_sound_along registry hstd hal F hgate
 
 /-- **Derived sources under the pattern-local gate**: the `rawSources` covering, refined
 **only when `F` grounds** (otherwise `refined = none`, so `hasRefinement` stays false and the
@@ -1933,6 +1939,30 @@ def resolveSourcesDerived_along (registry : GRuleRegistry Sig) (hstd : registry.
   match (registry.resolveSources refs F).refined with
   | some _ => registry.resolveSources refs F          -- a user refinement matched
   | none => derivedSources_along registry hstd hal F  -- else use the derived refinement
+
+/-- The certificate of `derivedSources_along`. -/
+theorem derivedSources_along_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
+    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
+    (F : GFactPattern Sig) : (derivedSources_along registry hstd hal F).Sound := by
+  unfold derivedSources_along
+  split
+  · rename_i hgate
+    split
+    · exact (registry.rawSources_sound F).withRefined
+        (derivedRefinement_along_sound registry hstd hal F hgate)
+    · exact registry.rawSources_sound F
+  · exact registry.rawSources_sound F
+
+/-- The certificate of `resolveSourcesDerived_along`, for sound refinements. -/
+theorem resolveSourcesDerived_along_sound (registry : GRuleRegistry Sig)
+    (hstd : registry.Standard) {argwise : Sig.FunSym → Bool}
+    (hal : ArgwiseAt registry.theory argwise) {refs : List (SourceRefinement registry)}
+    (hrefs : ∀ r ∈ refs, r.Sound) (F : GFactPattern Sig) :
+    (resolveSourcesDerived_along registry hstd hal refs F).Sound := by
+  unfold resolveSourcesDerived_along
+  split
+  · exact registry.resolveSources_sound hrefs F
+  · exact derivedSources_along_sound registry hstd hal F
 
 end TamaleanCore.DerivedSources
 
