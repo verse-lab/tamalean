@@ -939,7 +939,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     s!"  ⟨⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n    {roots}⟩")
   let (evidence, sound) :=
     if splits then
-      (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{opts}",
+      (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {merges}{opts}",
         s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
     else
       (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
