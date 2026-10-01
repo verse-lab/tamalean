@@ -140,7 +140,9 @@ right-hand side.
   with a guarded `#print axioms` recording the extra axiom. Note this puts the §4.4 DEO
   attack — the central extensibility demonstration — on the compiler rather than the kernel.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
-  kernel check its plan, so the theorems it proves are axiom-clean. `native_decide` is left
+  kernel check its plan, so the theorems it proves are axiom-clean. So are the attacks:
+  `witness` has the kernel replay the attack trace and evaluate the lemma on it
+  (`XorGap.lean`, `TamaleanXorExample/Traces.lean`). `native_decide` is left
   only in a few `example` sanity checks, and no library has a `sorry`. The exception is
   opt-in: under `tamalean.nativeCheck` compiled code checks the plan, `#print axioms` shows
   a `native_decide` axiom, and every use logs a warning; no theorem of the libraries uses
@@ -157,8 +159,8 @@ right-hand side.
   primitive" threat models). All prove trace-invariant authentication and secrecy.
 * **Ours**: MinimalPSK (nonce secrecy, injective agreement, several more) fully automatic;
   `dh.spthy` over Tamarin's full DH theory (`TamaleanDHExample`), its five security lemmas
-  by `certify` and `exec`/`types` by hand; and the DH model translated
-  (`DhTranslated.lean`) over the exponent-commutation fragment, with its six lemmas
+  by `certify`, `exec` by a witness trace (`witness`) and `types` by hand; and the DH model
+  translated (`DhTranslated.lean`) over the exponent-commutation fragment, with its six lemmas
   (`DhProperties.lean`) proved: five by `certify` (`DhCertified.lean`), `exec` by
   replaying a witness trace (`DhTrace.lean`); and LAK06, Tamarin's xor case study, over
   Tamarin's xor theory (`TamaleanXorExample`), its four lemmas settled as Tamarin settles

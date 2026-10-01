@@ -37,4 +37,5 @@ import TamaleanMinimalExample.SpthyLemmas
 import TamaleanMinimalExample.TacticPriority.AesopFirst
 import TamaleanMinimalExample.TacticPriority.EngineFirst
 import TamaleanMinimalExample.TacticShowcase
+import TamaleanMinimalExample.WitnessChecks
 import TamaleanMinimalExample.XorGap
