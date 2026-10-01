@@ -263,15 +263,15 @@ theorem Builtin.kdBeforeKu (ho : DeconstructionFirst.Requirements registry) :
 
 end Evidence
 
-/-- **The checker's evidence for the built-in criteria**, with `SplitFacts` and `MergeFacts`:
-eager splitting of every transparent head (`Reduction.kuImplicit`), the merges
-(`Reduction.kuUnique`, `Reduction.kdUnique`), and, with deconstruction before construction, its
-ordering (`Reduction.kdBeforeKu`).  Its certificate is `Builtin.evidence_sound`.  The frontend
-registers both for every model whose `SplitFacts` the kernel accepts: all but those over
-Diffie-Hellman or xor. -/
+/-- **The checker's evidence for the built-in criteria**, with `MergeFacts`: eager splitting of
+every transparent head (`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`,
+`Reduction.kdUnique`), and, with deconstruction before construction, its ordering
+(`Reduction.kdBeforeKu`).  It is data; the proofs are its certificate (`Builtin.evidence_sound`,
+which takes `SplitFacts` for eager splitting).  The frontend registers both for every model whose
+`SplitFacts` the kernel accepts: all but those over Diffie-Hellman or xor. -/
 @[instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
-    (_hf : SplitFacts registry) (_hm : MergeFacts registry)
+    (_hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none) :
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh order) where
@@ -280,18 +280,18 @@ def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHe
   kdUnique := true
   kdBeforeKu := order.isSome
 
-/-- **The certificate of `Builtin.evidence`**: every transparent head splits (`transparentSplit`),
-the merges hold (`Builtin.kuUnique`, `Builtin.kdUnique`), and so does the ordering it enables
-(`Builtin.kdBeforeKu`). -/
+/-- **The certificate of `Builtin.evidence`**, with `SplitFacts`: every transparent head splits
+(`transparentSplit`), the merges hold (`Builtin.kuUnique`, `Builtin.kdUnique`), and so does the
+ordering it enables (`Builtin.kdBeforeKu`). -/
 theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hf : SplitFacts registry) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
       (Builtin.criteria registry heads fresh order)
-      (Builtin.evidence registry heads hf hm fresh order) := by
+      (Builtin.evidence registry heads hm fresh order) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.evidence registry heads hf hm fresh order) (fun p hp => ?_)
+    (Builtin.evidence registry heads hm fresh order) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) (fun hk => ?_)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads hf hh).weaken fun _ h =>
@@ -312,7 +312,8 @@ def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (Transpar
   kuUnique := true
   kdUnique := true
 
-/-- The certificate of `Builtin.mergeEvidence`: the merges hold, and it enables no ordering. -/
+/-- The certificate of `Builtin.mergeEvidence`: the merges hold, and it enables neither eager
+splitting nor the ordering. -/
 theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
