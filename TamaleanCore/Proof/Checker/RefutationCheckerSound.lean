@@ -2752,6 +2752,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
   | kuImplicit t j => simp [checkReduction] at hred
   | kuUnique t i j => simp [checkReduction] at hred
   | kdUnique t i j => simp [checkReduction] at hred
+  | kdBeforeKu t i j => simp [checkReduction] at hred
   | openExistsMsg φ =>
       simp only [checkReduction, checkOpenExistsMsg] at hred
       split_ifs at hred with hm

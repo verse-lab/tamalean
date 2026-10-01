@@ -238,6 +238,17 @@ inductive Reduction (Sig : GProtocolSignature) where
   `enforceNodeUniqueness`).  Sound only on non-redundant traces, where the attacker derives each
   `KD` fact once (N5↓); enabled by `ReductionEvidence.kdUnique`. -/
   | kdUnique (t : Sig.GTermPattern) (i j : TimeMetaId)
+  /-- **Deconstruction before construction of one term**: the context's `KU t` logged at `#j`,
+  with `KD t` concluded by the step at `#i` (`conclusionAt`) or in the state at `#i`
+  (`factInState`), comes after that `KD t`: `#i < #j`, or `KD t` in the state at `#j`.  When `t`
+  is an application of a symbol the normalizer keeps argument-wise and not of a transparent head
+  of the evidence, the step at `#j` is a `coerce` (`ruleAt coerce #j`).  Tamarin's simplifier adds
+  the ordering (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint
+  rule N6).  It is sound only on the traces a model's redundancy criteria keep, where the attacker
+  deconstructs a message before he constructs it (Tamarin's normal-form condition N6): the
+  checker over every trace rejects it, and the checker over non-redundant traces accepts it when
+  the criteria's evidence enables it (`ReductionEvidence.kdBeforeKu`). -/
+  | kdBeforeKu (t : Sig.GTermPattern) (i j : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

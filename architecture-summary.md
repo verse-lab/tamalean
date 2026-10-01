@@ -60,10 +60,11 @@ trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that th
 tactics may refute such a lemma over non-redundant traces, where the checker may
 use what the criteria rule out (`checkPlanR`, which accepts every plan `checkPlan`
 accepts, also closes a leaf by a forbidden pattern of the criteria, splits a
-logged `KU` of a pair into its components' and merges two slots that log one `KU` or
-conclude one `KD`, when the checker has the evidence for the
-criteria, `ReductionEvidence`, `Reduction.kuImplicit`, `Reduction.kuUnique`,
-`Reduction.kdUnique`). The bridge is proved for all criteria
+logged `KU` of a pair into its components', merges two slots that log one `KU` or
+conclude one `KD`, and orders a deconstruction before a construction of one term, when
+the checker has the evidence for the criteria, `ReductionEvidence`, `Reduction.kuImplicit`,
+`Reduction.kuUnique`, `Reduction.kdUnique`, `Reduction.kdBeforeKu`; their proofs are the
+evidence's certificate, `ReductionEvidenceSound`). The bridge is proved for all criteria
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
 the built-in criteria (`Builtin.criteria`): pairing, with eager splitting for a

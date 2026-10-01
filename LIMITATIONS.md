@@ -800,16 +800,22 @@ the criteria themselves know no checker), as data, with its certificate apart
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
 for every model (`Builtin.evidence` for the models that split, `Builtin.mergeEvidence`
 for the others, each with its certificate, `Builtin.evidence_sound`,
-`Builtin.mergeEvidence_sound`). There are three such reductions, and the checker over
+`Builtin.mergeEvidence_sound`). There are four such reductions, and the checker over
 every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
 `insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
 slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`;
-and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules
-N5↑ and N5↓, which add the equality of two slots that log one `KU` or record one
-conclusion `KD`, sound by the certificate's `KUUnique` and `KDUnique`. So `checkPlanR`
-accepts every plan `checkPlan` accepts, and more: plans that split eagerly or merge, and
-leaves closed by a pattern. The checker and the search take the data they read from the
-criteria, the patterns' checks, the heads the evidence names and the merges it enables
+the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules N5↑
+and N5↓, which add the equality of two slots that log one `KU` or record one conclusion
+`KD`, sound by the certificate's `KUUnique` and `KDUnique`; and the ordering of
+deconstruction before construction (`Reduction.kdBeforeKu`), Tamarin's constraint rule
+N6 (`exploitUniqueMsgOrder`), which orders a recorded conclusion `KD(t)`, or `KD(t)` in a
+state, before a logged `KU(t)`, and makes that step a `coerce` when `t` is an
+application of a symbol the normalizer keeps argument-wise and not of a transparent
+head, sound by the certificate's `KDBeforeKU`. So `checkPlanR` accepts every plan
+`checkPlan` accepts, and more: plans that split eagerly, merge or order, and leaves
+closed by a pattern. The checker and the search take the data they read from the
+criteria, the patterns' checks, the heads the evidence names and the merges and the
+ordering it enables
 (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not the criteria,
 which describe traces; the checker's soundness takes the criteria. The proof search uses
 the evidence (it merges and splits eagerly, below), and `certify` closes a leaf by a

@@ -14,7 +14,7 @@ step concluding `KD t` is a `coerce` unless `t` is a pair.
 
 What is checked here:
 
-* the model's criteria, MinimalPSK's, and that a Diffie-Hellman model and a model
+* the model's criteria and evidence, MinimalPSK's, and that a Diffie-Hellman model and a model
   with a ground equation do not pass the requirements;
 * the elimination on a concrete trace in which the attacker builds a ciphertext under a leaked
   key, has it echoed, receives it and decrypts it: the reception and the decryption are dropped,
@@ -24,6 +24,8 @@ What is checked here:
   levels below its carrier, `dec(enc(g(x), k), k) = x`: the attacker builds `enc(g(~s), 'k')`,
   has it echoed and decrypts the copy he receives; the decryption is *rebased* onto Tamarin's
   rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
+* the branches of `kdBeforeKu`, by `decide`, and a context closed by it over non-redundant traces
+  only;
 * the proofs' axioms.
 -/
 
@@ -70,6 +72,9 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
   Builtin.nonRedundant_iff_order
+
+/-- The checker's evidence enables the ordering. -/
+example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
 
 /-! ## The attacker builds a ciphertext and later receives it -/
 
@@ -129,6 +134,35 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
     criteria.NonRedundant (criteria.eliminate dt) :=
   let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
+
+/-! ## The ordering in the checker -/
+
+private def cPat : S.GTermPattern := .func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+
+/-- A context in which the attacker logs `KU(senc(?0, ?1))` at `#0` by constructing it, while
+`KD(senc(?0, ?1))` is in the state at `#1`. -/
+private def builtCtx : Ctx S :=
+  [.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩, Constraint.observed (.KU cPat) ⟨0⟩,
+    .factInState (.KD cPat) ⟨1⟩]
+
+/-- **`kdBeforeKu`'s one branch**: `KD(senc(?0, ?1))` is in the state at `#0` too, and the step
+at `#0` is a `coerce`, since `senc` is no transparent head. -/
+example : checkReductionR registry [] criteria.checkerData builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
+    some [[.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++ builtCtx] := by
+  decide
+
+/-- The branch names two rules at `#0`, so the checker over non-redundant traces closes it… -/
+example : checkPlanR registry [] criteria.checkerData builtCtx
+    (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) = true := by
+  decide
+
+/-- …and the checker over every trace rejects the reduction. -/
+example : checkReduction registry [] builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by decide
+
+theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+    (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) builtCtx (by decide)
 
 end Build
 
@@ -215,7 +249,7 @@ example : DeconstructionFirst.okB FrontendGround.GrPair.baseRegistry = true := b
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Build.eliminate_dt,
+  for thm in [``Build.eliminate_dt, ``Build.builtCtx_not_realized,
       ``TamaleanCore.DeconstructionFirst.eliminate_valid,
       ``TamaleanCore.DeconstructionFirst.eliminate_criterion,
       ``TamaleanCore.DeconstructionFirst.kuFreeLabels_eliminate,
@@ -226,13 +260,18 @@ run_meta do
       ``TamaleanCore.DeconstructionFirst.dropKDAfterKU_valid,
       ``TamaleanCore.DeconstructionFirst.kdBeforeKu_of_deconstructionFirst,
       ``TamaleanCore.GSteps.rewrite_withPrefix,
-      ``TamaleanCore.Builtin.nonRedundant_iff_order] do
+      ``TamaleanCore.Builtin.kdBeforeKu, ``TamaleanCore.Builtin.evidence_sound,
+      ``TamaleanCore.Builtin.nonRedundant_iff_order,
+      ``TamaleanCore.Refutation.Checker.checkKdBeforeKuReduction_sound,
+      ``TamaleanCore.Refutation.Checker.checkReductionR_sound,
+      ``TamaleanCore.Refutation.Checker.checkPlanR_sound] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
-#print axioms Build.eliminate_dt
+#print axioms Build.builtCtx_not_realized
 #print axioms TamaleanCore.DeconstructionFirst.eliminate_valid
 #print axioms TamaleanCore.DeconstructionFirst.rebaseWalk_spec
+#print axioms TamaleanCore.Refutation.Checker.checkKdBeforeKuReduction_sound
 
 end TamaleanMinimalExample.DeconstructionFirst
