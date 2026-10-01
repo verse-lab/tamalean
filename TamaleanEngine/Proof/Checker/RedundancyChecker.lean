@@ -24,7 +24,7 @@ which also closes a leaf whose context has one of the criteria's forbidden patte
 for criteria that have the evidence its soundness needs.  The evidence is the checker's, not the
 criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
 every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
-own (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`).  There are three such
+own (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`).  There are four such
 reductions, and the checker over every trace rejects them:
 
 * eager splitting of a transparent constructor application (`Reduction.kuImplicit`,
@@ -35,7 +35,11 @@ reductions, and the checker over every trace rejects them:
   (`Reduction.kdUnique`), Tamarin's constraint rules N5↑ and N5↓, when the evidence enables them
   (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`); their soundness is the
   certificate's `KUUnique` and `KDUnique` (`checkKuUniqueReduction_sound`,
-  `checkKdUniqueReduction_sound`).
+  `checkKdUniqueReduction_sound`);
+* the ordering of a deconstruction before a construction of one term (`Reduction.kdBeforeKu`,
+  `checkKdBeforeKuReduction`), Tamarin's constraint rule N6, when the evidence enables it
+  (`ReductionEvidence.kdBeforeKu`); its soundness is the certificate's `KDBeforeKU`
+  (`checkKdBeforeKuReduction_sound`).
 
 So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
 criteria without forbidden patterns, exactly those on a plan that uses no reduction that needs
@@ -60,10 +64,10 @@ namespace TamaleanCore.Refutation
 variable {Sig : GProtocolSignature}
 
 /-- The reduction is sound only on non-redundant traces: the plain checker rejects it, and the
-checker over non-redundant traces (`checkPlanR`) handles it: eager splitting (`kuImplicit`) and
-the merges (`kuUnique`, `kdUnique`). -/
+checker over non-redundant traces (`checkPlanR`) handles it: eager splitting (`kuImplicit`), the
+merges (`kuUnique`, `kdUnique`) and deconstruction before construction (`kdBeforeKu`). -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
-  | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ => true
+  | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
   | _ => false
 
 mutual
@@ -89,8 +93,9 @@ variable {Sig : GProtocolSignature}
 
 /-- **The data the checker over non-redundant traces reads from a model's criteria**: the checks of
 their forbidden patterns (`ForbiddenPattern.check`), the transparent heads, with their arity,
-that their evidence names (`ReductionEvidence.transparent`), and the merges their evidence enables
-(`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`).  The checker and the search take
+that their evidence names (`ReductionEvidence.transparent`), and the merges and the ordering their
+evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
+`ReductionEvidence.kdBeforeKu`).  The checker and the search take
 this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
 the criteria and their evidence, and the soundness of the checker takes the criteria. -/
 structure CriteriaData (Sig : GProtocolSignature) where
@@ -102,6 +107,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   kuUnique : Bool := false
   /-- The checker merges two slots concluding one `KD`. -/
   kdUnique : Bool := false
+  /-- The checker orders a deconstruction before a construction of one term. -/
+  kdBeforeKu : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -159,10 +166,47 @@ def checkKdUniqueReduction (enabled : Bool) (ctx : Ctx Sig) (t : Sig.GTermPatter
     some [Constraint.eqIdx i j :: ctx]
   else none
 
+/-! ## Deconstruction before construction
+
+Tamarin's simplifier orders a node concluding `KD m` before a node with the action `KU m`
+(`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint rule N6): on the
+traces where the attacker deconstructs a message before he constructs it, that is the order they
+come in.  The reduction adds it from a recorded conclusion `KD t` (as `#i < #j`) or from `KD t` in
+the state at a slot (as `KD t` in the state at `#j`).  When `t` is an application of a symbol the
+normalizer keeps argument-wise and not of a transparent head of the evidence, it adds that the
+step at `#j` is a `coerce`, which solves the `KU`. -/
+
+/-- `t` is an application whose every instance is an application of the same symbol, with the
+same number of arguments, which is not one of the heads `heads`. -/
+def nonTransparentHead (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat)) :
+    Sig.GTermPattern → Bool
+  | .func f ps => registry.theory.argwise f && !heads.contains (f, ps.length)
+  | _ => false
+
+/-- The constraint that the step at `#j` is a `coerce`, when `t` is no transparent application. -/
+def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
+    (t : Sig.GTermPattern) (j : TimeMetaId) : Ctx Sig :=
+  if nonTransparentHead registry heads t then [.ruleAt (AttackerRules.coerce Sig) j] else []
+
+/-- **The `kdBeforeKu t i j` reduction**, when `enabled`: the context's `KU t` logged at `#j`
+comes after the `KD t` concluded at `#i` (`#i < #j`) or in the state at `#i` (then `KD t` is in
+the state at `#j`); and the step at `#j` is a `coerce` when `t` is no transparent application. -/
+def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
+    (heads : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
+    Option (List (Ctx Sig)) :=
+  if enabled && ctx.contains (Constraint.observed (.KU t) j) then
+    if ctx.contains (.conclusionAt (.KD t) i) then
+      some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
+    else if ctx.contains (.factInState (.KD t) i) then
+      some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
+    else none
+  else none
+
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads it names, the merges it enables, every other reduction by `checkReduction`.
+the heads it names, the merges and the ordering it enables, every other reduction by
+`checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -175,6 +219,7 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       checkKuImplicitReduction registry D.transparent ctx t j
   | .kuUnique t i j => checkKuUniqueReduction D.kuUnique ctx t i j
   | .kdUnique t i j => checkKdUniqueReduction D.kdUnique ctx t i j
+  | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
   | r => checkReduction registry refs ctx r
 
 /-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly

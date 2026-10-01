@@ -895,8 +895,9 @@ merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFac
 is the list of the model's protocol rules when the registry's normalizer is structural (a model
 without an equational builtin or ground equations): the evidence then also has the checker over
 its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`, from
-`{registry}_splitFacts`).  Under Diffie-Hellman, xor, multiset union or ground equations it has the
-merges alone (`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
+`{registry}_splitFacts`), and order a deconstruction before a construction when the model has
+that package.  Under Diffie-Hellman, xor, multiset union or ground equations it has the merges
+alone (`Builtin.mergeEvidence`): a construction there can cancel to a pair. -/
 def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
     CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
@@ -912,10 +913,10 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   let order ← tryEmitCmd
     (s!"def {orderName} : TamaleanCore.DeconstructionFirst.Requirements {registry} :=\n" ++
       "  ⟨by decide +kernel⟩")
-  let freshArg := (if fresh then s!" (fresh := some {freshName})" else "") ++
+  let opts := (if fresh then s!" (fresh := some {freshName})" else "") ++
     (if order then s!" (order := some {orderName})" else "")
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
-    s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{freshArg}")
+    s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]{opts}")
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : TamaleanCore.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
@@ -924,11 +925,11 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
         let facts := s!"{registry}_splitFacts"
         emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
           s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
-        pure (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{freshArg}",
-          s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{freshArg}")
+        pure (s!"TamaleanCore.Builtin.evidence {registry} [{head}] {facts} {merges}{opts}",
+          s!"TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
     | none =>
-        pure (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{freshArg}",
-          s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{freshArg}")
+        pure (s!"TamaleanCore.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
+          s!"TamaleanCore.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
   emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
     s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
