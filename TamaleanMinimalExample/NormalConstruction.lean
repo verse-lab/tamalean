@@ -332,11 +332,18 @@ end XorCase
 
 /-! ## Which models get the criterion -/
 
-/-- A model with ground equations over Diffie-Hellman fails the requirements (its ground head
-`verify` is not argument-wise), and has the merges' evidence alone; its base registry, without the
-ground equation, has the criterion. -/
+/-- A model with a ground equation over Diffie-Hellman, `verify(sign(m, k), pk(k)) = true`, has the
+criterion too: its ground head `verify` normalizes to itself or to `true`, both off the theory's
+layer (`RTheory.withGround_offLayerRoots`), and the ground layer normalizes the theory's symbols
+as the theory does (`RTheory.withGround_layerAtomsLaw`).  So does its base registry, without the
+ground equation. -/
+example : (FrontendGround.GrDH.registryNormalConstruction.inT FrontendGround.GrDH.Fun.exp,
+    FrontendGround.GrDH.registryNormalConstruction.inT FrontendGround.GrDH.Fun.verify) =
+      (true, false) := by
+  decide
+
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
-    (registry := FrontendGround.GrDH.registry)) = [] := by decide
+    (registry := FrontendGround.GrDH.registry)) = [(.pair, 2)] := by decide
 
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
     (registry := FrontendGround.GrDH.baseRegistry)) = [(.pair, 2)] := by decide
@@ -351,6 +358,8 @@ run_meta do
       ``TamaleanCore.kuFreeLabels_normalEliminate, ``TamaleanCore.kdRoute_runs,
       ``TamaleanCore.kdRoute_none, ``TamaleanCore.normalBlock_spec,
       ``TamaleanCore.RTheory.withDestructors_layerAtomsLaw,
+      ``TamaleanCore.RTheory.withGround_layerAtomsLaw, ``TamaleanCore.RTheory.withGround_offLayerRoots,
+      ``TamaleanCore.GTheory.offLayerRoots_of_argwise,
       ``TamaleanCore.normalConstructionCriterion_pairingEliminate,
       ``TamaleanCore.normalConstructionCriterion_of_structural,
       ``TamaleanCore.transparentSplit_normal, ``TamaleanCore.transparentSplit_of,

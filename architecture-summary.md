@@ -69,8 +69,8 @@ evidence's certificate, `ReductionEvidenceSound`). The bridge is proved for all 
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
 the built-in criteria (`Builtin.criteria`): normal construction, for a model over
-Diffie-Hellman or xor, pairing, with eager splitting for every model but one with
-ground equations over Diffie-Hellman or xor, fresh names, for a model without an equational
+Diffie-Hellman or xor, pairing, with eager splitting for every model, fresh names, for a
+model without an equational
 builtin or ground equations, the merges, for every model, and deconstruction before
 construction, for a model without an equational builtin or ground equations. The
 soundness of
