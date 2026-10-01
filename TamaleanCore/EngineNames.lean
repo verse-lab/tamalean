@@ -1,7 +1,7 @@
-import TamaleanCore.Tactics.RefutationVisualize
-import TamaleanCore.Tactics.Tactic
-import TamaleanCore.Frontend.TamarinFile
-import TamaleanCore.Frontend.DSL
+import TamaleanEngine.Tactics.RefutationVisualize
+import TamaleanEngine.Tactics.Tactic
+import TamaleanEngine.Frontend.TamarinFile
+import TamaleanEngine.Frontend.DSL
 import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Normalized.ModuloTheorySound

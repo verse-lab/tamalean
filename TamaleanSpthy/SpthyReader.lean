@@ -1,5 +1,5 @@
 import TamaleanCore
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanSpthy.MinimalSpthy
 
 /-!

@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.LayerAtoms
+import TamaleanEngine.Theory.LayerAtoms
 import TamaleanCore.Theory.DestructorLayerSound
 
 /-!

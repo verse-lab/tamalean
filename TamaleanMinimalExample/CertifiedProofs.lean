@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.AnchoredIntegration
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # The corpus, proved automatically **and** kernel-checked

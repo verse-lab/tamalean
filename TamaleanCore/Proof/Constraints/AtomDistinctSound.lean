@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.AtomDistinct
+import TamaleanEngine.Proof.Constraints.AtomDistinct
 import TamaleanCore.Proof.Constraints.SortedClashSound
 import TamaleanCore.Prelude.PortedTactics
 

@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.DestructorMatch
+import TamaleanEngine.Theory.DestructorMatch
 
 /-!
 # Matching a constructor pattern against a ground term: the proofs

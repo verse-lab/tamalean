@@ -1,7 +1,7 @@
 import TamaleanDHExample.PossibilityLaw
 import TamaleanDHExample.Properties
 import TamaleanDHExample.Modulo
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # Reusing a lemma modulo the DH theory

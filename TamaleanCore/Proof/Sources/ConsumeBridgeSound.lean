@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.ConsumeBridge
+import TamaleanEngine.Proof.Sources.ConsumeBridge
 import TamaleanCore.Proof.Matching.CertCheckSound
 import TamaleanCore.Normalized.LinearitySound
 

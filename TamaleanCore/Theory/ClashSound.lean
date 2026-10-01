@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.Clash
+import TamaleanEngine.Theory.Clash
 
 /-!
 # Patterns that can never coincide: the proofs

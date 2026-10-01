@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.ACNormalize
+import TamaleanEngine.Theory.ACNormalize
 import TamaleanCore.Theory.SpineSpec
 
 /-!

@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.TermOrder
+import TamaleanEngine.Theory.TermOrder
 import TamaleanCore.Prelude.ListCompat
 
 /-!

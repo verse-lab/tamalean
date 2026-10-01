@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.RefutationChecker
+import TamaleanEngine.Proof.Checker.RefutationChecker
 import TamaleanCore.Proof.Constraints.ClashCloserSound
 import TamaleanCore.Proof.Constraints.TimeGuardSound
 import TamaleanCore.Proof.Constraints.AtomPartitionSound

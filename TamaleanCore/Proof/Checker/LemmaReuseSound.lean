@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.LemmaReuse
+import TamaleanEngine.Proof.Checker.LemmaReuse
 import TamaleanCore.Proof.Checker.InstantiateSound
 import TamaleanCore.Normalized.ModuloTheorySound
 
@@ -75,7 +75,5 @@ theorem seed (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat)
   · exact henv c hc
 
 end ReusableLemma
-
-instance (priority := low) (registry : GRuleRegistry Sig) : DefaultLemmas registry := ⟨[]⟩
 
 end TamaleanCore

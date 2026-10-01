@@ -4,7 +4,7 @@ import Theories.Xor.Exposure
 /-!
 # LAK06's carrier, for the generic exposure analysis
 
-`TamaleanCore.Proof.Invariants.ExposureCover` derives where an honest fresh name can reach the attacker from
+`TamaleanEngine.Proof.Invariants.ExposureCover` derives where an honest fresh name can reach the attacker from
 the rules alone, given which argument positions expose (`OpenTable`) and one law of the
 carrier (`ExposureLaw`: normalization never invents exposure).  For this model's carrier —
 Tamarin's xor theory with the two pair projections — both are generic: the table is

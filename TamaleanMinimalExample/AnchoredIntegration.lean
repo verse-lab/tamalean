@@ -269,7 +269,7 @@ knowledge-chase hops fused.  `KU(senc(…))` is received in an output or constru
 (`anchoredKUFlat_along`, for every head the anchoring walk accepts — here `senc`); the two
 ciphertexts' `KD` are anchored; `KU` of every other constructor application, a pair or a hash, is
 constructed from its arguments or extracted from an output at a position that could be the
-query (`compoundKUSchemas`, `TamaleanCore.Proof.Sources.ConstructorSources`); and the catch-all
+query (`compoundKUSchemas`, `TamaleanEngine.Proof.Sources.ConstructorSources`); and the catch-all
 atomic `KU` and `KD` schemas come last, after the constructor schemas they would otherwise
 shadow.  For `KU(<'1', x>)` the constructor schema is Tamarin's split into `KU('1')` and
 `KU(x)`, plus the coercion of the pair the attacker decrypts out of the first message, which

@@ -10,9 +10,9 @@ after reading the paper, both repositories and the artifact in full.
 five case studies. Their line numbers below are from those commits; the two clones differ
 by a line or two in places; our file:line references are to this repository as of
 2026-09-29. Ours, at the time: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 + mathlib.
-Since then the project has moved to Lean v4.34.1, and `TamaleanCore` (now ≈ 47,300 lines)
-has dropped Mathlib: it depends on nothing outside Lean but ProofWidgets (the models and
-theories still use Mathlib).
+Since then the project has moved to Lean v4.34.1, and the core (now ≈ 47,300 lines, since
+split into the libraries `TamaleanEngine` and `TamaleanCore`) has dropped Mathlib: it depends
+on nothing outside Lean but ProofWidgets (the models and theories still use Mathlib).
 
 The full narrative version, with the reasoning, is the gap-analysis report; this file is
 the durable checklist.
@@ -91,7 +91,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 | | Bob DyLean | tamalean |
 |---|---|---|
 | Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `Theories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
-| Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanCore/Theory/NormalizationSpec.lean`, restated over `GTerm` |
+| Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanEngine/Theory/NormalizationSpec.lean` (with its theorems in `TamaleanCore/Theory/NormalizationSpecSound.lean`), restated over `GTerm` |
 | **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`Theories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
 | Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`, `ModuloTheorySound.lean`) |
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
@@ -291,9 +291,10 @@ In principle yes, in practice a large addition, and probably not the best trade.
   clauses" as future work. Backward search is on their roadmap.
 * Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
   the module system and `grind` versus our v4.26.0 with mathlib, when this was written.
-  Since then we are on v4.34.1 and `TamaleanCore` needs no Mathlib, which narrows the gap
+  Since then we are on v4.34.1 and the core needs no Mathlib, which narrows the gap
   to the module system and the Mathlib our models still import. Restating beats depending
-  — `NormalizationSpec.lean` is their metatheory over our terms, and that worked.
+  — `NormalizationSpec.lean` and `NormalizationSpecSound.lean` are their metatheory over our
+  terms, and that worked.
 
 Best guess at the natural collaboration: share the equational layer and the case-study
 models, each project keeping its own proof engine. The pattern layer plus constraint store
@@ -306,7 +307,8 @@ Update this file when: a claim here is contradicted by a new version of the pape
 repos; the equational layer changes (§2 rows); or a case study is added or proved further
 (§4). Both of the events this section used to list — a normalizer wired into checker
 equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
-`TamaleanCore/Theory/NormalizationSpec.lean`, `TamaleanCore/Normalized/ModuloTheory.lean`,
+`TamaleanEngine/Theory/NormalizationSpec.lean`, `TamaleanCore/Theory/NormalizationSpecSound.lean`,
+`TamaleanEngine/Normalized/ModuloTheory.lean`, `TamaleanCore/Normalized/ModuloTheorySound.lean`,
 `Theories/DH/NormalizeSpec.lean`, `Theories/DH/Obstacles.lean`,
 `TamaleanDHExample/Lemmas.lean`, `TamaleanXorExample/Lemmas.lean`,
 `TamaleanMinimalExample/DhProperties.lean`.

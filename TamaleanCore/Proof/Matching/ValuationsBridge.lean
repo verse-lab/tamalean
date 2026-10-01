@@ -1,5 +1,5 @@
 import TamaleanCore.Proof.Matching.Determinacy
-import TamaleanCore.Proof.Matching.MatchSound
+import TamaleanEngine.Proof.Matching.MatchSound
 
 /-!
 # Valuations bridge: from a producing step's valuation to the property valuation

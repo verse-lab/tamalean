@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.RTheoryFresh
+import TamaleanEngine.Theory.RTheoryFresh
 import TamaleanCore.Theory.RTheorySound
 import TamaleanCore.Theory.ACComposable
 

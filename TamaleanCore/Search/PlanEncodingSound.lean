@@ -1,4 +1,4 @@
-import TamaleanCore.Search.PlanEncoding
+import TamaleanEngine.Search.PlanEncoding
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
 
 /-!

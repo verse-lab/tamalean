@@ -1,5 +1,5 @@
 import TamaleanCore.Prelude.Collections
-import TamaleanCore.Tactics.RefutationVisualize
+import TamaleanEngine.Tactics.RefutationVisualize
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Set.Image
 import Mathlib.Tactic.Linter.UnusedTactic

@@ -1,4 +1,4 @@
-import TamaleanCore.ModuloE.Equations
+import TamaleanEngine.ModuloE.Equations
 
 /-!
 # Equality modulo `E`: the proofs

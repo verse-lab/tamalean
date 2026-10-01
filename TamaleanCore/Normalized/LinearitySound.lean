@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Linearity
+import TamaleanEngine.Normalized.Linearity
 import TamaleanCore.Normalized.Semantics
 import TamaleanCore.Prelude.PortedTactics
 import TamaleanCore.Prelude.ListCompat

@@ -1,7 +1,7 @@
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanCore
 
 /-!

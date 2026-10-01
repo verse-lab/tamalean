@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.SortedInsert
+import TamaleanEngine.Theory.SortedInsert
 import TamaleanCore.Theory.TermOrderSound
 
 /-!

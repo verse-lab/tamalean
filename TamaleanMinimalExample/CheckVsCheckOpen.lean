@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.RefutationPlans
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # `check` vs `check_open`: the same secrecy proof, three ways

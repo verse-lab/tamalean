@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.NormalizationSpec
+import TamaleanEngine.Theory.NormalizationSpec
 import TamaleanCore.ModuloE.EquationsSound
 
 /-!

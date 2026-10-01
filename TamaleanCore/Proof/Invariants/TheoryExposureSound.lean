@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.TheoryExposure
+import TamaleanEngine.Proof.Invariants.TheoryExposure
 import TamaleanCore.Theory.LayerAtomsSound
 import TamaleanCore.Proof.Invariants.InvariantCoverSound
 

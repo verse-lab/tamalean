@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.FreshSubst
+import TamaleanEngine.Theory.FreshSubst
 import TamaleanCore.Theory.NormalizationSpecSound
 
 /-!

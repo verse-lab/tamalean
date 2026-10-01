@@ -41,8 +41,7 @@ list libraries; only the part of the API the trace semantics uses is kept; `s �
 
 The trace semantics stores linear facts in a multiset and persistent facts in a finite set.
 Those types used to come from Mathlib; this file defines them on Lean core's `List.Perm`
-library instead, so that `TamaleanCore` imports neither Mathlib nor Batteries and can be
-compiled to native code on its own.
+library instead, so that `TamaleanCore` imports neither Mathlib nor Batteries.
 
 * `Multiset α` has Mathlib's definition body, `Quotient (List.isSetoid α)`, so it is the same
   type as Mathlib's `Multiset α`, and `+`, `filter`, `map`, `∈`, `0` and the coercion from lists

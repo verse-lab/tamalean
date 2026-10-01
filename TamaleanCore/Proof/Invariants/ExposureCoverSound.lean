@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.ExposureCover
+import TamaleanEngine.Proof.Invariants.ExposureCover
 import TamaleanCore.Proof.Sources.AtomicSourcesSound
 import TamaleanCore.Proof.Constraints.OpenEqualitySound
 

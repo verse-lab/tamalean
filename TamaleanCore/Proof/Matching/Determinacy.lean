@@ -1,4 +1,4 @@
-import TamaleanCore.Syntax.Pattern
+import TamaleanEngine.Syntax.Pattern
 
 /-!
 # Evaluation determinacy

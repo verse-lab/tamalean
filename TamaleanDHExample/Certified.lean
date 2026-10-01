@@ -1,7 +1,7 @@
 import TamaleanDHExample.PossibilityLaw
 import TamaleanDHExample.Properties
 import TamaleanDHExample.Modulo
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # `dh.spthy`'s security lemmas, found by the plan search

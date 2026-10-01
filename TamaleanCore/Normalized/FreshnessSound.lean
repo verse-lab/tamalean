@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Freshness
+import TamaleanEngine.Normalized.Freshness
 import TamaleanCore.Normalized.LinearitySound
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Prelude.PortedTactics

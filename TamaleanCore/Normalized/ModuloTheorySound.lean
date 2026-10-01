@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.ModuloTheory
+import TamaleanEngine.Normalized.ModuloTheory
 import TamaleanCore.Normalized.QuotientTransfer
 
 /-!

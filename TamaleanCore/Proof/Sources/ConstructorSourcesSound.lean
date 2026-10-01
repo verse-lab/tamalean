@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.ConstructorSources
+import TamaleanEngine.Proof.Sources.ConstructorSources
 import TamaleanCore.Proof.Sources.KeyedExtractionSound
 
 /-!
