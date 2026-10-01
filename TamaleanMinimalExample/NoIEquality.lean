@@ -30,11 +30,11 @@ What is checked here, on MinimalPSK:
 * the elimination on a concrete trace with an equality check, by `decide`: the check is gone, the
   other steps are unchanged and still replay, the labels are the same, and the result meets the
   criterion while the input does not;
-* the model declaring the criterion on top of its built-in criteria (pairing, fresh names and the
-  merges), the composition obligation discharged because the built-in criteria survive dropping
-  steps, and a bridgeable lemma refuted over the traces without coerced pairs, deconstructed
-  messages without fresh names, repeated derivations and equality checks, through the bridge for
-  all criteria;
+* the model declaring the criterion on top of its built-in criteria (pairing, fresh names, the
+  merges and deconstruction before construction), the composition obligation discharged because
+  the built-in criteria survive dropping steps, and a bridgeable lemma refuted over the traces
+  without coerced pairs, deconstructed messages without fresh names, repeated derivations,
+  deconstruction after construction and equality checks, through the bridge for all criteria;
 * a witness with an equality check turned into a non-redundant one by the elimination
   (`RedundancyCriteria.eliminate_witness`), the step a completeness argument over non-redundant
   traces takes to reach every trace;
@@ -86,8 +86,8 @@ def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Pro
 end Criterion
 
 /-- MinimalPSK's criteria with the template: the built-in ones the model declares (pairing, fresh
-names and the merges), then no equality checks, on top of them.  The built-in criteria survive
-dropping steps (`Builtin.nonRedundant_sublist`). -/
+names, the merges and deconstruction before construction), then no equality checks, on top of
+them.  The built-in criteria survive dropping steps (`Builtin.nonRedundant_sublist`). -/
 def criteria : RedundancyCriteria registry :=
   (HasRedundancyCriteria.criteria (registry := registry)).extend
     (noIEquality registry _ fun _ _ hs h => Builtin.nonRedundant_sublist hs h)
