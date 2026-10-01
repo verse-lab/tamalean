@@ -22,9 +22,9 @@ What is checked here:
   splitting of `pair`;
 * which other models split eagerly: those whose normalizer brings no argument-wise head to the
   root (`GTheory.KeepsArgwiseRoots`), over the exponent-commutation fragment, multiset union or a
-  ground equation; not those over Diffie-Hellman or xor, where a construction can cancel to a
-  pair; and `KU(<'1', x>) ⇒ KU(x)` over a multiset model's and a ground-equation model's
-  non-redundant traces, by `certify`;
+  ground equation; those over Diffie-Hellman or xor, where a construction can cancel to a pair,
+  through normal construction (`NormalConstruction`); and `KU(<'1', x>) ⇒ KU(x)` over a multiset
+  model's and a ground-equation model's non-redundant traces, by `certify`;
 * the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
   message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
   projections, the components' coercions and `ku_pair`; the result replays, has the same labels
@@ -95,20 +95,24 @@ example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := FrontendGround.GrPair.registry)) =
       [(.pair, 2)] := by decide
 
-/-- A Diffie-Hellman model has pairing too, but no eager splitting: under its equations a
-construction can cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`, so its theory fails the side
-condition and the evidence it registers names no transparent head (it has the merges', `Merges`).
-The same holds over xor, where `(<a, b> ⊕ c) ⊕ c = <a, b>`. -/
+/-- A Diffie-Hellman model fails the side condition: under its equations a construction can
+cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`.  The same holds over xor, where
+`(<a, b> ⊕ c) ⊕ c = <a, b>`. -/
 example : FrontendBuiltins.FbDHG.rtheory.rootsKeptB = false := by decide +kernel
-
-example : ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbDHG.registry)) = [] := by
-  decide
 
 example : FrontendBuiltins.FbXor.rtheory.rootsKeptB = false := by decide +kernel
 
+/-- Such models split eagerly all the same, through normal construction, which comes before
+pairing among their criteria and rules out the constructions that cancel to a pair
+(`NormalConstruction`). -/
 example : ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbXor.registry)) = [] := by
+    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbDHG.registry)) =
+      [(.pair, 2)] := by
+  decide
+
+example : ReductionEvidence.transparent
+    (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbXor.registry)) =
+      [(.pair, 2)] := by
   decide
 
 /-! ## The elimination on a concrete trace -/
