@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Uniqueness.LinearCollision
+import TamaleanEngine.Proof.Uniqueness.LinearCollision
 import TamaleanCore.Proof.Sources.ConsumeBridgeSound
 import TamaleanCore.Proof.Uniqueness.LineageCheckSound
 

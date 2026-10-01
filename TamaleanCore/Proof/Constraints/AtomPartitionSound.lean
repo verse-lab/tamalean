@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.AtomPartition
+import TamaleanEngine.Proof.Constraints.AtomPartition
 import TamaleanCore.Proof.Constraints.AtomDistinctSound
 
 /-!

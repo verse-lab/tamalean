@@ -1,6 +1,6 @@
 import TamaleanCore
 import TamaleanCore.Normalized.Origination
-import TamaleanCore.Tactics.Tactic
+import TamaleanEngine.Tactics.Tactic
 import TamaleanMinimalExample.Pattern
 
 /-!

@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.DestructorLayer
+import TamaleanEngine.Theory.DestructorLayer
 import TamaleanCore.Theory.RTheorySound
 import TamaleanCore.Theory.Canon
 import TamaleanCore.Theory.DestructorMatchSound

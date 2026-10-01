@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.ClashCloser
+import TamaleanEngine.Proof.Constraints.ClashCloser
 import TamaleanCore.Proof.Constraints.ConstraintSound
 
 /-!

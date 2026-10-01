@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.Spine
+import TamaleanEngine.Theory.Spine
 import TamaleanCore.Theory.NormalizationSpecSound
 import TamaleanCore.Theory.SortedInsertSound
 

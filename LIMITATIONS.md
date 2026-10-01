@@ -1,7 +1,7 @@
 # Current limitations
 
-This document records the known limitations of the active `TamaleanCore` stack
-(with `Theories` and the example libraries) as of 2026-09-30. It does
+This document records the known limitations of the active stack, `TamaleanEngine` and
+`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30. It does
 not describe the legacy `Tamalean` library.
 
 The distinction between the following statuses matters:
@@ -837,8 +837,8 @@ The other root Markdown files are partly historical records. In particular:
   checker reduces them only in the shapes of §4 (`instantiate`,
   `openExistsFormula`, `openExistsMsg`, the closers).
 
-Use this file and executable definitions/tests in `TamaleanCore` and the example
-libraries for current status.
+Use this file and executable definitions/tests in `TamaleanEngine`, `TamaleanCore` and the
+example libraries for current status.
 
 Some prose in older design documents is aspirational about general
 `simp_all`/`omega`/`grind` closure. The verified Boolean checker instead has the

@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.FreshSubterm
+import TamaleanEngine.Theory.FreshSubterm
 import TamaleanCore.Theory.DestructorLayerSound
 import TamaleanCore.Theory.ACComposable
 

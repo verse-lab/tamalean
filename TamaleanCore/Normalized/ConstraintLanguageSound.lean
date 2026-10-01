@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.ConstraintLanguage
+import TamaleanEngine.Normalized.ConstraintLanguage
 import TamaleanCore.Normalized.TraceFormula
 
 /-!

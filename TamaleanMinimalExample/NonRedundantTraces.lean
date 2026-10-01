@@ -1,7 +1,7 @@
 import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.DhSources
 import TamaleanMinimalExample.DhProperties
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # Redundancy criteria and non-redundant traces

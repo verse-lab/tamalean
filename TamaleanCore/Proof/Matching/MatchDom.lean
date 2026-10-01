@@ -1,5 +1,5 @@
-import TamaleanCore.Proof.Matching.Match
-import TamaleanCore.Proof.Matching.MatchSound
+import TamaleanEngine.Proof.Matching.Match
+import TamaleanEngine.Proof.Matching.MatchSound
 
 /-!
 # Match domain: a successful match binds only metas of the matched pattern

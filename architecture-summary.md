@@ -18,19 +18,19 @@ with a Lean expert. Performance is a first-class criterion here.
   Lean kernel proof                             -- trusted
 ```
 
-A module whose definitions the search, the checker or the tactics run has the theorems about them in a companion `<Module>Sound.lean` of the same folder; the list names such a pair by its first file.
+A module whose definitions the search, the checker or the tactics run is in the precompiled engine library, `TamaleanEngine/`; the theorems about them are in a companion `<Module>Sound.lean` in the same folder of the proof library, `TamaleanCore/`. The list names such a pair by its engine file.
 
-- **`TamaleanCore/Proof/Checker/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
-- **`TamaleanCore/Proof/Checker/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
-- **`TamaleanCore/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
-- **`TamaleanCore/NonRedundant/Redundancy.lean`, `TamaleanCore/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
-- **`TamaleanCore/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
-- **`TamaleanCore/Proof/Checker/RedundancyPairing.lean`, `RedundancyBuiltin.lean`** — the built-in criteria every model declares (`Builtin.criteria`): pairing, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (`pairingCriterion`: no `coerce` of a transparent application), its redundancy elimination (`pairingEliminate`, which derives the coerced application from its components), the forbidden pattern `illegalCoerce`, and the checker's evidence for eager splitting (`Builtin.evidence`, with its certificate `Builtin.evidence_sound` from `transparentSplit`, for models whose normalizer is structural).
-- **`TamaleanCore/Proof/Checker/RedundancyPatterns.lean`** — forbidden patterns (`ForbiddenPattern`, a context no non-redundant trace realizes, which `checkCloserR` closes) for criteria on single steps, facts and ordered pairs of steps (`ofStep`, `ofFact`, `ofPair`).
+- **`TamaleanEngine/Proof/Checker/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
+- **`TamaleanEngine/Proof/Checker/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
+- **`TamaleanEngine/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
+- **`TamaleanCore/NonRedundant/Redundancy.lean`, `TamaleanEngine/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
+- **`TamaleanEngine/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
+- **`TamaleanEngine/Proof/Checker/RedundancyPairing.lean`, `RedundancyBuiltin.lean`** — the built-in criteria every model declares (`Builtin.criteria`): pairing, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (`pairingCriterion`: no `coerce` of a transparent application), its redundancy elimination (`pairingEliminate`, which derives the coerced application from its components), the forbidden pattern `illegalCoerce`, and the checker's evidence for eager splitting (`Builtin.evidence`, with its certificate `Builtin.evidence_sound` from `transparentSplit`, for models whose normalizer is structural).
+- **`TamaleanEngine/Proof/Checker/RedundancyPatterns.lean`** — forbidden patterns (`ForbiddenPattern`, a context no non-redundant trace realizes, which `checkCloserR` closes) for criteria on single steps, facts and ordered pairs of steps (`ofStep`, `ofFact`, `ofPair`).
 - **`TamaleanCore/NonRedundant/TraceSurgery.lean`** — the lemmas redundancy eliminations are proved with: rewriting a trace step by step and the simulation lemma for its runs (`GSteps.rewrite`), removal, insertion and replacement of steps, `kuFreeLabels` of rewritten traces, fresh-name uniqueness from `kuFreeLabels`, and the criterion shapes (`StepLocal`, `PairwiseOrdered`, `ConclusionOnly`) with what each pass keeps.
-- **`TamaleanCore/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
-- **`TamaleanCore/Search/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
-- **`TamaleanCore/Tactics/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
+- **`TamaleanEngine/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
+- **`TamaleanEngine/Search/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
+- **`TamaleanEngine/Tactics/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
 
 ## 2. Embedding: property modulo E, deep proof
 
@@ -199,8 +199,8 @@ kernel-checked"* — resolves cleanly once the costs are separated. Measured on
 | Lean process + library import (per standalone invocation) | **~2.4 s** | fixed overhead |
 | `check`/`check_open` tactic (kernel `decide` of `checkPlan`) | ~7 s / ~20 s | kernel reduction |
 
-*Since this was measured,* `TamaleanCore` has been compiled to native code
-(`precompileModules`): under `lake build`, `lake lean` and the editor the search
+*Since this was measured,* the search, the checker and the tactics have been compiled to
+native code (the library `TamaleanEngine`, with `precompileModules`): under `lake build`, `lake lean` and the editor the search
 and the checker run natively rather than interpreted (plain `lake env lean`
 still interprets them). On the heaviest DH file the search went from about 35 s
 to about 4 s; kernel checking is unchanged, and loading the native library adds

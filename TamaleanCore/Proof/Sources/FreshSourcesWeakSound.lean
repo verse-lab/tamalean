@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.FreshSourcesWeak
+import TamaleanEngine.Proof.Sources.FreshSourcesWeak
 import TamaleanCore.Proof.Sources.AtomicSourcesSound
 import TamaleanCore.Proof.Sources.FreshChase
 

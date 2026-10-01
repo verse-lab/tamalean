@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.RedundancyChecker
+import TamaleanEngine.Proof.Checker.RedundancyChecker
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
 import TamaleanCore.NonRedundant.Redundancy
 

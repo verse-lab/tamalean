@@ -1,7 +1,7 @@
 import TamaleanDHExample.Model
 import TamaleanCore.Proof.Checker.LemmaReuseSound
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
-import TamaleanCore.Search.RefutationSearch
+import TamaleanEngine.Search.RefutationSearch
 import TamaleanCore
 
 /-!

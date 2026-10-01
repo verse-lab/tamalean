@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.FreshSafeOnConstructors
+import TamaleanEngine.Proof.Sources.FreshSafeOnConstructors
 import TamaleanCore.Theory.RTheoryFreshSound
 import TamaleanCore.Normalized.ConstructorLaws
 import TamaleanCore.Proof.Sources.AtomicSourcesSound

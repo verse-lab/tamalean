@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.KuLog
+import TamaleanEngine.Proof.Invariants.KuLog
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Proof.Invariants.KnowledgeInvariantSound

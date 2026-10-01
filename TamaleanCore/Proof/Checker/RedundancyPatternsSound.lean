@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.RedundancyPatterns
+import TamaleanEngine.Proof.Checker.RedundancyPatterns
 import TamaleanCore.NonRedundant.Redundancy
 
 /-!

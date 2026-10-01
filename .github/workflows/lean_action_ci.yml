@@ -12,15 +12,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      # TamaleanCore is compiled to native code, and Lake compiles a precompiled module's imports
+      # TamaleanEngine is compiled to native code, and Lake compiles a precompiled module's imports
       # from other packages along with it, a whole library at a time: a Mathlib import there would
-      # compile Mathlib before TamaleanCore.ImportGuard could report it.  This check fails in
-      # seconds instead.
-      - name: TamaleanCore imports no Mathlib, Batteries or Aesop
+      # compile Mathlib before TamaleanEngine.ImportGuard could report it.  This check fails in
+      # seconds instead.  The engine must not import the proof library or the theories either.
+      - name: TamaleanEngine imports no Mathlib, Batteries, Aesop, TamaleanCore or Theories
         run: |
-          if grep -nE '^[[:space:]]*import[[:space:]]+(Mathlib|Batteries|Aesop)' \
-              TamaleanCore.lean $(find TamaleanCore -name '*.lean'); then
-            echo "TamaleanCore must not import Mathlib, Batteries or Aesop"
+          if grep -nE '^[[:space:]]*import[[:space:]]+(Mathlib|Batteries|Aesop|TamaleanCore|Theories)([.[:space:]]|$)' \
+              TamaleanEngine.lean $(find TamaleanEngine -name '*.lean'); then
+            echo "TamaleanEngine must not import Mathlib, Batteries, Aesop, TamaleanCore or Theories"
             exit 1
           fi
       - uses: leanprover/lean-action@v1

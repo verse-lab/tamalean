@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.SortedClash
+import TamaleanEngine.Proof.Constraints.SortedClash
 import TamaleanCore.Proof.Constraints.OpenEqualitySound
 
 /-!

@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.KeyedExtraction
+import TamaleanEngine.Proof.Sources.KeyedExtraction
 import TamaleanCore.Proof.Sources.DerivedSourcesSound
 import TamaleanCore.Proof.Sources.AnchoringSound
 import TamaleanCore.Proof.Sources.AtomicSourcesSound

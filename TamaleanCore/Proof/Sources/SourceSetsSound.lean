@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.SourceSets
+import TamaleanEngine.Proof.Sources.SourceSets
 import TamaleanCore.Proof.Matching.CertCheckSound
 import TamaleanCore.Proof.Constraints.ConstraintSound
 
@@ -49,8 +49,6 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
         (dt[k]'hk).lawfulRule ∈ rules
 
 namespace FactSourceCase
-
-instance : ToString (FactSourceCase Sig) := ⟨toString⟩
 
 private theorem slot_of_mem_materializeFrom
     {querySlot : TimeMetaId} {nextSlot : Nat}
@@ -497,9 +495,6 @@ instance CertifiedSources.append {registry : GRuleRegistry Sig}
     {refs refs' : List (SourceRefinement registry)} [h : CertifiedSources refs]
     [h' : CertifiedSources refs'] : CertifiedSources (refs ++ refs') :=
   ⟨fun r hr => (List.mem_append.mp hr).elim (h.sound r) (h'.sound r)⟩
-
-instance (priority := low) (registry : GRuleRegistry Sig) : DefaultSources registry :=
-  ⟨[]⟩
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)

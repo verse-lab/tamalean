@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.FormulaInst
+import TamaleanEngine.Normalized.FormulaInst
 import TamaleanCore.Normalized.TraceFormula
 import TamaleanCore.Normalized.DestructorFreeSound
 

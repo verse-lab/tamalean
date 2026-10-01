@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.DestructorFree
+import TamaleanEngine.Normalized.DestructorFree
 import TamaleanCore.Normalized.Origination
 import TamaleanCore.Theory.DestructorLayerSound
 import TamaleanCore.Theory.ACComposable

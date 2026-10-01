@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.AnchoredIntegration
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # Interactive refutation tactics — parity with the whole-plan `check`

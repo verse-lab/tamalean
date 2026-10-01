@@ -1,4 +1,4 @@
-import TamaleanCore.NonRedundant.GuardedInvariance
+import TamaleanEngine.NonRedundant.GuardedInvariance
 import TamaleanCore.Normalized.FormulaInstSound
 
 /-!

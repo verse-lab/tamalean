@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.AtomicSources
+import TamaleanEngine.Proof.Sources.AtomicSources
 import TamaleanCore.Proof.Sources.DerivedSourcesSound
 import TamaleanCore.Normalized.FreshnessSound
 import TamaleanCore.Proof.Sources.Deduction

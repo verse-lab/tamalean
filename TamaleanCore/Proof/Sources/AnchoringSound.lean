@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.Anchoring
+import TamaleanEngine.Proof.Sources.Anchoring
 import TamaleanCore.Proof.Sources.DerivedSourcesSound
 
 /-!

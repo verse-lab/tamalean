@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.Constraint
+import TamaleanEngine.Proof.Constraints.Constraint
 import TamaleanCore.Normalized.ConstraintLanguageSound
 import TamaleanCore.Proof.Matching.UnifySound
 

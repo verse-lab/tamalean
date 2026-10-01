@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Registry
+import TamaleanEngine.Normalized.Registry
 import TamaleanCore.Theory.TheorySound
 
 /-!

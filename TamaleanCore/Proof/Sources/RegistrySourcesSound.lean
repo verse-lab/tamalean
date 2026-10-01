@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.RegistrySources
+import TamaleanEngine.Proof.Sources.RegistrySources
 import TamaleanCore.Normalized.FreshPositionsSound
 import TamaleanCore.Proof.Sources.AnchoringSound
 import TamaleanCore.Proof.Sources.ConstructorSourcesSound

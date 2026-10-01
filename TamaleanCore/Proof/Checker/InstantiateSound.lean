@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Checker.Instantiate
+import TamaleanEngine.Proof.Checker.Instantiate
 import TamaleanCore.Normalized.FormulaInstSound
 import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Proof.Constraints.OpenEqualitySound

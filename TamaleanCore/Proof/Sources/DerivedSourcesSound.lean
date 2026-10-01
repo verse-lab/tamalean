@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Sources.DerivedSources
+import TamaleanEngine.Proof.Sources.DerivedSources
 import TamaleanCore.Proof.Sources.SourceSetsSound
 import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Normalized.Origination

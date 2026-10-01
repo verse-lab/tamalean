@@ -1,0 +1,45 @@
+import TamaleanEngine.Syntax.Rule
+import TamaleanEngine.Syntax.Formula
+import TamaleanEngine.ModuloE.Equations
+import TamaleanEngine.Normalized.Registry
+
+/-!
+# The equations a registry's statements are about
+
+The class `ModuloTheory registry`: the equations a registry's statements are about, with the
+certificate that the registry's normalizer decides exactly them, and `ModuloTheory.ofCarrier`, which
+transports a carrier's certificate along `registry.theory = T`.  The proofs about these definitions
+are in `ModuloTheorySound.lean`.
+-/
+
+namespace TamaleanCore
+
+open Normalization
+
+variable {Sig : GProtocolSignature}
+
+/-- The equational theory a registry's statements are about, with the proof that the
+registry's normalizer decides exactly it. -/
+class ModuloTheory (registry : GRuleRegistry Sig) where
+  /-- The equations — for a frontend model, the builtin's together with the model's own. -/
+  equations : Equations Sig.toGTermSignature
+  /-- The registry's normalizer decides exactly those equations. -/
+  faithful : IsNormalizingFor equations registry.theory.normTerm
+  /-- Normalization fixes fresh names… -/
+  fresh_fixed : ∀ n, registry.theory.normTerm (.fresh n) = .fresh n := by intro _; rfl
+  /-- …and public constants.  (Both hold by `rfl` for every `norm`-based carrier.) -/
+  const_fixed : ∀ c, registry.theory.normTerm (.const c) = .const c := by intro _; rfl
+
+/-- Transport a carrier's faithfulness along `registry.theory = T`: how a theory library
+turns its own `IsNormalizingFor` into the instance a generated model registers. -/
+@[instance_reducible] def ModuloTheory.ofCarrier (registry : GRuleRegistry Sig)
+    (E : Equations Sig.toGTermSignature) (T : GTheory Sig) (hth : registry.theory = T)
+    (hT : IsNormalizingFor E T.normTerm)
+    (hfresh : ∀ n, T.normTerm (.fresh n) = .fresh n)
+    (hconst : ∀ c, T.normTerm (.const c) = .const c) : ModuloTheory registry where
+  equations := E
+  faithful := by rw [hth]; exact hT
+  fresh_fixed := by rw [hth]; exact hfresh
+  const_fixed := by rw [hth]; exact hconst
+
+end TamaleanCore

@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.KnowledgeInvariant
+import TamaleanEngine.Proof.Invariants.KnowledgeInvariant
 import TamaleanCore.Proof.Sources.DerivedSourcesSound
 import TamaleanCore.Proof.Sources.Deduction
 import TamaleanCore.Normalized.FreshnessSound

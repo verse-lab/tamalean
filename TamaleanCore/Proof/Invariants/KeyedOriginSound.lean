@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.KeyedOrigin
+import TamaleanEngine.Proof.Invariants.KeyedOrigin
 import TamaleanCore.Proof.Invariants.InvariantCoverSound
 import TamaleanCore.Proof.Invariants.KuLogSound
 import TamaleanCore.Theory.DestructorLayerSound

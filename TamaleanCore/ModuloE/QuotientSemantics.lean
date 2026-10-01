@@ -1,6 +1,6 @@
 import TamaleanCore.Prelude.Collections
-import TamaleanCore.Syntax.Rule
-import TamaleanCore.Syntax.Formula
+import TamaleanEngine.Syntax.Rule
+import TamaleanEngine.Syntax.Formula
 import TamaleanCore.ModuloE.EquationsSound
 
 /-!

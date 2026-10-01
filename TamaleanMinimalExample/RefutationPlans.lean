@@ -1,6 +1,6 @@
-import TamaleanCore.Proof.Checker.Refutation
-import TamaleanCore.Tactics.RefutationTactic
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Proof.Checker.Refutation
+import TamaleanEngine.Tactics.RefutationTactic
+import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
 import TamaleanCore.Proof.Sources.ConsumeBridgeSound
 import TamaleanCore.Normalized.FreshnessSound

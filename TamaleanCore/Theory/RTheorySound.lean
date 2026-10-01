@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.RTheory
+import TamaleanEngine.Theory.RTheory
 import TamaleanCore.Theory.ACNormalizeSpec
 import TamaleanCore.Theory.ClashGatedSound
 import TamaleanCore.Theory.TheorySound

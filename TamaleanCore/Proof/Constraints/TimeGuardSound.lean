@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.TimeGuard
+import TamaleanEngine.Proof.Constraints.TimeGuard
 import TamaleanCore.Proof.Constraints.AtomDistinctSound
 
 /-!

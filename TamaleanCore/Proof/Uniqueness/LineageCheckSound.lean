@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Uniqueness.LineageCheck
+import TamaleanEngine.Proof.Uniqueness.LineageCheck
 import TamaleanCore.Proof.Matching.CertCheckSound
 import TamaleanCore.Normalized.ConstructorLaws
 import TamaleanCore.Proof.Uniqueness.Lineage

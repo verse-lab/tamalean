@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Constraints.OpenEquality
+import TamaleanEngine.Proof.Constraints.OpenEquality
 import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Prelude.PortedTactics
 

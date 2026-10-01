@@ -1,4 +1,4 @@
-import TamaleanCore.Tactics.RefutationVisualize
+import TamaleanEngine.Tactics.RefutationVisualize
 import TamaleanMinimalExample.AnchoredIntegration
 
 /-!
