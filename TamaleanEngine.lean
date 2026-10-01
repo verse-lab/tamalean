@@ -84,9 +84,3 @@ import TamaleanEngine.Theory.SortedInsert
 import TamaleanEngine.Theory.Spine
 import TamaleanEngine.Theory.TermOrder
 import TamaleanEngine.Theory.Theory
-import TamaleanEngine.ImportGuard
-
-/-! The library as a whole may import ProofWidgets too (the visualizer's panel), and nothing
-else outside Lean; see `TamaleanEngine.ImportGuard`. -/
-
-run_cmd TamaleanCore.ImportGuard.checkImports [`ProofWidgets]
