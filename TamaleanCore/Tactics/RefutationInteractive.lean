@@ -151,9 +151,40 @@ private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkCons
 @[implemented_by evalBoolImpl]
 private def evalBool (_e : Expr) : MetaM Bool := return false
 
+/-- The constructors that make a lemma from its proof, each with its certificate, which takes the
+same arguments. -/
+private def lemmaConstructors : List (Name × Name) :=
+  [(``ReusableLemma.ofHolds, ``ReusableLemma.ofHolds_holds),
+    (``ReusableLemma.ofModuloHolds, ``ReusableLemma.ofModuloHolds_holds)]
+
+/-- A proof that the lemma `e` holds, from an instance of `CertifiedLemma` or from the constructor
+it is made by (`lemmaConstructors`), unfolding its definition at most `fuel` times. -/
+private partial def lemmaCertificate? (e : Expr) (fuel : Nat) : MetaM (Option Expr) := do
+  let inst? ← synthInstance? (← mkAppM ``CertifiedLemma #[e])
+  if inst?.isSome then
+    return some (← mkAppOptM ``CertifiedLemma.holds #[none, none, some e, inst?])
+  let f := e.getAppFn
+  let cert? := lemmaConstructors.find? (some ·.1 == f.constName?)
+  if let some (_, cert) := cert? then
+    return some (mkAppN (.const cert f.constLevels!) e.getAppArgs)
+  if fuel == 0 then return none
+  (← unfoldDefinition? e).elim (pure none) fun e' => lemmaCertificate? e'.headBeta (fuel - 1)
+
+/-- **The certificate of a lemma** `L`, a proof of `L.Holds`: an instance of `CertifiedLemma`
+for `L`, or, for `L` or its definition unfolded to a constructor that makes a lemma from its proof
+(`lemmaConstructors`), that constructor's certificate. -/
+def lemmaCertificate (L : Expr) : MetaM Expr := do
+  let pf ← (← lemmaCertificate? L 8).getDM <| throwError
+    "reuse: no certificate for the lemma{indentExpr L}\n\
+      Make it with `ReusableLemma.ofModuloHolds` (or `ofHolds`) from its proof, or register \
+      `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
+  -- the certificate of the unfolded lemma, stated for `L`
+  mkExpectedTypeHint pf (← mkAppM ``ReusableLemma.Holds #[L])
+
 /-- Seed every lemma of `lemmasExpr` into the current refutation goal: each is added as a
-formula constraint, its variables moved above the context's (`ReusableLemma.seed`).  A lemma the
-context already holds (`ReusableLemma.seededIn`) is skipped. -/
+formula constraint, its variables moved above the context's (`ReusableLemma.seed`, with the
+lemma's certificate).  A lemma the context already holds (`ReusableLemma.seededIn`) is
+skipped. -/
 def seedLemmasCore (lemmasExpr : Expr) : TacticM Unit := do
   let lemmas ← peelList lemmasExpr
   for L in lemmas do
@@ -175,7 +206,7 @@ def seedLemmasCore (lemmasExpr : Expr) : TacticM Unit := do
       let m ← mkFreshExprSyntheticOpaqueMVar
         (← mkArrow (← mkAppM ``CtxRealized #[registry, dt, newCtx]) (mkConst ``False))
       g.assign (← mkAppM ``ReusableLemma.seed
-        #[L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu, m])
+        #[L, ← lemmaCertificate L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu, m])
       replaceMainGoal [m.mvarId!]
 
 /-- `reuse lemmas` — seed proved lemmas (a list of `ReusableLemma`s) into the current
