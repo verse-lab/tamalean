@@ -177,7 +177,8 @@ def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
 `registry.theory.TermEq s t`, as `evalT` reads the formula's `mEq` atom. -/
 def elabTamTermEq (vars : List (Name × TSyntax `ident)) (a b : Syntax) :
     MacroM (TSyntax `term) := do
-  `(GTheory.TermEq (GRuleRegistry.theory $(mkIdent `registry))
+  `($(mkCIdent `TamaleanCore.GTheory.TermEq)
+      (GRuleRegistry.theory $(mkIdent `registry))
       $(← elabTamTerm vars a) $(← elabTamTerm vars b))
 
 /-- Elaborate an antecedent into a shallow `Prop` over the trace `dt`: each
@@ -188,7 +189,7 @@ partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ide
   match stx with
   | `(tamHyp| $act:tamAction @ #$idx:ident) => do
     let actStx ← elabTamAction vars act
-    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt $actStx $idx)
+    `($(mkCIdent `TamaleanCore.GRuleRegistry.actionAtIdx) $(mkIdent `registry) $dt $actStx $idx)
   | `(tamHyp| $a:tamTerm = $b:tamTerm) => elabTamTermEq vars a b
   | `(tamHyp| #$a:ident = #$b:ident) => `($a = $b)
   | `(tamHyp| #$a:ident < #$b:ident) => `($a < $b)
@@ -219,7 +220,7 @@ partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `
   | `(tamConseq| not $body) => do
     `(¬ $(← elabTamConseq vars dt body))
   | `(tamConseq| $act:tamAction @ #$idx:ident) => do
-    `(GRuleRegistry.actionAtIdx $(mkIdent `registry) $dt
+    `($(mkCIdent `TamaleanCore.GRuleRegistry.actionAtIdx) $(mkIdent `registry) $dt
       $(← elabTamAction vars act) $idx)
   | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
   | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
@@ -299,7 +300,7 @@ macro_rules (kind := tamarinCheckerPropertyTerm)
       `(bracketedBinder| ($t : Nat))
     let bindersArr := (msgBinders ++ timeBinders).toArray
     `(∀ $[$bindersArr]*,
-        GRuleRegistry.forallTraces $(mkIdent `registry) fun $dt:ident =>
+        $(mkCIdent `TamaleanCore.GRuleRegistry.forallTraces) $(mkIdent `registry) fun $dt:ident =>
           $hypStx → $conseqStx)
 
 
@@ -481,7 +482,7 @@ macro_rules (kind := tamarinFormulaTerm)
 macro_rules (kind := tamarinPropertyTerm)
   | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
     let φ ← buildFormula vars times hyp conseq
-    `(ModuloTheory.Holds $(mkIdent `registry) $φ)
+    `($(mkCIdent `TamaleanCore.ModuloTheory.Holds) $(mkIdent `registry) $φ)
 
 
 end TamaleanCore

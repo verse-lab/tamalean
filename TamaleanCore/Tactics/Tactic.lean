@@ -35,9 +35,9 @@ macro_rules
       `(Lean.Parser.Tactic.simpLemma| $t:term)
     `(tactic| (
       first
-        | rw [GStep.mem_label] at $hpat:ident
-        | rw [GStep.mem_conclusion] at $hpat:ident
-        | rw [GStep.mem_premise] at $hpat:ident
+        | rw [$(Lean.mkCIdent `TamaleanCore.GStep.mem_label):term] at $hpat:ident
+        | rw [$(Lean.mkCIdent `TamaleanCore.GStep.mem_conclusion):term] at $hpat:ident
+        | rw [$(Lean.mkCIdent `TamaleanCore.GStep.mem_premise):term] at $hpat:ident
       obtain ⟨pat, hpm, hev⟩ := $hpat
       rw [$htheory:ident] at hev
       rw [$rulesEq:ident] at $hmem:ident

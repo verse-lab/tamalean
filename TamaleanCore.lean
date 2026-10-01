@@ -101,6 +101,7 @@ import TamaleanCore.Proof.Invariants.KeyedOrigin
 import TamaleanCore.Normalized.TraceReplay
 import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.ImportGuard
+import TamaleanCore.EngineNames
 
 /-! The library as a whole may import ProofWidgets too (the visualizer's panel), and nothing
 else outside Lean; see `TamaleanCore.ImportGuard`. -/

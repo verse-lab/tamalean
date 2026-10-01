@@ -71,7 +71,7 @@ The folders are listed in import order: a module imports only modules of its own
 | `Tactics/` | • `RefutationTactic`: entering a goal through the bridges, and `check`/`check_open`.<br>• `RefutationInteractive`: `certify` and the step tactics.<br>• `RefutationVisualize`: the infoview visualizer.<br>• `Tactic`: `tamarin_sources`. |
 | `Frontend/` | • `DSL`: the property DSL.<br>• `TamarinFrontend`: `tamarin_theory`, which also registers the model's derived default sources.<br>• `TamarinFile`: `tamarin_theory_file` and its `.spthy` reader. |
 
-Two files sit outside the folders: the library root `TamaleanCore.lean`, and `TamaleanCore/ImportGuard.lean`, which checks that the plan search is built on Lean alone.
+Three files sit outside the folders: the library root `TamaleanCore.lean`; `TamaleanCore/ImportGuard.lean`, which checks that the plan search is built on Lean alone; and `TamaleanCore/EngineNames.lean`, which checks the names by which the tactics and the frontend refer to the soundness theorems, the semantics and the certificates they build proofs with.
 
 The sub-folders of `Proof/`, also in import order:
 
