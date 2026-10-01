@@ -450,6 +450,21 @@ def mergeMoves (D : CriteriaData Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
     else []
   ku ++ kd
 
+/-- **The logging moves of the merges**: `kuLog t s` for every reachable `KU t` at `#s` that is
+not logged before `#s`, when the context logs `KU t` and the criteria merge logged `KU`.  Tamarin
+inserts the `KU` action of a `KU` premise as soon as the premise appears (the constraint rule
+DG2_{2,u}, `exploitPrem` in `Theory/Constraint/Solver/Reduction.hs`), so that its simplifier
+merges it with the other logging (N5↑); the search logs the premise when that merge follows,
+which `mergeMoves` then makes. -/
+def mergeLogMoves (D : CriteriaData Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  if !D.kuUnique then [] else
+  let logged := (observedList ctx).filterMap fun (A, _) => match A with
+    | .KU t => some t
+    | _ => none
+  (factInStateList ctx).filterMap fun (F, s) => match F with
+    | .KU t => if logged.contains t && !kuLoggedBefore ctx t s then some (.kuLog t s) else none
+    | _ => none
+
 /-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
 is not split yet, nor merged into an older one, then `kuLog` on every reachable `KU` of such a
 term that is not logged yet. -/
@@ -1537,7 +1552,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   -- merges, orderings and eager splits first, and alone: Tamarin merges repeated knowledge and
   -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
   -- soon as it appears
-  let eager := (mergeMoves D ctx ++ kdBeforeKuMoves registry D ctx ++
+  let eager := (mergeMoves D ctx ++ mergeLogMoves D ctx ++ kdBeforeKuMoves registry D ctx ++
       eagerSplitMoves registry D ctx).findSome? fun r =>
     match checkReductionPrunedR registry refs D ctx r with
     | some [] => some [(r, [])]

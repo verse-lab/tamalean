@@ -830,7 +830,9 @@ proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
 the bridge. `certify` searches such a goal over its non-redundant traces. Before any
 other move it merges two slots that log one `KU` (a younger one into the oldest), as
 Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
-by the older one's; it orders a logged `KU(t)`, for an application `t` of a symbol
+by the older one's; to that end it logs a reachable `KU(t)` of a term the context
+logs, as Tamarin inserts the `KU` action of a `KU` premise at once (the constraint
+rule DG2_{2,u}, `exploitPrem`); it orders a logged `KU(t)`, for an application `t` of a symbol
 that is no transparent head, after a `KD(t)` the context has in a state or as a
 recorded conclusion at another slot, and so solves it by a `coerce`, as Tamarin's
 simplifier orders them (`exploitUniqueMsgOrder`); and it splits

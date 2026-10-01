@@ -30,7 +30,8 @@ sources, on their own models).  `certify`'s full report, for four of its dead en
 A report also lists the headline of every other leaf that fails: the nonce-secrecy report below
 lists the chase bound among them.  That lemma is bridgeable, so its search runs over
 non-redundant traces, where the pair the attacker builds for the responder is split into its
-components' `KU` (`KU($1)`, trivial, and `KU(?2)`) rather than chased.  The step tactics report on their
+components' `KU` (`KU($1)`, trivial, and `KU(?2)`) rather than chased, and the `KU(?2)` the
+attacker's `isend` needs is logged and merged with the component's.  The step tactics report on their
 leaf in the same terms: `refute` gives the headline of each leaf it leaves open, `close_suffix`
 names the move the search would take, and at a leaf where no move is accepted `chase` prints the
 full report and `steps?` and `visualize` the headline.  One dead end is reached by no test: the
@@ -87,8 +88,8 @@ example : XorPairGap.secret_s := by
 /--
 error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
   trivial goals left, as in Tamarin: KU($1) at #10, KU(?2) at #11, KU(?2) at #2
-  fresh values consumed at several steps the leaf does not identify (no goal of the search; identifying them does not close the branch): Fr(~?6) at #5, #14
-path from the goal (16 steps):
+  fresh values consumed at several steps the leaf does not identify (no goal of the search; identifying them does not close the branch): Fr(~?6) at #5, #15
+path from the goal (18 steps):
   1. open the witness of (∃#1. K(?2) @ #1) → K(?2) @ #2
   2. K(?2) consumes KU(?2) from the state → KU(?2) at #2
   3. `origin K` — the step that emitted K(?2) → isend at #2
@@ -100,47 +101,50 @@ path from the goal (16 steps):
   9. `chase KU 1` — case-split the sources of KU(senc(pair($1, ?2), ~?6)) → case 2 of 2: KU(pair($1, ?2)) at #7, KU(~?6) at #8
   10. KU(pair($1, ?2)) at #7 was logged earlier
   11. split KU(pair($1, ?2)) at #9 into its components' KU, earlier
-  12. `chase KU 2` — case-split the sources of KU(~?6) → Out(~?6) at #12
-  13. `chase Out` — case-split the sources of Out(~?6) → revealPsk at #13
-  14. `chase Psk 1` — case-split the sources of Psk($?7, $?8, ~?6) → registerPsk at #14
-  15. `chase Fr 1` — case-split the sources of Fr(~?6) → fr at #15
-  16. `chase Fr 3` — case-split the sources of Fr(~?4) → fr at #16
+  12. KU(?2) at #2 was logged earlier
+  13. KU(?2) logged at #11 and #12: one step, #11 = #12 → #11 = #12
+  14. `chase KU 2` — case-split the sources of KU(~?6) → Out(~?6) at #13
+  15. `chase Out` — case-split the sources of Out(~?6) → revealPsk at #14
+  16. `chase Psk 1` — case-split the sources of Psk($?7, $?8, ~?6) → registerPsk at #15
+  17. `chase Fr 1` — case-split the sources of Fr(~?6) → fr at #16
+  18. `chase Fr 3` — case-split the sources of Fr(~?4) → fr at #17
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #2  isend
-    consumes: KU(?2)
-    actions:  K(?2)
 ■ #5  registerPsk
     consumes: Fr(~?6)
     actions:  Register($?1, $?0, ~?6)
     ⤷ before #4  [Psk($?1, $?0, ~?6)]
 ■ #10  KU($1)
     ⤷ before #9
-■ #11  KU(?2)
+■ #11 = #12  KU(?2)
+    ⤷ before #2  [KU(?2)]
     ⤷ before #9
-■ #15  fr
-    actions:  FreshBuiltin(~?6)
-    ⤷ before #14  [Fr(~?6)]
 ■ #16  fr
+    actions:  FreshBuiltin(~?6)
+    ⤷ before #15  [Fr(~?6)]
+■ #17  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #4  [Fr(~?4)]
+■ #2  isend
+    consumes: KU(?2)
+    actions:  K(?2)
 ■ #4  initB
     consumes: Fr(~?4), Psk($?1, $?0, ~?6)
     ⤷ before #3  [Setup_R($?0, ~?4, $?1, ~?6)]
 ■ #9  KU(pair($1, ?2))
     ⤷ before #7  [KU(pair($1, ?2))]
-■ #14  registerPsk
+■ #15  registerPsk
     consumes: Fr(~?6)
     actions:  Register($?7, $?8, ~?6)
-    ⤷ before #13  [Psk($?7, $?8, ~?6)]
+    ⤷ before #14  [Psk($?7, $?8, ~?6)]
 ■ #7  ?
     in state: KU(pair($1, ?2))
     ⤷ before #6  [KU(senc(pair($1, ?2), ~?6)) ?]
-■ #13  revealPsk
+■ #14  revealPsk
     consumes: Psk($?7, $?8, ~?6)
     actions:  Reveal($?7), Reveal($?8)
-    ⤷ before #12  [Out(~?6)]
-■ #12  ?
+    ⤷ before #13  [Out(~?6)]
+■ #13  ?
     in state: Out(~?6)
     ⤷ before #8  [KU(~?6)]
 ■ #8  ?
@@ -160,7 +164,7 @@ constraints: (∃#1. K(?2) @ #1)
 6 other open leaves, in the search's order:
   - the chase bound withholds Psk(?10, ?11, ~?6) at #14: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?13, ?14, ~?6) at #19: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Psk(?13, ?14, ~?6) at #25: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Psk($?12, $?14, ~?6) at #24: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk($?9, $?11, ~?6) at #18: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Setup_I(?19, ?20, ?21, ?15) at #30: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds KU(?15) at #30: facts of its shape were chased 2 times on this path already (chaseBound = 2)
