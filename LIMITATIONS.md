@@ -550,9 +550,18 @@ Limitations:
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
 - `certify` proves all-traces goals only (`tamarinProperty`, and statements over
-  non-redundant traces, §8): exists-trace lemmas are proved by explicit witness
-  traces, and sources lemmas and invariant proofs (`dh.spthy`'s `types`, LAK06's
-  `noninjectiveagreementTAG`) by hand;
+  non-redundant traces, §8). An exists-trace lemma (`Sat`), or an attack on an
+  all-traces lemma (`¬ Holds`), is proved by a witness trace that the user writes
+  out and `witness` checks in the kernel: the replay of its steps, the uniqueness
+  of its fresh names, and the formula on its labels, by an evaluator proved sound
+  (`TraceEval`, `Witness`). The evaluator decides guarded formulas: a message
+  quantifier needs a guard (an action, or an equation whose other side is fixed)
+  in which its variable occurs at a position that normalization keeps, so not
+  under a theory symbol such as `⊕` or `^`, and a time quantifier needs an action
+  at its timepoint. Outside that fragment `witness` names the quantifier it does
+  not decide. Nothing searches for witnesses yet. Sources lemmas and invariant
+  proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are proved
+  by hand;
 - there is no completeness theorem saying every valid property in a fragment
   has an accepted plan;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
@@ -954,8 +963,9 @@ renaming, but they are not a general trace constraint solver.
 
 In `TamaleanMinimalExample`:
 
-- executable traces are constructed (`ExampleTraces.lean`), one of which proves
-  `minimal.spthy`'s `executable` (`SpthyLemmas.lean`);
+- the happy path, a witness trace that `witness` checks (`ExampleTraces.lean`),
+  proves `minimal.spthy`'s `executable` (`SpthyLemmas.lean`, and on the model
+  read from the file, `TamaleanSpthy/MinimalSpthy.lean`);
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
 - every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`
