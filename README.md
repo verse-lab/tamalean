@@ -39,7 +39,7 @@ Plain `lake env lean` does not load it and interprets the search instead.
 
 ## Codebase Map
 
-`lakefile.toml` defines eight libraries, all built by `lake build`:
+`lakefile.toml` defines seven libraries, all built by `lake build`:
 
 | Library | Contents |
 |---------|----------|
@@ -50,9 +50,8 @@ Plain `lake env lean` does not load it and interprets the search instead.
 | `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`), normalization at every semantic boundary (`NormalizeDemo.lean`), and what matching modulo the theory gives up (`Obstacles.lean`). |
 | `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
 | `TamaleanSpthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written, its all-traces lemmas proved by bare `certify` over the sources the frontend derives from the registry and its exists-trace lemma by `witness` (`MinimalSpthy.lean`), the reader's fixtures in `spthy/` (`SpthyReader.lean`), and the attacker's deconstruction rules checked against Tamarin's (`DeepDestructors.lean`). |
-| `Tamalean/` | Legacy: a minimal model of Tamarin's terms, facts, rules and steps. |
 
-The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md). The legacy `Tamalean/` library is described below.
+The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md).
 
 ### `TamaleanEngine/` and `TamaleanCore/`, one folder per layer
 
@@ -108,18 +107,6 @@ The other files prove the laws and source refinements that the proof machinery n
 Next to the folders and their umbrella modules (`DHGroup.lean`, …), two files sit at the top of the library:
 - `ACU.lean`: the AC-with-unit layer used by xor and the DH monoid;
 - `AlienHeadSanity.lean`: examples showing that a core law holds for every composable builtin.
-
-### `Tamalean/` — Foundational Model
-
-A minimal formalization of Tamarin's term/fact/rule/step model.
-
-| File | Purpose |
-|------|---------|
-| `Term.lean` | `Term` (Const, Var, Hash), ground-term predicate, instantiation |
-| `Fact.lean` | `TamarinFact` (name + term), instantiation over multisets |
-| `Steps.lean` | `Rule`, `Step` (single rule application), `Steps` (trace of steps) |
-| `BuiltIn.lean` | Intruder rules (Fresh, Coerce, Pub, ISend, IRecv, ...) |
-| `Examples.lean` | Small worked proofs of reachability and unreachability |
 
 ### Supporting Files
 
