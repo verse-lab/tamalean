@@ -8,7 +8,7 @@ import TamaleanCore.Proof.Sources.TheorySources
 # Source refinements for the signed-DH model, over Tamarin's full DH theory
 
 For `Model.lean`.  Over the full theory the one-step analysis "learned via `KD`, or built
-from the arguments" (which holds over the exponent-commutation fragment) is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
+from the arguments" (which holds when exponents only commute) is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
 construction step *collapse* to an earlier-known term.  The source lemma adds a third case,
 and this file packages all three as a `RefinedSources`.
 
@@ -29,7 +29,7 @@ from the five DH symbols **and** the six destructor heads.  The old gate
 `DHGroup.opaqueGate dhSyms f = true` is no longer sufficient: it admits `f = .extract`,
 where `norm (extract (sign m k)) = m` refutes the argument-wise reading.
 
-The collapse case is *not* eliminated here: over the fragment it could be (no `kuApply` at a
+The collapse case is *not* eliminated here: were exponents only to commute it could be (no `kuApply` at a
 destructor, and every non-destructor head is shape-safe), but that argument fails over the
 full theory, where `kuApply[exp]` is a genuine collapse step.
 

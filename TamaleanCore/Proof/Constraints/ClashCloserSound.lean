@@ -53,7 +53,7 @@ theorem clashEquation_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
 One binary symbol is enough to exhibit both directions on the same two constraint
 stores.  `towerCtx` is the exponent-tower swap — the free theory declares it
 contradictory (correctly, for *its* notion of equality) while the one-tower-symbol AC
-carrier `GTheory.ofACSpec (AC.towerSpec₁ .exp)` (the DH fragment) satisfies it, and the
+carrier `GTheory.ofACSpec (AC.towerSpec₁ .exp)` (exponent commutation) satisfies it, and the
 closer follows the registry rather than the syntax. -/
 
 namespace ClashCloserDemo

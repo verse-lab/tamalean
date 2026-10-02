@@ -654,8 +654,8 @@ default attacker followed by protocol rules (so the steps that log `KU` are `coe
 `gen_fresh` and the construction rules), a reachable `Fr` holds a fresh name, and the normalizer
 brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`), so that no construction
 but `ku_f` builds an `f`-application.  Decided once per model: a structural normalizer has the
-law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do multiset union, the
-exponent-commutation fragment and a ground layer over them (`RTheory.keepsArgwiseRoots`,
+law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do multiset union and a
+ground layer over it (`RTheory.keepsArgwiseRoots`,
 `RTheory.withGround_keepsArgwiseRoots`).  Diffie-Hellman and xor do not: there a construction can
 cancel to a pair (`(<a, b>^x)^(x⁻¹)`, `<a, b> ⊕ c ⊕ c`), which Tamarin's normal-form conditions
 for those theories rule out. -/

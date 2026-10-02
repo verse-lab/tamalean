@@ -30,9 +30,8 @@ symbol's `canonTop`, and the two are related only branch by branch, through
 `acTop_dh`.  Everything genuinely about a single spine — `canon_spine`,
 `canon_rebuild`, the tower criterion — is `SpineSpec`'s, used at `exp := d.head`.
 
-Nothing here imports a concrete theory: DH (in the theory library) is a *client* of
-this module, not a dependency of it (`DH.dhNorm exp` is by definition
-`acNorm (towerSpec₁ exp)`).
+Nothing here imports a concrete theory: the theory library's AC carriers are *clients*
+of this module, not dependencies of it.
 -/
 
 namespace TamaleanCore.AC
@@ -343,7 +342,7 @@ theorem acNorm_app (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
     Spine.canonTop_exp]
 
 /-- **When the base cannot itself be a spine, normalization merges nothing**, so it is
-argument-wise at a declared head too — the generic `DH.dhNorm_exp_of_base`. -/
+argument-wise at a declared head too. -/
 theorem acNorm_app_of_base (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
     (hd : A.declFor f = some d) (hno : d.baseInBag = false) (X Y : GTerm TSig)
     (h : ¬ Spine.IsApp f (acNorm A X)) :

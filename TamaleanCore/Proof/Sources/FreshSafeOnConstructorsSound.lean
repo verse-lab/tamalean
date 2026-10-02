@@ -87,7 +87,7 @@ theorem withDestructors_freshSafeOnConstructors
     rw [destrTop_of_none R D (hnone f hf)]
     exact hbase f hf args
 
-/-- **The instance the signed-DH model is**: an AC base (pure AC or the tower fragment)
+/-- **The instance an AC model is**: an AC base (`RTheory.ofAC`, multiset union for example)
 with the model's own destructor equations layered on top.  `AC.acTop_not_fresh` gives the
 base law at *every* head, so only the `decide`-able `hnone` is left. -/
 theorem withDestructors_ofAC_freshSafeOnConstructors

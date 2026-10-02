@@ -55,7 +55,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 
 * **The equivalent-terms problem is ours, not theirs.** Inverting requires
   matching-determines-the-valuation (`Determinacy.eval_determines`, `Determinacy.lean:31`).
-  Modulo a non-trivial theory that is *false* — see `Theories/DH/Obstacles.lean`,
+  Modulo a non-trivial theory that is *false* — see `TamaleanDHExample/Obstacles.lean`,
   `eval_determines_fails`, built at the DH model's own `key = Y^x` shape. DyLean never
   meets this because it never asks which rule produced a fact. Syntactic-equality-is-`≈_E`
   therefore buys them everything; it bought us the statements but not, at first, the proofs.
@@ -91,14 +91,14 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 
 | | Bob DyLean | tamalean |
 |---|---|---|
-| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `Theories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
+| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `xor` and `multiset` are certified in `Theories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
 | Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanEngine/Theory/NormalizationSpec.lean` (with its theorems in `TamaleanCore/Theory/NormalizationSpecSound.lean`), restated over `GTerm` |
-| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`Theories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
+| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `top_cert` for Tamarin's full DH theory (`Theories/DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
 | Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`, `ModuloTheorySound.lean`) |
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
 | Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:118-125`). It is a definition, not a discipline. |
-| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `Theories/DH`) |
-| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`Theories/DH/Normalize.lean`) |
+| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman`, `Theories/DHGroup`) |
+| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — a tower's exponents become one product, sorted modulo AC (`Theories/DHGroup/Normalize.lean`; `TamaleanDHExample/NormalizeDemo.lean`) |
 | DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Theories/DHGroup`) |
 | XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Theories/Xor`, `Theories/Multiset`); blind signatures no |
 | Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrderSound.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
@@ -159,14 +159,11 @@ right-hand side.
   primitive" threat models). All prove trace-invariant authentication and secrecy.
 * **Ours**: MinimalPSK (nonce secrecy, injective agreement, several more) fully automatic;
   `dh.spthy` over Tamarin's full DH theory (`TamaleanDHExample`), its five security lemmas
-  by `certify`, `exec` by a witness trace (`witness`) and `types` by hand; and the DH model
-  translated (`DhTranslated.lean`) over the exponent-commutation fragment, with its six lemmas
-  (`DhProperties.lean`) proved: five by `certify` (`DhCertified.lean`), `exec` by
-  replaying a witness trace (`DhTrace.lean`); and LAK06, Tamarin's xor case study, over
-  Tamarin's xor theory (`TamaleanXorExample`), its four lemmas settled as Tamarin settles
-  them: `helpingSecrecy` by `certify`, `noninjectiveagreementTAG` by an invariant proof,
-  `executable` by a witness trace, and `noninjectiveagreementREADER` falsified by the attack
-  trace Tamarin finds.
+  by `certify`, `exec` by a witness trace (`witness`) and `types` by hand; and LAK06,
+  Tamarin's xor case study, over Tamarin's xor theory (`TamaleanXorExample`), its four lemmas
+  settled as Tamarin settles them: `helpingSecrecy` by `certify`, `noninjectiveagreementTAG`
+  by an invariant proof, `executable` by a witness trace, and `noninjectiveagreementREADER`
+  falsified by the attack trace Tamarin finds.
 * **Unbounded loops**: they do it (Ratchet). We have not.
 * **Benchmarks**: none in their artifact — no script, no timing table. The numbers live
   only in the paper's Table 1 (LoC / build time / person-time on a ThinkPad X1 Carbon
@@ -198,7 +195,8 @@ Worth recording so it does not get re-litigated.
   Structurally the same move.
 * **Neither does E-unification, narrowing or variants.**
 * **Neither instantiates its own normalization metatheory for a shipped theory** — until
-  2026-08-20, when we did (`dhTop_good`, now `dhTop_cert`).
+  2026-08-20, when we did (`dhTop_good`, for an earlier DH normalizer; today every builtin's,
+  e.g. `DHGroup.top_cert`).
 
 ---
 
@@ -313,6 +311,6 @@ repos; the equational layer changes (§2 rows); or a case study is added or prov
 equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
 `TamaleanEngine/Theory/NormalizationSpec.lean`, `TamaleanCore/Theory/NormalizationSpecSound.lean`,
 `TamaleanEngine/Normalized/ModuloTheory.lean`, `TamaleanCore/Normalized/ModuloTheorySound.lean`,
-`Theories/DH/NormalizeSpec.lean`, `Theories/DH/Obstacles.lean`,
+`Theories/DHGroup/NormalizeSpec.lean`, `TamaleanDHExample/Obstacles.lean`,
 `TamaleanDHExample/Lemmas.lean`, `TamaleanXorExample/Lemmas.lean`,
-`TamaleanMinimalExample/DhProperties.lean`.
+`TamaleanDHExample/Properties.lean`.

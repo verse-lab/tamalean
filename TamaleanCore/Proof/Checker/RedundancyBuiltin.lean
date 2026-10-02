@@ -23,8 +23,8 @@ keeps the criteria before it.
   transparent constructor, implicit pairing's `pair` in every model, with the forbidden pattern
   `illegalCoerce`.  Its elimination inserts only `coerce`s, projections and constructions of
   transparent heads, so it keeps normal construction.  With `SplitFacts` (a model whose normalizer
-  brings no argument-wise head to the root: one without an equational builtin, over multiset union
-  or the exponent-commutation fragment, with or without ground equations), or with normal
+  brings no argument-wise head to the root: one without an equational builtin or over multiset
+  union, with or without ground equations), or with normal
   construction (a model over Diffie-Hellman or xor), the checker's evidence for these criteria
   (`Builtin.evidence`) also makes it split a logged `KU` of a pair eagerly
   (`Reduction.kuImplicit`), as Tamarin's `insertAction` does.

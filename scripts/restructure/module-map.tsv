@@ -130,16 +130,6 @@ TamaleanCore.TamarinFrontend	TamaleanCore.Frontend.TamarinFrontend
 TamaleanTheories	Theories
 TamaleanTheories.ACU	Theories.ACU
 TamaleanTheories.AlienHeadSanity	Theories.AlienHeadSanity
-TamaleanTheories.DH	Theories.DH
-TamaleanTheories.DH.Clash	Theories.DH.Clash
-TamaleanTheories.DH.DeterminateMatch	Theories.DH.DeterminateMatch
-TamaleanTheories.DH.Normalize	Theories.DH.Normalize
-TamaleanTheories.DH.NormalizeSpec	Theories.DH.NormalizeSpec
-TamaleanTheories.DH.Obstacles	Theories.DH.Obstacles
-TamaleanTheories.DH.PossCover	Theories.DH.PossCover
-TamaleanTheories.DH.Possible	Theories.DH.Possible
-TamaleanTheories.DH.Sources	Theories.DH.Sources
-TamaleanTheories.DH.Theory	Theories.DH.Theory
 TamaleanTheories.DHGroup	Theories.DHGroup
 TamaleanTheories.DHGroup.Atoms	Theories.DHGroup.Atoms
 TamaleanTheories.DHGroup.Composable	Theories.DHGroup.Composable

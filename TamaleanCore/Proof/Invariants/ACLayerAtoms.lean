@@ -12,9 +12,8 @@ arguments' bags, and at every other head it keeps the application.  None of that
 drops a layer atom, so every layer atom of the result is one of an argument.
 
 This is the one fact about a theory that `TheoryExposure.exposureLaw_theoryOpen` needs, so every
-builtin the AC engine provides gets its exposure law here (`ofAC_exposureLaw`): the
-exponent-commutation fragment and multiset union, with or without a model's destructor
-equations.
+builtin the AC engine provides gets its exposure law here (`ofAC_exposureLaw`): multiset
+union, with or without a model's destructor equations.
 -/
 
 namespace TamaleanCore.AC

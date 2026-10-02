@@ -90,8 +90,8 @@ theorem verifyEq_mem : verifyEq ∈ dhE := by decide
 /-- …and so it is one of the equations `tamarinProperty` statements are modulo. -/
 theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry := by decide
 
-/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.  The
-exponent-commutation fragment does not have this equation. -/
+/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.
+Commutation of exponents alone does not give it. -/
 example : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
     protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
 

@@ -45,7 +45,7 @@ namespace GTheory
 
 /-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
 which hardwires the weak closed-term-only `clashNormalized` and would discard the
-gated `acClash`.  Pure AC (and the tower fragment) has no unit law, so the strong
+gated `acClash`.  Pure AC (and a tower spec) has no unit law, so the strong
 `normFunc_not_fresh` holds.  `constructorStructural` stays at its `false` default: the
 carrier-wide free-algebra checks must stay closed for a non-trivial theory, and `argwise`
 admits exactly the symbols outside the declared AC/tower ones. -/

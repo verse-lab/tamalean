@@ -17,7 +17,7 @@ proved inside the signed-DH example and are stated here once, for any AC carrier
 * `ku_opaque_sources` — a `KU` fact whose term is headed by a symbol at which the
   theory is argument-wise was either coerced from `KD`, or built from `KU` of its
   arguments.  Needs the theory to preserve top shapes, so it is for theories without
-  collapse rules (the DH fragment instantiates it at every symbol but `exp`).
+  collapse rules.
 * `ku_opaque_sources_weak` — the same for theories WITH collapse rules (xor, the full DH
   group), with a third case: the fact was collapsed out of an earlier-known term that
   contains it.  Needs the alien-head law `NormOpaqueOccurs`, which each such theory
