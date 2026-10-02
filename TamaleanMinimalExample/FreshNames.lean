@@ -69,11 +69,11 @@ example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).pat
     (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- A Diffie-Hellman model does not: its normalizer is not structural, and its
-theory-deconstruction rules (`d_exp`) conclude no subterm of their `KD` premise.  It has
-pairing and the merges only. -/
-example : FreshNames.okB Dh.registry = false := by decide +kernel
+theory-deconstruction rules (`d_exp`) conclude no subterm of their `KD` premise.  Its only
+forbidden pattern is pairing's. -/
+example : FreshNames.okB FrontendBuiltins.FbDHG.registry = false := by decide +kernel
 
-example : (HasRedundancyCriteria.criteria (registry := Dh.registry)).patterns.map
+example : (HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbDHG.registry)).patterns.map
     (·.name) = ["illegalCoerce"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) does not pass them
