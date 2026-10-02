@@ -1,8 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active stack, `TamaleanEngine` and
-`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30. It does
-not describe the legacy `Tamalean` library.
+`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30.
 
 The distinction between the following statuses matters:
 
