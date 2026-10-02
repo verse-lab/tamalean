@@ -1,6 +1,5 @@
 import TamaleanDHExample.Model
 import TamaleanCore
-import Theories.DH.DeterminateMatch
 
 /-!
 # The signed-DH model's lemmas, stated
