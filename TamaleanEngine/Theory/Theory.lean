@@ -26,8 +26,8 @@ that this protects.)
 spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
 any certified user normalizer.  Concrete equational theories (DH, xor, multiset) are
 instances of these constructors and live in a separate theory library, which imports
-this one and is never imported by it; for example the DH carrier is
-`ofACSpec (AC.towerSpec₁ exp)`.
+this one and is never imported by it; for example the multiset carrier is
+`ofACSpec (AC.acSpec₁ mun)`.
 
 The operational semantics wires this carrier into `GStep.premise` / `.label` /
 `.conclusion`; valid transitions require the step and registry to use the same theory.

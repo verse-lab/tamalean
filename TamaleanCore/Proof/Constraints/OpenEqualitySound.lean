@@ -353,7 +353,7 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
 
 One binary tower symbol `exp`, one argument-wise pairing, and one action `Run`: the
 smallest signature on which the DH agreement contradiction can be stated.  Under the
-exponent-tower carrier (`AC.towerSpec₁ .exp`, the DH commutation fragment) Alice's and
+exponent-tower carrier (`AC.towerSpec₁ .exp`, exponent commutation) Alice's and
 Bob's key spellings `(g^x)^y` and `(g^y)^x` coincide; under the free theory they do not. -/
 
 namespace OpenEqualityDemo

@@ -1,5 +1,4 @@
 import TamaleanCore
-import Theories.DH
 import Theories.DHGroup
 import Theories.Xor
 import Theories.Multiset
@@ -13,8 +12,6 @@ implicit pair projections layered on top as destructors (`RTheory.withDestructor
 
 * `diffie-hellman` — Tamarin's full DH theory, `Theories.DHGroup.theory`
   (`^`, `*`, `inv(·)`, `one` (also the literal `1`), `DH_neutral`);
-* `diffie-hellman-commutation` — the exponent-commutation fragment,
-  `Theories.DH.theory` (only `^`; not a Tamarin builtin name);
 * `xor` — `Theories.Xor.theory` (`⊕`, `zero`; Tamarin's `XOR` spelling is not
   supported, because it would have to become a global Lean token);
 * `multiset` — `Theories.Multiset.theory` (`+`, or its printed form `++`).
@@ -90,26 +87,6 @@ example : P2Rule.conclusions =
     [.Out (.func .mult [.func .exp [.concrete (.const "g"), .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
 end
 
-/-! ## `diffie-hellman-commutation`: the exponent-commutation fragment -/
-
-tamarin_theory FbDHC
-builtins: diffie-hellman-commutation
-rule L1: [Fr(~x), Fr(~y)] --> [Out('g'^~x^~y)]
-rule R1: [Fr(~x), Fr(~y)] --> [Out('g'^~y^~x)]
-rule R2: [Fr(~x), Fr(~y)] --> [Out('g'^~x)]
-end
-
-example : FbDHC.registry.theory = GTheory.ofRTheory FbDHC.rtheory := rfl
-example : FbDHC.rtheory.equations =
-    (RTheory.ofAC (AC.towerSpec₁ FbDHC.Fun.exp)).equations ++ FbDHC.destructors.equations :=
-  rfl
-
-section
-open FbDHC
-example : nfOut registry.theory L1Rule = nfOut registry.theory R1Rule := by decide +kernel
-example : nfOut registry.theory L1Rule ≠ nfOut registry.theory R2Rule := by decide +kernel
-end
-
 /-! ## `xor` -/
 
 tamarin_theory FbXor
@@ -175,7 +152,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, and the non-Tamarin diffie-hellman-commutation)
+error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset)
 -/
 #guard_msgs in
 tamarin_theory FbErrUnknown
@@ -188,8 +165,8 @@ error: tamarin_theory: infix `*` needs `builtins: diffie-hellman`
 -/
 #guard_msgs in
 tamarin_theory FbErrMult
-builtins: diffie-hellman-commutation
-rule A: [Fr(~x), Fr(~y)] --> [Out('g'^(~x*~y))]
+builtins: xor
+rule A: [Fr(~x), Fr(~y)] --> [Out(~x*~y)]
 end
 
 /--

@@ -26,9 +26,9 @@ Two carriers discharge it:
 
 * a `ConstructorStructural` carrier (`GTheory.ofRTheoryCS`, MinimalPSK) — normalization is
   argument-wise at a constructor head, so the normal form is still headed by that symbol;
-* `GTheory.ofRTheory (R.withDestructors D)` over a base whose `top` is never fresh (pure
-  AC / the tower fragment, i.e. the signed-DH model) — at a head carrying no destructor
-  rule `destrTop` *is* the base's `top`.
+* `GTheory.ofRTheory (R.withDestructors D)` over a base whose `top` is never fresh (an AC
+  base, `RTheory.ofAC`) — at a head carrying no destructor rule `destrTop` *is* the base's
+  `top`.
 
 Nothing here helps a base with a collapsing constructor law (`exp(x, one) = x`,
 `x ⊕ 0 = x`): there `KU(~n)` really can be concluded by a construction step, and the

@@ -10,11 +10,9 @@ import TamaleanEngine.Theory.TermOrder
 input only up to permutation — a *sorted* list is the canonical representative of a
 multiset of terms, which is what an AC symbol's argument bag will be.
 
-This was the DH normalizer's spec §2 (`DH.Insert`) and §4.3 (`DH.Fix`), where it served
-the DH exponent list; nothing in it mentions a designated symbol.  The commutation
+This was an earlier DH normalizer's spec, where it served the DH exponent list; nothing in it mentions a designated symbol.  The commutation
 theorem `sortedInsert_comm_of` keeps its abstract order hypotheses; `sortedInsert_comm`
-discharges them with `TermOrder`.  The DH instance (in the separate theory
-library) re-exports every name, so `DH.sortedInsert`, `DH.Fix.Sorted`, … are these very constants.
+discharges them with `TermOrder`.
 
 Structural recursion only — the kernel has to evaluate these under `decide`.
 

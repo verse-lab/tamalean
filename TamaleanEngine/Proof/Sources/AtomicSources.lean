@@ -126,8 +126,7 @@ congruence read backwards.
 
 This is not derivable from `GTheory`'s interface, and it is genuinely false in general:
 under DH, `exp(exp(g, x), y)` and `exp(exp(g, y), x)` normalize alike with different
-arguments.  A protocol discharges it once for its own theory (for DH: every symbol but
-`exp`, because `dhNorm` is argument-wise away from a binary exponentiation). -/
+arguments.  A protocol discharges it once for its own theory. -/
 def HeadInjective (T : GTheory Sig) (inj : Sig.FunSym → Bool) : Prop :=
   ∀ f, inj f = true → ∀ as bs : List Sig.GTerm, as.length = bs.length →
     T.normTerm (.func f as) = T.normTerm (.func f bs) →

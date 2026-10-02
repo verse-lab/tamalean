@@ -7,12 +7,10 @@ The structural term order `cmp`/`le`, proved to be a genuine decidable linear or
 (`cmp_eq_iff`, `cmp_swap`, `cmp_lt_trans`; `le_refl`/`le_total`/`le_antisymm`/`le_trans`).
 
 This is the order every *canonical* argument list is sorted by — the exponent list of
-a DH tower today, the element bag of an AC symbol next.  It was born inside the DH
-normalizer (now in the separate theory library) but has no
-DH content at all: nothing here mentions a designated symbol.  It lives here so the
-generic engine (`SortedInsert`, `Spine`, `SpineSpec`) can import it without importing
-DH; the DH instance (in the separate theory library) re-exports
-every name, so `DH.cmp`, `DH.le`, `DH.le_antisymm`, … are these very constants.
+a tower, the element bag of an AC symbol.  It was born inside an earlier DH normalizer
+but has no DH content at all: nothing here mentions a designated symbol.  It lives here so
+the generic engine (`SortedInsert`, `Spine`, `SpineSpec`) can import it without importing
+a theory.
 
 Any total order works; we use a structural one, comparing function heads by their
 position in the signature's own enumeration, so no `Ord` instance on `FunSym` is
