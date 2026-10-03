@@ -27,7 +27,7 @@ Two decisions supersede the remaining roadmap:
    `commit_implies_fresh_before`, and the headline
    `noninjective_agreement_A_ordered`
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
-   `Tamalean/Examples/Minimal/HybridChecks.lean`, axiom-clean.
+   `Tamalean/Test/Checker/HybridChecks.lean`, axiom-clean.
    `certify` has no Lean leaves, so it later needed some ordering inside the
    checker after all: `before` (`TimeGuard.lean`) chains the context's `#a < #b`
    and `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
@@ -113,7 +113,7 @@ omega-friendly `Nat` props.
 4. **Demo. (done; deleted with the certificate path)**
    `running_implies_fresh_before` : `Running@i ⟹ Ex #j. Fresh(n)@j & #j < #i`
    (the `Fresh` leaf is chase-rooted ⟹ strict). Verified, axiom-clean. On the
-   plan path, `commit_implies_fresh_before` (`HybridChecks.lean`) proves an
+   plan path, `commit_implies_fresh_before` (`Tamalean/Test/Checker/HybridChecks.lean`) proves an
    ordered `Fresh` witness.
 5. **(later) Trichotomy + antecedent edges → joint conjunction.** `rcases
    Nat.lt_trichotomy` in the tactic; the `j < i` branch was to make the

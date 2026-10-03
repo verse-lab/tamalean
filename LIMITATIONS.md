@@ -285,7 +285,7 @@ hold names, from the largest set of fact positions that always hold a fresh name
 equational builtin whose registry checks pass. Otherwise it records why as the
 registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
 want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK's `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`)
-and the model read from `minimal.spthy` (`Tamalean/Examples/Spthy/MinimalSpthy.lean`)
+and the model read from `minimal.spthy` (`Tamalean/Test/Spthy/MinimalSpthy.lean`)
 use it. Models over an equational builtin get no derived sources (their
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
@@ -304,7 +304,7 @@ carrier that keeps equations), so no pair has to be selected.
 
 These gaps do not block any of the `minimal.spthy` security lemmas: the secrecy
 and agreement tiers (including injective agreement) are proved by hand-written
-plans (`RefutationPlans.lean`) and by `certify` (`CertifiedProofs.lean`).
+plans (`Tamalean/Test/Checker/RefutationPlans.lean`) and by `certify` (`CertifiedProofs.lean`).
 
 ### 3.1 Deliberate differences from Tamarin: `fr` logs an action, and freshness is stated on it
 
@@ -365,8 +365,8 @@ Both differences are safe:
   followed by protocol-role rules, passes the check
   (`GRuleRegistry.frFromFresh_of_default`), and the `tamarin_theory` command, which
   the `.spthy` reader goes through, emits every model in that shape. The case
-  studies also check it by `decide` (`Tamalean/Examples/Minimal/FreshLabel.lean` for
-  MinimalPSK, `Tamalean/Examples/DH/FreshLabel.lean` for `dh.spthy`, and the models'
+  studies also check it by `decide` (`Tamalean/Test/Semantics/FreshLabel.lean` for
+  MinimalPSK, `Tamalean/Test/Semantics/FreshLabelDH.lean` for `dh.spthy`, and the models'
   source analyses, which need it).
 
   On such a registry the valid traces are the executions Tamarin considers, step
@@ -380,7 +380,7 @@ express: when a name was generated. That time is not canonical. A Fresh step has
 premises, so it can be scheduled anywhere before the step that consumes its `Fr`, and
 an all-traces lemma about it quantifies over every such schedule. Only "generated no
 later than consumed" is robust, as in `generation_precedes_use`
-(`Tamalean/Examples/Minimal/FreshLabel.lean`). A lemma that places the generation after
+(`Tamalean/Test/Semantics/FreshLabel.lean`). A lemma that places the generation after
 some other step fails, since the `fr` step can move to the start of the trace; one
 that places it before some other step holds only if that step cannot come before the
 consumer.
@@ -660,17 +660,17 @@ readings may differ:
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
   (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
-  the model's non-redundant traces (`Pairing.lean`), as is
+  the model's non-redundant traces (`Tamalean/Test/Redundancy/Pairing.lean`), as is
   `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
-  (`FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Merges.lean`);
+  (`Tamalean/Test/Redundancy/FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Tamalean/Test/Redundancy/Merges.lean`);
   the first one also over the non-redundant traces of a Diffie-Hellman model and of
-  an xor model whose constructions can cancel to a pair (`NormalConstruction.lean`);
+  an xor model whose constructions can cancel to a pair (`Tamalean/Test/Redundancy/NormalConstruction.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
 fallback for Tamarin's exact reading:
 `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
-`NonRedundantTraces.lean` has examples). There is no DSL or `.spthy` syntax for
+`Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples). There is no DSL or `.spthy` syntax for
 it. It refers to the criteria of the `HasRedundancyCriteria` instance in scope,
 so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
@@ -755,7 +755,7 @@ splitting for it too, with that proof as its certificate
 `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j` on a model that leaks `<'1', ~n>^~k` and `~k`,
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
-(`NormalConstruction.lean`).
+(`Tamalean/Test/Redundancy/NormalConstruction.lean`).
 
 Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
@@ -779,7 +779,7 @@ true`) makes the normalizer non-structural; the versions of the package for them
 are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, for a ground `t` without a fresh name.
 
-The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Merges.lean`): no step
+The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Tamalean/Test/Redundancy/Merges.lean`): no step
 derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step
 derives a fact when it is its only conclusion and the step logs only `KU` actions,
 as every attacker rule that concludes knowledge does (`coerce`, `pub`, `gen_fresh`
@@ -800,7 +800,7 @@ non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
 step.
 
 Deconstruction before construction is Tamarin's normal-form condition N6
-(`DeconstructionFirst.lean`): no step concludes `KD(t)` after a step concluding
+(`Tamalean/Test/Redundancy/DeconstructionFirst.lean`): no step concludes `KD(t)` after a step concluding
 `KU(t)`, and a step concluding `KU(t)` after a step concluding `KD(t)` is a `coerce`
 unless `t` is a pair. It comes after the merges, which it needs. Its redundancy
 elimination has two passes. The first drops every step that concludes `KD(t)` for a
@@ -844,8 +844,8 @@ not `KU` actions). `TraceSurgery.lean` has the generic lemmas those proofs are
 made of: runs of rewritten traces (monotonicity, removal, insertion,
 replacement), the labels an elimination keeps, fresh-name uniqueness (which reads
 only those labels), and what removals and local rewritings keep of step-local and
-pairwise criteria. `NoIEquality.lean` is a complete criterion built from them, and
-`GuardedInvariance.lean` (in `Tamalean.Examples.Minimal`) shows, for each side
+pairwise criteria. `Tamalean/Test/Redundancy/NoIEquality.lean` is a complete criterion built from them, and
+`Tamalean/Test/Semantics/GuardedInvariance.lean` shows, for each side
 condition of the bridge, a formula without it that tells apart two traces with
 the same labels once `KU` actions and silent steps are dropped. The soundness of
 a lemma over every trace never depends on the criteria; they only affect proof
@@ -917,7 +917,7 @@ matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by t
 rules that log it, as Tamarin solves such a goal by its construction rules alone
 (the forbidden `KD` kills its `coerce` case): so it proves
 `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
-that sends `h('c')`, as Tamarin does (`FreshNames.lean`). The search of the step
+that sends `h('c')`, as Tamarin does (`Tamalean/Test/Redundancy/FreshNames.lean`). The search of the step
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge
@@ -964,7 +964,7 @@ In `Tamalean.Examples.Minimal`:
 
 - the happy path, a witness trace that `witness` checks (`ExampleTraces.lean`),
   proves `minimal.spthy`'s `executable` (`SpthyLemmas.lean`, and on the model
-  read from the file, `Tamalean/Examples/Spthy/MinimalSpthy.lean`);
+  read from the file, `Tamalean/Test/Spthy/MinimalSpthy.lean`);
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
 - every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`
@@ -973,10 +973,10 @@ In `Tamalean.Examples.Minimal`:
   proved by `certify` over the registered derived sources
   (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
   all-traces lemma of the model read from the file itself
-  (`Tamalean/Examples/Spthy/MinimalSpthy.lean`), by bare `certify` over the sources the
+  (`Tamalean/Test/Spthy/MinimalSpthy.lean`), by bare `certify` over the sources the
   frontend derives from its registry;
 - hand-written plans over the hand-written `minimalPSKSources` remain as
-  regression tests of the checker (`RefutationPlans.lean`): the first target
+  regression tests of the checker (`Tamalean/Test/Checker/RefutationPlans.lean`): the first target
   `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)` is proved
   by the accepted finite `nonceSecrecyWoHonestyPlan`, and the full
   `nonce_secrecy`, both noninjective agreement lemmas, and injective agreement
