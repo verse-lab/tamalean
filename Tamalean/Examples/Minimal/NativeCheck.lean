@@ -17,7 +17,8 @@ way; the kernel checks `certify`'s plan in 11.5 s, compiled code in under 0.1 s.
 namespace Tamalean.Examples.Minimal.NativeCheck
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Examples.Minimal.RefutationPlans Tamalean.Core.Refutation.Interactive
+  Tamalean.Core.Refutation.Interactive
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /--
 warning: tamalean.nativeCheck: this proof relies on the Lean compiler (development mode)

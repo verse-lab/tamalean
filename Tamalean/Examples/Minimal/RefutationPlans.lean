@@ -30,6 +30,7 @@ namespace Tamalean.Examples.Minimal.RefutationPlans
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.NonceSources
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyWoHonestyProperty nonceSecrecyProperty)
 
 /- Every bare `check`/`check_open` in this file replays a plan that was synthesized against
 **raw sources** (`[]` refinements).  Bare tactics resolve the registry's `DefaultSources`
@@ -186,26 +187,6 @@ theorem running_implies_fresh_or_reveal_check :
         ==> (Ex #j. Fresh(n) @ #j)
           | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify
-
-/-- The first secrecy target for the refutation checker.  It deliberately uses
-the protocol's actual compromise signal: learning a secret nonce is permitted
-only when some `Reveal(X)` occurred. -/
-def nonceSecrecyWoHonestyProperty : Prop :=
-  tamarinProperty
-    All A B s #i.
-    Secret(A, B, s) @ #i
-      ==> not (Ex #j. K(s) @ #j)
-        | (Ex X #r. Reveal(X) @ #r)
-
-/-- The stronger original `minimal.spthy` escape remains representable; after
-the simple secrecy theorem it additionally needs to connect the revealed agent
-to an `Honest` action at the secret event. -/
-def nonceSecrecyProperty : Prop :=
-  tamarinProperty
-    All A B s #i.
-    Secret(A, B, s) @ #i
-      ==> not (Ex #j. K(s) @ #j)
-        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)
 
 private def nonceKnowledge : NNFFormula protocolSig :=
   .exT ⟨1⟩ (.atom true (.action (.K (mv 2)) ⟨1⟩))

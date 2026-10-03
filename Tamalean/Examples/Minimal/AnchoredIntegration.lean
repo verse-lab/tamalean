@@ -3,8 +3,8 @@ import Tamalean.Core.Proof.Sources.KeyedExtractionSound
 import Tamalean.Core.Proof.Sources.ConstructorSourcesSound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Examples.Minimal.AnchoredSources
+import Tamalean.Examples.Minimal.NonceSources
 import Tamalean.Examples.Minimal.RefutationPlans
-import Tamalean.Examples.Minimal.HybridChecks
 
 /-!
 # The derived sources, integrated into MinimalPSK
@@ -33,6 +33,7 @@ open Tamalean.Core Tamalean.Core.DerivedSources Tamalean.Core.Refutation.Checker
   Tamalean.Examples.Minimal.NonceSources
   Tamalean.Examples.Minimal.RefutationPlans Tamalean.Examples.Minimal.AnchoredSources
 open Tamalean.Core.Refutation
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-! ## The anchored refinements, derived -/
 

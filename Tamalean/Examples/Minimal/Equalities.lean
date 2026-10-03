@@ -29,6 +29,7 @@ namespace Tamalean.Examples.Minimal.Equalities
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
 open Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
@@ -191,8 +192,8 @@ theorem leak_needs_reveal_eq :
 
 set_option maxRecDepth 8000 in
 /-- Nonce secrecy from the same lemma. -/
-theorem nonce_secrecy_by_eq_reuse : RefutationPlans.nonceSecrecyProperty := by
-  unfold RefutationPlans.nonceSecrecyProperty
+theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
   certify with [secrecyKUEq]
 
 set_option maxRecDepth 8000 in

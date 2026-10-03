@@ -50,7 +50,8 @@ namespace Tamalean.Examples.Minimal.TacticShowcase
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
   Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Examples.Minimal.RefutationPlans Tamalean.Examples.Minimal.AnchoredIntegration
+  Tamalean.Examples.Minimal.AnchoredIntegration
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive
 
