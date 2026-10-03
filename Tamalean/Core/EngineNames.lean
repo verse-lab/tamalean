@@ -170,7 +170,7 @@ run_meta do
     if (c.toString.splitOn ".match_").length > 1 || c.hasMacroScopes then continue
     let some v := ci.value? | continue
     for q in quotedNames v do
-      unless q.getRoot == `Tamalean.Core && !q.hasMacroScopes do continue
+      unless (`Tamalean.Core).isPrefixOf q && !q.hasMacroScopes do continue
       -- a quotation also records the namespaces its identifiers could denote
       unless env.contains q || env.isNamespace q do
         throwError "`{c}` names `{q}`, which does not exist"

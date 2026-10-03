@@ -7,6 +7,11 @@ name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
 rev = "v4.34.1"
 
+# A library is named after its root module, which is its path and its namespace too.  For the
+# precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
+# only if the library is named after its single root, and only a plugin is loaded after the
+# plugins it needs (ProofWidgets').
+#
 # The plan search runs as native code: `certify` and the other refutation tactics evaluate it
 # with `evalExpr`, which runs a precompiled module's native code instead of interpreting it when
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through

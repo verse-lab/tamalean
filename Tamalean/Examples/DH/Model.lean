@@ -132,6 +132,10 @@ namespace DH
 
 open Tamalean.Core
 
+-- The model's namespace `DH`, after the theory's name, sits in the library's namespace
+-- `Tamalean.Examples.DH`; Mathlib's linter for repeated namespace components would ask for
+-- another name.
+set_option linter.dupNamespace false in
 /-- Protocol rules in the order in which they occur in the upstream model. -/
 def protocolRules : List (GLawfulProtocolRule protocolSig) :=
   [Register_key, Corrupt_Ltk, Alice_init, Alice_send, Alice_recvAndSend,

@@ -1,6 +1,6 @@
 /*
   Every subterm-convergent builtin of Tamarin 1.10, and implicit pairing: a test model for
-  `tamarin_theory_file` (Tamalean/Examples/Minimal/SpthyBuiltins.lean).
+  `tamarin_theory_file` (Tamalean/Examples/Spthy/SpthyReader.lean).
 */
 theory SpthyBuiltins
 begin

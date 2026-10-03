@@ -6,7 +6,8 @@ Fails (exit status 1) when
 * a compiled declaration the search or a model runs changed (beyond the numbering and order of
   its variables and the names of the specializations it calls), appeared or disappeared,
 * the search's compiled code (models aside) comes from a module outside Lean and the engine
-  library `Tamalean.Engine` (for a tree from before the engine library existed, `Tamalean.Core`),
+  library `Tamalean.Engine` (for a tree from before the one-root rename, `TamaleanEngine`, and
+  from before the engine library existed, `TamaleanCore`),
 * a theorem or definition depends on an axiom it did not depend on before, or
 * with `--types raw` (or `norm`), a constant's type differs (after renaming Mathlib's
   multiset, finite-set and set API into Tamalean.Core, for `norm`; an auxiliary constant Lean
@@ -43,6 +44,10 @@ def is_aux(name):
                 return True
     return False
 
+
+# The proof library, as a fingerprint names it (for a tree from before the one-root rename, by
+# its old name).
+PROOF_LIB = ('Tamalean.Core', 'TamaleanCore')
 
 AXIOMS = {1: 'Classical.choice', 2: 'propext', 4: 'Quot.sound', 8: 'sorryAx',
           16: 'Lean.ofReduceBool', 32: 'Lean.trustCompiler', 64: 'other', 128: 'Lean.ofReduceNat'}
@@ -103,13 +108,15 @@ def main():
     show('  only in new', set(ib) - set(ia))
     if changed or set(ia) != set(ib):
         fail = True
-    engine = 'Tamalean.Engine' if any(m.split('.')[0] == 'Tamalean.Engine' for m in mb) \
-        else 'Tamalean.Core'
-    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std', engine)]
+    under = lambda m, p: m == p or m.startswith(p + '.')
+    engine = next((e for e in ('Tamalean.Engine', 'TamaleanEngine')
+                   if any(under(m, e) for m in mb)), 'TamaleanCore')
+    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std')
+               and not under(m, engine)]
     show(f'  modules outside Lean and {engine} in the search\'s closure', foreign)
     if foreign:
         fail = True
-    core_mods = sorted(m for m in mb if m.startswith(engine))
+    core_mods = sorted(m for m in mb if under(m, engine))
     print(f'  {engine} modules in the search\'s new closure: {len(core_mods)}')
 
     print('== constants')
@@ -140,7 +147,7 @@ def main():
     print(f'  theorem values (proof terms) differing after renaming: {len(proofs)}, by library: '
           f'{dict(collections.Counter(ca[n]["lib"] for n in proofs))}')
     show('  theorem values differing after renaming, downstream of Tamalean.Core',
-         [n for n in proofs if ca[n]['lib'] != 'Tamalean.Core'])
+         [n for n in proofs if ca[n]['lib'] not in PROOF_LIB])
     defs = [n for n in common if ca[n]['kind'] != 'thm']
     raw_val = [n for n in defs if ca[n]['val'] != cb[n]['val']]
     norm_val = [n for n in defs if ca[n]['nval'] != cb[n]['nval']]
@@ -148,7 +155,7 @@ def main():
     show('  definition values differing after renaming, in the IR closure',
          [n for n in norm_val if n in ib])
     show('  definition values differing after renaming, downstream of Tamalean.Core',
-         [n for n in norm_val if ca[n]['lib'] != 'Tamalean.Core'])
+         [n for n in norm_val if ca[n]['lib'] not in PROOF_LIB])
 
     key = lambda c: (c['kind'], c['nty'], c['nval'])
     ka = collections.Counter(key(ca[n]) for n in ca if is_aux(n))

@@ -39,10 +39,30 @@ Plain `lake env lean` does not load it and interprets the search instead.
 
 ## Codebase Map
 
-`lakefile.toml` defines seven libraries, all built by `lake build`:
+Everything is under one folder, `Tamalean/`, and one name is a library's name, its root
+module and its namespace, and, as a path, its folder: the library `Tamalean.Core` is the
+folder `Tamalean/Core/`, with the root module `Tamalean/Core.lean`, and its declarations are
+in namespace `Tamalean.Core`. The one exception is the engine, whose declarations are in
+`Tamalean.Core` too: the engine and the proof library are one namespace, split into two
+libraries by what runs.
 
-| Library | Contents |
-|---------|----------|
+```
+Tamalean/
+├── Engine/        the engine, compiled to native code
+├── Core/          the proof library
+├── Theories/      the certified equational theories
+└── Examples/
+    ├── Minimal/   MinimalPSK and the feature tests
+    ├── DH/        dh.spthy
+    ├── Xor/       LAK06.spthy
+    └── Spthy/     tamarin_theory_file on .spthy files
+```
+
+`lakefile.toml` defines seven libraries, one per folder, all built by `lake build`;
+`lake build Tamalean.Core` builds one of them.
+
+| Folder | Contents |
+|--------|----------|
 | `Tamalean/Engine/` | Everything the plan search, the checker and the tactics run, compiled to native code and built on Lean alone (and ProofWidgets, for the visualizer's panel): the syntax of protocols and formulas, the normalizers' code and the carrier and registry types, the checker's and the source analyses' computations, the plan search, the tactics and the Tamarin frontend. It never imports `Tamalean.Core`: the CI workflow checks that it imports nothing outside Lean, ProofWidgets and itself. |
 | `Tamalean/Core/` | What a theorem means and why the engine is right: the semantics modulo an equational theory and over normalized and non-redundant traces, the bridges between them, the normalizer certificates, and the soundness of the checker and of every source analysis, with the few data definitions that take a proof (the carrier constructors, some source bundles), which a model runs once. It imports the engine, so `import Tamalean.Core` loads both, and Mathlib: trace states are Mathlib's `Multiset`, `Finset` and `Set`, and the proofs use Mathlib's lemmas and tactics. It is not compiled to native code, so nothing compiles Mathlib to native code either. |
 | `Tamalean/Theories/` | Certified equational theories for the frontend's builtins, one per builtin (see below). |
@@ -114,4 +134,4 @@ Next to the folders and their umbrella modules (`DHGroup.lean`, …), two files 
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
 | `scripts/guards/` | A regression fingerprint of the built tree (`Fingerprint.lean`) and a script comparing two runs (`compare.py`) |
-| `scripts/restructure/` | The generator of the move into layer folders (`move.py`) and its table of old and new module names (`module-map.tsv`) |
+| `scripts/restructure/` | The generator of the move into layer folders and of the move under `Tamalean/` (`move.py`), with its tables of old and new module names (`module-map.tsv`, `engine-map.tsv`) and of old and new library names (`root-map.tsv`) |
