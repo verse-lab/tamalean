@@ -1,0 +1,550 @@
+import Tamalean.Core.Normalized.Semantics
+import Tamalean.Engine.Syntax.Formula
+
+/-!
+# Trace formulas (deep embedding): evaluation
+
+The trace formulas of `Formula.lean`, read over the traces of a registry.
+
+In *practice* properties are written with the `tamarinProperty` notation, which states
+that a `TraceFormula` φ holds on every trace of the registry (`ModuloTheory.Holds`); the
+refutation tactics work on φ.
+
+The interpreter `eval` is deliberately written to mirror Lean's own
+connectives (`∧`, `∨`, `→`, `∀`, `∃`, `=`, `<`), so `⟦φ⟧` reduces to exactly
+the proposition a human would write.
+-/
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+-- ============================================================================
+-- The interpreter
+-- ============================================================================
+
+/-- Interpret a formula on a detailed trace under message/time valuations.
+
+Each constructor maps to the corresponding Lean connective, so `⟦φ⟧` is exactly
+the proposition a human would write — this is what makes the shallow bridge
+hold. -/
+def TraceFormula.eval (dt : GDetailedTrace Sig) :
+    TraceFormula Sig → TermValuation Sig.toGTermSignature → TimeValuation → Prop
+  | .tt, _, _ => True
+  | .ff, _, _ => False
+  | .action F i, tv, iv => dt.actionAtIdx (F.eval tv) (iv i)
+  | .tLt i j, _, iv => iv i < iv j
+  | .tEq i j, _, iv => iv i = iv j
+  | .mEq a b, tv, _ => a.eval tv = b.eval tv
+  | .neg ψ, tv, iv => ¬ ψ.eval dt tv iv
+  | .and a b, tv, iv => a.eval dt tv iv ∧ b.eval dt tv iv
+  | .or a b, tv, iv => a.eval dt tv iv ∨ b.eval dt tv iv
+  | .imp a b, tv, iv => a.eval dt tv iv → b.eval dt tv iv
+  | .allM s x ψ, tv, iv => ∀ t, s.ok t → ψ.eval dt (tv.set x t) iv
+  | .exM s x ψ, tv, iv => ∃ t, s.ok t ∧ ψ.eval dt (tv.set x t) iv
+  | .allT i ψ, tv, iv => ∀ k, ψ.eval dt tv (iv.set i k)
+  | .exT i ψ, tv, iv => ∃ k, ψ.eval dt tv (iv.set i k)
+
+/-- Interpret a formula modulo `T` by normalizing every message-valued
+observation and both sides of message equality.  The trace itself already
+contains normal forms; this function normalizes the query side before ordinary
+syntactic comparison. -/
+def TraceFormula.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    TraceFormula Sig → TermValuation Sig.toGTermSignature → TimeValuation → Prop
+  | .tt, _, _ => True
+  | .ff, _, _ => False
+  | .action F i, tv, iv => dt.actionAtIdx (F.evalT T tv) (iv i)
+  | .tLt i j, _, iv => iv i < iv j
+  | .tEq i j, _, iv => iv i = iv j
+  | .mEq a b, tv, _ => T.TermEq (a.eval tv) (b.eval tv)
+  | .neg ψ, tv, iv => ¬ ψ.evalT T dt tv iv
+  | .and a b, tv, iv => a.evalT T dt tv iv ∧ b.evalT T dt tv iv
+  | .or a b, tv, iv => a.evalT T dt tv iv ∨ b.evalT T dt tv iv
+  | .imp a b, tv, iv => a.evalT T dt tv iv → b.evalT T dt tv iv
+  | .allM s x ψ, tv, iv => ∀ t, s.ok (T.normTerm t) →
+      ψ.evalT T dt (tv.set x (T.normTerm t)) iv
+  | .exM s x ψ, tv, iv => ∃ t, s.ok (T.normTerm t) ∧
+      ψ.evalT T dt (tv.set x (T.normTerm t)) iv
+  | .allT i ψ, tv, iv => ∀ k, ψ.evalT T dt tv (iv.set i k)
+  | .exT i ψ, tv, iv => ∃ k, ψ.evalT T dt tv (iv.set i k)
+
+@[simp] theorem TraceFormula.evalT_free (phi : TraceFormula Sig)
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    phi.evalT (GTheory.free Sig) dt tv iv ↔ phi.eval dt tv iv := by
+  induction phi generalizing tv iv with
+  | tt | ff | action _ _ | tLt _ _ | tEq _ _ | mEq _ _ =>
+      simp [TraceFormula.evalT, TraceFormula.eval, GTheory.TermEq]
+  | neg phi ih => simp [TraceFormula.evalT, TraceFormula.eval, ih]
+  | and a b iha ihb | or a b iha ihb | imp a b iha ihb =>
+      simp [TraceFormula.evalT, TraceFormula.eval, iha, ihb]
+  | allM sort x body ih | exM sort x body ih =>
+      simp [TraceFormula.evalT, TraceFormula.eval, ih]
+  | allT i body ih | exT i body ih =>
+      simp [TraceFormula.evalT, TraceFormula.eval, ih]
+
+/-- Formula evaluation depends on the term valuation only at `termMetas`. -/
+theorem TraceFormula.eval_congr_tv (dt : GDetailedTrace Sig) (iv : TimeValuation)
+    {tv₁ tv₂ : Sig.TermValuation} (phi : TraceFormula Sig)
+    (h : ∀ id ∈ phi.termMetas, tv₁ id = tv₂ id) :
+    phi.eval dt tv₁ iv ↔ phi.eval dt tv₂ iv := by
+  induction phi generalizing tv₁ tv₂ iv with
+  | tt | ff | tLt _ _ | tEq _ _ => simp [TraceFormula.eval]
+  | action A i =>
+      simp only [TraceFormula.eval]
+      rw [GActionPattern.eval_congr A (fun id hid => h id (by simpa [termMetas] using hid))]
+  | mEq a b =>
+      simp only [TraceFormula.eval]
+      rw [GTermPattern.eval_congr a (fun id hid => h id (by simp [termMetas, hid])),
+        GTermPattern.eval_congr b (fun id hid => h id (by simp [termMetas, hid]))]
+  | neg phi ih => simpa [TraceFormula.eval] using not_congr (ih (iv := iv) h)
+  | and a b iha ihb =>
+      exact and_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | or a b iha ihb =>
+      exact or_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | imp a b iha ihb =>
+      exact imp_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | allM sort x body ih =>
+      constructor
+      · intro hall t ht
+        apply (ih (iv := iv) (tv₁ := tv₁.set x t) (tv₂ := tv₂.set x t) (fun id hid => ?_)).mp
+        · exact hall t ht
+        · simp only [TermValuation.set]
+          split
+          · rfl
+          · exact h id (by simpa [termMetas] using hid)
+      · intro hall t ht
+        apply (ih (iv := iv) (tv₁ := tv₁.set x t) (tv₂ := tv₂.set x t) (fun id hid => ?_)).mpr
+        · exact hall t ht
+        · simp only [TermValuation.set]
+          split
+          · rfl
+          · exact h id (by simpa [termMetas] using hid)
+  | exM sort x body ih =>
+      constructor
+      · rintro ⟨t, ht, hb⟩
+        refine ⟨t, ht, (ih (iv := iv) (tv₁ := tv₁.set x t) (tv₂ := tv₂.set x t) ?_).mp hb⟩
+        intro id hid
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+      · rintro ⟨t, ht, hb⟩
+        refine ⟨t, ht, (ih (iv := iv) (tv₁ := tv₁.set x t) (tv₂ := tv₂.set x t) ?_).mpr hb⟩
+        intro id hid
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+  | allT i body ih =>
+      simp only [TraceFormula.eval]
+      apply forall_congr'
+      intro k
+      exact ih (iv := iv.set i k) h
+  | exT i body ih =>
+      simp only [TraceFormula.eval]
+      apply exists_congr
+      intro k
+      exact ih (iv := iv.set i k) h
+
+/-- Formula evaluation depends on the time valuation only at `timeMetas`. -/
+theorem TraceFormula.eval_congr_iv (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
+    {iv₁ iv₂ : TimeValuation} (phi : TraceFormula Sig)
+    (h : ∀ id ∈ phi.timeMetas, iv₁ id = iv₂ id) :
+    phi.eval dt tv iv₁ ↔ phi.eval dt tv iv₂ := by
+  induction phi generalizing iv₁ iv₂ tv with
+  | tt | ff | mEq _ _ => simp [TraceFormula.eval]
+  | action A i => simp [TraceFormula.eval, h i (by simp [timeMetas])]
+  | tLt i j | tEq i j => simp [TraceFormula.eval, h i (by simp [timeMetas]),
+      h j (by simp [timeMetas])]
+  | neg phi ih => simpa [TraceFormula.eval] using not_congr (ih (tv := tv) h)
+  | and a b iha ihb =>
+      exact and_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | or a b iha ihb =>
+      exact or_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | imp a b iha ihb =>
+      exact imp_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | allM sort x body ih =>
+      constructor <;> intro hall t ht
+      · exact (ih (tv := tv.set x t) h).mp (hall t ht)
+      · exact (ih (tv := tv.set x t) h).mpr (hall t ht)
+  | exM sort x body ih =>
+      constructor
+      · rintro ⟨t, ht, hb⟩; exact ⟨t, ht, (ih (tv := tv.set x t) h).mp hb⟩
+      · rintro ⟨t, ht, hb⟩; exact ⟨t, ht, (ih (tv := tv.set x t) h).mpr hb⟩
+  | allT i body ih =>
+      simp only [TraceFormula.eval]
+      apply forall_congr'
+      intro k
+      exact ih (tv := tv) fun id hid => by
+        simp only [TimeValuation.set]
+        split <;> rename_i heq
+        · rfl
+        · exact h id (by simpa [timeMetas] using hid)
+  | exT i body ih =>
+      simp only [TraceFormula.eval]
+      apply exists_congr
+      intro k
+      exact ih (tv := tv) fun id hid => by
+        simp only [TimeValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [timeMetas] using hid)
+
+/-- Theory-aware evaluation has the same finite valuation support. -/
+theorem TraceFormula.evalT_congr_tv (T : GTheory Sig) (dt : GDetailedTrace Sig)
+    (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (phi : TraceFormula Sig)
+    (h : ∀ id ∈ phi.termMetas, tv₁ id = tv₂ id) :
+    phi.evalT T dt tv₁ iv ↔ phi.evalT T dt tv₂ iv := by
+  induction phi generalizing tv₁ tv₂ iv with
+  | tt | ff | tLt _ _ | tEq _ _ => simp [TraceFormula.evalT]
+  | action A i =>
+      simp only [TraceFormula.evalT, GActionPattern.evalT]
+      rw [GActionPattern.eval_congr A
+        (fun id hid => h id (by simpa [termMetas] using hid))]
+  | mEq a b =>
+      simp only [TraceFormula.evalT]
+      rw [GTermPattern.eval_congr a (fun id hid => h id (by simp [termMetas, hid])),
+        GTermPattern.eval_congr b (fun id hid => h id (by simp [termMetas, hid]))]
+  | neg phi ih => simpa [TraceFormula.evalT] using not_congr (ih (iv := iv) h)
+  | and a b iha ihb =>
+      exact and_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | or a b iha ihb =>
+      exact or_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | imp a b iha ihb =>
+      exact imp_congr (iha (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+        (ihb (iv := iv) fun id hid => h id (by simp [termMetas, hid]))
+  | allM sort x body ih =>
+      constructor <;> intro hall t ht
+      · apply (ih (iv := iv) (tv₁ := tv₁.set x (T.normTerm t))
+          (tv₂ := tv₂.set x (T.normTerm t))
+          (fun id hid => ?_)).mp (hall t ht)
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+      · apply (ih (iv := iv) (tv₁ := tv₁.set x (T.normTerm t))
+          (tv₂ := tv₂.set x (T.normTerm t))
+          (fun id hid => ?_)).mpr (hall t ht)
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+  | exM sort x body ih =>
+      constructor
+      · rintro ⟨t, ht, hb⟩
+        refine ⟨t, ht, (ih (iv := iv) (tv₁ := tv₁.set x (T.normTerm t))
+          (tv₂ := tv₂.set x (T.normTerm t)) ?_).mp hb⟩
+        intro id hid
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+      · rintro ⟨t, ht, hb⟩
+        refine ⟨t, ht, (ih (iv := iv) (tv₁ := tv₁.set x (T.normTerm t))
+          (tv₂ := tv₂.set x (T.normTerm t)) ?_).mpr hb⟩
+        intro id hid
+        simp only [TermValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [termMetas] using hid)
+  | allT i body ih =>
+      simp only [TraceFormula.evalT]
+      apply forall_congr'
+      intro k
+      exact ih (iv := iv.set i k) h
+  | exT i body ih =>
+      simp only [TraceFormula.evalT]
+      apply exists_congr
+      intro k
+      exact ih (iv := iv.set i k) h
+
+theorem TraceFormula.evalT_congr_iv (T : GTheory Sig) (dt : GDetailedTrace Sig)
+    (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (phi : TraceFormula Sig)
+    (h : ∀ id ∈ phi.timeMetas, iv₁ id = iv₂ id) :
+    phi.evalT T dt tv iv₁ ↔ phi.evalT T dt tv iv₂ := by
+  induction phi generalizing iv₁ iv₂ tv with
+  | tt | ff | mEq _ _ => simp [TraceFormula.evalT]
+  | action A i => simp [TraceFormula.evalT, h i (by simp [timeMetas])]
+  | tLt i j | tEq i j => simp [TraceFormula.evalT, h i (by simp [timeMetas]),
+      h j (by simp [timeMetas])]
+  | neg phi ih => simpa [TraceFormula.evalT] using not_congr (ih (tv := tv) h)
+  | and a b iha ihb =>
+      exact and_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | or a b iha ihb =>
+      exact or_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | imp a b iha ihb =>
+      exact imp_congr (iha (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+        (ihb (tv := tv) fun id hid => h id (by simp [timeMetas, hid]))
+  | allM sort x body ih =>
+      constructor <;> intro hall t ht
+      · exact (ih (tv := tv.set x (T.normTerm t)) h).mp (hall t ht)
+      · exact (ih (tv := tv.set x (T.normTerm t)) h).mpr (hall t ht)
+  | exM sort x body ih =>
+      constructor
+      · rintro ⟨t, ht, hb⟩
+        exact ⟨t, ht, (ih (tv := tv.set x (T.normTerm t)) h).mp hb⟩
+      · rintro ⟨t, ht, hb⟩
+        exact ⟨t, ht, (ih (tv := tv.set x (T.normTerm t)) h).mpr hb⟩
+  | allT i body ih =>
+      simp only [TraceFormula.evalT]
+      apply forall_congr'
+      intro k
+      exact ih (tv := tv) fun id hid => by
+        simp only [TimeValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [timeMetas] using hid)
+  | exT i body ih =>
+      simp only [TraceFormula.evalT]
+      apply exists_congr
+      intro k
+      exact ih (tv := tv) fun id hid => by
+        simp only [TimeValuation.set]
+        split
+        · rfl
+        · exact h id (by simpa [timeMetas] using hid)
+-- ============================================================================
+-- Negation normal form
+-- ============================================================================
+
+def FormulaAtom.eval (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
+    (iv : TimeValuation) : FormulaAtom Sig → Prop
+  | .action A i => dt.actionAtIdx (A.eval tv) (iv i)
+  | .tLt i j => iv i < iv j
+  | .tEq i j => iv i = iv j
+  | .mEq a b => a.eval tv = b.eval tv
+
+def FormulaAtom.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig)
+    (tv : Sig.TermValuation) (iv : TimeValuation) : FormulaAtom Sig → Prop
+  | .action A i => dt.actionAtIdx (A.evalT T tv) (iv i)
+  | .tLt i j => iv i < iv j
+  | .tEq i j => iv i = iv j
+  | .mEq a b => T.TermEq (a.eval tv) (b.eval tv)
+
+def NNFFormula.eval (dt : GDetailedTrace Sig) :
+    NNFFormula Sig → Sig.TermValuation → TimeValuation → Prop
+  | .tt, _, _ => True
+  | .ff, _, _ => False
+  | .atom true a, tv, iv => a.eval dt tv iv
+  | .atom false a, tv, iv => ¬ a.eval dt tv iv
+  | .and a b, tv, iv => a.eval dt tv iv ∧ b.eval dt tv iv
+  | .or a b, tv, iv => a.eval dt tv iv ∨ b.eval dt tv iv
+  | .allM s x body, tv, iv => ∀ t, s.ok t → body.eval dt (tv.set x t) iv
+  | .exM s x body, tv, iv => ∃ t, s.ok t ∧ body.eval dt (tv.set x t) iv
+  | .allT i body, tv, iv => ∀ k, body.eval dt tv (iv.set i k)
+  | .exT i body, tv, iv => ∃ k, body.eval dt tv (iv.set i k)
+
+def NNFFormula.evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    NNFFormula Sig → Sig.TermValuation → TimeValuation → Prop
+  | .tt, _, _ => True
+  | .ff, _, _ => False
+  | .atom true a, tv, iv => a.evalT T dt tv iv
+  | .atom false a, tv, iv => ¬ a.evalT T dt tv iv
+  | .and a b, tv, iv => a.evalT T dt tv iv ∧ b.evalT T dt tv iv
+  | .or a b, tv, iv => a.evalT T dt tv iv ∨ b.evalT T dt tv iv
+  | .allM s x body, tv, iv => ∀ t, s.ok (T.normTerm t) →
+      body.evalT T dt (tv.set x (T.normTerm t)) iv
+  | .exM s x body, tv, iv => ∃ t, s.ok (T.normTerm t) ∧
+      body.evalT T dt (tv.set x (T.normTerm t)) iv
+  | .allT i body, tv, iv => ∀ k, body.evalT T dt tv (iv.set i k)
+  | .exT i body, tv, iv => ∃ k, body.evalT T dt tv (iv.set i k)
+
+/-- Evaluating a renamed atom under `iv'` agrees with the original under `ivb`
+when `iv'` reads `dst` as `ivb src` and agrees with `ivb` on the atom's other
+slots. -/
+theorem FormulaAtom.renameSlot_eval {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv' ivb : TimeValuation} {src dst : TimeMetaId}
+    (a : FormulaAtom Sig)
+    (hdst : iv' dst = ivb src)
+    (h : ∀ s ∈ a.toTrace.timeMetas, s ≠ src → iv' s = ivb s) :
+    (a.renameSlot src dst).eval dt tv iv' = a.eval dt tv ivb := by
+  cases a with
+  | action A s =>
+      by_cases hs : s = src
+      · subst hs
+        simp [renameSlot, eval, hdst]
+      · simp [renameSlot, eval, hs,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+  | tLt s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, eval, hdst]
+      · subst hs
+        simp [renameSlot, eval, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, eval, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, eval, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | tEq s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, eval, hdst]
+      · subst hs
+        simp [renameSlot, eval, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, eval, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, eval, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | mEq a b => simp [renameSlot, eval]
+
+/-- Theory-aware counterpart of `renameSlot_eval`.  Renaming a time variable
+does not interact with term normalization. -/
+theorem FormulaAtom.renameSlot_evalT (T : GTheory Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv' ivb : TimeValuation} {src dst : TimeMetaId}
+    (a : FormulaAtom Sig)
+    (hdst : iv' dst = ivb src)
+    (h : ∀ s ∈ a.toTrace.timeMetas, s ≠ src → iv' s = ivb s) :
+    (a.renameSlot src dst).evalT T dt tv iv' = a.evalT T dt tv ivb := by
+  cases a with
+  | action A s =>
+      by_cases hs : s = src
+      · subst hs
+        simp [renameSlot, evalT, hdst]
+      · simp [renameSlot, evalT, hs,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+  | tLt s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, evalT, hdst]
+      · subst hs
+        simp [renameSlot, evalT, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, evalT, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, evalT, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | tEq s t =>
+      by_cases hs : s = src <;> by_cases ht : t = src
+      · subst hs; subst ht; simp [renameSlot, evalT, hdst]
+      · subst hs
+        simp [renameSlot, evalT, ht, hdst,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+      · subst ht
+        simp [renameSlot, evalT, hs, hdst,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs]
+      · simp [renameSlot, evalT, hs, ht,
+          h s (by simp [toTrace, TraceFormula.timeMetas]) hs,
+          h t (by simp [toTrace, TraceFormula.timeMetas]) ht]
+  | mEq a b => simp [renameSlot, evalT]
+
+theorem NNFFormula.eval_toTrace (phi : NNFFormula Sig) (dt : GDetailedTrace Sig)
+    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    phi.eval dt tv iv ↔ phi.toTrace.eval dt tv iv := by
+  induction phi generalizing tv iv with
+  | tt | ff => simp [NNFFormula.eval, NNFFormula.toTrace, TraceFormula.eval]
+  | atom polarity atom =>
+      cases polarity <;> cases atom <;>
+        simp [NNFFormula.eval, NNFFormula.toTrace, FormulaAtom.eval,
+          FormulaAtom.toTrace, TraceFormula.eval]
+  | and a b iha ihb | or a b iha ihb =>
+      simp [NNFFormula.eval, NNFFormula.toTrace, TraceFormula.eval, iha, ihb]
+  | allM s x body ih | exM s x body ih =>
+      simp [NNFFormula.eval, NNFFormula.toTrace, TraceFormula.eval, ih]
+  | allT i body ih | exT i body ih =>
+      simp [NNFFormula.eval, NNFFormula.toTrace, TraceFormula.eval, ih]
+
+theorem NNFFormula.evalT_toTrace (T : GTheory Sig) (phi : NNFFormula Sig)
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    phi.evalT T dt tv iv ↔ phi.toTrace.evalT T dt tv iv := by
+  induction phi generalizing tv iv with
+  | tt | ff => simp [NNFFormula.evalT, NNFFormula.toTrace, TraceFormula.evalT]
+  | atom polarity atom =>
+      cases polarity <;> cases atom <;>
+        simp [NNFFormula.evalT, NNFFormula.toTrace, FormulaAtom.evalT,
+          FormulaAtom.toTrace, TraceFormula.evalT]
+  | and a b iha ihb | or a b iha ihb =>
+      simp [NNFFormula.evalT, NNFFormula.toTrace, TraceFormula.evalT, iha, ihb]
+  | allM s x body ih | exM s x body ih =>
+      simp [NNFFormula.evalT, NNFFormula.toTrace, TraceFormula.evalT, ih]
+  | allT i body ih | exT i body ih =>
+      simp [NNFFormula.evalT, NNFFormula.toTrace, TraceFormula.evalT, ih]
+
+theorem NNFFormula.eval_congr_tv (phi : NNFFormula Sig) (dt : GDetailedTrace Sig)
+    (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation}
+    (h : ∀ id ∈ phi.termMetas, tv₁ id = tv₂ id) :
+    phi.eval dt tv₁ iv ↔ phi.eval dt tv₂ iv := by
+  rw [phi.eval_toTrace, phi.eval_toTrace]
+  exact phi.toTrace.eval_congr_tv dt iv h
+
+theorem NNFFormula.eval_congr_iv (phi : NNFFormula Sig) (dt : GDetailedTrace Sig)
+    (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation}
+    (h : ∀ id ∈ phi.timeMetas, iv₁ id = iv₂ id) :
+    phi.eval dt tv iv₁ ↔ phi.eval dt tv iv₂ := by
+  rw [phi.eval_toTrace, phi.eval_toTrace]
+  exact phi.toTrace.eval_congr_iv dt tv h
+
+theorem NNFFormula.evalT_congr_tv (T : GTheory Sig) (phi : NNFFormula Sig)
+    (dt : GDetailedTrace Sig) (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation}
+    (h : ∀ id ∈ phi.termMetas, tv₁ id = tv₂ id) :
+    phi.evalT T dt tv₁ iv ↔ phi.evalT T dt tv₂ iv := by
+  rw [phi.evalT_toTrace, phi.evalT_toTrace]
+  exact phi.toTrace.evalT_congr_tv T dt iv h
+
+theorem NNFFormula.evalT_congr_iv (T : GTheory Sig) (phi : NNFFormula Sig)
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation}
+    (h : ∀ id ∈ phi.timeMetas, iv₁ id = iv₂ id) :
+    phi.evalT T dt tv iv₁ ↔ phi.evalT T dt tv iv₂ := by
+  rw [phi.evalT_toTrace, phi.evalT_toTrace]
+  exact phi.toTrace.evalT_congr_iv T dt tv h
+
+/-- Normalization preserves the requested polarity. -/
+theorem TraceFormula.toNNF_eval (phi : TraceFormula Sig) (positive : Bool)
+    (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    (phi.toNNF positive).eval dt tv iv ↔
+      if positive then phi.eval dt tv iv else ¬ phi.eval dt tv iv := by
+  classical
+  induction phi generalizing positive tv iv <;> cases positive <;>
+    simp_all [toNNF, NNFFormula.eval, FormulaAtom.eval, TraceFormula.eval,
+      Classical.not_forall]
+  all_goals simp [Decidable.imp_iff_not_or]
+
+theorem TraceFormula.toNNF_evalT (T : GTheory Sig) (phi : TraceFormula Sig)
+    (positive : Bool) (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
+    (iv : TimeValuation) :
+    (phi.toNNF positive).evalT T dt tv iv ↔
+      if positive then phi.evalT T dt tv iv else ¬ phi.evalT T dt tv iv := by
+  classical
+  induction phi generalizing positive tv iv <;> cases positive <;>
+    simp_all [toNNF, NNFFormula.evalT, FormulaAtom.evalT, TraceFormula.evalT,
+      Classical.not_forall]
+  all_goals simp [Decidable.imp_iff_not_or]
+-- ============================================================================
+-- The two lemma modes (closed formulas)
+-- ============================================================================
+
+/-- `all-traces φ`: the property holds on every valid trace. -/
+def TraceFormula.Holds (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) : Prop :=
+  ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
+    φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
+
+/-- `exists-trace φ`: some valid trace satisfies the property (the attack /
+falsification mode — `Refutes registry φ` below witnesses `¬ Holds registry φ`
+when applied to `φ.neg`). -/
+def TraceFormula.Sat (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) : Prop :=
+  ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
+    φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
+
+/-- A satisfiable negation refutes an all-traces claim: a concrete valid trace
+violating `φ` is exactly an attack on `Holds registry φ`. -/
+theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig}
+    {φ : TraceFormula Sig} (h : (φ.neg).Sat registry) : ¬ φ.Holds registry := by
+  obtain ⟨dt, htr, hvalid, hne⟩ := h
+  intro hall
+  exact hne (hall dt htr hvalid)
+
+end Tamalean.Core

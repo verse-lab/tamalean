@@ -1,0 +1,12 @@
+import Tamalean.Theories.DHGroup.Normalize
+import Tamalean.Theories.DHGroup.Signed
+import Tamalean.Theories.DHGroup.NormalizeSpec
+import Tamalean.Theories.DHGroup.Theory
+import Tamalean.Theories.DHGroup.Conservative
+import Tamalean.Theories.DHGroup.Sources
+import Tamalean.Theories.DHGroup.Composable
+import Tamalean.Theories.DHGroup.FreshSubterm
+import Tamalean.Theories.DHGroup.Atoms
+import Tamalean.Theories.DHGroup.Possible
+import Tamalean.Theories.DHGroup.PossCover
+import Tamalean.Theories.DHGroup.Exposure

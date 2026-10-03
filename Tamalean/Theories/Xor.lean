@@ -1,0 +1,9 @@
+import Tamalean.Theories.Xor.Normalize
+import Tamalean.Theories.Xor.NormalizeSpec
+import Tamalean.Theories.Xor.Theory
+import Tamalean.Theories.Xor.Sources
+import Tamalean.Theories.Xor.Composable
+import Tamalean.Theories.Xor.FreshSubterm
+import Tamalean.Theories.Xor.Atoms
+import Tamalean.Theories.Xor.Bag
+import Tamalean.Theories.Xor.Exposure

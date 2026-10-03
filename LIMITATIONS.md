@@ -1,7 +1,7 @@
 # Current limitations
 
-This document records the known limitations of the active stack, `TamaleanEngine` and
-`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30.
+This document records the known limitations of the active stack, `Tamalean.Engine` and
+`Tamalean.Core` (with `Tamalean.Theories` and the example libraries), as of 2026-09-30.
 
 The distinction between the following statuses matters:
 
@@ -268,7 +268,7 @@ produced from `KD(pair(t,x))`, which may itself come from a still larger carrier
 No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
 now proves the well-founded kernel for a finite cyclic cover (back-edges are
 sound because every followed premise lies before its producer), and
-`TamaleanMinimalExample/NonceSecrecy.lean` constructs a path-sensitive KD
+`Tamalean/Examples/Minimal/NonceSecrecy.lean` constructs a path-sensitive KD
 extraction boundary with explicit decryption-key obligations. MinimalPSK packages
 that semantic result as six hand-written AND--OR refinements with their
 soundness theorems (`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
@@ -285,7 +285,7 @@ hold names, from the largest set of fact positions that always hold a fresh name
 equational builtin whose registry checks pass. Otherwise it records why as the
 registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
 want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK's `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`)
-and the model read from `minimal.spthy` (`TamaleanSpthy/MinimalSpthy.lean`)
+and the model read from `minimal.spthy` (`Tamalean/Examples/Spthy/MinimalSpthy.lean`)
 use it. Models over an equational builtin get no derived sources (their
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
@@ -365,8 +365,8 @@ Both differences are safe:
   followed by protocol-role rules, passes the check
   (`GRuleRegistry.frFromFresh_of_default`), and the `tamarin_theory` command, which
   the `.spthy` reader goes through, emits every model in that shape. The case
-  studies also check it by `decide` (`TamaleanMinimalExample/FreshLabel.lean` for
-  MinimalPSK, `TamaleanDHExample/FreshLabel.lean` for `dh.spthy`, and the models'
+  studies also check it by `decide` (`Tamalean/Examples/Minimal/FreshLabel.lean` for
+  MinimalPSK, `Tamalean/Examples/DH/FreshLabel.lean` for `dh.spthy`, and the models'
   source analyses, which need it).
 
   On such a registry the valid traces are the executions Tamarin considers, step
@@ -380,7 +380,7 @@ express: when a name was generated. That time is not canonical. A Fresh step has
 premises, so it can be scheduled anywhere before the step that consumes its `Fr`, and
 an all-traces lemma about it quantifies over every such schedule. Only "generated no
 later than consumed" is robust, as in `generation_precedes_use`
-(`TamaleanMinimalExample/FreshLabel.lean`). A lemma that places the generation after
+(`Tamalean/Examples/Minimal/FreshLabel.lean`). A lemma that places the generation after
 some other step fails, since the `fr` step can move to the start of the trace; one
 that places it before some other step holds only if that step cannot come before the
 consumer.
@@ -584,7 +584,7 @@ through the registry's `ModuloTheory` instance, which names `E` and proves the
 normalizer faithful to it (`ModuloTheory.lean`), typically from a
 `NormalizerCert` (`NormalizationSpec.lean`). A frontend model's theory is the
 certified theory of its equational builtin, if any (Diffie-Hellman, xor,
-multiset: `Theories`), with the model's destructor axioms layered on it
+multiset: `Tamalean.Theories`), with the model's destructor axioms layered on it
 (`RTheory.withDestructors`) and ground equations above those
 (`RTheory.withGround`), and the frontend registers the instance. Every step's
 premises, actions, and conclusions are the normalized instances of its
@@ -739,7 +739,7 @@ once per model, in the kernel (`NormalConstruction.okB`: the default attacker's
 shape, fresh names from `fr` alone, `coerce`, the theory's symbols constructors that
 are not argument-wise and have their deconstruction rule at every argument
 position), with the theory's layer-atom law proved once per theory
-(`Theories.DHGroup.rtheory_layerAtomsClosed`, `Theories.Xor.xorTheory_layerAtomsClosed`)
+(`Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed`, `Tamalean.Theories.Xor.xorTheory_layerAtomsClosed`)
 and lifted through the model's destructors and ground equations
 (`RTheory.withDestructors_layerAtomsLaw`, `RTheory.withGround_layerAtomsLaw`), and
 with the carrier's law that every other constructor keeps its root off the theory's
@@ -845,7 +845,7 @@ made of: runs of rewritten traces (monotonicity, removal, insertion,
 replacement), the labels an elimination keeps, fresh-name uniqueness (which reads
 only those labels), and what removals and local rewritings keep of step-local and
 pairwise criteria. `NoIEquality.lean` is a complete criterion built from them, and
-`GuardedInvariance.lean` (in `TamaleanMinimalExample`) shows, for each side
+`GuardedInvariance.lean` (in `Tamalean.Examples.Minimal`) shows, for each side
 condition of the bridge, a formula without it that tells apart two traces with
 the same labels once `KU` actions and silent steps are dropped. The soundness of
 a lemma over every trace never depends on the criteria; they only affect proof
@@ -960,11 +960,11 @@ renaming, but they are not a general trace constraint solver.
 
 ## 10. MinimalPSK property status
 
-In `TamaleanMinimalExample`:
+In `Tamalean.Examples.Minimal`:
 
 - the happy path, a witness trace that `witness` checks (`ExampleTraces.lean`),
   proves `minimal.spthy`'s `executable` (`SpthyLemmas.lean`, and on the model
-  read from the file, `TamaleanSpthy/MinimalSpthy.lean`);
+  read from the file, `Tamalean/Examples/Spthy/MinimalSpthy.lean`);
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
 - every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`
@@ -973,7 +973,7 @@ In `TamaleanMinimalExample`:
   proved by `certify` over the registered derived sources
   (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
   all-traces lemma of the model read from the file itself
-  (`TamaleanSpthy/MinimalSpthy.lean`), by bare `certify` over the sources the
+  (`Tamalean/Examples/Spthy/MinimalSpthy.lean`), by bare `certify` over the sources the
   frontend derives from its registry;
 - hand-written plans over the hand-written `minimalPSKSources` remain as
   regression tests of the checker (`RefutationPlans.lean`): the first target
@@ -1029,7 +1029,7 @@ The other root Markdown files are partly historical records. In particular:
   checker reduces them only in the shapes of §4 (`instantiate`,
   `openExistsFormula`, `openExistsMsg`, the closers).
 
-Use this file and executable definitions/tests in `TamaleanEngine`, `TamaleanCore` and the
+Use this file and executable definitions/tests in `Tamalean.Engine`, `Tamalean.Core` and the
 example libraries for current status.
 
 Some prose in older design documents is aspirational about general
