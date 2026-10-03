@@ -38,4 +38,7 @@ jobs:
             echo "$bad"
             exit 1
           fi
+      # `lake build` builds the libraries, and `lake test` the test library `Tamalean.Test`.
       - uses: leanprover/lean-action@v1
+        with:
+          test: true

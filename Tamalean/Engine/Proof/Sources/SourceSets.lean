@@ -199,7 +199,7 @@ Two consequences to keep in mind:
 * Registering an instance changes the meaning of every **downstream** bare
   `check`/`check_open`/step tactic for that registry.  Files whose stored plans
   were synthesized against `[]` restore it with a `local instance` of higher priority
-  (see the tripwire `example`s in `Tamalean/Examples/Minimal/RefutationPlans.lean`). -/
+  (see the tripwire `example`s in `Tamalean/Test/Checker/RefutationPlans.lean`). -/
 class DefaultSources (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 

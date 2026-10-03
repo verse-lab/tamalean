@@ -20,7 +20,7 @@ positions — and the registry checks they rest on are one `decide`.
 The `tamarin_theory` frontend registers the flat list, `derivedDefaultSources`, as the
 registry's `DefaultSources` (`MinimalPSK.lean`).  `minimalPSKSourcesFlat` names it here.
 `minimalPSKSourcesAnchored` is the older, non-flat list, assembled from the same core pieces.
-`Tamalean/Examples/Minimal/AnchoredPlans.lean` re-proves the protocol's real properties against
+`Tamalean/Test/Checker/AnchoredPlans.lean` re-proves the protocol's real properties against
 both, reusing the **existing plans verbatim** — the derived sources have the branch structure of
 the hand-written ones, so nothing downstream changes.
 -/

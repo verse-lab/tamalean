@@ -5,7 +5,7 @@ import Tamalean.Examples.Minimal.Pattern
 # MinimalPSK: the happy path
 
 A complete run of the protocol, the witness of `minimal.spthy`'s `executable`.  The smoke
-tests of the attacker's `fr` step are in `Tamalean/Examples/Minimal/FrStep.lean`.
+tests of the attacker's `fr` step are in `Tamalean/Test/Semantics/FrStep.lean`.
 -/
 
 -- ============================================================================

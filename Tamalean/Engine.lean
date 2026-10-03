@@ -88,4 +88,3 @@ import Tamalean.Engine.Theory.SortedInsert
 import Tamalean.Engine.Theory.Spine
 import Tamalean.Engine.Theory.TermOrder
 import Tamalean.Engine.Theory.Theory
-import Tamalean.Engine.Search.RefutationSearchTripwires

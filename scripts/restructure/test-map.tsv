@@ -1,0 +1,83 @@
+# The test phase of move.py: tests move from the libraries into the test library Tamalean.Test.
+# One row per old name and its new name, tab-separated.  A row whose old name is a module moves
+# that module (`git mv`); every row renames its old name, dotted, wherever it is a module, a
+# namespace or a prefix of a declaration's name.  A row whose old name is a library root moves
+# the library's whole folder and drops its root module.
+#
+# old	new
+# -- the reader tests: the whole library, with its `.spthy` fixtures
+Tamalean.Examples.Spthy	Tamalean.Test.Spthy
+# -- MinimalPSK: whole files
+Tamalean.Examples.Minimal.CheckVsCheckOpen	Tamalean.Test.Checker.CheckVsCheckOpen
+Tamalean.Examples.Minimal.DeadEnds	Tamalean.Test.Search.DeadEnds
+Tamalean.Examples.Minimal.DeconstructionFirst	Tamalean.Test.Redundancy.DeconstructionFirst
+Tamalean.Examples.Minimal.Equalities	Tamalean.Test.DSL.Equalities
+Tamalean.Examples.Minimal.FreshLabel	Tamalean.Test.Semantics.FreshLabel
+Tamalean.Examples.Minimal.FreshNames	Tamalean.Test.Redundancy.FreshNames
+Tamalean.Examples.Minimal.FrontendBuiltins	Tamalean.Test.Frontend.Builtins
+FrontendBuiltins	Tamalean.Test.Frontend.Builtins
+Tamalean.Examples.Minimal.FrontendGround	Tamalean.Test.Frontend.GroundEquations
+FrontendGround	Tamalean.Test.Frontend.GroundEquations
+Tamalean.Examples.Minimal.FrontendSignature	Tamalean.Test.Frontend.Signature
+FrontendSignature	Tamalean.Test.Frontend.Signature
+Tamalean.Examples.Minimal.GuardedInvariance	Tamalean.Test.Semantics.GuardedInvariance
+Tamalean.Examples.Minimal.GuardedInvarianceExamples	Tamalean.Test.Semantics.GuardedInvariance
+Tamalean.Examples.Minimal.HybridChecks	Tamalean.Test.Checker.HybridChecks
+Tamalean.Examples.Minimal.InteractiveRefutation	Tamalean.Test.Tactics.InteractiveRefutation
+Tamalean.Examples.Minimal.LemmaReuse	Tamalean.Test.Reuse.Lemmas
+Tamalean.Examples.Minimal.Merges	Tamalean.Test.Redundancy.Merges
+Tamalean.Examples.Minimal.NativeCheck	Tamalean.Test.Tactics.NativeCheck
+Tamalean.Examples.Minimal.NoIEquality	Tamalean.Test.Redundancy.NoIEquality
+Tamalean.Examples.Minimal.NonRedundantTraces	Tamalean.Test.Redundancy.NonRedundantTraces
+Tamalean.Examples.Minimal.NormalConstruction	Tamalean.Test.Redundancy.NormalConstruction
+Tamalean.Examples.Minimal.Pairing	Tamalean.Test.Redundancy.Pairing
+Tamalean.Examples.Minimal.RefutationPlans	Tamalean.Test.Checker.RefutationPlans
+Tamalean.Examples.Minimal.ReuseChecker	Tamalean.Test.Reuse.Checker
+Tamalean.Examples.Minimal.TacticPriority.AesopFirst	Tamalean.Test.Tactics.Priority.AesopFirst
+Tamalean.Examples.Minimal.TacticPriority.Check	Tamalean.Test.Tactics.Priority.Check
+Tamalean.Examples.Minimal.TacticPriority.EngineFirst	Tamalean.Test.Tactics.Priority.EngineFirst
+Tamalean.Examples.Minimal.TacticPriority	Tamalean.Test.Tactics.Priority
+Tamalean.Examples.Minimal.WitnessChecks	Tamalean.Test.Semantics.WitnessChecks
+Tamalean.Examples.Minimal.XorGap	Tamalean.Test.Attacker.XorGap
+Tamalean.Examples.Minimal.XorPairGap	Tamalean.Test.Attacker.XorPairGap
+# -- MinimalPSK: the sections split out of the case study
+Tamalean.Examples.Minimal.MinimalPSKSmoke	Tamalean.Test.Frontend.MinimalPSKSmoke
+Tamalean.Examples.Minimal.Patterns	Tamalean.Test.Semantics.Patterns
+Tamalean.Examples.Minimal.FrStep	Tamalean.Test.Semantics.FrStep
+Tamalean.Examples.Minimal.MinimalPSKDerived	Tamalean.Test.Sources.MinimalPSKDerived
+Tamalean.Examples.Minimal.AnchoredPlans	Tamalean.Test.Checker.AnchoredPlans
+Tamalean.Examples.Minimal.AnchoredSourcesChecks	Tamalean.Test.Sources.AnchoredSources
+Tamalean.Examples.Minimal.NonceSourcesShapes	Tamalean.Test.Sources.NonceSources
+# -- the DH case study
+Tamalean.Examples.DH.FreshLabel	Tamalean.Test.Semantics.FreshLabelDH
+Tamalean.Examples.DH.GroundVerify	Tamalean.Test.Theories.DHGroundLayer
+Tamalean.Examples.DH.LemmaReuse	Tamalean.Test.Reuse.LemmasDH
+Tamalean.Examples.DH.ReuseChecker	Tamalean.Test.Reuse.CheckerDH
+Tamalean.Examples.DH.NormalizeDemo	Tamalean.Test.Semantics.DHNormalization
+Tamalean.Examples.DH.Obstacles	Tamalean.Test.Theories.DHObstacles
+Tamalean.Examples.DH.DHGroupKeys	Tamalean.Test.Theories.DHGroupKeys
+Tamalean.Examples.DH.DHModel	Tamalean.Test.Frontend.DHModel
+# -- the xor case study
+Tamalean.Examples.Xor.LemmaReuse	Tamalean.Test.Reuse.LemmasXor
+Tamalean.Examples.Xor.XorModel	Tamalean.Test.Frontend.XorModel
+Tamalean.Examples.Xor.DeadEndsXor	Tamalean.Test.Search.DeadEndsXor
+# -- the engine, the proof library and the theories: demos, sanity checks and tripwires
+Tamalean.Engine.Search.RefutationSearchTripwires	Tamalean.Test.Search.RefutationSearch
+Tamalean.Core.Proof.Checker.ClosureRegression	Tamalean.Test.Checker.ClosureRegression
+Tamalean.Core.ClosureRegression	Tamalean.Test.Checker.ClosureRegression
+Tamalean.Core.Proof.Checker.ClashCloserDemo	Tamalean.Test.Checker.ClashCloser
+Tamalean.Core.Refutation.Checker.ClashCloserDemo	Tamalean.Test.Checker.ClashCloser
+Tamalean.Core.Proof.Constraints.OpenEqualityDemo	Tamalean.Test.Checker.OpenEquality
+Tamalean.Core.Refutation.Checker.OpenEqualityDemo	Tamalean.Test.Checker.OpenEquality
+Tamalean.Core.Proof.Constraints.TimeGuardDemo	Tamalean.Test.Checker.TimeGuard
+Tamalean.Core.Refutation.Checker.TimeGuardDemo	Tamalean.Test.Checker.TimeGuard
+Tamalean.Core.Proof.Checker.RefutationCheckerTripwires	Tamalean.Test.Checker.RefutationChecker
+Tamalean.Core.Normalized.CollapseCounterexample	Tamalean.Test.Semantics.CollapseCounterexample
+Tamalean.Core.CollapseCounterexample	Tamalean.Test.Semantics.CollapseCounterexample
+Tamalean.Core.Proof.Uniqueness.LineageValidation	Tamalean.Test.Semantics.Lineage
+Tamalean.Core.Theory.DestructorConservativeSanity	Tamalean.Test.Theories.DestructorConservative
+Tamalean.Core.Theory.RTheoryFreshTripwires	Tamalean.Test.Theories.RTheoryFresh
+Tamalean.Core.Theory.NormalizationSpecTripwire	Tamalean.Test.Theories.NormalizationSpec
+Tamalean.Theories.AlienHeadSanity	Tamalean.Test.Theories.AlienHeadSanity
+Tamalean.Theories.Xor.TheoryTripwire	Tamalean.Test.Theories.XorTheory
+Tamalean.Theories.DHGroup.FreshSubtermExample	Tamalean.Test.Theories.DHGroupFreshSubterm

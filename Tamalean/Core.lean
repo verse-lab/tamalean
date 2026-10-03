@@ -9,7 +9,6 @@ import Tamalean.Core.Proof.Matching.CertCheckSound
 import Tamalean.Core.Theory.ClashSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Theory.ClashGatedSound
-import Tamalean.Core.Proof.Checker.ClosureRegression
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
@@ -88,15 +87,6 @@ import Tamalean.Core.NonRedundant.TraceSurgery
 import Tamalean.Core.Normalized.WellFormed
 import Tamalean.Core.EngineNames
 import Mathlib.Tactic.Linter.UnusedTactic
-import Tamalean.Core.Proof.Checker.ClashCloserDemo
-import Tamalean.Core.Proof.Constraints.OpenEqualityDemo
-import Tamalean.Core.Proof.Constraints.TimeGuardDemo
-import Tamalean.Core.Normalized.CollapseCounterexample
-import Tamalean.Core.Theory.DestructorConservativeSanity
-import Tamalean.Core.Theory.RTheoryFreshTripwires
-import Tamalean.Core.Proof.Checker.RefutationCheckerTripwires
-import Tamalean.Core.Proof.Uniqueness.LineageValidation
-import Tamalean.Core.Theory.NormalizationSpecTripwire
 
 /-! ## Mathlib's unused-tactic linter
 

@@ -28,7 +28,7 @@ really do construct different syntax:
 * Bob (`Bob_recvAndSend`) runs on `key = X^~y`.  When the initiator's message is
   honest, `X = "g"^x`, so his key is `exp(exp("g", x), y)`.
 
-`Tamalean/Examples/DH/DHGroupKeys.lean` pins this down: `alice_and_bob_disagree` records that
+`Tamalean/Test/Theories/DHGroupKeys.lean` pins this down: `alice_and_bob_disagree` records that
 raw syntactic fact.  The regression that
 matters is `alice_and_bob_agree_mod_dh`: the registry's normalizer maps both
 terms to one value, so the agreement lemmas below can be stated with either

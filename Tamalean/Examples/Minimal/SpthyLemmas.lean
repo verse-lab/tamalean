@@ -22,7 +22,7 @@ commits before the initiator confirms, so one first message replayed to two resp
 yields two commits).
 
 The hand-written plans for the same lemmas, except `runningImpliesFreshLemma`, remain in
-`RefutationPlans.lean`, as regression tests of the checker.
+`Tamalean/Test/Checker/RefutationPlans.lean`, as regression tests of the checker.
 -/
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
