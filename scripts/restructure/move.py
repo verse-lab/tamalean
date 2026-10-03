@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Move Tamalean's modules into one folder per semantic layer, and rename `TamaleanTheories`.
+"""Move Tamalean's modules into one folder per semantic layer, rename `TamaleanTheories`, and
+move every library under one root `Tamalean/`.
 
 The moves are pure renames, generated from a table (`module-map.tsv`, next to this script), so
 the commits they produce can be regenerated on any new base instead of rebased:
@@ -8,6 +9,7 @@ the commits they produce can be regenerated on any new base instead of rebased:
     python3 scripts/restructure/move.py --phase core --apply --commit
     python3 scripts/restructure/move.py --phase theories --apply --commit
     python3 scripts/restructure/move.py --phase engine --apply
+    python3 scripts/restructure/move.py --phase root --apply --commit
 
 Phases, one commit each:
 
@@ -27,10 +29,26 @@ Phases, one commit each:
   `TamaleanEngine.lean`, and rewrite module names on `import` lines and, in Markdown and in Lean
   comments, paths and module-only dotted names, as `core` does.  Namespaces do not change: a
   declaration keeps its full name.
+* `root`: move every library under one folder `Tamalean/` (table `root-map.tsv`: an old root
+  and its new prefix, such as `TamaleanCore` and `Tamalean.Core`).  An old root named a
+  library, its folder, its root module and its namespace at once; the new prefix names them
+  all again, the folder as a path.  The phase `git mv`s each library's folder and root module,
+  and rewrites, in every tracked text file but this script's own (Lean code and comments,
+  Markdown, the lakefile, the CI workflow, the scripts, the `.spthy` fixtures' comments), every
+  path whose first folder is an old root (`TamaleanCore/X.lean`, and `TamaleanCore.lean`) and
+  every name whose root is one, dotted or bare: imports, `namespace`/`end`/`open`, qualified
+  names, name literals, the frontend's emitted text, library names.  A module that moves deeper
+  reads a `tamarin_theory_file "../x"` through as many more `../`.  The CI step that checks the
+  engine's imports gets its folder and its module prefix in a regular expression
+  (`EXACT_EDITS`).  Unlike the other phases it runs on a tree whose only changes are this
+  script's own files, so that its commit can carry the script.
 
 Without `--apply` the script prints what it would do and changes nothing.  It refuses to run
 on a tree with uncommitted changes, on a tree the table does not cover (a rebase brought a new
 module), or on a tree the phase was already applied to.
+
+`--fp-prefixes PATH` writes the root phase's table as `FP_PREFIX_MAP` reads it: every new
+prefix with the old one, for module and declaration names alike.
 
 `--fp-map PATH` writes the table `scripts/guards/Fingerprint.lean` reads as `FP_MODULE_MAP`:
 every new module name with the old one, for the phases of the table given (`--map`), so that a
@@ -440,28 +458,172 @@ def write_fp_map(rows, path):
     print(f'wrote {len(pairs)} module pairs to {path}')
 
 
+# ------------------------------------------------------------------------------------------
+# The one-root rename
+# ------------------------------------------------------------------------------------------
+
+ROOT_MAP = os.path.join(HERE, 'root-map.tsv')
+NEW_ROOT = 'Tamalean'
+# Before a renamed name: no name character, `.`, `/` or `-`, except in `_root_.X`; a `'` only
+# inside a name (a message quotes a name as `'X'`).
+BEFORE = r"(?:(?<=_root_\.)|(?<![A-Za-z0-9_./-])(?<![A-Za-z0-9_]'))"
+# The root phase also rewrites the comments of the `.spthy` test fixtures.
+ROOT_TEXT_EXT = TEXT_EXT + ('.spthy',)
+# Edits no rule makes, made before the rules: the CI step that checks the engine's imports names
+# its folder and writes its module prefix in a regular expression.  Each must apply exactly once.
+EXACT_EDITS = [
+    ('.github/workflows/lean_action_ci.yml', 'find TamaleanEngine -name', 'find Tamalean/Engine -name'),
+    ('.github/workflows/lean_action_ci.yml', '|ProofWidgets|TamaleanEngine)(\\.|$)',
+     '|ProofWidgets|Tamalean\\.Engine)(\\.|$)'),
+]
+
+
+def read_roots(path):
+    """Rows `(old root, new prefix)`."""
+    rows = []
+    with open(path, encoding='utf-8') as fh:
+        for n, line in enumerate(fh, 1):
+            line = line.rstrip('\n')
+            if not line.strip() or line.startswith('#'):
+                continue
+            cells = [c.strip() for c in line.split('\t')]
+            if len(cells) != 2 or '.' in cells[0] or not cells[1].startswith(NEW_ROOT + '.'):
+                sys.exit(f'{path}:{n}: expected an old root and a new prefix under {NEW_ROOT}')
+            rows.append((cells[0], cells[1]))
+    return rows
+
+
+def root_rules(roots):
+    """Rewrite every name whose root is an old root: a path (`TamaleanCore/X.lean`, and the
+    root module's file `TamaleanCore.lean`) gets the new folder, and a name, dotted or bare
+    (a module, a namespace, a declaration, a name literal, a library), the new prefix."""
+    alt = '|'.join(re.escape(o) for o, _ in sorted(roots, key=lambda r: -len(r[0])))
+    new = dict(roots)
+    path_re = re.compile(BEFORE + r'(' + alt + r')(/|\.lean(?![A-Za-z0-9_]))')
+    name_re = re.compile(BEFORE + r'(' + alt + r")(?![A-Za-z0-9_!?])")
+
+    def rewrite(text, stats):
+        def fix_path(m):
+            stats['paths'] += 1
+            return new[m.group(1)].replace('.', '/') + m.group(2)
+
+        def fix_name(m):
+            stats['names'] += 1
+            return new[m.group(1)]
+        return name_re.sub(fix_name, path_re.sub(fix_path, text))
+    return rewrite
+
+
+def relative_fix(text, delta):
+    """`tamarin_theory_file "../x"` reads a file relative to the module: a module `delta`
+    folders deeper needs `delta` more `../` to reach a file outside its own tree."""
+    return re.sub(r'(tamarin_theory_file\s+")((?:\.\./)+)',
+                  lambda m: m.group(1) + '../' * delta + m.group(2), text)
+
+
+def phase_root(repo, rows, apply, verbose):
+    own = own_files(repo)
+    dirty = [l for l in git(repo, 'status', '--porcelain', '--untracked-files=no').split('\n')
+             if l.strip() and not (own and l[3:].startswith(own + '/'))]
+    if dirty:
+        sys.exit('refusing: the working tree has uncommitted changes outside this script')
+    files = tracked(repo)
+    if any(f == NEW_ROOT + '.lean' or f.startswith(NEW_ROOT + '/') for f in files):
+        sys.exit(f'refusing: {NEW_ROOT}/ or {NEW_ROOT}.lean exists (already applied?)')
+    table = dict(rows)
+    missing = [o for o in table if f'{o}.lean' not in files]
+    if missing:
+        sys.exit(f'refusing: the table lists roots the tree does not have: {missing}')
+
+    def top(f):
+        t = f.split('/')[0]
+        return t[:-len('.lean')] if '/' not in f and t.endswith('.lean') else t
+    stray = sorted(f for f in files if f.endswith('.lean') and not f.startswith('scripts/')
+                   and top(f) not in table)
+    if stray:
+        sys.exit(f'refusing: Lean files outside every library the table covers: {stray[:5]}')
+    # every tracked file: its path now, its path after the move, the library it moves with
+    plan = [(f, table[top(f)].replace('.', '/') + f[len(top(f)):], top(f)) if top(f) in table
+            else (f, f, None) for f in files]
+    for old, new in rows:
+        steps = [(f'{old}.lean', mod_path(new))]
+        if any(f.startswith(old + '/') for f in files):
+            steps.append((old, new.replace('.', '/')))
+        for src, dst in steps:
+            print(f'git mv {src} {dst}')
+            if apply:
+                os.makedirs(os.path.join(repo, os.path.dirname(dst)), exist_ok=True)
+                git(repo, 'mv', src, dst)
+    rewrite = root_rules(rows)
+    stats = collections.Counter()
+    for before, f, lib in plan:
+        if not f.endswith(ROOT_TEXT_EXT) or f == 'lake-manifest.json' or \
+                (own and f.startswith(own + '/')):
+            continue
+        with open(os.path.join(repo, f if apply else before), encoding='utf-8') as fh:
+            text = fh.read()
+        new = text
+        for path, a, b in EXACT_EDITS:
+            if path == f:
+                if new.count(a) != 1:
+                    sys.exit(f'refusing: {f} has {new.count(a)} copies of {a!r}, not one')
+                new = new.replace(a, b)
+                stats['exact edits'] += 1
+        new = rewrite(new, stats)
+        delta = table[lib].count('.') if lib else 0
+        if f.endswith('.lean') and delta and re.search(r'tamarin_theory_file\s+"\.\./', new):
+            new = relative_fix(new, delta)
+            stats['relative paths'] += 1
+        if new != text:
+            stats['files changed'] += 1
+            if verbose:
+                for k, (a, b) in enumerate(zip(text.split('\n'), new.split('\n')), 1):
+                    if a != b:
+                        print(f'{f}:{k}: {b.strip()}')
+            write(repo, f, new, apply)
+    print(dict(stats))
+
+
+def write_fp_prefixes(path, rows):
+    """New prefix -> old prefix, of modules and of names, for `FP_PREFIX_MAP`."""
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('# new_prefix\told_prefix\n')
+        for old, new in rows:
+            fh.write(f'{new}\t{old}\n')
+    print(f'wrote {len(rows)} prefix pairs to {path}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--repo', default='.')
     ap.add_argument('--map', default=os.path.join(HERE, 'module-map.tsv'))
-    ap.add_argument('--phase', choices=['core', 'theories', 'engine'])
+    ap.add_argument('--phase', choices=['core', 'theories', 'engine', 'root'])
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--commit', action='store_true')
     ap.add_argument('--fp-map', help='write the new -> old module table for the fingerprint')
+    ap.add_argument('--fp-prefixes', help='write the new -> old prefix table of the root phase '
+                    'for the fingerprint')
     ap.add_argument('--message', help='a file holding the commit message')
     ap.add_argument('--verbose', action='store_true', help='print every rewritten line')
     a = ap.parse_args()
     if a.phase == 'engine' and a.map == os.path.join(HERE, 'module-map.tsv'):
         a.map = os.path.join(HERE, 'engine-map.tsv')
-    rows = read_map(a.map)
-    if a.fp_map:
-        write_fp_map(rows, a.fp_map)
-    if not a.phase:
-        return
-    phase = {'core': phase_core, 'theories': phase_theories, 'engine': phase_engine}[a.phase]
-    phase(a.repo, rows, a.apply, a.verbose)
+    if a.fp_prefixes:
+        write_fp_prefixes(a.fp_prefixes, read_roots(ROOT_MAP))
+    if a.phase == 'root':
+        phase_root(a.repo, read_roots(ROOT_MAP), a.apply, a.verbose)
+    else:
+        rows = read_map(a.map)
+        if a.fp_map:
+            write_fp_map(rows, a.fp_map)
+        if not a.phase:
+            return
+        phase = {'core': phase_core, 'theories': phase_theories, 'engine': phase_engine}[a.phase]
+        phase(a.repo, rows, a.apply, a.verbose)
     if a.apply and a.commit:
         git(a.repo, 'add', '-u')
+        if a.phase == 'root':
+            git(a.repo, 'add', os.path.relpath(ROOT_MAP, os.path.abspath(a.repo)))
         if a.message:
             git(a.repo, 'commit', '-q', '-F', os.path.abspath(a.message))
         else:
@@ -474,7 +636,9 @@ DEFAULT_MSG = {'core': 'core: one folder per semantic layer\n\n'
                'theories': 'theories: TamaleanTheories becomes Theories\n\n'
                            'Generated by scripts/restructure/move.py --phase theories.',
                'engine': 'engine: the engine modules move to TamaleanEngine\n\n'
-                         'Generated by scripts/restructure/move.py --phase engine.'}
+                         'Generated by scripts/restructure/move.py --phase engine.',
+               'root': 'restructure: every library moves under Tamalean/\n\n'
+                       'Generated by scripts/restructure/move.py --phase root.'}
 
 if __name__ == '__main__':
     main()

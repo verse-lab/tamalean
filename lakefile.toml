@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["TamaleanEngine", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "Theories", "TamaleanXorExample", "TamaleanSpthy"]
+defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.Spthy"]
 
 [[require]]
 name = "mathlib"
@@ -11,29 +11,29 @@ rev = "v4.34.1"
 # with `evalExpr`, which runs a precompiled module's native code instead of interpreting it when
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
 # `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
-# TamaleanEngine holds everything the search runs and imports nothing outside Lean but
+# Tamalean.Engine holds everything the search runs and imports nothing outside Lean but
 # ProofWidgets (the CI workflow checks), so precompiling it compiles no Mathlib.
 [[lean_lib]]
-name = "TamaleanEngine"
+name = "Tamalean.Engine"
 precompileModules = true
 
 # The semantics, the certificates and the soundness theorems.  The search runs none of it (a
 # model runs its few data definitions that take a proof, such as carrier constructors, once and
 # interpreted), so it is not precompiled; a file that imports it loads the engine's native code.
 [[lean_lib]]
-name = "TamaleanCore"
+name = "Tamalean.Core"
 
 [[lean_lib]]
-name = "TamaleanMinimalExample"
+name = "Tamalean.Examples.Minimal"
 
 [[lean_lib]]
-name = "TamaleanDHExample"
+name = "Tamalean.Examples.DH"
 
 [[lean_lib]]
-name = "Theories"
+name = "Tamalean.Theories"
 
 [[lean_lib]]
-name = "TamaleanXorExample"
+name = "Tamalean.Examples.Xor"
 
 # The `.spthy` files that `tamarin_theory_file` reads.  Lake does not see a file a command
 # reads, so the library that reads them declares them: a change to one rebuilds its modules.
@@ -44,9 +44,9 @@ text = true
 
 [[input_dir]]
 name = "spthy_fixtures"
-path = "TamaleanSpthy/spthy"
+path = "Tamalean/Examples/Spthy/spthy"
 text = true
 
 [[lean_lib]]
-name = "TamaleanSpthy"
+name = "Tamalean.Examples.Spthy"
 needs = ["minimal_spthy", "spthy_fixtures"]

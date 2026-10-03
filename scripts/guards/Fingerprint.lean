@@ -1,9 +1,9 @@
-import TamaleanCore
-import Theories
-import TamaleanMinimalExample
-import TamaleanDHExample
-import TamaleanXorExample
-import TamaleanSpthy
+import Tamalean.Core
+import Tamalean.Theories
+import Tamalean.Examples.Minimal
+import Tamalean.Examples.DH
+import Tamalean.Examples.Xor
+import Tamalean.Examples.Spthy
 import Lean.Compiler.IR.EmitUtil
 
 /-!
@@ -66,11 +66,11 @@ namespace TamaleanGuards
 
 /-- The libraries fingerprinted. -/
 def libs : List Name :=
-  [`TamaleanEngine, `TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
-    `TamaleanXorExample, `TamaleanSpthy]
+  [`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal, `Tamalean.Examples.DH,
+    `Tamalean.Examples.Xor, `Tamalean.Examples.Spthy]
 
 /-- The libraries whose definitions are no models: the engine and the proof library. -/
-def coreLibs : List Name := [`TamaleanEngine, `TamaleanCore]
+def coreLibs : List Name := [`Tamalean.Engine, `Tamalean.Core]
 
 /-- New module names to old ones (`FP_MODULE_MAP`), with the renamed library roots. -/
 structure ModuleMap where
@@ -270,16 +270,16 @@ def modOf (env : Environment) (n : Name) : Name :=
   | some i => env.header.moduleNames[i.toNat]!
   | none => `_current
 
-/-- Mathlib's multiset, finite-set and set API, renamed into `TamaleanCore`, so a statement
+/-- Mathlib's multiset, finite-set and set API, renamed into `Tamalean.Core`, so a statement
 over Mathlib's types and the same statement over the proof library's own `Multiset`, `Finset`
 and `Set` (which it had while it imported no Mathlib, up to the commit that removed
-`TamaleanCore/Prelude/Collections.lean`) get the same hash.  Mathlib's `Set.ofPred`, which
+`Tamalean/Core/Prelude/Collections.lean`) get the same hash.  Mathlib's `Set.ofPred`, which
 `{x | p x}` means, was `setOf` there (and is the constant Mathlib's deprecated `setOf` names). -/
 def normName (env : Environment) (n : Name) : Name :=
-  if (modOf env n).getRoot == `Mathlib && n == `Set.ofPred then `TamaleanCore.setOf
+  if (modOf env n).getRoot == `Mathlib && n == `Set.ofPred then `Tamalean.Core.setOf
   else if (modOf env n).getRoot == `Mathlib &&
       [`Multiset, `Finset, `Set, `setOf].contains n.getRoot then
-    `TamaleanCore ++ n
+    `Tamalean.Core ++ n
   else n
 
 def hex (h : UInt64) : String := String.ofList (Nat.toDigits 16 h.toNat)
@@ -384,7 +384,7 @@ def canonAux (mm : ModuleMap) (env : Environment) : Nat → Name → Name
       .str .anonymous s!"aux#{hex (mixHash (hash (canon ci.type)) (hash (canon v)))}"
     | none => mm.oldName n
 
-/-- `e` with the old tree's names, Mathlib's collection API renamed into `TamaleanCore`, and
+/-- `e` with the old tree's names, Mathlib's collection API renamed into `Tamalean.Core`, and
 auxiliary constants named after their type and value (`canonAux`). -/
 def normExpr (mm : ModuleMap) (env : Environment) (e : Expr) : Expr :=
   mapExpr (fun n => if isAux n then canonAux mm env 3 n else mm.oldName (normName env n))
@@ -541,25 +541,25 @@ ends), the checker and lemma seeding.  The names are not checked when the script
 and those a tree does not have are skipped, so that the same script fingerprints a tree from
 before a rename (`stuckReason` became `pickFailure`) for comparison. -/
 def searchRoots : List Name :=
-  [`TamaleanCore.Refutation.Search.synthPlanReport,
-    `TamaleanCore.Refutation.Search.synthPlanData,
-    `TamaleanCore.Refutation.Search.synthPlanE,
-    `TamaleanCore.Refutation.Search.acceptedMoves,
-    `TamaleanCore.Refutation.Search.stuckReason,
-    `TamaleanCore.Refutation.Search.pickFailure,
-    `TamaleanCore.Refutation.Search.nodeStep,
-    `TamaleanCore.Refutation.Search.nodeReport,
-    `TamaleanCore.Refutation.Search.nodeDeadEnd?,
-    `TamaleanCore.Refutation.Search.closingPlanData,
-    `TamaleanCore.Refutation.Search.outlineData,
-    `TamaleanCore.Refutation.Checker.checkPlan,
-    `TamaleanCore.ReusableLemma.seededIn]
+  [`Tamalean.Core.Refutation.Search.synthPlanReport,
+    `Tamalean.Core.Refutation.Search.synthPlanData,
+    `Tamalean.Core.Refutation.Search.synthPlanE,
+    `Tamalean.Core.Refutation.Search.acceptedMoves,
+    `Tamalean.Core.Refutation.Search.stuckReason,
+    `Tamalean.Core.Refutation.Search.pickFailure,
+    `Tamalean.Core.Refutation.Search.nodeStep,
+    `Tamalean.Core.Refutation.Search.nodeReport,
+    `Tamalean.Core.Refutation.Search.nodeDeadEnd?,
+    `Tamalean.Core.Refutation.Search.closingPlanData,
+    `Tamalean.Core.Refutation.Search.outlineData,
+    `Tamalean.Core.Refutation.Checker.checkPlan,
+    `Tamalean.Core.ReusableLemma.seededIn]
 
 /-- The entry points of the visualizer, which also imports ProofWidgets. -/
 def visualizerRoots : List Name :=
-  [`TamaleanCore.Refutation.Interactive.Visualize.nextSteps,
-    `TamaleanCore.Refutation.Interactive.Visualize.renderPanel,
-    `TamaleanCore.Refutation.Interactive.Visualize.renderForWidget]
+  [`Tamalean.Core.Refutation.Interactive.Visualize.nextSteps,
+    `Tamalean.Core.Refutation.Interactive.Visualize.renderPanel,
+    `Tamalean.Core.Refutation.Interactive.Visualize.renderForWidget]
 
 /-- The head constant of a type's conclusion, looking through `List`. -/
 def resultHead (ty : Expr) : Name :=
@@ -569,8 +569,8 @@ def resultHead (ty : Expr) : Name :=
 
 /-- Registries, source and lemma lists, and their `Default…` instances. -/
 def modelHeads : List Name :=
-  [``TamaleanCore.GRuleRegistry, ``TamaleanCore.DefaultSources, ``TamaleanCore.DefaultLemmas,
-    ``TamaleanCore.SourceRefinement, ``TamaleanCore.ReusableLemma]
+  [``Tamalean.Core.GRuleRegistry, ``Tamalean.Core.DefaultSources, ``Tamalean.Core.DefaultLemmas,
+    ``Tamalean.Core.SourceRefinement, ``Tamalean.Core.ReusableLemma]
 
 run_meta do
   let env ← getEnv

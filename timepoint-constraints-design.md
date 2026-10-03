@@ -27,7 +27,7 @@ Two decisions supersede the remaining roadmap:
    `commit_implies_fresh_before`, and the headline
    `noninjective_agreement_A_ordered`
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
-   `TamaleanMinimalExample/HybridChecks.lean`, axiom-clean.
+   `Tamalean/Examples/Minimal/HybridChecks.lean`, axiom-clean.
    `certify` has no Lean leaves, so it later needed some ordering inside the
    checker after all: `before` (`TimeGuard.lean`) chains the context's `#a < #b`
    and `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
