@@ -1,4 +1,5 @@
 import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.RefutationPlans
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -25,6 +26,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
   Tamalean.Examples.Minimal.NonceSources
   Tamalean.Examples.Minimal.RefutationPlans Tamalean.Examples.Minimal.AnchoredIntegration
 open Tamalean.Core.Refutation.Interactive
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- `Register(a,b,n)` in the seed's binder-order numbering (`a=0,b=1,n=4`). -/
 private def obsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]

@@ -28,7 +28,8 @@ namespace Tamalean.Examples.Minimal.CertifiedProofs
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
 open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
   Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Examples.Minimal.RefutationPlans Tamalean.Examples.Minimal.AnchoredIntegration
+  Tamalean.Examples.Minimal.AnchoredIntegration
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 set_option maxRecDepth 8000 in
 /-- Reachability: a `Running` claim implies the protocol's `Fresh` action for the nonce,

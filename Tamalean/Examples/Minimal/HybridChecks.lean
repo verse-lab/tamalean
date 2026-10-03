@@ -33,6 +33,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
   Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
   Tamalean.Examples.Minimal.NonceSources
   Tamalean.Examples.Minimal.RefutationPlans
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /- Tripwire: the bare `check_open` plans below were synthesized against raw
 sources, so this file restores them locally over the frontend's derived sources (see the

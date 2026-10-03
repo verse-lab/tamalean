@@ -24,6 +24,7 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.NonceSources Tamalean.Examples.Minimal.RefutationPlans
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /- Tripwire: the interactive replays below (`refute_enter; rstep …`) assume raw
 sources, so this file restores them locally over the frontend's derived sources (see the

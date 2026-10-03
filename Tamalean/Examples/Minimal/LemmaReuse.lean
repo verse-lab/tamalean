@@ -43,7 +43,7 @@ namespace Tamalean.Examples.Minimal.LemmaReuse
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
 open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Examples.Minimal.RefutationPlans
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-! ## A test aid: the steps of a synthesized plan -/
 

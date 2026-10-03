@@ -12,6 +12,7 @@ import Tamalean.Examples.Minimal.FrontendBuiltins
 import Tamalean.Examples.Minimal.FrontendGround
 import Tamalean.Examples.Minimal.FrontendSignature
 import Tamalean.Examples.Minimal.GuardedInvariance
+import Tamalean.Examples.Minimal.HybridChecks
 import Tamalean.Examples.Minimal.InteractiveRefutation
 import Tamalean.Examples.Minimal.LemmaReuse
 import Tamalean.Examples.Minimal.Merges
