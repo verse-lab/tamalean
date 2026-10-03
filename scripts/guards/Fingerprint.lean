@@ -3,13 +3,13 @@ import Tamalean.Theories
 import Tamalean.Examples.Minimal
 import Tamalean.Examples.DH
 import Tamalean.Examples.Xor
-import Tamalean.Examples.Spthy
+import Tamalean.Test
 import Lean.Compiler.IR.EmitUtil
 
 /-!
 # Regression fingerprint of the built tree
 
-Run from the repository root, after a full `lake build`:
+Run from the repository root, after `lake build` and `lake test`:
 
     FP_OUT=fp.tsv lake env lean scripts/guards/Fingerprint.lean
 
@@ -72,7 +72,7 @@ namespace TamaleanGuards
 /-- The libraries fingerprinted, by the prefix of their modules. -/
 def libs : List Name :=
   [`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal,
-    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.Spthy]
+    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Test]
 
 /-- The libraries whose definitions are no models: the engine and the proof library. -/
 def coreLibs : List Name := [`Tamalean.Engine, `Tamalean.Core]

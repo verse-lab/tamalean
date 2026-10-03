@@ -6,7 +6,7 @@ import Tamalean.Examples.Minimal.MinimalPSK
 
 Term patterns over the MinimalPSK signature, and the helpers the sources and the plans build
 them with.  The smoke tests of the pattern layer are in
-`Tamalean/Examples/Minimal/Patterns.lean`.
+`Tamalean/Test/Semantics/Patterns.lean`.
 -/
 
 namespace Tamalean.Examples.Minimal.Pattern

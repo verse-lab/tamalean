@@ -1,6 +1,7 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.Spthy"]
+defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor"]
+testDriver = "Tamalean.Test"
 
 [[require]]
 name = "mathlib"
@@ -40,8 +41,10 @@ name = "Tamalean.Theories"
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"
 
-# The `.spthy` files that `tamarin_theory_file` reads.  Lake does not see a file a command
-# reads, so the library that reads them declares them: a change to one rebuilds its modules.
+# The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
+# builds them (`testDriver`, as in Mathlib and Batteries); `lake build` does not.
+# Among them are the readers of the `.spthy` files that `tamarin_theory_file` reads.  Lake does
+# not see a file a command reads, so the library declares them: a change to one rebuilds it.
 [[input_file]]
 name = "minimal_spthy"
 path = "minimal.spthy"
@@ -49,9 +52,10 @@ text = true
 
 [[input_dir]]
 name = "spthy_fixtures"
-path = "Tamalean/Examples/Spthy/spthy"
+path = "Tamalean/Test/Spthy/spthy"
 text = true
 
 [[lean_lib]]
-name = "Tamalean.Examples.Spthy"
+name = "Tamalean.Test"
+globs = ["Tamalean.Test.*"]
 needs = ["minimal_spthy", "spthy_fixtures"]

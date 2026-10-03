@@ -10,6 +10,7 @@ the commits they produce can be regenerated on any new base instead of rebased:
     python3 scripts/restructure/move.py --phase theories --apply --commit
     python3 scripts/restructure/move.py --phase engine --apply
     python3 scripts/restructure/move.py --phase root --apply --commit
+    python3 scripts/restructure/move.py --phase test --apply --commit
 
 Phases, one commit each:
 
@@ -42,6 +43,17 @@ Phases, one commit each:
   engine's imports gets its folder and its module prefix in a regular expression
   (`EXACT_EDITS`).  Unlike the other phases it runs on a tree whose only changes are this
   script's own files, so that its commit can carry the script.
+
+* `test`: move the tests into the test library `Tamalean.Test` (table `test-map.tsv`: an old
+  name and its new one).  A row whose old name is a module `git mv`s it, and a row whose old name
+  is a library root moves the library's folder and drops its root module.  Every row renames its
+  old name, dotted, in the Lean files, the scripts and the `.spthy` fixtures: imports,
+  namespaces, qualified names and the names `#guard_msgs` expectations print; and the paths of
+  the moved files.  The roots of the libraries that stay stop importing what moved, and the phase
+  writes the test library's root `Tamalean/Test.lean`.  Edits no rule makes are listed in
+  `TEST_EDITS`: the lakefile, the fingerprint, and the few tests that resolved a name relative
+  to the case study's namespace.  The CI workflow needs none: it runs `lake test` once the
+  package configures a test driver.  The Markdown documents are left to their own commit.
 
 Without `--apply` the script prints what it would do and changes nothing.  It refuses to run
 on a tree with uncommitted changes, on a tree the table does not cover (a rebase brought a new
@@ -584,6 +596,244 @@ def phase_root(repo, rows, apply, verbose):
     print(dict(stats))
 
 
+# ------------------------------------------------------------------------------------------
+# The test phase: the tests move to the test library
+# ------------------------------------------------------------------------------------------
+
+TEST_MAP = os.path.join(HERE, 'test-map.tsv')
+TEST_ROOT = 'Tamalean.Test'
+# The roots of the libraries that stay: they stop importing what moved.
+STAYING_ROOTS = ['Tamalean/Engine.lean', 'Tamalean/Core.lean', 'Tamalean/Theories.lean',
+                 'Tamalean/Examples/Minimal.lean', 'Tamalean/Examples/DH.lean',
+                 'Tamalean/Examples/Xor.lean']
+# Not a dotted name: before it no name character, `.`, `/` or `-`; after it no name character,
+# and not `.lean` (a bare file name, which `TEST_EDITS` cites by its new path).
+TEST_AFTER = r"(?![A-Za-z0-9_!?'])(?!\.lean(?![A-Za-z0-9_]))"
+TEST_TEXT_EXT = ('.lean', '.spthy', '.py')
+# Edits no rule makes, made before the rules, each exactly once, keyed by a file's path after the
+# move: the lakefile and the fingerprint name the test library; tests whose
+# models were declared at the root move under their namespace; a test that resolved a case
+# study's or another test's namespace relative to its own opens it; and a file name cited bare
+# from another folder gets its path.
+LAKE_SPTHY_OLD = '''# The `.spthy` files that `tamarin_theory_file` reads.  Lake does not see a file a command
+# reads, so the library that reads them declares them: a change to one rebuilds its modules.
+[[input_file]]
+name = "minimal_spthy"
+path = "minimal.spthy"
+text = true
+
+[[input_dir]]
+name = "spthy_fixtures"
+path = "Tamalean/Examples/Spthy/spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.Spthy"
+needs = ["minimal_spthy", "spthy_fixtures"]
+'''
+LAKE_TEST_NEW = '''# The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
+# builds them (`testDriver`, as in Mathlib and Batteries); `lake build` does not.
+# Among them are the readers of the `.spthy` files that `tamarin_theory_file` reads.  Lake does
+# not see a file a command reads, so the library declares them: a change to one rebuilds it.
+[[input_file]]
+name = "minimal_spthy"
+path = "minimal.spthy"
+text = true
+
+[[input_dir]]
+name = "spthy_fixtures"
+path = "Tamalean/Test/Spthy/spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Test"
+globs = ["Tamalean.Test.*"]
+needs = ["minimal_spthy", "spthy_fixtures"]
+'''
+MIN_OPENS = ('open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker\n'
+             '  Tamalean.Core.Refutation.Interactive\n')
+TEST_EDITS = [
+    ('lakefile.toml', ', "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.Spthy"]\n',
+     ', "Tamalean.Theories", "Tamalean.Examples.Xor"]\ntestDriver = "Tamalean.Test"\n'),
+    ('lakefile.toml', LAKE_SPTHY_OLD, LAKE_TEST_NEW),
+    ('scripts/guards/Fingerprint.lean', 'import Tamalean.Examples.Spthy\n', 'import Tamalean.Test\n'),
+    ('scripts/guards/Fingerprint.lean', 'Run from the repository root, after a full `lake build`:',
+     'Run from the repository root, after `lake build` and `lake test`:'),
+    ('scripts/guards/Fingerprint.lean', '`Tamalean.Examples.Xor, `Tamalean.Examples.Spthy]',
+     '`Tamalean.Examples.Xor, `Tamalean.Test]'),
+    ('Tamalean/Engine/Frontend/TamarinFile.lean',
+     "listed in the library's `needs`), so that a change to one rebuilds that library's modules;\n"
+     '`Tamalean.Examples.Spthy` does this for `minimal.spthy` and its test fixtures.  A module that reads a\n',
+     "listed in the library's `needs`), so that a change to one rebuilds that library's modules;\n"
+     '`Tamalean.Test` does this for `minimal.spthy` and its test fixtures.  A module that reads a\n'),
+    # the models declared at the root move under the test's namespace
+    ('Tamalean/Test/Attacker/XorGap.lean', 'namespace Tamalean.Examples.Minimal\n',
+     'namespace Tamalean.Test.Attacker\n'),
+    ('Tamalean/Test/Attacker/XorGap.lean', 'end Tamalean.Examples.Minimal\n', 'end Tamalean.Test.Attacker\n'),
+    ('Tamalean/Test/Redundancy/DeconstructionFirst.lean', MIN_OPENS + '\n-- The attacker learns a key',
+     MIN_OPENS + '  Tamalean.Examples.Minimal\n\nnamespace Tamalean.Examples.Minimal.DeconstructionFirst\n\n'
+     '-- The attacker learns a key'),
+    ('Tamalean/Test/Redundancy/DeconstructionFirst.lean',
+     'end\n\nnamespace Tamalean.Examples.Minimal.DeconstructionFirst\n\n', 'end\n\n'),
+    ('Tamalean/Test/Redundancy/FreshNames.lean', MIN_OPENS + '\n-- A model with `h`',
+     MIN_OPENS + '  Tamalean.Examples.Minimal\n\nnamespace Tamalean.Examples.Minimal.FreshNames\n\n'
+     '-- A model with `h`'),
+    ('Tamalean/Test/Redundancy/FreshNames.lean', 'end\n\nnamespace Tamalean.Examples.Minimal.FreshNames\n\n',
+     'end\n\n'),
+    # names that resolved relative to the case study's namespace
+    ('Tamalean/Test/Search/DeadEnds.lean', '\nopen Tamalean.Core\n',
+     '\nopen Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker\n'),
+    ('Tamalean/Test/Reuse/Lemmas.lean',
+     'open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern\n',
+     'open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK\n'
+     '  Tamalean.Examples.Minimal.Pattern\n'),
+    ('Tamalean/Test/Theories/DHGroundLayer.lean',
+     'open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH.DH\n',
+     'open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.DH\n'),
+    ('Tamalean/Test/Theories/DHObstacles.lean',
+     'open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH.DH\n',
+     'open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.DH\n'),
+    # file names cited bare, from another folder
+    ('Tamalean/Examples/Minimal/SpthyLemmas.lean', '`RefutationPlans.lean`',
+     '`Tamalean/Test/Checker/RefutationPlans.lean`'),
+    ('Tamalean/Test/Tactics/InteractiveRefutation.lean', '`RefutationPlans.lean`',
+     '`Tamalean/Test/Checker/RefutationPlans.lean`'),
+    ('Tamalean/Test/Reuse/Lemmas.lean', '`Equalities.lean`', '`Tamalean/Test/DSL/Equalities.lean`'),
+    ('Tamalean/Test/Reuse/CheckerDH.lean', '`LemmaReuse.lean`', '`LemmasDH.lean`'),
+    ('Tamalean/Test/Reuse/LemmasDH.lean', '`ReuseChecker.lean`', '`CheckerDH.lean`'),
+    ('Tamalean/Examples/DH/Lemmas.lean', '`GroundVerify.lean`', '`Tamalean/Test/Theories/DHGroundLayer.lean`'),
+    ('Tamalean/Test/Tactics/Priority/AesopFirst.lean', '(see `TacticPriority.Check`)', '(see `Check.lean`)'),
+    ('Tamalean/Test/Tactics/Priority/EngineFirst.lean', '(see `TacticPriority.Check`)', '(see `Check.lean`)'),
+]
+TEST_ROOT_DOC = '''/-!
+# The test library
+
+Everything that pins Tamalean's behaviour down and that nothing else builds on: regression
+tests, demos and tripwires of the engine and the proof library, smoke tests of the generated
+models, and the tests of the frontends, the checker, the search, the tactics and lemma reuse.
+`lake test` builds it; `lake build` does not.  Its folders say what is tested.
+-/
+'''
+
+
+def read_test_map(path):
+    rows = []
+    with open(path, encoding='utf-8') as fh:
+        for n, line in enumerate(fh, 1):
+            line = line.rstrip('\n')
+            if not line.strip() or line.startswith('#'):
+                continue
+            cells = [c.strip() for c in line.split('\t')]
+            if len(cells) != 2 or not cells[1].startswith(TEST_ROOT + '.'):
+                sys.exit(f'{path}:{n}: expected an old name and a new name under {TEST_ROOT}')
+            rows.append((cells[0], cells[1]))
+    if len({o for o, _ in rows}) != len(rows):
+        sys.exit(f'{path}: an old name is listed twice')
+    return rows
+
+
+def test_rules(rows, paths):
+    """Rewrite moved paths (`paths`: old path or folder prefix -> new), then every dotted old
+    name of the table, longest first."""
+    new = dict(rows)
+    alt = '|'.join(re.escape(o) for o in sorted(new, key=len, reverse=True))
+    name_re = re.compile(BEFORE + r'(' + alt + r')' + TEST_AFTER)
+    palt = '|'.join(re.escape(o) for o in sorted(paths, key=len, reverse=True))
+    path_re = re.compile(r'(?<![A-Za-z0-9_./-])(' + palt + r')')
+
+    def rewrite(text, stats):
+        def fix_path(m):
+            stats['paths'] += 1
+            return paths[m.group(1)]
+
+        def fix_name(m):
+            stats['names'] += 1
+            return new[m.group(1)]
+        return name_re.sub(fix_name, path_re.sub(fix_path, text))
+    return rewrite
+
+
+def phase_test(repo, apply, verbose):
+    own = own_files(repo)
+    dirty = [l for l in git(repo, 'status', '--porcelain', '--untracked-files=no').split('\n')
+             if l.strip() and not (own and l[3:].startswith(own + '/'))]
+    if dirty:
+        sys.exit('refusing: the working tree has uncommitted changes outside this script')
+    files = tracked(repo)
+    if any(f.startswith(TEST_ROOT.replace('.', '/') + '/') for f in files):
+        sys.exit('refusing: Tamalean/Test/ exists (already applied?)')
+    rows = read_test_map(TEST_MAP)
+    moves, paths, tests = [], {}, []
+    for old, new in rows:
+        if mod_path(old) in files and any(f.startswith(old.replace('.', '/') + '/') for f in files):
+            # a library root: its folder moves, its root module goes
+            src, dst = old.replace('.', '/'), new.replace('.', '/')
+            moves.append(('mv', src, dst))
+            moves.append(('rm', mod_path(old), None))
+            paths[src + '/'] = dst + '/'
+            tests += [new + path_mod(f)[len(old):] for f in files
+                      if f.startswith(src + '/') and f.endswith('.lean')]
+        elif mod_path(old) in files:
+            moves.append(('mv', mod_path(old), mod_path(new)))
+            paths[mod_path(old)] = mod_path(new)
+            tests.append(new)
+    for kind, src, dst in moves:
+        print(f'git {kind} {src}' + (f' {dst}' if dst else ''))
+        if apply:
+            if kind == 'mv':
+                os.makedirs(os.path.join(repo, os.path.dirname(dst)), exist_ok=True)
+                git(repo, 'mv', src, dst)
+            else:
+                git(repo, 'rm', '-q', src)
+    moved = {s: d for k, s, d in moves if k == 'mv'}
+
+    def after(f):
+        for s, d in moved.items():
+            if f == s or f.startswith(s + '/'):
+                return d + f[len(s):]
+        return f
+    rewrite = test_rules(rows, paths)
+    stats = collections.Counter()
+    edits = collections.Counter()
+    for before in files:
+        f = after(before)
+        if before in [s for k, s, d in moves if k == 'rm'] or (own and f.startswith(own + '/')):
+            continue
+        if not (f.endswith(TEST_TEXT_EXT) or f in {p for p, _, _ in TEST_EDITS}):
+            continue
+        with open(os.path.join(repo, f if apply else before), encoding='utf-8') as fh:
+            text = fh.read()
+        new = text
+        for path, a, b in TEST_EDITS:
+            if path == f:
+                if new.count(a) != 1:
+                    sys.exit(f'refusing: {f} has {new.count(a)} copies of {a!r}, not one')
+                new = new.replace(a, b)
+                edits[(path, a)] += 1
+        if f.endswith(TEST_TEXT_EXT):
+            new = rewrite(new, stats)
+        if f in STAYING_ROOTS:
+            new = re.sub(r'^import ' + re.escape(TEST_ROOT) + r'\..*\n', '', new, flags=re.M)
+        if new != text:
+            stats['files changed'] += 1
+            if verbose:
+                for k, (a, b) in enumerate(zip(text.split('\n'), new.split('\n')), 1):
+                    if a != b:
+                        print(f'{f}:{k}: {b.strip()}')
+            write(repo, f, new, apply)
+    unused = [(p, a) for p, a, _ in TEST_EDITS if not edits[(p, a)]]
+    if unused:
+        sys.exit(f'refusing: edits that apply nowhere: {unused[:3]}')
+    root = ''.join(f'import {m}\n' for m in sorted(tests)) + '\n' + TEST_ROOT_DOC
+    print(f'write {mod_path(TEST_ROOT)} ({len(tests)} modules)')
+    write(repo, mod_path(TEST_ROOT), root, apply)
+    if apply:
+        git(repo, 'add', mod_path(TEST_ROOT))
+    stats['exact edits'] = sum(edits.values())
+    print(dict(stats))
+
+
+
 def write_fp_prefixes(path, rows):
     """New prefix -> old prefix, of modules and of names, for `FP_PREFIX_MAP`."""
     with open(path, 'w', encoding='utf-8') as fh:
@@ -597,7 +847,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--repo', default='.')
     ap.add_argument('--map', default=os.path.join(HERE, 'module-map.tsv'))
-    ap.add_argument('--phase', choices=['core', 'theories', 'engine', 'root'])
+    ap.add_argument('--phase', choices=['core', 'theories', 'engine', 'root', 'test'])
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--commit', action='store_true')
     ap.add_argument('--fp-map', help='write the new -> old module table for the fingerprint')
@@ -612,6 +862,8 @@ def main():
         write_fp_prefixes(a.fp_prefixes, read_roots(ROOT_MAP))
     if a.phase == 'root':
         phase_root(a.repo, read_roots(ROOT_MAP), a.apply, a.verbose)
+    elif a.phase == 'test':
+        phase_test(a.repo, a.apply, a.verbose)
     else:
         rows = read_map(a.map)
         if a.fp_map:
@@ -624,6 +876,8 @@ def main():
         git(a.repo, 'add', '-u')
         if a.phase == 'root':
             git(a.repo, 'add', os.path.relpath(ROOT_MAP, os.path.abspath(a.repo)))
+        if a.phase == 'test':
+            git(a.repo, 'add', os.path.relpath(TEST_MAP, os.path.abspath(a.repo)), mod_path(TEST_ROOT))
         if a.message:
             git(a.repo, 'commit', '-q', '-F', os.path.abspath(a.message))
         else:
@@ -638,7 +892,9 @@ DEFAULT_MSG = {'core': 'core: one folder per semantic layer\n\n'
                'engine': 'engine: the engine modules move to TamaleanEngine\n\n'
                          'Generated by scripts/restructure/move.py --phase engine.',
                'root': 'restructure: every library moves under Tamalean/\n\n'
-                       'Generated by scripts/restructure/move.py --phase root.'}
+                       'Generated by scripts/restructure/move.py --phase root.',
+               'test': 'tests: the tests move to the test library Tamalean.Test\n\n'
+                       'Generated by scripts/restructure/move.py --phase test.'}
 
 if __name__ == '__main__':
     main()
