@@ -34,3 +34,10 @@ import Tamalean.Examples.Minimal.TacticPriority.EngineFirst
 import Tamalean.Examples.Minimal.TacticShowcase
 import Tamalean.Examples.Minimal.WitnessChecks
 import Tamalean.Examples.Minimal.XorGap
+import Tamalean.Examples.Minimal.MinimalPSKSmoke
+import Tamalean.Examples.Minimal.Patterns
+import Tamalean.Examples.Minimal.FrStep
+import Tamalean.Examples.Minimal.MinimalPSKDerived
+import Tamalean.Examples.Minimal.AnchoredPlans
+import Tamalean.Examples.Minimal.AnchoredSourcesChecks
+import Tamalean.Examples.Minimal.NonceSourcesShapes

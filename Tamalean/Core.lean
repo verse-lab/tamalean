@@ -88,6 +88,15 @@ import Tamalean.Core.NonRedundant.TraceSurgery
 import Tamalean.Core.Normalized.WellFormed
 import Tamalean.Core.EngineNames
 import Mathlib.Tactic.Linter.UnusedTactic
+import Tamalean.Core.Proof.Checker.ClashCloserDemo
+import Tamalean.Core.Proof.Constraints.OpenEqualityDemo
+import Tamalean.Core.Proof.Constraints.TimeGuardDemo
+import Tamalean.Core.Normalized.CollapseCounterexample
+import Tamalean.Core.Theory.DestructorConservativeSanity
+import Tamalean.Core.Theory.RTheoryFreshTripwires
+import Tamalean.Core.Proof.Checker.RefutationCheckerTripwires
+import Tamalean.Core.Proof.Uniqueness.LineageValidation
+import Tamalean.Core.Theory.NormalizationSpecTripwire
 
 /-! ## Mathlib's unused-tactic linter
 

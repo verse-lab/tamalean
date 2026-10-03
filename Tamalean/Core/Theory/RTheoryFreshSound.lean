@@ -116,17 +116,6 @@ namespace GTheory
 
 variable {Sig : GProtocolSignature}
 
-/-- **Tripwire**: with no rules, the strong-law rewrite carrier is the AC carrier —
-definitionally, exactly as `ofRTheory_ofAC_normTerm` is for the weak one. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFresh (RTheory.ofAC A) (RTheory.ofAC_rNorm_not_fresh A)).normTerm
-      = (ofACSpec A).normTerm := rfl
-
-/-- …and the flag the whole exercise is about now agrees with the AC carrier's too. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFresh (RTheory.ofAC A) (RTheory.ofAC_rNorm_not_fresh A)).freshSafe
-      = (ofACSpec A).freshSafe := rfl
-
 end GTheory
 
 /-! ## Part 2 — deriving the hypothesis from a decidable syntactic test
@@ -231,9 +220,6 @@ theorem rNorm_not_fresh_of_rules (R : RTheory TSig)
   Normalization.NormFuncNotFresh.of_noFreshCollapse R.cert.toSoundNormalizer
     (by rw [Equations.noFreshCollapse_append, AC.ACSpec.equations_noFreshCollapse, h]; rfl)
 
-/-- The degenerate instance passes the test by computation. -/
-example (A : AC.ACSpec TSig) : (RTheory.ofAC A).rules.noFreshCollapse = true := rfl
-
 end RTheory
 
 namespace GTheory
@@ -253,10 +239,6 @@ theorem ofRTheoryFreshOfRules_freshSafe (R : RTheory Sig.toGTermSignature)
 theorem ofRTheoryFreshOfRules_normTerm (R : RTheory Sig.toGTermSignature)
     (h : R.rules.noFreshCollapse = true) :
     (ofRTheoryFreshOfRules R h).normTerm = (ofRTheory R).normTerm := rfl
-
-/-- Tripwire for the derived version: pure AC, test discharged by `rfl`. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFreshOfRules (RTheory.ofAC A) rfl).normTerm = (ofACSpec A).normTerm := rfl
 
 end GTheory
 
@@ -319,39 +301,6 @@ def acBuiltinsOnly (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig :=
     ((RTheory.ofAC A).withDestructors (DestructorRules.empty _) (AC.ofAC_composable A)
       (DestructorRules.empty_disjointFrom _)) rfl
 
-example (A : AC.ACSpec Sig.toGTermSignature) : (acBuiltinsOnly A).freshSafe = true := rfl
-
-/-- …and it is still the AC carrier's normalizer, definitionally. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (acBuiltinsOnly A).normTerm = (ofACSpec A).normTerm := rfl
-
 end GTheory
-
-/-! Two sanity checks on the test itself, over a concrete signature. -/
-
-section Sanity
-
-private inductive SanityFun where
-  | f
-  | g
-  deriving DecidableEq
-
-private def sigT : GTermSignature where
-  FunSym := SanityFun
-  funArity := fun _ => 1
-  funName := fun _ => "f"
-  funSymbols := [.f, .g]
-
-/-- A unit law `f(x, c) = x` is rejected: its right-hand side is a bare metavariable. -/
-example : Equations.noFreshCollapse
-    ([(GTermPattern.func (TSig := sigT) SanityFun.f [.metaVar ⟨0⟩, .concrete (.const "c")],
-      GTermPattern.metaVar ⟨0⟩)] : Equations sigT) = false := rfl
-
-/-- A shape-preserving rule `f(x) = g(x)` is accepted. -/
-example : Equations.noFreshCollapse
-    ([(GTermPattern.func (TSig := sigT) SanityFun.f [.metaVar ⟨0⟩],
-      GTermPattern.func SanityFun.g [.metaVar ⟨0⟩])] : Equations sigT) = true := rfl
-
-end Sanity
 
 end Tamalean.Core

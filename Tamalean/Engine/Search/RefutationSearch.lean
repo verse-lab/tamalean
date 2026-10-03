@@ -59,7 +59,6 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-
 variable {Sig : GProtocolSignature}
 
 /-- The search's leaf test: the checker's own leaf closer, so every leaf the search
@@ -74,12 +73,6 @@ closes is one `checkPlan` accepts. -/
     || Checker.timeGuardClash registry ctx
     || Checker.orderClash ctx
 
-/-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
-from the interpreted search measured 14% slower on MinimalPSK); if the checker's closer
-changes, this stops being `rfl`. -/
-example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    leafCloses registry ctx = Checker.checkCloserT registry ctx .contra := rfl
-
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
 trace (empty data) there is no pattern. -/
@@ -92,10 +85,6 @@ fresh-names criterion's `kdFresh`, for a ground `t` without fresh names).  Over 
 nothing is forbidden. -/
 def kdForbidden (D : CriteriaData Sig) (t : Sig.GTermPattern) : Bool :=
   patternCloses D [.factInState (.KD t) ⟨0⟩]
-
-/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces. -/
-example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    (leafCloses registry ctx || patternCloses D ctx) = Checker.checkCloserR registry D ctx := rfl
 
 /-! ## Context scans (read-only views of the constraint store) -/
 
@@ -1697,8 +1686,6 @@ def planTagsList : List (Plan Sig) → List String
   | [] => []
   | p :: ps => planTags p ++ planTagsList ps
 end
-
-
 
 /-! ## Emitting a minimal plan
 

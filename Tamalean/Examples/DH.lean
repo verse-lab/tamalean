@@ -15,3 +15,5 @@ import Tamalean.Examples.DH.Lemmas
 import Tamalean.Examples.DH.ReuseChecker
 import Tamalean.Examples.DH.LemmaReuse
 import Tamalean.Examples.DH.FreshLabel
+import Tamalean.Examples.DH.DHGroupKeys
+import Tamalean.Examples.DH.DHModel
