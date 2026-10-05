@@ -1,5 +1,6 @@
 import TamaleanCore.Deduction
 import TamaleanCore.RTheoryFresh
+import TamaleanCore.FreshSafeOnConstructors
 import TamaleanMinimalExample.Properties
 
 /-!

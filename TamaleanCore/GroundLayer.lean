@@ -817,27 +817,4 @@ theorem withGround_theory_termEq_iff
       EquationalEq (B.equations ++ G.equations) s t := by
   rw [GTheory.ofRTheory_termEq_iff, withGround_equations]
 
-/-- **`KU` sources at any combined-opaque constructor, over a base theory ⊎ ground rules** —
-`ku_opaque_sources_withDestructors`, one layer up. -/
-theorem ku_opaque_sources_withGround
-    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
-    (B : RTheory Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
-    (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    (hth : registry.theory = GTheory.ofRTheory (RTheory.withGround B G hB hG))
-    (f : Sig.FunSym) (hf : groundOpaque B G f = true) (args : List Sig.GTerm)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {i : Nat} {state : GState Sig}
-    (hpre : GSteps registry initialState (dt.take i) state)
-    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
-    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
-      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
-      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧
-        (registry.theory.normTerm (.func f args)).IsSubterm u := by
-  refine ku_opaque_sources_weak hstd (fun g => !groundOpaque B G g) ?_ ?_ f
-    (by simpa using hf) args htr hpre hKU
-  · rw [hth]; exact withGround_theory_opaque_occurs B G hB hG
-  · intro g hg as
-    rw [hth]
-    exact withGround_theory_argwise B G hB hG g hg as
-
 end TamaleanCore

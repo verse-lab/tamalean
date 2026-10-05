@@ -1,5 +1,4 @@
 import TamaleanCore.DestructorLayer
-import TamaleanCore.TheorySources
 import TamaleanCore.ACComposable
 
 /-!
@@ -50,27 +49,5 @@ theorem withDestructors_theory_argwise
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func g args) =
       .func g (args.map (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm) :=
   destrTop_argwise R D hc hd g hg args
-
-/-- **`KU` sources at any combined-opaque constructor, over builtin ⊎ destructors.** -/
-theorem ku_opaque_sources_withDestructors
-    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
-    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hc : R.Composable) (hd : D.DisjointFrom R)
-    (hth : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
-    (f : Sig.FunSym) (hf : destrOpaque R D f = true) (args : List Sig.GTerm)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {i : Nat} {state : GState Sig}
-    (hpre : GSteps registry initialState (dt.take i) state)
-    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
-    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
-      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
-      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧
-        (registry.theory.normTerm (.func f args)).IsSubterm u := by
-  refine ku_opaque_sources_weak hstd (fun g => !destrOpaque R D g) ?_ ?_ f
-    (by simpa using hf) args htr hpre hKU
-  · rw [hth]; exact withDestructors_theory_opaque_occurs R D hc hd
-  · intro g hg as
-    rw [hth]
-    exact withDestructors_theory_argwise R D hc hd g hg as
 
 end TamaleanCore

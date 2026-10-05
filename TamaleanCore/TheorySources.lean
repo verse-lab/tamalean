@@ -2,6 +2,7 @@ import TamaleanCore.AtomicSources
 import TamaleanCore.Deduction
 import TamaleanCore.RTheory
 import TamaleanCore.Theory
+import TamaleanCore.GroundLayer
 
 /-!
 # Theory-generic source lemmas
@@ -21,6 +22,9 @@ proved inside the signed-DH example and are stated here once, for any AC carrier
   group), with a third case: the fact was collapsed out of an earlier-known term that
   contains it.  Needs the alien-head law `NormOpaqueOccurs`, which each such theory
   proves once.
+* `ku_opaque_sources_withDestructors`, `ku_opaque_sources_withGround` — `ku_opaque_sources_weak`
+  at the combined carriers: a builtin with the model's destructor rules
+  (`DestructorAlienHead.lean`), and a base theory with ground rules (`GroundLayer.lean`).
 -/
 
 namespace TamaleanCore
@@ -311,5 +315,58 @@ theorem ku_opaque_sources_weak
       have hav := htrans.premise_avail _ hprem
       simpa [registry.theory.normFact_eq, GFact.mapTerms,
         registry.theory.normTerm_idempotent] using hav
+
+end TamaleanCore
+
+namespace TamaleanCore
+
+open TamaleanCore.Normalization
+
+variable {Sig : GProtocolSignature}
+
+/-- **`KU` sources at any combined-opaque constructor, over builtin ⊎ destructors.** -/
+theorem ku_opaque_sources_withDestructors
+    {registry : GRuleRegistry Sig} {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hth : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+    (f : Sig.FunSym) (hf : destrOpaque R D f = true) (args : List Sig.GTerm)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} {state : GState Sig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
+    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
+      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
+      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧
+        (registry.theory.normTerm (.func f args)).IsSubterm u := by
+  refine ku_opaque_sources_weak hstd (fun g => !destrOpaque R D g) ?_ ?_ f
+    (by simpa using hf) args htr hpre hKU
+  · rw [hth]; exact withDestructors_theory_opaque_occurs R D hc hd
+  · intro g hg as
+    rw [hth]
+    exact withDestructors_theory_argwise R D hc hd g hg as
+
+/-- **`KU` sources at any combined-opaque constructor, over a base theory ⊎ ground rules** —
+`ku_opaque_sources_withDestructors`, one layer up. -/
+theorem ku_opaque_sources_withGround
+    {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    (B : RTheory Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    (hth : registry.theory = GTheory.ofRTheory (RTheory.withGround B G hB hG))
+    (f : Sig.FunSym) (hf : groundOpaque B G f = true) (args : List Sig.GTerm)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {i : Nat} {state : GState Sig}
+    (hpre : GSteps registry initialState (dt.take i) state)
+    (hKU : GFact.KU (registry.theory.normTerm (.func f args)) ∈ state) :
+    ReachableFactBefore registry dt i (GFact.KD (.func f args)) ∨
+      (∀ a ∈ args, ReachableFactBefore registry dt i (GFact.KU a)) ∨
+      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧
+        (registry.theory.normTerm (.func f args)).IsSubterm u := by
+  refine ku_opaque_sources_weak hstd (fun g => !groundOpaque B G g) ?_ ?_ f
+    (by simpa using hf) args htr hpre hKU
+  · rw [hth]; exact withGround_theory_opaque_occurs B G hB hG
+  · intro g hg as
+    rw [hth]
+    exact withGround_theory_argwise B G hB hG g hg as
 
 end TamaleanCore

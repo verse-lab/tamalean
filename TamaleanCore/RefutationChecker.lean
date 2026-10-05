@@ -1874,7 +1874,7 @@ never normalizes to a fresh atom": at a non-destructor head the normal form is *
 head* applied to the normalized arguments, which is not an atom.  Only the **head**
 matters — the arguments may well contain destructors — so there is no side condition to
 discharge about them.  (This is `GTheory.ConstructorStructural.freshSafeOnConstructors`
-of `RTheoryFresh.lean`, reproved here from `argwise` so that the checker keeps its
+of `FreshSafeOnConstructors.lean`, reproved here from `argwise` so that the checker keeps its
 current import set.) -/
 private def isConstructorFunctionPattern : Sig.GTermPattern → Bool
   | .func f _ => !Sig.isDestructor f

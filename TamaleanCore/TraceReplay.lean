@@ -1,5 +1,4 @@
 import TamaleanCore.Semantics
-import TamaleanCore.Constraint
 
 /-!
 # Checking a concrete trace by evaluation

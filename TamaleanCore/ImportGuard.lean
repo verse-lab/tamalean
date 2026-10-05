@@ -2,6 +2,7 @@ import TamaleanCore.RefutationSearch
 import TamaleanCore.RefutationInteractive
 import TamaleanCore.LemmaReuse
 import TamaleanCore.RTheoryFresh
+import TamaleanCore.FreshSafeOnConstructors
 import TamaleanCore.ConstructorSources
 import TamaleanCore.GroundLayer
 import TamaleanCore.KeyedOrigin

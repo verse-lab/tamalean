@@ -3,6 +3,7 @@ import TamaleanCore.RawSources
 import TamaleanCore.Constraint
 import TamaleanCore.Origination
 import TamaleanCore.Deduction
+import TamaleanCore.RTheory
 
 /-!
 # Derived source refinement (the "prove once, instantiate per protocol" theorem)
@@ -825,7 +826,7 @@ not structural — yet `sign(format(…))` never mentions them.
 
 `ArgwiseAt T argwise` records at which symbols the carrier is argument-wise, together with the
 two atom laws; for a certified rewrite theory `R.gated` supplies it verbatim at
-`argwise := R.isOpaque` (`GTheory.ofRTheory_argwiseAt`, downstream).  The pattern side is
+`argwise := R.isOpaque` (`GTheory.ofRTheory_argwiseAt`, at the end of this file).  The pattern side is
 `GTermPattern.argwiseAlong argwise`.  A `.concrete` subterm is checked recursively rather than
 excluded: that is sound *because* `ArgwiseAt` also fixes both kinds of atom, so such a term is
 its own normal form (`ArgwiseAt.normTerm_id`) — exactly as `constructorOnly` treats it under
@@ -1934,3 +1935,44 @@ def resolveSourcesDerived_along (registry : GRuleRegistry Sig) (hstd : registry.
   | none => derivedSources_along registry hstd hal F  -- else use the derived refinement
 
 end TamaleanCore.DerivedSources
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-- **A certified rewrite theory is argument-wise at its opacity gate** — `R.gated` verbatim.
+This is the carrier-side obligation of the pattern-local anchoring gate
+(`DerivedSources.anchoredGateAlong`), discharged once for every `ofRTheory` carrier; a
+destructor layer (`RTheory.withDestructors`) is one, at `destrOpaque`.  Nothing is assumed
+about symbols the gate rejects — over the full DH carrier `exp`/`mult` genuinely normalize,
+and the anchored source for `sign(format(…))` never asks about them. -/
+theorem GTheory.ofRTheory_argwiseAt (R : RTheory Sig.toGTermSignature) :
+    DerivedSources.ArgwiseAt (GTheory.ofRTheory R) R.isOpaque :=
+  ⟨R.gated.fresh, R.gated.const, R.gated.argwise⟩
+
+section
+
+open TamaleanCore.Refutation.Checker TamaleanCore.RawSources
+
+/-- The anchored `KD` refinement stated on a certified rewrite theory's **own data**: with
+`registry.theory = GTheory.ofRTheory R` (by `rfl` for a frontend model), the pattern-local
+gate at `R.isOpaque` — decided by `decide` — is all a model owes. -/
+theorem DerivedSources.anchoredReceived_sound_ofRTheory {registry : GRuleRegistry Sig}
+    (hstd : registry.Standard) {R : RTheory Sig.toGTermSignature}
+    (hT : registry.theory = GTheory.ofRTheory R) (t : Sig.GTermPattern)
+    (hgate : DerivedSources.anchoredGateAlong registry R.isOpaque t = true) :
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+      DerivedSources.SelfAnchored registry dt t →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+        Option (List (FactSourceCase Sig))) = some cases →
+    ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
+  DerivedSources.anchoredReceived_sound_along registry hstd
+    (hT ▸ GTheory.ofRTheory_argwiseAt R) t hgate
+
+end
+
+end TamaleanCore
