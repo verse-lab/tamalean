@@ -6,7 +6,9 @@ import Tamalean.Examples.Minimal.CertifiedProofs
 
 Every lemma of `minimal.spthy` that holds, proved.  The trace lemmas are found by the plan
 search and checked by the kernel (`CertifiedProofs.lean`: `certify`, with the model's derived
-sources); `executable`, an exists-trace lemma, is proved by a witness trace.
+sources); `executable`, an exists-trace lemma, is proved by a witness trace.  Every statement
+is modulo the model's equations: `tamarinProperty` is `ModuloTheory.Holds`, and `executable`
+is a `ModuloTheory.Sat`.
 
 * **`executable`** (`exists-trace "Ex #i. Finish() @ i"`) — the 17-step happy path
   (`ExampleTraces.HappyPath.executable`).
@@ -33,8 +35,7 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
-    MinimalPSK.registry.existsTrace
-      (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .Finish []) i) :=
+    ModuloTheory.Sat MinimalPSK.registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
   ExampleTraces.HappyPath.executable
 
 /-- `minimal.spthy`'s `nonce_secrecy`. -/
