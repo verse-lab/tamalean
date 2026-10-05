@@ -44,6 +44,7 @@ import Tamalean.Engine.Proof.Sources.Anchoring
 import Tamalean.Engine.Proof.Sources.AtomicSources
 import Tamalean.Engine.Proof.Sources.ConstructorSources
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Engine.Proof.Sources.Derivation
 import Tamalean.Engine.Proof.Sources.DerivedSources
 import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Engine.Proof.Sources.FreshSourcesWeak
