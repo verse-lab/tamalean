@@ -1,6 +1,6 @@
 import TamaleanEngine.Proof.Checker.RedundancyChecker
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
-import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.NonRedundant.TraceSurgery
 
 /-!
 # The plan checker over non-redundant traces: the proofs
@@ -60,13 +60,31 @@ theorem KDUnique.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace 
     (h : KDUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KDUnique registry NR' :=
   fun dt hv hn => h dt hv (hw dt hn)
 
+/-- **What ordering a deconstruction before a construction needs**: on every valid trace meeting
+`NR`, a step concluding `KD u` comes before a step logging `KU u`, and that step is a `coerce`
+unless `u` is an application of one of the heads `heads`, with its arity.  It holds on the traces
+where the attacker deconstructs a message before he constructs it (Tamarin's normal-form
+condition N6). -/
+def KDBeforeKU (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (heads : List (Sig.FunSym × Nat)) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+    (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GAction.KU u ∈ (dt[j]'hj).label →
+      i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨
+        ∃ p ∈ heads, ∃ args : List Sig.GTerm, args.length = p.2 ∧ u = .func p.1 args)
+
+theorem KDBeforeKU.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+    {heads : List (Sig.FunSym × Nat)} (h : KDBeforeKU registry NR heads)
+    (hw : ∀ dt, NR' dt → NR dt) : KDBeforeKU registry NR' heads :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
 `R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
 kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSound`.
 `transparent` names the transparent constructors, with their arity, whose applications the
 checker splits eagerly (`Reduction.kuImplicit`); `kuUnique` and `kdUnique` enable the merges of
-two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`).
-Every criteria have evidence (`ReductionEvidence.none`); a model registers its own for its
+two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`);
+`kdBeforeKu` enables the ordering of a deconstruction before a construction
+(`Reduction.kdBeforeKu`).  Every criteria have evidence (`ReductionEvidence.none`); a model registers its own for its
 criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`). -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
@@ -75,9 +93,12 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   kuUnique : Bool := false
   /-- The checker merges two slots concluding one `KD`. -/
   kdUnique : Bool := false
+  /-- The checker orders a deconstruction before a construction of one term. -/
+  kdBeforeKu : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
-splits (`TransparentSplit`), and the merges it enables hold (`KUUnique`, `KDUnique`).  The
+splits (`TransparentSplit`), and the merges and the ordering it enables hold (`KUUnique`,
+`KDUnique`, and `KDBeforeKU` with the evidence's transparent heads).  The
 soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
 model registers one for its own (the frontend does, `Builtin.evidence_sound`,
 `Builtin.mergeEvidence_sound`). -/
@@ -86,6 +107,7 @@ class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCrite
   transparent_sound : ∀ p ∈ e.transparent, TransparentSplit registry R.NonRedundant p.1 p.2
   kuUnique_sound : e.kuUnique = true → KUUnique registry R.NonRedundant
   kdUnique_sound : e.kdUnique = true → KDUnique registry R.NonRedundant
+  kdBeforeKu_sound : e.kdBeforeKu = true → KDBeforeKU registry R.NonRedundant e.transparent
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
@@ -94,7 +116,7 @@ instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
 instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
-  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h)⟩
+  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -103,6 +125,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
+  kdBeforeKu := e.kdBeforeKu
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
@@ -110,7 +133,8 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     @ReductionEvidenceSound Sig registry (R.extend S) ReductionEvidence.extend :=
   ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
     fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1⟩
+    fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
+    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
@@ -119,28 +143,30 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
+  kdBeforeKu := e.kdBeforeKu
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
     @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
-  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound⟩
+  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
 def _root_.TamaleanCore.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
-  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique
+  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu
 
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
-forbidden patterns, the heads the evidence names, and the merges it enables. -/
+forbidden patterns, the heads the evidence names, and the merges and the ordering it enables. -/
 def _root_.TamaleanCore.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   patterns := R.patterns.map (·.check)
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
+  kdBeforeKu := e.kdBeforeKu
 
 /-! ## Eager splitting of transparent constructor applications -/
 
@@ -304,6 +330,112 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   · exact Constraint.eqIdx_holds heq
   · exact henv c hc
 
+/-! ## Deconstruction before construction -/
+
+theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.FunSym × Nat)}
+    {t : Sig.GTermPattern} {j : TimeMetaId} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+    {iv : TimeValuation} (hj : iv j < dt.length)
+    (h : (dt[iv j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ ∃ p ∈ heads, ∃ args : List Sig.GTerm,
+      args.length = p.2 ∧ registry.theory.normTerm (t.eval tv) = .func p.1 args) :
+    ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv := by
+  intro c hc
+  unfold coerceAtSlot at hc
+  split at hc
+  · rename_i hnt
+    rw [List.mem_singleton] at hc
+    subst hc
+    refine ⟨hj, ?_⟩
+    rcases h with h | ⟨p, hp, args, hlen, heq⟩
+    · exact h
+    · exfalso
+      cases t with
+      | func f ps =>
+          simp only [nonTransparentHead, Bool.and_eq_true, Bool.not_eq_true'] at hnt
+          rw [GTermPattern.eval_func, registry.theory.argwise_sound f hnt.1, GTerm.func.injEq] at heq
+          obtain ⟨hf, hargs⟩ := heq
+          have hp' : (f, ps.length) = p := by
+            have := congrArg List.length hargs
+            simp only [List.length_map] at this
+            rw [Prod.ext_iff]
+            exact ⟨hf, by omega⟩
+          rw [hp'] at hnt
+          have := List.contains_iff_mem.mpr hp
+          rw [hnt.2] at this
+          cases this
+      | metaVar _ => simp [nonTransparentHead] at hnt
+      | concrete _ => simp [nonTransparentHead] at hnt
+  · simp at hc
+
+/-- **The ordering of a deconstruction before a construction is sound on the traces the evidence
+covers** (`KDBeforeKU`). -/
+theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {heads : List (Sig.FunSym × Nat)} {NR : GDetailedTrace Sig → Prop}
+    (hev : enabled = true → KDBeforeKU registry NR heads)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKdBeforeKuReduction registry enabled heads ctx t i j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [checkKdBeforeKuReduction] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
+  obtain ⟨hen, hobs⟩ := hg
+  have ho := henv _ hobs
+  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+    evalT_actKU] at ho
+  obtain ⟨hj, hlj⟩ := ho
+  have hord := hev hen dt hv hn
+  have key : ∀ (m : Nat) (hm : m < dt.length), GFact.KD (registry.theory.normTerm (t.eval tv)) ∈
+      (dt[m]'hm).conclusion → m < iv j ∧ ∀ c ∈ coerceAtSlot registry heads t j,
+        c.holds registry dt tv iv := fun m hm hcm => by
+    obtain ⟨hlt, hco⟩ := hord _ _ hm hj _ hcm hlj
+    exact ⟨hlt, coerceAtSlot_holds hj (hco.imp_right fun ⟨p, hp, args, hl, he⟩ =>
+      ⟨p, hp, args, hl, he⟩)⟩
+  split at hred
+  · -- a recorded conclusion `KD t` at `#i`: the `KU` comes after it
+    rename_i hci
+    simp only [Option.some.injEq] at hred
+    subst hred
+    have hc := henv _ (List.contains_iff_mem.mp hci)
+    simp only [Constraint.holds, evalT_KD] at hc
+    obtain ⟨hi, hki⟩ := hc
+    obtain ⟨hlt, hcoe⟩ := key _ hi hki
+    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · rcases List.mem_cons.mp hc with rfl | hc
+      · simp [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, hlt]
+      · exact hcoe c hc
+    · exact henv c hc
+  · split at hred
+    · -- `KD t` in the state at `#i`: concluded before, hence before the `KU`, and in the state there
+      rename_i _ hfi
+      simp only [Option.some.injEq] at hred
+      subst hred
+      have hf := henv _ (List.contains_iff_mem.mp hfi)
+      simp only [Constraint.holds, evalT_KD] at hf
+      obtain ⟨s, hs, hks⟩ := hf
+      obtain ⟨m, hm, -, hcm, -, -⟩ := fact_origin hs hks
+      obtain ⟨hlt, hcoe⟩ := key _ hm hcm
+      refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+      intro c hc
+      rcases List.mem_append.mp hc with hc | hc
+      · rcases List.mem_cons.mp hc with rfl | hc
+        · obtain ⟨_, hsteps⟩ := hv.1
+          obtain ⟨s₁, -, hpre, -⟩ := hsteps.decompose hj
+          refine ⟨s₁, hpre, ?_⟩
+          rw [evalT_KD]
+          have hmem : dt[m] ∈ dt.take (iv j) := by
+            rw [List.mem_iff_getElem]
+            exact ⟨m, by simp; omega, by simp⟩
+          exact GState.mem_def.mpr (.inr (hpre.concluded_mem hmem hcm rfl))
+        · exact hcoe c hc
+      · exact henv c hc
+    · simp at hred
+
 /-! ## The checker -/
 
 /-- `LeavesClosed` over non-redundant traces, with the criteria's data `D`: the spine checks, and
@@ -432,6 +564,9 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     | kdUnique t i j =>
         exact checkKdUniqueReduction_sound registry ReductionEvidenceSound.kdUnique_sound hv hn
           ctx t i j ctxs hred hreal
+    | kdBeforeKu t i j =>
+        exact checkKdBeforeKuReduction_sound registry ReductionEvidenceSound.kdBeforeKu_sound hv
+          hn ctx t i j ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
     exact checkReduction_sound registry refs hrefs hv.1 hv.2 ctx r ctxs hred hreal

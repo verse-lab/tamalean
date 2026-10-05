@@ -666,8 +666,8 @@ so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are three packages, *pairing*, *fresh
-names* and the *merges*. Pairing is Tamarin's
+`RedundancyBuiltin.lean`), which so far are four packages, *pairing*, *fresh
+names*, the *merges* and *deconstruction before construction*. Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -724,10 +724,46 @@ frontend also registers the checker's evidence for them for every model
 (`Builtin.evidence`, `Builtin.mergeEvidence`), after deciding in the kernel that the
 registry's rules derive the knowledge they log or conclude (`MergeFacts`): on a
 non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
-step. The other built-in criterion (deconstruction before construction) is to come,
-so a statement over a model's non-redundant traces says less than Tamarin's normal
-dependency graphs do: it rules out coerced pairs, deconstructed messages without
-fresh names and repeated derivations only. A model
+step.
+
+Deconstruction before construction is Tamarin's normal-form condition N6
+(`DeconstructionFirst.lean`): no step concludes `KD(t)` after a step concluding
+`KU(t)`, and a step concluding `KU(t)` after a step concluding `KD(t)` is a `coerce`
+unless `t` is a pair. It comes after the merges, which it needs. Its redundancy
+elimination has two passes. The first drops every step that concludes `KD(t)` for a
+`KU(t)` concluded before it, and every equality check on such a `KD`; a destruction
+that reads such a dropped `KD(u)` is *rebased*: `KU(u)` came first, by a construction
+(a `coerce` would have needed an earlier `KD(u)`, which is kept), whose arguments are
+known, and the pass walks down the destruction's equation along the path to its
+right-hand side to the first argument the attacker has by deconstruction, and fires
+Tamarin's deconstruction rule of that level (the one `kdRulesOf` generates there, or a
+rule that covers it), with the same conclusion. For an equation whose right-hand side
+sits directly below its carrier's root (every builtin's) the walk stops at once: the
+conclusion is known. The second pass turns a construction of a `KU(t)` after a
+`KD(t)` into `coerce t`. Both keep the conclusions and labels of the steps they keep,
+in order, and the steps they drop log nothing, so they keep the earlier criteria (the
+new `coerce`s are of terms that are not pairs) and every label of the trace. The
+frontend decides its
+requirements once per model, in the kernel (`DeconstructionFirst.okB`: a structural
+normalizer, fresh names from `fr` alone, the merges' requirements, `coerce`, only the
+attacker's `coerce`, `pub`, `gen_fresh` and construction rules concluding `KU`, rules
+concluding `KD` that log nothing, and every rule reading `KD` the equality check,
+`coerce`, or a destruction whose walk down its equation is closed under the
+registry's rules, `walkClosed`), and declares the package for exactly the models that
+pass: those without an equational builtin or ground equations. A theory-deconstruction
+rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, and the
+versions of the package for Diffie-Hellman and xor are still to come, with Tamarin's
+chain condition N6′ (`hasForbiddenChain`), which needs chain goals. For a model
+without an equational builtin, the four packages are Tamarin's attacker-general
+normal-form conditions N2, forbidden-`KD`, N5 and N6 (N1 holds by construction:
+traces consist of normal forms). Unlike the other three, deconstruction before
+construction tells no two lemmas apart: its elimination keeps the label of every
+step it keeps, `KU` actions included, in order, and drops only steps that log
+nothing, so a guarded formula has the same truth value on a trace and on its
+elimination (Tamarin's Lemma 19; stated in Lean only for formulas without `KU`,
+below). A lemma holds over the traces the four packages keep exactly when it holds
+over those the first three keep; the package changes how lemmas are proved, not
+which ones hold. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
@@ -764,16 +800,22 @@ the criteria themselves know no checker), as data, with its certificate apart
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
 for every model (`Builtin.evidence` for the models that split, `Builtin.mergeEvidence`
 for the others, each with its certificate, `Builtin.evidence_sound`,
-`Builtin.mergeEvidence_sound`). There are three such reductions, and the checker over
+`Builtin.mergeEvidence_sound`). There are four such reductions, and the checker over
 every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
 `insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
 slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`;
-and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules
-N5↑ and N5↓, which add the equality of two slots that log one `KU` or record one
-conclusion `KD`, sound by the certificate's `KUUnique` and `KDUnique`. So `checkPlanR`
-accepts every plan `checkPlan` accepts, and more: plans that split eagerly or merge, and
-leaves closed by a pattern. The checker and the search take the data they read from the
-criteria, the patterns' checks, the heads the evidence names and the merges it enables
+the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules N5↑
+and N5↓, which add the equality of two slots that log one `KU` or record one conclusion
+`KD`, sound by the certificate's `KUUnique` and `KDUnique`; and the ordering of
+deconstruction before construction (`Reduction.kdBeforeKu`), Tamarin's constraint rule
+N6 (`exploitUniqueMsgOrder`), which orders a recorded conclusion `KD(t)`, or `KD(t)` in a
+state, before a logged `KU(t)`, and makes that step a `coerce` when `t` is an
+application of a symbol the normalizer keeps argument-wise and not of a transparent
+head, sound by the certificate's `KDBeforeKU`. So `checkPlanR` accepts every plan
+`checkPlan` accepts, and more: plans that split eagerly, merge or order, and leaves
+closed by a pattern. The checker and the search take the data they read from the
+criteria, the patterns' checks, the heads the evidence names and the merges and the
+ordering it enables
 (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not the criteria,
 which describe traces; the checker's soundness takes the criteria. The proof search uses
 the evidence (it merges and splits eagerly, below), and `certify` closes a leaf by a
@@ -788,7 +830,12 @@ proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
 the bridge. `certify` searches such a goal over its non-redundant traces. Before any
 other move it merges two slots that log one `KU` (a younger one into the oldest), as
 Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
-by the older one's; and it splits
+by the older one's; to that end it logs a reachable `KU(t)` of a term the context
+logs, as Tamarin inserts the `KU` action of a `KU` premise at once (the constraint
+rule DG2_{2,u}, `exploitPrem`); it orders a logged `KU(t)`, for an application `t` of a symbol
+that is no transparent head, after a `KD(t)` the context has in a state or as a
+recorded conclusion at another slot, and so solves it by a `coerce`, as Tamarin's
+simplifier orders them (`exploitUniqueMsgOrder`); and it splits
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
 `KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.

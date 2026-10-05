@@ -45,11 +45,13 @@ private abbrev S := protocolSig
 private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The traces they keep: no coerced pair, no step concluding `KD` of a term without a fresh name
-(`FreshNames`), and no step deriving a `KU` or a `KD` fact an earlier step concluded. -/
+(`FreshNames`), no step deriving a `KU` or a `KD` fact an earlier step concluded, and
+deconstruction before construction (`DeconstructionFirst`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔ pairingCriterion registry [registryPairingHead] dt ∧
-      freshNamesCriterion dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
-  Builtin.nonRedundant_iff_fresh
+      freshNamesCriterion dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
+  Builtin.nonRedundant_iff_order
 
 /-- The model's rules derive the knowledge they conclude alone, so on its traces the merges say
 what Tamarin's N5↑ and N5↓ say: no two steps conclude one `KU` fact, nor one `KD` fact. -/
