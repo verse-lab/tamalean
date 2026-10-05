@@ -65,7 +65,8 @@ def honestFreshKUAlternatives (t : Sig.GTermPattern) (ctx : Ctx Sig) :
   match honestFreshSlot? t ctx with
   | none => none
   | some _ =>
-      some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] }]
+      some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t],
+              derivation := some .lift }]
 
 /-- The derived refinement for an atomic `KU` query. -/
 def honestFreshKURefined (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)
@@ -217,7 +218,8 @@ def honestFreshKUAliasedAlternatives (inj : Sig.FunSym → Bool) (t : Sig.GTermP
   match honestFreshSlotAliased? inj t ctx with
   | none => none
   | some _ =>
-      some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] }]
+      some [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t],
+              derivation := some .lift }]
 
 /-- The alias-aware refinement for an atomic `KU` query. -/
 def honestFreshKUAliasedRefined (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)

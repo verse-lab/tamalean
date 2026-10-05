@@ -212,7 +212,7 @@ theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List S
           GFactPattern.eval, GFact.mapTerms] using hKU
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
-                ingredientFacts := [.KD t] }, by simp, ?_⟩
+                ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
       refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
         (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
@@ -529,7 +529,7 @@ theorem honestFreshKUAliasedRefined_sound (registry : GRuleRegistry Sig) {thys :
           GFactPattern.eval, GFact.mapTerms] using hKU
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
-                ingredientFacts := [.KD t] }, by simp, ?_⟩
+                ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
       refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
         (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
