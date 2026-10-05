@@ -115,7 +115,7 @@ theorem honestFresh_KU_chase {registry : GRuleRegistry Sig} {thys : List Sig.Fun
     {v : Sig.GTerm} (hv : (GTerm.fresh n).IsSubterm v) (hKU : GFact.KU v ∈ state) :
     ∃ u : Sig.GTerm, (GTerm.fresh n).IsSubterm u ∧
       ReachableFactBefore registry dt i (GFact.KD u) := by
-  induction i using Nat.strong_induction_on generalizing state v with
+  induction i using Nat.strongRecOn generalizing state v with
   | _ i ih =>
   have hstateNorm : state.Normalized registry.theory :=
     hpre.state_normalized (initialState_normalized registry.theory)
@@ -180,7 +180,7 @@ theorem honestFresh_KU_chase {registry : GRuleRegistry Sig} {thys : List Sig.Fun
     obtain ⟨w, hwprem, hwsub⟩ := kuApply_subterm_premise hp hku hsub' hv hconcl
     have hwKU : GFact.KU w ∈ state0 := htrans.premise_avail _ hwprem
     obtain ⟨u, husub, hreach⟩ := ih p hpi hpre0 hwsub hwKU
-    exact ⟨u, husub, reachableFactBefore_mono hpi.le hreach⟩
+    exact ⟨u, husub, reachableFactBefore_mono (Nat.le_of_lt hpi) hreach⟩
 
 /-- **The atomic `KU` source, chased.**  The statement a source refinement consumes: the
 attacker's upward knowledge of an honest nonce `~n` traces back to downward knowledge of some

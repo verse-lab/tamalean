@@ -59,8 +59,8 @@ theorem sound {registry : GRuleRegistry Sig} (cover : CyclicFactCover registry)
       ∀ {f : GFact Sig}, f ∈ s → cover.focus f →
         ∃ p, ∃ hp : p < dt.length, p < i ∧ cover.terminal (dt[p]'hp) := by
   intro i
-  induction i using Nat.strong_induction_on with
-  | h i ih =>
+  induction i using Nat.strongRecOn with
+  | ind i ih =>
     intro s hpre f hf hfocus
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hf
     rcases cover.coversStep (dt[p]'hp) hrule hside hconcl hfocus with hterminal | hfollow

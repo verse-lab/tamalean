@@ -634,8 +634,8 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
 elab (name := stepsStx) "steps?" : tactic => stepsCore none
 elab "steps?" " using " refsStx:term : tactic => stepsCore (some refsStx.raw)
 
--- `steps?` is display-only by design; don't flag it as unused.
-#allow_unused_tactic! TamaleanCore.Refutation.Interactive.stepsStx
+-- `steps?` is display-only by design.  TamaleanCore imports no Mathlib, so it cannot exempt it
+-- from Mathlib's unused-tactic linter, which may flag it in a file that imports Mathlib.
 
 /-! ## The always-on panel
 
@@ -870,7 +870,6 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
 elab (name := visualizeStx) "visualize" : tactic => visualizeCore none
 elab "visualize " "using " refsStx:term : tactic => visualizeCore (some refsStx.raw)
 
--- `visualize` is display-only by design; don't flag it as unused.
-#allow_unused_tactic! TamaleanCore.Refutation.Interactive.visualizeStx
+-- `visualize` is display-only by design (see `steps?` on Mathlib's unused-tactic linter).
 
 end TamaleanCore.Refutation.Interactive

@@ -8,7 +8,10 @@ after reading the paper, both repositories and the artifact in full.
 26,346 lines, Lean v4.33.0, no external dependencies. Artifact:
 `github.com/BobDyLean/bobdylean-paper-artifact` @ `e24fe13` (2026-07-17), Lean v4.32.0,
 five case studies. Line numbers below are from those commits; the two clones differ by a
-line or two in places. Ours: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 + mathlib.
+line or two in places. Ours, at the time: `TamaleanCore` ≈ 17,800 lines, Lean v4.26.0 +
+mathlib. Since then the project has moved to Lean v4.34.1, and `TamaleanCore` has dropped
+Mathlib: it depends on nothing outside Lean but ProofWidgets (the models and theories still
+use Mathlib).
 
 The full narrative version, with the reasoning, is the gap-analysis report; this file is
 the durable checklist.
@@ -250,7 +253,9 @@ In principle yes, in practice a large addition, and probably not the best trade.
   methodologies, such as ones inspired from Tamarin's dependency graphs or ProVerif's Horn
   clauses" as future work. Backward search is on their roadmap.
 * Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
-  the module system and `grind` versus our v4.26.0 with mathlib. Restating beats depending
+  the module system and `grind` versus our v4.26.0 with mathlib, when this was written.
+  Since then we are on v4.34.1 and `TamaleanCore` needs no Mathlib, which narrows the gap
+  to the module system and the Mathlib our models still import. Restating beats depending
   — `NormalizationSpec.lean` is their metatheory over our terms, and that worked.
 
 Best guess at the natural collaboration: share the equational layer and the case-study

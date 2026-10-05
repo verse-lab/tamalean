@@ -122,21 +122,21 @@ def normList (nm : NormConstructor TSig) : List (GTerm TSig) → List (GTerm TSi
 
 end
 
-@[simp] lemma normList_eq (nm : NormConstructor TSig) (ts : List (GTerm TSig)) :
+@[simp] theorem normList_eq (nm : NormConstructor TSig) (ts : List (GTerm TSig)) :
     normList nm ts = ts.map (norm nm) := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [normList, ih]
 
-@[simp] lemma norm_fresh (nm : NormConstructor TSig) (n : Nat) :
+@[simp] theorem norm_fresh (nm : NormConstructor TSig) (n : Nat) :
     norm nm (.fresh n) = .fresh n := rfl
 
-@[simp] lemma norm_const (nm : NormConstructor TSig) (s : String) :
+@[simp] theorem norm_const (nm : NormConstructor TSig) (s : String) :
     norm nm (.const s) = .const s := rfl
 
 /-- `norm`'s only real clause, with the list helper already unfolded: this is the
 equation every normalizing constructor's shape lemmas are stated against. -/
-@[simp] lemma norm_func (nm : NormConstructor TSig) (f : TSig.FunSym)
+@[simp] theorem norm_func (nm : NormConstructor TSig) (f : TSig.FunSym)
     (args : List (GTerm TSig)) : norm nm (.func f args) = nm f (args.map (norm nm)) := by
   simp only [norm, normList_eq]
 

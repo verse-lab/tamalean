@@ -481,10 +481,10 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
       P (registry.theory.normTerm (.func f as)) → G p) :
     ∀ p T, P T → KnownAt registry dt p T → G p := by
   intro p
-  induction p using Nat.strong_induction_on with
+  induction p using Nat.strongRecOn with
   | _ p ih =>
   have below : Below registry dt P G p :=
-    fun q hq T hP hK => hmono q p hq.le (ih q hq T hP hK)
+    fun q hq T hP hK => hmono q p (Nat.le_of_lt hq) (ih q hq T hP hK)
   intro T hP hK
   obtain ⟨_final, hsteps⟩ := htr
   rcases hK with ⟨s, hpre, hKU⟩ | ⟨s, hpre, hKD⟩

@@ -4,5 +4,6 @@ import TamaleanTheories.DH
 import TamaleanTheories.DH.PossCover
 import TamaleanTheories.DHGroup
 import TamaleanTheories.DHMonoid
+import TamaleanTheories.MathlibBridge
 import TamaleanTheories.Multiset
 import TamaleanTheories.Xor

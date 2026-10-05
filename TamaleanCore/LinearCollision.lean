@@ -27,7 +27,7 @@ namespace TamaleanCore
 variable {Sig : GProtocolSignature}
 
 /-- Two elements of a list of length `≤ 1` are equal. -/
-private theorem eq_of_mem_length_le_one {α : Type*} {l : List α} (h : l.length ≤ 1)
+private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
     {a b : α} (ha : a ∈ l) (hb : b ∈ l) : a = b := by
   rcases l with _ | ⟨x, _ | ⟨y, t⟩⟩
   · simp at ha
@@ -171,7 +171,7 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
         ∈ filterLinear (dt[px]'hpxlen).premise := by
       have h1 : 1 ≤ (dt[px]'hpxlen).linConsumes
           ((chainTop nPat rest).evalT registry.theory vx) :=
-        le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCxfl)
+        Nat.le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCxfl)
           (linProduces_le_linConsumes_of_lineageCover registry
             (chainTop_isLinear registry hrest) hcov vx hprepx htranspx)
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1
@@ -179,7 +179,7 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frF
         ∈ filterLinear (dt[py]'hpylen).premise := by
       have h1 : 1 ≤ (dt[py]'hpylen).linConsumes
           ((chainTop nPat rest).evalT registry.theory vy) :=
-        le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCyfl)
+        Nat.le_trans (by rw [GStep.linProduces]; exact Multiset.count_pos.mpr hCyfl)
           (linProduces_le_linConsumes_of_lineageCover registry
             (chainTop_isLinear registry hrest) hcov vy hprepy htranspy)
       rw [GStep.linConsumes] at h1; exact Multiset.count_pos.mp h1

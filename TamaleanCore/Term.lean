@@ -1,4 +1,5 @@
-import Mathlib.Tactic.Lemma
+import TamaleanCore.PortedTactics
+import TamaleanCore.ListCompat
 
 /-!
 # Terms over a user-declared function signature
@@ -193,19 +194,19 @@ end
 
 instance : ToString (GTerm TSig) := ⟨toString⟩
 
-lemma fresh_const_distinct {t1 t2 : GTerm TSig} :
+theorem fresh_const_distinct {t1 t2 : GTerm TSig} :
     t1.IsFresh → t2.IsConst → t1 ≠ t2 := by
   unfold IsFresh IsConst
   grind
 
 /-- A fresh term is not a function application -/
-lemma IsFresh.not_func {t : GTerm TSig} (hfr : t.IsFresh) :
+theorem IsFresh.not_func {t : GTerm TSig} (hfr : t.IsFresh) :
     ∀ f args, t ≠ .func f args := by
   unfold IsFresh at hfr
   cases t <;> simp_all
 
 /-- A fresh term is not a constant -/
-lemma IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by
+theorem IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by
   unfold IsFresh IsConst at *
   cases t <;> simp_all
 

@@ -355,7 +355,7 @@ theorem factGate_conclusion_eval {registry : GRuleRegistry Sig} {L : GFactPatter
 /-- If `f x = b` forces `p x`, the image-count of `b` is bounded by the count of
 `p`-elements.  (Used for `prod≤1`: a conclusion evaluating to `Lm` is
 non-`clash`ing, and there is at most one such.) -/
-private theorem count_map_le_countP {α β : Type*} [DecidableEq β] (f : α → β) (b : β)
+private theorem count_map_le_countP {α β : Type _} [DecidableEq β] (f : α → β) (b : β)
     (p : α → Bool) (l : List α) (h : ∀ x ∈ l, f x = b → p x = true) :
     (l.map f).count b ≤ l.countP p := by
   rw [List.count_eq_countP, List.countP_map]
@@ -443,8 +443,9 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
             (fun fp => fp.evalT ra.theory ra.valuation)).count
               (Lm.evalT registry.theory qv) := by
       rw [GStep.linProduces]
-      refine le_trans (Multiset.count_le_of_le _ (Multiset.filter_le _ _)) ?_
+      refine Nat.le_trans (Multiset.count_le_of_le _ (Multiset.filter_le _ _)) ?_
       rw [GStep.conclusion, Multiset.coe_count]
+      exact Nat.le_refl _
     have hb2 : (ra.lawfulRule.rule.conclusions.map
           (fun fp => fp.evalT ra.theory ra.valuation)).count (Lm.evalT registry.theory qv)
         ≤ (ra.lawfulRule.rule.conclusions.filter fun fp => !fp.clash Lm).length := by

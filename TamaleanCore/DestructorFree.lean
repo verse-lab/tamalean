@@ -27,19 +27,19 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 -- §0  Destructor-freeness of ground terms      (verbatim from L2.lean)
 -- ============================================================================
 
-@[simp] lemma GTerm.constructorOnlyList_eq (ts : List (GTerm TSig)) :
+@[simp] theorem GTerm.constructorOnlyList_eq (ts : List (GTerm TSig)) :
     GTerm.constructorOnlyList ts = ts.all GTerm.constructorOnly := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [GTerm.constructorOnlyList, ih]
 
-@[simp] lemma GTerm.constructorOnly_fresh (n : Nat) :
+@[simp] theorem GTerm.constructorOnly_fresh (n : Nat) :
     (GTerm.fresh (TSig := TSig) n).constructorOnly = true := rfl
 
-@[simp] lemma GTerm.constructorOnly_const (s : String) :
+@[simp] theorem GTerm.constructorOnly_const (s : String) :
     (GTerm.const (TSig := TSig) s).constructorOnly = true := rfl
 
-@[simp] lemma GTerm.constructorOnly_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
+@[simp] theorem GTerm.constructorOnly_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
     (GTerm.func f args).constructorOnly
       = (!TSig.isDestructor f && args.all GTerm.constructorOnly) := by
   rw [show (GTerm.func f args).constructorOnly
@@ -53,19 +53,19 @@ def GTerm.DestructorFree (t : GTerm TSig) : Prop := t.constructorOnly = true
 instance (t : GTerm TSig) : Decidable t.DestructorFree :=
   inferInstanceAs (Decidable (t.constructorOnly = true))
 
-@[simp] lemma GTerm.destructorFree_fresh (n : Nat) :
+@[simp] theorem GTerm.destructorFree_fresh (n : Nat) :
     (GTerm.fresh (TSig := TSig) n).DestructorFree := rfl
 
-@[simp] lemma GTerm.destructorFree_const (s : String) :
+@[simp] theorem GTerm.destructorFree_const (s : String) :
     (GTerm.const (TSig := TSig) s).DestructorFree := rfl
 
-lemma GTerm.DestructorFree.of_isFresh {t : GTerm TSig} (h : t.IsFresh) : t.DestructorFree := by
+theorem GTerm.DestructorFree.of_isFresh {t : GTerm TSig} (h : t.IsFresh) : t.DestructorFree := by
   cases t with
   | fresh n => rfl
   | const s => exact absurd h (by simp [GTerm.IsFresh])
   | func f args => exact absurd h (by simp [GTerm.IsFresh])
 
-lemma GTerm.DestructorFree.of_isConst {t : GTerm TSig} (h : t.IsConst) : t.DestructorFree := by
+theorem GTerm.DestructorFree.of_isConst {t : GTerm TSig} (h : t.IsConst) : t.DestructorFree := by
   cases t with
   | fresh n => exact absurd h (by simp [GTerm.IsConst])
   | const s => rfl
@@ -103,31 +103,31 @@ def GActionPattern.termArgs : GActionPattern Sig → List Sig.GTermPattern
   | .Fresh t | .K t | .KU t => [t]
   | .ProtoAction _ args => args
 
-@[simp] lemma GFact.terms_mapTerms (nrm : Sig.GTerm → Sig.GTerm) (f : GFact Sig) :
+@[simp] theorem GFact.terms_mapTerms (nrm : Sig.GTerm → Sig.GTerm) (f : GFact Sig) :
     (f.mapTerms nrm).terms = f.terms.map nrm := by cases f <;> rfl
 
-@[simp] lemma GAction.terms_mapTerms (nrm : Sig.GTerm → Sig.GTerm) (a : GAction Sig) :
+@[simp] theorem GAction.terms_mapTerms (nrm : Sig.GTerm → Sig.GTerm) (a : GAction Sig) :
     (a.mapTerms nrm).terms = a.terms.map nrm := by cases a <;> rfl
 
-@[simp] lemma GFactPattern.terms_eval (F : GFactPattern Sig) (tv : Sig.TermValuation) :
+@[simp] theorem GFactPattern.terms_eval (F : GFactPattern Sig) (tv : Sig.TermValuation) :
     (F.eval tv).terms = F.termArgs.map (·.eval tv) := by cases F <;> rfl
 
-@[simp] lemma GActionPattern.terms_eval (A : GActionPattern Sig) (tv : Sig.TermValuation) :
+@[simp] theorem GActionPattern.terms_eval (A : GActionPattern Sig) (tv : Sig.TermValuation) :
     (A.eval tv).terms = A.termArgs.map (·.eval tv) := by cases A <;> rfl
 
-lemma GFactPattern.metas_eq_termArgs (F : GFactPattern Sig) :
+theorem GFactPattern.metas_eq_termArgs (F : GFactPattern Sig) :
     F.metas = F.termArgs.flatMap GTermPattern.metas := by
   cases F <;> simp [GFactPattern.termArgs]
 
-lemma GActionPattern.metas_eq_termArgs (A : GActionPattern Sig) :
+theorem GActionPattern.metas_eq_termArgs (A : GActionPattern Sig) :
     A.metas = A.termArgs.flatMap GTermPattern.metas := by
   cases A <;> simp [GActionPattern.termArgs]
 
-lemma GFactPattern.constructorOnly_eq_termArgs (F : GFactPattern Sig) :
+theorem GFactPattern.constructorOnly_eq_termArgs (F : GFactPattern Sig) :
     F.constructorOnly = F.termArgs.all GTermPattern.constructorOnly := by
   cases F <;> simp [GFactPattern.termArgs]
 
-lemma GActionPattern.constructorOnly_eq_termArgs (A : GActionPattern Sig) :
+theorem GActionPattern.constructorOnly_eq_termArgs (A : GActionPattern Sig) :
     A.constructorOnly = A.termArgs.all GTermPattern.constructorOnly := by
   cases A <;> simp [GActionPattern.termArgs]
 
@@ -135,7 +135,7 @@ lemma GActionPattern.constructorOnly_eq_termArgs (A : GActionPattern Sig) :
 -- §2  Destructor-freeness travels between a pattern instance and its valuation
 -- ============================================================================
 
-lemma GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
+theorem GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
     ∀ p : GTermPattern TSig, p.constructorOnly = true →
       (∀ m ∈ p.metas, (tv m).DestructorFree) → (p.eval tv).DestructorFree := by
   intro p
@@ -152,7 +152,7 @@ lemma GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
       exact ih q hq (hc.2 q hq) fun m hmq =>
         hm m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hmq⟩)
 
-lemma GTermPattern.destructorFree_of_eval {tv : TermValuation TSig} :
+theorem GTermPattern.destructorFree_of_eval {tv : TermValuation TSig} :
     ∀ p : GTermPattern TSig, (p.eval tv).DestructorFree →
       ∀ m ∈ p.metas, (tv m).DestructorFree := by
   intro p
@@ -383,7 +383,7 @@ a conclusion or action also occurs in a premise, or is pinned by a `~`/`$` side 
 def grounded (rule : GProtocolRule Sig) : Bool :=
   rule.outputMetas.all fun m => decide (m ∈ rule.premiseMetas ∨ m ∈ rule.pinnedMetas)
 
-lemma mem_pinnedMetas {rule : GProtocolRule Sig} {m : TermMetaId}
+theorem mem_pinnedMetas {rule : GProtocolRule Sig} {m : TermMetaId}
     (h : m ∈ rule.pinnedMetas) :
     (GTermCondition.isFresh (.metaVar m) ∈ rule.sideConditions) ∨
       (GTermCondition.isConst (.metaVar m) ∈ rule.sideConditions) := by
@@ -395,7 +395,7 @@ lemma mem_pinnedMetas {rule : GProtocolRule Sig} {m : TermMetaId}
   | .isFresh (.concrete _) | .isFresh (.func _ _)
   | .isConst (.concrete _) | .isConst (.func _ _) => simp at hsome
 
-lemma grounded_apply {rule : GProtocolRule Sig} (h : rule.grounded = true)
+theorem grounded_apply {rule : GProtocolRule Sig} (h : rule.grounded = true)
     {m : TermMetaId} (hm : m ∈ rule.outputMetas) :
     m ∈ rule.premiseMetas ∨ m ∈ rule.pinnedMetas := by
   rw [GProtocolRule.grounded, List.all_eq_true] at h
@@ -413,14 +413,14 @@ instance (registry : GRuleRegistry Sig) : Decidable registry.Grounded :=
 -- §7  One step, with the valuation normalized
 -- ============================================================================
 
-lemma GFactPattern.terms_evalT (T : GTheory Sig) (F : GFactPattern Sig)
+theorem GFactPattern.terms_evalT (T : GTheory Sig) (F : GFactPattern Sig)
     (tv : Sig.TermValuation) :
     (F.evalT T tv).terms = F.termArgs.map (fun q => T.normTerm (q.eval tv)) := by
   rw [GFactPattern.evalT, T.normFact_eq, GFact.terms_mapTerms, GFactPattern.terms_eval,
     List.map_map]
   rfl
 
-lemma GActionPattern.terms_evalT (T : GTheory Sig) (A : GActionPattern Sig)
+theorem GActionPattern.terms_evalT (T : GTheory Sig) (A : GActionPattern Sig)
     (tv : Sig.TermValuation) :
     (A.evalT T tv).terms = A.termArgs.map (fun q => T.normTerm (q.eval tv)) := by
   rw [GActionPattern.evalT, T.normAction_eq, GAction.terms_mapTerms, GActionPattern.terms_eval,
@@ -522,7 +522,7 @@ theorem GStep.label_destructorFree {ra : GStep Sig}
 -- §8  The invariant along a transition and along a run      (as in L2.lean)
 -- ============================================================================
 
-lemma GTransition.premise_mem {registry : GRuleRegistry Sig}
+theorem GTransition.premise_mem {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     {f : GFact Sig} (hf : f ∈ ra.premise) : f ∈ s := by
   cases h with
@@ -535,12 +535,12 @@ lemma GTransition.premise_mem {registry : GRuleRegistry Sig}
       rw [filterLinear, Multiset.mem_filter]
       exact ⟨hf, by simpa using hp⟩
 
-lemma GTransition.premise_destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.premise_destructorFree {registry : GRuleRegistry Sig}
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     (hs : s.DestructorFree) : ∀ f ∈ ra.premise, f.DestructorFree :=
   fun f hf => hs f (h.premise_mem hf)
 
-lemma GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -553,7 +553,7 @@ lemma GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
     (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid) (hgr _ hmem) hside
     (h.premise_destructorFree hs)
 
-lemma GTransition.label_destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig}
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -713,7 +713,7 @@ theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig
 -- §10  Discharging `Grounded`: the framework's own attacker rules  (from L2.lean)
 -- ============================================================================
 
-lemma GTermPattern.exists_of_occursInList {sub : GTermPattern TSig} :
+theorem GTermPattern.exists_of_occursInList {sub : GTermPattern TSig} :
     ∀ {ps : List (GTermPattern TSig)}, GTermPattern.occursInList sub ps = true →
       ∃ p ∈ ps, GTermPattern.occursIn sub p = true
   | [], h => by simp [GTermPattern.occursInList] at h
@@ -724,7 +724,7 @@ lemma GTermPattern.exists_of_occursInList {sub : GTermPattern TSig} :
       · obtain ⟨q, hq, hq'⟩ := GTermPattern.exists_of_occursInList h
         exact ⟨q, by simp [hq], hq'⟩
 
-lemma GTermPattern.metas_subset_of_occursIn {sub : GTermPattern TSig} :
+theorem GTermPattern.metas_subset_of_occursIn {sub : GTermPattern TSig} :
     ∀ p : GTermPattern TSig, GTermPattern.occursIn sub p = true →
       ∀ m ∈ sub.metas, m ∈ p.metas := by
   intro p
@@ -750,7 +750,7 @@ lemma GTermPattern.metas_subset_of_occursIn {sub : GTermPattern TSig} :
         rw [GTermPattern.metas_func, List.mem_flatMap]
         exact ⟨q, hq, ih q hq hq' m hm⟩
 
-lemma GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
+theorem GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
     (h : GRewriteRule.publicGround p = true) : p.metas = [] := by
   match p with
   | .metaVar _ => simp [GRewriteRule.publicGround] at h
@@ -764,15 +764,15 @@ namespace AttackerRules
 
 variable (Sig : GProtocolSignature)
 
-lemma fr_grounded : (fr Sig).rule.grounded = true := rfl
-lemma coerce_grounded : (coerce Sig).rule.grounded = true := rfl
-lemma pub_grounded : (pub Sig).rule.grounded = true := rfl
-lemma genFresh_grounded : (genFresh Sig).rule.grounded = true := rfl
-lemma isend_grounded : (isend Sig).rule.grounded = true := rfl
-lemma irecv_grounded : (irecv Sig).rule.grounded = true := rfl
-lemma iequality_grounded : (iequality Sig).rule.grounded = true := rfl
+theorem fr_grounded : (fr Sig).rule.grounded = true := rfl
+theorem coerce_grounded : (coerce Sig).rule.grounded = true := rfl
+theorem pub_grounded : (pub Sig).rule.grounded = true := rfl
+theorem genFresh_grounded : (genFresh Sig).rule.grounded = true := rfl
+theorem isend_grounded : (isend Sig).rule.grounded = true := rfl
+theorem irecv_grounded : (irecv Sig).rule.grounded = true := rfl
+theorem iequality_grounded : (iequality Sig).rule.grounded = true := rfl
 
-lemma kuApplyRule_grounded (f : Sig.FunSym) : (kuApplyRule Sig f).grounded = true := by
+theorem kuApplyRule_grounded (f : Sig.FunSym) : (kuApplyRule Sig f).grounded = true := by
   rw [GProtocolRule.grounded, List.all_eq_true]
   intro m hm
   refine decide_eq_true (Or.inl ?_)
@@ -785,7 +785,7 @@ lemma kuApplyRule_grounded (f : Sig.FunSym) : (kuApplyRule Sig f).grounded = tru
     GFactPattern.metas_KU] at hm ⊢
   exact hm
 
-lemma kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
+theorem kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
     (hv : rule.valid = true) : (kdApplyRule Sig rule).grounded = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
   obtain ⟨-, hsub⟩ := hv
@@ -802,7 +802,7 @@ lemma kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
   · rw [GTermPattern.metas_eq_nil_of_publicGround hpg] at hm
     simp at hm
 
-lemma kdTheoryRule_grounded (f : Sig.FunSym) (i : Nat) :
+theorem kdTheoryRule_grounded (f : Sig.FunSym) (i : Nat) :
     (kdTheoryRule Sig f i).grounded = true := by
   rw [GProtocolRule.grounded, List.all_eq_true]
   intro m hm
