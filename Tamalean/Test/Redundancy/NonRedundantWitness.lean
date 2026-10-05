@@ -12,6 +12,9 @@ merges, and deconstruction before construction.  On MinimalPSK, whose criteria i
 * a repeated derivation, a coerced pair, a `KD` of a public name and a construction after a
   deconstruction are rejected, each a trace of the model, and `Witness.redundancy?` names the
   step.
+
+`certify` runs the check, in the kernel, on an attack it builds for a lemma stated over
+non-redundant traces (`Tamalean/Test/Search/AttackExtraction.lean`).
 -/
 
 namespace Tamalean.Test.Redundancy.NonRedundantWitness

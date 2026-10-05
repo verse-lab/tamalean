@@ -279,9 +279,14 @@ from the registry), the five security lemmas of
 and LAK06's `helpingSecrecy` over xor (`Tamalean.Examples.Xor`). The frontier this
 section used to record — the or-escape closer needing the reveal-side psk
 unified with the antecedent psk, which the greedy pass of the time could not
-do — is behind it. What it does not do is proved otherwise: exists-trace
-lemmas and attacks by witness traces, written out by hand and checked in the
-kernel by `witness`, and by hand `dh.spthy`'s sources lemma `types` (induction
+do — is behind it. When its search fails, `certify` builds a trace from an
+open leaf (`SolvedForm.build`), and reports it as an attack once the kernel has
+run the witness check on it; it proves an exists-trace lemma, or the negation
+of a lemma, by such a trace. A leaf with a pending collision of fresh values
+gives none (`LIMITATIONS.md` §6), so `minimal.spthy`'s `executable` and the
+attacks on the Diffie-Hellman and xor models are still witness traces written
+out by hand and checked in the kernel by `witness`. Proved by hand:
+`dh.spthy`'s sources lemma `types` (induction
 over the trace) and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
 itself is solved the Tamarin way: by *source precision*
 (deconstruction-complete refinements), not by the heuristic.
