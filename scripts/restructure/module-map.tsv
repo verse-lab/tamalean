@@ -58,7 +58,6 @@ TamaleanCore.TraceReplay	TamaleanCore.Normalized.TraceReplay
 TamaleanCore.GuardedInvariance	TamaleanCore.NonRedundant.GuardedInvariance
 TamaleanCore.Redundancy	TamaleanCore.NonRedundant.Redundancy
 TamaleanCore.TraceSurgery	TamaleanCore.NonRedundant.TraceSurgery
-TamaleanCore.BackwardSearch	TamaleanCore.Proof.Matching.BackwardSearch
 TamaleanCore.CertCheck	TamaleanCore.Proof.Matching.CertCheck
 TamaleanCore.Determinacy	TamaleanCore.Proof.Matching.Determinacy
 TamaleanCore.Match	TamaleanCore.Proof.Matching.Match
