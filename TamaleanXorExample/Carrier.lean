@@ -1,6 +1,6 @@
 import TamaleanXorExample.Model
-import TamaleanCore.KnowledgeInvariant
-import TamaleanCore.FreshOrigin
+import TamaleanCore.Proof.Invariants.KnowledgeInvariant
+import TamaleanCore.Proof.Invariants.FreshOrigin
 
 /-!
 # LAK06: the registry and its carrier

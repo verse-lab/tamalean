@@ -42,8 +42,8 @@ the search instead.
 
 | Library | Contents |
 |---------|----------|
-| `TamaleanCore/` | The prover. Terms, patterns, rules and registries (`Term.lean`, `Pattern.lean`, `Rule.lean`, `Registry.lean`) and their semantics modulo an equational theory (`Semantics.lean`, `Theory.lean`, `ModuloTheory.lean`); redundancy criteria, the non-redundant traces they keep and the checker over those (`Redundancy.lean`, `RedundancyChecker.lean`); the normalizer specification and the certified AC/rewrite engine (`NormalizationSpec.lean`, `ACNormalize*.lean`, `RTheory.lean`); the attacker rules (`Attacker.lean`); source analysis (`Sources.lean`, `DerivedSources.lean`, …); refutation plans, their verified checker, the untrusted search, the reports of its dead ends and the tactics (`Refutation*.lean`, `SearchGoals.lean`); the property DSL (`DSL.lean`) and the `tamarin_theory` / `tamarin_theory_file` frontends (`TamarinFrontend.lean`, `TamarinFile.lean`). Imports nothing outside Lean but ProofWidgets. |
-| `TamaleanTheories/` | Certified equational theories for the frontend's builtins: the DH exponent-commutation fragment (`DH`), Tamarin's full DH theory (`DHGroup`, built on its `inv`-free fragment, the DH monoid `DHMonoid`), xor (`Xor`), multiset union (`Multiset`), with the AC-with-unit layer shared by xor and the DH monoid (`ACU`); `MathlibBridge.lean` relates core's collections to Mathlib's. |
+| `TamaleanCore/` | The prover. It has one folder per layer of the semantics, plus folders for the proof machinery, the untrusted search, the tactics and the frontends (see below). It imports nothing outside Lean but ProofWidgets. |
+| `TamaleanTheories/` | Certified equational theories for the frontend's builtins, one per builtin, and `MathlibBridge.lean`, which relates core's collections to Mathlib's (see below). |
 | `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), statements over non-redundant traces and a user-supplied redundancy criterion (`NonRedundantTraces.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos, among them a DH model over the exponent-commutation fragment (`DhTranslated.lean`, `DhProperties.lean`). |
 | `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`). |
 | `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
@@ -51,6 +51,62 @@ the search instead.
 | `Tamalean/` | Legacy: a minimal model of Tamarin's terms, facts, rules and steps. |
 
 The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md). The legacy `Tamalean/` library is described below.
+
+### `TamaleanCore/`, one folder per layer
+
+A lemma is stated over every trace of the protocol, with terms taken modulo the equational theory E. That is layer 1. Proofs run on two lower layers: layer 2 is the traces over normal forms, and layer 3 is the non-redundant traces among them. A bridge theorem joins each lower layer to the one above it (the one from layer 3 under a side condition on the redundancy criteria), so a proof on a lower layer proves the statement above.
+
+The folders are listed in import order: a module imports only modules of its own folder and of the folders above it in this table.
+
+| Folder | Contents |
+|---|---|
+| `Prelude/` | The few parts of Mathlib the core needs, because the core imports no Mathlib. `Collections` holds `Multiset`, `Finset` and `Set`, from which trace states are built. `ListCompat` holds list lemmas, and `PortedTactics` the `set`, `split_ifs` and `by_contra` tactics. |
+| `Syntax/` | The syntax, with no semantics: terms (`Term`), signatures (`Signature`), patterns (`Pattern`), protocol rules (`Rule`), destructor rewrite rules (`Rewrite`), the attacker's rules (`Attacker`) and trace formulas (`Formula`). |
+| `ModuloE/` | Layer 1, what a lemma means. `Equations` defines equality modulo a list of equations E. `QuotientSemantics` defines traces whose terms are E-classes, and `HoldsE`/`SatE` over them. |
+| `Theory/` | Normalizers and their certificates.<br>• `NormalizationSpec`: what a normalizer must satisfy to decide equality modulo E.<br>• `Theory`: `GTheory`, the interface the semantics uses.<br>• The certified AC engine (`ACNormalize*`, `Spine*`, `SortedInsert`, …).<br>• Rewriting modulo AC (`RTheory*`).<br>• Destructor and ground-equation layers (`Destructor*`, `GroundLayer`).<br>• Clash tests (`Clash*`). |
+| `Normalized/` | Layer 2.<br>• `Registry`: registries, which are rules plus a normalizer.<br>• `Semantics`: steps and traces over normal forms.<br>• `TraceFormula`: formula evaluation, with `Holds`/`Sat`.<br>• Lemmas about every trace (freshness, origination, linearity, destructor-freeness, …), and `TraceReplay`, which checks a concrete trace by evaluation.<br>• The bridge to layer 1: `QuotientTransfer`, and the `ModuloTheory` class, which links a registry to its E. |
+| `NonRedundant/` | Layer 3 (`Redundancy`): redundancy criteria, the non-redundant traces they keep, `HoldsNonRedundant`/`SatNonRedundant` over them, and the bridge to layer 2. |
+| `Proof/` | The proof machinery: plans, their verified checkers, and the lemmas the checkers rest on. Its sub-folders are listed below. |
+| `Search/` | Untrusted code, whose output the kernel checks.<br>• `RefutationSearch`: the plan search.<br>• `SearchGoals`: its goal table and dead-end reports.<br>• `RefutationGraph`: the constraint graph that the reports and the visualizer draw.<br>• `MatchModulo`: matching a guard modulo the theory.<br>• `PlanEncoding`: how a plan the compiled search found reaches the tactics. |
+| `Tactics/` | • `RefutationTactic`: entering a goal through the bridges, and `check`/`check_open`.<br>• `RefutationInteractive`: `certify` and the step tactics.<br>• `RefutationVisualize`: the infoview visualizer.<br>• `Tactic`: `tamarin_sources`. |
+| `Frontend/` | • `DSL`: the property DSL.<br>• `TamarinFrontend`: `tamarin_theory`.<br>• `TamarinFile`: `tamarin_theory_file` and its `.spthy` reader. |
+
+Two files sit outside the folders: the library root `TamaleanCore.lean`, and `TamaleanCore/ImportGuard.lean`, which checks that the plan search is built on Lean alone.
+
+The sub-folders of `Proof/`, also in import order:
+
+| Sub-folder | Contents |
+|---|---|
+| `Matching/` | • Matching rule patterns against queries and recovering valuations (`Match*`, `Determinacy`, `Unify`, `ValuationsBridge`).<br>• `CertCheck`: the gates that say when syntactic matching is complete.<br>• `ReplayCert`: source enumeration by rule index, with certificates.<br>• `BackwardSearch`: a legacy backward search that no other module uses. |
+| `Constraints/` | The constraint language of plans (`Constraint`), and the closers that refute a branch: contradictory equations, terms that cannot have the required shape, equations that distinct fresh names cannot satisfy, and actions before a time the property rules out (`ClashCloser`, `OpenEquality`, `SortedClash`, `AtomDistinct`, `TimeGuard`); `AtomPartition` splits an equation over nonces on the ways to identify them. |
+| `Sources/` | Where a fact can come from.<br>• `SourceSets`: the sources that cover every producer of a fact, and the proof-carrying refinements of them.<br>• `RawSources`: an untrusted check, from the registry alone, of whether the attacker's deduction sources ground.<br>• The refinements: derived, atomic, constructor and theory sources, anchoring and key tracking (`*Sources`, `Anchoring`, `KeyedExtraction`, …). |
+| `Invariants/` | Facts proved by induction over the trace.<br>• Attacker knowledge (`Knowledge*`, `KuLog`).<br>• Where a fresh name can reach the attacker (`FreshOrigin`, `KeyedOrigin`, `ExposureCover`, `TheoryExposure`, `ACLayerAtoms`).<br>• Forward invariants checked once per model (`InvariantCover`). |
+| `Uniqueness/` | Uniqueness of linear facts along a chain (`Lineage*`), and the collision of two actions that consume the top of such a chain (`LinearCollision`). |
+| `Checker/` | • Refutation plans (`Refutation`).<br>• Reusing proved lemmas (`Instantiate`, `LemmaReuse`).<br>• The verified plan checkers and their soundness, over every trace (`RefutationChecker`) and over non-redundant traces (`RedundancyChecker`).<br>• `ClosureRegression`: why two of the checker's closers are gated. |
+
+### `TamaleanTheories/`, certified equational theories
+
+Each builtin has its own theory:
+
+| Folder | Theory |
+|---|---|
+| `DHGroup/` | Tamarin's full Diffie–Hellman theory (`builtins: diffie-hellman`): Lankford's 13 rules modulo AC of `*`. |
+| `DHMonoid/` | Its `inv`-free fragment, on which `DHGroup` is built. |
+| `DH/` | The exponent-commutation fragment (`builtins: diffie-hellman-commutation`). |
+| `Xor/` | xor (`builtins: xor`). |
+| `Multiset.lean` | Multiset union (`builtins: multiset`): the AC carrier of one symbol, in a single file. |
+
+The four folders have the same core files:
+- `Normalize`: the normalizer;
+- `NormalizeSpec`: its certificate for the theory's equations;
+- `Theory`: the carrier the frontend installs.
+
+The other files prove the laws and source refinements that the proof machinery needs for the theory (`Sources`, `Exposure`, `Atoms`, `FreshSubterm`, `Composable`, …).
+
+Next to the folders and their umbrella modules (`DH.lean`, …), three files sit at the top of the library:
+- `ACU.lean`: the AC-with-unit layer used by xor and the DH monoid;
+- `AlienHeadSanity.lean`: examples showing that a core law holds for every composable builtin;
+- `MathlibBridge.lean`: shows that the collections in `TamaleanCore/Prelude/` agree with Mathlib's, so a statement means the same in either reading. It imports Mathlib, which the core does not.
 
 ### `Tamalean/` — Foundational Model
 
@@ -70,3 +126,4 @@ A minimal formalization of Tamarin's term/fact/rule/step model.
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
 | `scripts/guards/` | A regression fingerprint of the built tree (`Fingerprint.lean`) and a script comparing two runs (`compare.py`) |
+| `scripts/restructure/` | The generator of the move into layer folders (`move.py`) and its table of old and new module names (`module-map.tsv`) |

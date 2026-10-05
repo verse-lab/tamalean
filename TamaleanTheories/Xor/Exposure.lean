@@ -1,10 +1,10 @@
 import TamaleanTheories.Xor.Atoms
-import TamaleanCore.TheoryExposure
+import TamaleanCore.Proof.Invariants.TheoryExposure
 
 /-!
 # The exposure law for Tamarin's xor theory with a model's destructors
 
-`TamaleanCore.TheoryExposure` proves the exposure law for any certified theory with
+`TamaleanCore.Proof.Invariants.TheoryExposure` proves the exposure law for any certified theory with
 destructors from the theory's layer-atom law.  For Tamarin's `xor` that law is
 `xorTop_layerAtomsClosed` (the normal form keeps the summands of odd multiplicity, so it
 cancels atoms and never adds one).  A model over xor gets its exposure law from here for

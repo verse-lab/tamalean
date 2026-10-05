@@ -1,5 +1,5 @@
 import TamaleanTheories.Xor.Composable
-import TamaleanCore.FreshSubterm
+import TamaleanCore.Theory.FreshSubterm
 
 /-!
 # The subterm freshness law for xor

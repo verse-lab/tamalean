@@ -1,4 +1,4 @@
-import TamaleanCore.Sources
+import TamaleanCore.Proof.Sources.SourceSets
 import TamaleanMinimalExample.NonceSecrecy
 
 /-!

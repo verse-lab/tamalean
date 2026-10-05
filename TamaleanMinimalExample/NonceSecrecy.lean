@@ -1,6 +1,6 @@
-import TamaleanCore.Deduction
-import TamaleanCore.RTheoryFresh
-import TamaleanCore.FreshSafeOnConstructors
+import TamaleanCore.Proof.Sources.Deduction
+import TamaleanCore.Theory.RTheoryFresh
+import TamaleanCore.Proof.Sources.FreshSafeOnConstructors
 import TamaleanMinimalExample.Properties
 
 /-!
@@ -20,7 +20,7 @@ open TamaleanCore TamaleanMinimalExample.MinimalPSK TamaleanMinimalExample.Patte
 
 /-! ## Reachability bookkeeping
 
-`ReachableFactBefore` stores the fact **normalized** (`Sources.lean`), which under
+`ReachableFactBefore` stores the fact **normalized** (`SourceSets.lean`), which under
 MinimalPSK's equational carrier is no longer the fact itself.  It still costs nothing to
 discharge: every fact a reachable state holds is a fixed point of the normalizer
 (`GSteps.state_normalized`), so membership in a reachable prefix is exactly the witness

@@ -1,8 +1,8 @@
 import Mathlib.Tactic.Lemma
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.GetD
-import TamaleanCore.BagCount
-import TamaleanCore.ACNormalize
+import TamaleanCore.Theory.BagCount
+import TamaleanCore.Theory.ACNormalize
 
 open TamaleanCore
 

@@ -1,6 +1,6 @@
 import TamaleanTheories.DHGroup.Theory
-import TamaleanCore.DestructorLayer
-import TamaleanCore.SpineSubterm
+import TamaleanCore.Theory.DestructorLayer
+import TamaleanCore.Theory.SpineSubterm
 
 /-!
 # The DH group is composable

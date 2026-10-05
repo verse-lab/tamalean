@@ -1,6 +1,6 @@
 import TamaleanDHExample.Model
 import TamaleanDHExample.Modulo
-import TamaleanCore.GroundLayer
+import TamaleanCore.Theory.GroundLayer
 
 /-!
 # The ground layer at the DH model: `verify(sign(m, k), pk(k)) = true`

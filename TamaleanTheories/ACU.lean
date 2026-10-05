@@ -1,5 +1,5 @@
 import TamaleanTheories.Xor.Normalize
-import TamaleanCore.ACNormalizeSpec
+import TamaleanCore.Theory.ACNormalizeSpec
 
 open TamaleanCore
 

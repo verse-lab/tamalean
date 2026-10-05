@@ -1,6 +1,6 @@
 import TamaleanMinimalExample.DhSources
 import TamaleanMinimalExample.DhProperties
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Tactics.RefutationInteractive
 
 /-!
 # `dh.spthy`'s security lemmas over `DhTranslated`'s model, found by the plan search

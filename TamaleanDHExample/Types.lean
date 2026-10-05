@@ -1,6 +1,6 @@
 import TamaleanDHExample.Modulo
 import TamaleanDHExample.Properties
-import TamaleanCore.KnowledgeInvariant
+import TamaleanCore.Proof.Invariants.KnowledgeInvariant
 
 /-!
 # `lemma types [sources]`, over Tamarin's full Diffie–Hellman theory

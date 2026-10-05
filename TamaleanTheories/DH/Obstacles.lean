@@ -1,5 +1,5 @@
 import TamaleanTheories.DH.NormalizeSpec
-import TamaleanCore.Determinacy
+import TamaleanCore.Proof.Matching.Determinacy
 
 open TamaleanCore
 

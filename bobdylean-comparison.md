@@ -91,7 +91,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
 | | Bob DyLean | tamalean |
 |---|---|---|
 | Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `TamaleanTheories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
-| Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanCore/NormalizationSpec.lean`, restated over `GTerm` |
+| Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanCore/Theory/NormalizationSpec.lean`, restated over `GTerm` |
 | **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`TamaleanTheories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
 | Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`) |
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
@@ -306,7 +306,7 @@ Update this file when: a claim here is contradicted by a new version of the pape
 repos; the equational layer changes (§2 rows); or a case study is added or proved further
 (§4). Both of the events this section used to list — a normalizer wired into checker
 equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
-`TamaleanCore/NormalizationSpec.lean`, `TamaleanCore/ModuloTheory.lean`,
+`TamaleanCore/Theory/NormalizationSpec.lean`, `TamaleanCore/Normalized/ModuloTheory.lean`,
 `TamaleanTheories/DH/NormalizeSpec.lean`, `TamaleanTheories/DH/Obstacles.lean`,
 `TamaleanDHExample/Lemmas.lean`, `TamaleanXorExample/Lemmas.lean`,
 `TamaleanMinimalExample/DhProperties.lean`.

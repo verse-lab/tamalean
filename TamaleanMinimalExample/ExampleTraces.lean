@@ -1,4 +1,4 @@
-import TamaleanCore.Semantics
+import TamaleanCore.Normalized.Semantics
 import TamaleanMinimalExample.Pattern
 
 /-!

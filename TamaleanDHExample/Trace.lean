@@ -1,5 +1,5 @@
 import TamaleanDHExample.Model
-import TamaleanCore.Semantics
+import TamaleanCore.Normalized.Semantics
 
 /-!
 # An executable honest trace of the signed DH model

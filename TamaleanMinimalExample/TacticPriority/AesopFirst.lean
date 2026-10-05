@@ -3,7 +3,7 @@ import Aesop
 import Batteries.Tactic.Init
 import Mathlib.Tactic.Set
 import Mathlib.Tactic.SplitIfs
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Tactics.RefutationInteractive
 
 /-! `TamaleanCore`'s tactics win when Aesop, Batteries and Mathlib are imported first
 (see `TacticPriority.Check`). -/

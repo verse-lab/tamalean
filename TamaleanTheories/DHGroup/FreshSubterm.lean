@@ -1,5 +1,5 @@
 import TamaleanTheories.DHGroup.Composable
-import TamaleanCore.FreshSubterm
+import TamaleanCore.Theory.FreshSubterm
 
 /-!
 # The subterm freshness law for Tamarin's full DH theory

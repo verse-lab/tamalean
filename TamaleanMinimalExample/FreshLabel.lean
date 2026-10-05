@@ -1,6 +1,6 @@
 import TamaleanMinimalExample.AnchoredIntegration
 import TamaleanMinimalExample.ExampleTraces
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Tactics.RefutationInteractive
 
 /-!
 # MinimalPSK: the built-in `Fresh` label of the `fr` rule

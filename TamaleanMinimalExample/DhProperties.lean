@@ -1,4 +1,4 @@
-import TamaleanCore.DSL
+import TamaleanCore.Frontend.DSL
 import TamaleanTheories.DH.DeterminateMatch
 import TamaleanMinimalExample.DhTranslated
 
@@ -48,7 +48,7 @@ proves the same lemmas over the full theory.
   sources lemma `types`; the exposure analysis for registered keys; and the fragment's
   possibility analysis for DH keys (`TamaleanTheories.DH.PossCover`).
 * `exec` is an exists-trace lemma.  Its witness is written down, and checked by replaying it
-  with `decide` (`DhTrace.lean`, `TamaleanCore.TraceReplay`).
+  with `decide` (`DhTrace.lean`, `TamaleanCore.Normalized.TraceReplay`).
 
 Two translation notes:
 

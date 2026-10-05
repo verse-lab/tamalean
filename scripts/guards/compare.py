@@ -12,6 +12,9 @@ Fails (exit status 1) when
 
 Everything else that differs (definition values, theorem values, i.e. proof terms, types when
 not checked, removed or added constants, axioms dropped) is listed for review.
+
+To compare trees whose modules have different names, write the new tree's fingerprint with
+`FP_MODULE_MAP` (see `Fingerprint.lean`), so that it uses the old tree's names.
 """
 
 import collections

@@ -1,5 +1,5 @@
 import TamaleanTheories.DHGroup.NormalizeSpec
-import TamaleanCore.ModuloTheory
+import TamaleanCore.Normalized.ModuloTheory
 
 open TamaleanCore
 

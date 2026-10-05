@@ -1,7 +1,7 @@
-import TamaleanCore.TamarinFile
-import TamaleanCore.DSL
-import TamaleanCore.RefutationInteractive
-import TamaleanCore.TraceReplay
+import TamaleanCore.Frontend.TamarinFile
+import TamaleanCore.Frontend.DSL
+import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanCore.Normalized.TraceReplay
 
 /-!
 # Deconstruction below the root

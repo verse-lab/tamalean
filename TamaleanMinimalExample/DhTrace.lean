@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.DhProperties
-import TamaleanCore.TraceReplay
+import TamaleanCore.Normalized.TraceReplay
 
 /-!
 # `exec` for `DhTranslated`'s model: an honest run, checked by replay

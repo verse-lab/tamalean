@@ -1,5 +1,5 @@
 import TamaleanMinimalExample.TacticPriority.Check
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Tactics.RefutationInteractive
 import Aesop
 import Batteries.Tactic.Init
 import Mathlib.Tactic.Set

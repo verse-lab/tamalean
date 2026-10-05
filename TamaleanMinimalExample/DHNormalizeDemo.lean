@@ -1,7 +1,7 @@
 import TamaleanMinimalExample.DhTranslated
 import TamaleanTheories.DH.Normalize
-import TamaleanCore.Constraint
-import TamaleanCore.Sources
+import TamaleanCore.Proof.Constraints.Constraint
+import TamaleanCore.Proof.Sources.SourceSets
 
 /-!
 # DH normalization in the translated model

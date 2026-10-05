@@ -1,7 +1,7 @@
 import TamaleanXorExample.ExposureLaw
 import TamaleanXorExample.Properties
-import TamaleanCore.KnowledgeAtom
-import TamaleanCore.RefutationInteractive
+import TamaleanCore.Proof.Invariants.KnowledgeAtom
+import TamaleanCore.Tactics.RefutationInteractive
 import TamaleanTheories.Xor.Atoms
 
 /-!
