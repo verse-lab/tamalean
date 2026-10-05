@@ -106,6 +106,29 @@ def movesOf (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
     List (ExtractMove Sig) :=
   axioms.filterMap moveOf
 
+/-- An axiom with a flat move has no destruction rule below the root: its rhs sits directly
+below its carrier's root. -/
+theorem pathDestructions_nil_of_moveOf {ax : GLawfulRewriteRule Sig.toGTermSignature}
+    (h : (moveOf (Sig := Sig) ax).isSome = true) :
+    AttackerRules.pathDestructions Sig ax.rule = [] := by
+  rw [moveOf.eq_def] at h
+  split at h
+  · next g cargs y hfilter hrhs =>
+      split at h
+      · next i hi =>
+          exact AttackerRules.pathDestructions_eq_nil_of_flat Sig hfilter hrhs (argIdx_get hi)
+      · simp at h
+  · simp at h
+
+/-- Axioms with flat moves have no destruction rule below the root. -/
+theorem noPath_of_flat {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+    (hflat : axioms.all (fun ax => (moveOf (Sig := Sig) ax).isSome) = true) :
+    axioms.all (fun ax => (AttackerRules.pathDestructions Sig ax.rule).isEmpty) = true := by
+  rw [List.all_eq_true] at hflat ⊢
+  intro ax hax
+  rw [pathDestructions_nil_of_moveOf (hflat ax hax)]
+  rfl
+
 /-- **Every extraction step is one flat move.**  Bridges the semantic `ExtractStep` to the
 syntactic move list the walk below consumes. -/
 theorem extractStep_move {registry : GRuleRegistry Sig}
@@ -117,7 +140,7 @@ theorem extractStep_move {registry : GRuleRegistry Sig}
     ∃ m ∈ movesOf (Sig := Sig) axioms, ∃ pargs : List Sig.GTerm,
       parent = .func m.head pargs ∧ pargs.length = m.arity ∧ pargs[m.index]? = some child := by
   obtain ⟨ax, hax, carrier, tv, hfilter, hparent, hchild⟩ :=
-    ExtractStep.axiom_inversion hrules hps h
+    ExtractStep.axiom_inversion hrules hps (noPath_of_flat hflat) h
   have hsome : (moveOf (Sig := Sig) ax).isSome = true := List.all_eq_true.mp hflat ax hax
   -- unfold `moveOf` against the shape forced by `hfilter`
   rw [moveOf.eq_def, hfilter] at hsome
@@ -379,22 +402,13 @@ theorem extractStep_normTerm_law {ok : Sig.GTermPattern → Bool}
     (hlaw : PatternLaw registry.theory ok) (hkd : KDPatternsOK registry ok)
     {parent child : Sig.GTerm} (h : ExtractStep registry parent child) :
     ExtractStep registry (registry.theory.normTerm parent) (registry.theory.normTerm child) := by
-  obtain ⟨ρ, carrier, tv, ⟨lr, hlr, hlreq⟩, hfilter, hparent, hchild⟩ := h
-  have hcin : carrier ∈ ρ.args ∧ ρ.rhs.occursIn carrier = true := by
-    have hm : carrier ∈ ρ.args.filter (ρ.rhs.occursIn ·) := by rw [hfilter]; simp
-    simpa [List.mem_filter] using hm
-  have hcarrier : ok carrier = true := by
-    refine hkd lr hlr carrier (Or.inl ?_)
-    rw [hlreq]
-    simp only [AttackerRules.kdApplyRule, List.mem_map]
-    exact ⟨carrier, hcin.1, by rw [if_pos hcin.2]⟩
-  have hrhs : ok ρ.rhs = true := by
-    refine hkd lr hlr ρ.rhs (Or.inr ?_)
-    rw [hlreq]; simp [AttackerRules.kdApplyRule]
-  refine ⟨ρ, carrier, fun m => registry.theory.normTerm (tv m), ⟨lr, hlr, hlreq⟩, hfilter,
+  obtain ⟨carrier, keys, rhs, tv, ⟨lr, hlr, hshape⟩, hocc, hparent, hchild⟩ := h
+  have hcarrier : ok carrier = true := hkd lr hlr carrier (Or.inl hshape.carrier_mem)
+  have hrhs : ok rhs = true := hkd lr hlr rhs (Or.inr hshape.rhs_mem)
+  refine ⟨carrier, keys, rhs, fun m => registry.theory.normTerm (tv m), ⟨lr, hlr, hshape⟩, hocc,
     ?_, ?_⟩
   · rw [hparent]; exact hlaw.normTerm_eval tv carrier hcarrier
-  · rw [hchild]; exact hlaw.normTerm_eval tv ρ.rhs hrhs
+  · rw [hchild]; exact hlaw.normTerm_eval tv rhs hrhs
 
 theorem extractable_normTerm_law {ok : Sig.GTermPattern → Bool}
     (hlaw : PatternLaw registry.theory ok) (hkd : KDPatternsOK registry ok)

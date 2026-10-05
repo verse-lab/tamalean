@@ -1,0 +1,23 @@
+/* An equation whose right-hand side sits two levels below the argument that carries it, for
+   `tamarin_theory_file` (DeepDestructors.lean).  Tamarin 1.10 derives two deconstruction
+   rules from it, `d_0_dec` and `d_0_0_dec_enc`.  With the second, the attacker who knows
+   `g(~s)` and `~k` builds `enc(g(~s), ~k)` and decrypts it: Tamarin falsifies `secret` and
+   verifies `secret_reachable`. */
+theory Deep
+begin
+
+functions: g/1, enc/2, dec/2
+equations: dec(enc(g(x), k), k) = x
+
+rule Setup:
+  [ Fr(~s), Fr(~k) ]
+  --[ Secret(~s) ]->
+  [ Out(g(~s)), Out(~k) ]
+
+lemma secret:
+  "All s #i #j. Secret(s) @ #i & K(s) @ #j ==> F"
+
+lemma secret_reachable:
+  exists-trace "Ex s #i #j. Secret(s) @ #i & K(s) @ #j"
+
+end

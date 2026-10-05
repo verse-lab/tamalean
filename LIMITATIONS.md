@@ -195,6 +195,47 @@ subterm-convergent rewrite axioms, and, for the symbols of an equational
 builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
 `Attacker.lean`).
 
+The destructor rules are the ones Tamarin's `destructionRules` derives
+(`AttackerRules.kdApplyRules`): a rule for every function application between
+an equation's root and its right-hand side, so `dec(enc(g(x), k), k) = x` gets
+`[KD(g(x)), KU(k), KU(k)] --> [KD(x)]` besides the outermost rule, and
+redundant rules are removed as Tamarin's `minimizeIntruderRules` removes them.
+The outermost rule of an equation with one carrying argument is named `kd_f`
+after its destructor; the others carry Tamarin's names with `kd` for `d`
+(`kd_0_0_dec_enc` for Tamarin's `d_0_0_dec_enc`).
+
+A rule is redundant when another rule has the same conclusions and a subset
+of its premises, an exact duplicate included. Removing it or keeping it
+changes which rules a trace's steps may name, but not the messages the
+attacker derives or the actions of the traces, so no lemma's verdict depends
+on it. Two differences from Tamarin's rule set remain, and neither changes
+those messages or actions:
+
+- an axiom with a ground right-hand side keeps its outermost rule, which
+  Tamarin omits because the attacker can build the right-hand side (the
+  frontend puts ground equations in their own layer, so no generated model has
+  one);
+- minimization compares rules syntactically, as Tamarin does, but Tamalean
+  numbers each equation's variables by first occurrence, where Tamarin keeps
+  the names the equation uses. So the two can remove different redundant
+  rules, in either direction. With `mc2(<x, y>, h(x)) = x`, Tamalean drops
+  `[KD(<x, y>), KU(h(x))] --> [KD(x)]`, which implicit pairing's `kd_fst`
+  makes redundant; Tamarin keeps it, because its `fst` rule is stated over
+  `x.1` and `x.2`. With `f(k, senc(m, k)) = m` next to
+  `leak(senc(m, k)) = m`, Tamarin drops `f`'s rule, which `leak`'s makes
+  redundant; Tamalean keeps `kd_f`, because it numbers `k` first in `f` and
+  `m` first in `leak`.
+
+Tamarin also gives the attacker a construction rule for every public function
+symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
+irreducible terms such as `sdec(m, k)` for an `m` that is not an encryption
+under `k`. Tamalean's attacker cannot: it has no construction rule for a
+destructor (`kuApplyRules` skips them), and every term of a trace is
+destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). This is
+plausibly harmless, since no protocol pattern contains a destructor, so such a
+term could be replaced by a public name that occurs nowhere else. It is not
+proved.
+
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
 secret. The recursive `Covered` abstraction exists separately.

@@ -124,9 +124,10 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
     · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
       obtain ⟨⟨f, _⟩, -, rfl⟩ := hlr
       simp [AttackerRules.kuApplyRule] at hp
-    · rw [AttackerRules.kdApplyRules, List.mem_map] at hlr
-      obtain ⟨ax, -, rfl⟩ := hlr
-      simp [AttackerRules.kdApply, AttackerRules.kdApplyRule] at hp
+    · obtain ⟨ax, -, hlr⟩ := AttackerRules.mem_kdApplyRules Sig hlr
+      rw [AttackerRules.kdRulesOf_conclusions Sig hlr, AttackerRules.kdRulesOf_actions Sig hlr]
+        at hp
+      simp at hp
     · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hlr
       rw [hr] at hp
       simp [AttackerRules.kdTheoryRule] at hp

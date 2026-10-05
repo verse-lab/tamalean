@@ -1,0 +1,23 @@
+/* Equations whose deconstruction rules are not one per equation, for `tamarin_theory_file`
+   (DeepDestructors.lean).  `mc`'s right-hand side is in both arguments, so each gets a rule;
+   below `dup`'s root the walk meets `x` itself as a sibling, so it emits nothing there; the
+   rules below `keyed`'s root are `mc`'s two; `idk`'s right-hand side is an argument, so it
+   has no rule at all; and `sdec`'s rule is redundant next to `leak`'s, which needs no key.
+   Tamarin 1.10 keeps, after minimization, `d_0_dup`, `d_0_fst`, `d_0_keyed`, `d_0_leak`,
+   `d_0_mc`, `d_1_mc` and `d_0_snd`. */
+theory Destructions
+begin
+
+functions: h/1, c/2, senc/2, sdec/2, leak/1, mc/2, dup/1, keyed/1, idk/2
+equations:
+  sdec(senc(m, k), k) = m,
+  leak(senc(m, k)) = m,
+  mc(c(x, y), h(x)) = x,
+  dup(c(x, h(x))) = x,
+  keyed(c(c(x, y), h(x))) = x,
+  idk(x, k) = x
+
+rule Send:
+  [ Fr(~s) ] --[ Sent(~s) ]-> [ Out(h(~s)) ]
+
+end

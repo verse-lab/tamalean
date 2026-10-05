@@ -162,12 +162,10 @@ private def t09 : GTransition registry st08 s09 st09 :=
     (by simp [s09, mkStep, registry, defaultAttackerRules])
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 private def t10 : GTransition registry st09 s10 st10 :=
-  .mk' s10 st09 (by simp [s10, mkStep, registry, defaultAttackerRules,
-      AttackerRules.kdApplyRules, axioms])
+  .mk' s10 st09 (by decide)
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 private def t11 : GTransition registry st10 s11 st11 :=
-  .mk' s11 st10 (by simp [s11, mkStep, registry, defaultAttackerRules,
-      AttackerRules.kdApplyRules, axioms])
+  .mk' s11 st10 (by decide)
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 private def t12 : GTransition registry st11 s12 st12 :=
   .mk' s12 st11 (by simp [s12, mkStep, registry, defaultAttackerRules])

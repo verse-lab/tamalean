@@ -695,7 +695,7 @@ theorem invariant {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTrac
     ∀ p T, (fmt0 b a x y).IsSubterm T → KnownAt registry dt p T →
       Goal dt (fmt0 b a x y) y p :=
   knowledge_induction registry_standard registry_split htr _ _ Goal.mono case_atom
-    case_ctor (case_out htr) case_kd case_kdTheory
+    case_ctor (case_out htr) case_kd case_kdTheory (kdPath_vacuous (by decide))
 
 /-! ## `types` -/
 

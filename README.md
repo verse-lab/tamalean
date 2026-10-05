@@ -46,7 +46,7 @@ the search instead.
 | `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos, among them a DH model over the exponent-commutation fragment (`DhTranslated.lean`, `DhProperties.lean`). |
 | `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`). |
 | `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
-| `TamaleanSpthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written (`MinimalSpthy.lean`), and the reader's fixtures in `spthy/` (`SpthyReader.lean`). |
+| `TamaleanSpthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written (`MinimalSpthy.lean`), the reader's fixtures in `spthy/` (`SpthyReader.lean`), and the attacker's deconstruction rules checked against Tamarin's (`DeepDestructors.lean`). |
 | `Tamalean/` | Legacy: a minimal model of Tamarin's terms, facts, rules and steps. |
 | `TamaleanMinimal/` | Legacy: the first backward and forward solvers, for MinimalPSK. |
 

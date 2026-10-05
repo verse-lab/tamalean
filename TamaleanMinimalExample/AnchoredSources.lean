@@ -46,7 +46,7 @@ theorem extractStep_cases {o mid : Term} (h : ExtractStep registry o mid) :
     (∃ a b, o = pairT a b ∧ (mid = a ∨ mid = b)) ∨ (∃ m key, o = sencT m key ∧ mid = m) := by
   obtain ⟨ax, hax, carrier, tv, hfilter, ho, hmid⟩ :=
     ExtractStep.axiom_inversion (registry := registry) (axioms := axioms)
-      (ps := protocolRules) rfl (by decide) h
+      (ps := protocolRules) rfl (by decide) (by decide) h
   simp only [axioms, List.mem_cons, List.not_mem_nil, or_false] at hax
   rcases hax with rfl | rfl | rfl
   · -- `fst(⟨x,y⟩) → x`

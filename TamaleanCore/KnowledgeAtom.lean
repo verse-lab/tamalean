@@ -87,8 +87,8 @@ theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys)
     · simp [AttackerRules.iequality] at hp
   · rw [hku] at hp ⊢
     simpa [AttackerRules.kuApplyRule] using hp
-  · rw [hkd] at hp
-    simp [AttackerRules.kdApply, AttackerRules.kdApplyRule] at hp
+  · rw [AttackerRules.kdRulesOf_actions Sig hkd] at hp
+    simp at hp
   · rw [hkdt] at hp
     simp [AttackerRules.kdTheoryRule] at hp
   · obtain ⟨s, args, h⟩ := hs.action_shape hps hp

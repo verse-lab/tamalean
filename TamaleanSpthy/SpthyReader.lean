@@ -17,6 +17,8 @@ import TamaleanSpthy.MinimalSpthy
   is proved by `certify` from its generated statement;
 * `nested_comments.spthy` — a block comment inside a block comment, which comments out a
   whole rule, as in Tamarin;
+* `delims.spthy`, in a directory named `-comment-` — a path holding both Lean comment
+  delimiters, which the lemmas' doc comments quote;
 * `minimal_saved.spthy` — `minimal.spthy` as `tamarin-prover --prove` saves it: rules printed
   as `rule (modulo E)`, the signature spelled out alphabetically instead of `builtins:`,
   indexed variables `x.1`, Unicode formulas, and a proof script after every lemma.  It reads
@@ -126,6 +128,17 @@ tamarin_theory_file "spthy/nested_comments.spthy"
 /-- The outer comment ends at the second `*/`, so `Old` is not a rule of the theory. -/
 example : SpthyNested.registry.names.getLast? = some "New" := rfl
 example : (SpthyNested.registry.names.filter (· == "Old")).length = 0 := rfl
+
+/-! The path of a file goes into the doc comment of each of its lemmas, escaped like the
+formula: this one's directory, `-comment-`, puts both comment delimiters in the path. -/
+
+tamarin_theory_file "spthy/-comment-/delims.spthy"
+
+example : SpthyDelims.Lemmas.once =
+    ModuloTheory.Holds SpthyDelims.registry (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
+      (.and (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩))
+      (.tEq ⟨0⟩ ⟨1⟩))))) := rfl
 
 tamarin_theory_file "spthy/minimal_saved.spthy"
 

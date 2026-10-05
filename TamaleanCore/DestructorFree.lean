@@ -802,6 +802,20 @@ theorem kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
   · rw [GTermPattern.metas_eq_nil_of_publicGround hpg] at hm
     simp at hm
 
+/-- A destruction rule below the root: its rhs occurs in its carrier, a premise. -/
+theorem kdRule_grounded (rule : GRewriteRule Sig.toGTermSignature) {d : Destruction Sig}
+    (hd : d ∈ pathDestructions Sig rule) : (kdRule Sig rule.rhs d).grounded = true := by
+  have hocc := (pathDestructions_spec Sig (Q := fun _ => True) (fun _ _ _ _ _ => trivial)
+    (fun _ _ => trivial) hd).1
+  rw [GProtocolRule.grounded, List.all_eq_true]
+  intro m hm
+  refine decide_eq_true (Or.inl ?_)
+  simp only [GProtocolRule.outputMetas, kdRule, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, GFactPattern.metas_KD] at hm
+  simp only [GProtocolRule.premiseMetas, kdRule, List.flatMap_cons, GFactPattern.metas_KD,
+    List.mem_append]
+  exact .inl (GTermPattern.metas_subset_of_occursIn _ hocc m hm)
+
 theorem kdTheoryRule_grounded (f : Sig.FunSym) (i : Nat) :
     (kdTheoryRule Sig f i).grounded = true := by
   rw [GProtocolRule.grounded, List.all_eq_true]
@@ -839,9 +853,11 @@ theorem defaultAttackerRules_grounded
   · rw [kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     exact kuApplyRule_grounded Sig f
-  · rw [kdApplyRules, List.mem_map] at hlr
-    obtain ⟨ax, -, rfl⟩ := hlr
-    exact kdApplyRule_grounded Sig ax.rule ax.valid
+  · obtain ⟨ax, -, hlr⟩ := mem_kdApplyRules Sig hlr
+    rcases mem_kdRulesOf Sig hlr with ⟨-, rfl⟩ | ⟨d, hd, hr, -⟩
+    · exact kdApplyRule_grounded Sig ax.rule ax.valid
+    · rw [hr]
+      exact kdRule_grounded Sig ax.rule hd
 
 end AttackerRules
 

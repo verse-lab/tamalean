@@ -72,10 +72,10 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
   `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 139 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on
-  `ExtractStep.isSubterm` (`DerivedSources.lean:438-445`), which has no theory-aware
+  `ExtractStep.isSubterm` (`DerivedSources.lean:578-582`), which has no theory-aware
   analogue when a right-hand side is *constructed* rather than contained. So anchoring,
   keyed extraction and the derived sources are stated for registries without
-  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:237-241`);
+  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:239-243`);
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from analyses checked over every rule
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
@@ -191,7 +191,7 @@ Worth recording so it does not get re-litigated.
   functions and exposes destruction as an attacker-knowledge closure rule
   (`Concat.lean:133-138`); we ban destructor symbols from all patterns
   (`GProtocolRule.constructorOnly`, `Registry.lean:206-209`, required by `valid`) and turn
-  each axiom into a KD deduction rule (`kdApplyRule`, `Attacker.lean:190-196`).
+  each axiom into Tamarin's KD deduction rules (`kdApplyRules`, `Attacker.lean:623-625`).
   Structurally the same move.
 * **Neither does E-unification, narrowing or variants.**
 * **Neither instantiates its own normalization metatheory for a shipped theory** — until

@@ -20,7 +20,8 @@ protocol's own outputs is generic:
   never invents a fresh atom as a subterm (`NormFreshSubterm`, proved once per builtin and
   lifted through the destructor layer in `FreshSubterm.lean`);
 * **deconstruction**: each destructor axiom projects onto a subterm of one of its carrier
-  arguments (`ProjectsSubterm`, one line per model);
+  arguments, and of the carrier of each of its destruction rules below the root
+  (`ProjectsSubterm`, one line per model);
 * **network receipt**: the instance's obligation `FreshOriginOut`: every fresh name in an
   honest output was consumed before (typically by the step itself, or by the step that made
   one of its state facts), or sits in something known earlier (the induction hypothesis).
@@ -74,13 +75,33 @@ def FreshOriginOut (registry : GRuleRegistry Sig) (ps : List (GLawfulProtocolRul
 
 /-- **Destructor axioms project onto a subterm of a carrier.**  For every axiom and valuation,
 the normalized right-hand side is a subterm of the normalized value of an argument that
-contains it.  For a subterm-convergent axiom such as `fst(<x, y>) = x`, whose carrier head is
-argument-wise, this is one line. -/
+contains it, and of the normalized carrier of each of the axiom's destruction rules below the
+root (`AttackerRules.pathDestructions`).  For a subterm-convergent axiom such as
+`fst(<x, y>) = x`, whose carrier head is argument-wise, this is one line, and the second half is
+vacuous (`ProjectsSubterm.of_noPath`). -/
 def ProjectsSubterm (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) : Prop :=
-  ∀ ax ∈ axioms, ∀ tv : Sig.TermValuation, ∃ c ∈ ax.rule.args, ax.rule.rhs.occursIn c = true ∧
+  (∀ ax ∈ axioms, ∀ tv : Sig.TermValuation, ∃ c ∈ ax.rule.args, ax.rule.rhs.occursIn c = true ∧
     (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
-      (registry.theory.normTerm (c.eval tv))
+      (registry.theory.normTerm (c.eval tv))) ∧
+  ∀ ax ∈ axioms, ∀ d ∈ AttackerRules.pathDestructions Sig ax.rule, ∀ tv : Sig.TermValuation,
+    (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
+      (registry.theory.normTerm (d.carrier.eval tv))
+
+/-- `ProjectsSubterm` for axioms with no destruction rule below the root: its first half. -/
+theorem ProjectsSubterm.of_noPath {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+    (h : ∀ ax ∈ axioms, ∀ tv : Sig.TermValuation, ∃ c ∈ ax.rule.args,
+      ax.rule.rhs.occursIn c = true ∧
+      (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
+        (registry.theory.normTerm (c.eval tv)))
+    (hflat : axioms.all (fun ax => (AttackerRules.pathDestructions Sig ax.rule).isEmpty) = true) :
+    ProjectsSubterm registry axioms := by
+  refine ⟨h, fun ax hax d hd => ?_⟩
+  have hnil := List.all_eq_true.mp hflat ax hax
+  rw [List.isEmpty_iff] at hnil
+  rw [hnil] at hd
+  simp at hd
 
 section FreshOrigin
 
@@ -96,7 +117,7 @@ include hstd hs htr hnfs hproj in
 theorem fresh_origin_logged (hout : FreshOriginOut registry ps dt n) :
     ∀ p T, (GTerm.fresh n).IsSubterm T → KnownAt registry dt p T → FreshOriginGoal dt n p := by
   refine knowledge_induction hstd hs htr _ (FreshOriginGoal dt n) FreshOriginGoal.mono
-    ?_ ?_ hout ?_ ?_
+    ?_ ?_ hout ?_ ?_ ?_
   · -- atoms: the atom is `~n`, and it was logged
     intro p q hq hqp T hsub hT hlab
     rw [← eq_of_isSubterm_atom hsub hT] at hlab
@@ -107,12 +128,15 @@ theorem fresh_origin_logged (hout : FreshOriginOut registry ps dt n) :
     exact below q hqp _ hsa (.inl (hargs a ha))
   · -- deconstruction: the projection is a subterm of its carrier
     intro p below q _ hqp ax hax _ hcar _ hsub
-    obtain ⟨c, hc, hocc, hsc⟩ := hproj ax hax _
+    obtain ⟨c, hc, hocc, hsc⟩ := hproj.1 ax hax _
     exact below q hqp _ (hsub.trans hsc) (.inr (hcar c hc hocc))
   · -- theory deconstruction: as construction, with every argument known
     intro p below q _ hqp f _ _ as _ _ _ _ hknown hsub
     obtain ⟨a, ha, hsa⟩ := hnfs f as n hsub
     exact below q hqp _ hsa (hknown a ha)
+  · -- deconstruction below the root: the projection is a subterm of the rule's carrier
+    intro p below q _ hqp ax hax d hd _ hcar _ hsub
+    exact below q hqp _ (hsub.trans (hproj.2 ax hax d hd _)) (.inr hcar)
 
 include hstd hs htr hnfs hproj in
 /-- **Fresh origin**: a fresh name occurring in a term the attacker knows after `q` steps was
