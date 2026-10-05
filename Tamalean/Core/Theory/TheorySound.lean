@@ -45,10 +45,10 @@ namespace GTheory
 
 /-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
 which hardwires the weak closed-term-only `clashNormalized` and would discard the
-gated `acClash`.  Pure AC (and a tower spec) has no unit law, so the strong
+gated `acClash`.  Pure AC has no unit law, so the strong
 `normFunc_not_fresh` holds.  `constructorStructural` stays at its `false` default: the
 carrier-wide free-algebra checks must stay closed for a non-trivial theory, and `argwise`
-admits exactly the symbols outside the declared AC/tower ones. -/
+admits exactly the symbols outside the declared AC ones. -/
 def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   normTerm := AC.acNorm A
   normFact := GFact.mapTerms (AC.acNorm A)
@@ -70,7 +70,7 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
     Normalization.IsNormalizingFor.freshSubstStable (AC.acNorm_isNormalizingFor A) h
   openAtoms_sound := fun _ => ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
 
-/-- Outside the declared AC/tower symbols, the AC carrier normalizes argumentwise. -/
+/-- Outside the declared AC symbols, the AC carrier normalizes argumentwise. -/
 theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}
     (h : A.declFor f = none) (args : List Sig.GTerm) :
     (ofACSpec A).normTerm (.func f args) = .func f (args.map (ofACSpec A).normTerm) :=

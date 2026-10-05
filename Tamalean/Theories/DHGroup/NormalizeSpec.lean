@@ -547,7 +547,7 @@ variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
     (AC.acSpec₁ f).equations =
-      Spine.towerEq f ++
+      Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
   simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
@@ -575,10 +575,10 @@ theorem top_equations_agree :
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
   rw [eqs, acSpec₁_equations, rules] at hmem
-  simp only [Spine.towerEq, List.cons_append, List.nil_append, List.mem_cons,
+  simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hgrp
-  · -- the AC tower equation `mult(mult(x, y), z) = mult(mult(x, z), y)`
+  · -- the AC reordering equation `mult(mult(x, y), z) = mult(mult(x, z), y)`
     refine canon_ext_coef S (canon_norm S _) (canon_norm S _) (fun x => ?_)
     simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
       List.map_nil, norm_func, top_mult, coef_gmul]

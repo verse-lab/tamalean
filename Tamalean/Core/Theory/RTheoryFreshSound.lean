@@ -192,11 +192,8 @@ variable {TSig : GTermSignature}
 
 theorem SpineDecl.equations_noFreshCollapse (d : SpineDecl TSig) :
     (SpineDecl.equations d).noFreshCollapse = true := by
-  cases d with
-  | mk head baseInBag =>
-      cases baseInBag <;>
-        simp [SpineDecl.equations, Spine.towerEq, Equations.noFreshCollapse,
-          GTermPattern.neverFresh]
+  simp [SpineDecl.equations, Spine.swapEq, Equations.noFreshCollapse,
+    GTermPattern.neverFresh]
 
 theorem ACSpec.equations_noFreshCollapse (A : ACSpec TSig) :
     A.equations.noFreshCollapse = true := by
