@@ -34,7 +34,7 @@ instance to agree.  A carrier that folds a model's `equations:` into itself give
   valuation is destructor-free at every meta a conclusion or an action can mention; and
 * the **query** is constructor-built.
 
-Both of those are carrier-wide.  On a carrier that genuinely normalizes — the AC/tower
+Both of those are carrier-wide.  On a carrier that genuinely normalizes — the AC
 carriers of the equational builtins — `constructorStructural` is `false`, and the two
 disjuncts refuse *every* query, even `Gen(?0, ?1)`, which mentions no theory symbol at all.
 The third disjunct is **pattern-local** (the route `DerivedSources.anchoredGateAlong`

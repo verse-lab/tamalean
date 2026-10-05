@@ -131,7 +131,7 @@ theorem RTheory.Composable.normFreshSubterm {R : RTheory TSig} (hc : R.Composabl
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
       exact ⟨a, ha, hsub⟩
 
-/-- The AC engine at **any** spec: pure AC, towers, multiset, or nothing. -/
+/-- The AC engine at **any** spec: one AC symbol, several, or none. -/
 theorem AC.acNorm_normFreshSubterm (A : AC.ACSpec TSig) : NormFreshSubterm (AC.acNorm A) :=
   (AC.ofAC_composable A).normFreshSubterm
 

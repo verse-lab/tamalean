@@ -22,7 +22,7 @@ while `normFact_eq` / `normAction_eq` keep them honest against `normTerm`.
 so `decide`/`rfl` facts about concrete traces are unaffected.  It is the generic lemmas
 that this protects.)
 
-`GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC/tower
+`GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC
 spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
 any certified user normalizer.  Concrete equational theories (DH, xor, multiset) are
 instances of these constructors and live in a separate theory library, which imports

@@ -11,7 +11,7 @@ Obligations about an **equational theory**, as opposed to a protocol: they were 
 proved inside the signed-DH example and are stated here once, for any AC carrier
 (`GTheory.ofACSpec`) or any registry whose theory is argument-wise at a symbol.
 
-* `GTheory.ofACSpec_headInjective` — every symbol with no AC/tower declaration is
+* `GTheory.ofACSpec_headInjective` — every symbol with no AC declaration is
   injective modulo the AC normalizer (the side condition of the alias-aware
   honest-freshness catch-all, `AtomicSources.HeadInjective`).
 * `ku_opaque_sources` — a `KU` fact whose term is headed by a symbol at which the
