@@ -119,7 +119,7 @@ set_option maxRecDepth 8000 in
 /-- The payload of a first-message ciphertext the attacker knows is an initiator's nonce, or
 known to him.  Constructing the ciphertext leaves `KU(<'1', x>)`, which is split as Tamarin
 splits it, into `KU('1')` and `KU(x)`, or was coerced from the pair decrypted out of an
-initiator's first message (`constructorKUSources`). -/
+initiator's first message (`compoundKUSchemas`, among the derived default sources). -/
 theorem first_message_payload :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i

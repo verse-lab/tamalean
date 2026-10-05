@@ -885,6 +885,19 @@ def bridgeNote? (registry φ : Expr) : MetaM (Option String) := do
     else if !guarded then "the lemma is not time-guarded" else "the lemma is not closed"
   return some (Search.bridgeNote why ku)
 
+/-- The note a report that stops for want of a source gets when the search ran on the raw
+sources alone (no `using`, and the registry's `DefaultSources` is `[]`) and the frontend recorded
+why it derived no sources for the model (`SourcesDiagnostic`); empty otherwise. -/
+private def sourcesNote (registry refsExpr : Expr) (refsStx? : Option Syntax) (msg : String) :
+    MetaM String := do
+  unless refsStx?.isNone && msg.startsWith "no source for " do return ""
+  unless (← kernelWhnf refsExpr).isAppOfArity ``List.nil 1 do return ""
+  let some inst ← synthInstance? (← mkAppM ``SourcesDiagnostic #[registry]) | return ""
+  match ← kernelWhnf (← mkAppOptM ``SourcesDiagnostic.why #[none, some registry, some inst]) with
+  | .lit (.strVal why) =>
+      return s!"no default sources: the frontend derived none for this model, since {why}\n"
+  | _ => return ""
+
 /-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
 leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
@@ -914,7 +927,9 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
         (← mkAppM ``Search.synthPlanReport
           #[registry, refsExpr, R, fuelE, ctx, raise, toExpr notes]) with
       | .ok d => pure d
-      | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
+      | .error msg =>
+          let note ← sourcesNote registry refsExpr refsStx? msg
+          throwError "{tacticName}: {msg}\n{note}{failureHint}"
     let (nodes, splits) := planDStats planD
     -- a plan that splits no pair is checked with `checkPlan` (`closeWithPlan`)
     let over := if splits > 0 then "non-redundant traces" else "every trace"

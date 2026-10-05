@@ -252,7 +252,9 @@ Questions we would value an expert view on:
 
 The synthesizer (`certify`) now closes every trace lemma of `minimal.spthy`
 that holds, full nonce secrecy and the agreement lemmas included
-(`TamaleanMinimalExample/CertifiedProofs.lean`), the five security lemmas of
+(`TamaleanMinimalExample/CertifiedProofs.lean`, and on the model read from the
+file, `TamaleanSpthy/MinimalSpthy.lean`, over the sources the frontend derives
+from the registry), the five security lemmas of
 `dh.spthy` over Tamarin's full DH theory (`TamaleanDHExample/Certified.lean`),
 and LAK06's `helpingSecrecy` over xor (`TamaleanXorExample`). The frontier this
 section used to record — the or-escape closer needing the reveal-side psk

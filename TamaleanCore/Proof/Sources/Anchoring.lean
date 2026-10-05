@@ -24,8 +24,9 @@ checks that nothing reachable is headed by the queried symbol.  Two things are d
 A metavariable the walk does reach must be known to hold an **atom** (otherwise the attacker
 could place a queried term there).  That is a sorting fact about the protocol, supplied here as
 the oracle hypothesis — `AtomicOracleNorm`, stated on the *normal form* of the recorded
-valuation, which is what a rule's `isFresh`/`isConst` side condition actually pins; deriving it
-from the registry by a fixpoint over protocol-fact argument positions is the natural next step.
+valuation, which is what a rule's `isFresh`/`isConst` side condition actually pins.
+`RegistrySources.registryAtomic_oracle` derives it from the registry, by a fixpoint over
+protocol-fact argument positions (`FreshPositions`).
 
 ## Modulo a collapsing carrier
 
@@ -337,7 +338,8 @@ the syntactic case, where the two coincide. -/
 /-- The atomicity oracle at the **raw** valuation: whenever a registered step fires, the
 metavariables its rule's `atomic` flags evaluate to atoms.  This is the protocol's sorting
 information — for MinimalPSK, "a registered PSK is a fresh name".  Dischargeable from the
-rule's side conditions only under a syntactic carrier; see `AtomicOracleNorm`. -/
+rule's side conditions only under a syntactic carrier; see `AtomicOracleNorm`, which the
+registry discharges (`RegistrySources.registryAtomic_oracle`). -/
 def AtomicOracle (registry : GRuleRegistry Sig)
     (atomic : GProtocolRule Sig → TermMetaId → Bool) (dt : GDetailedTrace Sig) : Prop :=
   ∀ (p : Nat) (hp : p < dt.length), (dt[p]'hp).lawfulRule ∈ registry.rules →

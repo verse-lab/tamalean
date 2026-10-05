@@ -12,9 +12,10 @@ import TamaleanCore.Tactics.RefutationInteractive
 example, unchanged: `builtins: symmetric-encryption, hashing`, implicit pairing, the rules
 with their `let … in` blocks, and the lemmas.  The command generates the model (namespace
 `MinimalExample`, after the file's `theory MinimalExample`) and one statement per lemma
-(`MinimalExample.Lemmas`).  This file checks, by `rfl`, that the registry has the file's
-rules, facts and actions and that the statements are the expected formulas.  The last section
-says why `certify` proves none of the lemmas on this model yet.
+(`MinimalExample.Lemmas`), and it registers the sources it derives from the registry as the
+model's `DefaultSources` (`TamaleanCore.RegistrySources`).  This file checks, by `rfl`, that the
+registry has the file's rules, facts and actions and that the statements are the expected
+formulas, and proves every all-traces lemma of the file by bare `certify`.
 -/
 
 namespace TamaleanSpthy
@@ -132,30 +133,65 @@ example : Lemmas.executable =
 
 end MinimalExample
 
-/-! ## What `certify` proves on this model
+/-! ## The lemmas, by `certify`
 
-Nothing yet, and that is expected: `certify` without model-specific sources stops at the
-attacker's knowledge of a protocol ciphertext, which only a source refinement for this
-registry can explain.  With no `DefaultSources` instance for `MinimalExample.registry`, every
-all-traces lemma of the file stops there:
+The frontend derived the model's sources from the registry: the ciphertexts the rules output
+are anchored (the attacker knows `senc(<'1', n>, psk)` because an output carried it, or because
+he built it), and the key slot of `!Psk` always holds a fresh name, since only `Register_psk`
+concludes it, from `Fr(~psk)`.  With them, bare `certify` proves every all-traces lemma of
+`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` does not address;
+`ExampleTraces.lean` proves MinimalPSK's by a witness trace. -/
 
-* `runningImpliesFreshLemma`, `noninjective_agreement_B`, `nonce_secrecy` at
-  `KU(senc(<'1', n>, psk))`, the responder's first message;
-* `noninjective_agreement_A`, `injective_agreement_A` at `KU(senc(<'2', h(n)>, psk))`, the
-  initiator's second message.
+namespace MinimalExample
 
-`TamaleanMinimalExample.MinimalPSK` proves the same lemmas with the sources of
-`AnchoredIntegration.lean` (`minimalPSKSourcesFlat`), which are stated for that registry; they
-have to be re-established for this one.  `executable` is an exists-trace lemma, which
-`certify` does not address; `ExampleTraces.lean` proves MinimalPSK's by a witness trace.  The
-statement names are what `certify` takes: `SpthyReader.lean` proves a lemma read from a file
-with `theorem … : SpthyFormulas.Lemmas.precedence := by certify`.
+open TamaleanCore
 
-The failure says so: it names the attacker fact, resolved through the leaf's definitions (the
-payload is the lemma's `n`, `?4`, the key a fresh value), the step that consumes it (the
-attacker's `isend`, which feeds `R_1_receive`), why no source covers it, and the path of moves
-that led there.
--/
+/-- The sources are the derived ones, with the anchored head `senc`. -/
+example : (DefaultSources.sources : List (SourceRefinement registry)) =
+    RegistrySources.derivedDefaultSourcesStructural registry axioms
+      [Register_psk, Reveal_psk, Init_A, Init_B, I_1_send, R_1_receive, B_2_send, A_2_receive]
+      [Fun.senc] rfl (by decide +kernel) := rfl
+
+set_option maxRecDepth 8000 in
+theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem nonce_secrecy : Lemmas.nonce_secrecy := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem noninjective_agreement_A : Lemmas.noninjective_agreement_A := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem noninjective_agreement_B : Lemmas.noninjective_agreement_B := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem injective_agreement_A : Lemmas.injective_agreement_A := by
+  certify
+
+#print axioms runningImpliesFreshLemma
+#print axioms nonce_secrecy
+#print axioms noninjective_agreement_A
+#print axioms noninjective_agreement_B
+#print axioms injective_agreement_A
+
+end MinimalExample
+
+/-! ## Without the derived sources
+
+On the same registry with the raw sources alone — the derived instance overridden by a local
+one — `certify` stops at the attacker's knowledge of a protocol ciphertext, which only a source
+refinement can explain.  The failure says so: it names the attacker fact, resolved through the
+leaf's definitions (the payload is the lemma's `n`, `?4`, the key a fresh value), the step that
+consumes it (the attacker's `isend`, which feeds `R_1_receive`), why no source covers it, and
+the path of moves that led there. -/
+
+section RawSources
+
+local instance (priority := high) : TamaleanCore.DefaultSources MinimalExample.registry := ⟨[]⟩
 
 /--
 error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #5
@@ -202,5 +238,7 @@ constraints: (∀#1. ¬Fresh(?4) @ #1); (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ �
 set_option maxRecDepth 8000 in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
   certify
+
+end RawSources
 
 end TamaleanSpthy

@@ -226,4 +226,34 @@ error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; 
 #guard_msgs in
 tamarin_theory_file "spthy/err_special.spthy"
 
+/-! ## Models without derived sources
+
+For a registry it derives no default sources for, the frontend registers why as the registry's
+`SourcesDiagnostic`, which `certify` adds to a report that stops for want of a source.  The
+builtins fixture's `adec(aenc(m, pk(k)), k)` has a key that is not an argument of its carrier, and
+the whole theory of a model with ground equations normalizes at their heads.  With
+`tamalean.sourcesInfo` set, the frontend also logs the reason (the file is read again in a
+namespace of its own). -/
+
+example : SourcesDiagnostic.why (registry := SpthyBuiltins.baseRegistry) =
+    "these registry checks fail: every destructor equation's keys are arguments of its carrier" :=
+  rfl
+
+example : SourcesDiagnostic.why (registry := ErrReducible.registry) =
+    "its ground equations make the carrier normalize at their heads, which the attacker \
+      constructs" := rfl
+
+namespace SourcesInfo
+
+/--
+info: tamarin_theory: no derived `DefaultSources` for `registry`, since its ground equations make the carrier normalize at their heads, which the attacker constructs. `certify` falls back to the raw sources unless sources are given with `using` or by an instance.
+---
+error: spthy/err_reducible.spthy:6:57: tamarin_theory_file: the reducible function symbol `verify` in a lemma: Tamarin's wellformedness check allows only irreducible function symbols in formulas
+-/
+#guard_msgs in
+set_option tamalean.sourcesInfo true in
+tamarin_theory_file "spthy/err_reducible.spthy"
+
+end SourcesInfo
+
 end TamaleanSpthy.SpthyReader

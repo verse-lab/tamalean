@@ -26,8 +26,10 @@ open TamaleanCore.Refutation TamaleanCore.Refutation.Checker
 open TamaleanCore.Refutation.Interactive
 
 /- Tripwire: the interactive replays below (`refute_enter; rstep …`) assume raw
-sources — this file must resolve the blanket `[]` `DefaultSources` instance
-(see the twin note in `RefutationPlans.lean`). -/
+sources, so this file restores them locally over the frontend's derived sources (see the
+twin note in `RefutationPlans.lean`). -/
+local instance (priority := high) : DefaultSources registry := ⟨[]⟩
+
 example : (TamaleanCore.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
 
 /-!

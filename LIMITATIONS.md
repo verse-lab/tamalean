@@ -161,8 +161,10 @@ soundness theorems, and the `using refs` clause of every tactic that resolves
 sources (`check plan using refs`, `certify using refs`, …). A `producer F`
 reduction first tries the selected proof-carrying AND--OR refinement and
 otherwise branches over `(registry.resolveSources refs F).rules`. Without
-`using`, a tactic takes the registry's `DefaultSources` instance, which is `[]`
-— conservative raw-source behavior — unless the model registers its own list
+`using`, a tactic takes the registry's `DefaultSources` instance: a list the
+model registers itself, else the list the `tamarin_theory` frontend derives from
+the registry for a model without an equational builtin whose registry checks
+pass (`RegistrySources.lean`, §3), else `[]` — conservative raw-source behavior
 (`SourceSets.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
@@ -269,11 +271,20 @@ that semantic result as six hand-written proof-carrying AND--OR refinements
 refinements: for standard registries (`GRuleRegistry.Standard`: `DerivedSources`,
 `Anchoring`, `KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
 facts, also over an equational builtin's rules (`StandardWith`:
-`AtomicSources`). MinimalPSK's
-registered default, `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`), is
-built from them, with the model supplying its schemas, `decide`-checked side
-conditions, and a short atomicity proof (`atomicMeta_oracle`). Models over an
-equational builtin get their sources from analyses checked over every rule
+`AtomicSources`). What those refinements ask of a model is derived from the
+registry too (`RegistrySources.lean`): which terms to anchor, from the rules'
+`Out` conclusions whose head passes the anchoring walk, and which rule variables
+hold names, from the largest set of fact positions that always hold a fresh name
+(`FreshPositions.lean`, whose invariant is proved once for every registry). The
+`tamarin_theory` frontend registers the resulting list
+(`derivedDefaultSources`) as the `DefaultSources` of every model without an
+equational builtin whose registry checks pass. Otherwise it records why as the
+registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
+want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK's `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`)
+and the model read from `minimal.spthy` (`TamaleanSpthy/MinimalSpthy.lean`)
+use it. Models over an equational builtin get no derived sources (their
+theory-deconstruction rules build `KD` facts the derivation reads as extracted
+from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
 Producer and action-origin reductions also use exact syntactic constraint
@@ -759,7 +770,10 @@ In `TamaleanMinimalExample`:
   (with the `Reveal ∧ Honest` escape), both noninjective agreement lemmas,
   injective agreement, and the full running/fresh-or-reveal statement — is
   proved by `certify` over the registered derived sources
-  (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`);
+  (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
+  all-traces lemma of the model read from the file itself
+  (`TamaleanSpthy/MinimalSpthy.lean`), by bare `certify` over the sources the
+  frontend derives from its registry;
 - hand-written plans over the hand-written `minimalPSKSources` remain as
   regression tests of the checker (`RefutationPlans.lean`): the first target
   `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)` is proved

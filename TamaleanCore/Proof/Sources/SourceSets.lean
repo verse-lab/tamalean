@@ -536,11 +536,14 @@ def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
 registers its (typically fully derived) refinement list once:
 
 ```
-instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩
+instance : DefaultSources registry := ⟨mySources⟩
 ```
 
 and every tactic front-end (`certify`, `refute_enter`, `chase`, `origin`, `certify_leaf`,
-…) then resolves sources without a `using` clause.  An explicit
+…) then resolves sources without a `using` clause.  The `tamarin_theory` frontend registers
+the sources it derives from the registry (`RegistrySources.derivedDefaultSources`) for every
+model without an equational builtin whose registry checks pass, at priority `mid`, so an
+instance a model declares at the default priority overrides them.  An explicit
 `using refs` *replaces* the default (the user's refinements take priority; to
 *extend* the default instead, write `using myRefs ++ DefaultSources.sources`).
 The low-priority blanket instance below keeps the default at `[]` — the raw
@@ -556,13 +559,20 @@ Two consequences to keep in mind:
   shapes follow the refs).
 * Registering an instance changes the meaning of every **downstream** bare
   `check`/`check_open`/step tactic for that registry.  Files whose stored plans
-  were synthesized against `[]` must not import the instance (see the tripwire
-  `example`s in `TamaleanMinimalExample/RefutationPlans.lean`). -/
+  were synthesized against `[]` restore it with a `local instance` of higher priority
+  (see the tripwire `example`s in `TamaleanMinimalExample/RefutationPlans.lean`). -/
 class DefaultSources (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 
 instance (priority := low) (registry : GRuleRegistry Sig) : DefaultSources registry :=
   ⟨[]⟩
+
+/-- **Why a model has no derived sources**: the `tamarin_theory` frontend registers this for
+every registry it derives no `DefaultSources` for, with the reason (an equational builtin, or
+the registry checks that fail).  `certify` adds it to a report that stops for want of a source
+when it ran on the raw sources alone.  It is diagnostic text: nothing reads it for a proof. -/
+class SourcesDiagnostic (registry : GRuleRegistry Sig) where
+  why : String
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)
