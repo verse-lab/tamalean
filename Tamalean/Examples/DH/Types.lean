@@ -704,17 +704,9 @@ theorem invariant {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTrac
 
 /-! ## `types` -/
 
-/-- The upstream lemma's formula. -/
-abbrev typesFormula : TraceFormula protocolSig :=
-  tamarinFormula
-    All y m #i.
-      IN_ALICE(y, m) @ #i
-        ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
-
-example : Properties.types = ModuloTheory.Holds DH.registry typesFormula := rfl
-
-/-- **`types`, in the checker's (normalized) reading.** -/
-theorem types_checker : typesFormula.Holds registry := by
+/-- **`types`, in the checker's (normalized) reading**, on the upstream lemma's formula
+(`Properties.typesFormula`). -/
+theorem types_checker : Properties.typesFormula.Holds registry := by
   intro dt htr _hfu
   simp only [TraceFormula.evalT]
   intro y _ m _ i hIN
@@ -759,9 +751,9 @@ theorem types_proved : Properties.types :=
 
 /-- The base model's own statement, modulo its equations (without the verify equation),
 through `Modulo.baseRegistry_faithful`. -/
-example : ModuloTheory.Holds registry typesFormula :=
+example : ModuloTheory.Holds registry Properties.typesFormula :=
   (TraceFormula.holds_iff_holdsE_of_registry registry Modulo.baseRegistry_faithful
-    (fun _ => rfl) (fun _ => rfl) typesFormula).mp types_checker
+    (fun _ => rfl) (fun _ => rfl) Properties.typesFormula).mp types_checker
 
 example : Properties.types := types_proved
 

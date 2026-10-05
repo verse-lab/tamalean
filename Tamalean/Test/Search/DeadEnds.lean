@@ -21,7 +21,7 @@ sources, on their own models).  `certify`'s full report, for four of its dead en
   reaches a leaf where no goal it tracks is open or blocked: the attacker, after a reveal of the
   key, encrypts a value of its own for the responder, who then claims it secret;
 * **the chase bound** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see
-  `CertifiedProofs`); the search follows the pair back to an initiator's first message, and the
+  `Pairing`); the search follows the pair back to an initiator's first message, and the
   chase bound withholds that initiator's `Fr`, the third `Fr` on the path.  The lemma mentions
   `KU`, so the bridge to non-redundant traces does not apply, and the report notes how to state
   Tamarin's reading, over non-redundant traces, where `certify` proves it (`Pairing`);
