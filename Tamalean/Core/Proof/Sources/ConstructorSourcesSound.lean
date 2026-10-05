@@ -351,9 +351,11 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     · simp only [linkSubst, ite_eq_right hsome]
       exact hfresh
   -- the realized case is in the list
-  refine ⟨⟨"extracted from an output",
-    .Out (op.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))
-      :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))))⟩,
+  refine ⟨{ description := "extracted from an output"
+            ingredientFacts :=
+              .Out (op.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))
+                :: q.2.map (fun k =>
+                  .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))) },
     ?_, ?_⟩
   · rw [compoundKDCases]
     refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -362,6 +364,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
     simp [positionCase, hnotvar, hnoclash]
   · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+      (by simp) none
 
 /-- **The source of `KU(f(args))`, at the law level.**  The producing step is a construction
 (the `construct` case), a coercion (an extracted case, by `compoundKD_analysis_law` at the step
@@ -463,7 +466,7 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
       simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU }, List.mem_cons_self, ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG

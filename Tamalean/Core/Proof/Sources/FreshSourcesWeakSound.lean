@@ -42,7 +42,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
   · -- coerced from `KD`: the query's own valuation realizes the case
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUWeakCases], ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -53,7 +53,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
               ingredientFacts := [.KU (.metaVar ⟨ctxTermCeil ctx⟩)] },
       by simp [honestFreshKUWeakCases], ?_⟩
     refine FactSourceCase.realized_of_reachable _ tv iv henv hq
-      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_
+      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
       simp only [TermValuation.set]
@@ -153,7 +153,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     subst hut
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUChasedCases], ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -164,7 +164,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
               ingredientFacts := [.KD (.metaVar ⟨ctxTermCeil ctx⟩)] },
       by simp [honestFreshKUChasedCases], ?_⟩
     refine FactSourceCase.realized_of_reachable _ tv iv henv hq
-      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_
+      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
       simp only [TermValuation.set]

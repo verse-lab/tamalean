@@ -271,7 +271,8 @@ def siteSubst (t : Sig.GTermPattern) (off : Nat) (pinned : Bool) (m : TermMetaId
 def siteCase (t : Sig.GTermPattern) (off : Nat)
     (site : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) : FactSourceCase Sig :=
   let pinned := decide (GTermCondition.isFresh (.metaVar site.2.2) ∈ site.1.rule.sideConditions)
-  ⟨s!"{site.1.rule.name} outputs it", [.Out (site.2.1.subst (siteSubst t off pinned site.2.2))]⟩
+  { description := s!"{site.1.rule.name} outputs it"
+    ingredientFacts := [.Out (site.2.1.subst (siteSubst t off pinned site.2.2))] }
 
 /-- **The alternatives for `KU(t)`**, when the context pins `t` as a name an honest rule
 `Rs` consumed: one case per terminal site of the exposure analysis for `Rs`'s names. -/
