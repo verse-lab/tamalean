@@ -1,88 +1,225 @@
-import Tamalean.Test.Checker.RefutationPlans
+import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# `check` vs `check_open`: the same secrecy proof, three ways
+# `check` vs `check_open`: plans as proof data, on small plans
 
-This file proves **the same** nonce-secrecy property three times so the
-difference between the fully-reified checker (`check`) and the design-3 hybrid
-checker (`check_open` / `check_open_partial`) is visible **interactively in the info
-view**.  Put your cursor on the indicated lines and watch the goal state.
+The plan-taking tactics on MinimalPSK, each on a plan of a few nodes.  The sources are the
+model's default ones, which the frontend derives from the registry; no plan below reaches an
+attacker fact, so none depends on them.
 
-All three produce a kernel-checked proof depending only on
-`propext`, `Classical.choice`, `Quot.sound` (see the `#print axioms` at the
-end) — the difference is *where the leaf reasoning happens*, not the trust.
+* **A plan and what it stands for** (§0): `registerPlan`, replayed by hand through the verified
+  lemmas of its reductions, and then accepted by `check`.
+* **`check`, `check_open_partial` and `check_open` on one plan** (§1–§3), so the difference
+  between the fully-reified checker (`check`) and the hybrid checker (`check_open` /
+  `check_open_partial`) is visible **interactively in the info view**.  Put your cursor on the
+  indicated lines and watch the goal state.
+* **The step tactics** (§4), which read a plan as a script.
 
-The property (from `minimal.spthy`):
-
-    Secret(A,B,s)@i  ⟹  (¬∃#j. K(s)@j)  ∨  (∃X #r. Reveal(X)@r ∧ Honest(X)@i)
+Every proof is kernel-checked and depends only on `propext`, `Classical.choice`, `Quot.sound`
+(see the `#print axioms` at the end) — the difference is *where the leaf reasoning happens*,
+not the trust.
 -/
 
 namespace Tamalean.Test.Checker.CheckVsCheckOpen
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
-  Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.NonceSources Tamalean.Test.Checker.RefutationPlans
+open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive
-open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
-/- Tripwire: the interactive replays below (`refute_enter; rstep …`) assume raw
-sources, so this file restores them locally over the frontend's derived sources (see the
-twin note in `RefutationPlans.lean`). -/
-local instance (priority := high) : DefaultSources registry := ⟨[]⟩
+set_option maxRecDepth 8000
 
-example : (Tamalean.Core.DefaultSources.sources : List (SourceRefinement registry)) = [] := rfl
+/-!
+## 0. A plan, by hand and by `check`
+
+`Register(a,b,n)@i & Register(c,d,n)@j ⟹ #i = #j`.  Negated: adds `#i ≠ #j` as a
+hypothesis.
+Plan: `consumes` on each `Register` (each emitter — only `registerPsk` — consumes
+`Fr n`), `freshUnique n` (both consume the same `Fr n`, so the steps coincide),
+then `contra` (`#i = #j` vs `#i ≠ #j`), which the checker infers.
+-/
+
+/-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
+def regQ_ab : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 2]
+
+/-- `Register(c,d,n)` as a pattern, sharing `n=?2`, with `c=?3, d=?4`. -/
+def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 3, mv 4, mv 2]
+
+/-- The refutation **plan** for the register collision.  Linear: two `consumes` reductions
+surfacing `Fr n ∈ premise` at `i` and `j`, then `freshUnique` adding `#i = #j`, whose only
+branch the contra closer discharges. -/
+def registerPlan : Refutation.Plan protocolSig :=
+  .reduce (.consumes regQ_ab (.Fr (mv 2)) 3)
+    [.reduce (.consumes regQ_cd (.Fr (mv 2)) 5)
+      [.reduce (.freshUnique (mv 2)) []]]
+
+/-- **Replaying `registerPlan` by hand** through the framework's verified
+reduction/closer lemmas — `actionConsumesFactCS_sound` (the `consumes` reduction),
+`fresh_consumed_unique` (the `freshUnique` reduction), `omega`-via-`exact` (the
+`contra` closer). No new infrastructure: the refutation vocabulary alone proves it.
+
+MinimalPSK's carrier folds the model's `equations:` in, so normalization is not the
+identity and the *legacy* identity-gated bridge no longer applies; the theory-aware
+`actionConsumesFactCS_sound` does (same scan, the conditional law in place of the flag).
+The consumed fact it surfaces is the normalized one, `Fr(normTerm n)` — all a collapsing
+carrier pins — which is exactly what `fresh_consumed_unique` needs, at that term. -/
+theorem register_fresh_unique_refute :
+    tamarinCheckerProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  intro a b c d n i j dt htr hfu hAnd
+  obtain ⟨hi, hj⟩ := hAnd
+  set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
+    with hqv
+  -- view the two observations as `regQ_*.eval qv`
+  have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.Register [a, b, n] := by
+    simp [regQ_ab, GActionPattern.eval, GTermPattern.eval, mv, qv]
+  have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.Register [c, d, n] := by
+    simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
+  rw [← hAi] at hi
+  rw [← hAj] at hj
+  -- the checker's own reading of an observation *is* `evalT` of the query pattern
+  have hi' : dt.actionAtIdx (regQ_ab.evalT registry.theory qv) i := hi
+  have hj' : dt.actionAtIdx (regQ_cd.evalT registry.theory qv) j := hj
+  -- `consumes` ×2 : each `Register` emitter consumes `Fr n` (linear)
+  have hci := actionConsumesFactCS_sound registry (A := regQ_ab) (L := .Fr (mv 2)) (off := 3)
+    (by decide) (by decide) (by decide) htr qv hi'
+  have hcj := actionConsumesFactCS_sound registry (A := regQ_cd) (L := .Fr (mv 2)) (off := 5)
+    (by decide) (by decide) (by decide) htr qv hj'
+  rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hci
+  rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hcj
+  have hFr : (GFactPattern.Fr (mv 2)).evalT registry.theory
+      (fun m => registry.theory.normTerm (qv m))
+      = GFact.Fr (registry.theory.normTerm n) := by
+    simp only [GFactPattern.evalT, GFactPattern.eval, GTermPattern.eval, mv, qv,
+      List.getD_cons_succ, List.getD_cons_zero]
+    rw [registry.theory.normFact_eq]
+    exact congrArg GFact.Fr (registry.theory.normTerm_idempotent n)
+  rw [hFr] at hci hcj
+  -- `freshUnique` : both consume the same `Fr n`, so the steps coincide → `#i = #j`
+  -- (`contra` would refute `#i ≠ #j`; here the goal is the equality directly)
+  have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
+  exact fresh_consumed_unique hwf htr hfu hi'.1 hj'.1 hci hcj
+
+/-- The **same** collision lemma, by the structural `checkPlan` / `checkPlan_sound` (recursion
+on the `Plan` datatype) on `registerPlan`: `check` negates the goal, seeds the constraint
+context with the two observations and the index disequality, and has the kernel evaluate the
+checker on the plan. -/
+theorem register_fresh_unique_check :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  check registerPlan
+
+/-! ### The shallow statement shape through `check`
+
+`tamarinCheckerProperty` states a property over the model's traces directly.  `check` enters
+it through the same front end as `tamarinProperty`: the universal prefix and the antecedent are
+introduced, and the consequent stays the goal. -/
+
+/-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
+def runningQ : GActionPattern protocolSig :=
+  .ProtoAction .Running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+/-- The existential consequent's plan: the only emitter of the `Running` antecedent,
+`i1Send`, logs the `Fresh(n)` witness in the same step, so one `actionOrigin` refutes the
+negation. -/
+def runningOriginPlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin runningQ) []
+
+example :
+    tamarinCheckerProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+  check runningOriginPlan
+
+example :
+    tamarinCheckerProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  check registerPlan
+
+/-!
+## The plan of §1–§3
+
+A `Running` the commit agrees with and the commit itself consume the same fresh nonce — the
+`Running` step directly, the commit through its `i1Send` producer — so `freshUnique` collides
+the producer with the `Running` step, and the producer edge orders it below the commit.  The
+plan stops there, at one leaf.
+-/
+
+/-- `Commit("I","R",⟨⟨A,B⟩,t⟩)` with `A=?0, B=?1, t=?2`. -/
+def commitQA : GActionPattern protocolSig :=
+  .ProtoAction .Commit [constP "I", constP "R", pairP (pairP (mv 0) (mv 1)) (mv 2)]
+
+/-- The chase: both observations to their emitters, the commit's state fact to its producer
+`i1Send`, and the collision of the two consumers of `Fr t`. -/
+def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
+  .reduce (.actionOrigin runningQ)
+    [.reduce (.actionOrigin commitQA)
+      [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
+        [.reduce (.freshUnique (mv 2))
+          [.close .contra]]]]
 
 /-!
 ## 1. `check` — the whole refutation is ONE decidable step
 
 `check` reflects the negated property into a constraint context and discharges
 it with a single kernel `decide` on `checkPlan … = true`, lifted to the goal by
-`checkPlan_sound`.  The plan (`nonceSecrecyFullPlan`) is *fully closed*: every
-leaf ends in `.close .contra`, recognised by the syntactic `checkCloser`,
-including the reveal-escape bookkeeping (`stepActionEq → rewriteObserved →
-or-escape closer`).
+`checkPlan_sound`.  The plan must be *fully closed*: every leaf has to be recognised by the
+syntactic `checkCloser`.  Here the leaf holds the negated consequent `¬(#j < #i)` next to the
+slot equation `#j = #p` of the collision and the producer edge `#p < #i`, which the checker's
+own ordering refutes (`orderClash`).
 
-**Info view:** place the cursor at the start of `check …` to see the single
-`⊢ nonceSecrecyProperty`-shaped goal; place it just after — the goal is gone in
-one opaque step.  There are no intermediate goals: the entire proof lives inside
-the kernel evaluation of `checkPlan`.
+**Info view:** place the cursor at the start of `check …` to see the single goal; place it
+just after — the goal is gone in one opaque step.  There are no intermediate goals: the entire
+proof lives inside the kernel evaluation of `checkPlan`.
 -/
-set_option maxRecDepth 8000 in
-theorem secrecy_check : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check nonceSecrecyFullPlan using minimalPSKSources
+theorem running_before_commit :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> #j < #i := by
+  check runningBeforeCommitPlan
 
 /-!
 ## 2. `check_open_partial` — the decidable SPINE, with the leaves handed back
 
-`check_open_partial` uses the *shortened* plan (`nonceSecrecyFullPlanShort`): its
-reveal-escape bookkeeping suffix is dropped, so the three compromise leaves are
-**not** closed by `checkCloser`.  The spine is still kernel-checked exactly as
-in `check`, but each open leaf is realized as an ordinary Lean goal — the
-compromise context turned into hypotheses (`tv`, `iv`, and `henv` : the
-conjunction of the leaf's constraints), reduced to `⊢ False`.
+The weaker statement that the commit is not before the `Running`, on the same plan.  Its leaf
+holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle, which the checker's closer does not look
+for, so `check` rejects the plan (the `example` below).  `check_open_partial` still has the
+kernel check the spine exactly as `check` does, and realizes the open leaf as an ordinary Lean
+goal — the leaf's context turned into hypotheses (`tv`, `iv`, and `henv` : the conjunction of
+the leaf's constraints), reduced to `⊢ False`.
 
-**Info view (the interactive showpiece):** put your cursor on the blank line
-immediately **after** `check_open_partial` and **before** the `·` bullets.  The info
-view shows the **three open leaf goals** — you can read off the realized
-`Reveal`/`Register`/`Honest` observations and the negated escape that the leaf
-must contradict.  This is the constraint store made visible: what the fixed
-cocktail (or a human) then has to discharge.
+**Info view (the interactive showpiece):** put your cursor on the line immediately **after**
+`check_open_partial`.  The info view shows the **open leaf goal** — you can read off the
+realized observations, the producer edge and the slot equation.  This is the constraint store
+made visible: what the fixed cocktail (or a human) then has to discharge.
 -/
 set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-theorem secrecy_check_open_hatch : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check_open_partial nonceSecrecyFullPlanShort using minimalPSKSources
-  -- ┌─ CURSOR HERE: the info view shows the 3 open compromise leaves,
-  -- │  each `tv iv henv ⊢ False`, with the realized constraints in `henv`.
-  -- └─ Below, we discharge them by hand / with `grind` (any tactic works —
-  --    these are ordinary goals now):
-  · -- responder escape leaf: name the `stepActionEq` agent equations, then close
-    grind
-  · grind
-  · grind
+theorem commit_not_before_running_hatch :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> not (#i < #j) := by
+  check_open_partial runningBeforeCommitPlan
+  -- ┌─ CURSOR HERE: the info view shows the open leaf, `tv iv henv ⊢ False`, with the
+  -- │  realized constraints in `henv`.
+  -- └─ It is an ordinary goal now, and any tactic works: the three ordering facts are
+  --    linear arithmetic.
+  omega
+
+/-- The syntactic closer does not close that leaf, so the fully-reified `check` rejects the
+plan. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All A B t #i #j.
+          Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+            ==> not (#i < #j) := by
+      check runningBeforeCommitPlan
+  trivial
 
 /-!
 ## 3. `check_open` — same spine, leaves closed by the fixed cocktail
@@ -93,14 +230,15 @@ automatically.  Nothing is left for the user.
 
 **Info view:** identical to `check` from the outside — the goal closes with no
 residual goals — but the proof is now *spine `decide` + one kernel proof per
-leaf* rather than one monolithic `decide`.  Compare its elaboration time with
-`secrecy_check`: the spine is cheaper, the leaves pay `grind`.
+leaf* rather than one monolithic `decide`.
 -/
 set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-theorem secrecy_check_open : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check_open nonceSecrecyFullPlanShort using minimalPSKSources
+theorem commit_not_before_running :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> not (#i < #j) := by
+  check_open runningBeforeCommitPlan
 
 /-!
 ## 4. Interactive mode — step through the reductions, watch the constraint store
@@ -112,7 +250,7 @@ constraint store (`⊢ CtxRealized registry dt ctx → False`) evolve in the inf
 the plan literal read as a tactic script.
 
 We demo it on the simplest refutation, the register-collision `#i = #j`, so every
-step is legible (nonce secrecy works the same way but its contexts are large).
+step is legible.
 `refute_enter` numbers the universal term variables in binder order, so for
 `All a b c d n …` the observation patterns are `a=0, b=1, c=2, d=3, n=4`: -/
 
@@ -120,8 +258,6 @@ step is legible (nonce secrecy works the same way but its contexts are large).
 private def iobsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
 /-- `Register(c,d,n)` in `refute_enter`'s binder-order numbering. -/
 private def iobsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
-
-set_option maxRecDepth 8000
 
 /-- **The showpiece.**  Put your cursor at the start of each line and watch the
 goal in the info view:
@@ -134,7 +270,7 @@ goal in the info view:
 * after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1`;
 * after `rclose` — the closer refutes `#0 = #1` against `¬(#0 = #1)`; goal solved.
 
-The whole script is exactly `registerPlan` (from `RefutationPlans`) read top-to-bottom. -/
+The whole script is exactly `registerPlan` (above) read top-to-bottom. -/
 theorem register_collision_interactive :
     tamarinProperty
       All a b c d n #i #j.
@@ -164,8 +300,10 @@ All three are kernel-checked and axiom-clean.  `check` decides the whole plan;
 decides the spine and lets you finish the leaves interactively — the leaves are
 the *only* difference, and it is visible above in the info view.
 -/
-#print axioms secrecy_check
-#print axioms secrecy_check_open
-#print axioms secrecy_check_open_hatch
+#print axioms register_fresh_unique_refute
+#print axioms register_fresh_unique_check
+#print axioms running_before_commit
+#print axioms commit_not_before_running
+#print axioms commit_not_before_running_hatch
 
 end Tamalean.Test.Checker.CheckVsCheckOpen

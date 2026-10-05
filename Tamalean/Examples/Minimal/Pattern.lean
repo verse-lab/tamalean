@@ -4,8 +4,8 @@ import Tamalean.Examples.Minimal.MinimalPSK
 /-!
 # MinimalPSK: pattern helpers
 
-Term patterns over the MinimalPSK signature, and the helpers the sources and the plans build
-them with.  The smoke tests of the pattern layer are in
+Term patterns over the MinimalPSK signature, and the helpers the tests build them with, in
+plans and contexts.  The smoke tests of the pattern layer are in
 `Tamalean/Test/Semantics/Patterns.lean`.
 -/
 

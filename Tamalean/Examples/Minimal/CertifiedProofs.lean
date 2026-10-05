@@ -1,11 +1,14 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The corpus, proved automatically **and** kernel-checked
 
 `certify` states the property and nothing else — the plan is synthesized, not
-written — yet the proofs below carry only Lean's own axioms:
+written — and the sources are the ones the frontend derives from the registry
+(`RegistrySources.derivedDefaultSources…`, registered as the registry's `DefaultSources` in
+`MinimalPSK.lean`): no proof below has a `using` clause.  Yet the proofs carry only Lean's own
+axioms:
 
 | tactic     | search runs        | plan checked by | axioms    |
 |------------|--------------------|-----------------|-----------|
@@ -20,16 +23,16 @@ a wrong one cannot yield a theorem, only a failure.
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
 secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, except the
-exists-trace `executable` (`SpthyLemmas.lean`).
+exists-trace `executable` (`SpthyLemmas.lean`), and so are both statements of
+`Properties.lean`.  This file is the regression of the derived sources: a lemma that needed a
+hand-written source or plan would fail here.
 -/
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
-open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Examples.Minimal.AnchoredIntegration
-open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
+open Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty nonceSecrecyWoHonestyProperty)
 
 set_option maxRecDepth 8000 in
 /-- Reachability: a `Running` claim implies the protocol's `Fresh` action for the nonce,
@@ -167,12 +170,20 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
+/-- Nonce secrecy with the weaker escape, `Ex X #r. Reveal(X) @ #r`. -/
+theorem nonce_secrecy_wo_honesty : nonceSecrecyWoHonestyProperty := by
+  unfold nonceSecrecyWoHonestyProperty
+  certify
+
 -- All depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.
 #print axioms running_implies_fresh
 #print axioms register_fresh_unique
 #print axioms injective_agreement_A
 #print axioms commit_injective_forall
 #print axioms nonce_secrecy
+#print axioms nonce_secrecy_wo_honesty
 #print axioms noninjective_agreement_A
 #print axioms noninjective_agreement_B
 #print axioms running_implies_fresh_full

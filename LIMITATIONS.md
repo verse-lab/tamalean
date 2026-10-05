@@ -266,12 +266,9 @@ The structural refutation checker's attacker-deduction chase has these pieces:
 More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
 produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
 No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
-now proves the well-founded kernel for a finite cyclic cover (back-edges are
-sound because every followed premise lies before its producer), and
-`Tamalean/Examples/Minimal/NonceSecrecy.lean` constructs a path-sensitive KD
-extraction boundary with explicit decryption-key obligations. MinimalPSK packages
-that semantic result as six hand-written AND--OR refinements with their
-soundness theorems (`minimalPSKSources`, `NonceSources.lean`). The framework now also derives such
+proves the well-founded kernel for a finite cyclic cover (back-edges are
+sound because every followed premise lies before its producer). What bounds the
+chase in a proof is a source refinement, and the framework derives such
 refinements: for standard registries (`GRuleRegistry.Standard`: `DerivedSources`,
 `Anchoring`, `KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
 facts, also over an equational builtin's rules (`StandardWith`:
@@ -284,9 +281,10 @@ hold names, from the largest set of fact positions that always hold a fresh name
 (`derivedDefaultSources`) as the `DefaultSources` of every model without an
 equational builtin whose registry checks pass. Otherwise it records why as the
 registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
-want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK's `minimalPSKSourcesFlat` (`AnchoredIntegration.lean`)
+want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK (`MinimalPSK.lean`)
 and the model read from `minimal.spthy` (`Tamalean/Test/Spthy/MinimalSpthy.lean`)
-use it. Models over an equational builtin get no derived sources (their
+use it, and neither has a hand-written refinement
+(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (their
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
@@ -303,8 +301,8 @@ nonce (syntactically, or after substituting the context's definitions under a
 carrier that keeps equations), so no pair has to be selected.
 
 These gaps do not block any of the `minimal.spthy` security lemmas: the secrecy
-and agreement tiers (including injective agreement) are proved by hand-written
-plans (`Tamalean/Test/Checker/RefutationPlans.lean`) and by `certify` (`CertifiedProofs.lean`).
+and agreement tiers (including injective agreement) are proved by `certify`
+(`CertifiedProofs.lean`).
 
 ### 3.1 Deliberate differences from Tamarin: `fr` logs an action, and freshness is stated on it
 
@@ -974,19 +972,22 @@ In `Tamalean.Examples.Minimal`:
   (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
   all-traces lemma of the model read from the file itself
   (`Tamalean/Test/Spthy/MinimalSpthy.lean`), by bare `certify` over the sources the
-  frontend derives from its registry;
-- hand-written plans over the hand-written `minimalPSKSources` remain as
-  regression tests of the checker (`Tamalean/Test/Checker/RefutationPlans.lean`): the first target
-  `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)` is proved
-  by the accepted finite `nonceSecrecyWoHonestyPlan`, and the full
-  `nonce_secrecy`, both noninjective agreement lemmas, and injective agreement
-  by their own plans; the full running/fresh-or-reveal statement is proved by
-  `certify` there: it is about MinimalPSK's own `Fresh` action, which its
-  initiator logs (as in `minimal.spthy`), not the built-in `Fresh` that the
-  attacker's `fr` rule logs (§3.1).
+  frontend derives from its registry. The running/fresh-or-reveal statement is
+  about MinimalPSK's own `Fresh` action, which its initiator logs (as in
+  `minimal.spthy`), not the built-in `Fresh` that the attacker's `fr` rule logs
+  (§3.1);
+- the weaker first target
+  `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)`
+  (`nonceSecrecyWoHonestyProperty`) is proved by `certify` too;
+- MinimalPSK has no hand-written sources and no stored plans: no proof in
+  `CertifiedProofs.lean` has a `using` clause, so that file is the regression of
+  the derived sources. The plan-taking tactics (`check`, `check_open`,
+  `check_open_partial`, the step tactics) are tested on plans of a few nodes
+  (`Tamalean/Test/Checker/CheckVsCheckOpen.lean`).
 
-Every `minimal.spthy` lemma that holds is now covered. The stored plans'
-fresh-meta indices depend on the checker's deterministic freshening.
+Every `minimal.spthy` lemma that holds is now covered. The small plans of the
+tactic tests name fresh metavariables by index, which depends on the checker's
+deterministic freshening.
 
 ## 11. Rough difficulty of lifting matcher limitations
 

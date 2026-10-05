@@ -1,4 +1,4 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.MinimalPSK
 import Tamalean.Examples.Minimal.ExampleTraces
 import Tamalean.Engine.Tactics.RefutationInteractive
 
@@ -24,7 +24,7 @@ This file pins them down on MinimalPSK:
 
 namespace Tamalean.Test.Semantics.FreshLabel
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.AnchoredIntegration
+open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## The rule -/
 

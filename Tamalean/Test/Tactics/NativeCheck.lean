@@ -1,4 +1,5 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Properties
+import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # `tamalean.nativeCheck` — the development mode
