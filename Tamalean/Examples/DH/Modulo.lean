@@ -14,8 +14,10 @@ import Tamalean.Theories.DHGroup
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
 
 `dhE` is their union, and `DH.registry`'s carrier is faithful to it (`registry_faithful`).
-Every statement in `Properties.lean` is about `DH.registry` and therefore modulo `dhE`.
-`verifyEq_mem` checks by `decide` that the verify equation is among them.
+Every statement in `Properties.lean` is about `DH.registry` and therefore modulo `dhE`
+(`ModuloTheory.equations registry` is `dhE` by `rfl`; `Tamalean/Test/Frontend/DHModel.lean` pins
+that and the parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation
+is among them.
 
 ## Where the proofs run
 
@@ -65,21 +67,14 @@ rules), the model's six destructor equations, and the ground equation
 abbrev dhE : Normalization.Equations protocolSig.toGTermSignature :=
   rtheory.equations
 
-/-- The builtin half of it is Tamarin's own DH theory… -/
-example : (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations
-    = Tamalean.Theories.DHGroup.eqs dhSyms := rfl
-
-/-- …and `dhE` is that, the model's six destructor equations, and the ground equation. -/
+/-- `dhE` is Tamarin's own DH theory, the model's six destructor equations, and the ground
+equation. -/
 theorem dhE_eq :
     dhE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
   erw [rtheory, withGround_equations]
   rfl
-
-/-- It is exactly the registry's theory, and the equations its statements are about. -/
-example : registry.theory = GTheory.ofRTheory rtheory := rfl
-example : ModuloTheory.equations registry = dhE := rfl
 
 /-- The upstream ground equation, as a pattern pair. -/
 def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
@@ -89,17 +84,8 @@ def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
 /-- **`verify(sign(m, k), pk(k)) = true` is one of the model's equations.** -/
 theorem verifyEq_mem : verifyEq ∈ dhE := by decide
 
-/-- …and so it is one of the equations `tamarinProperty` statements are modulo. -/
+/-- …and so it is one of the equations the statements of `Properties.lean` are modulo. -/
 theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry := by decide
-
-/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.
-Commutation of exponents alone does not give it. -/
-example : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
-    protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
-
-/-- A sample of the destructor part: `extract(sign(m, k)) = m`. -/
-example : ((.func Fun.extract [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]], .metaVar ⟨0⟩) :
-    protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
 
 /-- **Faithfulness of the registry's carrier to all of `dh.spthy`'s equations**: two terms
 have the same normal form exactly when they are equal modulo `dhE`.  This rests on the
@@ -114,8 +100,6 @@ theorem registry_faithful :
 /-- The equations of the base model: `dhE` without the verify equation. -/
 abbrev baseE : Normalization.Equations protocolSig.toGTermSignature :=
   baseRtheory.equations
-
-example : baseE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
 
 theorem baseRegistry_faithful :
     Normalization.IsNormalizingFor baseE baseRegistry.theory.normTerm :=

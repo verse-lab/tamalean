@@ -7,7 +7,8 @@ import Tamalean.Core
 `Model.lean` translates every rule of
 [`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/main/dh/model/dh.spthy).
 This file states that theory's source lemma and six trace lemmas in the
-framework's own vocabulary, one `def … : Prop` per upstream `lemma`.  The proofs
+framework's own vocabulary: per upstream `lemma`, its formula (`…Formula`), written once, and
+the statement `def … : Prop` that the formula holds modulo the model's equations.  The proofs
 are assembled in `Lemmas.lean`; this file is the
 statement surface, so that what is proved downstream can be read against the
 upstream text without a proof script in the way.
@@ -55,7 +56,17 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 
 /-! ## The lemmas
 
-Each `def` below is one `lemma` of `dh.spthy`, in source order. -/
+Each formula and `def` below is one `lemma` of `dh.spthy`, in source order.  A trace lemma's
+statement is `ModuloTheory.Holds registry φ` for its formula `φ`, which is what
+`tamarinProperty` abbreviates; the proofs run on the formula over the base model
+(`Certified.lean`, `Types.lean`). -/
+
+/-- The formula of `lemma types [sources]`. -/
+abbrev typesFormula : TraceFormula protocolSig :=
+  tamarinFormula
+    All y m #i.
+      IN_ALICE(y, m) @ #i
+        ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
 
 /-- `lemma types [sources]` — the upstream *source* lemma: the peer share Alice
 accepts was either already attacker-derivable, or the whole signed message came
@@ -66,26 +77,24 @@ refine the precomputed sources rather than being a property of interest.  The
 framework's corresponding device is a `SourceRefinement` (see `SourceSets.lean`);
 stating it *also* as a trace property, as here, is what lets it be proved and
 read like the other lemmas. -/
-def types : Prop :=
-  tamarinProperty
-    All y m #i.
-      IN_ALICE(y, m) @ #i
-        ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
+def types : Prop := ModuloTheory.Holds registry typesFormula
 
-/-- `lemma ni_agreement_init` — non-injective agreement from the initiator's
-side: some responder ran on the initiator's key, or an endpoint is corrupted. -/
-def niAgreementInit : Prop :=
-  tamarinProperty
+/-- The formula of `lemma ni_agreement_init`. -/
+abbrev niAgreementInitFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All A B x #i.
       Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
         ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-/-- `lemma i_agreement_init` — injective agreement: as above, plus at most one
-`Commit` per key. -/
-def iAgreementInit : Prop :=
-  tamarinProperty
+/-- `lemma ni_agreement_init` — non-injective agreement from the initiator's
+side: some responder ran on the initiator's key, or an endpoint is corrupted. -/
+def niAgreementInit : Prop := ModuloTheory.Holds registry niAgreementInitFormula
+
+/-- The formula of `lemma i_agreement_init`. -/
+abbrev iAgreementInitFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All A B x #i.
       Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
         ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
@@ -93,18 +102,25 @@ def iAgreementInit : Prop :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-/-- `lemma ni_agreement_resp` — the responder's mirror of `niAgreementInit`. -/
-def niAgreementResp : Prop :=
-  tamarinProperty
+/-- `lemma i_agreement_init` — injective agreement: as above, plus at most one
+`Commit` per key. -/
+def iAgreementInit : Prop := ModuloTheory.Holds registry iAgreementInitFormula
+
+/-- The formula of `lemma ni_agreement_resp`. -/
+abbrev niAgreementRespFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All A B x #i.
       Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
         ==> (Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-/-- `lemma i_agreement_resp` — the responder's mirror of `iAgreementInit`. -/
-def iAgreementResp : Prop :=
-  tamarinProperty
+/-- `lemma ni_agreement_resp` — the responder's mirror of `niAgreementInit`. -/
+def niAgreementResp : Prop := ModuloTheory.Holds registry niAgreementRespFormula
+
+/-- The formula of `lemma i_agreement_resp`. -/
+abbrev iAgreementRespFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All A B x #i.
       Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
         ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
@@ -112,15 +128,21 @@ def iAgreementResp : Prop :=
           | (Ex #k. Corrupt(A) @ #k)
           | (Ex #l. Corrupt(B) @ #l)
 
-/-- `lemma forward_secrecy` — the agreed key stays secret unless an endpoint was
-corrupted *before* the session. -/
-def forwardSecrecy : Prop :=
-  tamarinProperty
+/-- `lemma i_agreement_resp` — the responder's mirror of `iAgreementInit`. -/
+def iAgreementResp : Prop := ModuloTheory.Holds registry iAgreementRespFormula
+
+/-- The formula of `lemma forward_secrecy`. -/
+abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All A B m #i.
       Secret(A, B, m) @ #i
         ==> (not (Ex #j. K(m) @ #j))
           | (Ex #j. Corrupt(A) @ #j & #j < #i)
           | (Ex #k. Corrupt(B) @ #k & #k < #i)
+
+/-- `lemma forward_secrecy` — the agreed key stays secret unless an endpoint was
+corrupted *before* the session. -/
+def forwardSecrecy : Prop := ModuloTheory.Holds registry forwardSecrecyFormula
 
 /-- The agreement data `<A, B, k>`, as the frontend builds it (right-nested pairs), over
 the metavariables `A ?0`, `B ?1`, `k ?2`. -/

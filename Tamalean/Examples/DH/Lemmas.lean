@@ -25,7 +25,8 @@ the kernel (`Certified.lean`): `certify`, with no protocol-specific proof.  Wher
 a sources lemma, proved by hand by induction over the trace (Tamarin proves it by induction
 too).
 
-The six trace lemmas are `tamarinProperty`s, i.e. statements **modulo the equations**.  They
+The six trace lemmas are `ModuloTheory.Holds DH.registry φ` for their formulas `φ` (what
+`tamarinProperty` abbreviates), i.e. statements **modulo the equations**.  They
 are over equivalence classes and consult no normalizer (`ModuloTheory.Holds`).  Each is proved
 in the checker's normalized reading over the base model `DH.baseRegistry`, which has the same
 rules and every equation except the verify equation.  The proof is then transferred by

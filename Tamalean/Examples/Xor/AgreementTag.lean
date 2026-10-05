@@ -576,19 +576,10 @@ end Invariant
 
 /-! ## `noninjectiveagreementTAG` -/
 
-/-- The upstream lemma's formula. -/
-abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
-  tamarinFormula
-    All t #i.
-      Commit(⟨"T", ⟨"R", t⟩⟩) @ #i
-        ==> (Ex #j. Running(⟨"T", ⟨"R", t⟩⟩) @ #j)
-
-/-- It is the formula of the statement in `Properties.lean`. -/
-example : Properties.noninjectiveagreementTAG =
-    ModuloTheory.Holds registry noninjectiveagreementTAGFormula := rfl
-
-/-- **`noninjectiveagreementTAG`, in the checker's (normalized) reading.** -/
-theorem noninjectiveagreementTAG_checker : noninjectiveagreementTAGFormula.Holds registry := by
+/-- **`noninjectiveagreementTAG`, in the checker's (normalized) reading**, on the upstream
+lemma's formula (`Properties.noninjectiveagreementTAGFormula`). -/
+theorem noninjectiveagreementTAG_checker :
+    Properties.noninjectiveagreementTAGFormula.Holds registry := by
   intro dt htr hfu
   simp only [TraceFormula.evalT]
   intro t _ i hCommit

@@ -33,7 +33,7 @@ What is checked here:
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
 * the forbidden pattern closing a leaf that names a coerced pair;
-* `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace (`CertifiedProofs`), proved by
+* `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace (`certify` must fail on it), proved by
   `certify` as an explicit statement over non-redundant traces, in one split; stated over every
   trace it still fails, and the failure says how to state Tamarin's reading;
 * the proofs' axioms.
@@ -238,11 +238,24 @@ set_option maxRecDepth 8000 in
 /-- **`KU(<'1', x>) ⇒ KU(x)` over non-redundant traces**: Tamarin's reading of the lemma, where no
 pair is coerced.  `certify` splits the logged pair into its components' `KU`, and the component's
 `KU(x)` contradicts the negated consequent: a plan of one step.  Over every trace the same
-lemma is false (`CertifiedProofs`). -/
+lemma is false (the `example` below). -/
 theorem ku_pair_component :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify
+
+/-- **Where Tamalean's semantics differ from Tamarin's.**  In Tamarin, the attacker knowing
+`<'1', x>` means he knows `x`: a pair is never coerced from deconstruction knowledge (normal-form
+condition N2), so the action `KU(<'1', x>)` is always preceded by `KU(x)`.  Tamalean's traces
+are not restricted to normal form, and the property is false in them: after a reveal of the
+key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and coerces that
+to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify` must fail on it. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+      certify
+  trivial
 
 open Lean Elab Tactic in
 /-- `guard_plan_exactly "t₁" … "tₙ"` fails unless the plan the search synthesizes at the current

@@ -363,7 +363,7 @@ set_option maxHeartbeats 1000000 in
 a plan: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
     ModuloTheory.Holds Tamalean.Examples.DH.DH.baseRegistry
-      Tamalean.Examples.DH.Certified.niAgreementInitFormula := by
+      Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
   refute_enter
   have _hn := hnonredundant
   certify_leaf
