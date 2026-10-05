@@ -1,5 +1,7 @@
 import TamaleanDHExample.Model
 import TamaleanDHExample.Modulo
+import TamaleanDHExample.NormalizeDemo
+import TamaleanDHExample.Obstacles
 import TamaleanDHExample.Properties
 import TamaleanDHExample.SourcesGroup
 import TamaleanDHExample.Trace

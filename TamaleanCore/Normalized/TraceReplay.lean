@@ -18,7 +18,7 @@ conditions of `GTransition`.
 
 A replay does not establish fresh-name uniqueness (`GDetailedTrace.FreshUnique`), which
 `GRuleRegistry.existsTrace` also asks of its witness.  That is a separate check, also by
-`decide`: `GDetailedTrace.freshUnique_of_occ`, as `TamaleanMinimalExample.DhTrace` uses it.
+`decide`: `GDetailedTrace.freshUnique_of_occ`, as `TamaleanMinimalExample.Merges` uses it.
 -/
 
 namespace TamaleanCore

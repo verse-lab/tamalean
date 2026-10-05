@@ -20,14 +20,9 @@ Everything one binary symbol's spine theory needs, generic in the symbol:
   explicit hypotheses here (`hanti`, `htot`, `htrans`), exactly as the DH development
   did; `TermOrder` discharges them.
 
-This was the DH normalizer's spec §3 (`DH.Spine`) and §4 (`DH.Fix`), plus two shape lemmas
-from DH's determinate matching, verbatim: the development never used anything about DH
-beyond the name of its symbol, which keeps its historical binder name `exp` here.
-`DH.Spine` and `DH.Fix` re-export every name (and alias `dhEq`/`dhTop`/`IsExpApp` to
-`towerEq`/`towerTop`/`IsApp`), so the DH proofs are unchanged clients.  What is *not*
-here is anything mentioning `dhNorm` by name (`Fix.dhNorm_eq_norm`) and the DH
-`equations_agree`/`NormalizerCert` instance itself — those live in the separate DH
-theory library, which core never imports.
+This was an earlier DH normalizer's spec, plus two shape lemmas from its determinate
+matching, verbatim: the development never used anything about DH beyond the name of its
+symbol, which keeps its historical binder name `exp` here.
 -/
 
 namespace TamaleanCore.Spine

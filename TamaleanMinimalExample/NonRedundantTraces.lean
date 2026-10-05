@@ -1,6 +1,5 @@
 import TamaleanMinimalExample.AnchoredIntegration
-import TamaleanMinimalExample.DhSources
-import TamaleanMinimalExample.DhProperties
+import TamaleanDHExample.Certified
 import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
@@ -110,10 +109,10 @@ example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] =
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 
--- The Diffie-Hellman model has criteria too: pairing and the merges, without eager splitting.
+-- The Diffie-Hellman model has criteria too: normal construction, pairing and the merges.
 run_meta do
   let inst? ← Lean.Meta.synthInstance?
-    (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Dh.registry])
+    (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``TamaleanDHExample.DH.registry])
   if inst?.isNone then throwError "the Diffie-Hellman model has no `HasRedundancyCriteria` instance"
 
 /-! ## Statements over non-redundant traces -/
@@ -360,10 +359,11 @@ theorem first_payload_pair_certify :
   certify
 
 set_option maxHeartbeats 1000000 in
-/-- A lemma of the Diffie-Hellman model, entered without a plan: over its non-redundant traces,
-through the bridge. -/
-theorem dh_ni_agreement_init_bridged : DhProperties.niAgreementInit := by
-  unfold DhProperties.niAgreementInit
+/-- A lemma of the Diffie-Hellman model, `ni_agreement_init` over its base model, entered without
+a plan: over its non-redundant traces, through the bridge. -/
+theorem dh_ni_agreement_init_bridged :
+    ModuloTheory.Holds TamaleanDHExample.DH.baseRegistry
+      TamaleanDHExample.Certified.niAgreementInitFormula := by
   refute_enter
   have _hn := hnonredundant
   certify_leaf

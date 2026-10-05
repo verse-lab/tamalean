@@ -1,8 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active stack, `TamaleanEngine` and
-`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30. It does
-not describe the legacy `Tamalean` library.
+`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30.
 
 The distinction between the following statuses matters:
 
@@ -686,7 +685,7 @@ and whether the checker's evidence lets them split a logged pair eagerly (below)
 |---|---|---|---|---|---|---|
 | no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ |
 | ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – |
-| multiset union or the exponent-commutation fragment, with or without ground equations | – | ✓ | ✓ | – | ✓ | – |
+| multiset union, with or without ground equations | – | ✓ | ✓ | – | ✓ | – |
 | Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – |
 
 Pairing is Tamarin's
@@ -705,8 +704,8 @@ checker's evidence for eager splitting (below): there only `ku_pair` constructs 
 pair, so a logged `KU(<a, b>)` always follows the logged `KU(a)` and `KU(b)`. The
 kernel decides that law once per model: a structural normalizer has it (a model
 without an equational builtin), a rewrite theory has it when every constructor is
-argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union and the
-exponent-commutation fragment, whose AC normal forms keep the root), and a ground
+argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union, whose AC
+normal forms keep the root), and a ground
 layer keeps the law of the theory below it, since a ground equation's right-hand
 side is a constant (`RTheory.withGround_keepsArgwiseRoots`). Under Diffie-Hellman or
 xor it fails: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under

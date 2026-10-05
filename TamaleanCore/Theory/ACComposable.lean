@@ -5,8 +5,8 @@ import TamaleanCore.Theory.SpineSubterm
 # The AC engine is composable
 
 `RTheory.ofAC A` satisfies the destructor layer's `Composable` obligations, for every AC
-specification `A`: so every builtin the AC engine provides (the empty theory, the
-exponent-commutation fragment, multiset) combines with a model's destructor equations.
+specification `A`: so every builtin the AC engine provides (the empty theory, multiset)
+combines with a model's destructor equations.
 -/
 
 namespace TamaleanCore.AC

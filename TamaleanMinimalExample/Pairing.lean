@@ -1,5 +1,4 @@
 import TamaleanMinimalExample.LemmaReuse
-import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
@@ -21,10 +20,10 @@ What is checked here:
   `DeconstructionFirst`), and the checker's evidence the model registers for them, eager
   splitting of `pair`;
 * which other models split eagerly: those whose normalizer brings no argument-wise head to the
-  root (`GTheory.KeepsArgwiseRoots`), over the exponent-commutation fragment, multiset union or a
-  ground equation; those over Diffie-Hellman or xor, where a construction can cancel to a pair,
-  through normal construction (`NormalConstruction`); and `KU(<'1', x>) ⇒ KU(x)` over a multiset
-  model's and a ground-equation model's non-redundant traces, by `certify`;
+  root (`GTheory.KeepsArgwiseRoots`), over multiset union or a ground equation; those over
+  Diffie-Hellman or xor, where a construction can cancel to a pair, through normal construction
+  (`NormalConstruction`); and `KU(<'1', x>) ⇒ KU(x)` over a multiset model's and a
+  ground-equation model's non-redundant traces, by `certify`;
 * the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
   message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
   projections, the components' coercions and `ku_pair`; the result replays, has the same labels
@@ -71,16 +70,9 @@ example (dt : GDetailedTrace S) :
 
 /-! ## Which models split eagerly -/
 
-/-- A model over the exponent-commutation fragment has pairing, and eager splitting: its
-normalizer keeps the head of every constructor (AC flattening of exponents keeps `exp` at the
-root), so it brings no pair to the root of another construction. -/
-example : ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := Dh.registry)) = [(.pair, 2)] := by decide
-
-example : (HasRedundancyCriteria.criteria (registry := Dh.registry)).patterns.map (·.name) =
-    ["illegalCoerce"] := rfl
-
-/-- So does a multiset model (AC union keeps `+` at the root)… -/
+/-- A multiset model has pairing, and eager splitting: its normalizer keeps the head of every
+constructor (AC union keeps `+` at the root), so it brings no pair to the root of another
+construction… -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := FrontendBuiltins.FbMset.registry)) =
       [(.pair, 2)] := by decide

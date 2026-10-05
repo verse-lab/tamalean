@@ -18,8 +18,8 @@ turns a construction at another symbol into a pair.  Where the law holds:
 * **A rewrite theory modulo AC** keeps the head of every symbol it declares shape-safe
   (`GTermPattern.GatedShape.shape`).  `RTheory.rootsKeptB` asks that every constructor be
   argument-wise or shape-safe, decidably, and `RTheory.keepsArgwiseRoots` is its soundness.
-  Multiset union and the exponent-commutation fragment pass, with any destructors on top: AC
-  flattening and sorting keep the root.
+  Multiset union passes, with any destructors on top: AC flattening and sorting keep the
+  root.
 * **A ground layer** on such a theory (`RTheory.withGround`) normalizes a ground head to itself
   or to a right-hand side, a quoted constant or a nullary symbol that is not argument-wise
   (`RTheory.withGround_keepsArgwiseRoots`), so it keeps the law of the theory below it.

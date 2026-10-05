@@ -1,58 +1,56 @@
-import TamaleanMinimalExample.DhTranslated
-import Theories.DH.Normalize
+import TamaleanDHExample.Model
 import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Proof.Sources.SourceSetsSound
 
 /-!
-# DH normalization in the translated model
+# DH normalization at every semantic boundary
 
-The user-facing input is the normalizer selected by `builtins: diffie-hellman`.
-The framework invokes it at every semantic ingress: rule premises, labels,
-conclusions, trace queries, and reachable-state queries.  Consequently the DH
-shared key — Alice's `Y^x` (with `Y = g^y`) and Bob's `X^y` (with `X = g^x`) —
-is represented by one syntactic normal form everywhere after rule evaluation.
-
-The current certified theory is intentionally narrower than Tamarin's complete
-DH message theory: it canonicalizes exponent towers modulo permutation of their
-exponents.  The translated model only uses that fragment; multiplication and
-inverses of exponents are not present in its signature.
+The registry selected by `builtins: diffie-hellman` normalizes at every semantic ingress: rule
+premises, labels, conclusions, trace queries, reachable-state queries, formulas and constraints.
+Consequently the DH shared key — Alice's `Y^x` (with `Y = g^y`) and Bob's `X^y` (with `X = g^x`)
+— is represented by one syntactic normal form, `g^(x*y)`, everywhere after rule evaluation.  The
+carrier is the model's whole theory (`registry.theory`): Tamarin's DH theory, with `dh.spthy`'s
+destructor equations and its ground equation on top.
 -/
 
-namespace TamaleanMinimalExample.DHNormalizeDemo
+namespace TamaleanDHExample.NormalizeDemo
 
-open TamaleanCore Theories.DH
+open TamaleanCore TamaleanDHExample.DH
 
-abbrev T := GTerm Dh.protocolSig.toGTermSignature
+abbrev T := GTerm protocolSig.toGTermSignature
 
 private def g : T := .const "g"
 private def x : T := .fresh 0
 private def y : T := .fresh 1
 private def z : T := .fresh 2
-private def e (a b : T) : T := .func Dh.Fun.exp [a, b]
+private def e (a b : T) : T := .func .exp [a, b]
+private def m (a b : T) : T := .func .mult [a, b]
 
-private def canonicalKey : T := e (e g x) y
+/-- The normal form of the shared key: base `g`, exponent the product `~0*~1`. -/
+private def canonicalKey : T := e g (m x y)
+/-- Alice's spelling of it, `(g^~1)^~0`. -/
 private def noncanonicalKey : T := e (e g y) x
 
--- The DH agreement: `(g^y)^x` and `(g^x)^y` share a normal form.
-example : dhNorm Dh.Fun.exp canonicalKey = dhNorm Dh.Fun.exp noncanonicalKey := by decide
+-- The DH agreement: `(g^y)^x` and `(g^x)^y` share a normal form, and it is `g^(x*y)`.
+example : registry.theory.normTerm (e (e g x) y) = registry.theory.normTerm noncanonicalKey := by
+  decide
+example : registry.theory.normTerm noncanonicalKey = canonicalKey := by decide
 
 -- The raw syntax is genuinely different before normalization.
-example : canonicalKey ≠ noncanonicalKey := by decide
+example : e (e g x) y ≠ noncanonicalKey := by decide
 
 -- Deeper towers commute in any exponent order.
 example :
-    dhNorm Dh.Fun.exp (e (e (e g x) y) z) = dhNorm Dh.Fun.exp (e (e (e g z) x) y) := by decide
+    registry.theory.normTerm (e (e (e g x) y) z)
+      = registry.theory.normTerm (e (e (e g z) x) y) := by decide
 
--- Distinct exponent multisets stay distinct (the procedure is not collapsing).
-example : dhNorm Dh.Fun.exp (e g x) ≠ dhNorm Dh.Fun.exp (e g y) := by decide
+-- Distinct exponents stay distinct (the procedure is not collapsing).
+example : registry.theory.normTerm (e g x) ≠ registry.theory.normTerm (e g y) := by decide
 
 -- Idempotence on these terms.
 example :
-    dhNorm Dh.Fun.exp (dhNorm Dh.Fun.exp (e (e g y) x))
-      = dhNorm Dh.Fun.exp (e (e g y) x) := by decide
-
--- The canonical form: base `g` with exponents sorted `[~0, ~1]`.
-#eval dhNorm Dh.Fun.exp (e (e g y) x)   -- exp(exp($g, ~0), ~1)
+    registry.theory.normTerm (registry.theory.normTerm noncanonicalKey)
+      = registry.theory.normTerm noncanonicalKey := by decide
 
 /-! ## Normalization at the semantic boundary
 
@@ -66,19 +64,19 @@ private def agentA : T := .const "A"
 private def roleI : T := .const "I"
 private def roleR : T := .const "R"
 
-private def rawSessionFact : GFact Dh.protocolSig :=
+private def rawSessionFact : GFact protocolSig :=
   .ProtoFact .Sk [agentA, noncanonicalKey]
 
-private def normalizedSessionFact : GFact Dh.protocolSig :=
+private def normalizedSessionFact : GFact protocolSig :=
   .ProtoFact .Sk [agentA, canonicalKey]
 
-private def rawCommit : GAction Dh.protocolSig :=
+private def rawCommit : GAction protocolSig :=
   .ProtoAction .Commit [roleI, roleR, noncanonicalKey]
 
-private def normalizedCommit : GAction Dh.protocolSig :=
+private def normalizedCommit : GAction protocolSig :=
   .ProtoAction .Commit [roleI, roleR, canonicalKey]
 
-private def seedRuleData : GProtocolRule Dh.protocolSig where
+private def seedRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_seed"
   params := []
   premises := []
@@ -86,12 +84,12 @@ private def seedRuleData : GProtocolRule Dh.protocolSig where
   conclusions := [
     .ProtoFact .Sk [.concrete agentA, .concrete noncanonicalKey]]
 
-private def seedRule : GLawfulProtocolRule Dh.protocolSig where
+private def seedRule : GLawfulProtocolRule protocolSig where
   rule := seedRuleData
   role := .protocol
   valid := by decide
 
-private def consumeRuleData : GProtocolRule Dh.protocolSig where
+private def consumeRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_consume"
   params := []
   premises := [
@@ -102,48 +100,30 @@ private def consumeRuleData : GProtocolRule Dh.protocolSig where
   conclusions := [.Out (.concrete noncanonicalKey)]
   sideConditions := [.isFresh (.concrete x)]
 
-private def consumeRule : GLawfulProtocolRule Dh.protocolSig where
+private def consumeRule : GLawfulProtocolRule protocolSig where
   rule := consumeRuleData
   role := .protocol
   valid := by decide
 
-private def normalizationRegistry : GRuleRegistry Dh.protocolSig where
+private def normalizationRegistry : GRuleRegistry protocolSig where
   rules := [seedRule, consumeRule]
-  theory := Dh.registry.theory
+  theory := registry.theory
 
-private def seedStep : GStep Dh.protocolSig where
+private def seedStep : GStep protocolSig where
   lawfulRule := seedRule
   valuation := fun _ => g
   theory := normalizationRegistry.theory
 
-private def consumeStep : GStep Dh.protocolSig where
+private def consumeStep : GStep protocolSig where
   lawfulRule := consumeRule
   valuation := fun _ => g
   theory := normalizationRegistry.theory
 
-private def stateAfterSeed : GState Dh.protocolSig :=
+private def stateAfterSeed : GState protocolSig :=
   ⟨0, {normalizedSessionFact}⟩
 
-private def finalState : GState Dh.protocolSig :=
+private def finalState : GState protocolSig :=
   ⟨{.Out canonicalKey}, {normalizedSessionFact}⟩
-
--- The registry generated from `builtins: diffie-hellman-commutation` carries the DH theory
--- — now *composed* with the model's own `equations:`, which are folded into the carrier as
--- destructor rules (`RTheory.withDestructors`).  So the carrier is the combined rewrite
--- theory, not the builtin on its own.
-example : Dh.registry.theory = GTheory.ofRTheory Dh.rtheory := rfl
-
--- The composition is conservative over the builtin: on destructor-free terms — every term
--- this file exhibits, and every term a trace ever exhibits — the combined normalizer *is*
--- the DH one, so everything below still reads as DH normalization.
-example (t : Dh.protocolSig.GTerm) (ht : destrFree Dh.destructors t = true) :
-    Dh.registry.theory.normTerm t
-      = (Theories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t :=
-  withDestructors_rNorm_eq _ Dh.destructors _ _ t ht
-
--- `Theories.DH.theory` is the AC-engine instance `AC.towerSpec₁`, definitionally, at a generic term.
-example (t : Dh.protocolSig.GTerm) :
-    (Theories.DH.theory Dh.protocolSig Dh.Fun.exp).normTerm t = AC.acNorm (AC.towerSpec₁ Dh.Fun.exp) t := rfl
 
 -- Noncanonical rule syntax becomes canonical in all four semantic checks/projections.
 example : seedStep.conclusion = {normalizedSessionFact} := by decide
@@ -197,7 +177,7 @@ example : finalState.Normalized normalizationRegistry.theory := by
   )
 
 example :
-    ∀ ra ∈ ([seedStep, consumeStep] : GDetailedTrace Dh.protocolSig),
+    ∀ ra ∈ ([seedStep, consumeStep] : GDetailedTrace protocolSig),
       (∀ f ∈ ra.premise, normalizationRegistry.theory.FactNormalized f) ∧
       (∀ a ∈ ra.label, normalizationRegistry.theory.ActionNormalized a) ∧
       (∀ f ∈ ra.conclusion, normalizationRegistry.theory.FactNormalized f) := by
@@ -270,14 +250,14 @@ The formula query uses the noncanonical key while the trace stores only the
 canonical action.  Its second conjunct exercises equality modulo the registry
 theory. -/
 
-private def formulaQuery : TraceFormula Dh.protocolSig :=
+private def formulaQuery : TraceFormula protocolSig :=
   .and
     (.action
       (.ProtoAction .Commit
         [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]) ⟨0⟩)
     (.mEq (.concrete noncanonicalKey) (.concrete canonicalKey))
 
-private def noTerms : Dh.protocolSig.TermValuation := fun _ => g
+private def noTerms : protocolSig.TermValuation := fun _ => g
 private def atConsumer : TimeValuation := fun _ => 1
 
 example : formulaQuery.evalT normalizationRegistry.theory
@@ -291,7 +271,7 @@ example : formulaQuery.evalT normalizationRegistry.theory
     decide
 
 -- Message quantifiers canonicalize their witness before binding it.
-private def quantifiedEquality : TraceFormula Dh.protocolSig :=
+private def quantifiedEquality : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ (.mEq (.metaVar ⟨0⟩) (.concrete canonicalKey))
 
 example : quantifiedEquality.evalT normalizationRegistry.theory
@@ -303,7 +283,7 @@ example : quantifiedEquality.evalT normalizationRegistry.theory
   decide
 
 private def observedConstraint :
-    TamaleanCore.Refutation.Checker.Constraint Dh.protocolSig :=
+    TamaleanCore.Refutation.Checker.Constraint protocolSig :=
   TamaleanCore.Refutation.Checker.Constraint.observed
     (.ProtoAction .Commit
       [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]) ⟨0⟩
@@ -314,7 +294,7 @@ example : observedConstraint.holds normalizationRegistry
   exact ⟨by decide, by decide⟩
 
 private def equalityConstraint :
-    TamaleanCore.Refutation.Checker.Constraint Dh.protocolSig :=
+    TamaleanCore.Refutation.Checker.Constraint protocolSig :=
   TamaleanCore.Refutation.Checker.Constraint.eqTerm
     (.concrete noncanonicalKey) (.concrete canonicalKey)
 
@@ -324,4 +304,4 @@ example : equalityConstraint.holds normalizationRegistry
     normalizationRegistry.theory.normTerm canonicalKey
   decide
 
-end TamaleanMinimalExample.DHNormalizeDemo
+end TamaleanDHExample.NormalizeDemo

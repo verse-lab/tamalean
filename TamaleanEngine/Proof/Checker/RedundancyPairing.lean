@@ -40,7 +40,7 @@ constructor `f` with a projection rule `[KD f(x₁, …, xₙ)] --> [KD xᵢ]` f
   (`transparentSplit_of`).  It holds when nothing but `ku_f` builds an `f`-application: by the
   carrier (`SplitFacts`, `transparentSplit`: a split registry whose normalizer brings no
   argument-wise head to the root, `GTheory.KeepsArgwiseRoots`: a structural one, multiset union,
-  the exponent-commutation fragment, or a ground layer over one of them), or by an earlier
+  or a ground layer over one of them), or by an earlier
   criterion: under Diffie-Hellman or xor a construction can cancel to a pair
   (`(<a, b>^x)^(x⁻¹)`, `<a, b> ⊕ c ⊕ c`), which normal construction rules out
   (`transparentSplit_normal`, `RedundancyNormal.lean`).

@@ -45,8 +45,6 @@ Surface conventions:
   - `diffie-hellman` — Tamarin's FULL DH theory, `Theories.DHGroup.theory`
     (symbols `exp/2`, `mult/2`, `inv/1`, `one/0`, `DH_neutral/0`; surface `a ^ b`,
     `a * b`, `inv(a)`, `one` or the literal `1`, `DH_neutral`);
-  - `diffie-hellman-commutation` — NOT a Tamarin name: the exponent-commutation fragment
-    `Theories.DH.theory` (`exp/2` only, `(b^x)^y = (b^y)^x`);
   - `xor` — `Theories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
     spelling `XOR` is not supported here, since it would have to become a global Lean token,
     but the `.spthy` reader accepts it);
@@ -345,7 +343,7 @@ syntax (name := eqStx) tamarinTermParser " = " tamarinTermParser : tameq -- `ext
 syntax (name := itemFuncs) "functions" ":" tamfuncdecl,+ : tamitem
 syntax (name := itemEqs) "equations" ":" tameq,+ : tamitem
 declare_syntax_cat tambuiltin
-syntax (name := builtinName) ident ("-" ident)* : tambuiltin    -- `diffie-hellman-commutation`
+syntax (name := builtinName) ident ("-" ident)* : tambuiltin    -- `symmetric-encryption`
 syntax (name := itemBuiltin) "builtins" ":" tambuiltin,+ : tamitem
 syntax (name := itemRule) tamrule : tamitem
 
@@ -376,8 +374,7 @@ structure Tables where
   actOrder  : Array String := #[]
   /-- the builtins named in `builtins:` lines, in order -/
   builtins : Array String := #[]
-  /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `diffie-hellman-commutation`,
-  `xor` or `multiset` -/
+  /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor` or `multiset` -/
   theory : Option String := none
   /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`) while their
   builtin is active — applications, never rule variables -/
@@ -497,7 +494,7 @@ def orderVars (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
 
 /-- An infix node's symbol, its surface operator, and the builtins that enable it. -/
 def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
-  if k == ``expT then ("exp", "^", ["diffie-hellman", "diffie-hellman-commutation"])
+  if k == ``expT then ("exp", "^", ["diffie-hellman"])
   else if k == ``multT then ("mult", "*", ["diffie-hellman"])
   else if k == ``xorT then ("xor", "⊕", ["xor"])
   else ("mun", "+", ["multiset"])
@@ -506,7 +503,7 @@ def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
 rejects `exp(a, b)`, `mult(a, b)`): the operator to suggest instead, if `f` is one. -/
 def infixOnly (theory : Option String) (f : String) : Option String :=
   match theory, f with
-  | some "diffie-hellman", "exp" | some "diffie-hellman-commutation", "exp" => some "^"
+  | some "diffie-hellman", "exp" => some "^"
   | some "diffie-hellman", "mult" => some "*"
   | some "xor", "xor" => some "⊕"
   | some "multiset", "mun" => some "+"
@@ -798,7 +795,7 @@ def tryEmitCmd (src : String) : CommandElabM Bool := do
 
 /-! ## The command -/
 
-/-- The hyphenated name of one `builtins:` entry (`diffie-hellman-commutation`). -/
+/-- The hyphenated name of one `builtins:` entry (`symmetric-encryption`). -/
 def builtinNameOf (b : Syntax) : String :=
   "-".intercalate (b[0].getId.toString :: b[1].getArgs.toList.map (·[1].getId.toString))
 
@@ -808,7 +805,6 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
   | "diffie-hellman" =>
       some ([("exp", 2), ("mult", 2), ("inv", 1), ("one", 0), ("DH_neutral", 0)],
             ["one", "DH_neutral"])
-  | "diffie-hellman-commutation" => some ([("exp", 2)], [])
   | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
   | "multiset" => some ([("mun", 2)], [])
   | _ => none
@@ -838,7 +834,7 @@ def pairingEquations : List String := ["fst(<x, y>) = x", "snd(<x, y>) = y"]
 /-- The builtin names this frontend accepts, for error messages. -/
 def supportedBuiltins : String :=
   "hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, \
-    diffie-hellman, xor, multiset, and the non-Tamarin diffie-hellman-commutation"
+    diffie-hellman, xor, multiset"
 
 /-- Forget a syntax tree's source positions (for syntax parsed from generated text, whose
 positions would otherwise be read against the file being elaborated). -/
@@ -863,8 +859,6 @@ def builtinRTheory : Option String → String × String
   | some "diffie-hellman" =>
       ("Theories.DHGroup.rtheory theorySymbols",
        "Theories.DHGroup.rtheory_composable theorySymbols")
-  | some "diffie-hellman-commutation" =>
-      ("RTheory.ofAC (AC.towerSpec₁ .exp)", "AC.ofAC_composable _")
   | some "xor" =>
       -- `_root_`: a model block whose namespace shadows `Theories.Xor` (a workaround
       -- once needed when this name was emitted without its two explicit arguments) must not
@@ -878,8 +872,8 @@ def builtinRTheory : Option String → String × String
 /-- The proof that a registry's normalizer brings no argument-wise head to the root
 (`GTheory.KeepsArgwiseRoots`), for its carrier over the rewrite theory `rtheory`: by structure
 without an equational builtin (the carrier `GTheory.ofRTheoryCS`), by the theory's gates
-otherwise (`RTheory.keepsArgwiseRoots`), which the kernel accepts for multiset union and the
-exponent-commutation fragment and rejects for Diffie-Hellman and xor. -/
+otherwise (`RTheory.keepsArgwiseRoots`), which the kernel accepts for multiset union and
+rejects for Diffie-Hellman and xor. -/
 def rootsProof (theory : Option String) (rtheory : String) : String :=
   if theory.isNone then "TamaleanCore.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
   else s!"TamaleanCore.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
@@ -936,9 +930,9 @@ Every model also registers the checker's evidence for its criteria and the evide
 merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFacts`).  `split`
 names the model's protocol rules, its theory symbols and the proof that the registry's normalizer
 brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`): where the kernel accepts
-that proof (a model without an equational builtin, one over multiset union or the
-exponent-commutation fragment, and a ground layer over one of them), the evidence also has the
-checker over its non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
+that proof (a model without an equational builtin, one over multiset union, and a ground layer
+over one of them), the evidence also has the checker over its non-redundant traces split a logged
+`KU` of a pair eagerly (`Builtin.evidence`,
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
 has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
 construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A model with

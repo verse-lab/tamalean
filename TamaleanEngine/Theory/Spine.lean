@@ -9,12 +9,10 @@ A left-nested tower `f(f(…f(base, e₁)…, eₙ₋₁), eₙ)` is read as `(b
 list (`canonTop`).  `topShape` reads off a term's head symbol and arity — all that a
 head/arity clash test looks at.
 
-This is the representation both spine theories share: DH exponent towers today
-(`DH.dhNorm exp` sorts the exponent list of every `exp`-spine), an AC symbol's argument
-bag next (the base rejoins the list).  The definitions were born in the DH normalizer and its clash
-test, are generic in the symbol, and live here so the engine never imports DH; the DH
-instance (in the theory library) re-exports them, so
-`DH.spineOf`, `DH.rebuild`, `DH.canonTop`, `DH.topShape` are these very constants.
+This is the representation both kinds of spine share: a tower, whose base stays out of the
+list (exponents that commute), and an AC symbol's argument bag (the base rejoins the list).  The
+definitions were born in an earlier DH normalizer and its clash test, and are generic in the
+symbol.
 The symbol parameter keeps its historical name `exp` — it is any binary symbol.
 
 Structural recursion only, and the recursion position is the literal first argument:

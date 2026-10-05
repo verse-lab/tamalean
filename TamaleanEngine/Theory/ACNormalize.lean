@@ -19,7 +19,7 @@ module makes the declaration data:
   the tower equation `Spine.towerEq`, plus commutativity when the base is in the bag.
 
 The `baseInBag := false` branch *literally calls* `Spine.canonTop`.  That is the point:
-a one-tower-symbol theory (for example the DH instance of the theory library) is the
+a one-tower-symbol theory (exponents that commute, and nothing else) is the
 instance `towerSpec₁ exp` (`ACNormalizeSpec.lean` carries the bridge and the
 `NormalizerCert` proof), so there is exactly one spine normalizer in the repo rather than
 parallel developments.
@@ -128,8 +128,7 @@ def ACSpec.empty (TSig : GTermSignature) : ACSpec TSig where
   decls_nodup := List.Pairwise.nil
 
 /-- **One tower symbol, as a spine specification**: one symbol, base *not* in the bag —
-the tower analogue of `acSpec₁`.  (The DH exponent-commutativity fragment of the
-theory library is this spec at `exp`.) -/
+the tower analogue of `acSpec₁`. -/
 def towerSpec₁ (exp : TSig.FunSym) : ACSpec TSig where
   decls := [⟨exp, false⟩]
   decls_nodup := by simp

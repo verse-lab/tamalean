@@ -22,8 +22,7 @@ The `concrete`/`concrete` disjunct compares normal forms, which is decidable.
 
 Pure AC (`AC.acNorm`) preserves the top shape at every head (`AC.topShape_acNorm`) but
 is argument-wise only away from its declared heads (`AC.acNorm_func_id`): that is
-`AC.acClash`.  DH is its instance at `AC.towerSpec₁ exp` (`DH.clashDH`, in the separate
-theory library — not imported here: the engine never imports a concrete theory).
+`AC.acClash`.
 
 The proofs about these definitions are in `ClashGatedSound.lean`.
 -/

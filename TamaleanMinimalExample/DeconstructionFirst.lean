@@ -308,7 +308,7 @@ example : DeconstructionFirst.okB MinimalPSK.registry = true := by decide +kerne
 
 /-- A Diffie-Hellman model does not: its normalizer is not structural, and its theory
 deconstruction (`d_exp`) concludes no subterm of its `KD` premise. -/
-example : DeconstructionFirst.okB Dh.registry = false := by decide +kernel
+example : DeconstructionFirst.okB FrontendBuiltins.FbDHG.registry = false := by decide +kernel
 
 /-- A model with a ground equation does not on its registry (the normalizer is not structural),
 and does on its `baseRegistry`. -/

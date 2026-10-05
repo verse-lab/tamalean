@@ -64,7 +64,7 @@ open Lean
 
 namespace TamaleanGuards
 
-/-- The libraries fingerprinted; `Tamalean` does not use `TamaleanCore`. -/
+/-- The libraries fingerprinted. -/
 def libs : List Name :=
   [`TamaleanEngine, `TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
     `TamaleanXorExample, `TamaleanSpthy]
