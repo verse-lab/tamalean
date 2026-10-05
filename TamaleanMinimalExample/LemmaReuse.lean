@@ -22,8 +22,9 @@ the protocol moves are done.
   (`Reduction.kuFact`), as Tamarin solves a `KU` action.  That fact is recorded right after the
   action, with no step between them, so a consequent ordered against the action's time is in
   reach too (`secrecy_KU_ordered`).
-* `check?`, `check!` and `refute!` take a `with` clause as `certify` does.
-* A model can register lemmas that every bare `certify` or `check?` seeds (`DefaultLemmas`).
+* `certify_leaf` takes a `with` clause as `certify` does.
+* A model can register lemmas that every bare `certify` or `certify_leaf` seeds
+  (`DefaultLemmas`).
 * Lemmas whose antecedents hold equalities, which are guards as in Tamarin, are reused in
   `Equalities.lean`.
 * `first_message_KU` is a lemma on the knowledge action of a first-message ciphertext: it was
@@ -100,10 +101,12 @@ def secrecy : ReusableLemma registry :=
     (show ModuloTheory.Holds registry _ from CertifiedProofs.nonce_secrecy)
 
 set_option maxRecDepth 8000 in
-/-- A leaked secret implies a reveal, from nonce secrecy alone. -/
+/-- A leaked secret implies a reveal, from nonce secrecy alone; without the lemma the search
+has no source for the attacker's knowledge. -/
 theorem leak_needs_reveal :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  fail_if_success certify using []
   certify using [] with [secrecy]
 
 set_option maxRecDepth 8000 in
@@ -158,33 +161,17 @@ theorem running_implies_fresh_reuse :
   certify with [ReusableLemma.ofModuloHolds
     (show ModuloTheory.Holds registry _ from CertifiedProofs.running_implies_fresh)]
 
-/-! ## Lemmas in `check?`, `check!` and `refute!`
+/-! ## Lemmas in `certify_leaf`
 
-They take a `with` clause as `certify` does. -/
-
-set_option maxRecDepth 8000 in
-/-- `check?` seeds the lemma; without the lemma the search has no source for the attacker's
-knowledge. -/
-theorem leak_needs_reveal_check :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  fail_if_success check? using []
-  check? using [] with [secrecy]
+It takes a `with` clause as `certify` does. -/
 
 set_option maxRecDepth 8000 in
-/-- `check!` seeds it too (its plan is accepted by compiled code, which adds the compiler's
-axiom). -/
-example : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check! with [secrecyKU]
-
-set_option maxRecDepth 8000 in
-/-- `refute!` seeds the lemma into the leaf it closes. -/
+/-- `certify_leaf` seeds the lemma into the leaf it closes. -/
 example :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
   refute_enter using []
-  refute! using [] with [secrecy]
+  certify_leaf using [] with [secrecy]
 
 section DefaultSeeding
 
@@ -195,12 +182,6 @@ set_option maxRecDepth 8000 in
 theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
-
-set_option maxRecDepth 8000 in
-/-- So does a bare `check?`. -/
-theorem nonce_secrecy_by_default_check : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check?
 
 set_option maxRecDepth 8000 in
 /-- And `certify_leaf` on a leaf, except a lemma the leaf already holds: after `reuse` it seeds
@@ -236,16 +217,6 @@ theorem secrecy_KU_ordered_honest :
   certify with [secrecyKU]
 
 set_option maxRecDepth 8000 in
-/-- The same by `check?`, which is `certify` with other messages: its search runs compiled and
-the kernel checks only the plan it emits, so this takes as long as `certify` (about three
-seconds, most of it the kernel's check). -/
-theorem secrecy_KU_ordered_honest_check :
-    tamarinProperty
-      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
-  check? with [secrecyKU]
-
-set_option maxRecDepth 8000 in
 /-- The same proof, checked to solve the `KU(n)` action through the sources of the reachable
 `KU(n)` (`kuFact`) and to use instances (`instantiate`). -/
 example :
@@ -268,14 +239,6 @@ theorem first_message_KU :
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
   certify
-
-set_option maxRecDepth 8000 in
-/-- The same by `check?`. -/
-theorem first_message_KU_check :
-    tamarinProperty
-      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
-        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
-  check?
 
 /-- `first_message_KU`, ready to be seeded. -/
 def firstMessageKU : ReusableLemma registry :=
@@ -313,12 +276,8 @@ example :
 #print axioms running_implies_fresh_reuse
 #print axioms nonce_secrecy_by_default
 #print axioms secrecy_KU_ordered
-#print axioms leak_needs_reveal_check
-#print axioms nonce_secrecy_by_default_check
 #print axioms secrecy_KU_ordered_honest
-#print axioms secrecy_KU_ordered_honest_check
 #print axioms first_message_KU
-#print axioms first_message_KU_check
 #print axioms noninjective_agreement_B_by_reuse
 
 end TamaleanMinimalExample.LemmaReuse

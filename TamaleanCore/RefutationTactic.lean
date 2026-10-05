@@ -871,7 +871,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
           mkDecideProof (← mkEq chk (mkConst ``Bool.true))
         else if v.isConstOf ``Bool.false then
           throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
-            (`check_open?` exposes the leaves the plan leaves open)"
+            (`check_open_partial` exposes the leaves the plan leaves open)"
         else
           throwError "check: plan evaluation got stuck at{indentExpr v}"
       let falsePf ← mkAppM ``checkPlan_sound
@@ -879,15 +879,16 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       let proof ← mkLambdaFVars #[hne] falsePf
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
 
-/-- Prove with the registry's registered `DefaultSources` (the raw auto-computed
-sources if the protocol registered none). -/
-macro "check " planStx:term : tactic =>
-  `(tactic| check_with_sources TamaleanCore.DefaultSources.sources in $planStx)
+/-- `check plan [using refs]` — prove a `tamarinProperty` goal by the plan `plan`, which the
+kernel checks.  Without `using`, with the registry's registered `DefaultSources` (the raw
+auto-computed sources if the protocol registered none); with it, with the proof-carrying
+source refinements `refs`, retaining the raw fallback for unmatched producer queries. -/
+syntax (name := checkStx) "check " term (" using " term)? : tactic
 
-/-- Prove with proof-carrying source refinements, retaining raw fallback for
-unmatched producer queries. -/
-macro "check " planStx:term " using " refsStx:term : tactic =>
-  `(tactic| check_with_sources $refsStx in $planStx)
+macro_rules
+  | `(tactic| check $plan) =>
+      `(tactic| check_with_sources TamaleanCore.DefaultSources.sources in $plan)
+  | `(tactic| check $plan using $refs) => `(tactic| check_with_sources $refs in $plan)
 
 /-!
 ## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
@@ -1201,21 +1202,22 @@ elab "check_open_with_sources " refsStx:term " in " planStx:term : tactic =>
 elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tactic =>
   checkOpenCore true true refsStx (some planStx.raw)
 
-/-- Hybrid check with refinements. -/
-macro "check_open " planStx:term " using " refsStx:term : tactic =>
-  `(tactic| check_open_with_sources $refsStx in $planStx)
+/-- `check_open plan [using refs]` — hybrid check: the kernel checks the plan's spine, and the
+fixed leaf cocktail closes the leaves it leaves open.  Sources as for `check`. -/
+syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
 
-/-- Hybrid check with the registry's registered `DefaultSources`. -/
-macro "check_open " planStx:term : tactic =>
-  `(tactic| check_open_with_sources TamaleanCore.DefaultSources.sources in $planStx)
+/-- `check_open_partial plan [using refs]` — escape-hatch mode: verify the spine, realize every open
+leaf, and leave the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
+syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
-/-- Escape-hatch mode: verify the spine, realize every open leaf, and leave
-the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
-macro "check_open? " planStx:term " using " refsStx:term : tactic =>
-  `(tactic| check_open_partial_with_sources $refsStx in $planStx)
-
-/-- Escape-hatch mode with the registry's registered `DefaultSources`. -/
-macro "check_open? " planStx:term : tactic =>
-  `(tactic| check_open_partial_with_sources TamaleanCore.DefaultSources.sources in $planStx)
+macro_rules
+  | `(tactic| check_open $plan) =>
+      `(tactic| check_open_with_sources TamaleanCore.DefaultSources.sources in $plan)
+  | `(tactic| check_open $plan using $refs) =>
+      `(tactic| check_open_with_sources $refs in $plan)
+  | `(tactic| check_open_partial $plan) =>
+      `(tactic| check_open_partial_with_sources TamaleanCore.DefaultSources.sources in $plan)
+  | `(tactic| check_open_partial $plan using $refs) =>
+      `(tactic| check_open_partial_with_sources $refs in $plan)
 
 end TamaleanCore.Refutation.Checker

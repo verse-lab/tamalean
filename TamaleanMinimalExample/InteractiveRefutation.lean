@@ -66,19 +66,15 @@ theorem running_implies_fresh_auto :
   refute
 
 /-!
-## Source-guarded goals and performance
+## Source-guarded goals
 
 `refute_enter using minimalPSKSources` reflects source-refined goals correctly (same
 front-end as `check … using`), and `chase`/`refute` thread `using` down to the
-source-abstraction guard `hasRefinement`.  On the *largest* source-guarded goals
-(full nonce secrecy with the reveal-escape) the greedy `refute` loop is currently
-**performance-bound**: it kernel-evaluates `acceptedMoves`/`tryCloseSuffix`
-at every node on a growing context, and accumulates enough elaborator work to exceed
-a normal heartbeat budget (the whole-plan `check` of the same property already takes
-~60 s here).  For those goals prefer the whole-plan `check`/`check_open`
-(see `CheckVsCheckOpen.lean`) or the manual `rstep` spine.  Speeding up the combinator
-(wrapping per-node evaluation in the `unlimited` reader, memoising the reflected
-context across nodes) is the natural next step.
+source-abstraction guard `hasRefinement`.  `refute` asks the search once, compiled, for
+the whole refutation and replays its answer: each subtree the search closes becomes one
+plan the kernel checks, and only the steps above a stuck leaf are taken one by one.  On a
+goal the search closes outright, such as full nonce secrecy, it costs what `certify_leaf`
+costs.
 -/
 
 /-!
@@ -134,62 +130,54 @@ theorem unfocused_step_keeps_siblings : nonceSecrecyProperty := by
   chase
   origin Secret     -- two goals: b2Send | a2Receive
   chase St_R_1      -- unfocused step on the first
-  all_goals refute! -- closes both only if the sibling is still there
+  all_goals certify_leaf -- closes both only if the sibling is still there
 
 /-!
-## `check?` — state the property, synthesize the proof
+## `certify` — state the property, synthesize the proof
 
-The fully automatic mode, `certify` under this surface's messages: reflect, run the
-plan search compiled, and have the kernel check the plan it emits.  On failure it
-reports the exact attacker fact no source engages for, and the named surface above
-continues from `refute_enter` by hand. -/
+The fully automatic mode: reflect, run the plan search compiled, and have the kernel
+check the plan it emits.  On failure it reports the exact attacker fact no source
+engages for, and the named surface above continues from `refute_enter` by hand. -/
 
 set_option maxRecDepth 8000 in
-theorem running_implies_fresh_check? :
+theorem running_implies_fresh_certified :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  check?
+  certify
 
 set_option maxRecDepth 8000 in
-theorem register_fresh_unique_check? :
+theorem register_fresh_unique_certified :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
-  check?
-
-/-!
-## `check!` — the native mode
-
-Where `check?` keeps the axiom footprint of `check` by having the kernel check a
-literal plan, `check!` lets the plan appear as a closed `synthPlan` term and
-discharges its acceptance with `native_decide`: full nonce secrecy and the
-agreements each close in seconds, at the usual `native_decide` trust
-(`Lean.ofReduceBool`). -/
+  certify
 
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
 -- Since `AnchoredIntegration` registers `minimalPSKSourcesFlat` as the registry's
--- `DefaultSources` instance, bare `check!` is equivalent (see `TacticShowcase`).
+-- `DefaultSources` instance, bare `certify` is equivalent (see `TacticShowcase`).
 set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
-theorem nonce_secrecy_check! : nonceSecrecyProperty := by
+theorem nonce_secrecy_certified : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check! using minimalPSKSourcesFlat
+  certify using minimalPSKSourcesFlat
 
 set_option maxRecDepth 8000 in
 /-- **Noninjective agreement (initiator) — stated, synthesized, checked.** -/
-theorem noninjective_agreement_A_check! :
+theorem noninjective_agreement_A_certified :
     tamarinProperty
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check! using minimalPSKSourcesFlat
+  certify using minimalPSKSourcesFlat
 
 end TamaleanMinimalExample.InteractiveRefutation
 
 -- Trust check: same axiom footprint as the whole-plan `check`.
 #print axioms TamaleanMinimalExample.InteractiveRefutation.register_fresh_unique_interactive
 #print axioms TamaleanMinimalExample.InteractiveRefutation.running_implies_fresh_named
-#print axioms TamaleanMinimalExample.InteractiveRefutation.running_implies_fresh_check?
-#print axioms TamaleanMinimalExample.InteractiveRefutation.nonce_secrecy_check!
+#print axioms TamaleanMinimalExample.InteractiveRefutation.running_implies_fresh_certified
+#print axioms TamaleanMinimalExample.InteractiveRefutation.nonce_secrecy_certified
+#print axioms TamaleanMinimalExample.InteractiveRefutation.noninjective_agreement_A_certified
+#print axioms TamaleanMinimalExample.InteractiveRefutation.unfocused_step_keeps_siblings

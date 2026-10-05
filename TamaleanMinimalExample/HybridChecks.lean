@@ -62,7 +62,7 @@ theorem noninjective_agreement_A_check_open :
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
-/-- **Escape-hatch mode** (`check_open?`): the spine is still kernel-checked,
+/-- **Escape-hatch mode** (`check_open_partial`): the spine is still kernel-checked,
 but every open leaf is handed to the user as an ordinary goal — realized
 hypotheses under the accessible name `henv`, valuations `tv`/`iv` in scope —
 so a human can finish with arbitrary tactics when the fixed cocktail fails.
@@ -70,7 +70,7 @@ Here the first leaf is closed by a hand-written script and the rest by
 `grind`. -/
 theorem nonce_secrecy_escape_hatch : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  check_open? nonceSecrecyFullPlanShort using minimalPSKSources
+  check_open_partial nonceSecrecyFullPlanShort using minimalPSKSources
   · -- responder escape leaf: name the `stepActionEq` agent equations
     -- (newest constraints lead), then close from them
     obtain ⟨hagent₁, hagent₂, henv⟩ := henv

@@ -12,7 +12,7 @@ facts and actions from what the goal displays, they never trust anything).
 No tactic below names a source list: `AnchoredIntegration` registers the fully derived
 `minimalPSKSourcesFlat` as the registry's `DefaultSources` instance, so importing it is
 all the setup a proof needs.  An explicit `using refs` overrides the default (e.g.
-`check! using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
+`certify using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
 
 The guided proofs demonstrate the intended workflow:
 
@@ -117,7 +117,7 @@ theorem injective_agreement_A_auto :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check!
+  certify
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
@@ -144,10 +144,8 @@ theorem injective_agreement_A_guided :
              -- `chainUnique` forces `#i = #ii` — contradiction
 
 -- Trust: every named/manual step runs through the verified checker and adds nothing.
--- `certify` and `certify_leaf` run only their untrusted search natively; their emitted
--- plans are kernel-checked, so both guided proofs and `nonce_secrecy_auto` are
--- axiom-clean.  Only `injective_agreement_A_auto`, which still uses `check!`, carries
--- the usual `native_decide` compiler trust (`Lean.ofReduceBool`).
+-- `certify` and `certify_leaf` run only their untrusted search natively; their emitted plans
+-- are kernel-checked, so all four proofs are axiom-clean.
 #print axioms nonce_secrecy_guided
 #print axioms injective_agreement_A_guided
 #print axioms nonce_secrecy_auto

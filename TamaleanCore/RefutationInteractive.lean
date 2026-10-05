@@ -25,16 +25,16 @@ in the info view.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
-The interactive analogue of the plan search's greedy driver (`Search.goGreedyKernel`).  They
-read the reflected `ctx` back out of the goal and call the **existing** search
-functions to pick moves, then drive the basic tactics above.
+The interactive analogue of the plan search's greedy driver (`Search.goGreedyMin`).  They
+read the reflected `ctx` back out of the goal and ask the search, compiled, what that driver
+does there; only its answer, a literal reduction or a literal plan, goes into the proof.
 
 * `chase [using refs]` — one greedy node action: close if possible (directly or via
   the saturation suffix), else apply the first accepted chase move; a stuck node
   reports `stuckReason`'s actionable `missingSource F`.
-* `close_suffix [using refs]` — run the saturation suffix (`tryCloseSuffix`)
-  and close if it reaches a contradiction.
-* `refute [using refs]` — loop `chase` to completion; leaves genuinely stuck leaves
+* `close_suffix [using refs]` (or `saturate`) — run the saturation suffix
+  (`tryCloseSuffixMin`) and close if it reaches a contradiction.
+* `refute [using refs]` — run the greedy driver to completion; leaves genuinely stuck leaves
   as open reflected goals for `realize`/`rstep` to finish.
 * `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current leaf,
   synthesize the rest of it with compiled, untrusted search, emit the resulting plan as a
@@ -42,7 +42,8 @@ functions to pick moves, then drive the basic tactics above.
 
 All soundness rests on the same lemmas as `check`: `checkReduction_step` /
 `checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
-moves; every applied step is re-checked by the kernel.
+moves, running compiled in the elaborator, and none of its code appears in a proof: every
+applied step is re-checked by the kernel.
 -/
 
 namespace TamaleanCore.Refutation.Interactive
@@ -143,31 +144,14 @@ elab "reuse " lemmasStx:term : tactic => do
   seedLemmasCore lemmasExpr
 
 /-- Seed the lemmas of a `with` clause, or the registry's `DefaultLemmas` without one, into the
-current refutation goal, skipping those it already holds: the entry of `certify`, `check?` and
-`check!`, and of `certify_leaf` and `refute!` on a leaf. -/
+current refutation goal, skipping those it already holds: the entry of `certify`, and of
+`certify_leaf` on a leaf. -/
 def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
     elabLemmas registry lemmasStx?
   seedLemmasCore lemmasExpr
-
-/-- An empty per-path search memo for `sig`. -/
-def emptyMemo (sig : Expr) : MetaM Expr :=
-  return mkApp (mkConst ``Search.Memo.empty) sig
-
-/-- Discharge `m` by `native_decide`, **checking that it actually closed**.
-`runTactic` collects a failing `native_decide` into the state it returns rather
-than throwing, so dropping that state would leave `m` unassigned and the whole
-declaration carrying a metavariable — a kernel error far from its cause.  Here
-a rejected plan is reported where it happens. -/
-def nativeDischarge (tac : String) (m : MVarId) : TacticM Unit := do
-  discard <| Lean.Elab.runTactic m (← `(tactic| native_decide))
-  if (← getExprMVarAssignment? m).isNone then
-    throwError "{tac}: the synthesized plan was rejected by the verified checker \
-      (`native_decide` did not close `checkPlan … = true`).  This is a search bug, \
-      not a property failure: continue by hand from this leaf with \
-      `steps?`/`chase`/`origin`, or report the context."
 
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
@@ -189,16 +173,17 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     tailList ← mkAppM ``List.cons #[hd, tailList]
   return acc
 
-/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by a
-whole `Plan` (verified in the kernel by `checkPlan_sound` + `decide`).  This is
-`check`'s back-half applied at an arbitrary leaf; `rclose` and the suffix
-combinators funnel through it. -/
-def dischargeWithPlan (g : MVarId) (registry ctx : Expr) (htr hfu : FVarId)
-    (refsExpr planExpr : Expr) : TacticM Unit := do
-  let hchk ← unlimited <| mkDecideProof
-    (← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planExpr]) (mkConst ``Bool.true))
-  g.assign (← mkAppM ``checkPlan_sound
-    #[registry, refsExpr, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by the literal
+plan `planExpr`, through `checkPlan_sound`, exactly as a stored plan would be: its premise
+`checkPlan … = true` is `rfl`, whose type forces the kernel — and only the kernel — to evaluate
+`checkPlan … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
+allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certify` funnel
+through it. -/
+def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
+    (refsExpr planExpr : Expr) : MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
+  g.assign (mkAppN (mkConst ``checkPlan_sound)
+    #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
@@ -227,506 +212,10 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
   return mvars.toList
 
-/-! ## Basic per-step tactics -/
+/-! ## Rebuilding the search's answers as terms
 
-/-- Apply one reduction step, leaving one subgoal per successor case. -/
-def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let mut rExpr ← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig]))
-    rExpr ← instantiateMVars rExpr
-    if rExpr.hasExprMVar then
-      throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
-
-/-- Close the current interactive leaf with the syntactic `contra` closer. -/
-def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let closer := mkConst ``Closer.contra
-    unless (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, closer])).isConstOf
-        ``Bool.true do
-      throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
-        in the current context{indentExpr ctx}"
-    g.withContext do
-      dischargeWithPlan g registry ctx htr hfu refsExpr
-        (← mkAppOptM ``Plan.close #[some sig, some closer])
-    replaceMainGoal []
-
-/-- Enter interactive refutation mode: reflect the goal into its seed context. -/
-def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
-  let refsStx : Syntax ← match refsStx? with
-    | some s => pure s
-    | none   => pure (← `(TamaleanCore.DefaultSources.sources)).raw
-  checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
-
-/-! ## Greedy combinators -/
-
-/-- Evaluate the head of `acceptedMoves registry refs ctx memo` through the kernel,
-returning the chosen `Reduction` `Expr` (or `none` if there are no accepted moves). -/
-def acceptedHead (registry refsExpr ctx memoExpr : Expr) : TacticM (Option Expr) := do
-  let movesV ← kernelWhnf (← mkAppM ``Search.acceptedMoves #[registry, refsExpr, ctx, memoExpr])
-  match_expr movesV with
-  | List.cons _ hd _ =>
-      -- reduce the head pair through the KERNEL (not `Meta.whnf`, which is
-      -- heartbeat-limited and re-runs `checkReduction` on large contexts)
-      match_expr (← kernelWhnf hd) with
-      | Prod.mk _ _ r _ => return some r
-      | _ => throwError "chase: malformed accepted-move entry{indentExpr hd}"
-  | _ => return none
-
-/-- Render `stuckReason`'s outcome as a user-facing error message. -/
-def stuckMessage (registry refsExpr ctx : Expr) : TacticM MessageData := do
-  let reasonV ← kernelWhnf (← mkAppM ``Search.stuckReason #[registry, refsExpr, ctx])
-  match_expr reasonV with
-  | Search.SearchError.missingSource _ F =>
-      return m!"no accepted move and no source abstracts the attacker fact{indentExpr F}\n\
-        add a `SourceRefinement` for it and pass it via `using`."
-  | _ => return m!"no accepted move (search exhausted at this node)."
-
-/-- One greedy node action (mirrors a single `goGreedyKernel` step): try the direct
-closer, then the saturation suffix, else the first accepted chase move.  Returns
-the successor obligation mvars (empty if the node closed).  Assumes `g.withContext`. -/
-def chaseNode (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
-    (refsExpr memoExpr : Expr) : TacticM (List MVarId) := do
-  -- 1. direct closer
-  if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
-      ``Bool.true then
-    dischargeWithPlan g registry ctx htr hfu refsExpr
-      (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
-    return []
-  -- 2. the full saturation suffix (kernel-reducible, `chainUnique` included)
-  let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-  match_expr suffixV with
-  | Option.some _ suffixPlan =>
-      dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-      return []
-  | _ =>
-    -- 3. first accepted chase move
-    match ← acceptedHead registry refsExpr ctx memoExpr with
-    | some rExpr => applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-    | none => throwError ("chase: " ++ (← stuckMessage registry refsExpr ctx))
-
-/-- One greedy step from the live goal, leaving successor branches as goals. -/
-def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    replaceMainGoal (← chaseNode g sig registry dt ctx htr hfu refsExpr (← emptyMemo sig))
-
-/-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
-def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-    match_expr suffixV with
-    | Option.some _ suffixPlan =>
-        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-        replaceMainGoal []
-    | _ => throwError "close_suffix: the saturation suffix did not reach a contradiction here."
-
-/-- Recursively drive the greedy loop under `g`, threading the per-path memo and a
-fuel bound; returns the genuinely stuck leaves as open reflected goals.  Fuel is spent as the
-plan search's drivers spend it: the first `freeSaturation` saturation steps on a path (an
-instance, the `kuLog`/`inLog` it needs, a step solving the goal's equations) cost none
-(`Search.Memo.freeStep`), so `refute` runs out of fuel where `check?` does. -/
-partial def refuteGoal (fuel : Nat) (refsExpr memoExpr : Expr) (g : MVarId) :
-    TacticM (List MVarId) :=
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    -- close directly or via the suffix
-    if (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, mkConst ``Closer.contra])).isConstOf
-        ``Bool.true then
-      dischargeWithPlan g registry ctx htr hfu refsExpr
-        (← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)])
-      return []
-    let suffixV ← kernelWhnf (← mkAppM ``Search.tryCloseSuffix #[registry, refsExpr, ctx])
-    match_expr suffixV with
-    | Option.some _ suffixPlan =>
-        dischargeWithPlan g registry ctx htr hfu refsExpr suffixPlan
-        return []
-    | _ =>
-      if fuel == 0 then return [g]
-      match ← acceptedHead registry refsExpr ctx memoExpr with
-      | none => return [g]
-      | some rExpr =>
-          let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-          let memo' ← kernelWhnf
-            (← mkAppM ``Search.Memo.update #[registry, refsExpr, ctx, memoExpr, rExpr])
-          let free := (← kernelWhnf (← mkAppM ``Search.Memo.freeStep #[memoExpr, rExpr])).isConstOf
-            ``Bool.true
-          let fuel' := if free then fuel else fuel - 1
-          let mut leftover : List MVarId := []
-          for s in subs do
-            leftover := leftover ++ (← refuteGoal fuel' refsExpr memo' s)
-          return leftover
-
-/-- Loop `chase` to completion, leaving stuck leaves as open goals. -/
-def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit := do
-  let g ← getMainGoal
-  let (sig, registry) ← g.withContext do
-    let (sig, registry, _, _) ← parseInteractiveGoal g
-    return (sig, registry)
-  let refsExpr ← g.withContext (elabRefs registry refsStx?)
-  let memo ← g.withContext (emptyMemo sig)
-  let leftover ← refuteGoal maxFuel refsExpr memo g
-  replaceMainGoal leftover
-  unless leftover.isEmpty do
-    logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
-      or add sources so the chase can close them."
-
-/-! ## Named-fact surface
-
-The reflected goal's context is a literal, so tactics can speak the protocol's own
-vocabulary: `chase Psk` finds the `Psk`-fact in the context and applies its `producer`
-reduction; `origin Running` does the same for an observed action; `collide 7` is
-`freshUnique` on `?7`.  A fact or action is named by **the registry's own name for
-it** — `Sig.factName`/`Sig.actionName` (`St_R_1`, `Psk`, `Secret`), the builtin's
-name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`, and `FreshBuiltin` for the built-in `Fresh` action
-(`Fresh` is a protocol action's name) — which is exactly the spelling
-every rendering prints (the goal, `visualize`, `steps?`, the graph panel).  There
-is no second spelling: the Lean constructor identifier (`Fact.St_R_1`) names the
-symbol when you *write* rules, not when you drive a proof.  Ambiguity is an error
-listing the candidates; disambiguate with a 1-based occurrence index
-(`chase Psk 2`). -/
-
-private unsafe def evalStringCompiledImpl (e : Expr) : MetaM (Option String) := do
-  try return some (← evalExpr String (mkConst ``String) e)
-  catch _ => return none
-
-@[implemented_by evalStringCompiledImpl]
-private def evalStringCompiled (_e : Expr) : MetaM (Option String) := return none
-
-/-- The `String` a closed expression denotes.  Kernel reduction settles the usual
-case (a `factName` defined by cases returns a literal outright); a *computed*
-name — `"St_" ++ role s` — does not reduce to a literal, so fall back to the
-compiled evaluator, which is exactly what produces the rendered name in
-`visualize`/`steps?`/the panel.  Both sides therefore always agree. -/
-private def evalString? (e : Expr) : MetaM (Option String) := do
-  match ← kernelWhnf e with
-  | .lit (.strVal s) => return some s
-  | _ => evalStringCompiled e
-
-/-- The constructor-identifier suffix of a symbol (`Fact.St_R_1` ↦ `St_R_1`), used
-only as a last resort for a signature whose `factName` does not reduce. -/
-private def ctorSuffix? (sym : Expr) : MetaM (Option Name) := do
-  match (← whnf sym).getAppFn with
-  | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
-  | _ => return none
-
-/-- The name of a fact pattern's head: the registry's display name. -/
-private def factHeadName (F : Expr) : MetaM (Option Name) := do
-  match_expr (← whnfR F) with
-  | GFactPattern.In _ _ => return some `In
-  | GFactPattern.Out _ _ => return some `Out
-  | GFactPattern.Fr _ _ => return some `Fr
-  | GFactPattern.KU _ _ => return some `KU
-  | GFactPattern.KD _ _ => return some `KD
-  | GFactPattern.ProtoFact sig sym _ => do
-      match ← evalString? (← mkAppM ``GProtocolSignature.factName #[sig, sym]) with
-      | some s => return some (Name.mkSimple s)
-      | none => ctorSuffix? sym
-  | _ => return none
-
-/-- The name of an action pattern's head: the registry's display name. -/
-private def actionHeadName (A : Expr) : MetaM (Option Name) := do
-  match_expr (← whnfR A) with
-  | GActionPattern.Fresh _ _ => return some `FreshBuiltin
-  | GActionPattern.K _ _ => return some `K
-  | GActionPattern.KU _ _ => return some `KU
-  | GActionPattern.ProtoAction sig sym _ => do
-      match ← evalString? (← mkAppM ``GActionSignature.actionName #[sig, sym]) with
-      | some s => return some (Name.mkSimple s)
-      | none => ctorSuffix? sym
-  | _ => return none
-
-/-- Every `factInState` entry of the literal context, with its head name. -/
-private def ctxFacts (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
-  let mut out := #[]
-  for c in ← peelList ctx do
-    match_expr (← whnf c) with
-    | Constraint.factInState _ F slot =>
-        if let some n ← factHeadName F then out := out.push (n, F, slot)
-    | _ => pure ()
-  return out
-
-/-- Every observed action of the literal context, with its head name. -/
-private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
-  let mut out := #[]
-  for c in ← peelList ctx do
-    match_expr (← whnf c) with
-    | Constraint.formula _ phi =>
-        match_expr (← whnf phi) with
-        | NNFFormula.atom _ pol atom =>
-            if (← whnf pol).isConstOf ``Bool.true then
-              match_expr (← whnf atom) with
-              | FormulaAtom.action _ A slot =>
-                  if let some n ← actionHeadName A then out := out.push (n, A, slot)
-              | _ => pure ()
-        | _ => pure ()
-    | _ => pure ()
-  return out
-
-/-- Select the entries named exactly `target`, by the optional 1-based index.
-A miss lists the names the context *does* offer (there is exactly one spelling
-per symbol — the registry's), ambiguity lists the candidates. -/
-private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
-    (entries : Array (Name × Expr × Expr)) : TacticM (Expr × Expr) := do
-  let ms := (entries.filter (fun m => m.1 == target)).map (·.2)
-  if ms.isEmpty then
-    let avail := (entries.map (·.1)).toList.eraseDups
-    if avail.isEmpty then
-      throwError "{what} {target}: the context offers nothing to {what}"
-    throwError m!"{what} {target}: nothing named `{target}` in the context — \
-available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
-  match idx? with
-  | none =>
-      if h : ms.size = 1 then return ms[0]
-      else
-        let listing ← ms.toList.mapM fun (F, s) => do
-          return m!"\n  {F} @ {s}"
-        throwError m!"{what} {target}: {ms.size} candidates — pick one with \
-`{what} {target} <n>` (1-based):{MessageData.joinSep listing ""}"
-  | some n =>
-      if n == 0 then
-        throwError "{what} {target}: indices are 1-based (1–{ms.size})"
-      if h : n - 1 < ms.size then return ms[n - 1]
-      else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
-
-/-- Targeted `chase`: `producer` on the context fact named `f`. -/
-def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
-    TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
-    let rExpr ← mkAppM ``Reduction.producer #[F]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
-
-/-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
-def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
-    TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
-    let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
-
-/-- `collide n`: `freshUnique` on the metavariable `?n`. -/
-def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
-    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
-    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
-    let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
-    let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
-
-/-! ## `check!` and `refute!` — synthesize, then accept natively
-
-The native modes: reflect the goal (`check!`) or take the current leaf (`refute!`), run the
-greedy search on it, and let compiled code accept the emitted plan.  A compiled precheck of the
-*same* search reports failures fast and precisely (`missingSource`), so a failing call tells
-you exactly where to start guiding by hand.
-
-`check!` and `refute!` seed lemmas as `certify` does: those of a `with lemmas` clause, or else
-the registry's `DefaultLemmas` (none unless the model registers some).  They run the one search
-`certify` runs (instantiating every guarded universal of the context before any other move), in
-the form that emits its plan unminimized (`goGreedyKernel`).  `check?`, the same search with a
-kernel-checked plan, is `certify` with this surface's messages (defined after `certify`). -/
-
-private unsafe def evalSynthOutcomeImpl (e : Expr) : MetaM String :=
-  evalExpr String (mkConst ``String) e
-
-@[implemented_by evalSynthOutcomeImpl]
-private def evalSynthOutcome (_e : Expr) : MetaM String := return ""
-
-/-- `check!`: like `check?`, but the synthesized plan appears as a closed term
-(`synthPlan …`) and its acceptance is discharged by `native_decide`, so neither the
-(unminimized) search nor the check of its plan runs in the kernel.  The cost is trust:
-the proof adds the compiler axiom (`Lean.ofReduceBool`), exactly like any
-`native_decide` proof. -/
-def checkSynthNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  refuteEnterCore refsStx?
-  if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
-  seedWithClause lemmasStx?
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let fuelE := mkNatLit fuel
-    -- fast compiled precheck — same search, clean error
-    let msg ← evalSynthOutcome
-      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-    unless msg.isEmpty do
-      throwError "check!: {msg}\n(continue by hand from `refute_enter` with \
-`chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
-    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
-      (mkConst ``Bool.true)
-    let hchkM ← mkFreshExprMVar hchkTy
-    nativeDischarge "check!" hchkM.mvarId!
-    g.assign (← mkAppM ``checkPlan_sound
-      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
-    replaceMainGoal []
-
-/-- `refute!`: the native finisher for an **interactive leaf** — what `check!` is for a
-whole property.  Seed the lemmas (the `with` clause's, else the registry's `DefaultLemmas`; not
-those the leaf already holds) into the leaf, as `certify_leaf` does, synthesize a plan for the
-resulting context (compiled precheck first, clean error on failure) and discharge the leaf via
-`native_decide` acceptance + `checkPlan_sound`.  The workhorse of mixed-mode proofs: guide the
-interesting steps by name, then `refute!` closes the remaining branch in seconds. -/
-def refuteNativeCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  seedWithClause lemmasStx?
-  let g ← getMainGoal
-  g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let fuelE := mkNatLit fuel
-    let msg ← evalSynthOutcome
-      (← mkAppM ``Search.synthOutcome #[registry, refsExpr, fuelE, ctx])
-    unless msg.isEmpty do
-      throwError "refute!: {msg}"
-    let planE ← mkAppM ``Search.synthPlan #[registry, refsExpr, fuelE, ctx]
-    let hchkTy ← mkEq (← mkAppM ``checkPlan #[registry, refsExpr, ctx, planE])
-      (mkConst ``Bool.true)
-    let hchkM ← mkFreshExprMVar hchkTy
-    nativeDischarge "refute!" hchkM.mvarId!
-    g.assign (← mkAppM ``checkPlan_sound
-      #[registry, refsExpr, .fvar htr, .fvar hfu, planE, ctx, hchkM])
-  replaceMainGoal []
-
-/-! ## Tactic surface -/
-
-elab "refute_enter" : tactic => refuteEnterCore none
-elab "refute_enter " "using " refsStx:term : tactic => refuteEnterCore (some refsStx.raw)
-
-elab "rstep " rStx:term : tactic => rstepCore rStx none
-elab "rstep " rStx:term " using " refsStx:term : tactic => rstepCore rStx (some refsStx.raw)
-
-elab "rclose" : tactic => rcloseCore none
-elab "rclose " "using " refsStx:term : tactic => rcloseCore (some refsStx.raw)
-
-elab "realize" : tactic => leafPreludeStx
-elab "realize!" : tactic => do
-  leafPreludeStx
-  unless (← getGoals).isEmpty do leafCloserStx
-
-elab "chase" : tactic => chaseCore none
-elab "chase " "using " refsStx:term : tactic => chaseCore (some refsStx.raw)
-
-elab "close_suffix" : tactic => closeSuffixCore none
-elab "close_suffix " "using " refsStx:term : tactic => closeSuffixCore (some refsStx.raw)
-
-elab "refute" : tactic => refuteCore none
-elab "refute " "using " refsStx:term : tactic => refuteCore (some refsStx.raw)
-
--- The name/index arguments are `colGt`-guarded (like core's `intro`): a
--- following line's tactic is never mistaken for a fact-name argument.
-elab (priority := high) "chase " "using " refsStx:term : tactic =>
-  chaseCore (some refsStx.raw)
-elab "chase " f:(colGt ident) : tactic => chaseNamedCore f none none
-elab "chase " f:(colGt ident) n:(colGt num) : tactic => chaseNamedCore f (some n.getNat) none
-elab "chase " f:(colGt ident) " using " refsStx:term : tactic =>
-  chaseNamedCore f none (some refsStx.raw)
-elab "chase " f:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
-  chaseNamedCore f (some n.getNat) (some refsStx.raw)
-
-elab "origin " a:(colGt ident) : tactic => originNamedCore a none none
-elab "origin " a:(colGt ident) n:(colGt num) : tactic => originNamedCore a (some n.getNat) none
-elab "origin " a:(colGt ident) " using " refsStx:term : tactic =>
-  originNamedCore a none (some refsStx.raw)
-elab "origin " a:(colGt ident) n:(colGt num) " using " refsStx:term : tactic =>
-  originNamedCore a (some n.getNat) (some refsStx.raw)
-
-elab "collide " n:(colGt num) : tactic => collideCore n.getNat none
-elab "collide " n:(colGt num) " using " refsStx:term : tactic =>
-  collideCore n.getNat (some refsStx.raw)
-
-elab (priority := high) "saturate" : tactic => closeSuffixCore none
-elab (priority := high) "saturate " "using " refsStx:term : tactic =>
-  closeSuffixCore (some refsStx.raw)
-
--- `check!` and `refute!` take `[fuel] [using refs] [with lemmas]`, as `certify` does; without
--- `with` they seed the registry's `DefaultLemmas`.
-elab "refute!" : tactic => refuteNativeCore none
-elab "refute!" " using " refsStx:term : tactic => refuteNativeCore (some refsStx.raw)
-elab "refute!" fuel:num : tactic => refuteNativeCore none fuel.getNat
-elab "refute!" fuel:num " using " refsStx:term : tactic =>
-  refuteNativeCore (some refsStx.raw) fuel.getNat
-elab "refute!" " with " ls:term : tactic => refuteNativeCore none 26 (some ls.raw)
-elab "refute!" fuel:num " with " ls:term : tactic =>
-  refuteNativeCore none fuel.getNat (some ls.raw)
-elab "refute!" " using " refsStx:term " with " ls:term : tactic =>
-  refuteNativeCore (some refsStx.raw) 26 (some ls.raw)
-elab "refute!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  refuteNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
-elab "check!" : tactic => checkSynthNativeCore none
-elab "check!" " using " refsStx:term : tactic => checkSynthNativeCore (some refsStx.raw)
-elab "check!" fuel:num : tactic => checkSynthNativeCore none fuel.getNat
-elab "check!" fuel:num " using " refsStx:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) fuel.getNat
-elab "check!" " with " ls:term : tactic => checkSynthNativeCore none 26 (some ls.raw)
-elab "check!" fuel:num " with " ls:term : tactic =>
-  checkSynthNativeCore none fuel.getNat (some ls.raw)
-elab "check!" " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) 26 (some ls.raw)
-elab "check!" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthNativeCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
-/-! ## `certify` — synthesize in the elaborator, verify in the kernel
-
-Running the search *in the kernel* would evaluate every candidate reduction it
-considers (≈13× the checker work of the plan it finally emits) as allocated
-terms — minutes, then memory.  `check!` runs it compiled but leaves the plan
-symbolic, so `native_decide` evaluates `checkPlan … (synthPlan …)`: the search
-sits inside the trusted evaluation, and the proof carries `ofReduceBool`.
-
-`certify` (and `check?`, which is `certify` with other messages) does neither.  The
-search runs compiled **during elaboration**, where computation leaves no trace in the
-proof term, and hands over only its result: the plan, encoded as signature-independent
-data (`Checker.PlanD`) and rebuilt below as a literal term, which the kernel checks with
-the same verified `checkPlan`.  Fast search, kernel-checked result, and the axioms of an
-ordinary proof. -/
-
-private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
-  evalExpr (Except String Checker.PlanD)
-    (← mkAppM ``Except #[mkConst ``String, mkConst ``Checker.PlanD]) e
-
-@[implemented_by evalPlanReportImpl]
-private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
-  return .error "not evaluated"
-
-/-! ## Rebuilding the plan as a term
-
-The transported `PlanD` is decoded **here**, in the elaborator, into a literal
-`Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
+A transported `PlanD` (or `RedD`, `FactD`) is decoded **here**, in the elaborator, into a
+literal `Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
 inside the checked expression instead would hand the kernel a suspended
 computation rather than a value, and every structural inspection `checkPlan`
 makes would re-reduce it (measured: 10 s becomes minutes).
@@ -910,13 +399,354 @@ private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
       return mkAppN (mkConst ``Plan.reduce)
         #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
 
-/-- Shared back half of `certify`, `certify_leaf` and `check?`: synthesize from the current
-interactive leaf, reify the result as a literal plan, and let the kernel check it.  A failed
-search is reported as `tacticName`'s, suggesting `raiseHint?` (by default `tacticName` at twice
-the fuel) to run it again with more fuel, and then `failureHint`. -/
-private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat) (raiseHint? : Option String := none) :
+/-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
+the tactic in errors. -/
+private def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
+  let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
+  return {
+    tacticName, sig, actionSig, tsig
+    funs := mkApp (mkConst ``GTermSignature.funSymbols) tsig
+    facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
+    actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
+    cache := ← IO.mkRef {} }
+
+/-! ## Asking the search, compiled
+
+The search's answers come back through `evalExpr`, which runs `TamaleanCore`'s compiled code:
+nothing the search computes is evaluated by the kernel, and none of it enters the proof. -/
+
+private unsafe def evalNodeStepImpl (e : Expr) : MetaM (Except String Search.NodeStep) := do
+  evalExpr (Except String Search.NodeStep)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.NodeStep]) e
+
+@[implemented_by evalNodeStepImpl]
+private def evalNodeStep (_e : Expr) : MetaM (Except String Search.NodeStep) :=
+  return .error "not evaluated"
+
+private unsafe def evalClosingImpl (e : Expr) : MetaM (Except String (Option Checker.PlanD)) := do
+  evalExpr (Except String (Option Checker.PlanD))
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``Option #[mkConst ``Checker.PlanD]]) e
+
+@[implemented_by evalClosingImpl]
+private def evalClosing (_e : Expr) : MetaM (Except String (Option Checker.PlanD)) :=
+  return .error "not evaluated"
+
+private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) := do
+  evalExpr (Option Search.OutlineD) (← mkAppM ``Option #[mkConst ``Search.OutlineD]) e
+
+@[implemented_by evalOutlineImpl]
+private def evalOutline (_e : Expr) : MetaM (Option Search.OutlineD) :=
+  return none
+
+/-! ## Basic per-step tactics -/
+
+/-- Apply one reduction step, leaving one subgoal per successor case. -/
+def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let mut rExpr ← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig]))
+    rExpr ← instantiateMVars rExpr
+    if rExpr.hasExprMVar then
+      throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- Close the current interactive leaf with the syntactic `contra` closer. -/
+def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let closer := mkConst ``Closer.contra
+    unless (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, closer])).isConstOf
+        ``Bool.true do
+      throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
+        in the current context{indentExpr ctx}"
+    closeWithPlan g sig registry dt ctx htr hfu refsExpr
+      (← mkAppOptM ``Plan.close #[some sig, some closer])
+    replaceMainGoal []
+
+/-- Enter interactive refutation mode: reflect the goal into its seed context. -/
+def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let refsStx : Syntax ← match refsStx? with
+    | some s => pure s
+    | none   => pure (← `(TamaleanCore.DefaultSources.sources)).raw
+  checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
+
+/-! ## Greedy combinators
+
+Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep`,
+`Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
+literal reduction, re-derived by the kernel through `checkReductionPruned_step`, or a literal
+plan, checked through `checkPlan_sound`. -/
+
+/-- Why no move is accepted, as a user-facing error message. -/
+private def stuckMessage (sc : SymCtx) : Option Checker.FactD → MetaM MessageData
+  | some F => do
+      return m!"no accepted move and no source abstracts the attacker fact\
+        {indentExpr (← factE sc F)}\nadd a `SourceRefinement` for it and pass it via `using`."
+  | none => return m!"no accepted move (search exhausted at this node)."
+
+/-- One greedy step from the live goal, leaving successor branches as goals: close the leaf if
+it closes at once (directly or by the closing suffix), else take the first accepted move. -/
+def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let sc ← mkSymCtx "chase" sig registry
+    match ← evalNodeStep (← mkAppM ``Search.nodeStep #[registry, refsExpr, ctx]) with
+    | .error msg => throwError "chase: {msg}"
+    | .ok (.closes p) =>
+        closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+        replaceMainGoal []
+    | .ok (.move r) =>
+        replaceMainGoal
+          (← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r))
+    | .ok (.stuck missing) => throwError ("chase: " ++ (← stuckMessage sc missing))
+
+/-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
+def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let sc ← mkSymCtx "close_suffix" sig registry
+    match ← evalClosing (← mkAppM ``Search.closingPlanData #[registry, refsExpr, ctx]) with
+    | .error msg => throwError "close_suffix: {msg}"
+    | .ok (some p) =>
+        closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+        replaceMainGoal []
+    | .ok none =>
+        throwError "close_suffix: the saturation suffix did not reach a contradiction here."
+
+/-- Replay `refute`'s outline under `g`, returning the leaves it leaves open: a closed subtree
+is discharged by its plan, a step is applied through `applyReductionCore`. -/
+private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
+    Search.OutlineD → TacticM (List MVarId)
+  | .stuck => return [g]
+  | .closed p => g.withContext do
+      let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc p)
+      return []
+  | .step r cases => g.withContext do
+      let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)
+      unless subs.length == cases.length do
+        throwError "refute: the search and the checker disagree on the cases of a step"
+      let mut leftover : List MVarId := []
+      for (sub, c) in subs.zip cases do
+        leftover := leftover ++ (← replayOutline sc refsExpr sub c)
+      return leftover
+
+/-- Run the greedy driver to completion from the live goal (`Search.outline`, with fuel
+`maxFuel`), leaving stuck leaves as open goals. -/
+def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit := do
+  let g ← getMainGoal
+  let leftover ← g.withContext do
+    let (sig, registry, _, ctx) ← parseInteractiveGoal g
+    let refsExpr ← elabRefs registry refsStx?
+    let sc ← mkSymCtx "refute" sig registry
+    let some o ← evalOutline
+        (← mkAppM ``Search.outlineData #[registry, refsExpr, mkNatLit maxFuel, ctx])
+      | throwError "refute: the search's outline could not be encoded"
+    replayOutline sc refsExpr g o
+  replaceMainGoal leftover
+  unless leftover.isEmpty do
+    logInfo m!"refute: {leftover.length} leaf goal(s) remain open — finish with `realize`/`rstep`, \
+      or add sources so the chase can close them."
+
+/-! ## Named-fact surface
+
+The reflected goal's context is a literal, so tactics can speak the protocol's own
+vocabulary: `chase Psk` finds the `Psk`-fact in the context and applies its `producer`
+reduction; `origin Running` does the same for an observed action; `collide 7` is
+`freshUnique` on `?7`.  A fact or action is named by **the registry's own name for
+it** — `Sig.factName`/`Sig.actionName` (`St_R_1`, `Psk`, `Secret`), the builtin's
+name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`, and `FreshBuiltin` for the built-in `Fresh` action
+(`Fresh` is a protocol action's name) — which is exactly the spelling
+every rendering prints (the goal, `visualize`, `steps?`, the graph panel).  There
+is no second spelling: the Lean constructor identifier (`Fact.St_R_1`) names the
+symbol when you *write* rules, not when you drive a proof.  Ambiguity is an error
+listing the candidates; disambiguate with a 1-based occurrence index
+(`chase Psk 2`). -/
+
+private unsafe def evalStringCompiledImpl (e : Expr) : MetaM (Option String) := do
+  try return some (← evalExpr String (mkConst ``String) e)
+  catch _ => return none
+
+@[implemented_by evalStringCompiledImpl]
+private def evalStringCompiled (_e : Expr) : MetaM (Option String) := return none
+
+/-- The `String` a closed expression denotes.  Kernel reduction settles the usual
+case (a `factName` defined by cases returns a literal outright); a *computed*
+name — `"St_" ++ role s` — does not reduce to a literal, so fall back to the
+compiled evaluator, which is exactly what produces the rendered name in
+`visualize`/`steps?`/the panel.  Both sides therefore always agree. -/
+private def evalString? (e : Expr) : MetaM (Option String) := do
+  match ← kernelWhnf e with
+  | .lit (.strVal s) => return some s
+  | _ => evalStringCompiled e
+
+/-- The constructor-identifier suffix of a symbol (`Fact.St_R_1` ↦ `St_R_1`), used
+only as a last resort for a signature whose `factName` does not reduce. -/
+private def ctorSuffix? (sym : Expr) : MetaM (Option Name) := do
+  match (← whnf sym).getAppFn with
+  | .const (.str _ suffix) _ => return some (Name.mkSimple suffix)
+  | _ => return none
+
+/-- The name of a fact pattern's head: the registry's display name. -/
+private def factHeadName (F : Expr) : MetaM (Option Name) := do
+  match_expr (← whnfR F) with
+  | GFactPattern.In _ _ => return some `In
+  | GFactPattern.Out _ _ => return some `Out
+  | GFactPattern.Fr _ _ => return some `Fr
+  | GFactPattern.KU _ _ => return some `KU
+  | GFactPattern.KD _ _ => return some `KD
+  | GFactPattern.ProtoFact sig sym _ => do
+      match ← evalString? (← mkAppM ``GProtocolSignature.factName #[sig, sym]) with
+      | some s => return some (Name.mkSimple s)
+      | none => ctorSuffix? sym
+  | _ => return none
+
+/-- The name of an action pattern's head: the registry's display name. -/
+private def actionHeadName (A : Expr) : MetaM (Option Name) := do
+  match_expr (← whnfR A) with
+  | GActionPattern.Fresh _ _ => return some `FreshBuiltin
+  | GActionPattern.K _ _ => return some `K
+  | GActionPattern.KU _ _ => return some `KU
+  | GActionPattern.ProtoAction sig sym _ => do
+      match ← evalString? (← mkAppM ``GActionSignature.actionName #[sig, sym]) with
+      | some s => return some (Name.mkSimple s)
+      | none => ctorSuffix? sym
+  | _ => return none
+
+/-- Every `factInState` entry of the literal context, with its head name. -/
+private def ctxFacts (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
+  let mut out := #[]
+  for c in ← peelList ctx do
+    match_expr (← whnf c) with
+    | Constraint.factInState _ F slot =>
+        if let some n ← factHeadName F then out := out.push (n, F, slot)
+    | _ => pure ()
+  return out
+
+/-- Every observed action of the literal context, with its head name. -/
+private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
+  let mut out := #[]
+  for c in ← peelList ctx do
+    match_expr (← whnf c) with
+    | Constraint.formula _ phi =>
+        match_expr (← whnf phi) with
+        | NNFFormula.atom _ pol atom =>
+            if (← whnf pol).isConstOf ``Bool.true then
+              match_expr (← whnf atom) with
+              | FormulaAtom.action _ A slot =>
+                  if let some n ← actionHeadName A then out := out.push (n, A, slot)
+              | _ => pure ()
+        | _ => pure ()
+    | _ => pure ()
+  return out
+
+/-- Select the entries named exactly `target`, by the optional 1-based index.
+A miss lists the names the context *does* offer (there is exactly one spelling
+per symbol — the registry's), ambiguity lists the candidates. -/
+private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
+    (entries : Array (Name × Expr × Expr)) : TacticM (Expr × Expr) := do
+  let ms := (entries.filter (fun m => m.1 == target)).map (·.2)
+  if ms.isEmpty then
+    let avail := (entries.map (·.1)).toList.eraseDups
+    if avail.isEmpty then
+      throwError "{what} {target}: the context offers nothing to {what}"
+    throwError m!"{what} {target}: nothing named `{target}` in the context — \
+available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
+  match idx? with
+  | none =>
+      if h : ms.size = 1 then return ms[0]
+      else
+        let listing ← ms.toList.mapM fun (F, s) => do
+          return m!"\n  {F} @ {s}"
+        throwError m!"{what} {target}: {ms.size} candidates — pick one with \
+`{what} {target} <n>` (1-based):{MessageData.joinSep listing ""}"
+  | some n =>
+      if n == 0 then
+        throwError "{what} {target}: indices are 1-based (1–{ms.size})"
+      if h : n - 1 < ms.size then return ms[n - 1]
+      else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
+
+/-- Targeted `chase`: `producer` on the context fact named `f`. -/
+def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
+    let rExpr ← mkAppM ``Reduction.producer #[F]
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
+def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
+    TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
+    let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-- `collide n`: `freshUnique` on the metavariable `?n`. -/
+def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let refsExpr ← elabRefs registry refsStx?
+    let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
+    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
+    let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
+    let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
+    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+
+/-! ## `certify` — synthesize in the elaborator, verify in the kernel
+
+Running the search *in the kernel* would evaluate every candidate reduction it
+considers (≈13× the checker work of the plan it finally emits) as allocated
+terms — minutes, then memory.  Handing it to `native_decide` instead would put the
+search inside the trusted evaluation, and the compiler's axiom into the proof.
+
+`certify` does neither, and nor does `certify_leaf`, which is `certify` on the current
+leaf.  The search runs compiled **during elaboration**, where
+computation leaves no trace in the proof term, and hands over only its result: the plan,
+encoded as signature-independent data (`Checker.PlanD`) and rebuilt as a literal term
+(`planE`), which the kernel checks with the same verified `checkPlan`.  Fast search, kernel-checked
+result, and the axioms of an ordinary proof. -/
+
+private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
+  evalExpr (Except String Checker.PlanD)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Checker.PlanD]) e
+
+@[implemented_by evalPlanReportImpl]
+private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
+  return .error "not evaluated"
+
+/-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
+leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
+as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`. -/
+private def certifyCurrentLeafCore (tacticName failureHint : String)
+    (refsStx? : Option Syntax) (fuel : Nat) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
@@ -925,39 +755,27 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let fuelE := mkNatLit fuel
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
-    let raise := toExpr (raiseHint?.getD s!"`{tacticName} {fuel * 2}`")
+    let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let planD ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport #[registry, refsExpr, fuelE, ctx, raise]) with
       | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
-    let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
-    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
-    let sc : SymCtx := {
-      tacticName, sig, actionSig, tsig
-      funs := mkApp (mkConst ``GTermSignature.funSymbols)
-        tsig
-      facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
-      actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
-      cache := ← IO.mkRef {} }
-    let planExpr ← planE sc planD
-    -- Discharge exactly as a stored plan would be: `rfl`, whose type forces the
-    -- kernel — and only the kernel — to evaluate `checkPlan … ≡ true`.
-    -- (`mkDecideProof` would run the same computation through Meta whnf first,
-    -- allocating an `Expr` per reduction step.)
-    let hchk := mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true)
-    g.assign (mkAppN (mkConst ``checkPlan_sound)
-      #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+    let sc ← mkSymCtx tacticName sig registry
+    closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc planD)
   replaceMainGoal []
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
 already holds), run compiled, untrusted plan search from it, then verify the emitted plan in the
-kernel. -/
+kernel.  The finisher of mixed-mode proofs: guide the interesting steps by name, and let the
+search close the remaining branch. -/
 def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify_leaf"
-    "(continue by hand from this leaf with `steps?`/`chase`/`origin`.)" refsStx? fuel
+    "(continue by hand from this leaf with \
+`steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
+    refsStx? fuel
 
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel. -/
@@ -967,63 +785,87 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   if (← getGoals).isEmpty then return
   seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify"
-    "(continue by hand from `refute_enter` with `steps?`/`chase`/`origin`.)" refsStx? fuel
-
-elab "certify_leaf" : tactic => certifyLeafCore none
-elab "certify_leaf" " using " refsStx:term : tactic => certifyLeafCore (some refsStx.raw)
-elab "certify_leaf" fuel:num : tactic => certifyLeafCore none fuel.getNat
-elab "certify_leaf" fuel:num " using " refsStx:term : tactic =>
-  certifyLeafCore (some refsStx.raw) fuel.getNat
-elab "certify_leaf" " with " ls:term : tactic => certifyLeafCore none 26 (some ls.raw)
-elab "certify_leaf" fuel:num " with " ls:term : tactic =>
-  certifyLeafCore none fuel.getNat (some ls.raw)
-elab "certify_leaf" " using " refsStx:term " with " ls:term : tactic =>
-  certifyLeafCore (some refsStx.raw) 26 (some ls.raw)
-elab "certify_leaf" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  certifyLeafCore (some refsStx.raw) fuel.getNat (some ls.raw)
-
-elab "certify" : tactic => certifyCore none
-elab "certify" " using " refsStx:term : tactic => certifyCore (some refsStx.raw)
-elab "certify" fuel:num : tactic => certifyCore none fuel.getNat
-elab "certify" " with " ls:term : tactic => certifyCore none 26 (some ls.raw)
-elab "certify" fuel:num " with " ls:term : tactic => certifyCore none fuel.getNat (some ls.raw)
-elab "certify" " using " refsStx:term " with " ls:term : tactic =>
-  certifyCore (some refsStx.raw) 26 (some ls.raw)
-elab "certify" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  certifyCore (some refsStx.raw) fuel.getNat (some ls.raw)
-elab "certify" fuel:num " using " refsStx:term : tactic =>
-  certifyCore (some refsStx.raw) fuel.getNat
-
-/-! ## `check?` — `certify` with the interactive surface's messages -/
-
-/-- `check? [fuel] [using refs] [with lemmas]`: reflect the goal, seed the lemmas (the
-registry's `DefaultLemmas` without a `with` clause), run the plan search compiled in the
-elaborator, and have the kernel check the plan it emits.  This is `certify`, identical apart
-from its messages: a failed search is reported as `check?`'s, suggesting `check?` or `check!`
-with more fuel, and the named steps that continue by hand from `refute_enter`. -/
-def checkSynthCore (refsStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  refuteEnterCore refsStx?
-  if (← getGoals).isEmpty then return   -- the reflected seed was already contradictory
-  seedWithClause lemmasStx?
-  certifyCurrentLeafCore "check?"
     "(continue by hand from `refute_enter` with \
-`chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel (raiseHint? := s!"`check? {fuel * 2}` / `check! {fuel * 2}`")
+`steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
+    refsStx? fuel
 
--- `check?` takes `[fuel] [using refs] [with lemmas]`, as `certify` does; without `with` it
--- seeds the registry's `DefaultLemmas`.
-elab "check?" : tactic => checkSynthCore none
-elab "check?" " using " refsStx:term : tactic => checkSynthCore (some refsStx.raw)
-elab "check?" fuel:num : tactic => checkSynthCore none fuel.getNat
-elab "check?" fuel:num " using " refsStx:term : tactic =>
-  checkSynthCore (some refsStx.raw) fuel.getNat
-elab "check?" " with " ls:term : tactic => checkSynthCore none 26 (some ls.raw)
-elab "check?" fuel:num " with " ls:term : tactic =>
-  checkSynthCore none fuel.getNat (some ls.raw)
-elab "check?" " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthCore (some refsStx.raw) 26 (some ls.raw)
-elab "check?" fuel:num " using " refsStx:term " with " ls:term : tactic =>
-  checkSynthCore (some refsStx.raw) fuel.getNat (some ls.raw)
+/-! ## Tactic surface
+
+One syntax per tactic.  The optional clauses come in this order: a fuel bound (default 26),
+`using refs` (else the registry's `DefaultSources`) and `with lemmas` (else the registry's
+`DefaultLemmas`, for the tactics that seed lemmas).  A fact, action or metavariable a step
+names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
+tactic is never mistaken for an argument. -/
+
+private def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
+
+private def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
+
+/-- `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed constraint
+context, leaving the goal `CtxRealized registry dt ctx → False` for the step tactics. -/
+syntax (name := refuteEnterStx) "refute_enter" (" using " term)? : tactic
+
+/-- `rstep r [using refs]` — apply the reduction `r`, leaving one goal per case it does not
+close. -/
+syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
+
+/-- `rclose [using refs]` — close the leaf with the syntactic `contra` closer. -/
+syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
+
+/-- `chase [using refs]` — the search's next step at this leaf: close it if it closes at once,
+else take the first accepted move.  `chase F [n] [using refs]` — find where the fact named `F`
+(the `n`-th such fact, when there are several) came from (`producer`). -/
+syntax (name := chaseStx)
+  "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
+
+/-- `origin A [n] [using refs]` — find the step that emitted the observed action named `A` (the
+`n`-th such action, when there are several) (`actionOrigin`). -/
+syntax (name := originStx)
+  "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
+
+/-- `collide n [using refs]` — the two consumers of `Fr(?n)` are one step (`freshUnique`). -/
+syntax (name := collideStx) "collide " colGt num (" using " term)? : tactic
+
+/-- `close_suffix [using refs]` — close the leaf by the saturation suffix. -/
+syntax (name := closeSuffixStx) "close_suffix" (" using " term)? : tactic
+
+/-- `saturate [using refs]` — `close_suffix`. -/
+syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : tactic
+
+/-- `refute [using refs]` — run the search's greedy driver from this leaf, leaving the leaves it
+cannot close as goals. -/
+syntax (name := refuteStx) "refute" (" using " term)? : tactic
+
+/-- `certify [fuel] [using refs] [with lemmas]` — prove a `tamarinProperty` goal: the search
+synthesizes a plan, compiled, and the kernel checks it. -/
+syntax (name := certifyStx)
+  "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+/-- `certify_leaf [fuel] [using refs] [with lemmas]` — `certify` on the current leaf. -/
+syntax (name := certifyLeafStx)
+  "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
+elab "realize" : tactic => leafPreludeStx
+elab "realize!" : tactic => do
+  leafPreludeStx
+  unless (← getGoals).isEmpty do leafCloserStx
+
+elab_rules : tactic
+  | `(tactic| refute_enter $[using $refs]?) => refuteEnterCore (rawOf refs)
+  | `(tactic| rstep $r $[using $refs]?) => rstepCore r (rawOf refs)
+  | `(tactic| rclose $[using $refs]?) => rcloseCore (rawOf refs)
+  | `(tactic| chase $[using $refs]?) => chaseCore (rawOf refs)
+  | `(tactic| chase $f:ident $[$n:num]? $[using $refs]?) =>
+      chaseNamedCore f (n.map (·.getNat)) (rawOf refs)
+  | `(tactic| origin $a:ident $[$n:num]? $[using $refs]?) =>
+      originNamedCore a (n.map (·.getNat)) (rawOf refs)
+  | `(tactic| collide $n:num $[using $refs]?) => collideCore n.getNat (rawOf refs)
+  | `(tactic| close_suffix $[using $refs]?) => closeSuffixCore (rawOf refs)
+  | `(tactic| saturate $[using $refs]?) => closeSuffixCore (rawOf refs)
+  | `(tactic| refute $[using $refs]?) => refuteCore (rawOf refs)
+  | `(tactic| certify $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      certifyCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| certify_leaf $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      certifyLeafCore (rawOf refs) (fuelOf fuel) (rawOf ls)
 
 end TamaleanCore.Refutation.Interactive

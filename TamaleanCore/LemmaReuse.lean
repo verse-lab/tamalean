@@ -19,12 +19,11 @@ carrier with AC or rewrite equations (`Refutation.Search.matchActModE`).  It tak
 once: it records the instances taken on a path, and takes only instances that add something the
 context does not already hold.
 
-`certify`, `check?` and `check!` seed lemmas into the property's refutation, `certify_leaf` and
-`refute!` into the leaf they close, and `reuse` at any point of an interactive refutation.  A
-model registers the lemmas they seed by default with a `DefaultLemmas` instance (none by
-default); `… with lemmas` passes them explicitly instead.  A lemma the context already holds (a
-`reuse` before `refute!`, say) is not seeded again (`seededIn`).  The step-by-step tactics seed
-nothing.
+`certify` seeds lemmas into the property's refutation, `certify_leaf` into the leaf it closes,
+and `reuse` at any point of an interactive refutation.  A model registers the lemmas they seed
+by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes them
+explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
+not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 -/
 
 namespace TamaleanCore
@@ -106,8 +105,8 @@ theorem seed (L : ReusableLemma registry) (offM offT : Nat) {dt : GDetailedTrace
 
 end ReusableLemma
 
-/-- The lemmas `certify`, `certify_leaf`, `check?`, `check!` and `refute!` seed for a registry
-when no `with` clause gives them (none unless a model registers some). -/
+/-- The lemmas `certify` and `certify_leaf` seed for a registry when no `with` clause gives them
+(none unless a model registers some). -/
 class DefaultLemmas (registry : GRuleRegistry Sig) where
   lemmas : List (ReusableLemma registry)
 

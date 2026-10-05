@@ -347,7 +347,7 @@ def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
     ++ [derivedHonestFreshKUFlatSources, derivedHonestFreshKDSources]
 
 /-- Register the derived flat sources as the registry's **default**: every tactic
-front-end (`check!`, `refute_enter`, `chase`, `refute!`, …) now works without a
+front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) now works without a
 `using` clause wherever this file is imported; an explicit `using refs` still
 overrides. -/
 instance : DefaultSources registry := ⟨minimalPSKSourcesFlat⟩

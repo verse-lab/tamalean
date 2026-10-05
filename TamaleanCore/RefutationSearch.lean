@@ -27,9 +27,9 @@ The solver contributes only *choice*:
   every proof step;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
-  never retried with another configuration.  `certify` and `check?` run it compiled, emitting
-  a minimal plan (`goGreedyMin`) that the kernel checks; `check!` and `refute!` run the form
-  that emits it unminimized (`goGreedyKernel`), natively.
+  never retried with another configuration.  The tactics run it compiled, in the elaborator,
+  emitting a minimal plan (`goGreedyMin`) that the kernel checks; the step tactics ask it for
+  one step (`nodeStep`) or for a refutation with open leaves (`outline`).
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
@@ -152,9 +152,6 @@ structure Memo (Sig : GProtocolSignature) where
   chainCount : Nat := 0
   /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
   lastResortChases : Nat := 0
-
-/-- The memo a search starts from. -/
-def Memo.empty (Sig : GProtocolSignature) : Memo Sig := {}
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -1062,7 +1059,8 @@ missing source):
 * **A fresh value's `KU` with the action goals, before the premises.**  In Tamarin's position,
   after the protocol's and the `In` premises and before the other `KU` goals, nothing fails,
   but the guided nonce-secrecy leaves of `TacticShowcase` grow from 22 and 21 steps to 36 and
-  53, a `refute!` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52 to 56.
+  53, a `certify_leaf` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52
+  to 56.
   After every premise, `KU` premises included, as this search ranked it before,
   `secrecy_KU_ordered` fails (no source for `KU` of a public name, a goal Tamarin never has),
   and so does `secrecy_KU_ordered_honest`, with and without `secrecy_KU` seeded; `secrecy_KU`
@@ -1198,7 +1196,8 @@ candidates are computed once from its entry context, so rewritten copies can
 never breed further saturation.  Commits only if the leaf closer fires at the end.
 The syntactic closer is monotone in the context; the open-equality disjunct reads
 definitions oldest first, so added constraints only add definitions, and the final check
-suffices in practice (a miss only costs this shortcut, never soundness). -/
+suffices in practice (a miss only costs this shortcut, never soundness).  `tryCloseSuffixMin`
+(below) runs this pipeline and minimizes the chain it builds. -/
 
 /-- Assemble a pruned linear chain from the applied suffix moves: walk them again,
 stopping at the first context the leaf closer discharges.  If the syntactic closer
@@ -1222,28 +1221,6 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
           some (.reduce r [.close .contra])
         else (buildSuffixChain registry refs next rest).map (fun p => .reduce r [p])
     | _ => none
-
-def tryCloseSuffix (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
-    Option (Plan Sig) :=
-  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
-  let (ctx1a, ms1a) := applyPhase registry refs ctx0
-    (freshUniqueMovesE registry ctx0 ++ chainUniqueMoves registry ctx0
-      ++ consumerCollideMoves registry ctx0)
-  -- steps the collisions identified are merged: their recorded conclusions are one fact
-  let (ctx1, ms1b) := applyPhase registry refs ctx1a (conclusionEqMoves ctx1a)
-  let ms1 := ms1a ++ ms1b
-  let (ctx2, ms2) := applyPhaseIter registry refs
-    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 ctx1
-  -- under a carrier with equations the leaf closers compare actions after substituting the
-  -- definitions, so renaming observations along equations adds nothing
-  let (ctx3, ms3) := if registry.theory.constructorStructural
-    then applyPhaseIter registry refs rewriteObservedMoves 4 ctx2 else (ctx2, [])
-  if leafCloses registry ctx3 then
-    let ms := ms0 ++ ms1 ++ ms2 ++ ms3
-    if ms.isEmpty then some (.close .contra)
-    else buildSuffixChain registry refs ctx ms
-  else none
 
 /-! ## Search outcome
 
@@ -1336,7 +1313,7 @@ def combineBranches :
       | .ok _, .error e => .error e
       | .error e, .error e' => .error (e.pick e')
 
-/-! ## The unminimized greedy — the `check!` and `refute!` engine -/
+/-! ## Fuel -/
 
 /-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
@@ -1347,66 +1324,6 @@ def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   | _ => false
-
-/-- The greedy loop of `goGreedyKernel`.  `fuel` bounds the proof steps on a path, and the first
-`freeSaturation` saturation steps cost none (`Memo.freeStep`), as in `goGreedyMin`; `budget`
-bounds every step, so the recursion is structural on it.  That made the whole search
-kernel-reducible, but nothing evaluates it in the kernel any more: it is kept, as it is, for
-`check!` and `refute!`, which run it compiled, until a follow-up.  Started at
-`fuel + freeSaturation` it never binds before `fuel` does. -/
-def goGreedyKernelB (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    Nat → Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
-  | budget, fuel, ctx, memo =>
-    if leafCloses registry ctx then .ok (.close .contra)
-    else match tryCloseSuffix registry refs ctx with
-      | some suffix => .ok suffix
-      | none =>
-        match budget, fuel with
-        | 0, _ | _, 0 => .error (stuckReason registry refs ctx)
-        | budget + 1, fuel + 1 =>
-          match acceptedMoves registry refs ctx memo with
-          | [] => .error (stuckReason registry refs ctx)
-          | (r, ctxs) :: _ =>
-              let memo' := Memo.update registry refs ctx memo r
-              let fuel' := if memo.freeStep r then fuel + 1 else fuel
-              (combineBranches (ctxs.map fun c =>
-                goGreedyKernelB registry refs budget fuel' c memo')).map (.reduce r)
-  termination_by structural b _ _ _ => b
-
-/-- The greedy search as a **total, structurally recursive** definition, emitting its plan
-unminimized: `check!` and `refute!` hand it to compiled code (`synthPlan` under `native_decide`),
-after the precheck `synthOutcome`.  The chain search is fueled, so the full closing suffix —
-`chainUnique` collisions included — is covered.  (Recursion through `List.map` on the
-structurally smaller budget: the same shape as the kernel-reducing fuel checkers.) -/
-def goGreedyKernel (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Except (SearchError Sig) (Plan Sig) :=
-  goGreedyKernelB registry refs (fuel + freeSaturation) fuel ctx memo
-
-/-- The message a failed `check!` or `refute!` search reports (`check?` reports the same one,
-through `synthPlanReport`). -/
-def searchErrorMessage (fuel : Nat) (e : SearchError Sig) : String :=
-  e.message fuel s!"`check? {fuel * 2}` / `check! {fuel * 2}`"
-
-/-- Render the outcome of `goGreedyKernel` from the empty memo (`""` = success), through the
-**compiler**: the precheck of `check!` and `refute!`, which reports a failure fast and cleanly
-before they hand its plan to compiled code. -/
-def synthOutcome (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : String :=
-  match goGreedyKernel registry refs fuel ctx {} with
-  | .ok _ => ""
-  | .error e => searchErrorMessage fuel e
-
-/-- The synthesized plan as a **closed term** (a failed search degrades to a plan the
-checker rejects, so `check!`'s acceptance proof fails cleanly rather than silently).
-`check!` never evaluates this in the kernel: it appears symbolically in the proof term
-and `native_decide` discharges its `checkPlan` acceptance with compiled code. -/
-def synthPlan (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) : Plan Sig :=
-  match goGreedyKernel registry refs fuel ctx {} with
-  | .ok p => p
-  | .error _ => .close .contra
 
 /-! ## Debug aids (test-file only) -/
 
@@ -1499,8 +1416,7 @@ Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
 post-hoc minimizer finds — but produced directly, in one pass.
 
 Both tests are the *verified* checker run on the candidate, so this is choice,
-not trust: whatever is emitted is checked again.  These live apart from
-`goGreedyKernel`, the unminimized form that `check!` and `refute!` run. -/
+not trust: whatever is emitted is checked again. -/
 
 /-- Drop every step a linear chain does not need — at any position, not just at
 the head: the tail is minimized first, then this step is tested against the
@@ -1520,7 +1436,8 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
       | _ => .reduce r [sub]
   | p => p
 
-/-- `tryCloseSuffix`, emitting only the moves the closure needs. -/
+/-- The closing suffix at `ctx`, if it closes the leaf, emitting only the moves the closure
+needs. -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
   let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
@@ -1551,9 +1468,9 @@ def dropStep (registry : GRuleRegistry Sig)
   | .reduce r [sub] => if checkPlan registry refs ctx sub then sub else .reduce r [sub]
   | p => p
 
-/-- The greedy search, emitting a minimal plan: same choices as
-`goGreedyKernel`, but steps its own continuation does not need are dropped as
-the node returns. -/
+/-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
+dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
+`freeSaturation` saturation steps on it cost none (`Memo.freeStep`). -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
     Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
@@ -1577,7 +1494,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             | .error e => .error e
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
-/-- The plan `certify` and `check?` hand to the kernel: the one greedy search, from the empty
+/-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, its failure is reported, the
@@ -1614,5 +1531,129 @@ def synthPlanReport (registry : GRuleRegistry Sig)
       | some d => .ok d
       | none => .error "the synthesized plan could not be encoded"
   | .error e => .error (e.message fuel raise)
+
+/-! ## What the step tactics ask
+
+The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
+Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
+proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
+`checkReductionPruned_step`, or a plan, which it checks with `checkPlan_sound`.  The answers are
+encoded here (`Checker.RedD`, `Checker.PlanD`), as `synthPlanReport` encodes `certify`'s plan. -/
+
+/-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
+else the closing suffix. -/
+def closingPlan? (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  if leafCloses registry ctx then some (.close .contra) else tryCloseSuffixMin registry refs ctx
+
+/-- `closingPlan?`, encoded: what `close_suffix` and `saturate` ask. -/
+def closingPlanData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
+    Except String (Option Checker.PlanD) :=
+  match closingPlan? registry refs ctx with
+  | none => .ok none
+  | some p =>
+      match Checker.encodePlan registry p with
+      | some d => .ok (some d)
+      | none => .error "the closing plan could not be encoded"
+
+/-- One node action of the greedy search, encoded. -/
+inductive NodeStep where
+  /-- The leaf closes at once, by this plan (`closingPlan?`). -/
+  | closes (plan : Checker.PlanD)
+  /-- The first accepted move. -/
+  | move (r : Checker.RedD)
+  /-- No move is accepted; `missing` is the attacker fact no source abstracts, when that is the
+  reason (`stuckReason`). -/
+  | stuck (missing : Option Checker.FactD)
+  deriving Inhabited
+
+/-- What bare `chase` does at `ctx`: what the greedy search does at its root — close the leaf if
+it closes at once, else take the first accepted move. -/
+def nodeStep (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Except String NodeStep :=
+  match closingPlan? registry refs ctx with
+  | some p =>
+      match Checker.encodePlan registry p with
+      | some d => .ok (.closes d)
+      | none => .error "the closing plan could not be encoded"
+  | none =>
+      match acceptedMoves registry refs ctx {} with
+      | (r, _) :: _ =>
+          match Checker.encRed registry r with
+          | some d => .ok (.move d)
+          | none => .error "the chosen move could not be encoded"
+      | [] =>
+          .ok (.stuck (match stuckReason registry refs ctx with
+            | .missingSource F => Checker.encFact registry F
+            | .exhausted => none))
+
+/-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
+closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
+by one. -/
+inductive Outline (Sig : GProtocolSignature) where
+  | closed (plan : Plan Sig)
+  | stuck
+  | step (r : Reduction Sig) (cases : List (Outline Sig))
+
+instance : Inhabited (Outline Sig) := ⟨.stuck⟩
+
+/-- `Outline`, encoded. -/
+inductive OutlineD where
+  | closed (plan : Checker.PlanD)
+  | stuck
+  | step (r : Checker.RedD) (cases : List OutlineD)
+  deriving Inhabited
+
+/-- The plans of `os`, if every one is closed. -/
+def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
+  | [] => some []
+  | .closed p :: os => (allClosed os).map (p :: ·)
+  | _ :: _ => none
+
+/-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
+move is accepted, or where the fuel runs out, is `stuck`, and a node whose cases all close is
+one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan).  Fuel
+is spent as there: the first `freeSaturation` saturation steps on a path cost none. -/
+partial def outline (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) :
+    Nat → Ctx Sig → Memo Sig → Outline Sig
+  | fuel, ctx, memo =>
+    match closingPlan? registry refs ctx with
+    | some p => .closed p
+    | none =>
+      match fuel with
+      | 0 => .stuck
+      | fuel + 1 =>
+        match acceptedMoves registry refs ctx memo with
+        | [] => .stuck
+        | (r, ctxs) :: _ =>
+          let memo' := Memo.update registry refs ctx memo r
+          let fuel' := if memo.freeStep r then fuel + 1 else fuel
+          let subs := ctxs.map fun c => outline registry refs fuel' c memo'
+          match Outline.allClosed subs with
+          | some ps => .closed (dropStep registry refs ctx (.reduce r ps))
+          | none => .step r subs
+
+mutual
+def encodeOutline (registry : GRuleRegistry Sig) : Outline Sig → Option OutlineD
+  | .closed p => (Checker.encodePlan registry p).map .closed
+  | .stuck => some .stuck
+  | .step r cases => do
+      let rd ← Checker.encRed registry r
+      let cs ← encodeOutlineList registry cases
+      some (.step rd cs)
+def encodeOutlineList (registry : GRuleRegistry Sig) :
+    List (Outline Sig) → Option (List OutlineD)
+  | [] => some []
+  | o :: os => do
+      let d ← encodeOutline registry o; let ds ← encodeOutlineList registry os; some (d :: ds)
+end
+
+/-- `outline` from the empty memo, encoded: what `refute` replays. -/
+def outlineData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    Option OutlineD :=
+  encodeOutline registry (outline registry refs fuel ctx {})
 
 end TamaleanCore.Refutation.Search

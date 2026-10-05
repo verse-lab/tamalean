@@ -36,7 +36,7 @@ steps from `steps? using …`, whose suggestions carry the clause along.
 
 Everything here is *display only*: nothing changes the goal and nothing is
 trusted — the renderings are computable functions of the reflected context,
-evaluated through the same compiled `evalExpr` bridge as `check?`'s outcome
+evaluated through the same compiled `evalExpr` bridge as `certify`'s outcome
 messages.
 -/
 
@@ -631,8 +631,12 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     unless sugg.isEmpty do
       Lean.Meta.Tactic.TryThis.addSuggestions (← getRef) sugg (header := "Applicable steps:")
 
-elab (name := stepsStx) "steps?" : tactic => stepsCore none
-elab "steps?" " using " refsStx:term : tactic => stepsCore (some refsStx.raw)
+/-- `steps? [using refs]` — Tamarin's applicable-proof-methods list for the current leaf, each
+named step offered as a "try this" suggestion. -/
+syntax (name := stepsStx) "steps?" (" using " term)? : tactic
+
+elab_rules : tactic
+  | `(tactic| steps? $[using $refs]?) => stepsCore (refs.map (·.raw))
 
 -- `steps?` is display-only by design.  TamaleanCore imports no Mathlib, so it cannot exempt it
 -- from Mathlib's unused-tactic linter, which may flag it in a file that imports Mathlib.
@@ -867,8 +871,12 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
       #[("dangerouslySetInnerHTML", Json.mkObj [("__html", Json.str svg)])] #[]
     logInfo (← MessageData.ofHtml html txt)
 
-elab (name := visualizeStx) "visualize" : tactic => visualizeCore none
-elab "visualize " "using " refsStx:term : tactic => visualizeCore (some refsStx.raw)
+/-- `visualize [using refs]` — the Tamarin-style panel (dependency graph and applicable steps)
+for the current leaf, anchored at this tactic. -/
+syntax (name := visualizeStx) "visualize" (" using " term)? : tactic
+
+elab_rules : tactic
+  | `(tactic| visualize $[using $refs]?) => visualizeCore (refs.map (·.raw))
 
 -- `visualize` is display-only by design (see `steps?` on Mathlib's unused-tactic linter).
 
