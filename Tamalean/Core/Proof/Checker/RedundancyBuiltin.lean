@@ -402,6 +402,7 @@ def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHe
   kuUnique := true
   kdUnique := true
   kdBeforeKu := order.isSome
+  freshNames := fresh.isSome
 
 /-- The ordering the evidence enables holds on the traces the criteria keep
 (`Builtin.kdBeforeKu`). -/
@@ -468,6 +469,7 @@ def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (Transpar
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh order normal) where
   kuUnique := true
   kdUnique := true
+  freshNames := fresh.isSome
 
 /-- The certificate of `Builtin.mergeEvidence`: the merges hold, and it enables neither eager
 splitting nor the ordering. -/

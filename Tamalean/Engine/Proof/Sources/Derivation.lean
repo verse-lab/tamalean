@@ -33,9 +33,12 @@ known.  Where the criteria order deconstruction before construction (`CriteriaDa
 an extraction that would conclude `KD u` for a `u` whose `KU` is known has no non-redundant
 derivation of this shape: the result is `none`.
 
-The checker's data has no flag for the fresh-names criterion.  The lift needs none: building a
-term without a fresh name from public names is a derivation under every criterion.  An extraction
-whose target `KD` has no fresh name is emitted all the same.
+**Fresh names.**  The lift never concludes `KD` of a term without a fresh name: building such a
+term from public names is a derivation under every criterion.  An extraction to `KD t` does, when
+`t` has no fresh name, and where the criteria include the fresh-names criterion
+(`CriteriaData.freshNames`) no trace they keep has that step.  There the extraction becomes the
+construction of `KU t` from public names: `KD t` is not derived, and whatever would lift it finds
+its `KU` known.
 
 `steps` checks what it emits at the instance: the rule a path names must take `KD` of the
 current term to `KD` of the argument it selects, with its other premises among the ingredient
@@ -299,7 +302,8 @@ open Derivation in
 and the ingredient facts, ground, and what the attacker knows before.  `none`: the facts do not
 have the shape's form, the registry lacks a rule the shape needs, a step the path names is not
 the deconstruction it stands for at this instance, or there is no non-redundant derivation of
-this shape. -/
+this shape.  An extraction to `KD` of a term without a fresh name, under the fresh-names
+criterion, gives the construction of its `KU` instead. -/
 def DerivationShape.run (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (known : Knowledge Sig) :
     DerivationShape → GFact Sig → List (GFact Sig) → Option (Piece Sig)
@@ -311,7 +315,9 @@ def DerivationShape.run (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   | .lift, .KU t, .KD t' :: _ =>
       if t' = t then liftKU registry D.transparent t known else none
   | .extract path, .KD t, .Out o :: keys =>
-      extractKD registry D.kdBeforeKu keys o path t known
+      -- no `KD` of a term without a fresh name: its `KU`, from public names
+      if D.freshNames && t.freshFree then publicKU registry t known
+      else extractKD registry D.kdBeforeKu keys o path t known
   | .extractLift path, .KU t, .Out o :: keys =>
       if known.ku.contains t then some ([], known)
       else if t.freshFree then publicKU registry t known
