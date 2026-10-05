@@ -28,19 +28,21 @@ quantifiers, avoiding `verify`.  This is checked by `decide`, and every trace le
 `dh.spthy` has that shape.
 
 The one exists-trace lemma, `exec`, needs no transfer: its witness, the honest run
-`honestRun`, is checked over `DH.registry` itself (`exec_sat`, by `witness`).
+`honestRun`, is checked over `DH.registry` itself (`exec`, by `witness`).
 
 ## `exec`, modulo the equations
 
-`exec` is written as a trace formula (`execFormula`), proved satisfiable in the checker's
-semantics (`exec_sat`), and transported to the quotient semantics of `QuotientSemantics.lean`
-(`exec_modE`):
+`exec` is a trace formula (`Properties.execFormula`), and `Properties.exec` states that it is
+satisfiable in the quotient semantics of `QuotientSemantics.lean`:
 
-    TraceFormula.SatE registry.rules dhE execFormula
+    ModuloTheory.Sat registry execFormula
+      = TraceFormula.SatE registry.rules dhE execFormula
 
-`SatE` evaluates the formula over `dhE`-classes, consulting no normalizer anywhere.  The
-transport is `TraceFormula.sat_iff_satE`, and its only model-specific input is the
-faithfulness of the carrier (`registry_faithful`).
+`SatE` evaluates the formula over `dhE`-classes, consulting no normalizer anywhere.
+`witness` checks the honest run in the checker's semantics and transports the result
+(`ModuloTheory.sat_of_witness`); the only model-specific input of the transport is the
+faithfulness of the carrier (`registry_faithful`, which the model's `ModuloTheory` instance
+carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics.
@@ -141,23 +143,6 @@ theorem holds_of_base {φ : TraceFormula protocolSig}
     ModuloTheory.Holds registry φ :=
   ModuloTheory.holds_of_checker registry (groundExtension.holds hφ h)
 
-/-! ## `exec` as a trace formula -/
-
-/-- The agreement data `<A, B, k>`, as the frontend builds it (right-nested pairs), over
-the metavariables `A ?0`, `B ?1`, `k ?2`. -/
-def agreed : protocolSig.GTermPattern :=
-  .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]
-
-/-- `lemma exec: exists-trace "Ex A B k #i #j. Commit('R','I',<A,B,k>) @ #i &
-Commit('I','R',<A,B,k>) @ #j"`. -/
-def execFormula : TraceFormula protocolSig :=
-  .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <| .exT ⟨0⟩ <| .exT ⟨1⟩ <|
-    .and
-      (.action (.ProtoAction .Commit
-        [.concrete (.const "R"), .concrete (.const "I"), agreed]) ⟨0⟩)
-      (.action (.ProtoAction .Commit
-        [.concrete (.const "I"), .concrete (.const "R"), agreed]) ⟨1⟩)
-
 /-! ## The honest run -/
 
 private abbrev Term := protocolSig.GTerm
@@ -196,11 +181,13 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("irecv", [aliceSignature]), ("coerce", [aliceSignature]), ("isend", [aliceSignature]),
    ("Bob_recv", [ridB, B, A, skB, skA, y, gx])]
 
-/-! ## In the checker's semantics -/
+/-! ## `exec`, modulo the equations -/
 
-/-- **`exec` holds in the checker's semantics of the model** (the whole upstream theory): the
-honest run is a witness. -/
-theorem exec_sat : TraceFormula.Sat registry execFormula := by
+/-- **`lemma exec` of `dh.spthy`, modulo all of its equations.**  Some trace of the protocol
+has both roles commit on one key, in the semantics over `dhE`-classes, which consults no
+normalizer.  The honest run is a witness, checked over the model with the whole upstream
+theory. -/
+theorem exec : Properties.exec := by
   witness honestRun
 
 /-- `exec` with the agents and the key written out. -/
@@ -233,30 +220,10 @@ example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
       TraceFormula protocolSig).toNNF true)
     (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
 
-/-- **`lemma exec` of `dh.spthy`, in the checker form `Properties.exec`**, over the model with
-all upstream equations. -/
-theorem exec : Properties.exec := by
-  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec_sat
-  refine ⟨dt, htr, hfu, i, j, registry.theory.normTerm a, registry.theory.normTerm b,
-    registry.theory.normTerm k, ?_, ?_⟩
-  · exact hi
-  · exact hj
-
-/-! ## Modulo the equations -/
-
-/-- **`exec`, modulo all of `dh.spthy`'s equations.**  Some trace of the protocol has both
-roles commit on one key, in the semantics over `dhE`-classes, which consults no normalizer.
-It is derived from `exec_sat` by the transfer theorem.  The model-specific input is exactly
-the faithfulness proof `registry_faithful`. -/
-theorem exec_modE :
-    TraceFormula.SatE registry.rules dhE execFormula :=
-  (TraceFormula.sat_iff_satE registry.rules registry.theory registry_faithful
-    (fun _ => rfl) (fun _ => rfl) execFormula).mp exec_sat
-
-/-- `exec_modE`, unfolded: a valid trace modulo `dhE` in which the class of
+/-- `exec`, unfolded: a valid trace modulo `dhE` in which the class of
 `Commit("R", "I", <a, <b, k>>)` occurs at `i` and that of `Commit("I", "R", <a, <b, k>>)`
 at `j`. -/
-theorem exec_modE_unfolded :
+theorem exec_unfolded :
     existsTraceE registry.rules dhE fun dt =>
       ∃ (a b k : protocolSig.GTerm) (i j : Nat),
         dt.actionAtIdx dhE
@@ -267,7 +234,7 @@ theorem exec_modE_unfolded :
           (Quotient.mk (actionSetoid (Sig := protocolSig) dhE)
             (.ProtoAction .Commit
               [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
-  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec_modE
+  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec
   exact ⟨dt, htr, hfu, a, b, k, i, j, hi, hj⟩
 
 /-! ## The faithfulness hypothesis is not vacuous -/

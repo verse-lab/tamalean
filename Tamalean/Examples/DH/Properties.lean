@@ -38,7 +38,7 @@ that on the *generated* rules rather than on hand-written terms.
 Since 2026-09-20 this model selects `builtins: diffie-hellman`, i.e. **Tamarin's own DH
 theory**: AC multiplication of exponents with `inv`, `one` and `DH_neutral`, certified
 against Lankford's thirteen rules (`Tamalean.Theories.DHGroup.top_cert`).  So the equations
-are Tamarin's, and `Modulo.exec_modE` states `exec` modulo exactly them.  Tamarin's
+are Tamarin's, and `exec` is stated modulo exactly them.  Tamarin's
 per-builtin constraint solving (its DH deduction rules and normal-form conditions) has no
 counterpart here; the plan search reasons about DH terms through the certified normalizer
 instead (`Certified.lean`).
@@ -122,18 +122,26 @@ def forwardSecrecy : Prop :=
           | (Ex #j. Corrupt(A) @ #j & #j < #i)
           | (Ex #k. Corrupt(B) @ #k & #k < #i)
 
-/-- `lemma exec` — executability, an *exists-trace* lemma: some run makes both
-roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces
-shape); this is the `existsTrace` form.  Proved in `Modulo.lean` from the 23-step honest
-run, a witness trace checked by `witness`. -/
-def exec : Prop :=
-  registry.existsTrace (fun dt =>
-    ∃ (i j : Nat) (a b k : protocolSig.GTerm),
-      registry.actionAtIdx dt
-        (.ProtoAction .Commit
-          [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]]) i ∧
-      registry.actionAtIdx dt
-        (.ProtoAction .Commit
-          [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]]) j)
+/-- The agreement data `<A, B, k>`, as the frontend builds it (right-nested pairs), over
+the metavariables `A ?0`, `B ?1`, `k ?2`. -/
+def agreed : protocolSig.GTermPattern :=
+  .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]
+
+/-- The formula of `lemma exec`, as a `TraceFormula`. -/
+def execFormula : TraceFormula protocolSig :=
+  .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <| .exT ⟨0⟩ <| .exT ⟨1⟩ <|
+    .and
+      (.action (.ProtoAction .Commit
+        [.concrete (.const "R"), .concrete (.const "I"), agreed]) ⟨0⟩)
+      (.action (.ProtoAction .Commit
+        [.concrete (.const "I"), .concrete (.const "R"), agreed]) ⟨1⟩)
+
+/-- `lemma exec: exists-trace "Ex A B k #i #j. Commit('R','I',<A,B,k>) @ #i &
+Commit('I','R',<A,B,k>) @ #j"` — executability, an *exists-trace* lemma: some run makes both
+roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces shape); it is
+`ModuloTheory.Sat`, the exists-trace statement modulo the same equations, which is what the
+`.spthy` reader emits for an exists-trace lemma.  Proved in `Modulo.lean` from the 23-step
+honest run, a witness trace checked by `witness`. -/
+def exec : Prop := ModuloTheory.Sat registry execFormula
 
 end Tamalean.Examples.DH.Properties

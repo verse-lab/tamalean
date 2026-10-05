@@ -51,12 +51,12 @@ def happyRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 /-- The complete run. -/
 def happyPath : GDetailedTrace protocolSig := Witness.traceOfD registry happyRun
 
-/-- `minimal.spthy`'s `executable` lemma: `exists-trace "Ex #i. Finish() @ i"`.
-The 17-step happy path is the witness (it reaches `Finish` at step 16).  The statement is the
-checker's reading of the exists-trace formula, which `witness` proves. -/
+/-- `minimal.spthy`'s `executable` lemma: `exists-trace "Ex #i. Finish() @ i"`, modulo the
+model's equations (`ModuloTheory.Sat`, the statement the `.spthy` reader emits for it).
+The 17-step happy path is the witness (it reaches `Finish` at step 16), which `witness`
+checks. -/
 theorem executable :
-    registry.existsTrace (fun dt => ∃ i, dt.actionAtIdx (GAction.ProtoAction .Finish []) i) :=
-  show TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) by
-    witness happyRun
+    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+  witness happyRun
 
 end Tamalean.Examples.Minimal.ExampleTraces.HappyPath
