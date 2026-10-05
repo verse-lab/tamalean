@@ -6,8 +6,8 @@ import Tamalean.Engine.Syntax.Term
 The structural term order `cmp`/`le`, proved to be a genuine decidable linear order
 (`cmp_eq_iff`, `cmp_swap`, `cmp_lt_trans`; `le_refl`/`le_total`/`le_antisymm`/`le_trans`).
 
-This is the order every *canonical* argument list is sorted by — the exponent list of
-a tower, the element bag of an AC symbol.  It was born inside an earlier DH normalizer
+This is the order every *canonical* argument list is sorted by — the element bag of an AC
+symbol.  It was born inside an earlier DH normalizer
 but has no DH content at all: nothing here mentions a designated symbol.  It lives here so
 the generic engine (`SortedInsert`, `Spine`, `SpineSpec`) can import it without importing
 a theory.
@@ -16,7 +16,7 @@ Any total order works; we use a structural one, comparing function heads by thei
 position in the signature's own enumeration, so no `Ord` instance on `FunSym` is
 required.  Not by `funName`: nothing requires display names to be injective, and two
 symbols sharing one would compare `.eq` while being distinct — which is not a total
-order, and would give E-equal towers *different* normal forms depending on insertion
+order, and would give E-equal terms *different* normal forms depending on insertion
 order.  `funSymbols_complete` is what makes `funIdx` injective (`funIdx_inj`), and
 `funIdx_inj` is what makes `cmp_eq_iff`'s forward direction go through in the
 `func`/`func` case, hence `le_antisymm` — the part a `funName` comparison could not
@@ -39,7 +39,7 @@ required.
 
 Not by `funName`: nothing requires display names to be injective, and two symbols
 sharing one would compare `.eq` while being distinct — which is not a total order, and
-would give E-equal towers *different* normal forms depending on insertion order.
+would give E-equal terms *different* normal forms depending on insertion order.
 `funSymbols_complete` is what makes `funIdx` injective. -/
 
 /-- A symbol's position in `TSig.funSymbols`.  Injective, because the enumeration is

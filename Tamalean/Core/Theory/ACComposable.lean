@@ -64,32 +64,23 @@ theorem subterm_acTop (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
   by_cases hlen : args.length = 2
   · match args, hlen with
     | [b, e], _ =>
-        cases hbag : d.baseInBag with
-        | false =>
-            rw [acTop_dh A hd hbag] at h
-            rcases subterm_canonTop f _ u h with h' | h'
-            · exact Or.inl h'
-            · cases h' with
-              | refl => exact Or.inl ⟨_, rfl⟩
-              | func ha hsub => exact Or.inr ⟨_, ha, hsub⟩
-        | true =>
-            obtain ⟨c, x, cs, hm, htop⟩ := acTop_ac A hd hbag b e
-            rw [htop] at h
-            rcases subterm_rebuild f _ _ u h with h' | h' | ⟨y, hy, huy⟩
-            · exact Or.inl h'
-            · have hc : c ∈ bag f b ++ bag f e := by
-                have := (mem_insertAll (a := c) (xs := bag f b ++ bag f e) (ys := [])).mp (by rw [hm]; simp)
-                simpa using this
-              rcases List.mem_append.mp hc with hc | hc
-              · exact Or.inr ⟨b, by simp, h'.trans (bag_subterm f b c hc)⟩
-              · exact Or.inr ⟨e, by simp, h'.trans (bag_subterm f e c hc)⟩
-            · have hy' : y ∈ bag f b ++ bag f e := by
-                have := (mem_insertAll (a := y) (xs := bag f b ++ bag f e) (ys := [])).mp
-                  (by rw [hm]; simp [hy])
-                simpa using this
-              rcases List.mem_append.mp hy' with hy' | hy'
-              · exact Or.inr ⟨b, by simp, huy.trans (bag_subterm f b y hy')⟩
-              · exact Or.inr ⟨e, by simp, huy.trans (bag_subterm f e y hy')⟩
+        obtain ⟨c, x, cs, hm, htop⟩ := acTop_ac A hd b e
+        rw [htop] at h
+        rcases subterm_rebuild f _ _ u h with h' | h' | ⟨y, hy, huy⟩
+        · exact Or.inl h'
+        · have hc : c ∈ bag f b ++ bag f e := by
+            have := (mem_insertAll (a := c) (xs := bag f b ++ bag f e) (ys := [])).mp (by rw [hm]; simp)
+            simpa using this
+          rcases List.mem_append.mp hc with hc | hc
+          · exact Or.inr ⟨b, by simp, h'.trans (bag_subterm f b c hc)⟩
+          · exact Or.inr ⟨e, by simp, h'.trans (bag_subterm f e c hc)⟩
+        · have hy' : y ∈ bag f b ++ bag f e := by
+            have := (mem_insertAll (a := y) (xs := bag f b ++ bag f e) (ys := [])).mp
+              (by rw [hm]; simp [hy])
+            simpa using this
+          rcases List.mem_append.mp hy' with hy' | hy'
+          · exact Or.inr ⟨b, by simp, huy.trans (bag_subterm f b y hy')⟩
+          · exact Or.inr ⟨e, by simp, huy.trans (bag_subterm f e y hy')⟩
   · rw [acTop_len A f args hlen] at h
     cases h with
     | refl => exact Or.inl ⟨_, rfl⟩
@@ -118,14 +109,10 @@ theorem ofAC_equations_inTheory (A : ACSpec TSig) :
   obtain ⟨d, hd, he⟩ := he
   have hdecl : A.declFor d.head = some d := declFor_of_mem A hd
   have hin : (RTheory.ofAC A).isOpaque d.head = false := by simp [RTheory.ofAC, hdecl]
-  simp only [SpineDecl.equations, Spine.towerEq, List.mem_append, List.mem_singleton] at he
-  rcases he with rfl | he
+  simp only [SpineDecl.equations, Spine.swapEq, List.mem_append, List.mem_singleton] at he
+  rcases he with rfl | rfl
   · simp [patInTheory, patInTheoryList, hin]
-  · split at he
-    · simp only [List.mem_singleton] at he
-      subst he
-      simp [patInTheory, patInTheoryList, hin]
-    · simp at he
+  · simp [patInTheory, patInTheoryList, hin]
 
 /-- **Every AC theory is composable.** -/
 theorem ofAC_composable (A : ACSpec TSig) : (RTheory.ofAC A).Composable where

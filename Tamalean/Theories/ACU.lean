@@ -229,7 +229,7 @@ structure HasACU (E : Equations TSig) (op u : TSig.FunSym) : Prop where
 variable {E : Equations TSig} {op u : TSig.FunSym}
 
 private theorem hdm (op : TSig.FunSym) :
-    (⟨op, true⟩ : AC.SpineDecl TSig) ∈ (AC.acSpec₁ op).decls := by
+    (⟨op⟩ : AC.SpineDecl TSig) ∈ (AC.acSpec₁ op).decls := by
   simp [AC.acSpec₁]
 
 /-- Congruence at a binary head. -/
@@ -239,11 +239,11 @@ theorem congr2 (f : TSig.FunSym) {a a' b b' : GTerm TSig} (ha : EquationalEq E a
 
 theorem eq_comm (h : HasACU E op u) (a b : GTerm TSig) :
     EquationalEq E (.func op [a, b]) (.func op [b, a]) :=
-  EquationalEq.mono h.ac (AC.eq_comm (AC.acSpec₁ op) (hdm op) rfl a b)
+  EquationalEq.mono h.ac (AC.eq_comm (AC.acSpec₁ op) (hdm op) a b)
 
 theorem eq_assoc (h : HasACU E op u) (a b c : GTerm TSig) :
     EquationalEq E (.func op [a, .func op [b, c]]) (.func op [.func op [a, b], c]) :=
-  EquationalEq.mono h.ac (AC.eq_assoc (AC.acSpec₁ op) (hdm op) rfl a b c)
+  EquationalEq.mono h.ac (AC.eq_assoc (AC.acSpec₁ op) (hdm op) a b c)
 
 theorem eq_unit (h : HasACU E op u) (a : GTerm TSig) :
     EquationalEq E (.func op [a, .func u []]) a := by
@@ -261,7 +261,7 @@ theorem eq_encode_cons (h : HasACU E op u) (x : GTerm TSig) (l : List (GTerm TSi
   | [] => exact (eq_unit h x).symm
   | c :: cs =>
       exact (EquationalEq.mono h.ac
-        (AC.eq_flatten_right (AC.acSpec₁ op) (hdm op) rfl x c cs)).symm
+        (AC.eq_flatten_right (AC.acSpec₁ op) (hdm op) x c cs)).symm
 
 /-- Two encodings, combined, encode the concatenation. -/
 theorem eq_encode_append (h : HasACU E op u) (l m : List (GTerm TSig)) :
@@ -296,7 +296,7 @@ theorem eq_encode_perm (h : HasACU E op u) {l m : List (GTerm TSig)} (hp : l.Per
   | [], _ :: _, hp => exact absurd hp.length_eq (by simp)
   | _ :: _, [], hp => exact absurd hp.length_eq (by simp)
   | c :: cs, d :: ds, hp =>
-      exact EquationalEq.mono h.ac (AC.eq_comb_perm (AC.acSpec₁ op) (hdm op) rfl hp)
+      exact EquationalEq.mono h.ac (AC.eq_comb_perm (AC.acSpec₁ op) (hdm op) hp)
 
 /-- **The pure ACU step**: an `op` node equals the encoding of the sorted union of its
 arguments' atom lists. -/
@@ -316,7 +316,7 @@ section ACBridge
 variable {op u : TSig.FunSym}
 
 private theorem declFor_op (op : TSig.FunSym) :
-    (AC.acSpec₁ op).declFor op = some (⟨op, true⟩ : AC.SpineDecl TSig) := by
+    (AC.acSpec₁ op).declFor op = some (⟨op⟩ : AC.SpineDecl TSig) := by
   rw [AC.declFor_acSpec₁]; simp
 
 /-- **Only AC reaches the solver.**  Let `C` be a theory's canonical-term predicate,
@@ -377,7 +377,7 @@ theorem canon_ac {C : GTerm TSig → Prop}
           simp [encode, Xor.zeroT] at hE
       | c :: cs, hA, hmem, hat =>
           show AC.Canon _ (Spine.rebuild op c cs)
-          exact AC.canon_rebuild_ac (AC.acSpec₁ op) (declFor_op op) rfl
+          exact AC.canon_rebuild_ac (AC.acSpec₁ op) (declFor_op op)
             (hmem c (by simp)) (hat c (by simp)) cs
             (fun v hv => ⟨hmem v (by simp [hv]), hat v (by simp [hv])⟩) hA
 

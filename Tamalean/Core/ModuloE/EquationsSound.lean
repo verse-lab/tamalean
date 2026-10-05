@@ -15,7 +15,7 @@ variable {TSig : GTermSignature}
 
 /-- Enlarging the theory only adds equalities.  Needed whenever a normalizer is
 certified against *one* declaration's equations and then installed in a spec that
-carries several (`AC.acTop_implies_eq_of_noAC`). -/
+carries several (`AC.eq_swap`). -/
 theorem EquationalEq.mono {E E' : Equations TSig} (hsub : E ⊆ E') {s t : GTerm TSig}
     (h : EquationalEq E s t) : EquationalEq E' s t := by
   induction h using EquationalEq.rec

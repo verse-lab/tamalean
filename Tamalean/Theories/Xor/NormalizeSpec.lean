@@ -319,7 +319,7 @@ theorem xorTop_congr {b e b' e' : GTerm TSig}
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
     (AC.acSpec₁ f).equations =
-      Spine.towerEq f ++
+      Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
   simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
@@ -331,10 +331,10 @@ theorem xorTop_equations_agree :
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon xr zr (norm (xorTop xr zr) (tv i)) := fun i => canon_norm _
   rw [xorEqs, acSpec₁_equations, xorRules] at hmem
-  simp only [Spine.towerEq, List.cons_append, List.nil_append, List.mem_cons,
+  simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · -- the tower equation
+  · -- the reordering equation
     simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
       List.map_nil, norm_func]
     apply xorTop_congr
