@@ -1,7 +1,7 @@
 import TamaleanMinimalExample.DhTranslated
 import TamaleanCore.Proof.Invariants.KeyedOrigin
 import TamaleanCore.Proof.Invariants.ACLayerAtoms
-import TamaleanTheories.DH.PossCover
+import Theories.DH.PossCover
 
 /-!
 # The sources of `DhTranslated`'s model, derived from its rules
@@ -24,7 +24,7 @@ protocol.
 * **Honest fresh names** (`TamaleanCore.Exposure`): a registered key reaches the attacker only
   through `Corrupt_Ltk`, as in Tamarin's precomputed source.  The carrier's exposure law is the
   AC engine's (`AC.ofAC_exposureLaw`), and the table is the analysis' own result.
-* **Honest DH keys** (`TamaleanTheories.DH.PossCover`): `KU(('g'^~x)^~y)` has no source at all,
+* **Honest DH keys** (`Theories.DH.PossCover`): `KU(('g'^~x)^~y)` has no source at all,
   by the fragment's possibility invariant over every rule.  The data is the view, the rules
   whose fresh names are honest, and a position table printed by `leastTable`.
 
@@ -36,7 +36,7 @@ possibility tables (`ExposureLaw.table`, `PossibilityLaw.table`) coincide with `
 namespace TamaleanMinimalExample.DhSources
 
 open TamaleanCore TamaleanCore.InvariantCover Dh
-open TamaleanTheories.DHGroup.PossCover (PC)
+open Theories.DHGroup.PossCover (PC)
 
 /-- The builtin, before the model's destructor equations are layered on. -/
 abbrev fragment : RTheory protocolSig.toGTermSignature := RTheory.ofAC (AC.towerSpec₁ Fun.exp)
@@ -152,7 +152,7 @@ def expRefined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) 
 /-! ## Honest DH keys -/
 
 /-- The view: `exp`, the carrier's argument-wise heads, and the destructors' open positions. -/
-def possView : TamaleanTheories.DH.PossCover.View protocolSig :=
+def possView : Theories.DH.PossCover.View protocolSig :=
   ⟨Fun.exp, registry.theory.argwise, destructorOpen axioms⟩
 
 /-- The rules whose fresh names are honest: the ephemerals and the session identifiers. -/
@@ -183,18 +183,18 @@ def possTable : PosTable protocolSig PC :=
 set_option maxRecDepth 100000 in
 /-- **The cover check**, over every rule of the model, attacker rules included. -/
 theorem possTable_valid :
-    coverCheck (TamaleanTheories.DH.PossCover.domain possView) names possTable
+    coverCheck (Theories.DH.PossCover.domain possView) names possTable
       registry.rules = true := by
   decide
 
 /-- The carrier: the fragment with the model's destructor equations. -/
-theorem carrier : TamaleanTheories.DH.Possible.TowerCarrier registry.theory Fun.exp :=
-  TamaleanTheories.DH.Possible.TowerCarrier.ofWithDestructors (Sig := protocolSig) Fun.exp
+theorem carrier : Theories.DH.Possible.TowerCarrier registry.theory Fun.exp :=
+  Theories.DH.Possible.TowerCarrier.ofWithDestructors (Sig := protocolSig) Fun.exp
     destructors (AC.ofAC_composable _) ⟨by decide, by decide⟩
 
 /-- The DH-key refinement of `KU(t)`: no case for an honest key. -/
 def keyRefined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
-  TamaleanTheories.DH.PossCover.keyRefined registry possView carrier rfl names possTable
+  Theories.DH.PossCover.keyRefined registry possView carrier rfl names possTable
     possTable_valid payload frFromFresh t
 
 /-! ## The default sources -/

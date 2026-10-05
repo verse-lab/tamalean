@@ -1,23 +1,23 @@
 import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanTheories.DH
-import TamaleanTheories.DHGroup
-import TamaleanTheories.Xor
-import TamaleanTheories.Multiset
+import Theories.DH
+import Theories.DHGroup
+import Theories.Xor
+import Theories.Multiset
 
 /-!
 # Frontend builtins: one small `tamarin_theory` per equational builtin
 
 Each block below selects one equational builtin and checks, by `rfl`, that the emitted
-registry's theory is the certified theory carrier from `TamaleanTheories` with Tamarin's
+registry's theory is the certified theory carrier from `Theories` with Tamarin's
 implicit pair projections layered on top as destructors (`RTheory.withDestructors`):
 
-* `diffie-hellman` — Tamarin's full DH theory, `TamaleanTheories.DHGroup.theory`
+* `diffie-hellman` — Tamarin's full DH theory, `Theories.DHGroup.theory`
   (`^`, `*`, `inv(·)`, `one` (also the literal `1`), `DH_neutral`);
 * `diffie-hellman-commutation` — the exponent-commutation fragment,
-  `TamaleanTheories.DH.theory` (only `^`; not a Tamarin builtin name);
-* `xor` — `TamaleanTheories.Xor.theory` (`⊕`, `zero`; Tamarin's `XOR` spelling is not
+  `Theories.DH.theory` (only `^`; not a Tamarin builtin name);
+* `xor` — `Theories.Xor.theory` (`⊕`, `zero`; Tamarin's `XOR` spelling is not
   supported, because it would have to become a global Lean token);
-* `multiset` — `TamaleanTheories.Multiset.theory` (`+`, or its printed form `++`).
+* `multiset` — `Theories.Multiset.theory` (`+`, or its printed form `++`).
 
 The `decide +kernel` equalities are written in the surface syntax: each rule's output
 term is read off the generated rule and normalized by `registry.theory.normTerm`.
@@ -55,7 +55,7 @@ end
 
 example : FbDHG.registry.theory = GTheory.ofRTheory FbDHG.rtheory := rfl
 example : FbDHG.rtheory.equations =
-    (TamaleanTheories.DHGroup.rtheory FbDHG.theorySymbols).equations
+    (Theories.DHGroup.rtheory FbDHG.theorySymbols).equations
       ++ FbDHG.destructors.equations := rfl
 example : FbDHG.axioms = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 
@@ -126,7 +126,7 @@ end
 
 example : FbXor.registry.theory = GTheory.ofRTheory FbXor.rtheory := rfl
 example : FbXor.rtheory.equations =
-    (TamaleanTheories.Xor.xorTheory FbXor.Fun.xor FbXor.Fun.zero).equations
+    (Theories.Xor.xorTheory FbXor.Fun.xor FbXor.Fun.zero).equations
       ++ FbXor.destructors.equations := rfl
 
 section

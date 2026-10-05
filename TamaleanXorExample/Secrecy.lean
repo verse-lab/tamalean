@@ -2,7 +2,7 @@ import TamaleanXorExample.ExposureLaw
 import TamaleanXorExample.Properties
 import TamaleanCore.Proof.Invariants.KnowledgeAtom
 import TamaleanCore.Tactics.RefutationInteractive
-import TamaleanTheories.Xor.Atoms
+import Theories.Xor.Atoms
 
 /-!
 # LAK06: `helpingSecrecy`
@@ -26,7 +26,7 @@ analysis of the model's rules finds no output through which `~k` can reach the a
 -/
 
 open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanCore.Normalization
-open TamaleanTheories.Xor (xorLayer)
+open Theories.Xor (xorLayer)
 
 namespace TamaleanXorExample.LAK06
 
@@ -45,7 +45,7 @@ theorem Exposed.fresh {n : Nat} : Exposed n (.fresh n) := by
 
 /-- A summand of a term exposing `~n` exposes it in the term: the xor layer is open. -/
 theorem exposed_of_mem_xflat {n : Nat} {t e : Term}
-    (he : e ∈ TamaleanTheories.Xor.xflat Fun.xor Fun.zero t) (hexp : Exposed n e) :
+    (he : e ∈ Theories.Xor.xflat Fun.xor Fun.zero t) (hexp : Exposed n e) :
     Exposed n t := by
   have hopn : ∀ f, xorL f = true → ∀ i k, ExposureLaw.xorOpen f i k = true :=
     fun f hf i k => by
@@ -53,7 +53,7 @@ theorem exposed_of_mem_xflat {n : Nat} {t e : Term}
       simp [ExposureLaw.xorOpen, Exposure.theoryOpen, hf]
   obtain ⟨w, hw, hew⟩ := (Exposure.exposes_iff_layerAtoms hopn e).mp hexp
   exact (Exposure.exposes_iff_layerAtoms hopn t).mpr
-    ⟨w, TamaleanTheories.Xor.mem_xorAtoms_of_mem_xflat (TSig := protocolSig.toGTermSignature)
+    ⟨w, Theories.Xor.mem_xorAtoms_of_mem_xflat (TSig := protocolSig.toGTermSignature)
       Fun.xor Fun.zero he hw, hew⟩
 
 /-! ## `setup` steps -/

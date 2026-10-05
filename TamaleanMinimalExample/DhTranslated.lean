@@ -1,5 +1,5 @@
 import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanTheories.DH
+import Theories.DH
 
 /-!
 # The Diffie–Hellman model (viperproject/protocol-verification-refinement) via `tamarin_theory`
@@ -8,9 +8,9 @@ A near-verbatim translation of `dh/model/dh.spthy` — every `rule` block, inclu
 three with `let … in` DH-key bindings, in native `.spthy` spelling: Tamarin's `$x`,
 arbitrary-length single-quoted public names (`'g'`), and the rule arrows `-->` and
 `--[…]->`.  The `.spthy` says `builtins: diffie-hellman`, which in the frontend means
-Tamarin's FULL DH theory (`TamaleanTheories.DHGroup.theory`).  Here we write
+Tamarin's FULL DH theory (`Theories.DHGroup.theory`).  Here we write
 `builtins: diffie-hellman-commutation` — the certified exponent-commutation fragment
-`TamaleanTheories.DH.theory` — because the downstream demos (`DhProperties`,
+`Theories.DH.theory` — because the downstream demos (`DhProperties`,
 `DHNormalizeDemo`) are stated for that fragment; results here are modulo the fragment, not
 Tamarin's DH theory.  (Stage M of the AC-engine plan moves the DH example to the full
 theory.)  Every instantiated fact/action is normalized before it reaches a trace or state.

@@ -1,5 +1,5 @@
 import TamaleanDHExample.Types
-import TamaleanTheories.DHGroup.Exposure
+import Theories.DHGroup.Exposure
 
 /-!
 # The model's carrier, for the generic exposure analysis
@@ -10,7 +10,7 @@ carrier (`ExposureLaw`: normalization never invents exposure).  For this model's
 Tamarin's DH group with the model's six destructor equations — both are generic: the table is
 `theoryOpen`, read off the theory and the destructor equations (every argument of a DH symbol,
 the message of `sign`, every field of a five-field `format`), and the law is
-`TamaleanTheories.DHGroup.exposureLaw_withDestructors`, which holds for DH with any destructors.
+`Theories.DHGroup.exposureLaw_withDestructors`, which holds for DH with any destructors.
 
 The law is a fact about the equational theory, not about the protocol's rules; nothing here
 is a proof: the model supplies the analysis's result as data, checked by `decide`.
@@ -26,11 +26,11 @@ open TamaleanDHExample.DH renaming baseRegistry → registry, baseRtheory → rt
 DH symbol, and the positions the destructors project through (`extract(sign(m, k)) = m`,
 `exᵢ(format(x₁, …, x₅)) = xᵢ`). -/
 def dhOpen : OpenTable protocolSig :=
-  theoryOpen (TamaleanTheories.DHGroup.rtheory theorySymbols) destructors
+  theoryOpen (Theories.DHGroup.rtheory theorySymbols) destructors
 
 /-- **The carrier's exposure law**, the DH theory's (`DHGroup.exposureLaw_withDestructors`). -/
 theorem law : ExposureLaw registry.theory dhOpen :=
-  TamaleanTheories.DHGroup.exposureLaw_withDestructors theorySymbols destructors _ _
+  Theories.DHGroup.exposureLaw_withDestructors theorySymbols destructors _ _
 
 theorem consts : ConstsFixed registry.theory :=
   fun c => (registry.theory.openAtoms_sound (by decide)).2 c

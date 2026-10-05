@@ -34,16 +34,16 @@ Surface conventions:
   - `revealing-signing` — `revealSign/2`, `revealVerify/3`, `getMessage/1`, `pk/1`, `true/0`;
     `revealVerify(revealSign(m, k), m, pk(k)) = true`, `getMessage(revealSign(m, k)) = m`.
   A symbol two builtins share (`pk`, `true`) is declared once.  The equational builtins
-  select a certified theory carrier from `TamaleanTheories`:
-  - `diffie-hellman` — Tamarin's FULL DH theory, `TamaleanTheories.DHGroup.theory`
+  select a certified theory carrier from `Theories`:
+  - `diffie-hellman` — Tamarin's FULL DH theory, `Theories.DHGroup.theory`
     (symbols `exp/2`, `mult/2`, `inv/1`, `one/0`, `DH_neutral/0`; surface `a ^ b`,
     `a * b`, `inv(a)`, `one` or the literal `1`, `DH_neutral`);
   - `diffie-hellman-commutation` — NOT a Tamarin name: the exponent-commutation fragment
-    `TamaleanTheories.DH.theory` (`exp/2` only, `(b^x)^y = (b^y)^x`);
-  - `xor` — `TamaleanTheories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
+    `Theories.DH.theory` (`exp/2` only, `(b^x)^y = (b^y)^x`);
+  - `xor` — `Theories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
     spelling `XOR` is not supported here, since it would have to become a global Lean token,
     but the `.spthy` reader accepts it);
-  - `multiset` — `TamaleanTheories.Multiset.theory` (`a + b`, or the printed form `a ++ b`).
+  - `multiset` — `Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`).
   Infix precedence follows Tamarin 1.10, tightest first: `^` > `*` > `⊕` > `+`/`++`, all
   left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
   function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one
@@ -104,7 +104,7 @@ also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which giv
 attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); a
 model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
 frontend only generates that text, so core does not import the theory library: a module using
-a builtin must itself import the theory module (`TamaleanTheories.DHGroup`, `.DH`, `.Xor` or
+a builtin must itself import the theory module (`Theories.DHGroup`, `.DH`, `.Xor` or
 `.Multiset`).
 
 The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
@@ -828,16 +828,16 @@ through `RTheory.ofAC`, whose normalizer is definitionally the `ofACSpec` one
 (`GTheory.ofRTheory_ofAC_normTerm`). -/
 def builtinRTheory : Option String → String × String
   | some "diffie-hellman" =>
-      ("TamaleanTheories.DHGroup.rtheory theorySymbols",
-       "TamaleanTheories.DHGroup.rtheory_composable theorySymbols")
+      ("Theories.DHGroup.rtheory theorySymbols",
+       "Theories.DHGroup.rtheory_composable theorySymbols")
   | some "diffie-hellman-commutation" =>
       ("RTheory.ofAC (AC.towerSpec₁ .exp)", "AC.ofAC_composable _")
   | some "xor" =>
-      -- `_root_`: a model block whose namespace shadows `TamaleanTheories.Xor` (a workaround
+      -- `_root_`: a model block whose namespace shadows `Theories.Xor` (a workaround
       -- once needed when this name was emitted without its two explicit arguments) must not
       -- capture it.
-      ("_root_.TamaleanTheories.Xor.xorTheory .xor .zero",
-       "_root_.TamaleanTheories.Xor.xorTheory_composable _ _")
+      ("_root_.Theories.Xor.xorTheory .xor .zero",
+       "_root_.Theories.Xor.xorTheory_composable _ _")
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
@@ -1025,7 +1025,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
         String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
       pure "defaultAttackerRules protocolSig axioms builtinSymbols"
   if tables.theory == some "diffie-hellman" then
-    emitCmd "def theorySymbols : TamaleanTheories.DHGroup.Symbols \
+    emitCmd "def theorySymbols : Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
   -- **The model's equational theory.**  A builtin below, the destructor equations (implicit
   -- pairing's, the builtins' and the model's own) layered on top (`RTheory.withDestructors`):

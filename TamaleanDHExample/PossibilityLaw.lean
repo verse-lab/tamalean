@@ -1,10 +1,10 @@
 import TamaleanDHExample.SignatureCheck
-import TamaleanTheories.DHGroup.PossCover
+import Theories.DHGroup.PossCover
 
 /-!
 # The model's DH exponents, for the generic possibility analysis
 
-`TamaleanTheories.DHGroup.PossCover` shows, for any carrier made of Tamarin's DH theory and
+`Theories.DHGroup.PossCover` shows, for any carrier made of Tamarin's DH theory and
 destructor equations, that what the attacker knows stays *possible*: an honest ephemeral occurs
 only as a single exponent, so `'g'^~x` may be known but `('g'^~y)^~x` never is.  The model
 supplies data only, checked by `decide`:
@@ -24,7 +24,7 @@ cases per role and closes each.
 namespace TamaleanDHExample.PossibilityLaw
 
 open TamaleanCore TamaleanCore.InvariantCover TamaleanDHExample TamaleanDHExample.DH
-open TamaleanTheories.DHGroup.Possible TamaleanTheories.DHGroup.PossCover
+open Theories.DHGroup.Possible Theories.DHGroup.PossCover
 
 /-- The view: DH symbols, argument-wise heads, and the destructors' open positions. -/
 def view : View protocolSig :=

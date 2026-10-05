@@ -1,5 +1,5 @@
 import TamaleanXorExample.FreshOrigin
-import TamaleanTheories.Xor.Bag
+import Theories.Xor.Bag
 
 /-!
 # LAK06: `noninjectiveagreementTAG`
@@ -19,7 +19,7 @@ earlier.  `H` was attacker knowledge before the commit, so it suffices to prove,
 forces the matching `Running(<'T','R',<~k, r0, ~r1>>)`.
 
 Two facts about `X` do the work.  They are computed in summand counts (`cnt`, the xor bag law
-of `TamaleanTheories.Xor.Bag`), with `Y = r0 ⊕ ~r1 ⊕ ~k`:
+of `Theories.Xor.Bag`), with `Y = r0 ⊕ ~r1 ⊕ ~k`:
 
 * `~r1 ∉ r0` (fresh origin: `r0` was known before `t1` consumed `Fr(~r1)`) and `~r1 ≠ ~k`
   (fresh uniqueness), so `~r1 ∈ Y`, so `h(Y) ∉ r0`, so **`h(Y) ∈ X`**;
@@ -46,7 +46,7 @@ The cases:
 -/
 
 open TamaleanCore TamaleanCore.KnowledgeInvariant TamaleanCore.Normalization
-open TamaleanTheories.Xor (xflat subterm_theory_head)
+open Theories.Xor (xflat subterm_theory_head)
 
 namespace TamaleanXorExample.LAK06
 
@@ -57,15 +57,15 @@ abbrev cnt (T u : Term) : Nat := List.count u (xflat Fun.xor Fun.zero T)
 
 theorem cnt_xor (a b u : Term) :
     cnt (nrm (.func Fun.xor [a, b])) u = (cnt (nrm a) u + cnt (nrm b) u) % 2 :=
-  TamaleanTheories.Xor.Bag.count_xflat_Nm_xor (TSig := protocolSig.toGTermSignature)
+  Theories.Xor.Bag.count_xflat_Nm_xor (TSig := protocolSig.toGTermSignature)
     Fun.xor Fun.zero destructors xor_disjoint a b u
 
 theorem cnt_le_one (T u : Term) : cnt (nrm T) u ≤ 1 :=
-  TamaleanTheories.Xor.Bag.count_xflat_Nm_le_one (TSig := protocolSig.toGTermSignature)
+  Theories.Xor.Bag.count_xflat_Nm_le_one (TSig := protocolSig.toGTermSignature)
     Fun.xor Fun.zero destructors xor_disjoint T u
 
 theorem nrm_eq_of_cnt {s t : Term} (h : ∀ u, cnt (nrm s) u = cnt (nrm t) u) : nrm s = nrm t :=
-  TamaleanTheories.Xor.Bag.Nm_eq_of_count_eq (TSig := protocolSig.toGTermSignature)
+  Theories.Xor.Bag.Nm_eq_of_count_eq (TSig := protocolSig.toGTermSignature)
     Fun.xor Fun.zero destructors xor_disjoint h
 
 theorem count_single (x u : Term) : List.count u [x] = if u = x then 1 else 0 := by
@@ -85,7 +85,7 @@ theorem cnt_h (a u : Term) : cnt (.func Fun.h [a]) u = if u = .func Fun.h [a] th
   exact count_single _ _
 
 theorem sub_of_cnt {T u : Term} (h : 0 < cnt T u) : u.IsSubterm T :=
-  TamaleanTheories.Xor.isSubterm_of_mem_xflat (List.count_pos_iff.mp h)
+  Theories.Xor.isSubterm_of_mem_xflat (List.count_pos_iff.mp h)
 
 theorem mem_of_cnt {T u : Term} (h : 0 < cnt T u) : u ∈ xflat Fun.xor Fun.zero T :=
   List.count_pos_iff.mp h

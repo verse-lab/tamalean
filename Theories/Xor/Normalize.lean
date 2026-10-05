@@ -1,0 +1,77 @@
+import Mathlib.Tactic.Lemma
+import Mathlib.Data.List.Basic
+import Mathlib.Data.List.GetD
+import TamaleanCore.Theory.BagCount
+import TamaleanCore.Theory.ACNormalize
+
+open TamaleanCore
+
+/-!
+# xor: an AC symbol with a unit and nilpotence
+
+Tamarin's `builtins: xor` is the theory
+
+    AC(⊕),   x ⊕ 0 = x,   x ⊕ x = 0
+
+(Tamarin also lists `x ⊕ x ⊕ y = y`, which is derivable from these and omitted).  Here
+`xr` is the binary symbol and `zr` a **0-ary function symbol** (`.func zr []`), not a
+`.const`.
+
+Plan decision D4: one bottom-up normalizing constructor suffices.  At an `xr` node whose
+two arguments are already normal, `xorTop`
+
+1. flattens *both* arguments' `xr`-spines into their atoms (`xflat`), dropping `zero`;
+2. sorts the combined list and deletes equal pairs (`Sorted.parity`) — what remains is
+   the canonical list of the atoms of odd multiplicity;
+3. rebuilds it as a left comb (`encode`), the empty list as `zero`.
+
+The comb is `Spine.rebuild`, the very shape `AC.acTop` produces for an AC symbol, so
+xor normal forms are AC-normal (`xorTop_acNormal` in `Xor/NormalizeSpec.lean`).
+
+Structural recursion only: `xflat` recurses on the literal argument positions,
+`cancelPairs`/`insertAll` are structural — so the kernel evaluates `xorNorm` under
+`decide`.
+-/
+
+namespace Theories.Xor
+
+open TamaleanCore TamaleanCore.Sorted TamaleanCore.Normalization
+
+variable {TSig : GTermSignature}
+
+/-- The `zero` of xor: the 0-ary application of `zr`. -/
+def zeroT (zr : TSig.FunSym) : GTerm TSig := .func zr []
+
+/-- The atoms of an xor-sum: flatten the `xr`-spine on **both** sides, dropping
+`zero`. -/
+def xflat (xr zr : TSig.FunSym) : GTerm TSig → List (GTerm TSig)
+  | .func f [a, b] => if f = xr then xflat xr zr a ++ xflat xr zr b else [.func f [a, b]]
+  | .func f [] => if f = zr then [] else [.func f []]
+  | t => [t]
+
+/-- Rebuild an xor-sum from its atom list: `zero` for the empty list, else the left
+comb `Spine.rebuild`. -/
+def encode (xr zr : TSig.FunSym) : List (GTerm TSig) → GTerm TSig
+  | [] => zeroT zr
+  | c :: cs => Spine.rebuild xr c cs
+
+/-- **The normalizing constructor.**  Only a binary `xr` node does anything. -/
+def xorTop (xr zr : TSig.FunSym) : NormConstructor TSig := fun f args =>
+  match args with
+  | [a, b] =>
+      if f = xr then encode xr zr (parity (xflat xr zr a ++ xflat xr zr b))
+      else .func f [a, b]
+  | _ => .func f args
+
+/-- **The normalizer.** -/
+def xorNorm (xr zr : TSig.FunSym) : GTerm TSig → GTerm TSig := norm (xorTop xr zr)
+
+/-- The xor equations, AC first: `(acSpec₁ xr).equations ++ [x ⊕ 0 = x, x ⊕ x = 0]`. -/
+def xorRules (xr zr : TSig.FunSym) : Equations TSig :=
+  [((.func xr [.metaVar ⟨0⟩, .func zr []] : GTermPattern TSig), (.metaVar ⟨0⟩ : GTermPattern TSig)),
+   ((.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig), (.func zr [] : GTermPattern TSig))]
+
+def xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
+  (AC.acSpec₁ xr).equations ++ xorRules xr zr
+
+end Theories.Xor

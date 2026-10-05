@@ -45,11 +45,11 @@ abbrev nrm : Term → Term := registry.theory.normTerm
 
 /-- The base theory: Tamarin's xor, before the model's destructors are layered on. -/
 abbrev xorR : RTheory protocolSig.toGTermSignature :=
-  TamaleanTheories.Xor.xorTheory Fun.xor Fun.zero
+  Theories.Xor.xorTheory Fun.xor Fun.zero
 
 theorem xor_disjoint : destructors.DisjointFrom xorR := ⟨by decide, by decide⟩
 
-theorem xorR_composable : xorR.Composable := _root_.TamaleanTheories.Xor.xorTheory_composable _ _
+theorem xorR_composable : xorR.Composable := _root_.Theories.Xor.xorTheory_composable _ _
 
 /-- The attacker's theory-deconstruction rules sit at symbols of the xor theory. -/
 theorem builtin_theory {f : Fun} (hf : f ∈ builtinSymbols) : xorR.isOpaque f = false := by

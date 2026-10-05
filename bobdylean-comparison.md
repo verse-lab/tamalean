@@ -54,7 +54,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
 
 * **The equivalent-terms problem is ours, not theirs.** Inverting requires
   matching-determines-the-valuation (`Determinacy.eval_determines`, `Determinacy.lean:31`).
-  Modulo a non-trivial theory that is *false* — see `TamaleanTheories/DH/Obstacles.lean`,
+  Modulo a non-trivial theory that is *false* — see `Theories/DH/Obstacles.lean`,
   `eval_determines_fails`, built at the DH model's own `key = Y^x` shape. DyLean never
   meets this because it never asks which rule produced a fact. Syntactic-equality-is-`≈_E`
   therefore buys them everything; it bought us the statements but not, at first, the proofs.
@@ -90,16 +90,16 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`)
 
 | | Bob DyLean | tamalean |
 |---|---|---|
-| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `TamaleanTheories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
+| Stated supported class | a user obligation — "exhibits a normalization function `N`" (Def. 1, §2.2); AC-convergence claimed, unproved | a normalizer certified per theory (`NormalizerCert`, `NormalizationSpec.lean`): the frontend's builtins `diffie-hellman`, `diffie-hellman-commutation`, `xor` and `multiset` are certified in `Theories`; a model's own equations must be subterm-convergent destructor axioms, a decidable `Bool` check (`GRewriteRule.valid`, `Rewrite.lean:89-96`), or have a ground right-hand side (`GroundLayer.lean`) |
 | Mechanized `x ≈_E y ↔ N x = N y` | yes — `DY/Bytes/NormalizationMetaTheory.lean`, 193 lines | yes — `TamaleanCore/Theory/NormalizationSpec.lean`, restated over `GTerm` |
-| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`TamaleanTheories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
+| **Instantiated for a real theory** | **no** — never applied to `dh` or anything; `E` is never written down anywhere in the code | **yes** — for every builtin: `dhTop_cert` / `dhNorm_isNormalizingFor` (`Theories/DH/NormalizeSpec.lean`), `top_cert` for Tamarin's full DH theory (`DHGroup/NormalizeSpec.lean`), `xorTop_cert` (`Xor/NormalizeSpec.lean`), the AC engine's `acTop_cert` for multisets |
 | Metatheory actually used | no — `DY/Bytes/Basic.lean:19-21` imports it "to check its proofs, not as a real dependency" | **yes** — a registry's `ModuloTheory` instance carries `IsNormalizingFor` for its normalizer, and `holds_iff` spends it to reduce a `tamarinProperty`, stated over `E`-classes, to the checker's reading (`ModuloTheory.lean`) |
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
 | Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:116-123`). It is a definition, not a discipline. |
-| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `TamaleanTheories/DH`) |
-| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`TamaleanTheories/DH/Normalize.lean`) |
-| DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`TamaleanTheories/DHGroup`) |
-| XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`TamaleanTheories/Xor`, `Multiset.lean`); blind signatures no |
+| DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman-commutation`, `Theories/DH`) |
+| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — flatten the spine and sort (`Theories/DH/Normalize.lean`) |
+| DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Theories/DHGroup`) |
+| XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Theories/Xor`, `Theories/Multiset`); blind signatures no |
 | Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrder.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
 | E-unification / narrowing / variants | none; all symbolic bytestrings are ground (§2.2) | none; `Unify.lean` is matching + schema freshening |
 | Terms | ground only | patterns with metavariables — which is *why* normalization does not lift for free |
@@ -268,7 +268,7 @@ Recorded here because both questions come back.
 
 Separately, the completeness-of-*model* gap this section used to record is closed:
 `builtins: diffie-hellman` now selects Tamarin's full theory, AC exponent product, inverses
-and `1` included (`TamaleanTheories/DHGroup`), decided by an AC normalizer rather than by
+and `1` included (`Theories/DHGroup`), decided by an AC normalizer rather than by
 AC matching, and all of `dh.spthy`'s lemmas are proved over it (`TamaleanDHExample`).
 
 ### 8.2 Could our approach be ported into DyLean?
@@ -307,6 +307,6 @@ repos; the equational layer changes (§2 rows); or a case study is added or prov
 (§4). Both of the events this section used to list — a normalizer wired into checker
 equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
 `TamaleanCore/Theory/NormalizationSpec.lean`, `TamaleanCore/Normalized/ModuloTheory.lean`,
-`TamaleanTheories/DH/NormalizeSpec.lean`, `TamaleanTheories/DH/Obstacles.lean`,
+`Theories/DH/NormalizeSpec.lean`, `Theories/DH/Obstacles.lean`,
 `TamaleanDHExample/Lemmas.lean`, `TamaleanXorExample/Lemmas.lean`,
 `TamaleanMinimalExample/DhProperties.lean`.

@@ -1,5 +1,5 @@
 import TamaleanCore.Frontend.TamarinFrontend
-import TamaleanTheories.DHGroup
+import Theories.DHGroup
 
 /-!
 # Frontend: Tamarin's signature builtins, implicit pairing, declared symbols

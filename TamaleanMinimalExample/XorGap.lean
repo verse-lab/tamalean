@@ -1,6 +1,6 @@
 import TamaleanCore.Frontend.TamarinFrontend
 import TamaleanCore.Frontend.DSL
-import TamaleanTheories.Xor
+import Theories.Xor
 
 /-!
 # The xor deconstruction gap, closed: Tamarin's attack on `secret_s`, kernel-checked

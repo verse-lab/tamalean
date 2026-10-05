@@ -1,6 +1,6 @@
 import TamaleanCore.Frontend.TamarinFrontend
 import TamaleanCore.Normalized.GroundConservative
-import TamaleanTheories.DHGroup
+import Theories.DHGroup
 
 /-!
 # Frontend: equations with a ground right-hand side

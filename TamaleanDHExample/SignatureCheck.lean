@@ -41,7 +41,7 @@ open TamaleanDHExample.DH
 /-- The view: `sign`, the carrier's argument-wise heads, and the DH theory's heads. -/
 def view : KeyedOrigin.View protocolSig :=
   ⟨Fun.sign, baseRtheory.isOpaque,
-    fun f => !(TamaleanTheories.DHGroup.rtheory theorySymbols).isOpaque f⟩
+    fun f => !(Theories.DHGroup.rtheory theorySymbols).isOpaque f⟩
 
 /-- The protocol-fact positions that never hold a signature (unlisted positions read `top`),
 printed by `leastTable (KeyedOrigin.domain view) [] baseRegistry.rules`. -/
@@ -72,7 +72,7 @@ theorem checked :
   std := SourcesGroup.registry_standard
   split := Types.registry_split
   carrier := KeyedOrigin.Carrier.ofWithDestructors _ destructors
-    (TamaleanTheories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide⟩ Fun.sign
+    (Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide⟩ Fun.sign
     (by decide)
   funs := by
     intro f hf
