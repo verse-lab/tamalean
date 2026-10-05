@@ -655,14 +655,14 @@ theorem cases_realize (hk : Checked V registry thys axioms ps P) (m k : Sig.GTer
       CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   rcases source hk htr hfu _ _ hK with h | h
   · refine ⟨_, List.mem_cons_self .., ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro F hF
     simp only [List.mem_singleton] at hF
     subst F
     rw [evalT_Out, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw]
     simpa using h
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro F hF
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
     rcases hF with rfl | rfl

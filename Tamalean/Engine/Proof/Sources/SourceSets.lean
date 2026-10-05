@@ -22,9 +22,11 @@ A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
 *smaller* `Sources` schema, with a certificate for every instantiation
 (`SourceRefinement.Sound`).  It may also attach an AND-OR refinement (`RefinedSources`, with its
 certificate `RefinedSources.Sound`).  The outer list is a disjunction of source cases; the facts
-within one case are conjunctive ingredient facts.  The checker, rather than the refinement, turns
-those facts into constraints.  Consequently a refinement can expose only source facts -- it
-cannot inject an arbitrary property-specific consequence into a plan context.
+within one case are conjunctive ingredient facts, which a case may relate by term equations.
+The checker, rather than the refinement, turns those facts and equations into constraints.
+Consequently a refinement can expose only source facts and equations between terms -- it
+cannot inject an arbitrary property-specific consequence into a plan context.  A case may also
+name the derivation it stands for (`DerivationShape`), which no checker reads.
 
 **Data and certificates.**  The search and the checker read only the data: `Sources`,
 `RefinedSources` and `SourceRefinement` are plain data, and every bundle that builds them is a
@@ -46,22 +48,53 @@ variable {Sig : GProtocolSignature}
 
 open Refutation.Checker
 
+/-- **The derivation a source case stands for**: how the attacker gets the queried fact from the
+case's ingredient facts.  It is first-order data, and it is a shape, not a list of steps: the
+steps depend on the instance, since the same case coerces a ciphertext, takes a pair apart and
+rebuilds it, and builds a term without fresh names from public names. -/
+inductive DerivationShape where
+  /-- `ku_f` from the ingredients `KU a₁, …, KU aₙ`. -/
+  | construct
+  /-- Ingredient 0 is `KD t`: lift it to `KU t`. -/
+  | lift
+  /-- Ingredient 0 is `Out o`, the others the keys' `KU`: `irecv`, then one deconstruction step
+  per element of `path` (the index of the rule in the registry, and the argument it selects),
+  down to `KD` of the position. -/
+  | extract (path : List (Nat × Nat))
+  /-- `extract path`, then lift the position to `KU`. -/
+  | extractLift (path : List (Nat × Nat))
+  deriving DecidableEq, Repr
+
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
 in the same case may share term metavariables (for example
 `Out (senc ⟨1,s⟩ k)` and `KU k`).  `description` is diagnostic metadata and
-does not affect materialization or soundness. -/
+does not affect materialization or soundness.
+
+`equations` and `derivation` make a case say exactly when and how it yields the queried fact.
+The equations are part of the case: the checker materializes them with the facts.  The
+derivation is data no checker reads; a case without one (`none`) covers its fact without saying
+how the fact comes about, which is no error. -/
 structure FactSourceCase (Sig : GProtocolSignature) where
   description : String
   ingredientFacts : List (GFactPattern Sig)
+  /-- Equations the case holds with: where the query has a variable facing structure. -/
+  equations : List (Sig.GTermPattern × Sig.GTermPattern) := []
+  /-- How the queried fact comes about from the ingredients; `none`: the case records none. -/
+  derivation : Option DerivationShape := none
   deriving DecidableEq
 
 namespace FactSourceCase
 
-/-- Human-readable rendering used when inspecting computed source alternatives. -/
+/-- Human-readable rendering used when inspecting computed source alternatives: the ingredient
+facts, the equations, and a flag on a case that records no derivation. -/
 def toString (sourceCase : FactSourceCase Sig) : String :=
-  let facts := String.intercalate " ∧ " (sourceCase.ingredientFacts.map (·.toString))
-  if facts.isEmpty then sourceCase.description else s!"{sourceCase.description}: {facts}"
+  let facts := sourceCase.ingredientFacts.map (·.toString)
+    ++ sourceCase.equations.map fun e => s!"{e.1.toString} = {e.2.toString}"
+  let body := String.intercalate " ∧ " facts
+  let shown :=
+    if body.isEmpty then sourceCase.description else s!"{sourceCase.description}: {body}"
+  if sourceCase.derivation.isSome then shown else s!"{shown} (no recorded derivation)"
 
 instance : ToString (FactSourceCase Sig) := ⟨toString⟩
 
@@ -77,9 +110,12 @@ def materializeFrom (querySlot : TimeMetaId) (nextSlot : Nat) :
       Constraint.factInState F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
         materializeFrom querySlot (nextSlot + 1) rest
 
+/-- The constraints of a case: its equations, as term equations, and its ingredient facts
+(`materializeFrom`), in front of the old context. -/
 def materialize (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId)
     (ctx : Ctx Sig) : Ctx Sig :=
-  materializeFrom querySlot (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx
+  sourceCase.equations.map (fun e => Constraint.eqTerm e.1 e.2)
+    ++ (materializeFrom querySlot (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx)
 
 end FactSourceCase
 

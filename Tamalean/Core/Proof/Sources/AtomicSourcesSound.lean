@@ -213,8 +213,8 @@ theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List S
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
                 ingredientFacts := [.KD t] }, by simp, ?_⟩
-      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
       simp only [List.mem_singleton] at hG
       subst G
@@ -530,8 +530,8 @@ theorem honestFreshKUAliasedRefined_sound (registry : GRuleRegistry Sig) {thys :
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
                 ingredientFacts := [.KD t] }, by simp, ?_⟩
-      apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
+      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
       simp only [List.mem_singleton] at hG
       subst G

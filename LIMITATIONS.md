@@ -138,10 +138,16 @@ The immediate rule-list contract `SourcesCovered` remains unconditional. A
 list is a disjunction; the `ingredientFacts` within each case are conjunctive.
 The high-level intuition is that a term might have been constructed by either
 case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
-the case's ingredients. The checker materialises those facts itself, so a
-refinement cannot inject property-specific actions, equations, or
-contradictions. If a refinement declines a context with `none`, the checker
-falls back to the immediate covering rules.
+the case's ingredients. A case may also state term equations
+(`FactSourceCase.equations`), which its certificate proves with the facts. The
+checker materialises the facts and the equations itself, so a refinement cannot
+inject property-specific actions or contradictions. If a refinement declines a
+context with `none`, the checker falls back to the immediate covering rules.
+
+A case may name the derivation it stands for (`FactSourceCase.derivation`, a
+`DerivationShape`): how the attacker gets the queried fact from the ingredient
+facts. No checker reads it, and a case without one is no error: it covers its
+fact without saying how the fact comes about.
 
 Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
