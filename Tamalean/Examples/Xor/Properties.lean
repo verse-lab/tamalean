@@ -91,13 +91,18 @@ def helpingSecrecy : Prop :=
   tamarinProperty
     All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)
 
-/-- `lemma noninjectiveagreementTAG[use_induction]:
-  "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
-def noninjectiveagreementTAG : Prop :=
-  tamarinProperty
+/-- The formula of `lemma noninjectiveagreementTAG`, on which its proof runs
+(`AgreementTag.lean`). -/
+abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
+  tamarinFormula
     All t #i.
       Commit(⟨"T", ⟨"R", t⟩⟩) @ #i
         ==> (Ex #j. Running(⟨"T", ⟨"R", t⟩⟩) @ #j)
+
+/-- `lemma noninjectiveagreementTAG[use_induction]:
+  "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
+def noninjectiveagreementTAG : Prop :=
+  ModuloTheory.Holds registry noninjectiveagreementTAGFormula
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as
@@ -108,19 +113,5 @@ def noninjectiveagreementREADER : Prop :=
     All t #i.
       Commit(⟨"R", ⟨"T", t⟩⟩) @ #i
         ==> (Ex #j. Running(⟨"R", ⟨"T", t⟩⟩) @ #j)
-
-/-! ## Sanity: the statements are the modulo-`E` ones -/
-
-example : helpingSecrecy = ModuloTheory.Holds registry
-    (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
-      .imp (.action (.ProtoAction .Create [.metaVar ⟨0⟩]) ⟨0⟩)
-           (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))) := rfl
-
-example : noninjectiveagreementREADER = ModuloTheory.Holds registry
-    (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
-      .imp (.action (.ProtoAction .Commit [.func .pair [.concrete (.const "R"),
-              .func .pair [.concrete (.const "T"), .metaVar ⟨0⟩]]]) ⟨0⟩)
-           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func .pair [.concrete (.const "R"),
-              .func .pair [.concrete (.const "T"), .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
 
 end Tamalean.Examples.Xor.Properties

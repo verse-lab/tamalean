@@ -7,8 +7,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 # `dh.spthy`'s security lemmas, found by the plan search
 
 `certify` finds the refutation plans of these lemmas of `dh.spthy` and the kernel checks
-them, over `DH.baseRegistry`; the result is then transferred to the upstream statements over
-`DH.registry` (`Modulo.holds_of_base`).  `Lemmas.lean` collects all seven lemmas.
+them, over `DH.baseRegistry`, on the formulas of `Properties.lean`; the result is then
+transferred to the upstream statements over `DH.registry` (`Modulo.holds_of_base`), which are
+the same formulas' statements there.  `Lemmas.lean` collects all seven lemmas.
 
 The contradiction that closes each non-injective proof is the one Tamarin finds by
 unification: Alice's key `Y^x` and Bob's key `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among
@@ -41,82 +42,28 @@ namespace Tamalean.Examples.DH.Certified
 
 open Tamalean.Core Tamalean.Examples.DH
 
-/-! ## The formulas, in the checker's reading -/
-
-section Formulas
-
-open Tamalean.Examples.DH.DH
-
-/-- The upstream `ni_agreement_init` formula. -/
-abbrev niAgreementInitFormula : TraceFormula DH.protocolSig :=
-  tamarinFormula
-    All A B x #i.
-      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
-        ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
-          | (Ex #k. Corrupt(A) @ #k)
-          | (Ex #l. Corrupt(B) @ #l)
-
-example : Properties.niAgreementInit = ModuloTheory.Holds DH.registry niAgreementInitFormula := rfl
-
-/-- The upstream `ni_agreement_resp` formula. -/
-abbrev niAgreementRespFormula : TraceFormula DH.protocolSig :=
-  tamarinFormula
-    All A B x #i.
-      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
-        ==> (Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
-          | (Ex #k. Corrupt(A) @ #k)
-          | (Ex #l. Corrupt(B) @ #l)
-
-example : Properties.niAgreementResp = ModuloTheory.Holds DH.registry niAgreementRespFormula := rfl
-
-/-- The upstream `i_agreement_init` formula. -/
-abbrev iAgreementInitFormula : TraceFormula DH.protocolSig :=
-  tamarinFormula
-    All A B x #i.
-      Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
-        ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
-              & (All #ii. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
-          | (Ex #k. Corrupt(A) @ #k)
-          | (Ex #l. Corrupt(B) @ #l)
-
-example : Properties.iAgreementInit = ModuloTheory.Holds DH.registry iAgreementInitFormula := rfl
-
-/-- The upstream `i_agreement_resp` formula. -/
-abbrev iAgreementRespFormula : TraceFormula DH.protocolSig :=
-  tamarinFormula
-    All A B x #i.
-      Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
-        ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
-              & (All #ii. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
-          | (Ex #k. Corrupt(A) @ #k)
-          | (Ex #l. Corrupt(B) @ #l)
-
-example : Properties.iAgreementResp = ModuloTheory.Holds DH.registry iAgreementRespFormula := rfl
-
-end Formulas
-
 set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementInit_base :
-    ModuloTheory.Holds DH.baseRegistry niAgreementInitFormula := by
+    ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
   certify
 
 set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_resp`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementResp_base :
-    ModuloTheory.Holds DH.baseRegistry niAgreementRespFormula := by
+    ModuloTheory.Holds DH.baseRegistry Properties.niAgreementRespFormula := by
   certify
 
 set_option maxHeartbeats 4000000 in
 /-- `i_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem iAgreementInit_base :
-    ModuloTheory.Holds DH.baseRegistry iAgreementInitFormula := by
+    ModuloTheory.Holds DH.baseRegistry Properties.iAgreementInitFormula := by
   certify 60
 
 set_option maxHeartbeats 4000000 in
 /-- `i_agreement_resp`, in the checker's reading over the base model, by plan search. -/
 theorem iAgreementResp_base :
-    ModuloTheory.Holds DH.baseRegistry iAgreementRespFormula := by
+    ModuloTheory.Holds DH.baseRegistry Properties.iAgreementRespFormula := by
   certify 60
 
 /-- **`lemma ni_agreement_init`** of `dh.spthy`, modulo all of its equations. -/
@@ -139,21 +86,10 @@ theorem i_agreement_resp : Properties.iAgreementResp :=
   Modulo.holds_of_base (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementResp_base)
 
-open Tamalean.Examples.DH.DH in
-/-- `forward_secrecy`'s formula, as `dh.spthy` states it. -/
-abbrev fsFormula : TraceFormula DH.protocolSig :=
-  tamarinFormula
-    All A B m #i.
-      Secret(A, B, m) @ #i
-        ==> (not (Ex #j. K(m) @ #j))
-          | (Ex #j. Corrupt(A) @ #j & #j < #i)
-          | (Ex #k. Corrupt(B) @ #k & #k < #i)
-
-example : Properties.forwardSecrecy = ModuloTheory.Holds DH.registry fsFormula := rfl
-
 set_option maxHeartbeats 1000000 in
 /-- `forward_secrecy`, in the checker's reading over the base model, by plan search. -/
-theorem forwardSecrecy_base : ModuloTheory.Holds DH.baseRegistry fsFormula := by
+theorem forwardSecrecy_base :
+    ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   certify
 
 /-- **`lemma forward_secrecy`** of `dh.spthy`, modulo all of its equations. -/

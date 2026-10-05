@@ -1,10 +1,12 @@
 import Tamalean.Examples.DH.Model
+import Tamalean.Examples.DH.Modulo
 
 /-!
 # The DH model, pinned down
 
 What the frontend generates for `dh.spthy` (`Tamalean/Examples/DH/Model.lean`): the registry, the
-layers of its carrier, the attacker's axioms and the rules' validity.
+layers of its carrier, the attacker's axioms and the rules' validity; and the equations the
+model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`).
 -/
 
 namespace Tamalean.Test.Frontend.DHModel
@@ -51,5 +53,31 @@ example : axioms.length = 8 := rfl
 example : axioms.drop 6 = [fstAxiom, sndAxiom] := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
+
+/-! ## The equations the statements are modulo
+
+`Modulo.dhE`, which `Tamalean/Examples/DH/Modulo.lean` names: the registry's own equations. -/
+
+open Tamalean.Examples.DH.Modulo
+
+/-- The builtin half of `dhE` is Tamarin's own DH theory. -/
+example : (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations
+    = Tamalean.Theories.DHGroup.eqs dhSyms := rfl
+
+/-- `dhE` is exactly the equations the registry's statements are about (its theory is
+`GTheory.ofRTheory rtheory`, above). -/
+example : ModuloTheory.equations registry = dhE := rfl
+
+/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.
+Commutation of exponents alone does not give it. -/
+example : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
+    protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
+
+/-- A sample of the destructor part: `extract(sign(m, k)) = m`. -/
+example : ((.func Fun.extract [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]], .metaVar ⟨0⟩) :
+    protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
+
+/-- The equations of the base model: `dhE` without the verify equation. -/
+example : baseE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
 
 end Tamalean.Test.Frontend.DHModel

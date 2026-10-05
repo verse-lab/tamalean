@@ -149,19 +149,6 @@ theorem reply_payload_pair :
         ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
   certify
 
-/-- **Where Tamalean's semantics differ from Tamarin's.**  In Tamarin, the attacker knowing
-`<'1', x>` means he knows `x`: a pair is never coerced from deconstruction knowledge (normal-form
-condition N2), so the action `KU(<'1', x>)` is always preceded by `KU(x)`.  Tamalean's traces
-are not restricted to normal form, and the property is false in them: after a reveal of the
-key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and coerces that
-to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify` must fail on it. -/
-example : True := by
-  fail_if_success
-    have : tamarinProperty
-        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
-      certify
-  trivial
-
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in
 /-- **Nonce secrecy** — the headline property, stated and discharged in one

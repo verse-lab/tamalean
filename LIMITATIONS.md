@@ -657,8 +657,8 @@ readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
-  (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
-  the model's non-redundant traces (`Tamalean/Test/Redundancy/Pairing.lean`), as is
+  (`certify` must fail on it, and does), which `certify` proves over
+  the model's non-redundant traces (both in `Tamalean/Test/Redundancy/Pairing.lean`), as is
   `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
   (`Tamalean/Test/Redundancy/FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Tamalean/Test/Redundancy/Merges.lean`);
   the first one also over the non-redundant traces of a Diffie-Hellman model and of
