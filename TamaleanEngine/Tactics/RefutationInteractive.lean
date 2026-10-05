@@ -63,8 +63,9 @@ register_option tamalean.nativeCheck : Bool := {
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`
-and `certify_leaf` log the size of the plan they check (its nodes, and its eager splits,
-`Reduction.kuImplicit`) and whether it is checked over every trace or over non-redundant traces.
+and `certify_leaf` log the size of the plan they check (its nodes, its eager splits,
+`Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`) and whether
+it is checked over every trace or over non-redundant traces.
 For measurements only: the proof is the same. -/
 register_option tamalean.certifyStats : Bool := {
   defValue := false
@@ -274,14 +275,15 @@ allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certif
 through it.  Under `tamalean.nativeCheck` compiled code proves the premise instead
 (`nativeCheckPlan`).
 
-On a leaf entered over non-redundant traces, a plan that uses a reduction needing them is checked
-with `checkPlanR` through `checkPlanR_sound`; any other plan is checked as on every trace, and
-`hnonredundant` stays unused. -/
+On a leaf entered over non-redundant traces, a plan that uses a reduction needing them, or that
+the caller knows to close a leaf by a forbidden pattern of the criteria (`nonRedundant`, from the
+search's `synthPlanReport`), is checked with `checkPlanR` through `checkPlanR_sound`; any other
+plan is checked as on every trace, and `hnonredundant` stays unused. -/
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
-    (refsExpr planExpr : Expr) : MetaM Unit := do
+    (refsExpr planExpr : Expr) (nonRedundant : Bool := false) : MetaM Unit := do
   let nonRedundant? ← match ← recoverNonRedundantHyp? with
     | some (R, hn) => do
-        if ← planNeedsNonRedundant planExpr then
+        if nonRedundant || (← planNeedsNonRedundant planExpr) then
           -- the checker's evidence for the criteria (`ReductionEvidence`), and its certificate
           let ev ← synthInstance (← mkAppM `TamaleanCore.Refutation.Checker.ReductionEvidence #[R])
           let evs ← synthInstance
@@ -533,6 +535,10 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
+  | .kuUnique t i j => do
+      return mkAppN (mkConst ``Reduction.kuUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
+  | .kdUnique t i j => do
+      return mkAppN (mkConst ``Reduction.kdUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -885,28 +891,35 @@ encoded as signature-independent data (`Checker.PlanD`) and rebuilt as a literal
 (`planE`), which the kernel checks with the same verified `checkPlan`.  Fast search, kernel-checked
 result, and the axioms of an ordinary proof. -/
 
-private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.PlanD) := do
-  evalExpr (Except String Checker.PlanD)
-    (← mkAppM ``Except #[mkConst ``String, mkConst ``Checker.PlanD]) e
+private unsafe def evalPlanReportImpl (e : Expr) :
+    MetaM (Except String (Checker.PlanD × Bool)) := do
+  evalExpr (Except String (Checker.PlanD × Bool))
+    (← mkAppM ``Except #[mkConst ``String,
+      ← mkAppM ``Prod #[mkConst ``Checker.PlanD, mkConst ``Bool]]) e
 
 @[implemented_by evalPlanReportImpl]
-private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
+private def evalPlanReport (_e : Expr) : MetaM (Except String (Checker.PlanD × Bool)) :=
   return .error "not evaluated"
 
-/-- The nodes of an encoded plan, and its eager splits (`Reduction.kuImplicit`). -/
-private partial def planDStats : Checker.PlanD → Nat × Nat
-  | .close => (1, 0)
+/-- The nodes of an encoded plan, its eager splits (`Reduction.kuImplicit`) and its merges
+(`Reduction.kuUnique`, `Reduction.kdUnique`). -/
+private partial def planDStats : Checker.PlanD → Nat × Nat × Nat
+  | .close => (1, 0, 0)
   | .reduce r cases =>
-      let (n, k) := cases.foldl (fun (a, b) c => let (x, y) := planDStats c; (a + x, b + y)) (0, 0)
-      (n + 1, k + match r with | .kuImplicit _ _ => 1 | _ => 0)
+      let (n, k, m) := cases.foldl
+        (fun (a, b, c) p => let (x, y, z) := planDStats p; (a + x, b + y, c + z)) (0, 0, 0)
+      (n + 1, k + (match r with | .kuImplicit _ _ => 1 | _ => 0),
+        m + match r with | .kuUnique _ _ _ | .kdUnique _ _ _ => 1 | _ => 0)
 
-/-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`. -/
-private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr) : TacticM Unit := do
+/-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`
+(over non-redundant traces when `nonRedundant`). -/
+private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr)
+    (nonRedundant : Bool := false) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) plan
+    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) plan nonRedundant
   replaceMainGoal []
 
 /-- **The note a failure carries when the bridge does not apply** (`Search.bridgeNote`), for a
@@ -951,17 +964,19 @@ leaf, reify the result as a literal plan, and let the kernel check it.  A failed
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
 
 The search runs with the data of the criteria `searchR?` (else that of the leaf's,
-`searchCriteria`): over non-redundant traces it splits pairs eagerly.  `notes` are printed with a failure's report after
-its dead end's details (the note of a lemma the bridge does not apply to, `bridgeNote?`).
+`searchCriteria`): over non-redundant traces it splits pairs eagerly, and closes a leaf by a
+forbidden pattern of the criteria.  `notes` are printed with a failure's report after its dead
+end's details (the note of a lemma the bridge does not apply to, `bridgeNote?`).
 
 `reenter?` enters the goal again over non-redundant traces, for `certify` on a goal it entered
-over every trace although it admits them: it is run when the plan uses a reduction that needs
-non-redundant traces, and the plan closes the leaf it leaves. -/
+over every trace although it admits them: it is run when the plan does not check over every trace
+(it uses a reduction that needs non-redundant traces, or closes a leaf by a pattern: the search
+says which, `Search.checksOverEveryTrace`), and the plan closes the leaf it leaves. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none)
     (searchR? : Option Expr := none) (notes : List String := []) : TacticM Unit := do
   let g ← getMainGoal
-  let (plan, stats) ← g.withContext do
+  let (plan, overEvery, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
@@ -971,31 +986,32 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
-    let planD ← match ← evalPlanReport
+    let (planD, overEvery) ← match ← evalPlanReport
         (← mkAppM ``Search.synthPlanReport
           #[registry, refsExpr, D, fuelE, ctx, raise, toExpr notes]) with
       | .ok d => pure d
       | .error msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
-    let (nodes, splits) := planDStats planD
-    -- a plan that splits no pair is checked with `checkPlan` (`closeWithPlan`)
-    let over := if splits > 0 then "non-redundant traces" else "every trace"
-    let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, checked over {over}"
+    let (nodes, splits, merges) := planDStats planD
+    -- a plan that checks over every trace is checked with `checkPlan` (`closeWithPlan`)
+    let over := if overEvery then "every trace" else "non-redundant traces"
+    let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, {merges} merges, \
+      checked over {over}"
     let sc ← mkSymCtx tacticName sig registry
-    return (← planE sc planD, stats)
+    return (← planE sc planD, overEvery, stats)
   -- logged after the entry over non-redundant traces, which restores the state before it
   let logStats : TacticM Unit := do
     if tamalean.certifyStats.get (← getOptions) then logInfo stats
   if let some reenter := reenter? then
-    if ← planNeedsNonRedundant plan then
+    if !overEvery then
       reenter
       logStats
       if (← getGoals).isEmpty then return
-      closeCurrentLeaf refsStx? plan
+      closeCurrentLeaf refsStx? plan (nonRedundant := true)
       return
   logStats
-  closeCurrentLeaf refsStx? plan
+  closeCurrentLeaf refsStx? plan (nonRedundant := !overEvery)
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
@@ -1014,9 +1030,10 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
 
 The goal is entered over every trace.  If it admits non-redundant traces, the search runs over
-them (and splits pairs eagerly there); if its plan uses a reduction that needs them, the goal is
-entered again over them, and the plan is checked there with `checkPlanR`; otherwise the proof does
-not go through non-redundant traces at all. -/
+them (and splits pairs eagerly there, and closes a leaf by a forbidden pattern of the criteria);
+if its plan uses a reduction that needs them, or closes a leaf by a pattern, the goal is entered
+again over them, and the plan is checked there with `checkPlanR`; otherwise the proof does not go
+through non-redundant traces at all. -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let st ← readStatement (← (← getMainGoal).getType)

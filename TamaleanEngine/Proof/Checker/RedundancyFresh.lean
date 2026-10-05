@@ -1,0 +1,71 @@
+import TamaleanEngine.Proof.Checker.RedundancyPairing
+
+/-!
+# Fresh names: the redundancy criterion of deconstructed messages without fresh names
+
+Tamarin's constraint solver rejects every node that concludes `KD(t)` for a message `t` that
+contains no fresh name and no private function symbol (`hasForbiddenKD` in
+`Theory/Constraint/Solver/Contradictions.hs`, commented "New normal form condition"; the test
+is `neverContainsFreshPriv` in `Term/LTerm.hs`).  The attacker can build such a message from
+public names, so a derivation that deconstructs it is redundant.  It is one of Tamarin's
+normal-form conditions, though not one of the paper's N1–N7, and it changes what a lemma on
+`KU` means: `KU(h('c')) @ i` then implies an earlier `KU('c')`.  Tamalean has no private
+function symbols (the frontend rejects the attribute), so the condition reads: no step
+concludes `KD t` for a term `t` without a fresh name.
+
+* **The criterion** (`freshNamesCriterion`, step-local and reading only conclusions): every
+  `KD t` a step concludes has a fresh name in `t`.
+* **The redundancy elimination** (`freshEliminate`, a local rewriting and a removal):
+  - a `coerce` of a `KD t` without fresh names becomes the construction of `KU t` from public
+    names (`constructKU`: `pub` for the constants, `ku_f` for the applications, the
+    transparent constructors' among them), whose last step logs the replaced `KU t`;
+  - every other step that reads or concludes `KD` of a term without fresh names is removed:
+    `irecv` of such a message, `iequality` on one, and every destruction step with such a
+    `KD` premise, whose conclusion, a subterm of it, has no fresh name either (the
+    closure).
+  The steps removed conclude only deconstruction knowledge without fresh names, which no
+  remaining step reads, and log nothing; the construction needs nothing and logs only `KU`
+  actions.  So the trace stays valid with the same `kuFreeLabels` (`freshEliminate_valid`,
+  `kuFreeLabels_freshEliminate`), and it meets the criterion (`freshEliminate_criterion`).
+* **What it needs of the registry** (`FreshNames.Requirements`, decided once per model by the
+  kernel, `FreshNames.okB`):
+  - a structural normalizer (`constructorStructural`), so that normalizing an instance of a
+    constructor-only pattern normalizes its valuation (`GTermPattern.normTerm_eval_of_structural`);
+  - variable origination (`Grounded`), so that every reachable term is destructor-free and
+    well-formed (`reachable_destructorFree_of_structural`, `reachable_wellFormed_of_structural`)
+    and hence buildable;
+  - `pub`, and the construction rule `ku_f` of every constructor;
+  - every rule that reads or concludes `KD`, other than `coerce`, logs nothing, concludes at most
+    one fact, and concludes `KD c` for a `c` whose metavariables are all in each of its `KD`
+    premises (`FreshNames.ruleOkB`).  This is the closure, and it rules out the
+    theory-deconstruction rules of an equational builtin (`d_exp`, `d_xor`), whose conclusion
+    is no subterm of their `KD` premise: with `d_xor` a `KD` without fresh names can feed one
+    with them.
+  A model without an equational builtin or ground equations passes; the frontend decides it
+  for every model, and declares the package exactly for those that pass.
+* **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFact`): a context
+  that places `KD t` in a state, for a ground `t` without fresh names, is realized by no trace
+  the criterion keeps.  Such a fact is the premise of a `coerce` that logged `KU t`: a
+  refutation that asks where a logged `KU t` came from has that branch closed by the checker
+  over non-redundant traces.
+
+The package comes after pairing among the built-in criteria (`Builtin.criteria`): its
+elimination inserts only `pub` and `ku_f` steps, so it keeps pairing's criterion (no
+`coerce` is inserted).
+
+The proofs about these definitions are in `RedundancyFreshSound.lean`.
+-/
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The forbidden pattern `kdFresh` -/
+
+/-- The fact shape the criterion rules out in a state: `KD t` for a ground `t` without fresh
+names. -/
+def kdFreshShape : GFactPattern Sig → Bool
+  | .KD p => p.metas.isEmpty && p.freshFree && p.constructorOnly
+  | _ => false
+
+end TamaleanCore

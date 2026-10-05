@@ -370,6 +370,8 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .kuFact t j => ("", s!"KU({pr.pat t}) logged at #{j.val} is known after it")
   | .inLog t s => ("", s!"In({pr.pat t}) at #{s.val} was sent earlier")
   | .kuImplicit t j => ("", s!"split KU({pr.pat t}) at #{j.val} into its components' KU, earlier")
+  | .kuUnique t i j => ("", s!"KU({pr.pat t}) logged at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
+  | .kdUnique t i j => ("", s!"KD({pr.pat t}) concluded at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

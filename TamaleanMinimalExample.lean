@@ -12,12 +12,14 @@ import TamaleanMinimalExample.DhTranslated
 import TamaleanMinimalExample.Equalities
 import TamaleanMinimalExample.ExampleTraces
 import TamaleanMinimalExample.FreshLabel
+import TamaleanMinimalExample.FreshNames
 import TamaleanMinimalExample.FrontendBuiltins
 import TamaleanMinimalExample.FrontendGround
 import TamaleanMinimalExample.FrontendSignature
 import TamaleanMinimalExample.GuardedInvariance
 import TamaleanMinimalExample.InteractiveRefutation
 import TamaleanMinimalExample.LemmaReuse
+import TamaleanMinimalExample.Merges
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NativeCheck
 import TamaleanMinimalExample.NoIEquality

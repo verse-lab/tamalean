@@ -46,8 +46,10 @@ import TamaleanCore.Search.PlanEncodingSound
 import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.NonRedundant.Merges
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
+import TamaleanCore.Proof.Checker.RedundancyFreshSound
 import TamaleanCore.Proof.Checker.RedundancyPairingSound
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
@@ -78,6 +80,7 @@ import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanCore.Proof.Invariants.KeyedOriginSound
 import TamaleanCore.Normalized.TraceReplay
 import TamaleanCore.NonRedundant.TraceSurgery
+import TamaleanCore.Normalized.WellFormed
 import TamaleanCore.EngineNames
 import Mathlib.Tactic.Linter.UnusedTactic
 

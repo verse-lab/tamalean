@@ -613,9 +613,14 @@ What a trace records is the normalized instance. For a variable-originating
 registry (`Grounded`) whose carrier preserves destructor-freeness and reflects it
 at metavariables, every term of every reachable state and action label is proved
 destructor-free (`reachable_destructorFree`, `trace_destructorFree`,
-`DestructorFree.lean`). Arity well-formedness of trace terms is not enforced, so
-comments claiming that every term in every trace is well-formed are stronger
-than the semantics. This needs either:
+`DestructorFree.lean`). If its normalizer is moreover structural (a model without
+an equational builtin or ground equations), every such term is also proved
+well-formed (`reachable_wellFormed_of_structural`, `trace_wellFormed_of_structural`,
+`WellFormed.lean`): normalized, the value of a step's metavariable is a subterm of a
+term of one of its premises, or an atom. For any other registry arity
+well-formedness of trace terms is not enforced, so comments claiming that every
+term in every trace is well-formed are stronger than the semantics there. This
+needs either:
 
 - a well-formed/constructor-only predicate on rule valuations and transitions;
 - an intrinsically well-formed ground-term representation; or
@@ -645,9 +650,11 @@ proved for all criteria, see below). For a lemma that mentions `KU` the
 readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
-  unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
+  false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
   (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
-  the model's non-redundant traces (`Pairing.lean`);
+  the model's non-redundant traces (`Pairing.lean`), as is
+  `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
+  (`FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Merges.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -659,7 +666,8 @@ so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are one: *pairing*, Tamarin's
+`RedundancyBuiltin.lean`), which so far are three packages, *pairing*, *fresh
+names* and the *merges*. Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -674,11 +682,52 @@ the checker's evidence for eager splitting (below): there a logged `KU(<a, b>)`
 always follows the logged `KU(a)` and `KU(b)`. Under Diffie-Hellman, xor, multiset union or ground
 equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
 Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
-conditions for those theories (normal construction instances), still to come. The
-other built-in criteria (the merges of repeated knowledge, fresh names,
-deconstruction before construction) are to come too, so a statement over a model's
-non-redundant traces says less than Tamarin's normal dependency graphs do: it rules
-out coerced pairs only. A model
+conditions for those theories (normal construction instances), still to come.
+
+Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
+`Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
+is not among the paper's N1–N7; `RedundancyFresh.lean`): no step concludes `KD(t)` for
+a term `t` without a fresh name, since the attacker can build such a message from
+public names. (Tamarin also exempts a term with a private function symbol; Tamalean
+has none.) Its redundancy elimination replaces a `coerce` of such a `KD(t)` by the
+construction of `t` (`pub` for its constants, `ku_f` for its applications), and
+removes every other step that reads or concludes such a `KD`: the reception of such
+a message, an equality check on one, and every destruction with such a `KD`
+premise, whose conclusion has no fresh name either. It rests on every reachable
+term being destructor-free and well-formed (§7.1), so that it can be built. The
+frontend decides its requirements once per model, in the kernel
+(`FreshNames.okB`: a structural normalizer, variable origination, `pub` and every
+construction rule, and rules whose `KD` conclusion is carried by each of their `KD`
+premises), and declares the package for exactly the models that pass: those
+without an equational builtin or ground equations. Under Diffie-Hellman or xor a
+theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fresh
+name from a `KD` without one, and a ground equation (`verify(sign(m, k), m, pk(k)) =
+true`) makes the normalizer non-structural; the versions of the package for them
+are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
+in a state, for a ground `t` without a fresh name.
+
+The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Merges.lean`): no step
+derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step
+derives a fact when it is its only conclusion and the step logs only `KU` actions,
+as every attacker rule that concludes knowledge does (`coerce`, `pub`, `gen_fresh`
+and the construction rules derive the `KU` they log, `irecv` and the deconstruction
+rules the `KD` they conclude). On a model's traces that is exactly Tamarin's
+statement, no two steps conclude one `KU` fact, nor one `KD` fact
+(`kuMerged_iff`, `kdMerged_iff`). `KU` and `KD` facts are persistent, so the redundancy
+elimination drops every such repeated derivation: its conclusion is already in the
+state, and it logs only `KU` actions. Facts are compared as normal forms, equal
+exactly when they are equal modulo the equations, so no normalizer is involved and
+the merges hold for every model, Diffie-Hellman, xor, multiset union and ground
+equations included. They come after pairing and fresh names, whose eliminations
+insert steps; theirs only removes steps, so it keeps the criteria before it. The
+frontend also registers the checker's evidence for them for every model
+(`Builtin.evidence`, `Builtin.mergeEvidence`), after deciding in the kernel that the
+registry's rules derive the knowledge they log or conclude (`MergeFacts`): on a
+non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
+step. The other built-in criterion (deconstruction before construction) is to come,
+so a statement over a model's non-redundant traces says less than Tamarin's normal
+dependency graphs do: it rules out coerced pairs, deconstructed messages without
+fresh names and repeated derivations only. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
@@ -713,16 +762,22 @@ state and on ordered pairs of steps. The checker also keeps, for criteria, the
 the criteria themselves know no checker), as data, with its certificate apart
 (`ReductionEvidenceSound R`). Every criteria have evidence that enables
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
-(`Builtin.evidence`, `Builtin.evidence_sound`) for the models that split. There is one
-such reduction: eager splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which
-adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f`
-the evidence names; its soundness is the certificate's `TransparentSplit`. The checker over every
-trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
-plans that split eagerly, and leaves closed by a pattern. The checker and the search
-take the data they read from the criteria, the patterns' checks and the heads the
-evidence names (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not
-the criteria, which describe traces; the checker's soundness takes the criteria. The
-proof search uses the evidence (it splits eagerly, below) but looks for no pattern.
+for every model (`Builtin.evidence` for the models that split, `Builtin.mergeEvidence`
+for the others, each with its certificate, `Builtin.evidence_sound`,
+`Builtin.mergeEvidence_sound`). There are three such reductions, and the checker over
+every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
+`insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
+slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`;
+and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules
+N5↑ and N5↓, which add the equality of two slots that log one `KU` or record one
+conclusion `KD`, sound by the certificate's `KUUnique` and `KDUnique`. So `checkPlanR`
+accepts every plan `checkPlan` accepts, and more: plans that split eagerly or merge, and
+leaves closed by a pattern. The checker and the search take the data they read from the
+criteria, the patterns' checks, the heads the evidence names and the merges it enables
+(`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not the criteria,
+which describe traces; the checker's soundness takes the criteria. The proof search uses
+the evidence (it merges and splits eagerly, below), and `certify` closes a leaf by a
+pattern (below).
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -730,14 +785,30 @@ non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
-the bridge. `certify` searches such a goal over its non-redundant traces: it splits
+the bridge. `certify` searches such a goal over its non-redundant traces. Before any
+other move it merges two slots that log one `KU` (a younger one into the oldest), as
+Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
+by the older one's; and it splits
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
-`KU` before any other move, as Tamarin's `insertAction` does, and never solves the
+`KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
-`certify`, `check` and `check_open` prove a goal over every trace unless the plan
-uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`): only
-a plan that splits a pair is checked with `checkPlanR`, over the non-redundant
-traces, and any other plan's proof does not go through them (a statement over
+Over them `certify` also closes a leaf that a forbidden pattern of the criteria
+matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
+rules that log it, as Tamarin solves such a goal by its construction rules alone
+(the forbidden `KD` kills its `coerce` case): so it proves
+`KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
+that sends `h('c')`, as Tamarin does (`FreshNames.lean`). The search of the step
+tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
+closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
+the search's reductions record the conclusions of protocol steps only, so this merge
+never fires in a search today (a hand-written plan can use it). `certify`, `check`
+and `check_open` prove a goal over every trace
+unless the plan uses a reduction that needs non-redundant traces
+(`Plan.needsNonRedundant`: it splits a pair or merges two slots) or, for `certify`,
+closes a leaf by a pattern (the compiled checker decides it after the search,
+`Search.checksOverEveryTrace`): only such a plan is checked with `checkPlanR`, over
+the non-redundant traces, and any
+other plan's proof does not go through them (a statement over
 non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
 other goal, a lemma that mentions `KU` among them, is refuted over every trace;
 when `certify` fails on a lemma over every trace that the bridge does not apply to,
@@ -749,8 +820,8 @@ whether that statement holds. `set_option
 tamalean.redundancyBridge false` switches the bridge off, for debugging and
 regression comparison only; `set_option tamalean.certifyStats true`, off by default,
 has `certify` and `certify_leaf` log the size of the plans they check, their eager
-splits and the traces they are checked over, for measurements only (the proof is the
-same).
+splits and merges, and the traces they are checked over, for measurements only (the
+proof is the same).
 
 ## 9. Trace reasoning not currently automated
 

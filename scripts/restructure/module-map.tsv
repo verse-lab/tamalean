@@ -55,7 +55,9 @@ TamaleanCore.Registry	TamaleanCore.Normalized.Registry
 TamaleanCore.Semantics	TamaleanCore.Normalized.Semantics
 TamaleanCore.TraceFormula	TamaleanCore.Normalized.TraceFormula
 TamaleanCore.TraceReplay	TamaleanCore.Normalized.TraceReplay
+TamaleanCore.WellFormed	TamaleanCore.Normalized.WellFormed
 TamaleanCore.GuardedInvariance	TamaleanCore.NonRedundant.GuardedInvariance
+TamaleanCore.Merges	TamaleanCore.NonRedundant.Merges
 TamaleanCore.Redundancy	TamaleanCore.NonRedundant.Redundancy
 TamaleanCore.TraceSurgery	TamaleanCore.NonRedundant.TraceSurgery
 TamaleanCore.CertCheck	TamaleanCore.Proof.Matching.CertCheck
@@ -105,6 +107,7 @@ TamaleanCore.Instantiate	TamaleanCore.Proof.Checker.Instantiate
 TamaleanCore.LemmaReuse	TamaleanCore.Proof.Checker.LemmaReuse
 TamaleanCore.RedundancyBuiltin	TamaleanCore.Proof.Checker.RedundancyBuiltin
 TamaleanCore.RedundancyChecker	TamaleanCore.Proof.Checker.RedundancyChecker
+TamaleanCore.RedundancyFresh	TamaleanCore.Proof.Checker.RedundancyFresh
 TamaleanCore.RedundancyPairing	TamaleanCore.Proof.Checker.RedundancyPairing
 TamaleanCore.RedundancyPatterns	TamaleanCore.Proof.Checker.RedundancyPatterns
 TamaleanCore.Refutation	TamaleanCore.Proof.Checker.Refutation

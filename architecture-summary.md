@@ -25,7 +25,9 @@ A module whose definitions the search, the checker or the tactics run is in the 
 - **`TamaleanEngine/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
 - **`TamaleanCore/NonRedundant/Redundancy.lean`, `TamaleanEngine/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
 - **`TamaleanEngine/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
-- **`TamaleanEngine/Proof/Checker/RedundancyPairing.lean`, `RedundancyBuiltin.lean`** — the built-in criteria every model declares (`Builtin.criteria`): pairing, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (`pairingCriterion`: no `coerce` of a transparent application), its redundancy elimination (`pairingEliminate`, which derives the coerced application from its components), the forbidden pattern `illegalCoerce`, and the checker's evidence for eager splitting (`Builtin.evidence`, with its certificate `Builtin.evidence_sound` from `transparentSplit`, for models whose normalizer is structural).
+- **`TamaleanCore/NonRedundant/Merges.lean`** — the merges, Tamarin's normal-form conditions N5↑ and N5↓ (`MergedBy`: no step derives a `KU` or a `KD` fact an earlier step concluded), their redundancy elimination (`mergeEliminate`, which drops the repeated derivations), and what they give on a trace (`kuLogged_unique`, `kdConcluded_unique`: on a non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one step).
+- **`TamaleanEngine/Proof/Checker/RedundancyPairing.lean`, `RedundancyBuiltin.lean`** — the built-in criteria every model declares (`Builtin.criteria`: pairing, then fresh names for a model that passes their requirements, then the merges): pairing, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (`pairingCriterion`: no `coerce` of a transparent application), its redundancy elimination (`pairingEliminate`, which derives the coerced application from its components), the forbidden pattern `illegalCoerce`, and the checker's evidence for eager splitting (`Builtin.evidence`, with its certificate `Builtin.evidence_sound` from `transparentSplit`, for models whose normalizer is structural) and for the merges (`Builtin.evidence`, `Builtin.mergeEvidence`, for every model).
+- **`TamaleanEngine/Proof/Checker/RedundancyFresh.lean`** — fresh names, Tamarin's forbidden-`KD` condition (`freshNamesCriterion`: no step concludes `KD` of a term without a fresh name), its redundancy elimination (`freshEliminate`: a `coerce` of such a term becomes its construction from public names, `constructKU`, and every other step that reads or concludes such a `KD` is removed), what it needs of a registry (`FreshNames.Requirements`, decided by the kernel per model; the frontend declares the package for the models that pass, those without an equational builtin or ground equations), and the forbidden pattern `kdFresh`.
 - **`TamaleanEngine/Proof/Checker/RedundancyPatterns.lean`** — forbidden patterns (`ForbiddenPattern`, a context no non-redundant trace realizes, which `checkCloserR` closes) for criteria on single steps, facts and ordered pairs of steps (`ofStep`, `ofFact`, `ofPair`).
 - **`TamaleanCore/NonRedundant/TraceSurgery.lean`** — the lemmas redundancy eliminations are proved with: rewriting a trace step by step and the simulation lemma for its runs (`GSteps.rewrite`), removal, insertion and replacement of steps, `kuFreeLabels` of rewritten traces, fresh-name uniqueness from `kuFreeLabels`, and the criterion shapes (`StepLocal`, `PairwiseOrdered`, `ConclusionOnly`) with what each pass keeps.
 - **`TamaleanEngine/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
@@ -56,18 +58,23 @@ guarded, closed (`TraceFormula.bridgeableB`) — that is to make holding on ever
 trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that the
 tactics may refute such a lemma over non-redundant traces, where the checker may
 use what the criteria rule out (`checkPlanR`, which accepts every plan `checkPlan`
-accepts, also closes a leaf by a forbidden pattern of the criteria, and splits a
-logged `KU` of a pair into its components' when the checker has the evidence for the
-criteria, `ReductionEvidence`, `Reduction.kuImplicit`). The bridge is proved for all criteria
+accepts, also closes a leaf by a forbidden pattern of the criteria, splits a
+logged `KU` of a pair into its components' and merges two slots that log one `KU` or
+conclude one `KD`, when the checker has the evidence for the
+criteria, `ReductionEvidence`, `Reduction.kuImplicit`, `Reduction.kuUnique`,
+`Reduction.kdUnique`). The bridge is proved for all criteria
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
 the built-in criteria (`Builtin.criteria`): pairing, with eager splitting for a
-model without an equational builtin. The soundness of
+model without an equational builtin, fresh names, for a model without an equational
+builtin or ground equations, and the merges, for every model. The soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
-`certify` searches it over them too, splitting pairs eagerly as Tamarin does, and
-a proof by a plan that uses no reduction needing them (`certify`, `check`,
+`certify` searches it over them too, merging repeated knowledge and splitting pairs
+eagerly as Tamarin does and closing a leaf by a forbidden pattern of the criteria,
+and a proof by a plan that uses no reduction needing them and closes no leaf by a
+pattern (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
 at all. A lemma that mentions `KU` is always refuted
 over every trace; stating it over the model's non-redundant traces by hand
@@ -159,14 +166,17 @@ Three distinct shallow roles, none of which is the "real" proof search:
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
    space** — `checkReduction` is the transition (`checkReductionR` over
-   non-redundant traces, which also splits pairs), `checkCloserT` the leaf test —
+   non-redundant traces, which also splits pairs and merges repeated knowledge),
+   `checkCloserT` the leaf test (and, for `certify` over non-redundant traces, the
+   criteria's forbidden patterns: `checkCloserR`) —
    so any plan it emits is `checkPlan`-accepted (or `checkPlanR`-accepted) by
    construction. It contributes
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
-   it splits a logged `KU` of a pair over non-redundant traces, as Tamarin's
-   `insertAction` does, and instantiates the context's guarded universals — the
+   it merges two slots logging one `KU` and splits a logged `KU` of a pair over
+   non-redundant traces, as Tamarin's simplifier and its `insertAction` do, and
+   instantiates the context's guarded universals — the
    negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
    model's `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
