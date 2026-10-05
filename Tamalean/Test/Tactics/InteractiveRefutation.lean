@@ -1,12 +1,11 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
-import Tamalean.Test.Checker.RefutationPlans
+import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Interactive refutation tactics — parity with the whole-plan `check`
 
-Each theorem re-proves a property that `Tamalean/Test/Checker/RefutationPlans.lean` already proves with a
-whole-plan `check`, but builds the refutation **one reduction at a time** with
+The first theorems re-prove a property that `Tamalean/Test/Checker/CheckVsCheckOpen.lean` proves with a
+whole-plan `check`, but build the refutation **one reduction at a time** with
 `refute_enter` / `rstep` / `rclose`.  The interactive script is the `Plan` literal
 read as a tactic sequence: each `.reduce r [cases]` becomes `rstep r` (one subgoal
 per case), each `.close .contra` becomes `rclose`.
@@ -23,8 +22,6 @@ namespace Tamalean.Test.Tactics.InteractiveRefutation
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
   Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Test.Checker.RefutationPlans Tamalean.Examples.Minimal.AnchoredIntegration
 open Tamalean.Core.Refutation.Interactive
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
@@ -70,7 +67,7 @@ theorem running_implies_fresh_auto :
 /-!
 ## Source-guarded goals
 
-`refute_enter using minimalPSKSources` reflects source-refined goals correctly (same
+`refute_enter using refs` reflects source-refined goals correctly (same
 front-end as `check … using`), and `chase`/`refute` thread `using` down to the
 source-abstraction guard `hasRefinement`.  `refute` asks the search once, compiled, for
 the whole refutation and replays its answer: each subtree the search closes becomes one
@@ -156,14 +153,13 @@ theorem register_fresh_unique_certified :
   certify
 
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
--- Since the frontend registers the derived `minimalPSKSourcesFlat` as the registry's
--- `DefaultSources` instance (`MinimalPSK.lean`), bare `certify` is equivalent (see
--- `TacticShowcase`).
+-- Since the frontend registers the derived sources as the registry's `DefaultSources`
+-- instance (`MinimalPSK.lean`), bare `certify` is equivalent (see `TacticShowcase`).
 set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
 theorem nonce_secrecy_certified : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  certify using minimalPSKSourcesFlat
+  certify using DefaultSources.sources
 
 set_option maxRecDepth 8000 in
 /-- **Noninjective agreement (initiator) — stated, synthesized, checked.** -/
@@ -173,7 +169,71 @@ theorem noninjective_agreement_A_certified :
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  certify using minimalPSKSourcesFlat
+  certify using DefaultSources.sources
+
+/-!
+### Disjunctive consequents, escapes and ordered witnesses
+
+`certify` reflects the whole consequent and seeds its negated NNF: a disjunction becomes a
+conjunction of the negated disjuncts, in either order; the escape used by the security lemmas,
+`Ex X #r. Reveal(X)@r & Honest(X)@i`, becomes a universal over a disjunction of negative
+atoms; and a witness with an ordering, `Ex #j. … & #j < #i`, a universal the context's
+producer edges refute. -/
+
+set_option maxRecDepth 8000 in
+theorem running_implies_fresh_or_finish :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem running_implies_finish_or_fresh :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+theorem running_implies_fresh_or_reveal :
+    tamarinProperty
+      All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
+        ==> (Ex #j. Fresh(n) @ #j)
+          | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- **Witness ordering**: the commit's `St_I_1` producer is `i1Send`, whose `Running` sibling
+plus the producer edge witnesses `∃#j … ∧ #j < #i`. -/
+theorem commit_implies_running_before :
+    tamarinProperty
+      All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+        ==> Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- **Fresh-witness ordering**: the commit's `St_I_1` producer is `i1Send`, which logs the
+`Fresh` witness itself (`minimal.spthy`'s `I_1_send`). -/
+theorem commit_implies_fresh_before :
+    tamarinProperty
+      All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+        ==> Ex #j. Fresh(t) @ #j & #j < #i := by
+  certify
+
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 8000 in
+/-- **Ordered noninjective agreement (initiator)**: the `Running` witness is not merely
+reachable but strictly precedes the commit. -/
+theorem noninjective_agreement_A_ordered :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify
 
 end Tamalean.Test.Tactics.InteractiveRefutation
 

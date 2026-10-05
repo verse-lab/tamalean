@@ -22,9 +22,6 @@ is a `ModuloTheory.Sat`.
 `injective_agreement_B` is commented out in `minimal.spthy`: it does not hold (the responder
 commits before the initiator confirms, so one first message replayed to two responder sessions
 yields two commits).
-
-The hand-written plans for the same lemmas, except `runningImpliesFreshLemma`, remain in
-`Tamalean/Test/Checker/RefutationPlans.lean`, as regression tests of the checker.
 -/
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
