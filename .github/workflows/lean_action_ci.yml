@@ -13,20 +13,20 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      # TamaleanEngine is compiled to native code, and Lake compiles a precompiled module's imports
+      # Tamalean.Engine is compiled to native code, and Lake compiles a precompiled module's imports
       # from other packages along with it, a whole library at a time: a Mathlib import there would
       # compile Mathlib before the build itself could fail.  This check fails in seconds instead.
       # Every module name an engine file imports must come from Lean, ProofWidgets (the
       # visualizer's panel) or the engine itself: not from Mathlib, Batteries or Aesop, nor from
-      # the proof library TamaleanCore or the theories.  None of the allowed packages imports
+      # the proof library Tamalean.Core or the theories.  None of the allowed packages imports
       # Mathlib, so this covers the engine's whole import closure.
-      - name: TamaleanEngine imports nothing outside Lean, ProofWidgets and itself
+      - name: Tamalean.Engine imports nothing outside Lean, ProofWidgets and itself
         run: |
-          bad=$(grep -hE '^[[:space:]]*import[[:space:]]' TamaleanEngine.lean $(find TamaleanEngine -name '*.lean') \
+          bad=$(grep -hE '^[[:space:]]*import[[:space:]]' Tamalean/Engine.lean $(find Tamalean/Engine -name '*.lean') \
             | sed -E 's/^[[:space:]]*import[[:space:]]+//' | tr -s '[:space:]' '\n' \
-            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|TamaleanEngine)(\.|$)' || true; } | sort -u)
+            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
           if [ -n "$bad" ]; then
-            echo "TamaleanEngine may import only Lean, ProofWidgets and its own modules, not:"
+            echo "Tamalean.Engine may import only Lean, ProofWidgets and its own modules, not:"
             echo "$bad"
             exit 1
           fi

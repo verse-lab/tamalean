@@ -1,0 +1,178 @@
+import Tamalean.Engine.Tactics.RefutationVisualize
+import Tamalean.Engine.Tactics.Tactic
+import Tamalean.Engine.Tactics.WitnessTactic
+import Tamalean.Engine.Frontend.TamarinFile
+import Tamalean.Engine.Frontend.DSL
+import Tamalean.Core.ModuloE.QuotientSemantics
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.RegistrySound
+import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core.NonRedundant.Redundancy
+import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.LemmaReuseSound
+import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+import Tamalean.Core.Proof.Sources.RegistrySourcesSound
+
+/-!
+# The proof library's constants that the tactics name
+
+The tactics, the visualizer and the frontend build proofs and statements with constants of the
+proof library, which their code does not import: the soundness theorems of the checkers, the
+semantics the statements are written in, the certificates of sources and lemmas.  They name these
+constants by unchecked name literals (`` `Tamalean.Core.Refutation.Checker.checkPlan_sound ``, and
+`mkCIdent` in a syntax quotation), which are resolved in the user's file, where both libraries are
+loaded.  A literal is not checked when its module is compiled, so this module checks them when the
+library is built:
+
+* every constant in `named` exists, with the kind the code expects (a theorem it applies, a
+  definition it unfolds or builds, a class it synthesizes);
+* every name literal under `Tamalean.Core` in the code of the tactics, the visualizer, the
+  frontend and the search names a constant (or a namespace, which a syntax quotation records
+  for its identifiers).
+
+So a typo in a literal fails the build, as an unknown constant in a double-backtick name does.
+-/
+
+namespace Tamalean.Core.EngineNames
+
+open Lean
+
+/-- The kind of constant a literal names. -/
+inductive Kind where
+  | theorem | definition | inductive
+  deriving BEq, Repr
+
+/-- The kind of a constant. -/
+def kindOf : ConstantInfo → Option Kind
+  | .thmInfo _ => some .theorem
+  | .defnInfo _ => some .definition
+  | .inductInfo _ => some .inductive
+  | _ => none
+
+/-- The proof library's constants the tactics and the frontend name, with their kinds. -/
+def named : List (Name × Kind) := [
+    (`Tamalean.Core.CertifiedLemma, .inductive),
+    (`Tamalean.Core.CertifiedLemma.holds, .theorem),
+    (`Tamalean.Core.CertifiedSources, .inductive),
+    (`Tamalean.Core.CertifiedSources.sound, .theorem),
+    (`Tamalean.Core.FormulaAtom.eval, .definition),
+    (`Tamalean.Core.FormulaAtom.evalT, .definition),
+    (`Tamalean.Core.GDetailedTrace.FreshUnique, .definition),
+    (`Tamalean.Core.GDetailedTrace.actionAtIdx, .definition),
+    (`Tamalean.Core.GRuleRegistry.DetailedTraces, .definition),
+    (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
+    (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
+    (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
+    (`Tamalean.Core.GRuleRegistry.forallTraces, .definition),
+    (`Tamalean.Core.GStep.mem_conclusion, .theorem),
+    (`Tamalean.Core.GStep.mem_label, .theorem),
+    (`Tamalean.Core.GStep.mem_premise, .theorem),
+    (`Tamalean.Core.GTermCondition.evalT, .definition),
+    (`Tamalean.Core.GTheory.TermEq, .definition),
+    (`Tamalean.Core.HasRedundancyCriteria, .inductive),
+    (`Tamalean.Core.HasRedundancyCriteria.criteria, .definition),
+    (`Tamalean.Core.ModuloTheory.Holds, .definition),
+    (`Tamalean.Core.ModuloTheory.HoldsNonRedundant, .definition),
+    (`Tamalean.Core.ModuloTheory.Sat, .definition),
+    (`Tamalean.Core.ModuloTheory.holds_iff, .theorem),
+    (`Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
+    (`Tamalean.Core.ModuloTheory.not_holds_of_witness, .theorem),
+    (`Tamalean.Core.ModuloTheory.sat_of_witness, .theorem),
+    (`Tamalean.Core.NNFFormula.eval, .definition),
+    (`Tamalean.Core.NNFFormula.evalT, .definition),
+    (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
+    (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
+    (`Tamalean.Core.RedundancyCriteria.hasHooks, .definition),
+    (`Tamalean.Core.RedundancyCriteria.none, .definition),
+    (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
+    (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
+    (`Tamalean.Core.Refutation.Checker.LeavesClosed, .definition),
+    (`Tamalean.Core.Refutation.Checker.LeavesClosedR, .definition),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound, .inductive),
+    (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkPlanR_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkPlan_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkReductionPruned_step, .theorem),
+    (`Tamalean.Core.Refutation.Checker.leavesClosedR_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.leavesClosed_sound, .theorem),
+    (`Tamalean.Core.ReusableLemma.Holds, .definition),
+    (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
+    (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
+    (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),
+    (`Tamalean.Core.ReusableLemma.ofModuloHolds_holds, .theorem),
+    (`Tamalean.Core.ReusableLemma.seed, .theorem),
+    (`Tamalean.Core.TraceFormula.Holds, .definition),
+    (`Tamalean.Core.TraceFormula.HoldsE, .definition),
+    (`Tamalean.Core.TraceFormula.HoldsNonRedundant, .definition),
+    (`Tamalean.Core.TraceFormula.HoldsNonRedundant.intro, .theorem),
+    (`Tamalean.Core.TraceFormula.Sat, .definition),
+    (`Tamalean.Core.TraceFormula.SatE, .definition),
+    (`Tamalean.Core.TraceFormula.evalT, .definition),
+    (`Tamalean.Core.TraceFormula.holdsNonRedundant_of_holds, .theorem),
+    (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
+    (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
+    (`Tamalean.Core.Witness.sat_of_check, .theorem)]
+
+/-- The modules whose code names the proof library's constants by literal. -/
+def isMetaModule (m : Name) : Bool :=
+  [`Tamalean.Engine.Tactics, `Tamalean.Engine.Frontend, `Tamalean.Engine.Search].any (·.isPrefixOf m)
+
+/-- The names a value quotes with literals: `Name.mkStr` and `Name.mkNum` chains, the
+constructors, and `Name.mkStr1` … `Name.mkStr8`. -/
+partial def quotedName? (e : Expr) : Option Name := do
+  let some c := e.getAppFn.constName? | none
+  let args := e.getAppArgs
+  if c == ``Name.anonymous && args.isEmpty then return .anonymous
+  if (c == ``Name.mkStr || c == ``Name.str) && args.size == 2 then
+    let .lit (.strVal s) := args[1]! | none
+    return .str (← quotedName? args[0]!) s
+  if (c == ``Name.mkNum || c == ``Name.num) && args.size == 2 then
+    let .lit (.natVal k) := args[1]! | none
+    return .num (← quotedName? args[0]!) k
+  if c == Name.str ``Name s!"mkStr{args.size}" && 1 ≤ args.size && args.size ≤ 8 then
+    let n ← args.foldlM (init := Name.anonymous) fun n a => do
+      let .lit (.strVal s) := a | none
+      return .str n s
+    return n
+  none
+
+/-- Every name literal in `e`. -/
+def quotedNames (e : Expr) : Array Name :=
+  go e #[]
+where
+  go (e : Expr) (acc : Array Name) : Array Name :=
+    match quotedName? e with
+    | some n => acc.push n
+    | none => match e with
+      | .app f a => go a (go f acc)
+      | .lam _ t b _ | .forallE _ t b _ => go b (go t acc)
+      | .letE _ t v b _ => go b (go v (go t acc))
+      | .mdata _ b | .proj _ _ b => go b acc
+      | _ => acc
+
+run_meta do
+  let env ← getEnv
+  for (n, k) in named do
+    match env.find? n with
+    | none => throwError "the tactics name `{n}`, which does not exist"
+    | some ci =>
+      unless kindOf ci == some k do
+        throwError "the tactics name `{n}` as a {repr k}, which it is not"
+  for (c, ci) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? c | continue
+    unless isMetaModule env.header.moduleNames[idx.toNat]! do continue
+    -- a matcher on a name literal quotes its prefixes, and a hygienic name is no constant
+    if (c.toString.splitOn ".match_").length > 1 || c.hasMacroScopes then continue
+    let some v := ci.value? | continue
+    for q in quotedNames v do
+      unless (`Tamalean.Core).isPrefixOf q && !q.hasMacroScopes do continue
+      -- a quotation also records the namespaces its identifiers could denote
+      unless env.contains q || env.isNamespace q do
+        throwError "`{c}` names `{q}`, which does not exist"
+
+end Tamalean.Core.EngineNames

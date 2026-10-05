@@ -1,0 +1,42 @@
+/*
+  Every subterm-convergent builtin of Tamarin 1.10, and implicit pairing: a test model for
+  `tamarin_theory_file` (Tamalean/Examples/Spthy/SpthyReader.lean).
+*/
+theory SpthyBuiltins
+begin
+
+builtins: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing
+
+// the long-term key of an agent
+rule Register [color=#ffffff]:
+  [ Fr(~ltk) ]
+  --[ Register($A) ]->
+  [ !Ltk($A, ~ltk), Out(pk(~ltk)) ]
+
+rule Send:
+  let
+    m = <'msg', ~n>
+    c = aenc(senc(m, ~k), pk(ltkB))
+  in
+  [ !Ltk($A, ltkA), !Ltk($B, ltkB), Fr(~n), Fr(~k) ]
+  --[ Sent($A, $B, ~n), Honest($A) ]->
+  [ Out(<c, sign(h(c), ltkA), revealSign(~k, ltkA)>) ]
+
+rule Receive:
+  [ !Ltk($B, ltkB), In(<aenc(senc(<'msg', n>, k), pk(ltkB)), sig, revealSign(k, ltkA)>)
+  , !Ltk($A, ltkA)[no_precomp] ]
+  --[ Received($A, $B, n) ]->
+  [ ]
+
+lemma received_was_sent [reuse]:
+  all-traces
+  "All A B n #i. Received(A, B, n) @ i ==> (Ex #j. Sent(A, B, n) @ #j & #j < #i)"
+
+lemma sent_is_secret:
+  "All A B n #i. Sent(A, B, n) @ #i ==> not (Ex #j. K(n) @ #j)"
+
+lemma executable:
+  exists-trace
+  "Ex A B n #i #j. Sent(A, B, n) @ #i & Received(A, B, n) @ #j"
+
+end

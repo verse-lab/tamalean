@@ -4,7 +4,7 @@ A Lean 4 formalization of Tamarin-style protocol verification with **certified b
 The backward search emits a refutation plan that the Lean kernel checks: when every branch of the plan closes, the kernel has verified that the security property holds for all valid protocol traces.
 A model can declare redundancy criteria, classes of attacker derivations the proof search may rule out because an equivalent derivation always remains. They never affect what a lemma stated over every trace means; a statement written by hand over the model's non-redundant traces refers to the criteria it declares ([Current limitations](LIMITATIONS.md), §8).
 
-See [Current limitations](LIMITATIONS.md) for the active stack (`TamaleanEngine`, `TamaleanCore`)
+See [Current limitations](LIMITATIONS.md) for the active stack (`Tamalean.Engine`, `Tamalean.Core`)
 and the boundary between representability, plan checking, and plan search.
 
 The trace semantics is Tamarin's, with two deliberate differences, both about fresh
@@ -22,8 +22,8 @@ builds every model; a hand-built attacker rule that logs the built-in action can
 built-in action has no spelling in the property DSL or a `.spthy` file, where `Fresh(…)`
 is a protocol action, as in Tamarin.
 
-Built on Lean 4 (v4.34.1) and Mathlib. `TamaleanEngine`, the library of everything that runs,
-depends on nothing outside Lean but ProofWidgets; the proof library `TamaleanCore` and the
+Built on Lean 4 (v4.34.1) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
+depends on nothing outside Lean but ProofWidgets; the proof library `Tamalean.Core` and the
 other libraries use Mathlib.
 
 ## Building
@@ -32,34 +32,54 @@ other libraries use Mathlib.
 lake build
 ```
 
-`TamaleanEngine`, the library of everything the plan search, the checker and the tactics
+`Tamalean.Engine`, the library of everything the plan search, the checker and the tactics
 run, is compiled to native code (`precompileModules`), so the plan search that `certify`
 runs is native wherever the library is loaded: `lake build`, `lake lean` and the editor.
 Plain `lake env lean` does not load it and interprets the search instead.
 
 ## Codebase Map
 
-`lakefile.toml` defines seven libraries, all built by `lake build`:
+Everything is under one folder, `Tamalean/`, and one name is a library's name, its root
+module and its namespace, and, as a path, its folder: the library `Tamalean.Core` is the
+folder `Tamalean/Core/`, with the root module `Tamalean/Core.lean`, and its declarations are
+in namespace `Tamalean.Core`. The one exception is the engine, whose declarations are in
+`Tamalean.Core` too: the engine and the proof library are one namespace, split into two
+libraries by what runs.
 
-| Library | Contents |
-|---------|----------|
-| `TamaleanEngine/` | Everything the plan search, the checker and the tactics run, compiled to native code and built on Lean alone (and ProofWidgets, for the visualizer's panel): the syntax of protocols and formulas, the normalizers' code and the carrier and registry types, the checker's and the source analyses' computations, the plan search, the tactics and the Tamarin frontend. It never imports `TamaleanCore`: the CI workflow checks that it imports nothing outside Lean, ProofWidgets and itself. |
-| `TamaleanCore/` | What a theorem means and why the engine is right: the semantics modulo an equational theory and over normalized and non-redundant traces, the bridges between them, the normalizer certificates, and the soundness of the checker and of every source analysis, with the few data definitions that take a proof (the carrier constructors, some source bundles), which a model runs once. It imports the engine, so `import TamaleanCore` loads both, and Mathlib: trace states are Mathlib's `Multiset`, `Finset` and `Set`, and the proofs use Mathlib's lemmas and tactics. It is not compiled to native code, so nothing compiles Mathlib to native code either. |
-| `Theories/` | Certified equational theories for the frontend's builtins, one per builtin (see below). |
-| `TamaleanMinimalExample/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), statements over non-redundant traces and a user-supplied redundancy criterion (`NonRedundantTraces.lean`), a criterion whose elimination changes traces, end to end (`NoIEquality.lean`), the built-in pairing criterion end to end, with a lemma on `KU` proved in Tamarin's reading (`Pairing.lean`), normal construction end to end on a Diffie-Hellman and an xor model, with the same lemma proved there (`NormalConstruction.lean`), the built-in fresh-names criterion end to end, with a lemma on `KU` it makes true, proved in Tamarin's reading (`FreshNames.lean`), the built-in merges end to end, with Tamarin's N5↑ proved as a lemma on `KU` (`Merges.lean`), deconstruction before construction end to end, with a rebase on an equation two levels deep (`DeconstructionFirst.lean`), the invariance behind the bridge to non-redundant traces on concrete traces (`GuardedInvariance.lean`), witness traces and the tests of their check (`ExampleTraces.lean`, `XorGap.lean`, `WitnessChecks.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos. |
-| `TamaleanDHExample/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`), normalization at every semantic boundary (`NormalizeDemo.lean`), and what matching modulo the theory gives up (`Obstacles.lean`). |
-| `TamaleanXorExample/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
-| `TamaleanSpthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written, its all-traces lemmas proved by bare `certify` over the sources the frontend derives from the registry and its exists-trace lemma by `witness` (`MinimalSpthy.lean`), the reader's fixtures in `spthy/` (`SpthyReader.lean`), and the attacker's deconstruction rules checked against Tamarin's (`DeepDestructors.lean`). |
+```
+Tamalean/
+├── Engine/        the engine, compiled to native code
+├── Core/          the proof library
+├── Theories/      the certified equational theories
+└── Examples/
+    ├── Minimal/   MinimalPSK and the feature tests
+    ├── DH/        dh.spthy
+    ├── Xor/       LAK06.spthy
+    └── Spthy/     tamarin_theory_file on .spthy files
+```
+
+`lakefile.toml` defines seven libraries, one per folder, all built by `lake build`;
+`lake build Tamalean.Core` builds one of them.
+
+| Folder | Contents |
+|--------|----------|
+| `Tamalean/Engine/` | Everything the plan search, the checker and the tactics run, compiled to native code and built on Lean alone (and ProofWidgets, for the visualizer's panel): the syntax of protocols and formulas, the normalizers' code and the carrier and registry types, the checker's and the source analyses' computations, the plan search, the tactics and the Tamarin frontend. It never imports `Tamalean.Core`: the CI workflow checks that it imports nothing outside Lean, ProofWidgets and itself. |
+| `Tamalean/Core/` | What a theorem means and why the engine is right: the semantics modulo an equational theory and over normalized and non-redundant traces, the bridges between them, the normalizer certificates, and the soundness of the checker and of every source analysis, with the few data definitions that take a proof (the carrier constructors, some source bundles), which a model runs once. It imports the engine, so `import Tamalean.Core` loads both, and Mathlib: trace states are Mathlib's `Multiset`, `Finset` and `Set`, and the proofs use Mathlib's lemmas and tactics. It is not compiled to native code, so nothing compiles Mathlib to native code either. |
+| `Tamalean/Theories/` | Certified equational theories for the frontend's builtins, one per builtin (see below). |
+| `Tamalean/Examples/Minimal/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas proved by `certify` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`), statements over non-redundant traces and a user-supplied redundancy criterion (`NonRedundantTraces.lean`), a criterion whose elimination changes traces, end to end (`NoIEquality.lean`), the built-in pairing criterion end to end, with a lemma on `KU` proved in Tamarin's reading (`Pairing.lean`), normal construction end to end on a Diffie-Hellman and an xor model, with the same lemma proved there (`NormalConstruction.lean`), the built-in fresh-names criterion end to end, with a lemma on `KU` it makes true, proved in Tamarin's reading (`FreshNames.lean`), the built-in merges end to end, with Tamarin's N5↑ proved as a lemma on `KU` (`Merges.lean`), deconstruction before construction end to end, with a rebase on an equation two levels deep (`DeconstructionFirst.lean`), the invariance behind the bridge to non-redundant traces on concrete traces (`GuardedInvariance.lean`), witness traces and the tests of their check (`ExampleTraces.lean`, `XorGap.lean`, `WitnessChecks.lean`), hand-written plans (`RefutationPlans.lean`), source refinements, and further demos. |
+| `Tamalean/Examples/DH/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`), normalization at every semantic boundary (`NormalizeDemo.lean`), and what matching modulo the theory gives up (`Obstacles.lean`). |
+| `Tamalean/Examples/Xor/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, settled as Tamarin settles them (`Lemmas.lean`). |
+| `Tamalean/Examples/Spthy/` | `tamarin_theory_file` on `.spthy` files: `minimal.spthy` read as written, its all-traces lemmas proved by bare `certify` over the sources the frontend derives from the registry and its exists-trace lemma by `witness` (`MinimalSpthy.lean`), the reader's fixtures in `spthy/` (`SpthyReader.lean`), and the attacker's deconstruction rules checked against Tamarin's (`DeepDestructors.lean`). |
 
 The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md).
 
-### `TamaleanEngine/` and `TamaleanCore/`, one folder per layer
+### `Tamalean/Engine/` and `Tamalean/Core/`, one folder per layer
 
 A lemma is stated over every trace of the protocol, with terms taken modulo the equational theory E. That is layer 1. Proofs run on two lower layers: layer 2 is the traces over normal forms, and layer 3 is the non-redundant traces among them. A bridge theorem joins each lower layer to the one above it (the one from layer 3 under a side condition on the redundancy criteria), so a proof on a lower layer proves the statement above.
 
 Both libraries use the same folders, listed here in import order: a module imports only modules of its own folder and of the folders above it in this table, in either library, and an engine module imports only engine modules.
 
-A module whose definitions the plan search, the checker or the tactics run is in `TamaleanEngine/`, with the few theorems its definitions need. Its other theorems are in a companion module of the same folder of `TamaleanCore/`, `<Module>Sound.lean` (`TamaleanEngine/Proof/Checker/RefutationChecker.lean` and `TamaleanCore/Proof/Checker/RefutationCheckerSound.lean`). A module the search runs nothing of (the semantics, the bridges, most certificates) is in `TamaleanCore/` alone. The tables name a module by its base name, which is unique across both libraries, and such a pair by its engine module.
+A module whose definitions the plan search, the checker or the tactics run is in `Tamalean/Engine/`, with the few theorems its definitions need. Its other theorems are in a companion module of the same folder of `Tamalean/Core/`, `<Module>Sound.lean` (`Tamalean/Engine/Proof/Checker/RefutationChecker.lean` and `Tamalean/Core/Proof/Checker/RefutationCheckerSound.lean`). A module the search runs nothing of (the semantics, the bridges, most certificates) is in `Tamalean/Core/` alone. The tables name a module by its base name, which is unique across both libraries, and such a pair by its engine module.
 
 | Folder | Contents |
 |---|---|
@@ -73,7 +93,7 @@ A module whose definitions the plan search, the checker or the tactics run is in
 | `Tactics/` | • `RefutationTactic`: entering a goal through the bridges, and `check`/`check_open`.<br>• `RefutationInteractive`: `certify` and the step tactics.<br>• `WitnessTactic`: `witness`, which proves an exists-trace lemma or an attack by a witness trace.<br>• `RefutationVisualize`: the infoview visualizer.<br>• `Tactic`: `tamarin_sources`. |
 | `Frontend/` | • `DSL`: the property DSL.<br>• `TamarinFrontend`: `tamarin_theory`, which also registers the model's derived default sources.<br>• `TamarinFile`: `tamarin_theory_file` and its `.spthy` reader. |
 
-Three files sit outside the folders: the library roots `TamaleanEngine.lean` and `TamaleanCore.lean` (which also registers the display-only tactics `steps?` and `visualize` with Mathlib's unused-tactic linter), and `TamaleanCore/EngineNames.lean`, which checks the names by which the tactics and the frontend refer to the soundness theorems, the semantics and the certificates they build proofs with.
+Three files sit outside the folders: the library roots `Tamalean/Engine.lean` and `Tamalean/Core.lean` (which also registers the display-only tactics `steps?` and `visualize` with Mathlib's unused-tactic linter), and `Tamalean/Core/EngineNames.lean`, which checks the names by which the tactics and the frontend refer to the soundness theorems, the semantics and the certificates they build proofs with.
 
 The sub-folders of `Proof/`, also in import order:
 
@@ -86,7 +106,7 @@ The sub-folders of `Proof/`, also in import order:
 | `Uniqueness/` | Uniqueness of linear facts along a chain (`Lineage*`), and the collision of two actions that consume the top of such a chain (`LinearCollision`). |
 | `Checker/` | • Refutation plans (`Refutation`).<br>• Reusing proved lemmas (`Instantiate`, `LemmaReuse`).<br>• The verified plan checkers and their soundness, over every trace (`RefutationChecker`) and over non-redundant traces (`RedundancyChecker`, with the evidence of the reductions sound only there, `ReductionEvidence`, its certificate `ReductionEvidenceSound`, the data the checker reads from the criteria, `CriteriaData`, eager splitting of pairs, the merges of two slots that log one `KU` or conclude one `KD`, and the ordering of a deconstruction before a construction of one term).<br>• `RedundancyPatterns`: forbidden patterns, the contexts no non-redundant trace realizes, which the checker over non-redundant traces closes, for criteria on single steps, on facts and on ordered pairs of steps.<br>• `RedundancyPairing`: the pairing criterion, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (no `coerce` of a transparent application), its redundancy elimination, the forbidden pattern `illegalCoerce`, and what the evidence for eager splitting is proved from (`SplitFacts`: a normalizer that brings no argument-wise head to the root).<br>• `RedundancyNormal`: the normal-construction criterion of a theory whose constructions can cancel to a pair (Diffie-Hellman, xor: no construction at a symbol of the theory concludes a pair or another layer atom of its premises), its redundancy elimination (the theory's deconstruction rules replay the constructions back to a coerced term, then `coerce`; or the step is dropped when the layer atom is known by construction), and the requirements on a registry (`NormalConstruction.Requirements`, with the theory's layer-atom law), and the evidence for eager splitting it gives (`transparentSplit_normal`).<br>• `RedundancyFresh`: the fresh-names criterion, Tamarin's forbidden-`KD` condition (no step concludes `KD` of a term without a fresh name), its redundancy elimination (the construction of such a coerced term from public names, and the removal of the steps that read or conclude such a `KD`), the requirements on a registry (`FreshNames.Requirements`), and the forbidden pattern `kdFresh`.<br>• `RedundancyBuiltin`: the built-in criteria every model declares (`Builtin.criteria`: normal construction for a model over Diffie-Hellman or xor, then pairing, then fresh names for a model that passes their requirements, then the merges, then deconstruction before construction for a model that passes its requirements), and the checker's evidence for them (`Builtin.evidence`, `Builtin.mergeEvidence`, with their certificates `Builtin.evidence_sound`, `Builtin.mergeEvidence_sound`).<br>• `ClosureRegression`: why two of the checker's closers are gated. |
 
-### `Theories/`, certified equational theories
+### `Tamalean/Theories/`, certified equational theories
 
 Each builtin has its own theory:
 
@@ -114,4 +134,4 @@ Next to the folders and their umbrella modules (`DHGroup.lean`, …), two files 
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
 | `scripts/guards/` | A regression fingerprint of the built tree (`Fingerprint.lean`) and a script comparing two runs (`compare.py`) |
-| `scripts/restructure/` | The generator of the move into layer folders (`move.py`) and its table of old and new module names (`module-map.tsv`) |
+| `scripts/restructure/` | The generator of the move into layer folders and of the move under `Tamalean/` (`move.py`), with its tables of old and new module names (`module-map.tsv`, `engine-map.tsv`) and of old and new library names (`root-map.tsv`) |

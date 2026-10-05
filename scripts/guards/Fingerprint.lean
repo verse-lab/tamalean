@@ -1,9 +1,9 @@
-import TamaleanCore
-import Theories
-import TamaleanMinimalExample
-import TamaleanDHExample
-import TamaleanXorExample
-import TamaleanSpthy
+import Tamalean.Core
+import Tamalean.Theories
+import Tamalean.Examples.Minimal
+import Tamalean.Examples.DH
+import Tamalean.Examples.Xor
+import Tamalean.Examples.Spthy
 import Lean.Compiler.IR.EmitUtil
 
 /-!
@@ -50,9 +50,14 @@ tab-separated pair per line (`#` starts a comment):
 Every name, hash and module the run writes then uses the old tree's module names.  A pair that
 renames a library root (`NewRoot.X` and `OldRoot.X`) renames the namespace too: a name whose
 root is `NewRoot` is written with `OldRoot`.  `python3 scripts/restructure/move.py --fp-map
-map.tsv` writes the table for the moves that script makes.  A declaration that was `private` and
-no longer is gets its old name from a second table, `FP_NAME_MAP` (new full name, old full
-name), which also renames the auxiliary constants named after it.  What no table maps: the number of a
+map.tsv` writes the table for the moves that script makes.  A declaration that was `private`
+and no longer is gets its old name from a second table, `FP_NAME_MAP` (new full name, old full
+name), which also renames the auxiliary constants named after it.  A third table,
+`FP_PREFIX_MAP`, renames prefixes of module and declaration names alike (new prefix, old
+prefix, such as `Tamalean.Core` and `TamaleanCore`, after the one-root rename moved every
+library under `Tamalean`; `move.py --fp-prefixes` writes it), in names and in string literals,
+where a derived `Repr` instance and the frontend's emitted text hold full names.  What no table
+maps: the number of a
 hygiene context (`_@.<module>.<n>._hygCtx`) that Lean derives from source text the rename
 changed, and the order in which the compiler numbers a declaration's specializations (which
 `compare.py` already reads up to their names).
@@ -64,68 +69,79 @@ open Lean
 
 namespace TamaleanGuards
 
-/-- The libraries fingerprinted. -/
+/-- The libraries fingerprinted, by the prefix of their modules. -/
 def libs : List Name :=
-  [`TamaleanEngine, `TamaleanCore, `Theories, `TamaleanMinimalExample, `TamaleanDHExample,
-    `TamaleanXorExample, `TamaleanSpthy]
+  [`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal,
+    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.Spthy]
 
 /-- The libraries whose definitions are no models: the engine and the proof library. -/
-def coreLibs : List Name := [`TamaleanEngine, `TamaleanCore]
+def coreLibs : List Name := [`Tamalean.Engine, `Tamalean.Core]
 
-/-- New module names to old ones (`FP_MODULE_MAP`), with the renamed library roots. -/
+/-- The library of module `m`: the entry of `libs` that is a prefix of it. -/
+def libOf? (m : Name) : Option Name := libs.find? (·.isPrefixOf m)
+
+/-- New module names to old ones (`FP_MODULE_MAP`), and renamed prefixes (`FP_PREFIX_MAP`, and
+the library roots `FP_MODULE_MAP` renames). -/
 structure ModuleMap where
   mods : Std.HashMap Name Name := {}
-  roots : Std.HashMap Name Name := {}
+  /-- New prefixes of module and declaration names, with the old ones, longest first. -/
+  prefixes : Array (Name × Name) := #[]
   /-- `mods` as text, for the names in IR bodies. -/
   modText : Std.HashMap String String := {}
   /-- `mods` with dots written `_`, as in a syntax auxiliary's name `_aux_<module>___…`. -/
   auxText : Std.HashMap String String := {}
-  /-- `roots` as text: `(new, old)` pairs to replace at the start of a name in an IR body. -/
+  /-- `prefixes` as text: `(new, old)` pairs to replace at the start of a name in an IR body. -/
   rootText : Array (String × String) := #[]
   /-- Declarations renamed apart from their module (`FP_NAME_MAP`): new full name to old. -/
   names : Std.HashMap Name Name := {}
   /-- `names` as text, longest first. -/
   nameText : Array (String × String) := #[]
 
-def ModuleMap.isEmpty (mm : ModuleMap) : Bool := mm.mods.isEmpty && mm.names.isEmpty
+def ModuleMap.isEmpty (mm : ModuleMap) : Bool :=
+  mm.mods.isEmpty && mm.names.isEmpty && mm.prefixes.isEmpty
 
 /-- A name written with dots; a component of digits is a number (`_private.M.0.x`). -/
 def parseName (s : String) : Name :=
   (s.splitOn ".").foldl (init := .anonymous) fun n c =>
     if !c.isEmpty && c.all Char.isDigit then .num n c.toNat! else .str n c
 
-def readModuleMap : IO ModuleMap := do
-  let some path ← IO.getEnv "FP_MODULE_MAP" | return {}
-  let mut mods : Std.HashMap Name Name := {}
-  let mut roots : Std.HashMap Name Name := {}
+/-- The tab-separated pairs of a table file named by environment variable `var`. -/
+def readPairs (var : String) : IO (Array (String × String)) := do
+  let some path ← IO.getEnv var | return #[]
+  let mut out := #[]
   for line in ← IO.FS.lines path do
     let line := line.trimAscii.toString
     if line.isEmpty || line.startsWith "#" then continue
     match line.splitOn "\t" with
-    | [new, old] =>
-      let (new, old) := (new.toName, old.toName)
-      if new == old then continue
-      mods := mods.insert new old
-      if new.getRoot != old.getRoot then roots := roots.insert new.getRoot old.getRoot
-    | _ => throw <| IO.userError s!"FP_MODULE_MAP: not a pair of modules: {line}"
+    | [new, old] => out := out.push (new, old)
+    | _ => throw <| IO.userError s!"{var}: not a pair: {line}"
+  return out
+
+def readModuleMap : IO ModuleMap := do
+  let mut mods : Std.HashMap Name Name := {}
+  let mut roots : Std.HashMap Name Name := {}
+  for (new, old) in ← readPairs "FP_MODULE_MAP" do
+    let (new, old) := (new.toName, old.toName)
+    if new == old then continue
+    mods := mods.insert new old
+    if new.getRoot != old.getRoot then roots := roots.insert new.getRoot old.getRoot
+  let mut pairs := roots.toArray
+  for (new, old) in ← readPairs "FP_PREFIX_MAP" do
+    pairs := pairs.push (new.toName, old.toName)
+  let prefixes := pairs.qsort fun a b => a.1.getNumParts > b.1.getNumParts
   let modText := mods.fold (init := {}) fun m new old => m.insert new.toString old.toString
   let mangle := fun (n : Name) => n.toString.replace "." "_"
   let auxText := mods.fold (init := {}) fun m new old => m.insert (mangle new) (mangle old)
   let mut rootText : Array (String × String) := #[]
-  for (new, old) in roots.toList do
+  for (new, old) in prefixes do
     for pre in [" ", "(", "[", "{", ",", "\n", ".0.", "_at_."] do
       rootText := rootText.push (s!"{pre}{new}.", s!"{pre}{old}.")
   let mut names : Std.HashMap Name Name := {}
-  if let some path ← IO.getEnv "FP_NAME_MAP" then
-    for line in ← IO.FS.lines path do
-      let line := line.trimAscii.toString
-      if line.isEmpty || line.startsWith "#" then continue
-      match line.splitOn "\t" with
-      | [new, old] => names := names.insert (parseName new) (parseName old)
-      | _ => throw <| IO.userError s!"FP_NAME_MAP: not a pair of names: {line}"
+  for (new, old) in ← readPairs "FP_NAME_MAP" do
+    names := names.insert (parseName new) (parseName old)
   let nameText := (names.toList.map fun (n, o) => (n.toString, o.toString)).toArray.qsort
     fun a b => a.1.length > b.1.length
-  return { mods, roots, modText, auxText, rootText, names, nameText }
+  return { mods, prefixes, modText, auxText, rootText, names, nameText }
 
 /-- A name's components, root first. -/
 def comps (n : Name) : List Name := n.components
@@ -138,11 +154,18 @@ def ofComps (cs : List Name) : Name :=
     | acc, .num _ k => .num acc k
     | acc, .anonymous => acc
 
+/-- The components of `cs` with the first renamed prefix they start with replaced by the old
+one, and the rest; `none` if they start with no renamed prefix. -/
+def ModuleMap.splitPrefix? (mm : ModuleMap) (cs : List Name) : Option (List Name × List Name) :=
+  mm.prefixes.findSome? fun (new, old) =>
+    let ncs := comps new
+    if cs.take ncs.length == ncs then some (comps old, cs.drop ncs.length) else none
+
 def ModuleMap.oldModule (mm : ModuleMap) (m : Name) : Name :=
   match mm.mods.get? m with
   | some old => old
-  | none => match mm.roots.get? m.getRoot with
-    | some old => ofComps (old :: (comps m).drop 1)
+  | none => match mm.splitPrefix? (comps m) with
+    | some (old, rest) => ofComps (old ++ rest)
     | none => m
 
 /-- The longest prefix of `cs` made of string components that is a mapped module, mapped, and
@@ -157,19 +180,27 @@ def ModuleMap.modPrefix (mm : ModuleMap) (cs : List Name) : List Name :=
     | 0 => pre ++ cs
     | k + 1 =>
       let m := ofComps (strs.take (k + 1))
-      if mm.mods.contains m || mm.roots.contains m.getRoot then
+      if mm.mods.contains m || (mm.splitPrefix? (comps m)).isSome then
         pre ++ comps (mm.oldModule m) ++ cs.drop (k + 1)
       else go k
   go strs.length
 
-/-- A syntax auxiliary's component `_aux_<module>___<rest>`, with the old module. -/
+/-- A syntax auxiliary's component `_aux_<module>___<rest>`, with the old module, and with the
+old prefixes in `<rest>`, which names the syntax kind (`elabRules_<kind>_1`), dots written `_`. -/
 def ModuleMap.oldAux (mm : ModuleMap) (s : String) : String :=
   match (s.drop 5).toString.splitOn "___" with
   | m :: rest@(_ :: _) =>
     if s.startsWith "_aux_" then
-      match mm.auxText.get? m with
-      | some old => "_aux_" ++ "___".intercalate (old :: rest)
-      | none => s
+      let mangle := fun (n : Name) => n.toString.replace "." "_"
+      let old? := (mm.auxText.get? m).orElse fun _ => mm.prefixes.findSome? fun (new, old) =>
+        if m == mangle new || m.startsWith (mangle new ++ "_") then
+          some (mangle old ++ (m.drop (mangle new).length).toString)
+        else none
+      let rest' := mm.prefixes.foldl (init := "___".intercalate rest) fun r (new, old) =>
+        r.replace s!"_{mangle new}_" s!"_{mangle old}_"
+      match old? with
+      | some old => "_aux_" ++ "___".intercalate [old, rest']
+      | none => if rest' == "___".intercalate rest then s else "_aux_" ++ "___".intercalate [m, rest']
     else s
   | _ => s
 
@@ -202,11 +233,13 @@ where
       else if c == .str .anonymous "_@" then c :: mm.modPrefix cs
       else if c == `_at_ then c :: decl true cs
       else
-        let c := if start then mm.roots.getD c c else c
-        let c := match c with
-          | .str .anonymous s => if s.startsWith "_aux_" then .str .anonymous (mm.oldAux s) else c
-          | _ => c
-        c :: decl false cs
+        match (if start then mm.splitPrefix? (c :: cs) else none) with
+        | some (old, rest) => old ++ decl false rest
+        | none =>
+          let c := match c with
+            | .str .anonymous s => if s.startsWith "_aux_" then .str .anonymous (mm.oldAux s) else c
+            | _ => c
+          c :: decl false cs
 
 /-- `seg`, the text after a `_private.` or `_@.`, with the new module it starts with replaced by
 the old one.  The module is followed by `0` (a private name), by `_hyg` or `_hygCtx`, or by a
@@ -222,7 +255,10 @@ def ModuleMap.oldModuleAt (mm : ModuleMap) (seg : String) : String :=
   let rec go : Nat → String
     | 0 => seg
     | k + 1 =>
-      match mm.modText.get? (".".intercalate (parts.take (k + 1))), parts[k + 1]? with
+      let m := ".".intercalate (parts.take (k + 1))
+      let old? := (mm.modText.get? m).orElse fun _ =>
+        (mm.splitPrefix? (comps m.toName)).map fun (old, rest) => (ofComps (old ++ rest)).toString
+      match old?, parts[k + 1]? with
       | some old, some next =>
         if ends next then ".".intercalate (keep ++ old :: parts.drop (k + 1)) else go k
       | _, _ => go k
@@ -246,6 +282,12 @@ def replaceName (s new old : String) : String :=
       prev := part
     return out
 
+/-- A string with every name under a renamed prefix written with the old prefix: a derived
+`Repr` instance prints its constructors' full names, and the frontend emits names as text. -/
+def ModuleMap.oldStr (mm : ModuleMap) (s : String) : String :=
+  mm.prefixes.foldl (init := s) fun s (new, old) =>
+    replaceName (s.replace s!"_root_.{new}." s!"_root_.{old}.") new.toString old.toString
+
 /-- An IR body with the old tree's module names, and the renamed roots. -/
 def ModuleMap.oldText (mm : ModuleMap) (s : String) : String := Id.run do
   if mm.isEmpty then return s
@@ -263,23 +305,24 @@ def ModuleMap.oldText (mm : ModuleMap) (s : String) : String := Id.run do
   | _ => pure ()
   for (new, old) in mm.rootText do
     s := s.replace new old
-  return s
+  -- the names left: in string literals, and at the start of a line
+  return mm.oldStr s
 
 def modOf (env : Environment) (n : Name) : Name :=
   match env.getModuleIdxFor? n with
   | some i => env.header.moduleNames[i.toNat]!
   | none => `_current
 
-/-- Mathlib's multiset, finite-set and set API, renamed into `TamaleanCore`, so a statement
+/-- Mathlib's multiset, finite-set and set API, renamed into `Tamalean.Core`, so a statement
 over Mathlib's types and the same statement over the proof library's own `Multiset`, `Finset`
 and `Set` (which it had while it imported no Mathlib, up to the commit that removed
 `TamaleanCore/Prelude/Collections.lean`) get the same hash.  Mathlib's `Set.ofPred`, which
 `{x | p x}` means, was `setOf` there (and is the constant Mathlib's deprecated `setOf` names). -/
 def normName (env : Environment) (n : Name) : Name :=
-  if (modOf env n).getRoot == `Mathlib && n == `Set.ofPred then `TamaleanCore.setOf
+  if (modOf env n).getRoot == `Mathlib && n == `Set.ofPred then `Tamalean.Core.setOf
   else if (modOf env n).getRoot == `Mathlib &&
       [`Multiset, `Finset, `Set, `setOf].contains n.getRoot then
-    `TamaleanCore ++ n
+    `Tamalean.Core ++ n
   else n
 
 def hex (h : UInt64) : String := String.ofList (Nat.toDigits 16 h.toNat)
@@ -335,23 +378,24 @@ where
     | .str p s => mkApp2 (mkConst (if ctors then ``Name.str else ``Name.mkStr)) (go p) (mkStrLit s)
     | .num p k => mkApp2 (mkConst (if ctors then ``Name.num else ``Name.mkNum)) (go p) (mkNatLit k)
 
-/-- `e` with every constant renamed by `f`, and every structure projection, universe parameter
-and quoted name by `g`.  A universe parameter an inductive type's auxiliary constructions
-introduce is a hygienic name, `v._@.<module>…`, and a syntax declaration quotes the names of
-the parsers it calls, private ones included. -/
-partial def mapExpr (f g : Name → Name) (e : Expr) : Expr :=
+/-- `e` with every constant renamed by `f`, every structure projection, universe parameter
+and quoted name by `g`, and every string literal by `str`.  A universe parameter an inductive
+type's auxiliary constructions introduce is a hygienic name, `v._@.<module>…`, and a syntax
+declaration quotes the names of the parsers it calls, private ones included. -/
+partial def mapExpr (f g : Name → Name) (e : Expr) (str : String → String := id) : Expr :=
   e.replace fun
     | .const n ls => some (.const (f n) (ls.map (mapLevel g)))
     | .sort l => some (.sort (mapLevel g l))
-    | .proj s i b => some (.proj (g s) i (mapExpr f g b))
+    | .proj s i b => some (.proj (g s) i (mapExpr f g b str))
     | e@(.app ..) => match quotedName? e with
       | some (n, ctors) => let n' := g n; if n' == n then none else some (quoteName ctors n')
       | none => none
+    | .lit (.strVal s) => let s' := str s; if s' == s then none else some (.lit (.strVal s'))
     | _ => none
 
 /-- `e` with the old tree's names. -/
 def rawExpr (mm : ModuleMap) (e : Expr) : Expr :=
-  if mm.isEmpty then e else mapExpr mm.oldName mm.oldName e
+  if mm.isEmpty then e else mapExpr mm.oldName mm.oldName e mm.oldStr
 
 /-- An auxiliary constant Lean generates for a declaration, which a module may share between its
 declarations, number in the order it made them, or make on demand where it is first needed: a
@@ -379,16 +423,16 @@ def canonAux (mm : ModuleMap) (env : Environment) : Nat → Name → Name
     | some ci =>
       let canon := fun (e : Expr) =>
         mapExpr (fun m => if isAux m && m != n then canonAux mm env fuel m else mm.oldName m)
-          mm.oldName e
+          mm.oldName e mm.oldStr
       let v := (ci.value? (allowOpaque := true)).getD (.sort .zero)
       .str .anonymous s!"aux#{hex (mixHash (hash (canon ci.type)) (hash (canon v)))}"
     | none => mm.oldName n
 
-/-- `e` with the old tree's names, Mathlib's collection API renamed into `TamaleanCore`, and
+/-- `e` with the old tree's names, Mathlib's collection API renamed into `Tamalean.Core`, and
 auxiliary constants named after their type and value (`canonAux`). -/
 def normExpr (mm : ModuleMap) (env : Environment) (e : Expr) : Expr :=
   mapExpr (fun n => if isAux n then canonAux mm env 3 n else mm.oldName (normName env n))
-    mm.oldName e
+    mm.oldName e mm.oldStr
 
 /-- One bit per axiom of interest; anything else sets bit 64. -/
 def axBit : Name → Nat
@@ -541,25 +585,25 @@ ends), the checker and lemma seeding.  The names are not checked when the script
 and those a tree does not have are skipped, so that the same script fingerprints a tree from
 before a rename (`stuckReason` became `pickFailure`) for comparison. -/
 def searchRoots : List Name :=
-  [`TamaleanCore.Refutation.Search.synthPlanReport,
-    `TamaleanCore.Refutation.Search.synthPlanData,
-    `TamaleanCore.Refutation.Search.synthPlanE,
-    `TamaleanCore.Refutation.Search.acceptedMoves,
-    `TamaleanCore.Refutation.Search.stuckReason,
-    `TamaleanCore.Refutation.Search.pickFailure,
-    `TamaleanCore.Refutation.Search.nodeStep,
-    `TamaleanCore.Refutation.Search.nodeReport,
-    `TamaleanCore.Refutation.Search.nodeDeadEnd?,
-    `TamaleanCore.Refutation.Search.closingPlanData,
-    `TamaleanCore.Refutation.Search.outlineData,
-    `TamaleanCore.Refutation.Checker.checkPlan,
-    `TamaleanCore.ReusableLemma.seededIn]
+  [`Tamalean.Core.Refutation.Search.synthPlanReport,
+    `Tamalean.Core.Refutation.Search.synthPlanData,
+    `Tamalean.Core.Refutation.Search.synthPlanE,
+    `Tamalean.Core.Refutation.Search.acceptedMoves,
+    `Tamalean.Core.Refutation.Search.stuckReason,
+    `Tamalean.Core.Refutation.Search.pickFailure,
+    `Tamalean.Core.Refutation.Search.nodeStep,
+    `Tamalean.Core.Refutation.Search.nodeReport,
+    `Tamalean.Core.Refutation.Search.nodeDeadEnd?,
+    `Tamalean.Core.Refutation.Search.closingPlanData,
+    `Tamalean.Core.Refutation.Search.outlineData,
+    `Tamalean.Core.Refutation.Checker.checkPlan,
+    `Tamalean.Core.ReusableLemma.seededIn]
 
 /-- The entry points of the visualizer, which also imports ProofWidgets. -/
 def visualizerRoots : List Name :=
-  [`TamaleanCore.Refutation.Interactive.Visualize.nextSteps,
-    `TamaleanCore.Refutation.Interactive.Visualize.renderPanel,
-    `TamaleanCore.Refutation.Interactive.Visualize.renderForWidget]
+  [`Tamalean.Core.Refutation.Interactive.Visualize.nextSteps,
+    `Tamalean.Core.Refutation.Interactive.Visualize.renderPanel,
+    `Tamalean.Core.Refutation.Interactive.Visualize.renderForWidget]
 
 /-- The head constant of a type's conclusion, looking through `List`. -/
 def resultHead (ty : Expr) : Name :=
@@ -569,8 +613,8 @@ def resultHead (ty : Expr) : Name :=
 
 /-- Registries, source and lemma lists, and their `Default…` instances. -/
 def modelHeads : List Name :=
-  [``TamaleanCore.GRuleRegistry, ``TamaleanCore.DefaultSources, ``TamaleanCore.DefaultLemmas,
-    ``TamaleanCore.SourceRefinement, ``TamaleanCore.ReusableLemma]
+  [``Tamalean.Core.GRuleRegistry, ``Tamalean.Core.DefaultSources, ``Tamalean.Core.DefaultLemmas,
+    ``Tamalean.Core.SourceRefinement, ``Tamalean.Core.ReusableLemma]
 
 run_meta do
   let env ← getEnv
@@ -578,12 +622,11 @@ run_meta do
   let mm ← readModuleMap
   let mut lines : Array String := #[]
   let mut modelRoots : List Name := []
-  let fingerprinted := env.constants.toList.filter fun (n, _) => libs.contains (modOf env n).getRoot
+  let fingerprinted := env.constants.toList.filter fun (n, _) => (libOf? (modOf env n)).isSome
   let masks := axiomMasks env (fingerprinted.map (·.1)).toArray
   for (n, ci) in fingerprinted do
-    let lib := (modOf env n).getRoot
-    unless libs.contains lib do continue
-    let lib' := (mm.oldModule (modOf env n)).getRoot
+    let some lib := libOf? (modOf env n) | continue
+    let lib' := mm.oldModule lib
     let kind := match ci with
       | .thmInfo _ => "thm" | .defnInfo _ => "def" | .axiomInfo _ => "ax"
       | .opaqueInfo _ => "opaque" | .inductInfo _ => "ind" | .ctorInfo _ => "ctor"

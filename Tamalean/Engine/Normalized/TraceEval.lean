@@ -1,0 +1,279 @@
+import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Syntax.Formula
+
+/-!
+# Evaluating a formula on a concrete trace
+
+`evalG T L φ tv iv` evaluates a formula in negation normal form on the labels `L` of a concrete
+trace, one list of normalized actions per step, as `NNFFormula.evalT` reads it.  It returns
+`some b` when it decides the formula, and `none` outside the fragment it decides.  The kernel runs
+it to check a witness trace (`Witness.check`), so it is trusted only through its soundness
+theorem, `evalG_sound` in `TraceEvalSound.lean`: `some b` means the formula's value is `b`.
+
+Connectives and atoms are evaluated directly.  A quantifier ranges over infinitely many values, so
+`evalG` decides it only from a guard, in the guarded fragment of Tamarin's trace formulas:
+
+* **A message quantifier** `∃ x. φ` is decided over the *candidates* for `x`: the values a guard of
+  `φ` admits.  A guard is an atom that holds whenever `φ` holds (`posGuards`): an action `A @ i`
+  in which `x` occurs, or an equality `p = s` whose side `p` contains `x` and whose side `s` is
+  already fixed (by the quantifiers outside `x`; Tamarin's `remainingUnguarded`).  The candidates
+  of an action guard are the subterms, at the position of `x`, of the actions of the labels; those
+  of an equality guard are the subterm, at that position, of the normal form of `s`.  This is
+  complete only when normalization does not disturb the position of `x`: every symbol on the path
+  from the root to `x` must be one at which the theory normalizes argument-wise
+  (`GTheory.argwise`).  A variable that occurs in its guards only below a theory symbol (under
+  `⊕` or `^`, say) has no candidates, and the quantifier is not decided.  `∀ x. φ` is the dual,
+  with the guards that hold whenever `φ` fails (`negGuards`).
+* **A time quantifier** `∃ #i. φ` is decided over the positions of the trace when `φ` can only hold
+  at a position of the trace (`inTraceIfTrue`: an action `A @ i` in it); `∀ #i. φ` when `φ` holds
+  beyond the trace (`trueBeyond`: a negated action `¬ A @ i` in it).
+-/
+
+namespace Tamalean.Core.TraceEval
+
+/-- The labels of a concrete trace: for each step, its actions, normalized. -/
+abbrev Labels (Sig : GProtocolSignature) := List (List (GAction Sig))
+
+/-! ## Positions in terms -/
+
+section Positions
+
+variable {TSig : GTermSignature}
+
+/-- The subterm of `t` at a path of argument positions. -/
+def termAt? : GTerm TSig → List Nat → Option (GTerm TSig)
+  | t, [] => some t
+  | .func _ args, i :: p =>
+      match args[i]? with
+      | some a => termAt? a p
+      | none => none
+  | _, _ :: _ => none
+
+mutual
+
+/-- A path to an occurrence of `x` in `p` through symbols at which `argwise` holds. -/
+def argwisePath? (argwise : TSig.FunSym → Bool) (x : TermMetaId) :
+    GTermPattern TSig → Option (List Nat)
+  | .metaVar y => if y = x then some [] else none
+  | .concrete _ => none
+  | .func f args => if argwise f then argwisePathList argwise x 0 args else none
+
+/-- `argwisePath?` in the first argument of `ps` that has one, the argument numbered from `n`. -/
+def argwisePathList (argwise : TSig.FunSym → Bool) (x : TermMetaId) :
+    Nat → List (GTermPattern TSig) → Option (List Nat)
+  | _, [] => none
+  | n, p :: ps =>
+      match argwisePath? argwise x p with
+      | some path => some (n :: path)
+      | none => argwisePathList argwise x (n + 1) ps
+
+end
+
+end Positions
+
+variable {Sig : GProtocolSignature}
+
+/-- The term at a path of an action: an argument position, then a path in that argument. -/
+def actionTermAt? : GAction Sig → List Nat → Option Sig.GTerm
+  | .Fresh t, 0 :: p | .K t, 0 :: p | .KU t, 0 :: p => termAt? t p
+  | .ProtoAction _ args, i :: p =>
+      match args[i]? with
+      | some a => termAt? a p
+      | none => none
+  | _, _ => none
+
+/-- A path to `x` in an action pattern through argument-wise symbols (`argwisePath?`). -/
+def actionPath? (argwise : Sig.FunSym → Bool) (x : TermMetaId) :
+    GActionPattern Sig → Option (List Nat)
+  | .Fresh t | .K t | .KU t => (argwisePath? argwise x t).map (0 :: ·)
+  | .ProtoAction _ args => argwisePathList argwise x 0 args
+
+/-- The action `a` has the head of the pattern `A`: the same kind, and the same symbol. -/
+def sameHead : GActionPattern Sig → GAction Sig → Bool
+  | .Fresh _, .Fresh _ | .K _, .K _ | .KU _, .KU _ => true
+  | .ProtoAction a _, .ProtoAction b _ => decide (a = b)
+  | _, _ => false
+
+/-! ## Guards and candidates -/
+
+/-- An atom that determines a message variable, with the position of the variable in it. -/
+inductive Guard (Sig : GProtocolSignature) where
+  /-- The action `A @ i`, with the variable at `path` of `A`. -/
+  | action (A : GActionPattern Sig) (path : List Nat)
+  /-- An equality `p = s`, with the variable at `path` of `p`, and `s` fixed. -/
+  | eq (path : List Nat) (s : Sig.GTermPattern)
+
+/-- How many candidates a guard yields, roughly: one for an equality, many for an action. -/
+def Guard.cost : Guard Sig → Nat
+  | .action .. => 16
+  | .eq .. => 1
+
+/-- Of two guard sets, either of which is complete, the cheaper one. -/
+def preferGuards : Option (List (Guard Sig)) → Option (List (Guard Sig)) →
+    Option (List (Guard Sig))
+  | some gs, some hs =>
+      if (hs.map Guard.cost).sum < (gs.map Guard.cost).sum then some hs else some gs
+  | some gs, none => some gs
+  | none, hs => hs
+
+/-- The pattern `s` is fixed outside `x`'s quantifier: it mentions neither `x` nor a variable of
+`bound`. -/
+def fixedB (x : TermMetaId) (bound : List TermMetaId) (s : Sig.GTermPattern) : Bool :=
+  s.metas.all fun z => z != x && !bound.contains z
+
+/-- The equality `a = b` as a guard of `x`: `x` at an argument-wise position of one side, and the
+other side free of `x` and of the variables bound between `x` and the equality (`bound`). -/
+def eqGuard (T : GTheory Sig) (x : TermMetaId) (bound : List TermMetaId)
+    (a b : Sig.GTermPattern) : Option (List (Guard Sig)) :=
+  match argwisePath? T.argwise x a, argwisePath? T.argwise x b with
+  | some p, _ => if fixedB x bound b then some [.eq p b] else
+      match argwisePath? T.argwise x b with
+      | some q => if fixedB x bound a then some [.eq q a] else none
+      | none => none
+  | none, some q => if fixedB x bound a then some [.eq q a] else none
+  | none, none => none
+
+/-- **The guards of `x` in `φ`**: some guard in the list holds whenever `φ` holds (at a value of
+`x`, for some values of the variables `φ` binds).  `bound` are the variables bound between `x`'s
+quantifier and `φ`, which an equality guard must not depend on. -/
+def posGuards (T : GTheory Sig) (x : TermMetaId) :
+    List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
+  | _, .ff => some []
+  | _, .atom true (.action A _) => (actionPath? T.argwise x A).map fun p => [.action A p]
+  | bound, .atom true (.mEq a b) => eqGuard T x bound a b
+  | bound, .and a b => preferGuards (posGuards T x bound a) (posGuards T x bound b)
+  | bound, .or a b => do
+      let gs ← posGuards T x bound a
+      let hs ← posGuards T x bound b
+      pure (gs ++ hs)
+  | bound, .exM _ y body => if y = x then none else posGuards T x (y :: bound) body
+  | bound, .exT _ body => posGuards T x bound body
+  | _, _ => none
+
+/-- **The guards of `x` against `φ`**: some guard in the list holds whenever `φ` fails. -/
+def negGuards (T : GTheory Sig) (x : TermMetaId) :
+    List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
+  | _, .tt => some []
+  | _, .atom false (.action A _) => (actionPath? T.argwise x A).map fun p => [.action A p]
+  | bound, .atom false (.mEq a b) => eqGuard T x bound a b
+  | bound, .or a b => preferGuards (negGuards T x bound a) (negGuards T x bound b)
+  | bound, .and a b => do
+      let gs ← negGuards T x bound a
+      let hs ← negGuards T x bound b
+      pure (gs ++ hs)
+  | bound, .allM _ y body => if y = x then none else negGuards T x (y :: bound) body
+  | bound, .allT _ body => negGuards T x bound body
+  | _, _ => none
+
+/-- The values a guard admits for its variable, on the labels `L`, with the variables outside the
+quantifier at `tv`. -/
+def Guard.cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) :
+    Guard Sig → List Sig.GTerm
+  | .action A p => L.flatMap fun l => l.filterMap fun a =>
+      if sameHead A a then actionTermAt? a p else none
+  | .eq p s => (termAt? (T.normTerm (s.eval tv)) p).toList
+
+/-- **The candidates** of a variable with guards `gs`: every value one of them admits. -/
+def cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (gs : List (Guard Sig)) :
+    List Sig.GTerm :=
+  (gs.flatMap (Guard.cands T L tv)).eraseDups
+
+/-! ## Time quantifiers -/
+
+/-- `φ` holds only at valuations that put the timepoint `i` in the trace: `φ` has an action
+`A @ i` that every way of satisfying it needs. -/
+def inTraceIfTrue (i : TimeMetaId) : NNFFormula Sig → Bool
+  | .ff => true
+  | .atom true (.action _ j) => decide (j = i)
+  | .and a b => inTraceIfTrue i a || inTraceIfTrue i b
+  | .or a b => inTraceIfTrue i a && inTraceIfTrue i b
+  | .exM _ _ body | .allM .msg _ body => inTraceIfTrue i body
+  | .exT j body | .allT j body => !decide (j = i) && inTraceIfTrue i body
+  | _ => false
+
+/-- `φ` holds at every valuation that puts the timepoint `i` beyond the trace: `φ` has a negated
+action `¬ A @ i` that every way of falsifying it needs. -/
+def trueBeyond (i : TimeMetaId) : NNFFormula Sig → Bool
+  | .tt => true
+  | .atom false (.action _ j) => decide (j = i)
+  | .or a b => trueBeyond i a || trueBeyond i b
+  | .and a b => trueBeyond i a && trueBeyond i b
+  | .allM _ _ body => trueBeyond i body
+  | .exT j body | .allT j body => !decide (j = i) && trueBeyond i body
+  | _ => false
+
+/-! ## The evaluator -/
+
+/-- A sort constraint, decided. -/
+def _root_.Tamalean.Core.VarSort.okB {TSig : GTermSignature} : VarSort → GTerm TSig → Bool
+  | .msg, _ => true
+  | .fresh, .fresh _ => true
+  | .pub, .const _ => true
+  | _, _ => false
+
+/-- An atom, decided on the labels: an action at a position of the trace occurs in its label. -/
+def atomB (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    FormulaAtom Sig → Bool
+  | .action A i =>
+      match L[iv i]? with
+      | some l => l.contains (A.evalT T tv)
+      | none => false
+  | .tLt i j => decide (iv i < iv j)
+  | .tEq i j => decide (iv i = iv j)
+  | .mEq a b => decide (T.normTerm (a.eval tv) = T.normTerm (b.eval tv))
+
+/-- Conjunction, decided as soon as one side is false. -/
+def andOpt : Option Bool → Option Bool → Option Bool
+  | some false, _ => some false
+  | some true, r => r
+  | none, some false => some false
+  | none, _ => none
+
+/-- Disjunction, decided as soon as one side is true. -/
+def orOpt : Option Bool → Option Bool → Option Bool
+  | some true, _ => some true
+  | some false, r => r
+  | none, some true => some true
+  | none, _ => none
+
+/-- Some value is true: `some true` at the first true one, `some false` if every one is false. -/
+def anyOpt : List (Option Bool) → Option Bool
+  | [] => some false
+  | r :: rs => orOpt r (anyOpt rs)
+
+/-- Every value is true: `some false` at the first false one, `some true` if every one is true. -/
+def allOpt : List (Option Bool) → Option Bool
+  | [] => some true
+  | r :: rs => andOpt r (allOpt rs)
+
+/-- **The evaluator**: the value of `φ` on the labels `L` under the valuations `tv` and `iv`, as
+`NNFFormula.evalT` reads it, or `none` where a quantifier is outside the decided fragment. -/
+def evalG (T : GTheory Sig) (L : Labels Sig) :
+    NNFFormula Sig → Sig.TermValuation → TimeValuation → Option Bool
+  | .tt, _, _ => some true
+  | .ff, _, _ => some false
+  | .atom pos a, tv, iv => some (if pos then atomB T L tv iv a else !atomB T L tv iv a)
+  | .and a b, tv, iv => andOpt (evalG T L a tv iv) (evalG T L b tv iv)
+  | .or a b, tv, iv => orOpt (evalG T L a tv iv) (evalG T L b tv iv)
+  | .exM s x body, tv, iv =>
+      match posGuards T x [] body with
+      | some gs => anyOpt ((cands T L tv gs).map fun c =>
+          if s.okB (T.normTerm c) then evalG T L body (tv.set x (T.normTerm c)) iv
+          else some false)
+      | none => none
+  | .allM s x body, tv, iv =>
+      match negGuards T x [] body with
+      | some gs => allOpt ((cands T L tv gs).map fun c =>
+          if s.okB (T.normTerm c) then evalG T L body (tv.set x (T.normTerm c)) iv
+          else some true)
+      | none => none
+  | .exT i body, tv, iv =>
+      if inTraceIfTrue i body then
+        anyOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
+      else none
+  | .allT i body, tv, iv =>
+      if trueBeyond i body then
+        allOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
+      else none
+
+end Tamalean.Core.TraceEval
