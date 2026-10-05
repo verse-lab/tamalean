@@ -47,7 +47,7 @@ over them, and over every trace otherwise.  It takes the data the checker reads 
 merges the evidence enables, and the forbidden patterns' checks: `goGreedyMin` closes a leaf one of
 them matches (`patternCloses`), as Tamarin's solver rejects a constraint system with a forbidden
 `KD` (`hasForbiddenKD`), and checks its plans with `checkPlanR`.  A plan that neither splits nor
-merges and closes no leaf by a pattern is one `checkPlan` accepts; `synthPlanReport` says which
+merges and closes no leaf by a pattern is one `checkPlan` accepts; `certifyData` says which
 kind a plan is.  The step tactics' search (`nodeStep`, `outline`) closes leaves by the checker's
 closer only.
 
@@ -1827,7 +1827,7 @@ Each asks the search, compiled, what to do at its leaf, and puts only the answer
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionPruned_step`, or a plan, which it checks with `checkPlan_sound`.  The answers are
 encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
-`SearchGoals` (`nodeStep`, `outlineData`, `synthPlanReport`). -/
+`SearchGoals` (`nodeStep`, `outlineData`) and `SolvedForm` (`certifyData`). -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
 else the closing suffix. -/

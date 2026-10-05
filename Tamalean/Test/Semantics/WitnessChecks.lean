@@ -7,9 +7,9 @@ Unit tests of the formula evaluator (`TraceEval.evalG`) and of the witness check
 of MinimalPSK's 17-step happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
 quantifiers decided through action guards and equality guards, a formula the trace does not
 satisfy (`some false`), formulas outside the decided fragment (`none`), and witnesses that fail
-the check.  Then the messages of `witness` on witnesses that fail, and of `certify` on a goal
-that needs a witness.  The Diffie–Hellman tests, on normalized labels, are in
-`Tamalean/Examples/DH/Modulo.lean`.
+the check.  Then the messages of `witness` on witnesses that fail.  `certify` on the goals a
+witness proves is tested in `Tamalean/Test/Search/AttackExtraction.lean`.  The Diffie–Hellman
+tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 -/
 
 namespace Tamalean.Test.Semantics.WitnessChecks
@@ -135,13 +135,6 @@ error: witness: the trace is no attack: the trace does not satisfy the formula: 
 #guard_msgs in
 example : ¬ TraceFormula.Holds registry finish := by
   witness happyRun
-
-/--
-error: certify: the goal is an exists-trace lemma, which a witness trace proves; supply the trace with `witness w`
--/
-#guard_msgs in
-example : TraceFormula.Sat registry finish := by
-  certify
 
 /-- The attack form: the happy path refutes "no run finishes". -/
 example : ¬ TraceFormula.Holds registry (.neg finish) := by
