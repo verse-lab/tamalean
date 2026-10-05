@@ -55,7 +55,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 
 * **The equivalent-terms problem is ours, not theirs.** Inverting requires
   matching-determines-the-valuation (`Determinacy.eval_determines`, `Determinacy.lean:31`).
-  Modulo a non-trivial theory that is *false* — see `Tamalean/Examples/DH/Obstacles.lean`,
+  Modulo a non-trivial theory that is *false* — see `Tamalean/Test/Theories/DHObstacles.lean`,
   `eval_determines_fails`, built at the DH model's own `key = Y^x` shape. DyLean never
   meets this because it never asks which rule produced a fact. Syntactic-equality-is-`≈_E`
   therefore buys them everything; it bought us the statements but not, at first, the proofs.
@@ -67,7 +67,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
   which is exactly what `dh.spthy`'s `types [sources]` lemma tells Tamarin to do, and
   what our source-refinement layer is the mechanism for. The checker never relies on
   determinacy modulo a theory: where projection would need it, it freshens the rule's
-  parameters and keeps the argument equations (`Obstacles.lean`, "How the checker handles
+  parameters and keeps the argument equations (`Tamalean/Test/Theories/DHObstacles.lean`, "How the checker handles
   this"). A signature source derived from the rules (`Tamalean/Examples/DH/SignatureCheck.lean`,
   by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
@@ -98,7 +98,7 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 | Equality-mod-E used by the verifier | **yes** — `DecidableEq Bytes` (`DY/Bytes/Basic.lean:71`) *is* `≈_E` by construction | **yes** — every trace term is a normal form, and the checker compares normal forms (`GTheory.TermEq`, the theory's clash test, the closers of `checkCloserT`); `DecidableEq (GTerm)` stays syntactic, over normal forms |
 | Normalization enforced or assumed | **assumed.** A meta-property over smart constructors, with a live escape hatch: `Dh.SubF.pack` is a `public abbrev` (`DiffieHellman.lean:126`), and packing directly yields a term that fails their own `dh_commutes`. Theorem 2's conditions (2) and (3) are checked "by inspection" (§2.2) with no record of who inspected what. | **enforced at one point** — a `GStep` is a rule plus a valuation, and its premises, label and conclusion are `pattern.evalT theory valuation`, the normalized instance, attacker steps included (`Semantics.lean:118-125`). It is a definition, not a discipline. |
 | DH: single-round `(g^x)^y = (g^y)^x` | yes, wired | yes, wired (`builtins: diffie-hellman`, `Tamalean/Theories/DHGroup`) |
-| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — a tower's exponents become one product, sorted modulo AC (`Tamalean/Theories/DHGroup/Normalize.lean`; `Tamalean/Examples/DH/NormalizeDemo.lean`) |
+| DH: iterated towers `g^{xyz}` | **no** — `dh (dh (dh_pk a) b) c` hits the `| none =>` fallthrough and does not normalize | **yes** — a tower's exponents become one product, sorted modulo AC (`Tamalean/Theories/DHGroup/Normalize.lean`; `Tamalean/Test/Semantics/DHNormalization.lean`) |
 | DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Tamalean/Theories/DHGroup`) |
 | XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Tamalean/Theories/Xor`, `Tamalean/Theories/Multiset`); blind signatures no |
 | Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrderSound.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
@@ -142,7 +142,7 @@ right-hand side.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
   kernel check its plan, so the theorems it proves are axiom-clean. So are the attacks:
   `witness` has the kernel replay the attack trace and evaluate the lemma on it
-  (`XorGap.lean`, `Tamalean/Examples/Xor/Traces.lean`). `native_decide` is left
+  (`Tamalean/Test/Attacker/XorGap.lean`, `Tamalean/Examples/Xor/Traces.lean`). `native_decide` is left
   only in a few `example` sanity checks, and no library has a `sorry`. The exception is
   opt-in: under `tamalean.nativeCheck` compiled code checks the plan, `#print axioms` shows
   a `native_decide` axiom, and every use logs a warning; no theorem of the libraries uses
@@ -311,6 +311,6 @@ repos; the equational layer changes (§2 rows); or a case study is added or prov
 equality, and a DH case-study lemma proved — have happened. Related: `LIMITATIONS.md`,
 `Tamalean/Engine/Theory/NormalizationSpec.lean`, `Tamalean/Core/Theory/NormalizationSpecSound.lean`,
 `Tamalean/Engine/Normalized/ModuloTheory.lean`, `Tamalean/Core/Normalized/ModuloTheorySound.lean`,
-`Tamalean/Theories/DHGroup/NormalizeSpec.lean`, `Tamalean/Examples/DH/Obstacles.lean`,
+`Tamalean/Theories/DHGroup/NormalizeSpec.lean`, `Tamalean/Test/Theories/DHObstacles.lean`,
 `Tamalean/Examples/DH/Lemmas.lean`, `Tamalean/Examples/Xor/Lemmas.lean`,
 `Tamalean/Examples/DH/Properties.lean`.

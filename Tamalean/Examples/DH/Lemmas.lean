@@ -38,13 +38,13 @@ is an exists-trace lemma.  `Properties.exec` is its checker form over `DH.regist
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
 equation is handled as Tamarin handles it: `verify` and `true` keep their construction rules,
-and a ground right-hand side gives no deconstruction rule.  `GroundVerify.lean` shows that the
+and a ground right-hand side gives no deconstruction rule.  `Tamalean/Test/Theories/DHGroundLayer.lean` shows that the
 equation makes the carrier identify strictly more terms.
 
 **Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU` (as in Tamarin's
 `c_f` rules) and theory symbols have KD-side deconstruction rules (as Tamarin's `d_exp`).
 Without the latter the attacker was strictly weaker than Tamarin's
-(`Tamalean/Examples/Minimal/XorGap.lean` replays an attack Tamarin finds that it could not).
+(`Tamalean/Test/Attacker/XorGap.lean` replays an attack Tamarin finds that it could not).
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/

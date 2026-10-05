@@ -9,7 +9,6 @@ import Tamalean.Core.Proof.Matching.CertCheckSound
 import Tamalean.Core.Theory.ClashSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Theory.ClashGatedSound
-import Tamalean.Core.Proof.Checker.ClosureRegression
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound

@@ -3,8 +3,7 @@ import Tamalean.Core.Proof.Sources.KeyedExtractionSound
 import Tamalean.Core.Proof.Sources.ConstructorSourcesSound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Examples.Minimal.AnchoredSources
-import Tamalean.Examples.Minimal.RefutationPlans
-import Tamalean.Examples.Minimal.HybridChecks
+import Tamalean.Examples.Minimal.NonceSources
 
 /-!
 # The derived sources, integrated into MinimalPSK
@@ -21,9 +20,9 @@ positions — and the registry checks they rest on are one `decide`.
 The `tamarin_theory` frontend registers the flat list, `derivedDefaultSources`, as the
 registry's `DefaultSources` (`MinimalPSK.lean`).  `minimalPSKSourcesFlat` names it here.
 `minimalPSKSourcesAnchored` is the older, non-flat list, assembled from the same core pieces.
-The end of the file re-proves the protocol's real properties against both, reusing the
-**existing plans verbatim** — the derived sources have the branch structure of the hand-written
-ones, so nothing downstream changes.
+`Tamalean/Test/Checker/AnchoredPlans.lean` re-proves the protocol's real properties against
+both, reusing the **existing plans verbatim** — the derived sources have the branch structure of
+the hand-written ones, so nothing downstream changes.
 -/
 
 namespace Tamalean.Examples.Minimal.AnchoredIntegration
@@ -31,7 +30,7 @@ namespace Tamalean.Examples.Minimal.AnchoredIntegration
 open Tamalean.Core Tamalean.Core.DerivedSources Tamalean.Core.Refutation.Checker
   Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
   Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Examples.Minimal.RefutationPlans Tamalean.Examples.Minimal.AnchoredSources
+  Tamalean.Examples.Minimal.AnchoredSources
 open Tamalean.Core.Refutation
 
 /-! ## The anchored refinements, derived -/
@@ -75,11 +74,6 @@ def anchoredCipherKDSources : List (SourceRefinement registry) :=
 theorem anchoredCipherKDSources_sound : ∀ r ∈ anchoredCipherKDSources, r.Sound :=
   RegistrySources.anchoredKDSchemas_sound registry axioms protocolRules rfl registry_standard
     checked.protocol checked.flat theory_argwiseAt registry_oracle [Fun.senc] checked.heads
-
-/-- They are the two ciphertext patterns, in rule order. -/
-example : anchoredCipherKDSources.map (·.pattern) =
-    [.KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
-     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3))] := by decide +kernel
 
 /-! ## The derived atomic `KU` refinement
 
@@ -154,38 +148,6 @@ theorem derivedHonestFreshKDSources_sound : derivedHonestFreshKDSources.Sound :=
     (RegistrySources.registryAtomic registry) checked.collect registry_oracle
     (GRuleRegistry.frFromFresh_of_B checked.frFresh)
 
-section KDRegression
-open Tamalean.Core.DerivedSources.Keyed
-
-/-! ### The derived cases, pinned down
-
-In plan-shaped contexts the derived refinement computes **exactly** the hand-written case
-structures: the nonce query gets the received case and the pinned cipher-extraction case; the
-registered psk collapses to the received case alone (the freshness gate at work). -/
-
-/-- A plan-shaped context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by `i1Send`,
-whose `setupI` premise view is recorded. -/
-private def nonceKDCtx : Ctx protocolSig :=
-  [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
-   .premiseAt (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩,
-   .factInState (.KD (mv 2)) ⟨4⟩]
-
-/-- A psk-`KD` node: `Fr(?7)` consumed at slot 5 by `registerPsk`. -/
-private def pskKDCtx : Ctx protocolSig :=
-  [.frPremise (mv 7) ⟨5⟩, .ruleAt registerPsk ⟨5⟩,
-   .factInState (.KD (mv 7)) ⟨6⟩]
-
-example : (freshKDCases registry axioms (mv 2) i1Send ⟨3⟩ nonceKDCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.Out (mv 2)],
-     [.Out (firstCipherP (mv 2) (mv 7)), .KU (mv 7)]] := by decide +kernel
-
-example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ pskKDCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.Out (mv 7)]] := by decide +kernel
-
-end KDRegression
-
 /-- `minimalPSKSources` with both hand-written ciphertext `KD` refinements replaced by the
 derived anchored ones, and the hand-written honest-fresh `KU` refinement replaced by the derived
 atomic one, both ciphertext `KU` refinements by the derived compound one, and the honest-fresh
@@ -205,56 +167,6 @@ theorem minimalPSKSourcesAnchored_sound : ∀ r ∈ minimalPSKSourcesAnchored, r
   · exact derivedHonestFreshKDSources_sound
 
 instance : CertifiedSources minimalPSKSourcesAnchored := ⟨minimalPSKSourcesAnchored_sound⟩
-
-/-! ### The derived source really is the hand-written one
-
-Not just "same shape" as prose: the alternatives agree on the nose, ingredient facts and all.
-Only the `description` string differs, and the checker never reads it. -/
-
-example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (some (RegistrySources.anchoredKDCases (firstCipherP s k))).map
-        (List.map FactSourceCase.ingredientFacts)
-      = (firstCipherKDAlternatives s k ctx).map
-        (List.map FactSourceCase.ingredientFacts) := rfl
-
-example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (some (RegistrySources.anchoredKDCases (secondCipherP s k))).map
-        (List.map FactSourceCase.ingredientFacts)
-      = (secondCipherKDAlternatives s k ctx).map
-        (List.map FactSourceCase.ingredientFacts) := rfl
-
-/-! ## The properties, re-proved against the derived source
-
-Same plans, same tactics as `CheckVsCheckOpen` / `HybridChecks` — only the source list differs.
-That the plans need no edit is the point: the derived source is a drop-in for the hand-written
-one, down to its branch structure. -/
-
-set_option maxRecDepth 8000 in
-/-- **Nonce secrecy**, fully reified — the whole refutation in one kernel `decide`, now with the
-ciphertext sources derived rather than hand-proved. -/
-theorem secrecy_check_anchored : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check nonceSecrecyFullPlan using minimalPSKSourcesAnchored
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-/-- **Nonce secrecy** again through the design-3 hybrid checker: decidable spine, native
-leaves. -/
-theorem secrecy_check_open_anchored : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check_open nonceSecrecyFullPlanShort using minimalPSKSourcesAnchored
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-/-- **Ordered noninjective agreement (initiator)** — the headline property, on the derived
-source. -/
-theorem noninjective_agreement_A_ordered_anchored :
-    tamarinProperty
-      All A B t #i.
-        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check_open noninjectiveAgreementAOrderedPlanShort using minimalPSKSourcesAnchored
 
 /-! ## The flat source list and the shortened plans
 
@@ -281,90 +193,5 @@ def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
 instance : CertifiedSources minimalPSKSourcesFlat :=
   ⟨RegistrySources.derivedDefaultSourcesStructural_sound registry axioms protocolRules [Fun.senc]
     rfl registry_checked⟩
-
-/-- The frontend registered exactly this list as the registry's default (`MinimalPSK.lean`):
-every tactic front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) works without a
-`using` clause wherever the model is imported; an explicit `using refs` still overrides. -/
-example : (DefaultSources.sources : List (SourceRefinement registry)) = minimalPSKSourcesFlat :=
-  rfl
-
-/-- The schemas, in order. -/
-example : minimalPSKSourcesFlat.map (·.pattern) =
-    [.KU (sencP (mv 0) (mv 1)),
-     .KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
-     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3)),
-     .KU (hashP (mv 0)), .KU (sencP (mv 0) (mv 1)), .KU (pairP (mv 0) (mv 1)),
-     .KU (mv 0), .KD (mv 0)] := by decide +kernel
-
-section ConstructorKURegression
-open Tamalean.Core.DerivedSources.Keyed
-
-/-! ### The constructor cases, pinned down
-
-`KU(<'1', ?2>)` — the payload of a first message — is constructed from `KU('1')` and `KU(?2)`
-(Tamarin's split), or it is the pair the attacker decrypts out of an initiator's first message
-under a key he knows.  `KU(h(?2))` is hashed, or decrypted out of a responder's reply.  A pair
-no output contains at a reachable position, `KU(<'3', ?2>)`, has Tamarin's split alone.  For an
-unconstrained pair `KU(<?1, ?2>)` both messages' payloads are cases; the first is linked to the
-query's second component, and its tag `'1'`, facing the query's `?1`, binds nothing. -/
-
-private def pairKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (constP "1") (mv 2))) ⟨4⟩]
-private def hashKUCtx : Ctx protocolSig := [.factInState (.KU (hashP (mv 2))) ⟨4⟩]
-private def pair3KUCtx : Ctx protocolSig :=
-  [.factInState (.KU (pairP (constP "3") (mv 2))) ⟨4⟩]
-private def pairAnyKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (mv 1) (mv 2))) ⟨4⟩]
-
-example : (compoundKUCases registry axioms .pair [constP "1", mv 2] pairKUCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.KU (constP "1"), .KU (mv 2)],
-     [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
-
-example : (compoundKUCases registry axioms .h [mv 2] hashKUCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.KU (mv 2)],
-     [.Out (secondCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
-
-example : (compoundKUCases registry axioms .pair [constP "3", mv 2] pair3KUCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.KU (constP "3"), .KU (mv 2)]] := by decide +kernel
-
-example : (compoundKUCases registry axioms .pair [mv 1, mv 2] pairAnyKUCtx).map
-    FactSourceCase.ingredientFacts
-  = [[.KU (mv 1), .KU (mv 2)],
-     [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)],
-     [.Out (secondCipherP (mv 7) (mv 6)), .KU (mv 6)]] := by decide +kernel
-
-end ConstructorKURegression
-
-set_option maxRecDepth 8000 in
-/-- **Nonce secrecy** against the flat sources with the flattened + pruned plan. -/
-theorem secrecy_check_flat : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check nonceSecrecyFullPlanFlat using minimalPSKSourcesFlat
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-/-- **Nonce secrecy**, hybrid: flattened + pruned spine, same three open leaves. -/
-theorem secrecy_check_open_flat : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  check_open nonceSecrecyFullPlanShortFlat using minimalPSKSourcesFlat
-
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
-/-- **Ordered noninjective agreement (initiator)**, flattened + pruned. -/
-theorem noninjective_agreement_A_ordered_flat :
-    tamarinProperty
-      All A B t #i.
-        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  check_open noninjectiveAgreementAOrderedPlanFlatShort using minimalPSKSourcesFlat
-
-#print axioms secrecy_check_anchored
-#print axioms secrecy_check_open_anchored
-#print axioms noninjective_agreement_A_ordered_anchored
-#print axioms secrecy_check_flat
-#print axioms secrecy_check_open_flat
-#print axioms noninjective_agreement_A_ordered_flat
 
 end Tamalean.Examples.Minimal.AnchoredIntegration

@@ -22,13 +22,14 @@ commits before the initiator confirms, so one first message replayed to two resp
 yields two commits).
 
 The hand-written plans for the same lemmas, except `runningImpliesFreshLemma`, remain in
-`RefutationPlans.lean`, as regression tests of the checker.
+`Tamalean/Test/Checker/RefutationPlans.lean`, as regression tests of the checker.
 -/
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
@@ -37,7 +38,7 @@ theorem executable :
   ExampleTraces.HappyPath.executable
 
 /-- `minimal.spthy`'s `nonce_secrecy`. -/
-theorem nonce_secrecy : RefutationPlans.nonceSecrecyProperty :=
+theorem nonce_secrecy : nonceSecrecyProperty :=
   CertifiedProofs.nonce_secrecy
 
 /-- `minimal.spthy`'s `noninjective_agreement_A`. -/

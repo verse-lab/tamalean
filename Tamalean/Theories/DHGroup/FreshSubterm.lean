@@ -50,11 +50,4 @@ theorem theory_normFreshSubterm (syms : Symbols Sig.toGTermSignature) :
     NormFreshSubterm (theory Sig syms).normTerm :=
   top_normFreshSubterm syms
 
-/-- The witness against the strong law is consistent with the subterm law: `~n` came out of
-`exp(~n, one)` because it was its base. -/
-example (syms : Symbols Sig.toGTermSignature) (n : Nat) :
-    ∃ a ∈ [GTerm.fresh n, GTerm.func syms.one []],
-      (GTerm.fresh n).IsSubterm ((theory Sig syms).normTerm a) :=
-  theory_normFreshSubterm syms syms.exp _ n (by rw [normTerm_exp_one]; exact .refl _)
-
 end Tamalean.Theories.DHGroup

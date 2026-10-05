@@ -10,6 +10,8 @@ Facts about MinimalPSK's generated registry that the source lemmas and the certi
 the registry as an explicit rule list (`registry_rules`), the carrier's properties
 (`theory_opaque`, `theory_constructorStructural`, `normTerm_destructorFree`), `simp` lemmas for
 its normalizer, and `psk_sources`, the registry scan behind the hand-proved source lemmas.
+It also states nonce secrecy (`nonceSecrecyProperty`), which the certified proofs, the tutorial
+and the tests prove.
 The protocol's security lemmas are proved by `certify` in `CertifiedProofs.lean`.
 -/
 
@@ -131,5 +133,25 @@ macro "psk_sources " hmem:ident htheory:ident hpat:ident : tactic =>
        b2Send, b2SendRule, a2Receive, a2ReceiveRule,
        registry_theory, GActionPattern.eval, GFactPattern.eval, mv, pairP, sencP,
        hashP, constP])
+
+/-- The first secrecy target for the refutation checker.  It deliberately uses
+the protocol's actual compromise signal: learning a secret nonce is permitted
+only when some `Reveal(X)` occurred. -/
+def nonceSecrecyWoHonestyProperty : Prop :=
+  tamarinProperty
+    All A B s #i.
+    Secret(A, B, s) @ #i
+      ==> not (Ex #j. K(s) @ #j)
+        | (Ex X #r. Reveal(X) @ #r)
+
+/-- The stronger original `minimal.spthy` escape remains representable; after
+the simple secrecy theorem it additionally needs to connect the revealed agent
+to an `Honest` action at the secret event. -/
+def nonceSecrecyProperty : Prop :=
+  tamarinProperty
+    All A B s #i.
+    Secret(A, B, s) @ #i
+      ==> not (Ex #j. K(s) @ #j)
+        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)
 
 end Tamalean.Examples.Minimal.Properties

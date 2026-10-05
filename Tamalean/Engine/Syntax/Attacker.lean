@@ -766,7 +766,7 @@ without this rule theory algebra happens only on the construction side (`kuApply
 a message that surfaces only through a theory cancellation can never be taken apart: from
 `KD(<~s,~t> ⊕ ~m)` and `KD(~m)` the attacker can build `KU(<~s,~t>)`, but `fst` needs
 `KD(<~s,~t>)`, so it never learns `~s`.  Tamarin's attacker does learn it (it falsifies
-`secret_s` of the five-line model in `Tamalean/Examples/Minimal/XorGap.lean`), so without the
+`secret_s` of the five-line model in `Tamalean/Test/Attacker/XorGap.lean`), so without the
 rule Tamalean would prove lemmas Tamarin refutes.
 
 **Why it is faithful.**

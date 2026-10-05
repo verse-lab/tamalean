@@ -63,7 +63,7 @@ equivalence lemmas and the preprocessor (`#ifdef`).  Errors are reported as
 Lake does not see a file a command reads.  The library whose modules read `.spthy` files
 declares them as its inputs in `lakefile.toml` (an `[[input_file]]` or `[[input_dir]]` target
 listed in the library's `needs`), so that a change to one rebuilds that library's modules;
-`Tamalean.Examples.Spthy` does this for `minimal.spthy` and its test fixtures.  A module that reads a
+`Tamalean.Test` does this for `minimal.spthy` and its test fixtures.  A module that reads a
 `.spthy` file from a library without such a declaration is not rebuilt when the file changes.
 -/
 

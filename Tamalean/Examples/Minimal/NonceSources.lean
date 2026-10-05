@@ -650,38 +650,6 @@ def honestFreshKDSources : SourceRefinement registry where
 theorem honestFreshKDSources_sound : honestFreshKDSources.Sound :=
   fun _ => (registry.rawSources_sound _).withRefined (honestFreshKDRefined_sound _)
 
-/-! ## Source-shape checks -/
-
-example :
-    (firstCipherKUAlternatives (mv 0) (mv 1) []).map
-        (fun cases => cases.map (·.description)) =
-      some ["first ciphertext learned via KD",
-        "first ciphertext constructed from known nonce and key"] := by
-  native_decide
-
-example :
-    (secondCipherKUAlternatives (mv 0) (mv 1) []).map
-        (fun cases => cases.map (·.description)) =
-      some ["second ciphertext learned via KD",
-        "second ciphertext constructed from known hash and key"] := by
-  native_decide
-
-example :
-    (firstCipherKUAlternatives (mv 0) (mv 1)
-      [.factInState (.KU (mv 0)) ⟨0⟩]).map
-        (fun cases => cases.map (·.description)) =
-      some ["first ciphertext learned via KD",
-        "first ciphertext constructed from known nonce and key"] := by
-  native_decide
-
-example :
-    (honestFreshKDAlternatives (mv 0)
-      [.frPremise (mv 0) ⟨0⟩, .ruleAt i1Send ⟨0⟩]).map
-        (fun cases => cases.map (·.description)) =
-      some ["honest fresh value received directly from the network",
-        "honest fresh value extracted from a first ciphertext"] := by
-  native_decide
-
 /-- **The** source refinements of the MinimalPSK example, shared by every
 theorem (secrecy and agreement alike).  Structured ciphertext schemas precede
 the broad honest-fresh fallbacks; the first/second-ciphertext schemas never

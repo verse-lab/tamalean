@@ -126,11 +126,6 @@ theorem cert_free : NormalizerCert ([] : Equations TSig) (freeNorm TSig) where
   stays_equal := fun f args => .refl _
   output_normal := fun f args _ => by simp [IsNormalized, norm_freeNorm]
 
-/-- Modulo the empty theory, `≈` is `=`. -/
-example (s t : GTerm TSig) : EquationalEq ([] : Equations TSig) s t ↔ s = t := by
-  have h := isNormalizingFor (cert_free (TSig := TSig)) s t
-  simpa [norm_freeNorm] using h
-
 end Free
 
 end Tamalean.Core.Normalization
