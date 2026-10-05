@@ -1,6 +1,7 @@
 import TamaleanCore.Registry
 import TamaleanCore.Attacker
 import TamaleanCore.ModuloTheory
+import TamaleanCore.Redundancy
 import TamaleanCore.DestructorLayer
 import TamaleanCore.ACComposable
 import TamaleanCore.ConstructorLaws
@@ -841,6 +842,13 @@ def builtinRTheory : Option String → String × String
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
+/-- **The model's redundancy criteria** (`HasRedundancyCriteria`): none yet, which is sound for
+every theory, Diffie-Hellman, xor and multiset union included.  The criteria only affect proof
+search. -/
+def emitRedundancyCriteria (registry : String) : CommandElabM Unit :=
+  emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
+    "  criteria := TamaleanCore.RedundancyCriteria.none")
+
 /-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
 (`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
@@ -850,10 +858,10 @@ destructor equations (`RTheory.withDestructors`) on top of it, and the ground eq
 * `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
   same rules.
 
-Each registry gets its `ModuloTheory` instance.  The ground equations are neither
-destructors nor `axioms` (so they give no destruction rule), and their symbols keep their
-construction rules, as in Tamarin.  Every side condition of the layer is re-checked by
-`decide`. -/
+Each registry gets its `ModuloTheory` and `HasRedundancyCriteria` instances.  The ground
+equations are neither destructors nor `axioms` (so they give no destruction rule), and their
+symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
+re-checked by `decide`. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (attackerRules ruleNames : String) : CommandElabM Unit := do
   for (_, axDef) in groundDefs do emitCmd axDef
@@ -890,6 +898,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
+  emitRedundancyCriteria "baseRegistry"
+  emitRedundancyCriteria "registry"
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
 implicit pairing's. -/
@@ -901,10 +911,11 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
   return eqs
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
-enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the registry and its
-`ModuloTheory` instance.  Returns the symbol tables, from which the `.spthy` reader states the
-model's lemmas.  `relocate` turns an error raised while reading the items into the one that is
-reported; the `tamarin_theory` command reports it where it arose. -/
+enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the registry, its
+`ModuloTheory` instance and its redundancy criteria (`HasRedundancyCriteria`).  Returns the symbol
+tables, from which the `.spthy` reader states the model's lemmas.  `relocate` turns an error raised
+while reading the items into the one that is reported; the `tamarin_theory` command reports it
+where it arose. -/
 def elabTheory (nm : Name) (items : Array Syntax)
     (relocate : Exception → CommandElabM Exception := pure) : CommandElabM Tables := do
   let gen : GenM (Array (String × String × String) × Array (String × String) ×
@@ -1052,6 +1063,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     TamaleanCore.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)"
+  -- Its redundancy criteria, for proof search.
+  emitRedundancyCriteria "registry"
   emitCmd s!"end {nm}"
   return tables
 

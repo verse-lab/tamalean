@@ -46,6 +46,8 @@ import TamaleanCore.Pattern
 import TamaleanCore.PlanEncoding
 import TamaleanCore.QuotientSemantics
 import TamaleanCore.QuotientTransfer
+import TamaleanCore.Redundancy
+import TamaleanCore.RedundancyChecker
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
 import TamaleanCore.RefutationGraph

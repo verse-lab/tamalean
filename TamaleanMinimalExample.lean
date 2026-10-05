@@ -21,6 +21,7 @@ import TamaleanMinimalExample.MinimalPSK
 import TamaleanMinimalExample.NativeCheck
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
+import TamaleanMinimalExample.NonRedundantTraces
 import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.RefutationPlans

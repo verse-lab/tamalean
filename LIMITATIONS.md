@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active `TamaleanCore` stack
-(with `TamaleanTheories` and the example libraries) as of 2026-09-29. It does
+(with `TamaleanTheories` and the example libraries) as of 2026-09-30. It does
 not describe the legacy `TamaleanMinimal` implementation.
 
 The distinction between the following statuses matters:
@@ -15,10 +15,11 @@ is intentionally ahead of plan search.
 
 Most items below are soundness-safe incompleteness: they cause a plan or match to
 be rejected, retain conservative branches, or fall back to a broader source set.
-Section 7.1 is different—it is a fidelity caveat in the formal trace model and
-requires an explicit invariant audit or strengthening. Section 3.1 is different
-again: it records two deliberate differences from Tamarin's trace semantics, and
-the theorem that makes them safe.
+Sections 7.1 and 8 are different—they are fidelity caveats in the formal trace
+model: 7.1 requires an explicit invariant audit or strengthening, and 8 records
+where a lemma's statement reads differently from Tamarin's. Section 3.1 is
+different again: it records two deliberate differences from Tamarin's trace
+semantics, and the theorem that makes them safe.
 
 ## 1. Source refinements and matching
 
@@ -468,9 +469,11 @@ Known limitations include:
 - only `GTerm` and `Nat` quantified domains are reflected;
 - an unused Lean universal binder is treated as implication rather than as an
   `allM`/`allT` quantifier;
-- the tactic expects either `ModuloTheory.Holds registry φ` (what
-  `tamarinProperty` states) or the `GRuleRegistry.forallTraces` shape of
-  `tamarinCheckerProperty`, and is not a general `Prop` reflection procedure.
+- the tactic expects `ModuloTheory.Holds registry φ` (what `tamarinProperty`
+  states), a statement over non-redundant traces
+  (`ModuloTheory.HoldsNonRedundant registry φ` or `TraceFormula.HoldsNonRedundant`,
+  §8), or the `GRuleRegistry.forallTraces` shape of `tamarinCheckerProperty`,
+  and is not a general `Prop` reflection procedure.
 
 Additional DSL restrictions:
 
@@ -530,9 +533,10 @@ Limitations:
   `rewriteFact`, which work on actions and facts the table has;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
-- `certify` proves all-traces `tamarinProperty` goals only: exists-trace lemmas
-  are proved by explicit witness traces, and sources lemmas and invariant
-  proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) by hand;
+- `certify` proves all-traces goals only (`tamarinProperty`, and statements over
+  non-redundant traces, §8): exists-trace lemmas are proved by explicit witness
+  traces, and sources lemmas and invariant proofs (`dh.spthy`'s `types`, LAK06's
+  `noninjectiveagreementTAG`) by hand;
 - there is no completeness theorem saying every valid property in a fragment
   has an accepted plan;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
@@ -605,7 +609,69 @@ than the semantics. This needs either:
 Until then, the no-stuck-terms restriction is guaranteed syntactically for rule
 patterns, and for trace terms only under the hypotheses above.
 
-## 8. Trace reasoning not currently automated
+## 8. Lemmas that mention `KU`, and redundancy criteria
+
+Tamarin's constraint solver rules out attacker derivations for which an
+equivalent derivation always remains: the attacker constructs a pair from its
+components instead of coercing it, derives each message once, and so on. In
+Tamalean's terms these are *redundancy criteria*, and the traces a model's
+criteria keep are its *non-redundant* traces: Tamarin's normal-form conditions
+(CSF'12, §V-C, N1–N7) are redundancy criteria in this sense, and its normal
+dependency graphs are the non-redundant traces.
+
+Tamalean states every lemma over every trace (`ModuloTheory.Holds`), whether it
+is written with `tamarinProperty`, read from a `.spthy` file, or written by
+hand. For a formula that mentions no `KU` action, whose time quantifiers are all
+guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
+Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
+silent steps, which such a formula cannot see (Tamarin's Lemma 19; in Tamalean
+this bridge is proved so far only for criteria whose elimination changes no
+trace, see below). For a lemma that mentions `KU` the readings may differ:
+
+- an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
+  unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
+  (the `fail_if_success` in `CertifiedProofs.lean`);
+- an exists-trace lemma with `KU` is at most as strong as Tamarin's.
+
+A lemma can be stated by hand over the model's non-redundant traces, as a
+fallback for Tamarin's exact reading:
+`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
+`NonRedundantTraces.lean` has examples). There is no DSL or `.spthy` syntax for
+it. It refers to the criteria of the `HasRedundancyCriteria` instance in scope,
+so what such a theorem means depends on the criteria the model declares; a
+lemma stated over every trace never does.
+
+**Every model's criteria are empty yet.** The frontend registers
+`RedundancyCriteria.none` for every model it generates, Diffie-Hellman, xor and
+multiset models included, so a statement over non-redundant traces says no more
+than one over every trace, and the example above is unprovable either way.
+Tamarin's conditions are to come as built-in criteria, pairing first. A model
+may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
+author proves only trace-level facts: the elimination keeps the trace valid,
+establishes the criterion, keeps the earlier ones, and keeps the labels that are
+not `KU` actions). The soundness of a lemma over every trace never depends on the
+criteria; they only affect proof search. The bridge from every trace to the non-redundant ones is proved
+for criteria whose elimination changes no trace
+(`RedundancyCriteria.holds_iff_of_eliminate_id`), not yet for criteria in
+general, which needs Tamarin's Lemma 19 (a guarded formula sees only the labels
+an elimination keeps).
+
+The tactics decide once per goal which traces to refute it over. A bridgeable
+lemma of a model whose criteria the bridge applies to, and a statement over
+non-redundant traces, are entered over non-redundant traces by `refute_enter`
+(which has no plan) and `check_open_partial` (whose open leaves the user
+proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
+proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
+the bridge. `certify`, `check`
+and `check_open` prove them over every trace unless the plan uses a reduction
+that needs non-redundant traces (`Plan.needsNonRedundant`), and there is no such
+reduction yet; so their proofs do not go through non-redundant traces, and a
+statement over non-redundant traces is proved through
+`holdsNonRedundant_of_holds`. Every other goal, a lemma that mentions `KU` among
+them, is refuted over every trace. `set_option tamalean.redundancyBridge false`
+switches the bridge off, for debugging and regression comparison only.
+
+## 9. Trace reasoning not currently automated
 
 The active checker does not provide general automation for:
 
@@ -620,7 +686,7 @@ The active checker does not provide general automation for:
 Some supporting results exist for linear/fresh collisions and hidden-parameter
 renaming, but they are not a general trace constraint solver.
 
-## 9. MinimalPSK property status
+## 10. MinimalPSK property status
 
 In `TamaleanMinimalExample`:
 
@@ -646,7 +712,7 @@ In `TamaleanMinimalExample`:
 Every `minimal.spthy` lemma that holds is now covered. The stored plans'
 fresh-meta indices depend on the checker's deterministic freshening.
 
-## 10. Rough difficulty of lifting matcher limitations
+## 11. Rough difficulty of lifting matcher limitations
 
 There are three materially different targets:
 
@@ -677,7 +743,7 @@ substitution must be threaded through the context and its soundness proof.
 Equational or variant unification is a separate, substantially larger research
 stage.
 
-## 11. Status of older design documents
+## 12. Status of older design documents
 
 The other root Markdown files are partly historical records. In particular:
 

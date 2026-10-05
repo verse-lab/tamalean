@@ -86,6 +86,16 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
   let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
   return (htr, hfu)
 
+/-- The criteria `R` and the hypothesis `hnonredundant : R.NonRedundant dt` of an interactive goal
+entered over non-redundant traces (by `refute_enter`, on a goal that admits them), or `none` on a
+goal entered over every trace.  The step tactics check their reductions with
+`checkReductionPrunedR` on the first kind. -/
+def recoverNonRedundantHyp? : MetaM (Option (Expr × FVarId)) := do
+  let mut fvars := #[]
+  for ldecl in (← getLCtx) do
+    unless ldecl.isImplementationDetail do fvars := fvars.push ldecl.fvarId
+  nonRedundantHyp? fvars
+
 /-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
 `⊢ CtxRealized registry dt ctx → False`. -/
 def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := do
@@ -189,12 +199,12 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     tailList ← mkAppM ``List.cons #[hd, tailList]
   return acc
 
-/-- The development mode's proof of `checkPlan registry refs ctx plan = true`
-(`tamalean.nativeCheck`): compiled code evaluates the check, as `native_decide` does, and a
-`native_decide` axiom records its result.  Logs the warning every use must carry. -/
-def nativeCheckPlan (registry refsExpr ctx planExpr : Expr) : MetaM Expr := do
+/-- The development mode's proof of `chk = true`, for `chk` the check of a plan
+(`checkPlan registry refs ctx plan`, or `checkPlanR`) (`tamalean.nativeCheck`): compiled code
+evaluates the check, as `native_decide` does, and a `native_decide` axiom records its result.
+Logs the warning every use must carry. -/
+def nativeCheckPlan (chk : Expr) : MetaM Expr := do
   logWarning "tamalean.nativeCheck: this proof relies on the Lean compiler (development mode)"
-  let chk ← mkAppM ``checkPlan #[registry, refsExpr, ctx, planExpr]
   match ← nativeEqTrue `native_decide chk with
   | .success prf => return prf
   | .notTrue =>
@@ -207,22 +217,47 @@ plan `planExpr`, through `checkPlan_sound`, exactly as a stored plan would be: i
 `checkPlan … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
 allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certify` funnel
 through it.  Under `tamalean.nativeCheck` compiled code proves the premise instead
-(`nativeCheckPlan`). -/
+(`nativeCheckPlan`).
+
+On a leaf entered over non-redundant traces, a plan that uses a reduction needing them is checked
+with `checkPlanR` through `checkPlanR_sound`; any other plan is checked as on every trace, and
+`hnonredundant` stays unused. -/
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr planExpr : Expr) : MetaM Unit := do
+  let nonRedundant? ← match ← recoverNonRedundantHyp? with
+    | some n => do
+        let needs ← planNeedsNonRedundant planExpr
+        pure (if needs then some n else none)
+    | none => pure none
+  let chk ← match nonRedundant? with
+    | none => pure (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
+    | some (R, _) =>
+        pure (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, R, ctx, planExpr])
   let hchk ← if tamalean.nativeCheck.get (← getOptions) then
-      nativeCheckPlan registry refsExpr ctx planExpr
+      nativeCheckPlan chk
     else
       pure (mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true))
-  g.assign (mkAppN (mkConst ``checkPlan_sound)
-    #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+  match nonRedundant? with
+  | none =>
+      g.assign (mkAppN (mkConst ``checkPlan_sound)
+        #[sig, registry, refsExpr, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
+  | some (R, hn) =>
+      g.assign (mkAppN (mkConst ``checkPlanR_sound)
+        #[sig, registry, refsExpr, R, dt, ← mkValidTrace registry dt htr hfu, .fvar hn, planExpr,
+          ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
 returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
-Fails if the reduction does not apply.  This is the verified core of `rstep`. -/
+Fails if the reduction does not apply.  This is the verified core of `rstep`.
+
+On a leaf entered over non-redundant traces the reduction is checked with
+`checkReductionPrunedR`, through `checkReductionPrunedR_step`. -/
 def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr rExpr : Expr) : TacticM (List MVarId) := do
-  let scrut ← mkAppM ``checkReductionPruned #[registry, refsExpr, ctx, rExpr]
+  let nonRedundant? ← recoverNonRedundantHyp?
+  let scrut ← match nonRedundant? with
+    | none => mkAppM ``checkReductionPruned #[registry, refsExpr, ctx, rExpr]
+    | some (R, _) => mkAppM ``checkReductionPrunedR #[registry, refsExpr, R, ctx, rExpr]
   let scrutV ← kernelWhnf scrut
   let ctxsExpr ← match_expr scrutV with
     | Option.some _ l => pure l
@@ -240,8 +275,14 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     mvars := mvars.push m.mvarId!
     pfs := pfs.push m
   let hcases ← mkMemForall registry dt sig litCtxs pfs
-  g.assign (← mkAppM ``checkReductionPruned_step
-    #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
+  match nonRedundant? with
+  | none =>
+      g.assign (← mkAppM ``checkReductionPruned_step
+        #[registry, refsExpr, .fvar htr, .fvar hfu, ctx, rExpr, litList, hred, hcases])
+  | some (R, hn) =>
+      g.assign (← mkAppM ``checkReductionPrunedR_step
+        #[registry, refsExpr, R, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr, litList,
+          hred, hcases])
   return mvars.toList
 
 /-! ## Rebuilding the search's answers as terms
@@ -509,12 +550,15 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
       (← mkAppOptM ``Plan.close #[some sig, some closer])
     replaceMainGoal []
 
-/-- Enter interactive refutation mode: reflect the goal into its seed context. -/
-def refuteEnterCore (refsStx? : Option Syntax) : TacticM Unit := do
+/-- Enter interactive refutation mode: reflect the goal into its seed context, over the traces
+`mode?` names (else over non-redundant traces when the goal admits them, with the hypothesis
+`hnonredundant`). -/
+def refuteEnterCore (refsStx? : Option Syntax) (mode? : Option EntryMode := none) :
+    TacticM Unit := do
   let refsStx : Syntax ← match refsStx? with
     | some s => pure s
     | none   => pure (← `(TamaleanCore.DefaultSources.sources)).raw
-  checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none
+  checkOpenCore (partialLeaves := false) (deReflect := false) refsStx none mode?
 
 /-! ## Greedy combinators
 
@@ -778,15 +822,28 @@ private unsafe def evalPlanReportImpl (e : Expr) : MetaM (Except String Checker.
 private def evalPlanReport (_e : Expr) : MetaM (Except String Checker.PlanD) :=
   return .error "not evaluated"
 
-/-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
-leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
-as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`. -/
-private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat) : TacticM Unit := do
+/-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`. -/
+private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
+    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) plan
+  replaceMainGoal []
+
+/-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
+leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
+as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
+
+`reenter?` enters the goal again over non-redundant traces, for `certify` on a goal it entered
+over every trace although it admits them: it is run when the plan uses a reduction that needs
+non-redundant traces, and the plan closes the leaf it leaves. -/
+private def certifyCurrentLeafCore (tacticName failureHint : String)
+    (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none) :
+    TacticM Unit := do
+  let g ← getMainGoal
+  let plan ← g.withContext do
+    let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx?
     let fuelE := mkNatLit fuel
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
@@ -797,8 +854,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       | .ok d => pure d
       | .error msg => throwError "{tacticName}: {msg}\n{failureHint}"
     let sc ← mkSymCtx tacticName sig registry
-    closeWithPlan g sig registry dt ctx htr hfu refsExpr (← planE sc planD)
-  replaceMainGoal []
+    planE sc planD
+  if let some reenter := reenter? then
+    if ← planNeedsNonRedundant plan then
+      reenter
+      if (← getGoals).isEmpty then return
+  closeCurrentLeaf refsStx? plan
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
@@ -814,16 +875,28 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     refsStx? fuel
 
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
-`DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel. -/
+`DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
+
+The goal is entered over every trace.  If it admits non-redundant traces and the plan uses a
+reduction that needs them, it is entered again over them, and the plan is checked there with
+`checkPlanR`; otherwise the proof does not go through non-redundant traces at all. -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  refuteEnterCore refsStx?
+  let admitsNonRedundant := (← preferredMode (← getMainGoal)) == .nonRedundant
+  let saved ← saveState
+  refuteEnterCore refsStx? (mode? := some .allTraces)
   if (← getGoals).isEmpty then return
   seedWithClause lemmasStx?
+  let reenter? : Option (TacticM Unit) := if admitsNonRedundant then
+      some do
+        saved.restore
+        refuteEnterCore refsStx? (mode? := some .nonRedundant)
+        unless (← getGoals).isEmpty do seedWithClause lemmasStx?
+    else none
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel
+    refsStx? fuel reenter?
 
 /-! ## Tactic surface
 
