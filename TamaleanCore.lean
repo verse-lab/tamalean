@@ -51,7 +51,9 @@ import TamaleanCore.Search.PlanEncoding
 import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Proof.Checker.RedundancyChecker
+import TamaleanCore.Proof.Checker.RedundancyPairing
 import TamaleanCore.Proof.Checker.RedundancyPatterns
 import TamaleanCore.Proof.Checker.Refutation
 import TamaleanCore.Proof.Checker.RefutationChecker

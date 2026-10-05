@@ -23,6 +23,7 @@ with a Lean expert. Performance is a first-class criterion here.
 - **`TamaleanCore/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound` (or `checkPlanR_sound`, over non-redundant traces).
 - **`TamaleanCore/NonRedundant/Redundancy.lean`, `TamaleanCore/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`).
 - **`TamaleanCore/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
+- **`TamaleanCore/Proof/Checker/RedundancyPairing.lean`, `RedundancyBuiltin.lean`** — the built-in criteria every model declares (`Builtin.criteria`): pairing, Tamarin's normal-form condition N2, for transparent constructors such as `pair` (`pairingCriterion`: no `coerce` of a transparent application), its redundancy elimination (`pairingEliminate`, which derives the coerced application from its components), the forbidden pattern `illegalCoerce`, and the checker's evidence for eager splitting (`Builtin.evidence`, from `transparentSplit`, for models whose normalizer is structural).
 - **`TamaleanCore/Proof/Checker/RedundancyPatterns.lean`** — forbidden patterns (`ForbiddenPattern`, a context no non-redundant trace realizes, which `checkCloserR` closes) for criteria on single steps, facts and ordered pairs of steps (`ofStep`, `ofFact`, `ofPair`).
 - **`TamaleanCore/NonRedundant/TraceSurgery.lean`** — the lemmas redundancy eliminations are proved with: rewriting a trace step by step and the simulation lemma for its runs (`GSteps.rewrite`), removal, insertion and replacement of steps, `kuFreeLabels` of rewritten traces, fresh-name uniqueness from `kuFreeLabels`, and the criterion shapes (`StepLocal`, `PairwiseOrdered`, `ConclusionOnly`) with what each pass keeps.
 - **`TamaleanCore/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
@@ -53,18 +54,23 @@ guarded, closed (`TraceFormula.bridgeableB`) — that is to make holding on ever
 trace and on every non-redundant trace the same (Tamarin's Lemma 19), so that the
 tactics may refute such a lemma over non-redundant traces, where the checker may
 use what the criteria rule out (`checkPlanR`, which accepts every plan `checkPlan`
-accepts, and also closes a leaf by a forbidden pattern of the criteria). The bridge is proved for all criteria
+accepts, also closes a leaf by a forbidden pattern of the criteria, and splits a
+logged `KU` of a pair into its components' when the checker has the evidence for the
+criteria, `ReductionEvidence`, `Reduction.kuImplicit`). The bridge is proved for all criteria
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
-none yet (`RedundancyCriteria.none`). The soundness of
+the built-in criteria (`Builtin.criteria`): pairing, with eager splitting for a
+model without an equational builtin. The soundness of
 a lemma over every trace never depends on the criteria. `refute_enter` (which has
 no plan) and `check_open_partial` (whose open leaves the user proves) enter a
 bridgeable lemma over non-redundant traces, so their proofs go through the bridge;
+`certify` searches it over them too, splitting pairs eagerly as Tamarin does, and
 a proof by a plan that uses no reduction needing them (`certify`, `check`,
 `check_open`) is made over every trace, so its proof term does not go through them
 at all. A lemma that mentions `KU` is always refuted
 over every trace; stating it over the model's non-redundant traces by hand
-(`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading.
+(`ModuloTheory.HoldsNonRedundant`) is the fallback for Tamarin's exact reading, and
+a failure of `certify` on such a lemma says so.
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
 tactic the negated consequent of that shallow reading is *reflected once* into a
@@ -150,14 +156,17 @@ Three distinct shallow roles, none of which is the "real" proof search:
    Shallow Lean-context reasoning, deliberately confined to the leaves.
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
-   space** — `checkReduction` is the transition, `checkCloserT` the leaf test —
-   so any plan it emits is `checkPlan`-accepted by construction. It contributes
+   space** — `checkReduction` is the transition (`checkReductionR` over
+   non-redundant traces, which also splits pairs), `checkCloserT` the leaf test —
+   so any plan it emits is `checkPlan`-accepted (or `checkPlanR`-accepted) by
+   construction. It contributes
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
-   it instantiates the context's guarded universals — the negated goal's and
-   those of lemmas seeded with `certify … with [lemmas]` (or a model's
-   `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
+   it splits a logged `KU` of a pair over non-redundant traces, as Tamarin's
+   `insertAction` does, and instantiates the context's guarded universals — the
+   negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
+   model's `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 

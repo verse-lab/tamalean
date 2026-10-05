@@ -1,7 +1,7 @@
 import TamaleanCore.Normalized.Registry
 import TamaleanCore.Syntax.Attacker
 import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.NonRedundant.Redundancy
+import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Theory.DestructorLayer
 import TamaleanCore.Theory.ACComposable
 import TamaleanCore.Normalized.ConstructorLaws
@@ -842,12 +842,30 @@ def builtinRTheory : Option String → String × String
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | _ => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
-/-- **The model's redundancy criteria** (`HasRedundancyCriteria`): none yet, which is sound for
-every theory, Diffie-Hellman, xor and multiset union included.  The criteria only affect proof
-search. -/
-def emitRedundancyCriteria (registry : String) : CommandElabM Unit :=
+/-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
+(`Builtin.criteria`), which affect proof search only.  For every model that is pairing, Tamarin's
+normal-form condition N2, for implicit pairing's `pair`, whose projection rules the attacker has
+from `fst` and `snd` (`{registry}PairingHead`, whose requirements the kernel decides once, here).
+`split?` is the list of the model's protocol rules when the registry's normalizer is structural (a
+model without an equational builtin or ground equations): the model then also registers the
+checker's evidence for its criteria (`Builtin.evidence`, from `SplitFacts`, decided once too), so
+that the checker over its non-redundant traces splits a logged `KU` of a pair eagerly.  Under
+Diffie-Hellman, xor, multiset union or ground equations the criteria come without that evidence:
+a construction there can cancel to a pair. -/
+def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
+    CommandElabM Unit := do
+  let head := s!"{registry}PairingHead"
+  emitCmd (s!"def {head} : TamaleanCore.TransparentHead {registry} :=\n" ++
+    "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
+      "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
+    "    TamaleanCore.AttackerRules.kuApply protocolSig .pair (by decide), by decide +kernel⟩")
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
-    "  criteria := TamaleanCore.RedundancyCriteria.none")
+    s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]")
+  if let some ps := split? then
+    emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
+      s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
+      s!"  TamaleanCore.Builtin.evidence {registry} [{head}]\n" ++
+      s!"    ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
 
 /-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
@@ -899,6 +917,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
   emitRedundancyCriteria "baseRegistry"
+    (if tables.theory.isNone then some ruleNames else none)
   emitRedundancyCriteria "registry"
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
@@ -1064,7 +1083,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)"
   -- Its redundancy criteria, for proof search.
-  emitRedundancyCriteria "registry"
+  emitRedundancyCriteria "registry" (if tables.theory.isNone then some ruleNames else none)
   emitCmd s!"end {nm}"
   return tables
 

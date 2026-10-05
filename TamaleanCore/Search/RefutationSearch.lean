@@ -1,4 +1,5 @@
 import TamaleanCore.Proof.Checker.RefutationChecker
+import TamaleanCore.Proof.Checker.RedundancyChecker
 import TamaleanCore.Proof.Uniqueness.LinearCollision
 import TamaleanCore.Search.PlanEncoding
 import TamaleanCore.Search.MatchModulo
@@ -25,14 +26,24 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
+* **eager splitting** over non-redundant traces: a logged `KU` of an application of a
+  transparent constructor the model's criteria split (`RedundancyCriteria.evidence`), a pair say,
+  is split into its components' `KU` before any other move (`eagerSplitMoves`), as Tamarin's
+  `insertAction` does, and neither it nor a reachable `KU` of such a term is ever solved as a
+  goal;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
   emitting a minimal plan (`goGreedyMin`) that the kernel checks; the step tactics ask it for
   one step (`nodeStep`) or for a refutation with open leaves (`outline`).
 
+The search runs over the traces a model's redundancy criteria `R` keep when the goal was entered
+over them, and over every trace with `R := RedundancyCriteria.none`.  It uses of `R` only the
+evidence for eager splitting, and checks its plans with `checkPlanR` without the criteria's
+forbidden patterns, so that a plan that splits no pair is one `checkPlan` accepts.
+
 Being untrusted, nothing here carries a soundness obligation; the verified
-`checkPlan`/`checkPlan_sound` re-checks whatever is emitted.
+`checkPlan`/`checkPlan_sound` (or `checkPlanR`/`checkPlanR_sound`) re-checks whatever is emitted.
 -/
 
 namespace TamaleanCore.Refutation.Search
@@ -208,6 +219,9 @@ inductive PremiseGate where
   /-- A `KU` of a constructor application whose arguments are all message variables nothing
   constrains, which `lastResortMoves` does not chase. -/
   | trivial
+  /-- A `KU` of an application of a transparent constructor the criteria split: its components'
+  `KU` are logged instead (`eagerSplitMoves`), as Tamarin never solves it (`openGoals`). -/
+  | split
   deriving Inhabited
 
 /-- Whether `F` may still be chased, given the facts chased so far: `.chase`, `.chased` or
@@ -327,6 +341,56 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     { memo' with
       derived := kids.flatMap (fun c => c.take (c.length - ctx.length)) ++ memo'.derived }
   else memo'
+
+/-! ## Eager splitting of transparent constructor applications
+
+Over non-redundant traces, a model's criteria may name transparent constructors whose logged
+`KU` the checker splits into the components' `KU` (`Reduction.kuImplicit`), a pair's say.  As
+Tamarin's `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) does, the search splits such
+a `KU` as soon as it appears, before any other move, and a reachable `KU` of such a term is
+logged first (`kuLog`), so that it is split too.  Neither is ever solved as a goal: Tamarin's
+`openGoals` (`Goals.hs`) never offers the `KU` of a pair ("handled by `insertAction`"). -/
+
+/-- The criteria split the logged `KU p`: `p` is an application of a head, with its arity, their
+evidence names, at which the registry's normalizer is argument-wise (the checker's gate,
+`checkKuImplicitReduction`). -/
+def splitsKU (registry : GRuleRegistry Sig) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] :
+    Sig.GTermPattern → Bool
+  | .func f as =>
+      (ReductionEvidence.transparent (R := R)).any (fun p => p.1 == f && p.2 == as.length) &&
+        registry.theory.argwise f
+  | _ => false
+
+/-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged at a slot the
+context orders before `#j`. -/
+def splitDone (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
+  match t with
+  | .func _ as => as.all fun a => ctx.any fun c => match c with
+      | .formula (.atom true (.action (.KU a') s)) => a' == a && ctx.contains (Constraint.ltIdx s j)
+      | _ => false
+  | _ => true
+
+/-- The reachable `KU t` at `#s` is logged: the context has `KU t` logged at a slot before `#s`. -/
+def kuLoggedBefore (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom true (.action (.KU t') p)) => t' == t && ctx.contains (Constraint.ltIdx p s)
+    | _ => false
+
+/-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
+is not split yet, then `kuLog` on every reachable `KU` of such a term that is not logged yet. -/
+def eagerSplitMoves (registry : GRuleRegistry Sig) (R : RedundancyCriteria registry)
+    [ReductionEvidence R]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
+  if (ReductionEvidence.transparent (R := R)).isEmpty then [] else
+  let splits := (observedList ctx).filterMap fun (A, j) => match A with
+    | .KU t => if splitsKU registry R t && !splitDone ctx t j then some (.kuImplicit t j) else none
+    | _ => none
+  let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
+    | .KU t => if splitsKU registry R t && !kuLoggedBefore ctx t s then some (.kuLog t s)
+        else none
+    | _ => none
+  splits ++ logs
 
 /-! ## Move families
 
@@ -719,9 +783,17 @@ def unconstrainedMeta (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
   | .metaVar m => !fresh.contains m
   | _ => false
 
+/-- `p` is, after substituting the definitions `defs`, a public name: Tamarin never solves its
+`KU` either (a goal of sort `LSortPub` is no open goal, `openGoals`). -/
+def publicName (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (p : Sig.GTermPattern) :
+    Bool :=
+  match resolveN defs n p with
+  | .concrete (.const _) => true
+  | _ => false
+
 /-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
-constrains is dropped: Tamarin never solves `KU` of such a variable (it is no open goal,
-`openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on `KU` of a variable the context
+constrains, or of a public name, is dropped: Tamarin never solves `KU` of such a term (it is no
+open goal, `openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on `KU` of a variable the context
 knows to be fresh solves what Tamarin's smart ranking calls a fresh-knows goal
 (`isFreshKnowsGoal`), which it ranks before every other `KU` goal but a private function's; an
 origin on `KU` of a fresh name, which Tamarin's constraint systems do not have (their fresh
@@ -740,7 +812,7 @@ def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (R
     | .concrete (.fresh _) => true
     | _ => false
   let kept := moves.filter fun r => match kuOriginOf r with
-    | some p => !unconstrained p
+    | some p => !unconstrained p && !publicName defs n p
     | none => true
   let (others, ku) := kept.partition fun r => (kuOriginOf r).isNone
   let (freshKU, restKU) := ku.partition fun r => (kuOriginOf r).any freshValue
@@ -882,12 +954,14 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 
 /-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
 at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
-anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through. -/
-def originMove? (ctx : Ctx Sig) (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId)
-    (r : Reduction Sig) : Option (Reduction Sig) :=
+anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through.  A `KU`
+the criteria split (`split`) has no origin move: its split solves it. -/
+def originMove? (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig)
+    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig) : Option (Reduction Sig) :=
   if hasRuleAt ctx s then none else
   match A with
   | .KU t =>
+      if split t then none else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
       -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
@@ -900,12 +974,13 @@ def originMove? (ctx : Ctx Sig) (memo : Memo Sig) (A : GActionPattern Sig) (s : 
 /-- `actionOrigin A` for observed actions whose slot carries no rule identity
 yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
 observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
-def actionOriginMoves (ctx : Ctx Sig) (memo : Memo Sig := {}) : List (Reduction Sig) :=
+def actionOriginMoves (split : Sig.GTermPattern → Bool) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
+    List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
-  (newest.filterMap fun (A, s) => originMove? ctx memo A s (.actionOrigin A))
+  (newest.filterMap fun (A, s) => originMove? split ctx memo A s (.actionOrigin A))
   ++ (obs.filterMap fun (A, s) =>
-    if newest.contains (A, s) then none else originMove? ctx memo A s (.actionOriginAt A s))
+    if newest.contains (A, s) then none else originMove? split ctx memo A s (.actionOriginAt A s))
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -955,9 +1030,13 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
 
 /-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton is chased at most
 `chaseBound` times per path (loop backstop), an attacker fact only when a refinement abstracts
-it, and a fact whose schema is a last resort is left to `lastResortMoves`. -/
+it, and a fact whose schema is a last resort is left to `lastResortMoves`.  A `KU` the criteria
+`R` split is never chased: its components' `KU` are logged instead. -/
 def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig) : PremiseGate :=
+    (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig) :
+    PremiseGate :=
+  if (match F with | .KU t => splitsKU registry R t | _ => false) then .split else
   match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
   | .chase =>
       if isAttackerFact F && !hasRefinement registry refs ctx F then .noSource
@@ -968,10 +1047,11 @@ def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 /-- `producer F` frontmost-first over the reachable facts `premiseGate` chases; `.Fr` facts are
 demoted last (their producer is the attacker's `fr`, which logs only the built-in `Fresh`). -/
 def producerMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
-    List (Reduction Sig) :=
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig)
+    (memo : Memo Sig) : List (Reduction Sig) :=
   let facts := dedupFirst (factInStateList ctx)
-  let allowed := facts.filter fun (F, _) => premiseGate registry refs ctx memo F matches .chase
+  let allowed := facts.filter fun (F, _) => premiseGate registry refs R ctx memo F matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
@@ -999,8 +1079,9 @@ def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- Whether `lastResortMoves` chases the fact `F`, whose schema is a last resort, given its
 `worth` test: at most `lastResortBound` such chases per path, then as `premiseGate`. -/
 def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (memo : Memo Sig) (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) :
-    PremiseGate :=
+    (R : RedundancyCriteria registry) [ReductionEvidence R] (ctx : Ctx Sig) (memo : Memo Sig)
+    (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) : PremiseGate :=
+  if (match F with | .KU t => splitsKU registry R t | _ => false) then .split else
   if lastResortBound ≤ memo.lastResortChases then .bound .lastResort memo.lastResortChases
   else if !worth F then .trivial
   else match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
@@ -1017,12 +1098,13 @@ A `KU` of a constructor application whose arguments are all message variables no
 constrains is not chased: Tamarin never solves `KU` of such a variable, and splitting the
 application would leave only those. -/
 def lastResortMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
-    List (Reduction Sig) :=
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig)
+    (memo : Memo Sig) : List (Reduction Sig) :=
   if lastResortBound ≤ memo.lastResortChases then [] else
   let worth := lastResortWorth registry ctx
   ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
-    chasedLast refs F && lastResortGate registry refs ctx memo worth F matches .chase).map
+    chasedLast refs F && lastResortGate registry refs R ctx memo worth F matches .chase).map
       fun (F, _) => .producer F
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
@@ -1182,12 +1264,14 @@ With Tamarin's order for the premises, the action goals and the `KU` goals at on
 fails, and the plans are those of the first item's Tamarin position, except DH's two injective
 agreements, one step larger each. -/
 def chaseMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
-    List (Reduction Sig) :=
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig)
+    (memo : Memo Sig) : List (Reduction Sig) :=
   -- a disjunction an instance left that genuinely branches waits (`deferSplit`)
   let (late, early) := (formulaMoves ctx memo).partition (deferSplit registry ctx memo)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
-  let (origins, freshKU, kuOrigins) := kuDiscipline registry ctx (actionOriginMoves ctx memo)
+  let (origins, freshKU, kuOrigins) :=
+    kuDiscipline registry ctx (actionOriginMoves (splitsKU registry R) ctx memo)
   let main :=
     consumesMoves registry ctx
     ++ origins
@@ -1195,7 +1279,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
     -- renaming copy of a fact would only be chased again
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
-    ++ producerMoves registry refs ctx memo
+    ++ producerMoves registry refs R ctx memo
   let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition memo.derivedTarget
@@ -1336,13 +1420,24 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
-progress, paired with their successor contexts, in ranking order.  Before the first step, a
-move that applies the goal's equations (`equationMoves`) is returned first and alone; then a
-saturation move (`saturationMove?`).  The chases of last-resort schemas come only when nothing
-else is accepted. -/
+progress, paired with their successor contexts, in ranking order.  An eager split the criteria
+`R` make sound (`eagerSplitMoves`) is returned first and alone; then, before the first step, a
+move that applies the goal's equations (`equationMoves`); then a saturation move
+(`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
+accepted. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
-    List (Reduction Sig × List (Ctx Sig)) :=
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig)
+    (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
+  -- eager splitting first, and alone: Tamarin splits a pair's `KU` as soon as it appears
+  let eager := (eagerSplitMoves registry R ctx).findSome? fun r =>
+    match checkReductionPrunedR registry refs R ctx r with
+    | some [] => some [(r, [])]
+    | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none
+    | none => none
+  match eager with
+  | some m => m
+  | none =>
   -- the goal's equations first, and alone: Tamarin solves them before any goal
   let solved := (equationMoves registry ctx).findSome? fun r =>
     match checkReductionPruned registry refs ctx r with
@@ -1363,7 +1458,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
     | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
     | some ctxs => if progresses ctx ctxs then some (r, ctxs) else none
     | none => none
-  let all := (chaseMoves registry refs ctx memo).filterMap accept
+  let all := (chaseMoves registry refs R ctx memo).filterMap accept
   let wins := all.filter (·.2.isEmpty)
   if !wins.isEmpty then wins ++ all.filter (fun m => !m.2.isEmpty)
   else
@@ -1373,7 +1468,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
       | [] => (splitEqMoves registry ctx).filterMap accept
       | s => s
     match splits ++ all with
-    | [] => (lastResortMoves registry refs ctx memo).filterMap accept
+    | [] => (lastResortMoves registry refs R ctx memo).filterMap accept
     | ms => ms
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
@@ -1401,6 +1496,8 @@ and `rewriteObserved` only from `equationMoves`; the closing suffix builds its o
 def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
+  -- eager splitting is simplification too, and ends: every split is of a smaller term
+  | .kuImplicit _ _ => true
   | _ => false
 
 /-! ## Debug aids (test-file only) -/
@@ -1449,6 +1546,7 @@ def reductionTag : Reduction Sig → String
   | .kuLog _ _ => "kuLog"
   | .kuFact _ _ => "kuFact"
   | .inLog _ _ => "inLog"
+  | .kuImplicit _ _ => "kuImplicit"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -1518,7 +1616,9 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
 needs. -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
-  let (ctx0, ms0) := applyPhase registry refs ctx (producerMoves registry refs ctx {})
+  -- the closing suffix is the same over every trace and over non-redundant traces
+  let (ctx0, ms0) := applyPhase registry refs ctx
+    (producerMoves registry refs RedundancyCriteria.none ctx {})
   let (ctx1a, ms1a) := applyPhase registry refs ctx0
     (freshUniqueMovesE registry ctx0 ++ chainUniqueMoves registry ctx0
       ++ consumerCollideMoves registry ctx0)
@@ -1542,15 +1642,19 @@ the continuation is already minimal where it stands, so re-minimizing it here (a
 `minimizeChain` does for a closing suffix) would re-check the same subtree once per
 ancestor, which on a deep plan costs more than the search. -/
 def dropStep (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Plan Sig
-  | .reduce r [sub] => if checkPlan registry refs ctx sub then sub else .reduce r [sub]
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) :
+    Plan Sig → Plan Sig
+  | .reduce r [sub] =>
+      if checkPlanR registry refs R.withoutPatterns ctx sub then sub else .reduce r [sub]
   | p => p
 
 /-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
 dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
 `freeSaturation` saturation steps on it cost none (`Memo.freeStep`). -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] :
     Nat → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, ctx, memo =>
     if leafCloses registry ctx then .ok (.close .contra)
@@ -1560,7 +1664,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
         match fuel with
         | 0 => .error [{ ctx, memo, fuelOut := true }]
         | fuel + 1 =>
-          match acceptedMoves registry refs ctx memo with
+          match acceptedMoves registry refs R ctx memo with
           | [] => .error [{ ctx, memo, fuelOut := false }]
           | (r, ctxs) :: _ =>
             let memo' := Memo.update registry refs ctx memo r
@@ -1568,9 +1672,9 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
             -- `freeSaturation` on a path cost no fuel
             let fuel' := if memo.freeStep r then fuel + 1 else fuel
             match combineBranches ctx r ctxs.length 0 (ctxs.map fun c =>
-                goGreedyMin registry refs fuel' c memo') with
+                goGreedyMin registry refs R fuel' c memo') with
             | .error ls => .error ls
-            | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
+            | .ok subs => .ok (dropStep registry refs R ctx (.reduce r subs))
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
@@ -1580,23 +1684,26 @@ not close, the report names the most telling (`SearchGoals.pickFailure`), and no
 runs.  A lemma can cost plan size: every useful instance is taken, and one that the proof turns
 out not to need stays in the plan when later steps open what it added. -/
 def synthPlanE (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Except (List (OpenLeaf Sig)) (Plan Sig) :=
-  goGreedyMin registry refs fuel ctx {}
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (fuel : Nat)
+    (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
+  goGreedyMin registry refs R fuel ctx {}
 
 /-- `synthPlanE`'s plan, minimal and encoded. -/
 def synthPlanData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Option Checker.PlanD :=
-  match synthPlanE registry refs fuel ctx with
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (fuel : Nat)
+    (ctx : Ctx Sig) : Option Checker.PlanD :=
+  match synthPlanE registry refs R fuel ctx with
   | .ok plan => Checker.encodePlan registry plan
   | .error _ => none
 
 /-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Option (Plan Sig) :=
-  (synthPlanE registry refs fuel ctx).toOption
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (fuel : Nat)
+    (ctx : Ctx Sig) : Option (Plan Sig) :=
+  (synthPlanE registry refs R fuel ctx).toOption
 
 /-! ## What the step tactics ask
 
@@ -1646,7 +1753,8 @@ outline itself, so it is not recorded), and a node whose cases all close is
 one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan).  Fuel
 is spent as there: the first `freeSaturation` saturation steps on a path cost none. -/
 partial def outline (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] :
     Nat → Ctx Sig → Memo Sig → Outline Sig
   | fuel, ctx, memo =>
     match closingPlan? registry refs ctx with
@@ -1655,14 +1763,14 @@ partial def outline (registry : GRuleRegistry Sig)
       match fuel with
       | 0 => .stuck { ctx, memo, fuelOut := true }
       | fuel + 1 =>
-        match acceptedMoves registry refs ctx memo with
+        match acceptedMoves registry refs R ctx memo with
         | [] => .stuck { ctx, memo, fuelOut := false }
         | (r, ctxs) :: _ =>
           let memo' := Memo.update registry refs ctx memo r
           let fuel' := if memo.freeStep r then fuel + 1 else fuel
-          let subs := ctxs.map fun c => outline registry refs fuel' c memo'
+          let subs := ctxs.map fun c => outline registry refs R fuel' c memo'
           match Outline.allClosed subs with
-          | some ps => .closed (dropStep registry refs ctx (.reduce r ps))
+          | some ps => .closed (dropStep registry refs R ctx (.reduce r ps))
           | none => .step r subs
 
 end TamaleanCore.Refutation.Search

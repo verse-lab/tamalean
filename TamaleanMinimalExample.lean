@@ -24,6 +24,7 @@ import TamaleanMinimalExample.NoIEquality
 import TamaleanMinimalExample.NonceSecrecy
 import TamaleanMinimalExample.NonceSources
 import TamaleanMinimalExample.NonRedundantTraces
+import TamaleanMinimalExample.Pairing
 import TamaleanMinimalExample.Pattern
 import TamaleanMinimalExample.Properties
 import TamaleanMinimalExample.RefutationPlans

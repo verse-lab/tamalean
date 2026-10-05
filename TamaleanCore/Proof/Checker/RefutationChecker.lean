@@ -1668,6 +1668,8 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .openExistsFormula phi => checkOpenExistsFormula ctx phi
   | .chainUnique A nPat chain off =>
       checkChainUniqueReduction registry ctx A nPat chain off
+  -- sound only on non-redundant traces (`checkReductionR`)
+  | .kuImplicit _ _ => none
 
 /-- Normalized term-pattern evaluation is congruent under pointwise equality
 modulo the selected theory. -/
@@ -3769,6 +3771,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
   | inLog t s =>
       exact checkInLogReduction_sound registry htr ctx t s ctxs
         (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | kuImplicit t j => simp [checkReduction] at hred
   | openExistsMsg φ =>
       simp only [checkReduction, checkOpenExistsMsg] at hred
       split_ifs at hred with hm

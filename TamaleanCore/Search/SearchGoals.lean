@@ -164,7 +164,8 @@ matches it but {why}"
 actions, its reachable facts, the pending instance of a guarded universal, and the equations a
 move solves, each with its status as the move generators' gates decide it. -/
 def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (memo : Memo Sig) : List (GoalKey Sig × GoalStatus Sig) :=
+    (R : RedundancyCriteria registry) [ReductionEvidence R] (ctx : Ctx Sig) (memo : Memo Sig) :
+    List (GoalKey Sig × GoalStatus Sig) :=
   let status := moveStatus registry refs ctx
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
@@ -182,17 +183,18 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let newest := dedupFirst obs
   let actions := obs.eraseDups.map fun (A, s) =>
     let r := if newest.contains (A, s) then Reduction.actionOrigin A else .actionOriginAt A s
-    (GoalKey.action A s, match originMove? ctx memo A s r with
+    (GoalKey.action A s, match originMove? (splitsKU registry R) ctx memo A s r with
       | none => GoalStatus.solved
       | some m =>
-          -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable
-          if (kuOriginOf m).any (unconstrainedMeta defs n fresh) then .trivial
+          -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
+          if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
+          then .trivial
           else if !notSent ctx memo m then .solved
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (dedupFirst (factInStateList ctx)).map fun (F, s) =>
-    let gate := match premiseGate registry refs ctx memo F with
-      | .lastResort => lastResortGate registry refs ctx memo worth F
+    let gate := match premiseGate registry refs R ctx memo F with
+      | .lastResort => lastResortGate registry refs R ctx memo worth F
       | g => g
     (GoalKey.premise F s,
       if !notSent ctx memo (.producer F) then GoalStatus.solved else
@@ -201,6 +203,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       -- proposed, as a fact `premiseGate` lets through)
       | .chase | .lastResort => status (.producer F)
       | .chased => .solved
+      -- split into its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does
+      | .split => .solved
       | .bound which count => .blocked (.bound which count)
       | .trivial => .trivial
       | .noSource =>
@@ -245,12 +249,13 @@ def DeadEnd.ofGoals (goals : List (GoalKey Sig × GoalStatus Sig)) : DeadEnd Sig
 /-- The dead end of an open leaf, with its goal table: out of fuel with the next move when the
 fuel ran out where a move is accepted, else as its goal table says. -/
 def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (l : OpenLeaf Sig) : DeadEnd Sig × List (GoalKey Sig × GoalStatus Sig) :=
-  let next := if l.fuelOut then (acceptedMoves registry refs l.ctx l.memo).head? else none
+    (R : RedundancyCriteria registry) [ReductionEvidence R] (l : OpenLeaf Sig) :
+    DeadEnd Sig × List (GoalKey Sig × GoalStatus Sig) :=
+  let next := if l.fuelOut then (acceptedMoves registry refs R l.ctx l.memo).head? else none
   match next with
   | some (r, _) => (.fuel (some r), [])
   | none =>
-      let goals := openGoals registry refs l.ctx l.memo
+      let goals := openGoals registry refs R l.ctx l.memo
       (DeadEnd.ofGoals goals, goals)
 
 /-! ## Failures -/
@@ -523,8 +528,9 @@ def maxOtherLeaves : Nat := 12
 /-- The failure to report among the open leaves of a search: the first leaf whose dead end
 ranks highest, with the headlines of the others (`DeadEnd.headline`). -/
 def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (leaves : List (OpenLeaf Sig)) : Option (Failure Sig) :=
-  let judged := leaves.zipIdx.map fun (l, i) => (l, leafDeadEnd registry refs l, i)
+    (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (leaves : List (OpenLeaf Sig)) : Option (Failure Sig) :=
+  let judged := leaves.zipIdx.map fun (l, i) => (l, leafDeadEnd registry refs R l, i)
   (firstBest (fun x => x.2.1.1.priority) judged).map fun (l, (d, goals), i) =>
     { deadEnd := d, leaf := l.ctx, memo := l.memo, path := l.path, others := goals
       rest := (judged.filter (·.2.2 != i)).map fun (l', (d', goals'), _) =>
@@ -560,9 +566,10 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 
 /-- A failure's report: its dead end, the path to its leaf, the leaf, the leaf's other open
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
-when a whole search ran. -/
+when a whole search ran; `notes` are printed after the dead end's details (the mode note of a
+lemma the bridge to non-redundant traces does not apply to, `bridgeNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
-    (fuel : Option (Nat × String) := none) : String :=
+    (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
   let (headline, details) := f.deadEnd.lines registry pr f.leaf f.others fuel
   let reported := match f.deadEnd with
@@ -583,7 +590,7 @@ def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
   let graph := ((renderText (buildGraphWith pr (displayCtx registry f.leaf))).splitOn "\n").filter
     (!·.isEmpty)
   String.intercalate "\n" <|
-    headline :: details.map ("  " ++ ·) ++ path
+    headline :: details.map ("  " ++ ·) ++ notes ++ path
       ++ "leaf (~?n is fresh, $?n public; definitions substituted):" :: graph
       ++ (if others.isEmpty then [] else "other goals of this leaf that are not solved:" :: others)
       ++ rest
@@ -591,8 +598,8 @@ def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
 /-- The dead end of the leaf `ctx`, as the step tactics see it (an empty path, a fresh memo),
 when no move is accepted there. -/
 def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) : Failure Sig :=
-  let goals := openGoals registry refs ctx {}
+    (R : RedundancyCriteria registry) [ReductionEvidence R] (ctx : Ctx Sig) : Failure Sig :=
+  let goals := openGoals registry refs R ctx {}
   { deadEnd := DeadEnd.ofGoals goals, leaf := ctx, memo := {}, path := [], others := goals }
 
 /-! ## What the tactics ask
@@ -601,19 +608,40 @@ def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 failure comes back as its report (`Failure.render`), rendered here, in compiled code: only the
 string leaves the search. -/
 
-/-- `synthPlanE`, encoded for transport out of the elaborator, or the report of its failure
-(`pickFailure`); `raise` says how to run it again with more fuel. -/
+/-- **The note on a failure of a lemma the bridge to non-redundant traces does not apply to**, for
+a model whose criteria have hooks: the search ran over every trace, `why` says why the bridge does
+not apply, and the note says how to state the lemma over the model's non-redundant traces (for a
+lemma that mentions `KU`, Tamarin's reading of it).  The note is static: it runs no search, so it
+says nothing of whether that statement holds.  `mentionsKU` adds the advice to restate the lemma
+without `KU`. -/
+def bridgeNote (why : String) (mentionsKU : Bool) : String :=
+  let reading := if mentionsKU then
+      "Tamarin reads such a lemma over its normal dependency graphs, where it may hold although \
+it fails over all traces.  To prove that reading, state the theorem as \
+`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, \
+e.g. with `K`, the action logged when the attacker sends a message"
+    else
+      "Over the model's non-redundant traces it may hold although it fails over all traces; to \
+state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registry \
+(tamarinFormula …)`"
+  s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
+apply: {why}.  {reading}."
+
+/-- `synthPlanE` over the traces the criteria `R` keep, encoded for transport out of the
+elaborator, or the report of its failure (`pickFailure`), with the `notes` after its dead end's
+details; `raise` says how to run it again with more fuel. -/
 def synthPlanReport (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (raise : String) :
-    Except String Checker.PlanD :=
-  match synthPlanE registry refs fuel ctx with
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (fuel : Nat) (ctx : Ctx Sig) (raise : String)
+    (notes : List String := []) : Except String Checker.PlanD :=
+  match synthPlanE registry refs R fuel ctx with
   | .ok plan =>
       match Checker.encodePlan registry plan with
       | some d => .ok d
       | none => .error "the synthesized plan could not be encoded"
   | .error leaves =>
-      match pickFailure registry refs leaves with
-      | some f => .error (f.render registry (some (fuel, raise)))
+      match pickFailure registry refs R leaves with
+      | some f => .error (f.render registry (some (fuel, raise)) notes)
       | none => .error "the search failed without an open leaf"
 
 /-- One node action of the greedy search, encoded. -/
@@ -629,38 +657,44 @@ inductive NodeStep where
 /-- What bare `chase` does at `ctx`: what the greedy search does at its root — close the leaf if
 it closes at once, else take the first accepted move. -/
 def nodeStep (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Except String NodeStep :=
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) :
+    Except String NodeStep :=
   match closingPlan? registry refs ctx with
   | some p =>
       match Checker.encodePlan registry p with
       | some d => .ok (.closes d)
       | none => .error "the closing plan could not be encoded"
   | none =>
-      match acceptedMoves registry refs ctx {} with
+      match acceptedMoves registry refs R ctx {} with
       | (r, _) :: _ =>
           match Checker.encRed registry r with
           | some d => .ok (.move d)
           | none => .error "the chosen move could not be encoded"
-      | [] => .ok (.stuck ((nodeFailure registry refs ctx).render registry))
+      | [] => .ok (.stuck ((nodeFailure registry refs R ctx).render registry))
 
 /-- Where the search stands at `ctx`, which the closing suffix does not close: the move it would
 take next, or, when there is none, the dead end. -/
 def nodeReport (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : String :=
-  match acceptedMoves registry refs ctx {} with
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) :
+    String :=
+  match acceptedMoves registry refs R ctx {} with
   | (r, _) :: _ =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"
-  | [] => (nodeFailure registry refs ctx).render registry
+  | [] => (nodeFailure registry refs R ctx).render registry
 
 /-- The headline of the dead end at `ctx` when no move is accepted there, for the listings of
 `steps?` and `visualize`. -/
 def nodeDeadEnd? (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option String :=
-  match acceptedMoves registry refs ctx {} with
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (ctx : Ctx Sig) :
+    Option String :=
+  match acceptedMoves registry refs R ctx {} with
   | _ :: _ => none
   | [] =>
-      let f := nodeFailure registry refs ctx
+      let f := nodeFailure registry refs R ctx
       some (f.deadEnd.headline registry ctx f.others)
 
 /-- `Outline`, encoded; a stuck leaf carries the headline of its dead end. -/
@@ -671,29 +705,31 @@ inductive OutlineD where
   deriving Inhabited
 
 mutual
-def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry)) :
-    Outline Sig → Option OutlineD
+def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (R : RedundancyCriteria registry) [ReductionEvidence R] : Outline Sig → Option OutlineD
   | .closed p => (Checker.encodePlan registry p).map .closed
   | .stuck l =>
-      let (d, goals) := leafDeadEnd registry refs l
+      let (d, goals) := leafDeadEnd registry refs R l
       some (.stuck (d.headline registry l.ctx goals))
   | .step r cases => do
       let rd ← Checker.encRed registry r
-      let cs ← encodeOutlineList registry refs cases
+      let cs ← encodeOutlineList registry refs R cases
       some (.step rd cs)
-def encodeOutlineList (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry)) :
-    List (Outline Sig) → Option (List OutlineD)
+def encodeOutlineList (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (R : RedundancyCriteria registry)
+    [ReductionEvidence R] : List (Outline Sig) → Option (List OutlineD)
   | [] => some []
   | o :: os => do
-      let d ← encodeOutline registry refs o
-      let ds ← encodeOutlineList registry refs os
+      let d ← encodeOutline registry refs R o
+      let ds ← encodeOutlineList registry refs R os
       some (d :: ds)
 end
 
 /-- `outline` from the empty memo, encoded: what `refute` replays. -/
 def outlineData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Option OutlineD :=
-  encodeOutline registry refs (outline registry refs fuel ctx {})
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] (fuel : Nat)
+    (ctx : Ctx Sig) : Option OutlineD :=
+  encodeOutline registry refs R (outline registry refs R fuel ctx {})
 
 end TamaleanCore.Refutation.Search

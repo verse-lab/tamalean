@@ -14,15 +14,27 @@ the hypothesis `hn : R.NonRedundant dt`.
 It mirrors `checkPlan` node for node, and differs from it only at the reductions that need
 non-redundant traces (`Reduction.needsNonRedundant`) and at its leaf closer (`checkCloserR`),
 which also closes a leaf whose context has one of the criteria's forbidden patterns
-(`RedundancyCriteria.patterns`).  There are no such reductions yet.  So `checkPlanR` accepts every
-plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for criteria without forbidden
-patterns, exactly those on a plan that uses no such reduction (`Plan.needsNonRedundant`,
-`checkPlanR_eq_checkPlan`).  `certify`, `check` and `check_open` check a plan that uses none with
-`checkPlan` and prove the goal over every trace, so their proofs do not go through non-redundant
-traces at all; their search looks for no forbidden pattern yet.
-`refute_enter`, which has no plan, and `check_open_partial`, whose open leaves the user proves,
-enter a goal that admits non-redundant traces over them, through `checkPlanLeavesR` and
-`leavesClosedR_sound`.
+(`RedundancyCriteria.patterns`).
+
+**The reductions that need non-redundant traces** are fixed reduction kinds, each accepted only
+for criteria that have the evidence its soundness needs.  The evidence is the checker's, not the
+criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
+every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
+own (the frontend does, `Builtin.evidence`).  There is one such reduction: eager splitting of a
+transparent constructor application (`Reduction.kuImplicit`, `checkKuImplicitReduction`),
+Tamarin's `insertAction`, for the heads the evidence names (`ReductionEvidence.transparent`); its
+soundness is the evidence's `TransparentSplit` (`checkKuImplicitReduction_sound`).  The checker
+over every trace rejects it.
+
+So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
+criteria without forbidden patterns, exactly those on a plan that uses no reduction that needs
+non-redundant traces (`Plan.needsNonRedundant`, `checkPlanR_eq_checkPlan`).  `certify`, `check`
+and `check_open` check a plan that uses none with `checkPlan` and prove the goal over every
+trace, so their proofs do not go through non-redundant traces at all; a plan that splits eagerly
+is checked with `checkPlanR`, on a goal that admits non-redundant traces.  Their search looks for
+no forbidden pattern.  `refute_enter`, which has no plan, and `check_open_partial`, whose open
+leaves the user proves, enter a goal that admits non-redundant traces over them, through
+`checkPlanLeavesR` and `leavesClosedR_sound`.
 
 `checkPlan` itself and its soundness theorem are unchanged.
 -/
@@ -32,8 +44,11 @@ namespace TamaleanCore.Refutation
 variable {Sig : GProtocolSignature}
 
 /-- The reduction is sound only on non-redundant traces: the plain checker rejects it, and the
-checker over non-redundant traces (`checkPlanR`) handles it.  None is, yet. -/
-def Reduction.needsNonRedundant : Reduction Sig → Bool := fun _ => false
+checker over non-redundant traces (`checkPlanR`) handles it.  Eager splitting (`kuImplicit`) is
+the one. -/
+def Reduction.needsNonRedundant : Reduction Sig → Bool
+  | .kuImplicit _ _ => true
+  | _ => false
 
 mutual
 /-- The plan applies a reduction that is sound only on non-redundant traces. -/
@@ -50,29 +65,203 @@ end TamaleanCore.Refutation
 
 namespace TamaleanCore.Refutation.Checker
 
-open TamaleanCore
+open TamaleanCore TamaleanCore.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature}
 
+/-! ## The evidence of the reductions that need non-redundant traces -/
+
+/-- **What eager splitting of `f`-applications needs**: on every valid trace meeting `NR`, a
+logged `KU (f(a₁, …, aₙ))` with `n` arguments has each `KU aₖ` logged strictly earlier.  It
+holds when the criteria rule out that such a term was coerced from deconstruction knowledge
+(Tamarin's normal-form condition N2) and nothing but `f`'s construction rule builds one. -/
+def TransparentSplit (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (f : Sig.FunSym) (n : Nat) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (j : Nat) (hj : j < dt.length)
+    (args : List Sig.GTerm), args.length = n → GAction.KU (.func f args) ∈ (dt[j]'hj).label →
+      ∀ a ∈ args, ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU a ∈ (dt[k]'hk).label
+
+/-- Splitting that is sound on the traces meeting `NR` is sound on those meeting anything
+stronger. -/
+theorem TransparentSplit.weaken {registry : GRuleRegistry Sig}
+    {NR NR' : GDetailedTrace Sig → Prop} {f : Sig.FunSym} {n : Nat}
+    (h : TransparentSplit registry NR f n) (hw : ∀ dt, NR' dt → NR dt) :
+    TransparentSplit registry NR' f n :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
+/-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
+`R`**, kept on the checker's side: the criteria themselves know no checker.  The kernel evaluates
+only the data fields when it checks a plan; the proofs are irrelevant.  `transparent` names the
+transparent constructors, with their arity, whose applications the checker splits eagerly
+(`Reduction.kuImplicit`).  Every criteria have evidence (`ReductionEvidence.none`); a model
+registers its own for its criteria (the frontend does, `Builtin.evidence`). -/
+class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
+  /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
+  transparent : List (Sig.FunSym × Nat) := []
+  transparent_sound : ∀ p ∈ transparent, TransparentSplit registry R.NonRedundant p.1 p.2 := by
+    intro p hp; simp at hp
+
+/-- **No evidence**, which every criteria have: it enables no reduction. -/
+instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
+    (R : RedundancyCriteria registry) : ReductionEvidence R := {}
+
+/-- The evidence of criteria is evidence of the criteria that extend them. -/
+instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
+    [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
+    ReductionEvidence (R.extend S) where
+  transparent := e.transparent
+  transparent_sound p hp := (e.transparent_sound p hp).weaken fun _ h => h.1
+
+/-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
+instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
+    {R : RedundancyCriteria registry} [e : ReductionEvidence R] :
+    ReductionEvidence R.withoutPatterns where
+  transparent := e.transparent
+  transparent_sound := e.transparent_sound
+
+/-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
+evidence for a reduction. -/
+def _root_.TamaleanCore.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
+    (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
+  !R.patterns.isEmpty || !e.transparent.isEmpty
+
+/-! ## Eager splitting of transparent constructor applications -/
+
+/-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the
+first of them numbered `k`: `KU aₘ` logged at the fresh slot `#(c + k + m)`, before `#j`. -/
+def kuImplicitAdded (c : Nat) (j : TimeMetaId) : Nat → List Sig.GTermPattern → Ctx Sig
+  | _, [] => []
+  | k, a :: as => Constraint.observed (.KU a) ⟨c + k⟩ :: Constraint.ltIdx ⟨c + k⟩ j ::
+      kuImplicitAdded c j (k + 1) as
+
+theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} :
+    ∀ {k : Nat} {as : List Sig.GTermPattern} {x : Constraint Sig},
+      x ∈ kuImplicitAdded c j k as → ∃ m, ∃ hm : m < as.length,
+        x = Constraint.observed (.KU as[m]) ⟨c + k + m⟩ ∨ x = Constraint.ltIdx ⟨c + k + m⟩ j
+  | _, [], _, h => by simp [kuImplicitAdded] at h
+  | k, a :: as, x, h => by
+      simp only [kuImplicitAdded, List.mem_cons] at h
+      rcases h with rfl | rfl | h
+      · exact ⟨0, by simp, .inl (by simp)⟩
+      · exact ⟨0, by simp, .inr (by simp)⟩
+      · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded h
+        refine ⟨m + 1, by simpa using hm, ?_⟩
+        have hcm : c + (k + 1) + m = c + k + (m + 1) := by omega
+        simpa [hcm] using hx
+
+/-- **The `kuImplicit t j` reduction**: the context's logged `KU (f(a₁, …, aₙ))` at `#j`, for a
+head `f` of arity `n` the evidence `transparent` names and at which the registry's normalizer is
+argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch, which adds
+`[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  Tamarin's `insertAction` (`requiresKU`,
+`Theory/Constraint/Solver/Reduction.hs`). -/
+def checkKuImplicitReduction (registry : GRuleRegistry Sig)
+    (transparent : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  match t with
+  | .func f as =>
+      if transparent.any (fun p => p.1 == f && p.2 == as.length) && registry.theory.argwise f &&
+          ctx.contains (Constraint.observed (.KU (.func f as)) j) then
+        some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
+      else none
+  | _ => none
+
+/-- **Eager splitting is sound on the traces the evidence covers**: a context realized on a valid
+trace meeting `NR` stays realized with the arguments' logged `KU`, when every head of
+`transparent` splits on those traces (`TransparentSplit`). -/
+theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
+    (transparent : List (Sig.FunSym × Nat)) {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ p ∈ transparent, TransparentSplit registry NR p.1 p.2)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKuImplicitReduction registry transparent ctx t j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  cases t with
+  | metaVar _ => simp [checkKuImplicitReduction] at hred
+  | concrete _ => simp [checkKuImplicitReduction] at hred
+  | func f as =>
+    simp only [checkKuImplicitReduction] at hred
+    split at hred
+    case isFalse => simp at hred
+    case isTrue hg =>
+    simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hg
+    obtain ⟨⟨⟨p, hp, hpf, hpn⟩, harg⟩, hobs⟩ := hg
+    simp only [Option.some.injEq] at hred
+    subst hred
+    -- the logged `KU (f(…))` at `#j`, with its arguments normalized one by one
+    have hobs' := henv _ hobs
+    simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+      evalT_actKU] at hobs'
+    obtain ⟨hj, hlab⟩ := hobs'
+    have hnorm : registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
+        .func f (as.map fun a => registry.theory.normTerm (a.eval tv)) := by
+      rw [GTermPattern.eval_func, registry.theory.argwise_sound f harg, List.map_map]
+      rfl
+    rw [hnorm] at hlab
+    rw [← hpf] at hlab
+    have hsplit := hev p hp dt hv hn (iv j) hj _ (by simp [hpn]) hlab
+    -- a slot for every argument
+    have hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
+        GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label :=
+      fun m hm => hsplit _ (List.mem_map.mpr ⟨as[m], List.getElem_mem hm, rfl⟩)
+    let w : Nat → Nat := fun m => if h : m < as.length then Classical.choose (hw m h) else 0
+    have hwspec : ∀ m (hm : m < as.length), ∃ hk : w m < dt.length, w m < iv j ∧
+        GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[w m]'hk).label := by
+      intro m hm
+      simp only [w, hm, ↓reduceDIte]
+      exact Classical.choose_spec (hw m hm)
+    let c := ctxSlotCeil ctx
+    let iv' : TimeValuation := fun s => if c ≤ s.val then w (s.val - c) else iv s
+    have hold : ∀ x ∈ ctx, ∀ u ∈ x.timeMetas, iv' u = iv u := by
+      intro x hx u hu
+      have := slot_lt_ctxSlotCeil hx hu
+      simp only [iv', c]
+      rw [ite_eq_right (by omega)]
+    have hjv : iv' j = iv j := hold _ hobs j (by
+      simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+        FormulaAtom.toTrace, TraceFormula.timeMetas])
+    refine ⟨_, List.mem_singleton_self _, tv, iv', ?_⟩
+    intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
+      have hiv' : iv' ⟨c + 0 + m⟩ = w m := by
+        simp only [iv']
+        rw [ite_eq_left (by simp)]
+        congr 1
+        omega
+      obtain ⟨hk, hlt, hl⟩ := hwspec m hm
+      rcases hx with rfl | rfl
+      · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+          evalT_actKU]
+        rw [hiv']
+        exact ⟨hk, hl⟩
+      · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+        rw [hiv', hjv]
+        exact hlt
+    · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
+
 /-! ## The checker -/
 
-/-- One reduction over the traces the criteria `R` keep: every reduction by `checkReduction`.
+/-- One reduction over the traces the criteria `R` keep: eager splitting for the heads the
+criteria's evidence names, every other reduction by `checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
-before the fallback.  Its evidence comes from the criteria: a field of `RedundancyCriteria` that
-proves `R.NonRedundant` implies the property the reduction exploits (for eager pair splitting,
-that no pair is coerced), and the arm rejects the reduction when `R` provides none.  Its
-soundness arm in `checkReductionR_sound` uses that proof with `hn`. -/
+before the fallback.  Its evidence is the criteria's `ReductionEvidence`: the arm accepts the
+reduction only for what the evidence covers, and its soundness arm in `checkReductionR_sound` uses
+the evidence's proof with `hn`. -/
 def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (_R : RedundancyCriteria registry) (ctx : Ctx Sig) (r : Reduction Sig) :
-    Option (List (Ctx Sig)) :=
-  checkReduction registry refs ctx r
+    (R : RedundancyCriteria registry) [ReductionEvidence R] (ctx : Ctx Sig) :
+    Reduction Sig → Option (List (Ctx Sig))
+  | .kuImplicit t j =>
+      checkKuImplicitReduction registry (ReductionEvidence.transparent (R := R)) ctx t j
+  | r => checkReduction registry refs ctx r
 
 /-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly
 as `checkReductionPruned` removes them. -/
 def checkReductionPrunedR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+    [ReductionEvidence R] (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionR registry refs R ctx r).map
     (·.filter (fun br =>
       !checkCloserF registry.theory.freshSafe br .contra registry.theory.constructorStructural))
@@ -93,7 +282,7 @@ mutual
 `checkReductionPrunedR` and `checkCloserR`. -/
 def checkPlanR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (ctx : Ctx Sig) : Plan Sig → Bool
+    [ReductionEvidence R] (ctx : Ctx Sig) : Plan Sig → Bool
   | .close .contra => checkCloserR registry R ctx
   | .reduce r cases =>
       match checkReductionPrunedR registry refs R ctx r with
@@ -102,8 +291,8 @@ def checkPlanR (registry : GRuleRegistry Sig)
           ctxs.length == cases.length && checkPlanListR registry refs R ctxs cases
 /-- Companion of `checkPlanR`, as `checkPlanList` is of `checkPlan`. -/
 def checkPlanListR (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry) :
-    List (Ctx Sig) → List (Plan Sig) → Bool
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] : List (Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | ctx :: ctxs, plan :: plans =>
@@ -115,7 +304,7 @@ mutual
 collecting the contexts of the leaves `checkCloserR` does not discharge. -/
 def checkPlanLeavesR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (ctx : Ctx Sig) : Plan Sig → Option (List (Ctx Sig))
+    [ReductionEvidence R] (ctx : Ctx Sig) : Plan Sig → Option (List (Ctx Sig))
   | .close .contra =>
       if checkCloserR registry R ctx then some [] else some [ctx]
   | .reduce r cases =>
@@ -127,8 +316,8 @@ def checkPlanLeavesR (registry : GRuleRegistry Sig)
           else none
 /-- Companion of `checkPlanLeavesR`. -/
 def checkPlanLeavesListR (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry) :
-    List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
+    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
+    [ReductionEvidence R] : List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
   | _, [] => some []
   | [], _ :: _ => none
   | ctx :: ctxs, plan :: plans =>
@@ -142,7 +331,7 @@ end
 on the non-redundant trace `dt` is contradictory. -/
 def LeavesClosedR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (dt : GDetailedTrace Sig) (ctx : Ctx Sig) (plan : Plan Sig) : Prop :=
+    [ReductionEvidence R] (dt : GDetailedTrace Sig) (ctx : Ctx Sig) (plan : Plan Sig) : Prop :=
   match checkPlanLeavesR registry refs R ctx plan with
   | none => False
   | some leaves => ∀ l ∈ leaves, CtxRealized registry dt l → False
@@ -152,22 +341,25 @@ def LeavesClosedR (registry : GRuleRegistry Sig)
 section Plain
 
 variable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-  (R : RedundancyCriteria registry)
+  (R : RedundancyCriteria registry) [ReductionEvidence R]
 
 theorem checkReductionR_eq {ctx : Ctx Sig} {r : Reduction Sig}
-    (_h : r.needsNonRedundant = false) :
-    checkReductionR registry refs R ctx r = checkReduction registry refs ctx r := rfl
+    (h : r.needsNonRedundant = false) :
+    checkReductionR registry refs R ctx r = checkReduction registry refs ctx r := by
+  cases r <;> first | rfl | simp [Reduction.needsNonRedundant] at h
 
 theorem checkReductionPrunedR_eq {ctx : Ctx Sig} {r : Reduction Sig}
     (h : r.needsNonRedundant = false) :
     checkReductionPrunedR registry refs R ctx r = checkReductionPruned registry refs ctx r := by
   rw [checkReductionPrunedR, checkReductionR_eq registry refs R h, checkReductionPruned]
 
+omit [ReductionEvidence R] in
 /-- Without forbidden patterns the closer over non-redundant traces is `checkCloserT`. -/
 theorem checkCloserR_eq (ctx : Ctx Sig) (hp : R.patterns = []) :
     checkCloserR registry R ctx = checkCloserT registry ctx .contra := by
   simp [checkCloserR, hp]
 
+omit [ReductionEvidence R] in
 /-- The closer over non-redundant traces closes every leaf `checkCloserT` closes. -/
 theorem checkCloserR_of_checkCloserT {ctx : Ctx Sig}
     (h : checkCloserT registry ctx .contra = true) : checkCloserR registry R ctx = true := by
@@ -240,17 +432,25 @@ end Plain
 section Sound
 
 variable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-  (R : RedundancyCriteria registry)
+  (R : RedundancyCriteria registry) [ReductionEvidence R]
 
 /-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
 realized: some case is.  An arm for a reduction that needs non-redundant traces uses `hn` with
 the criteria's evidence for it. -/
 theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (_hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig)
+    (hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig)
     (ctxs : List (Ctx Sig)) (hred : checkReductionR registry refs R ctx r = some ctxs)
-    (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  checkReduction_sound registry refs hv.1 hv.2 ctx r ctxs hred hreal
+    (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  by_cases hk : r.needsNonRedundant = true
+  · cases r with
+    | kuImplicit t j =>
+        exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
+          ReductionEvidence.transparent_sound hv hn ctx t j ctxs hred hreal
+    | _ => simp [Reduction.needsNonRedundant] at hk
+  · rw [checkReductionR_eq registry refs R (by simpa using hk)] at hred
+    exact checkReduction_sound registry refs hv.1 hv.2 ctx r ctxs hred hreal
 
+omit [ReductionEvidence R] in
 /-- The leaf closer over non-redundant traces is sound on them: `checkCloserT` on every trace, a
 forbidden pattern on the traces the criteria keep. -/
 theorem checkCloserR_sound {dt : GDetailedTrace Sig} (hn : R.NonRedundant dt)

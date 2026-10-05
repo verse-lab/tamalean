@@ -124,10 +124,10 @@ right-hand side.
   evaluated via `Kernel.whnf`, `kernelWhnf` at `:159`), and `Eq.refl true` in the tactics
   that close a leaf with a plan — `certify`, `certify_leaf`, `refute`, `close_suffix`,
   `rclose`, bare `chase` when it closes the leaf (`closeWithPlan`,
-  `RefutationInteractive.lean:225-247`). A single step (`rstep`, `chase`, `origin`,
+  `RefutationInteractive.lean:243-264`). A single step (`rstep`, `chase`, `origin`,
   `collide`) proves its `checkReductionPruned` equation (`checkReductionPrunedR` on a goal
   entered over non-redundant traces) by `mkDecideProof` after `kernelWhnf`
-  (`applyReductionCore`, `:255-286`). So any normalizer we adopt must be
+  (`applyReductionCore`, `:276-307`). So any normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan

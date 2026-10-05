@@ -11,7 +11,8 @@ Every lemma is stated over every trace: `tamarinProperty`, a `.spthy` file, or a
 equivalent derivation remains, and the tactics may refute a bridgeable lemma over the traces the
 criteria keep.  A lemma that mentions `KU` may be stated by hand over them, as a fallback, to
 prove it in Tamarin's exact reading: `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`.
-Every generated model has the criteria `RedundancyCriteria.none` for now.
+Every generated model has the built-in criteria (`Builtin.criteria`): pairing, whose elimination
+changes traces (`TamaleanMinimalExample.Pairing`).
 
 What is checked here:
 
@@ -91,18 +92,23 @@ example : (.exM .msg ⟨0⟩ (.action (reveal 0) ⟨1⟩) : TraceFormula S).brid
 example : (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) : TraceFormula S).bridgeableB =
     true := by decide
 
-/-- No plan uses a reduction that needs non-redundant traces yet. -/
+/-- A plan that splits no pair needs no non-redundant traces… -/
 example : (Plan.reduce (.freshUnique (.metaVar ⟨0⟩)) [.close .contra] : Plan S).needsNonRedundant =
     false := rfl
 
+/-- …one that does, needs them. -/
+example : (Plan.reduce (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩) [.close .contra] : Plan S).needsNonRedundant =
+    true := rfl
+
 /-! ## Every generated model declares its criteria -/
 
-/-- MinimalPSK's are `none`: elimination is the identity. -/
+/-- MinimalPSK's are the built-in ones, pairing among them, whose elimination keeps the empty
+trace. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] = [] := rfl
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 
--- The Diffie-Hellman model has criteria too: `none` is sound for every theory.
+-- The Diffie-Hellman model has criteria too: pairing, without eager splitting.
 run_meta do
   let inst? ← Lean.Meta.synthInstance?
     (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Dh.registry])
@@ -114,11 +120,7 @@ example {φ : TraceFormula S} (h : ModuloTheory.SatNonRedundant registry φ) :
     ModuloTheory.Sat registry φ :=
   ModuloTheory.sat_of_satNonRedundant h
 
-example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
-    ModuloTheory.SatNonRedundant registry φ :=
-  (ModuloTheory.sat_iff_satNonRedundant_of_eliminate_id hb fun _ => rfl).mp h
-
-/-- The same through the bridge for all criteria. -/
+/-- A witness becomes a non-redundant one through the bridge for all criteria. -/
 example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
     ModuloTheory.SatNonRedundant registry φ :=
   (ModuloTheory.sat_iff_satNonRedundant hb).mp h

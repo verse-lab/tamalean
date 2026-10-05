@@ -630,7 +630,8 @@ readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
-  (the `fail_if_success` in `CertifiedProofs.lean`);
+  (the `fail_if_success` in `CertifiedProofs.lean`), which `certify` proves over
+  the model's non-redundant traces (`Pairing.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -641,11 +642,27 @@ it. It refers to the criteria of the `HasRedundancyCriteria` instance in scope,
 so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
-**Every model's criteria are empty yet.** The frontend registers
-`RedundancyCriteria.none` for every model it generates, Diffie-Hellman, xor and
-multiset models included, so a statement over non-redundant traces says no more
-than one over every trace, and the example above is unprovable either way.
-Tamarin's conditions are to come as built-in criteria, pairing first. A model
+**Every model declares the built-in criteria** (`Builtin.criteria`,
+`RedundancyBuiltin.lean`), which so far are one: *pairing*, Tamarin's
+normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
+No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
+and rebuild it. Its redundancy elimination replaces such a `coerce` by the
+projections (`kd_fst`, `kd_snd`), the components' own derivations (split again if
+they are pairs, `coerce` otherwise) and `ku_pair`, whose label is the replaced
+step's. The frontend declares it for every model, and decides its requirements
+(the projection and construction rules, a normalizer that is argument-wise at
+`pair`) once, in the kernel. Its forbidden pattern is Tamarin's `illegalCoerce`: a
+context that names a `coerce` of a pair. For a model without an equational builtin
+or ground equations, whose normalizer is structural, the frontend also registers
+the checker's evidence for eager splitting (below): there a logged `KU(<a, b>)`
+always follows the logged `KU(a)` and `KU(b)`. Under Diffie-Hellman, xor, multiset union or ground
+equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
+Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
+conditions for those theories (normal construction instances), still to come. The
+other built-in criteria (the merges of repeated knowledge, fresh names,
+deconstruction before construction) are to come too, so a statement over a model's
+non-redundant traces says less than Tamarin's normal dependency graphs do: it rules
+out coerced pairs only. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
@@ -674,11 +691,18 @@ A criterion may also contribute *forbidden patterns* (`RedundancyStep.patterns`,
 non-redundant trace realizes, each with its proof. The checker over non-redundant
 traces closes a leaf whose context has one (`checkCloserR`), and
 `RedundancyPatterns.lean` builds them for criteria on single steps, on facts in a
-state and on ordered pairs of steps. The proof search looks for no pattern yet,
-and there is no reduction that needs non-redundant traces yet (the evidence such
-a reduction takes from the criteria comes with the first of them), so
-`checkPlanR` accepts every plan `checkPlan` accepts and closes more leaves only
-through patterns.
+state and on ordered pairs of steps. The checker also keeps, for criteria, the
+*evidence* of the reductions that are sound only on their non-redundant traces
+(`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
+the criteria themselves know no checker). Every criteria have evidence that enables
+nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
+(`Builtin.evidence`) for the models that split. There is one such reduction: eager
+splitting (`Reduction.kuImplicit`), Tamarin's `insertAction`, which adds to a logged
+`KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f` the evidence
+names; its soundness is the evidence's `TransparentSplit`. The checker over every
+trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
+plans that split eagerly, and leaves closed by a pattern. The proof search uses the
+evidence (it splits eagerly, below) but looks for no pattern.
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -686,14 +710,27 @@ non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
 proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
-the bridge. `certify`, `check`
-and `check_open` prove them over every trace unless the plan uses a reduction
-that needs non-redundant traces (`Plan.needsNonRedundant`), and there is no such
-reduction yet; so their proofs do not go through non-redundant traces, and a
-statement over non-redundant traces is proved through
-`holdsNonRedundant_of_holds`. Every other goal, a lemma that mentions `KU` among
-them, is refuted over every trace. `set_option tamalean.redundancyBridge false`
-switches the bridge off, for debugging and regression comparison only.
+the bridge. `certify` searches such a goal over its non-redundant traces: it splits
+a logged `KU` of a pair (and a reachable one, once logged) into its components'
+`KU` before any other move, as Tamarin's `insertAction` does, and never solves the
+pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
+`certify`, `check` and `check_open` prove a goal over every trace unless the plan
+uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`): only
+a plan that splits a pair is checked with `checkPlanR`, over the non-redundant
+traces, and any other plan's proof does not go through them (a statement over
+non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
+other goal, a lemma that mentions `KU` among them, is refuted over every trace;
+when `certify` fails on a lemma over every trace that the bridge does not apply to,
+of a model whose criteria have hooks, its report says why the bridge does not
+apply and how to state the lemma over non-redundant traces
+(`ModuloTheory.HoldsNonRedundant`), Tamarin's reading of a lemma on `KU`. The note
+is decided from the statement: no second search runs for it, so it does not say
+whether that statement holds. `set_option
+tamalean.redundancyBridge false` switches the bridge off, for debugging and
+regression comparison only; `set_option tamalean.certifyStats true`, off by default,
+has `certify` and `certify_leaf` log the size of the plans they check, their eager
+splits and the traces they are checked over, for measurements only (the proof is the
+same).
 
 ## 9. Trace reasoning not currently automated
 
