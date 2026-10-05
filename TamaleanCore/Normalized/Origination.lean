@@ -1,5 +1,4 @@
 import TamaleanCore.Normalized.Semantics
-import TamaleanCore.Prelude.ListCompat
 
 /-!
 # Backward reasoning over traces

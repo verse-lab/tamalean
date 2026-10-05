@@ -1,6 +1,5 @@
 import TamaleanEngine.Proof.Constraints.AtomDistinct
 import TamaleanCore.Proof.Constraints.SortedClashSound
-import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Equations distinct fresh names cannot satisfy: the proofs

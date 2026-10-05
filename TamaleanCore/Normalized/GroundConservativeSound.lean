@@ -1,7 +1,6 @@
 import TamaleanEngine.Normalized.GroundConservative
 import TamaleanCore.Theory.GroundLayerSound
 import TamaleanCore.Normalized.ModuloTheorySound
-import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Conservativity of the ground layer: the proofs

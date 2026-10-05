@@ -19,10 +19,11 @@ them, and one line per compiled declaration the plan search and the models' regi
 
 * `C name lib kind type value norm-type norm-value axioms`: hashes of the constant's type and,
   for a definition, a theorem (its proof term) or an opaque constant, its value; the same hashes
-  after renaming Mathlib's `Multiset`, `Finset` and `Set` constants to their `TamaleanCore`
-  counterparts, and with the auxiliary constants Lean generates and may share between the
-  declarations of one module (a matcher `….match_<n>`, an abstracted proof `…._proof_<n>`, an
-  auxiliary lemma `<module>._auxLemma.<n>`) named after their own type and value (`canonAux`);
+  after renaming Mathlib's `Multiset`, `Finset` and `Set` constants to the names of the proof
+  library's former counterparts (`normName`), and with the auxiliary constants Lean generates
+  and may share between the declarations of one module (a matcher `….match_<n>`, an abstracted
+  proof `…._proof_<n>`, an auxiliary lemma `<module>._auxLemma.<n>`) named after their own type
+  and value (`canonAux`);
   and the axioms the constant depends on, as a bit mask (see `axBit`), which are the axioms
   `#print axioms` lists (`axiomMasks`).
 * `I name module ir canon weak`: a hash of the compiled (IR) body of every declaration reachable
@@ -270,9 +271,13 @@ def modOf (env : Environment) (n : Name) : Name :=
   | none => `_current
 
 /-- Mathlib's multiset, finite-set and set API, renamed into `TamaleanCore`, so a statement
-over Mathlib's types and the same statement over `TamaleanCore`'s get the same hash. -/
+over Mathlib's types and the same statement over the proof library's own `Multiset`, `Finset`
+and `Set` (which it had while it imported no Mathlib, up to the commit that removed
+`TamaleanCore/Prelude/Collections.lean`) get the same hash.  Mathlib's `Set.ofPred`, which
+`{x | p x}` means, was `setOf` there (and is the constant Mathlib's deprecated `setOf` names). -/
 def normName (env : Environment) (n : Name) : Name :=
-  if (modOf env n).getRoot == `Mathlib &&
+  if (modOf env n).getRoot == `Mathlib && n == `Set.ofPred then `TamaleanCore.setOf
+  else if (modOf env n).getRoot == `Mathlib &&
       [`Multiset, `Finset, `Set, `setOf].contains n.getRoot then
     `TamaleanCore ++ n
   else n

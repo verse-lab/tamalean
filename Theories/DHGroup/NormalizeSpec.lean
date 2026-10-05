@@ -1,6 +1,5 @@
 import Theories.DHGroup.Signed
 import Theories.DHMonoid.NormalizeSpec
-import TamaleanCore.Prelude.PortedTactics
 
 open TamaleanCore
 

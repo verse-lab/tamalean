@@ -79,8 +79,13 @@ import TamaleanCore.Proof.Invariants.KeyedOriginSound
 import TamaleanCore.Normalized.TraceReplay
 import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.EngineNames
+import Mathlib.Tactic.Linter.UnusedTactic
 
-/-! The proof library may import the engine, its own modules and ProofWidgets, and nothing else
-outside Lean; see `TamaleanEngine.ImportGuard`. -/
+/-! ## Mathlib's unused-tactic linter
 
-run_cmd TamaleanCore.ImportGuard.checkImports [`TamaleanCore, `ProofWidgets]
+`steps?` and `visualize` only display the goal, so they never change it.  The engine, which
+defines them, imports no Mathlib; registered here, the linter does not report them in files that
+import the proof library. -/
+
+#allow_unused_tactic! TamaleanCore.Refutation.Interactive.stepsStx
+  TamaleanCore.Refutation.Interactive.visualizeStx

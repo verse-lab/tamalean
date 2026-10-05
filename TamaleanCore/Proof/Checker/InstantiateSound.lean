@@ -4,7 +4,6 @@ import TamaleanCore.Proof.Constraints.ConstraintSound
 import TamaleanCore.Proof.Constraints.OpenEqualitySound
 import TamaleanCore.Proof.Constraints.TimeGuardSound
 import TamaleanCore.Proof.Constraints.ClashCloserSound
-import TamaleanCore.Prelude.PortedTactics
 
 /-!
 # Instantiating a universal of the context: the proofs
