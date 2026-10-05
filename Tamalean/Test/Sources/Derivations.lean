@@ -152,6 +152,22 @@ apart. -/
 example : (DerivationShape.extract [(11, 0), (11, 1)]).steps registry criteria.checkerData {}
     (.KD n) [.Out m1, .KU psk] = none := by decide +kernel
 
+/-! ## An extraction to a term without a fresh name
+
+MinimalPSK's criteria include the fresh-names criterion (`CriteriaData.freshNames`): no step
+concludes `KD` of a term without a fresh name.  Under it an extraction to such a term, here the
+tag `'1'` of the first message, is the construction of the term's `KU` from public names.
+Without it, it is the extraction. -/
+
+example : criteria.checkerData.freshNames = true := by decide +kernel
+
+example : names ((DerivationShape.extract [(12, 0), (10, 0)]).steps registry criteria.checkerData
+    {} (.KD one) [.Out m1, .KU psk]) = some ["pub"] := by decide +kernel
+
+example : names ((DerivationShape.extract [(12, 0), (10, 0)]).steps registry
+    { criteria.checkerData with freshNames := false } {} (.KD one) [.Out m1, .KU psk]) =
+    some ["irecv", "kd_sdec", "kd_fst"] := by decide +kernel
+
 /-! ## The anchored sources of the ciphertext
 
 `KD(senc(<'1', t>, k))` is received (`irecv`).  `KU(senc(m, k))` is received and lifted, which
