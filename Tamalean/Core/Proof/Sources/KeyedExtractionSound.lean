@@ -396,14 +396,16 @@ theorem posWFArgs_get {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat} 
           exact ⟨m, hmem, hh, ha, by omega⟩
 
 /-- Membership intro for the argument walk: a collected position of a selected argument lifts,
-prefixed with the selecting move's keys. -/
+prefixed with the selecting move's keys, at some path. -/
 private theorem collectArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat}
     {all : List Sig.GTermPattern} {m : KeyedMove Sig} (hm : m ∈ moves)
     (hh : m.head = g) (hn : m.arity = n) :
     ∀ {as : List Sig.GTermPattern} {i k : Nat} {a : Sig.GTermPattern},
       as[k]? = some a → m.index = i + k →
-      ∀ {q : TermMetaId × List Sig.GTermPattern}, q ∈ collectPos moves a →
-      (q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2) ∈ collectArgs moves g n all i as := by
+      ∀ {q : Reached Sig TermMetaId}, q ∈ collectPos moves a →
+      ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, path⟩ :
+        Reached Sig TermMetaId) ∈ collectArgs moves g n all i as := by
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm
   intro as
   induction as with
   | nil => intro i k a hk _ _ _; simp at hk
@@ -414,13 +416,14 @@ private theorem collectArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.Fun
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
           subst hk
-          apply List.mem_append_left
-          apply List.mem_flatMap.mpr
-          refine ⟨m, List.mem_filter.mpr ⟨hm, by simp [hh, hn, hidx]⟩, ?_⟩
+          refine ⟨(j, i) :: q.path, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
+          refine ⟨(m, j), List.mem_filter.mpr
+            ⟨List.mk_mem_zipIdx_iff_getElem?.mpr hj, by simp [hh, hn, hidx]⟩, ?_⟩
           exact List.mem_map.mpr ⟨q, hq, rfl⟩
       | succ k' =>
           simp only [List.getElem?_cons_succ] at hk
-          exact List.mem_append_right _ (ih hk (by omega) hq)
+          obtain ⟨path, h⟩ := ih (i := i + 1) hk (by omega) hq
+          exact ⟨path, List.mem_append_right _ h⟩
 
 /-- A key read off a position list is one of the arguments. -/
 theorem mem_of_mem_filterMap_getElem? {all : List Sig.GTermPattern} {idxs : List Nat}
@@ -517,10 +520,10 @@ theorem chain_collect {registry : GRuleRegistry Sig}
   | metaVar x =>
       intro _ hatom keys hchain
       rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨(x, []), by simp [collectPos], rfl, by simp⟩
+      · exact ⟨⟨x, [], []⟩, by simp [collectPos], rfl, by simp⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         exact absurd hparent (by
-          simpa [GTermPattern.eval] using hatom (x, []) (by simp [collectPos]) m.head pargs)
+          simpa [GTermPattern.eval] using hatom ⟨x, [], []⟩ (by simp [collectPos]) m.head pargs)
   | concrete t =>
       intro hwf _ keys hchain
       cases t with
@@ -563,15 +566,17 @@ theorem chain_collect {registry : GRuleRegistry Sig}
         have haatom : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) a,
             ∀ g gargs, v q.1 ≠ .func g gargs := by
           intro q hq g gargs
-          exact hatom (q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2)
-            (by rw [collectPos]
-                exact collectArgs_mem_lift hmmem hhead (by simpa using hlen.symm) ha
-                  (by omega) hq) g gargs
+          obtain ⟨path, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
+            hmmem hhead (by simpa using hlen.symm) ha (by omega) hq
+          exact hatom ⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩
+            (by rw [collectPos]; exact hmem) g gargs
         rw [hmid] at hrest
         obtain ⟨q, hqmem, hcval, hks₂⟩ := ih a hamem hawf haatom hrest
-        refine ⟨(q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2), ?_, hcval, ?_⟩
+        obtain ⟨path, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
+          hmmem hhead (by simpa using hlen.symm) ha (by omega) hqmem
+        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩, ?_, hcval, ?_⟩
         · rw [collectPos]
-          exact collectArgs_mem_lift hmmem hhead (by simpa using hlen.symm) ha (by omega) hqmem
+          exact hmem
         · simp only [List.map_append]
           rw [← hks₁', ← hks₂]
 
@@ -975,9 +980,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     intro q hq g gargs
     have h1 := List.all_eq_true.mp hatomOK _ hprule
     have h2 := List.all_eq_true.mp h1 _ hopmem
-    have h2' : ∀ a b, (a, b) ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op →
-        atomic (dt[p]'hp).lawfulRule.rule a = true := by simpa using h2
-    exact horacle htr p hp hprule q.1 (h2' q.1 q.2 (by simpa using hq)) g gargs
+    have h2' : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
+        atomic (dt[p]'hp).lawfulRule.rule q.1 = true := by simpa using h2
+    exact horacle htr p hp hprule q.1 (h2' q hq) g gargs
   obtain ⟨q, hqmem, hcval, hkeysval⟩ :=
     chain_collect hrules hps hflat htFresh op hwfop hatomop hchain
   have hokkeys : ∀ k ∈ q.2, ok k = true :=

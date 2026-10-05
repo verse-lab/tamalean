@@ -56,28 +56,30 @@ variable {Sig : GProtocolSignature}
 
 `collectPos` collects the variable positions the moves reach; a compound query can also be a
 compound position, so `collectSub` collects every position: the pattern itself and, below the
-arguments some move selects, their positions, each with the key patterns crossed to reach it. -/
+arguments some move selects, their positions, each with the key patterns crossed to reach it
+and its path (`Reached`). -/
 
 mutual
 
-/-- Every position of a pattern the moves reach, with the key patterns crossed to reach it. -/
+/-- Every position of a pattern the moves reach, with the key patterns crossed to reach it and
+its path. -/
 def collectSub (moves : List (KeyedMove Sig)) :
-    Sig.GTermPattern → List (Sig.GTermPattern × List Sig.GTermPattern)
-  | .metaVar x => [(.metaVar x, [])]
-  | .concrete c => [(.concrete c, [])]
-  | .func g args => (.func g args, []) :: collectSubArgs moves g args.length args 0 args
+    Sig.GTermPattern → List (Reached Sig Sig.GTermPattern)
+  | .metaVar x => [⟨.metaVar x, [], []⟩]
+  | .concrete c => [⟨.concrete c, [], []⟩]
+  | .func g args => ⟨.func g args, [], []⟩ :: collectSubArgs moves g args.length args 0 args
 
 /-- The argument walk: descend only into positions some move selects, prefixing that move's
-keys (the parent's arguments at `keyIdxs`). -/
+keys (the parent's arguments at `keyIdxs`) and the move itself. -/
 def collectSubArgs (moves : List (KeyedMove Sig)) (g : Sig.FunSym) (n : Nat)
     (all : List Sig.GTermPattern) :
-    Nat → List Sig.GTermPattern → List (Sig.GTermPattern × List Sig.GTermPattern)
+    Nat → List Sig.GTermPattern → List (Reached Sig Sig.GTermPattern)
   | _, [] => []
   | i, a :: as =>
-      (moves.filter (fun m => decide (m.head = g) && decide (m.arity = n)
-          && decide (m.index = i))).flatMap
+      (moves.zipIdx.filter (fun m => decide (m.1.head = g) && decide (m.1.arity = n)
+          && decide (m.1.index = i))).flatMap
         (fun m => (collectSub moves a).map
-          (fun q => (q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2)))
+          (fun q => ⟨q.1, m.1.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, (m.2, i) :: q.path⟩))
       ++ collectSubArgs moves g n all (i + 1) as
 
 end
@@ -127,7 +129,7 @@ def linkSubst (σ : Bindings Sig) (ceil : Nat) : TermMetaId → Sig.GTermPattern
 variable (an atom) or at a position that clashes with `t`; otherwise the output and the keys,
 linked to `t` through `positionBind`. -/
 def positionCase (op t : Sig.GTermPattern) (ceil : Nat)
-    (q : Sig.GTermPattern × List Sig.GTermPattern) : Option (FactSourceCase Sig) :=
+    (q : Reached Sig Sig.GTermPattern) : Option (FactSourceCase Sig) :=
   if isVarPos q.1 || q.1.clash t then none
   else
     some { description := "extracted from an output"
