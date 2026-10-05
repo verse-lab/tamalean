@@ -624,9 +624,9 @@ is written with `tamarinProperty`, read from a `.spthy` file, or written by
 hand. For a formula that mentions no `KU` action, whose time quantifiers are all
 guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
 Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
-silent steps, which such a formula cannot see (Tamarin's Lemma 19; in Tamalean
-this bridge is proved so far only for criteria whose elimination changes no
-trace, see below). For a lemma that mentions `KU` the readings may differ:
+silent steps, which such a formula cannot see (Tamarin's Lemma 19; the bridge is
+proved for all criteria, see below). For a lemma that mentions `KU` the
+readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   unprovable although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
@@ -649,15 +649,39 @@ Tamarin's conditions are to come as built-in criteria, pairing first. A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
-not `KU` actions). The soundness of a lemma over every trace never depends on the
-criteria; they only affect proof search. The bridge from every trace to the non-redundant ones is proved
-for criteria whose elimination changes no trace
-(`RedundancyCriteria.holds_iff_of_eliminate_id`), not yet for criteria in
-general, which needs Tamarin's Lemma 19 (a guarded formula sees only the labels
-an elimination keeps).
+not `KU` actions). `TraceSurgery.lean` has the generic lemmas those proofs are
+made of: runs of rewritten traces (monotonicity, removal, insertion,
+replacement), the labels an elimination keeps, fresh-name uniqueness (which reads
+only those labels), and what removals and local rewritings keep of step-local and
+pairwise criteria. `NoIEquality.lean` is a complete criterion built from them, and
+`GuardedInvariance.lean` (in `TamaleanMinimalExample`) shows, for each side
+condition of the bridge, a formula without it that tells apart two traces with
+the same labels once `KU` actions and silent steps are dropped. The soundness of
+a lemma over every trace never depends on the criteria; they only affect proof
+search. The bridge from every trace to the non-redundant ones is proved for all
+criteria (`RedundancyCriteria.holds_iff`, and `RedundancyCriteria.sat_iff` for
+witnesses), from Tamarin's Lemma 19: a
+bridgeable formula has the same value on any two traces with the same labels once
+`KU` actions and silent steps are dropped (`TraceFormula.evalT_congr_kuFreeLabels`,
+`GuardedInvariance.lean`), and an elimination keeps those labels. No atom of the
+property logic compares a time point with the length of a trace or names its last
+position, so no atom besides `KU` actions has to be excluded. The negation of a
+bridgeable formula is bridgeable, so the bridge also turns a counterexample on any
+trace into one on a non-redundant trace (`RedundancyCriteria.eliminate_counterexample`).
+
+A criterion may also contribute *forbidden patterns* (`RedundancyStep.patterns`,
+`ForbiddenPattern`): decidable properties of a refutation context that no
+non-redundant trace realizes, each with its proof. The checker over non-redundant
+traces closes a leaf whose context has one (`checkCloserR`), and
+`RedundancyPatterns.lean` builds them for criteria on single steps, on facts in a
+state and on ordered pairs of steps. The proof search looks for no pattern yet,
+and there is no reduction that needs non-redundant traces yet (the evidence such
+a reduction takes from the criteria comes with the first of them), so
+`checkPlanR` accepts every plan `checkPlan` accepts and closes more leaves only
+through patterns.
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
-lemma of a model whose criteria the bridge applies to, and a statement over
+lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
 non-redundant traces, are entered over non-redundant traces by `refute_enter`
 (which has no plan) and `check_open_partial` (whose open leaves the user
 proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their

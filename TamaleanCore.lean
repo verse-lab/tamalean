@@ -13,6 +13,7 @@ import TamaleanCore.Proof.Constraints.ClashCloser
 import TamaleanCore.Theory.ClashGated
 import TamaleanCore.Proof.Checker.ClosureRegression
 import TamaleanCore.Proof.Constraints.Constraint
+import TamaleanCore.Normalized.ConstraintLanguage
 import TamaleanCore.Proof.Sources.ConsumeBridge
 import TamaleanCore.Proof.Sources.CyclicCover
 import TamaleanCore.Proof.Sources.Deduction
@@ -32,6 +33,7 @@ import TamaleanCore.Proof.Sources.FreshChase
 import TamaleanCore.Normalized.Freshness
 import TamaleanCore.Theory.FreshSubterm
 import TamaleanCore.Proof.Sources.FreshSourcesWeak
+import TamaleanCore.NonRedundant.GuardedInvariance
 import TamaleanCore.Proof.Uniqueness.Lineage
 import TamaleanCore.Proof.Uniqueness.LineageCheck
 import TamaleanCore.Proof.Sources.KeyedExtraction
@@ -50,6 +52,7 @@ import TamaleanCore.ModuloE.QuotientSemantics
 import TamaleanCore.Normalized.QuotientTransfer
 import TamaleanCore.NonRedundant.Redundancy
 import TamaleanCore.Proof.Checker.RedundancyChecker
+import TamaleanCore.Proof.Checker.RedundancyPatterns
 import TamaleanCore.Proof.Checker.Refutation
 import TamaleanCore.Proof.Checker.RefutationChecker
 import TamaleanCore.Search.RefutationGraph
@@ -93,6 +96,7 @@ import TamaleanCore.Proof.Invariants.TheoryExposure
 import TamaleanCore.Proof.Invariants.ACLayerAtoms
 import TamaleanCore.Proof.Invariants.KeyedOrigin
 import TamaleanCore.Normalized.TraceReplay
+import TamaleanCore.NonRedundant.TraceSurgery
 import TamaleanCore.ImportGuard
 
 /-! The library as a whole may import ProofWidgets too (the visualizer's panel), and nothing
