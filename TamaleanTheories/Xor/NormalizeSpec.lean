@@ -232,7 +232,7 @@ theorem canon_encode : ∀ {l : List (GTerm TSig)}, CanonAtoms xr zr l →
             intro hm
             have hs := (sorted_append_one (l := c :: m) (a := a)).mp hm.1
             have hsub : (c :: m).Sublist (c :: (m ++ [a])) := by
-              exact (List.sublist_append_left m [a]).cons₂ c
+              exact (List.sublist_append_left m [a]).cons_cons c
             have hR : CanonAtoms xr zr (c :: m) :=
               ⟨hs.1, hm.2.1.sublist hsub, fun u hu => hm.2.2 u (hsub.subset hu)⟩
             have hca := hm.2.2 a (by simp)

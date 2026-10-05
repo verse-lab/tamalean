@@ -137,12 +137,12 @@ def freshVal (off : Nat) (qv val : Sig.TermValuation) : Sig.TermValuation :=
 
 theorem freshVal_lt {off : Nat} {qv val : Sig.TermValuation} {id : TermMetaId}
     (h : id.val < off) : freshVal off qv val id = qv id := by
-  simp only [freshVal]; rw [if_neg (by omega)]
+  simp only [freshVal]; rw [ite_eq_right (by omega)]
 
 theorem freshVal_offset {off : Nat} {qv val : Sig.TermValuation} (id : TermMetaId) :
     freshVal off qv val ⟨id.val + off⟩ = val id := by
   simp only [freshVal]
-  rw [if_pos (Nat.le_add_left off id.val)]
+  rw [ite_eq_left (Nat.le_add_left off id.val)]
   have : id.val + off - off = id.val := by omega
   rw [this]
 

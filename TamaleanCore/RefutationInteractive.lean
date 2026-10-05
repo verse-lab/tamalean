@@ -236,7 +236,7 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   let hchk ← if tamalean.nativeCheck.get (← getOptions) then
       nativeCheckPlan chk
     else
-      pure (mkApp2 (mkConst ``Eq.refl [levelOne]) (mkConst ``Bool) (mkConst ``Bool.true))
+      pure (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
   match nonRedundant? with
   | none =>
       g.assign (mkAppN (mkConst ``checkPlan_sound)
@@ -301,8 +301,8 @@ constructor term. -/
 private def natE (n : Nat) : Expr := mkNatLit n
 
 private def listE (ty : Expr) (es : List Expr) : Expr :=
-  es.foldr (fun e acc => mkAppN (mkConst ``List.cons [levelZero]) #[ty, e, acc])
-    (mkApp (mkConst ``List.nil [levelZero]) ty)
+  es.foldr (fun e acc => mkAppN (mkConst ``List.cons [Level.zero]) #[ty, e, acc])
+    (mkApp (mkConst ``List.nil [Level.zero]) ty)
 
 /-- Symbol tables, resolved once per index and cached. -/
 private structure SymCtx where

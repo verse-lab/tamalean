@@ -140,11 +140,10 @@ right-hand side.
   attack — the central extensibility demonstration — on the compiler rather than the kernel.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
   kernel check its plan, so the theorems it proves are axiom-clean. `native_decide` is left
-  only in a few `example` sanity checks and in four lemmas of the legacy `TamaleanMinimal`
-  library (which also still has one `sorry`, `running_implies_fresh_theorem`). The
-  exception is opt-in: under `tamalean.nativeCheck` compiled code checks the plan,
-  `#print axioms` shows a `native_decide` axiom, and every use logs a warning; no theorem
-  of the libraries uses it.
+  only in a few `example` sanity checks, and no library has a `sorry`. The exception is
+  opt-in: under `tamalean.nativeCheck` compiled code checks the plan, `#print axioms` shows
+  a `native_decide` axiom, and every use logs a warning; no theorem of the libraries uses
+  it.
 * Both projects guard security results with `#print axioms`; both come out
   `[propext, Classical.choice, Quot.sound]` where it counts.
 

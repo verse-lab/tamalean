@@ -421,7 +421,7 @@ private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
         args[3]? = some k := by
   simp only [pinnedKeyAt?] at h
   by_cases hcont : ctx.contains (.ruleAt i1Send slot) = true
-  · rw [if_pos hcont] at h
+  · rw [ite_eq_left hcont] at h
     refine ⟨List.contains_iff_mem.mp hcont, ?_⟩
     have hmem := List.mem_of_mem_head? h
     rw [List.mem_filterMap] at hmem
@@ -439,12 +439,12 @@ private theorem pinnedKeyAt?_mem {slot : TimeMetaId} {ctx : Ctx protocolSig}
                 have hc0eq' : (if slot' = slot then args[3]? else none) = some k :=
                   hc0eq
                 by_cases hs : slot' = slot
-                · rw [if_pos hs] at hc0eq'
+                · rw [ite_eq_left hs] at hc0eq'
                   subst hs
                   exact ⟨args, hc0mem, hc0eq'⟩
-                · rw [if_neg hs] at hc0eq'
+                · rw [ite_eq_right hs] at hc0eq'
                   exact absurd hc0eq' (by simp)
-  · rw [if_neg hcont] at h
+  · rw [ite_eq_right hcont] at h
     exact absurd h (by simp)
 
 /-- A registered psk is only ever an encryption key, so — mirroring Tamarin's
@@ -491,7 +491,7 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
         rw [evalT_KD] at hKD
         by_cases hreg : ctx.contains (.ruleAt registerPsk freshSlot) = true
         · -- registered psk: one deconstruction-complete source, no cipher case
-          rw [if_pos hreg] at hcases
+          rw [ite_eq_left hreg] at hcases
           simp only [Option.some.injEq] at hcases
           subst cases
           obtain ⟨hq, hqrule⟩ := henv _ (List.contains_iff_mem.mp hreg)
@@ -501,7 +501,7 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
           refine ⟨{ description := "registered psk revealed to the network"
                     ingredientFacts := [.Out t] }, by simp, ?_⟩
           exact realizeSingleton tv iv henv (querySlot_lt hknowledge) _ hout
-        rw [if_neg hreg] at hcases
+        rw [ite_eq_right hreg] at hcases
         have huse := honestFreshUse_of_realized henv hslot
         cases hpin : pinnedKeyAt? freshSlot ctx with
         | some pk =>
@@ -563,7 +563,7 @@ def honestFreshKDRefined (t : protocolSig.GTermPattern) :
               tv' id = tv id := by
             intro c hc id hid
             simp only [tv', TermValuation.set]
-            rw [if_neg]
+            rw [ite_eq_right]
             intro heq
             have hlt := le_ctxTermCeil_of_mem hc hid
             have hidEq : id.val = ctxTermCeil ctx :=

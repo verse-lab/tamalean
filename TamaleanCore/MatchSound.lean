@@ -88,7 +88,7 @@ theorem matchTermPat_sub : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     · subst h; exact Bindings.Sub.refl _
   | .func f xs, .func g ys, σ, σ', h => by
     simp only [matchTermPat] at h
-    by_cases hfg : f = g <;> simp only [hfg, if_true, if_false] at h
+    by_cases hfg : f = g <;> simp only [hfg, ite_true, ite_false] at h
     · exact matchTermPatList_sub h
     · simp at h
   | .concrete _, .metaVar _, _, _, h
@@ -123,7 +123,7 @@ theorem matchTermPat_subst : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig
     · subst h; simp [subst, htt]
   | .func f xs, .func g ys, σ, σ', h, σ'', hsub => by
     simp only [matchTermPat] at h
-    by_cases hfg : f = g <;> simp only [hfg, if_true, if_false] at h
+    by_cases hfg : f = g <;> simp only [hfg, ite_true, ite_false] at h
     · subst hfg; simp only [subst_func]
       congr 1; exact matchTermPatList_subst h σ'' hsub
     · simp at h
@@ -166,7 +166,7 @@ theorem matchFactPat_sound {s q : GFactPattern Sig} {σ' : Bindings Sig}
     first
       | (rename_i a b; simp only [subst]; rw [GTermPattern.matchTermPat_sound h])
       | (rename_i s as s' bs
-         by_cases hs : s = s' <;> simp only [hs, if_true, if_false] at h
+         by_cases hs : s = s' <;> simp only [hs, ite_true, ite_false] at h
          · subst hs; simp only [subst]
            congr 1
            exact GTermPattern.matchTermPatList_subst h σ' (Bindings.Sub.refl _)
@@ -185,7 +185,7 @@ theorem matchActionPat_sound {s q : GActionPattern Sig} {σ' : Bindings Sig}
     first
       | (rename_i a b; simp only [subst]; rw [GTermPattern.matchTermPat_sound h])
       | (rename_i s as s' bs
-         by_cases hs : s = s' <;> simp only [hs, if_true, if_false] at h
+         by_cases hs : s = s' <;> simp only [hs, ite_true, ite_false] at h
          · subst hs; simp only [subst]
            congr 1
            exact GTermPattern.matchTermPatList_subst h σ' (Bindings.Sub.refl _)

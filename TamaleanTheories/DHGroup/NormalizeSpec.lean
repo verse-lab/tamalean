@@ -212,7 +212,7 @@ theorem canon_encode : ∀ {P : List (GTerm TSig)}, Sorted P →
             intro hs hm
             have hs' := (sorted_append_one (l := c :: m) (a := a)).mp hs
             have hsub : (c :: m).Sublist (c :: (m ++ [a])) :=
-              (List.sublist_append_left m [a]).cons₂ c
+              (List.sublist_append_left m [a]).cons_cons c
             have hm' : ∀ v ∈ c :: m, Canon S v ∧ IsGAtom S.mult S.inv S.one v :=
               fun v hv => hm v (hsub.subset hv)
             have hR : Canon S (Spine.rebuild S.mult c m) := ih hs'.1 hm'

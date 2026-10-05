@@ -34,7 +34,7 @@ theorem spineOf_subterm (f : TSig.FunSym) :
             rcases hx with hx | rfl
             · exact (hes x hx).trans (.func (by simp) (.refl _))
             · exact .func (by simp) (.refl _)
-          · simp only [spineOf, hg, if_false]
+          · simp only [spineOf, hg, ite_false]
             exact ⟨.refl _, by simp⟩
       | x :: y :: z :: rest, _ => exact ⟨.refl _, by simp⟩
 
@@ -64,7 +64,7 @@ theorem subterm_canonTop (f : TSig.FunSym) (t u : GTerm TSig) (h : u.IsSubterm (
   | .func g [nb, ne] =>
       by_cases hg : g = f
       · subst g
-        simp only [canonTop, if_true] at h
+        simp only [canonTop, ite_true] at h
         rcases subterm_rebuild f _ _ u h with h' | h' | ⟨e, he, hue⟩
         · exact Or.inl h'
         · exact Or.inr ((h'.trans (spineOf_subterm f nb).1).trans (.func (by simp) (.refl _)))
@@ -72,7 +72,7 @@ theorem subterm_canonTop (f : TSig.FunSym) (t u : GTerm TSig) (h : u.IsSubterm (
           · exact Or.inr (hue.trans (.func (by simp) (.refl _)))
           · exact Or.inr ((hue.trans ((spineOf_subterm f nb).2 e he')).trans
               (.func (by simp) (.refl _)))
-      · simp only [canonTop, hg, if_false] at h
+      · simp only [canonTop, hg, ite_false] at h
         exact Or.inr h
   | .fresh _ => exact Or.inr h
   | .const _ => exact Or.inr h

@@ -270,10 +270,10 @@ theorem patIdx_get {q : Sig.GTermPattern} :
       intro j h
       rw [patIdx] at h
       by_cases ha : a = q
-      · rw [if_pos ha] at h
+      · rw [ite_eq_left ha] at h
         simp only [Option.some.injEq] at h
         subst h; simpa using ha
-      · rw [if_neg ha] at h
+      · rw [ite_eq_right ha] at h
         rcases hi : patIdx q as with _ | j'
         · rw [hi] at h; simp at h
         · rw [hi] at h
@@ -1090,7 +1090,7 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2)
     (fun c hc id hid => by
       show (if ctxTermCeil ctx ≤ id.val then val ⟨id.val - ctxTermCeil ctx⟩ else tv id) = tv id
-      rw [if_neg (by have := le_ctxTermCeil_of_mem hc hid; omega)])
+      rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)])
   have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
       registry.theory.normTerm ((x.subst σ').eval
         (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
@@ -1250,19 +1250,19 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       · subst hx
         rw [caseSubst_self]
         rw [GTermPattern.eval_congr t (tv₂ := tv)
-          (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
+          (fun m hm => by rw [ite_eq_right (by have := htmetas m hm; omega)])]
         rw [hlaw.normTerm_eval tv t hokt]
         exact hcval
       · rw [caseSubst_ne hx]
         rcases hpin : ctxPin? R slot ctx with _ | ⟨F', σ⟩ <;>
           simp only [Option.map_none, Option.map_some]
         · simp only [GTermPattern.eval]
-          rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+          rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
           exact registry.theory.normTerm_idempotent _
         · obtain ⟨hpremC, hpinsome⟩ := ctxPin?_mem hpin
           obtain ⟨_, _, _, hall⟩ := premisePin?_spec hpinsome
           by_cases hsome : (σ.lookup id).isSome
-          · rw [if_pos hsome]
+          · rw [ite_eq_left hsome]
             -- the bound pattern's metas are context metas
             obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
             have hvmetas : ∀ m ∈ v.metas, m.val < ctxTermCeil ctx := by
@@ -1274,7 +1274,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
               exact le_ctxTermCeil_of_mem hpremC (by simpa [Constraint.termMetas] using hmF)
             have hts : σ.toSubst id = v := by simp [Bindings.toSubst, hv]
             rw [hts, GTermPattern.eval_congr v (tv₂ := tv)
-              (fun m hm => by rw [if_neg (by have := hvmetas m hm; omega)])]
+              (fun m hm => by rw [ite_eq_right (by have := hvmetas m hm; omega)])]
             -- pin soundness at the guard step (= the producer), modulo the theory
             obtain ⟨hlen2, hmem2⟩ := henv _ hpremC
             have hmem2' : F'.evalT registry.theory tv ∈ (dt[p]'hp).premise := by
@@ -1291,9 +1291,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
             -- `normTerm (v.eval tv) = normTerm (v.eval tvN) = normTerm (normTerm (val id))`
             rw [registry.theory.normTerm_eval_normalizeTv v tv, ← hagree,
               registry.theory.normTerm_idempotent]
-          · rw [if_neg hsome]
+          · rw [ite_eq_right hsome]
             simp only [GTermPattern.eval]
-            rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+            rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
             exact registry.theory.normTerm_idempotent _
     -- the realized case is in the list
     refine ⟨⟨"derived: extracted from the honest output",
@@ -1306,7 +1306,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
-      rw [if_pos hflag, if_pos (by rw [hRR])]
+      rw [ite_eq_left hflag, ite_eq_left (by rw [hRR])]
     · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
   · -- ungated case: the reached position is not the rule's own freshness resource
     have hcompose : ∀ id,
@@ -1321,13 +1321,13 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       · subst hx
         rw [caseSubst_self]
         rw [GTermPattern.eval_congr t (tv₂ := tv)
-          (fun m hm => by rw [if_neg (by have := htmetas m hm; omega)])]
+          (fun m hm => by rw [ite_eq_right (by have := htmetas m hm; omega)])]
         rw [hlaw.normTerm_eval tv t hokt]
         exact hcval
       · rw [caseSubst_ne hx]
         dsimp only
         simp only [GTermPattern.eval]
-        rw [if_pos (Nat.le_add_left _ _), Nat.add_sub_cancel]
+        rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
         exact registry.theory.normTerm_idempotent _
     refine ⟨⟨"derived: received in an output",
       .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
@@ -1338,7 +1338,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       refine List.mem_flatMap.mpr ⟨.Out op, hopmem, ?_⟩
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
-      rw [if_neg hflag]
+      rw [ite_eq_right hflag]
     · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
 
 /-- **The coercion is the only source of construction knowledge for an honest nonce, at the

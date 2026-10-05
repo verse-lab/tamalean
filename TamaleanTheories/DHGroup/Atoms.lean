@@ -288,7 +288,7 @@ symbol, with the same (DH) layer: destructor heads are not DH symbols. -/
 theorem withDestructors_layerAtomsClosed (D : DestructorRules TSig)
     (hd : D.DisjointFrom (rtheory S)) :
     LayerAtomsClosed (dhLayer S) (destrTop (rtheory S) D) :=
-  destrTop_layerAtomsClosed (rtheory S) D (rtheory_composable S) hd
+  destrTop_layerAtomsClosed (rtheory S) D hd
     (rtheory_layerAtomsClosed S)
 
 end TamaleanTheories.DHGroup

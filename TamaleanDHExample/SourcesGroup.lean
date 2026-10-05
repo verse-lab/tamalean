@@ -152,7 +152,7 @@ def nonExpKURefined (f : Fun) (hf : rtheory.isOpaque f = true) (args : List Term
       · intro c hc id hid
         have hlt := Refutation.Checker.le_ctxTermCeil_of_mem hc hid
         simp only [TermValuation.set]
-        rw [if_neg]
+        rw [ite_eq_right]
         intro h; subst h; simp at hlt
       · intro F hF
         simp only [List.mem_singleton] at hF

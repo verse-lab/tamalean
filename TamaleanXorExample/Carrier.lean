@@ -83,7 +83,7 @@ arguments (the destructor layer never fires there). -/
 theorem nrm_theory {f : Fun} (hf : xorR.isOpaque f = false) (args : List Term) :
     nrm (.func f args) = xorR.top f (args.map nrm) := by
   rw [nrm_eq_norm, norm_func, destrTop_of_none xorR destructors
-    (ruleFor_of_inTheory xorR destructors xorR_composable xor_disjoint hf)]
+    (ruleFor_of_inTheory xorR destructors xor_disjoint hf)]
 
 /-- Every non-destructor symbol is argument-wise for the combined carrier (`h`, `pair`) or a
 symbol of the xor theory (`xor`, `zero`). -/

@@ -175,7 +175,7 @@ theorem expTop_exp {b' e' e : GTerm TSig} (he : e ≠ .func one []) :
 theorem expTop_other {b e : GTerm TSig} (he : e ≠ .func one []) (hb : b ≠ .func neutral [])
     (hna : ¬ Spine.IsApp exp b) : expTop exp one neutral mul b e = .func exp [b, e] := by
   unfold expTop
-  rw [if_neg he, if_neg hb]
+  rw [ite_eq_right he, ite_eq_right hb]
   match b, hna with
   | .fresh _, _ => rfl
   | .const _, _ => rfl
@@ -219,7 +219,7 @@ theorem expTop_tower (P : GTerm TSig → Prop)
     rw [expTop_exp hY1]
     by_cases hm1 : mul E' Y = .func one []
     · -- `E'·Y = one`: dead in a monoid, live in a group
-      rw [if_pos hm1, expTop_other hZ1 hX'n hX'a]
+      rw [ite_eq_left hm1, expTop_other hZ1 hX'n hX'a]
       have hZE : mul E' (mul Y Z) = Z := by
         rw [← hassoc E' Y Z hE hY hZ, hm1, hl Z hZ]
       by_cases hm : mul Y Z = .func one []
@@ -229,16 +229,16 @@ theorem expTop_tower (P : GTerm TSig → Prop)
             _ = mul E' (mul Y Z) := by rw [hm]
             _ = Z := hZE
         rw [hEZ]
-      · rw [expTop_exp hm, hZE, if_neg hZ1]
-    · rw [if_neg hm1, expTop_exp hZ1, hassoc E' Y Z hE hY hZ]
+      · rw [expTop_exp hm, hZE, ite_eq_right hZ1]
+    · rw [ite_eq_right hm1, expTop_exp hZ1, hassoc E' Y Z hE hY hZ]
       by_cases hm : mul Y Z = .func one []
-      · rw [hm, expTop_one, hr E' hE, if_neg hE1]
+      · rw [hm, expTop_one, hr E' hE, ite_eq_right hE1]
       · rw [expTop_exp hm]
   -- otherwise: `X` is a plain base
   · rw [expTop_other hY1 hXn hXa, expTop_exp hZ1]
     by_cases hm : mul Y Z = .func one []
-    · rw [if_pos hm, hm, expTop_one]
-    · rw [if_neg hm, expTop_other hm hXn hXa]
+    · rw [ite_eq_left hm, hm, expTop_one]
+    · rw [ite_eq_right hm, expTop_other hm hXn hXa]
 
 /-- **The exponent layer stays in the class**: each branch is one instance of a rule
 (the tower rule followed by the product's own step, then the unit rule if the product is
@@ -403,7 +403,7 @@ theorem canon_encode : ∀ {l : List (GTerm TSig)}, Sorted l →
             intro hs hm
             have hs' := (sorted_append_one (l := c :: m) (a := a)).mp hs
             have hsub : (c :: m).Sublist (c :: (m ++ [a])) :=
-              (List.sublist_append_left m [a]).cons₂ c
+              (List.sublist_append_left m [a]).cons_cons c
             have hm' : ∀ v ∈ c :: m, Canon S v ∧ ACU.IsAtom S.mult S.one v :=
               fun v hv => hm v (hsub.subset hv)
             have hR : Canon S (Spine.rebuild S.mult c m) := ih hs'.1 hm'

@@ -2,7 +2,7 @@
 
 This document records the known limitations of the active `TamaleanCore` stack
 (with `TamaleanTheories` and the example libraries) as of 2026-09-30. It does
-not describe the legacy `TamaleanMinimal` implementation.
+not describe the legacy `Tamalean` library.
 
 The distinction between the following statuses matters:
 
@@ -751,9 +751,7 @@ The other root Markdown files are partly historical records. In particular:
   certificate path, as its own status line says;
 - guarded negation and quantifiers are representable, but the structural
   checker reduces them only in the shapes of §4 (`instantiate`,
-  `openExistsFormula`, `openExistsMsg`, the closers);
-- the walkthrough in the main `README.md` (from *Core Concepts* on) documents
-  the legacy `TamaleanMinimal` library.
+  `openExistsFormula`, `openExistsMsg`, the closers).
 
 Use this file and executable definitions/tests in `TamaleanCore` and the example
 libraries for current status.

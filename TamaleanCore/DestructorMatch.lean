@@ -217,7 +217,7 @@ theorem dmatch_complete : ∀ (p : GTermPattern TSig) (tv : TermValuation TSig) 
       exact ⟨σ, by simp, hσ⟩
   | .func f ps, tv, σ, hσ => by
       simp only [GTermPattern.eval_func, dmatch, GTermPattern.metas, GTermPattern.metasList_eq,
-        List.mem_flatMap, if_true]
+        List.mem_flatMap, ite_true]
       obtain ⟨σ', h, hc, hb⟩ := dmatchList_complete ps tv σ hσ
       exact ⟨σ', h, hc, fun x ⟨p, hp, hx⟩ => hb x p hp hx⟩
 

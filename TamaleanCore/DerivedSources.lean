@@ -1752,7 +1752,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
             have : id.val < ceil :=
               le_ctxTermCeil_of_mem hknowledge (by
                 simpa [Constraint.termMetas, GFactPattern.metas] using hid)
-            simp only [htv'def]; rw [if_neg (by omega)])
+            simp only [htv'def]; rw [ite_eq_right (by omega)])
         have htEval : registry.theory.normTerm
             ((GTermPattern.func f args : Sig.GTermPattern).eval tv') =
             GTerm.func f (args.map fun a => a.eval fun m => registry.theory.normTerm (tv m)) := by
@@ -1781,7 +1781,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
             rw [hθ_other _ hjne, GTermPattern.eval_metaVar]
             show registry.theory.normTerm (tv' ⟨id.val + ceil⟩) = val id
             simp only [htv'def]
-            rw [if_pos (Nat.le_add_left ceil id.val)]
+            rw [ite_eq_left (Nat.le_add_left ceil id.val)]
             simp only [Nat.add_sub_cancel, hvaldef]
             exact registry.theory.normTerm_idempotent _
         have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
@@ -1822,7 +1822,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
         · refine FactSourceCase.realized_of_reachable _ tv iv henv hq tv' ?_ ?_
           · intro c hc id hid
             simp only [htv'def]
-            rw [if_neg (by have := le_ctxTermCeil_of_mem hc hid; omega)]
+            rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)]
           · intro G hG
             simp only [List.mem_cons, List.mem_map] at hG
             rcases hG with rfl | ⟨k, hk, rfl⟩

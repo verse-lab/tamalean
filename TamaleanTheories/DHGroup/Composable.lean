@@ -231,7 +231,7 @@ theorem rtheory_equations_inTheory :
   simp only [RTheory.equations, rtheory, List.mem_append] at he
   rcases he with he | he
   · simp only [AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
-      List.append_nil, AC.SpineDecl.equations, Spine.towerEq, if_true, List.mem_append,
+      List.append_nil, AC.SpineDecl.equations, Spine.towerEq, ite_true, List.mem_append,
       List.mem_singleton] at he
     rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, hmul]
   · simp only [rules, List.mem_cons, List.not_mem_nil, or_false] at he

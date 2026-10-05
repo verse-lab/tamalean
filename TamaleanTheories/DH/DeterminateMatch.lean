@@ -65,7 +65,7 @@ theorem dhNorm_func_id (exp f : TSig.FunSym) (args : List (GTerm TSig))
   AC.acNorm_func_id (AC.towerSpec₁ exp) f args (by
     by_cases hlen : args.length = 2
     · refine Or.inl ?_
-      rw [AC.declFor_towerSpec₁, if_neg (fun hfe => h ⟨hfe.symm, hlen⟩)]
+      rw [AC.declFor_towerSpec₁, ite_eq_right (fun hfe => h ⟨hfe.symm, hlen⟩)]
     · exact Or.inr hlen)
 
 /-- Normalizing preserves "is not a binary `exp` application". -/
@@ -153,14 +153,14 @@ theorem determinate_args (exp : TSig.FunSym) {f : TSig.FunSym}
   match args with
   | [a, b] =>
       by_cases hf : f = exp
-      · simp only [Determinate, if_pos hf, Bool.and_eq_true] at h
+      · simp only [Determinate, ite_eq_left hf, Bool.and_eq_true] at h
         intro q hq
         rcases List.mem_cons.mp hq with rfl | hq'
         · exact h.1.2
         · rcases List.mem_cons.mp hq' with rfl | hq'' 
           · exact h.2
           · simp at hq''
-      · simp only [Determinate, if_neg hf, Bool.and_eq_true] at h
+      · simp only [Determinate, ite_eq_right hf, Bool.and_eq_true] at h
         intro q hq
         rcases List.mem_cons.mp hq with rfl | hq'
         · exact h.1
@@ -185,7 +185,7 @@ theorem evalN_func_pointwise (exp : TSig.FunSym) {f : TSig.FunSym}
   · obtain ⟨hf, hlen⟩ := hshape
     match args, hlen with
     | [a, b], _ =>
-        simp only [Determinate, if_pos hf, Bool.and_eq_true] at hdet
+        simp only [Determinate, ite_eq_left hf, Bool.and_eq_true] at hdet
         rw [hf] at heq
         simp only [List.map_cons, List.map_nil] at heq
         rw [dhNorm_exp_of_base exp _ _ (noExpTop_sound exp hdet.1.1 v₁),

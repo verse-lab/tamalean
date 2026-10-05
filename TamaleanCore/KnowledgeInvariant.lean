@@ -584,7 +584,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
         rw [GStep.mem_premise, h]
         refine ⟨.KD a, ?_, by simp [hth]⟩
         simp only [AttackerRules.kdApply, AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨a, ha, by rw [if_pos hocc]⟩
+        exact ⟨a, ha, by rw [ite_eq_left hocc]⟩
       have hkey : ∀ a ∈ ax.rule.args, ax.rule.rhs.occursIn a = false →
           KUAt registry dt q (registry.theory.normTerm (a.eval (dt[q]'hq).valuation)) := by
         intro a ha hocc
@@ -592,7 +592,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
         rw [GStep.mem_premise, h]
         refine ⟨.KU a, ?_, by simp [hth]⟩
         simp only [AttackerRules.kdApply, AttackerRules.kdApplyRule, List.mem_map]
-        exact ⟨a, ha, by rw [if_neg (by simp [hocc])]⟩
+        exact ⟨a, ha, by rw [ite_eq_right (by simp [hocc])]⟩
       rw [hT] at hP
       exact hkd p below q hq hqp ax hax h hcar hkey hP
     · -- a destruction rule below the root: its carrier `KD`, its keys `KU`, after `q` steps

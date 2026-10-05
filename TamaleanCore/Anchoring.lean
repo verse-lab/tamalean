@@ -75,10 +75,10 @@ theorem argIdx_get {y : TermMetaId} :
       intro i h
       rw [argIdx] at h
       by_cases ha : a = GTermPattern.metaVar y
-      · rw [if_pos ha] at h
+      · rw [ite_eq_left ha] at h
         simp only [Option.some.injEq] at h
         subst h; simpa using ha
-      · rw [if_neg ha] at h
+      · rw [ite_eq_right ha] at h
         rcases hi : argIdx y as with _ | j
         · rw [hi] at h; simp at h
         · rw [hi] at h
