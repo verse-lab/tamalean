@@ -50,8 +50,9 @@ open Refutation.Checker
 
 /-- **The derivation a source case stands for**: how the attacker gets the queried fact from the
 case's ingredient facts.  It is first-order data, and it is a shape, not a list of steps: the
-steps depend on the instance, since the same case coerces a ciphertext, takes a pair apart and
-rebuilds it, and builds a term without fresh names from public names. -/
+steps depend on the instance (`DerivationShape.steps`, `Derivation.lean`), since the same case
+coerces a ciphertext, takes a pair apart and rebuilds it, and builds a term without fresh names
+from public names. -/
 inductive DerivationShape where
   /-- `ku_f` from the ingredients `KU a₁, …, KU aₙ`. -/
   | construct
