@@ -84,28 +84,37 @@ def keyedMovesOf (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
 `Anchoring.safeBelow` walks an output pattern through the positions the moves select and
 *discards* what it finds.  `collectPos` is the collecting version: every reachable metavariable
 position, together with the key patterns crossed to reach it — read off the parent node's
-arguments at each move's `keyIdxs`. -/
+arguments at each move's `keyIdxs` — and the path to it: the moves crossed. -/
+
+/-- **A position a collecting walk reaches in a pattern**: what is there (`pos`), the key
+patterns crossed to reach it, and the path to it: for every move crossed, outermost first, its
+index among the walk's moves and the argument it selects. -/
+structure Reached (Sig : GProtocolSignature) (α : Type) where
+  pos : α
+  keys : List Sig.GTermPattern
+  path : List (Nat × Nat)
 
 mutual
 
-/-- All reachable metavariable positions of a pattern, with accumulated key patterns. -/
+/-- All reachable metavariable positions of a pattern, with accumulated key patterns and their
+paths. -/
 def collectPos (moves : List (KeyedMove Sig)) :
-    Sig.GTermPattern → List (TermMetaId × List Sig.GTermPattern)
-  | .metaVar x => [(x, [])]
+    Sig.GTermPattern → List (Reached Sig TermMetaId)
+  | .metaVar x => [⟨x, [], []⟩]
   | .concrete _ => []
   | .func g args => collectArgs moves g args.length args 0 args
 
 /-- The argument walk: descend only into positions some move selects, prefixing that move's
-keys (the parent's arguments at `keyIdxs`). -/
+keys (the parent's arguments at `keyIdxs`) and the move itself. -/
 def collectArgs (moves : List (KeyedMove Sig)) (g : Sig.FunSym) (n : Nat)
     (all : List Sig.GTermPattern) :
-    Nat → List Sig.GTermPattern → List (TermMetaId × List Sig.GTermPattern)
+    Nat → List Sig.GTermPattern → List (Reached Sig TermMetaId)
   | _, [] => []
   | i, a :: as =>
-      (moves.filter (fun m => decide (m.head = g) && decide (m.arity = n)
-          && decide (m.index = i))).flatMap
+      (moves.zipIdx.filter (fun m => decide (m.1.head = g) && decide (m.1.arity = n)
+          && decide (m.1.index = i))).flatMap
         (fun m => (collectPos moves a).map
-          (fun q => (q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2)))
+          (fun q => ⟨q.1, m.1.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, (m.2, i) :: q.path⟩))
       ++ collectArgs moves g n all (i + 1) as
 
 end
