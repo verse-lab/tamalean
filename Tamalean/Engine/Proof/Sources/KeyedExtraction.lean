@@ -119,6 +119,21 @@ def collectArgs (moves : List (KeyedMove Sig)) (g : Sig.FunSym) (n : Nat)
 
 end
 
+/-- **The registry's rule for each keyed move**, in the order of `keyedMovesOf`: the index of the
+first rule that concludes what the equation's `kd` rule concludes, from premises among its own.
+That is the `kd` rule itself, or the rule that made it redundant
+(`AttackerRules.minimizeDestructionRules`). -/
+def moveRules (registry : GRuleRegistry Sig)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) : List Nat :=
+  axioms.filterMap fun ax => (keyedMoveOf ax).map fun _ =>
+    registry.rules.findIdx fun r =>
+      AttackerRules.subsumes Sig r.rule (AttackerRules.kdApplyRule Sig ax.rule)
+
+/-- A walk's path as a derivation records it (`DerivationShape.extract`): each move replaced by
+its rule in the registry (`moveRules`). -/
+def rulePath (rules : List Nat) (path : List (Nat × Nat)) : List (Nat × Nat) :=
+  path.map fun s => (rules.getD s.1 0, s.2)
+
 mutual
 
 /-- Reachable concrete subterms must be constants — else a ground chain could descend into
@@ -235,11 +250,18 @@ theorem caseSubst_ne {x id : TermMetaId} (h : ¬ id = x) (pin : Option (Bindings
   simp [caseSubst, h]
 
 /-- **The derived cases** for an honestly-fresh `KD(t)` whose consumer rule is `R`: one case
-per reachable metavariable position of a registry output, gated and pinned as described. -/
+per reachable metavariable position of a registry output, gated and pinned as described.
+
+Each case records its derivation: the extraction along the position's path (`shape`:
+`DerivationShape.extract` for the `KD` query, `DerivationShape.extractLift` for the `KU` query
+that the same cases answer, `derivedFreshKUFlat_along`).  The position is the query itself
+(`caseSubst`), so the case needs no equation. -/
 def freshKDCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (t : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (slot : TimeMetaId)
-    (ctx : Ctx Sig) : List (FactSourceCase Sig) :=
+    (ctx : Ctx Sig) (shape : List (Nat × Nat) → DerivationShape := .extract) :
+    List (FactSourceCase Sig) :=
+  let rules := moveRules registry axioms
   registry.rules.flatMap fun lr =>
     lr.rule.conclusions.flatMap fun fp =>
       match fp with
@@ -253,14 +275,16 @@ def freshKDCases (registry : GRuleRegistry Sig)
                              (ctxTermCeil ctx) t))
                            :: q.2.map (fun k => .KU (k.subst
                              (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
-                               (ctxTermCeil ctx) t))) }
+                               (ctxTermCeil ctx) t)))
+                       derivation := some (shape (rulePath rules q.path)) }
               else none
             else
               some { description := "derived: received in an output"
                      ingredientFacts :=
                        .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
                          :: q.2.map (fun k => .KU (k.subst
-                           (caseSubst q.1 none (ctxTermCeil ctx) t))) }
+                           (caseSubst q.1 none (ctxTermCeil ctx) t)))
+                     derivation := some (shape (rulePath rules q.path)) }
       | _ => []
 
 /-! ### The registry check, split into its protocol half and its carrier-side gate -/

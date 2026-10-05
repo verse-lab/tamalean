@@ -28,7 +28,12 @@ the extraction path to a position of the output's pattern (`chain_collectSub`).
   demands), unless `p` clashes with the query: `Out(o')` and `KU` of every key before, where
   `o'` is `o` with each variable of `p` bound to the query's subterm at the same place
   (`alignBind`), and every other variable fresh.  Where the query has a variable facing
-  structure of `p`, the equation between them is dropped: the case is only weaker for it.
+  structure of `p`, the bindings do not make `p` the query, and the case carries the equation
+  between the two (`positionEq`): without it the case would also stand for instances at which
+  the output does not contain the queried term.
+
+Each case records its derivation (`FactSourceCase.derivation`): the construction, or the
+extraction along the position's path and the lift of the position.
 
 Positions at a variable of the output are skipped: the protocol's atomicity oracle says they
 hold atoms (`subAtomicOK`), and an atom is not a constructor application.  When no output
@@ -125,29 +130,39 @@ patterns, every other variable a fresh one above the ceiling. -/
 def linkSubst (σ : Bindings Sig) (ceil : Nat) : TermMetaId → Sig.GTermPattern :=
   fun id => if (σ.lookup id).isSome then σ.toSubst id else .metaVar ⟨id.val + ceil⟩
 
+/-- The equation of a case between a reached position `p`, under the case's substitution, and
+the query `t`: none where they are the same pattern. -/
+def positionEq (p t : Sig.GTermPattern) : List (Sig.GTermPattern × Sig.GTermPattern) :=
+  if p = t then [] else [(p, t)]
+
 /-- The case one reached position `q` of an output `op` contributes for the query `t`: none at a
 variable (an atom) or at a position that clashes with `t`; otherwise the output and the keys,
-linked to `t` through `positionBind`. -/
-def positionCase (op t : Sig.GTermPattern) (ceil : Nat)
+linked to `t` through `positionBind`, the equation of the position and `t` (`positionEq`), and
+the derivation: the extraction along the position's path, with the registry's rules (`rules`,
+`moveRules`), and the lift. -/
+def positionCase (rules : List Nat) (op t : Sig.GTermPattern) (ceil : Nat)
     (q : Reached Sig Sig.GTermPattern) : Option (FactSourceCase Sig) :=
   if isVarPos q.1 || q.1.clash t then none
   else
     some { description := "extracted from an output"
            ingredientFacts :=
              .Out (op.subst (linkSubst (positionBind q.1 t) ceil))
-               :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) ceil))) }
+               :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) ceil)))
+           equations := positionEq (q.1.subst (linkSubst (positionBind q.1 t) ceil)) t
+           derivation := some (.extractLift (rulePath rules q.path)) }
 
 /-- **The extracted cases** of a compound query `t`: one per output position that could be
 `t`. -/
 def compoundKDCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (t : Sig.GTermPattern) (ctx : Ctx Sig) : List (FactSourceCase Sig) :=
+  let rules := moveRules registry axioms
   registry.rules.flatMap fun lr =>
     lr.rule.conclusions.flatMap fun fp =>
       match fp with
       | .Out op =>
           (collectSub (keyedMovesOf (Sig := Sig) axioms) op).filterMap
-            (positionCase op t (ctxTermCeil ctx))
+            (positionCase rules op t (ctxTermCeil ctx))
       | _ => []
 
 /-- **The cases of `KU(f(args))`**: constructed from the arguments, or extracted. -/
@@ -155,7 +170,8 @@ def compoundKUCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (f : Sig.FunSym) (args : List Sig.GTermPattern) (ctx : Ctx Sig) :
     List (FactSourceCase Sig) :=
-  { description := "construct", ingredientFacts := args.map GFactPattern.KU }
+  { description := "construct", ingredientFacts := args.map GFactPattern.KU,
+    derivation := some .construct }
     :: compoundKDCases registry axioms (.func f args) ctx
 
 /-- A variable position carries the atomicity flag; other positions pass. -/
