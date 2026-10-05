@@ -59,6 +59,7 @@ import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.RefutationGraph
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Formula

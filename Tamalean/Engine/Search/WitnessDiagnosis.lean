@@ -9,8 +9,8 @@ it fails: the step that cannot fire and the premise it misses, the fresh name ge
 subformula that is false, or the quantifier the evaluator does not decide.  Steps are numbered
 from 0, as the positions of the trace.
 
-It is untrusted and words messages only: those of the tactic `witness` on a witness that
-fails.
+It is untrusted and words messages only: those of the tactic `witness` on a witness that fails,
+and those about a trace built from a leaf of a failed search (`SolvedForm.lean`).
 -/
 
 namespace Tamalean.Core.Witness
