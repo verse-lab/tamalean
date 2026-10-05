@@ -279,8 +279,9 @@ from the registry), the five security lemmas of
 and LAK06's `helpingSecrecy` over xor (`TamaleanXorExample`). The frontier this
 section used to record — the or-escape closer needing the reveal-side psk
 unified with the antecedent psk, which the greedy pass of the time could not
-do — is behind it. What it does not do is proved by hand: exists-trace lemmas
-(witness traces), `dh.spthy`'s sources lemma `types` (induction over the
-trace), and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
+do — is behind it. What it does not do is proved otherwise: exists-trace
+lemmas and attacks by witness traces, written out by hand and checked in the
+kernel by `witness`, and by hand `dh.spthy`'s sources lemma `types` (induction
+over the trace) and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
 itself is solved the Tamarin way: by *source precision*
 (deconstruction-complete refinements), not by the heuristic.

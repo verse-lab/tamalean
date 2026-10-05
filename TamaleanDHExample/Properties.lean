@@ -227,8 +227,8 @@ def forwardSecrecy : Prop :=
 
 /-- `lemma exec` — executability, an *exists-trace* lemma: some run makes both
 roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces
-shape); this is the `existsTrace` form.  Proved in `Modulo.lean` from the explicit
-23-step witness of `Trace.lean`. -/
+shape); this is the `existsTrace` form.  Proved in `Modulo.lean` from the 23-step honest
+run, a witness trace checked by `witness`. -/
 def exec : Prop :=
   registry.existsTrace (fun dt =>
     ∃ (i j : Nat) (a b k : protocolSig.GTerm),

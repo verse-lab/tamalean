@@ -12,6 +12,8 @@ import TamaleanEngine.Normalized.GroundConservative
 import TamaleanEngine.Normalized.Linearity
 import TamaleanEngine.Normalized.ModuloTheory
 import TamaleanEngine.Normalized.Registry
+import TamaleanEngine.Normalized.TraceEval
+import TamaleanEngine.Normalized.Witness
 import TamaleanEngine.Proof.Checker.Instantiate
 import TamaleanEngine.Proof.Checker.LemmaReuse
 import TamaleanEngine.Proof.Checker.RedundancyChecker
@@ -67,6 +69,7 @@ import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanEngine.Tactics.RefutationTactic
 import TamaleanEngine.Tactics.RefutationVisualize
 import TamaleanEngine.Tactics.Tactic
+import TamaleanEngine.Tactics.WitnessTactic
 import TamaleanEngine.Theory.ACNormalize
 import TamaleanEngine.Theory.BagCount
 import TamaleanEngine.Theory.Clash

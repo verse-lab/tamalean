@@ -11,7 +11,8 @@ with their `let … in` blocks, and the lemmas.  The command generates the model
 (`MinimalExample.Lemmas`), and it registers the sources it derives from the registry as the
 model's `DefaultSources` (`TamaleanCore.RegistrySources`).  This file checks, by `rfl`, that the
 registry has the file's rules, facts and actions and that the statements are the expected
-formulas, and proves every all-traces lemma of the file by bare `certify`.
+formulas, proves every all-traces lemma of the file by bare `certify`, and the exists-trace
+lemma `executable` by a witness trace (`witness`).
 -/
 
 namespace TamaleanSpthy
@@ -135,8 +136,8 @@ The frontend derived the model's sources from the registry: the ciphertexts the 
 are anchored (the attacker knows `senc(<'1', n>, psk)` because an output carried it, or because
 he built it), and the key slot of `!Psk` always holds a fresh name, since only `Register_psk`
 concludes it, from `Fr(~psk)`.  With them, bare `certify` proves every all-traces lemma of
-`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` does not address;
-`ExampleTraces.lean` proves MinimalPSK's by a witness trace. -/
+`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` does not address:
+`witness` proves it by the happy path, a trace the kernel replays and evaluates the lemma on. -/
 
 namespace MinimalExample
 
@@ -168,6 +169,32 @@ set_option maxRecDepth 8000 in
 theorem injective_agreement_A : Lemmas.injective_agreement_A := by
   certify
 
+private abbrev Term := protocolSig.GTerm
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def psk : Term := .fresh 0
+private def sidA : Term := .fresh 1
+private def sidB : Term := .fresh 2
+private def n : Term := .fresh 3
+private def m1 : Term := .func .senc [.func .pair [.const "1", n], psk]
+private def m2 : Term := .func .senc [.func .pair [.const "2", .func .h [n]], psk]
+
+/-- **The happy path**: key registration, both session setups, the two messages, each relayed
+by the attacker, and the initiator's `Finish`. -/
+def happyRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
+  [("fr", [psk]), ("Register_psk", [psk, A, B]),
+   ("fr", [sidA]), ("Init_A", [sidA, A, B, psk]),
+   ("fr", [sidB]), ("Init_B", [sidB, A, B, psk]),
+   ("fr", [n]), ("I_1_send", [A, sidA, B, psk, n]),
+   ("irecv", [m1]), ("coerce", [m1]), ("isend", [m1]),
+   ("R_1_receive", [B, sidB, A, psk, n]), ("B_2_send", [B, sidB, A, psk, n]),
+   ("irecv", [m2]), ("coerce", [m2]), ("isend", [m2]),
+   ("A_2_receive", [A, sidA, B, psk, n])]
+
+theorem executable : Lemmas.executable := by
+  witness happyRun
+
+#print axioms executable
 #print axioms runningImpliesFreshLemma
 #print axioms nonce_secrecy
 #print axioms noninjective_agreement_A
