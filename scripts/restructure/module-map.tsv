@@ -32,6 +32,7 @@ TamaleanCore.FreshSubst	TamaleanCore.Theory.FreshSubst
 TamaleanCore.FreshSubterm	TamaleanCore.Theory.FreshSubterm
 TamaleanCore.GroundLayer	TamaleanCore.Theory.GroundLayer
 TamaleanCore.LayerAtoms	TamaleanCore.Theory.LayerAtoms
+TamaleanCore.RootHeads	TamaleanCore.Theory.RootHeads
 TamaleanCore.NormalizationSpec	TamaleanCore.Theory.NormalizationSpec
 TamaleanCore.RTheory	TamaleanCore.Theory.RTheory
 TamaleanCore.RTheoryFresh	TamaleanCore.Theory.RTheoryFresh
@@ -110,6 +111,7 @@ TamaleanCore.RedundancyBuiltin	TamaleanCore.Proof.Checker.RedundancyBuiltin
 TamaleanCore.RedundancyChecker	TamaleanCore.Proof.Checker.RedundancyChecker
 TamaleanCore.RedundancyFresh	TamaleanCore.Proof.Checker.RedundancyFresh
 TamaleanCore.RedundancyPairing	TamaleanCore.Proof.Checker.RedundancyPairing
+TamaleanCore.RedundancyNormal	TamaleanCore.Proof.Checker.RedundancyNormal
 TamaleanCore.RedundancyPatterns	TamaleanCore.Proof.Checker.RedundancyPatterns
 TamaleanCore.Refutation	TamaleanCore.Proof.Checker.Refutation
 TamaleanCore.RefutationChecker	TamaleanCore.Proof.Checker.RefutationChecker

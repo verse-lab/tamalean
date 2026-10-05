@@ -51,6 +51,7 @@ import TamaleanCore.NonRedundant.DeconstructionFirst
 import TamaleanCore.Proof.Checker.RedundancyBuiltin
 import TamaleanCore.Proof.Checker.RedundancyCheckerSound
 import TamaleanCore.Proof.Checker.RedundancyFreshSound
+import TamaleanCore.Proof.Checker.RedundancyNormal
 import TamaleanCore.Proof.Checker.RedundancyPairingSound
 import TamaleanCore.Proof.Checker.RedundancyPatternsSound
 import TamaleanCore.Proof.Checker.RefutationCheckerSound
@@ -72,6 +73,7 @@ import TamaleanCore.Proof.Invariants.KnowledgeInvariantSound
 import TamaleanCore.Proof.Invariants.KnowledgeAtom
 import TamaleanCore.Proof.Invariants.FreshOrigin
 import TamaleanCore.Theory.GroundLayerSound
+import TamaleanCore.Theory.RootHeads
 import TamaleanCore.Normalized.GroundConservativeSound
 import TamaleanCore.Proof.Invariants.ExposureCoverSound
 import TamaleanCore.Proof.Invariants.InvariantCoverSound

@@ -655,6 +655,8 @@ readings may differ:
   the model's non-redundant traces (`Pairing.lean`), as is
   `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
   (`FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Merges.lean`);
+  the first one also over the non-redundant traces of a Diffie-Hellman model and of
+  an xor model whose constructions can cancel to a pair (`NormalConstruction.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
 A lemma can be stated by hand over the model's non-redundant traces, as a
@@ -666,8 +668,19 @@ so what such a theorem means depends on the criteria the model declares; a
 lemma stated over every trace never does.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are four packages, *pairing*, *fresh
-names*, the *merges* and *deconstruction before construction*. Pairing is Tamarin's
+`RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
+*pairing*, *fresh names*, the *merges* and *deconstruction before construction*.
+Which models get which, as the frontend decides them once per model in the kernel,
+and whether the checker's evidence lets them split a logged pair eagerly (below):
+
+| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction |
+|---|---|---|---|---|---|---|
+| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ |
+| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – |
+| multiset union or the exponent-commutation fragment, with or without ground equations | – | ✓ | ✓ | – | ✓ | – |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – |
+
+Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
 No `coerce` step concludes `KU(<a, b>)`: the attacker can take the pair apart
 and rebuild it. Its redundancy elimination replaces such a `coerce` by the
@@ -676,13 +689,65 @@ they are pairs, `coerce` otherwise) and `ku_pair`, whose label is the replaced
 step's. The frontend declares it for every model, and decides its requirements
 (the projection and construction rules, a normalizer that is argument-wise at
 `pair`) once, in the kernel. Its forbidden pattern is Tamarin's `illegalCoerce`: a
-context that names a `coerce` of a pair. For a model without an equational builtin
-or ground equations, whose normalizer is structural, the frontend also registers
-the checker's evidence for eager splitting (below): there a logged `KU(<a, b>)`
-always follows the logged `KU(a)` and `KU(b)`. Under Diffie-Hellman, xor, multiset union or ground
-equations it does not: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
-Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor), which Tamarin rules out by its
-conditions for those theories (normal construction instances), still to come.
+context that names a `coerce` of a pair. For a model whose normalizer brings no
+argument-wise head to the root of another constructor's application
+(`GTheory.KeepsArgwiseRoots`, `RootHeads.lean`), the frontend also registers the
+checker's evidence for eager splitting (below): there only `ku_pair` constructs a
+pair, so a logged `KU(<a, b>)` always follows the logged `KU(a)` and `KU(b)`. The
+kernel decides that law once per model: a structural normalizer has it (a model
+without an equational builtin), a rewrite theory has it when every constructor is
+argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union and the
+exponent-commutation fragment, whose AC normal forms keep the root), and a ground
+layer keeps the law of the theory below it, since a ground equation's right-hand
+side is a constant (`RTheory.withGround_keepsArgwiseRoots`). Under Diffie-Hellman or
+xor it fails: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
+Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor). There normal construction rules such
+constructions out, and gives the same evidence.
+
+Normal construction is the part of Tamarin's normal-form condition N1 (the rule
+instances of a normal dependency graph are ↓-normal) that concerns the conclusion
+of a construction step (`RedundancyNormal.lean`): a construction at a symbol of the
+theory (`exp`, `mult`, `inv`, `one` and `DH_neutral` under Diffie-Hellman, `⊕` and
+`zero` under xor) concludes an application of a symbol of the theory, never a pair
+or another of the *layer atoms* (`Theory/LayerAtoms.lean`) its premises carry, so
+`ku_exp(<a, b>^x, x⁻¹)` and `ku_xor(<a, b> ⊕ c, c)` are ruled out. A ↓-normal
+instance of Tamarin's `c_exp` or `c_xor` concludes the application itself, up to AC,
+so its root stays on the theory's layer; Tamarin's condition asks more (every term of
+the instance normal), and the criterion asks what eager splitting reads. Its
+redundancy elimination replaces such a step by another derivation of its `KU w`.
+The layer atom `w` is a layer atom of one of the step's premises (the theory's
+layer-atom law); following how that premise was obtained, back through the
+constructions that keep `w` as a layer atom of an argument, either a step made `w`
+itself known by construction, and then `KU w` is known and the step is dropped, or a
+`coerce` of a deconstructed term started the chain, and then the theory's
+deconstruction rules (`d_exp`, `d_xor`: `AttackerRules.kdTheoryRule`) replay the
+constructions as deconstructions, with their own valuations, down to `KD w`, and a
+`coerce` makes it `KU w`. A coerced pair is then taken apart and rebuilt by pairing's
+elimination, which comes next. The replacement concludes what the step concluded and
+logs only `KU` actions, so the trace stays valid with the same labels. The package
+comes first among the built-in criteria, and pairing's elimination keeps it (it
+inserts no construction at a theory symbol). The frontend decides its requirements
+once per model, in the kernel (`NormalConstruction.okB`: the default attacker's
+shape, fresh names from `fr` alone, `coerce`, the theory's symbols constructors that
+are not argument-wise and have their deconstruction rule at every argument
+position), with the theory's layer-atom law proved once per theory
+(`Theories.DHGroup.rtheory_layerAtomsClosed`, `Theories.Xor.xorTheory_layerAtomsClosed`)
+and lifted through the model's destructors and ground equations
+(`RTheory.withDestructors_layerAtomsLaw`, `RTheory.withGround_layerAtomsLaw`), and
+with the carrier's law that every other constructor keeps its root off the theory's
+layer (`GTheory.OffLayerRoots`: it is argument-wise there, or a ground head, which
+normalizes to itself or to a constant, `RTheory.withGround_offLayerRoots`). It
+declares the package for every model over Diffie-Hellman or xor, the Diffie-Hellman
+case study, whose signing equation is a ground equation, and the xor case study
+among them.
+On the non-redundant traces of a model with the package only `ku_pair` concludes a
+pair (`transparentSplit_normal`), so the frontend registers the evidence for eager
+splitting for it too, with that proof as its certificate
+(`Builtin.normalEvidence_sound`). Tamarin 1.10.0 verifies
+`KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j` on a model that leaks `<'1', ~n>^~k` and `~k`,
+and on its xor analogue, in two steps and without a warning; `certify` proves it over
+those models' non-redundant traces, in one split, and it is false over every trace
+(`NormalConstruction.lean`).
 
 Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
