@@ -1,5 +1,5 @@
 import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Properties
 
 /-!
 # The tactic language, on MinimalPSK's headline properties
@@ -10,7 +10,7 @@ still runs through the verified `checkReductionPruned_step`; the names only *sel
 facts and actions from what the goal displays, they never trust anything).
 
 No tactic below names a source list: the frontend registers the sources it derives from the
-registry (`minimalPSKSourcesFlat`, `AnchoredIntegration.lean`) as the registry's
+registry (`RegistrySources.derivedDefaultSourcesStructural`) as the registry's
 `DefaultSources` instance (`MinimalPSK.lean`), so importing the model is all the setup a proof
 needs.  An explicit `using refs` overrides the default (e.g.
 `certify using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
@@ -48,9 +48,7 @@ hand from that very context.
 
 namespace Tamalean.Examples.Minimal.TacticShowcase
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Examples.Minimal.NonceSources
-  Tamalean.Examples.Minimal.AnchoredIntegration
+open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive

@@ -1,12 +1,10 @@
 import Tamalean.Test.Attacker.XorGap
-import Tamalean.Test.Checker.AnchoredPlans
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
-import Tamalean.Test.Checker.HybridChecks
+import Tamalean.Test.Checker.MinimalPSKChecks
 import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
-import Tamalean.Test.Checker.RefutationPlans
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
 import Tamalean.Test.Frontend.Builtins
@@ -39,9 +37,7 @@ import Tamalean.Test.Semantics.GuardedInvariance
 import Tamalean.Test.Semantics.Lineage
 import Tamalean.Test.Semantics.Patterns
 import Tamalean.Test.Semantics.WitnessChecks
-import Tamalean.Test.Sources.AnchoredSources
 import Tamalean.Test.Sources.MinimalPSKDerived
-import Tamalean.Test.Sources.NonceSources
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Spthy.SpthyReader

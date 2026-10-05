@@ -1,37 +1,105 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # MinimalPSK: the derived sources, pinned down
 
-The source lists `Tamalean/Examples/Minimal/AnchoredIntegration.lean` derives for MinimalPSK,
-computed: their patterns, the cases the keyed `KD` and the constructor `KU` schemas produce in
-plan-shaped contexts, and the agreement of the derived ciphertext source with the hand-written one
-(`Tamalean/Examples/Minimal/NonceSources.lean`).
+The sources the frontend derives from MinimalPSK's registry and registers as its
+`DefaultSources` (`Tamalean.Core.RegistrySources`), computed: the registry checks they rest on
+(the fact positions that hold a fresh name, the heads the anchoring accepts and those it
+rejects), their patterns, and the cases the keyed `KD` and the constructor `KU` schemas
+produce in the contexts a refutation reaches.
 -/
 
 namespace Tamalean.Test.Sources.MinimalPSKDerived
 
 open Tamalean.Core Tamalean.Core.DerivedSources Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-open Tamalean.Examples.Minimal.NonceSources Tamalean.Examples.Minimal.AnchoredSources
-open Tamalean.Examples.Minimal.AnchoredIntegration
-open Tamalean.Core.Refutation
+open Tamalean.Core.Refutation Tamalean.Core.RegistrySources
 
-/-- They are the two ciphertext patterns, in rule order. -/
-example : anchoredCipherKDSources.map (·.pattern) =
-    [.KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
-     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3))] := by decide +kernel
+/-- The first message, `senc(<'1', t>, k)`. -/
+private def firstCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
+  sencP (pairP (constP "1") t) k
+
+/-- The second message, `senc(<'2', h(t)>, k)`. -/
+private def secondCipherP (t k : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
+  sencP (pairP (constP "2") (hashP t)) k
+
+/-! ## The registry checks -/
+
+/-- The derived atomicity flags: `registerPsk`'s `~psk`, `i1Send`'s `~n`, and every variable read
+from a fresh position, such as the `psk` that `revealPsk`, `initA` and `initB` read from
+`!Psk(A, B, psk)`. -/
+example :
+    (FreshPositions.freshPositions registry.rules).map (fun e => (protocolSig.factName e.1, e.2))
+    = [("Psk", 2), ("Setup_I", 1), ("Setup_I", 3), ("Setup_R", 1), ("Setup_R", 3),
+       ("St_I_1", 1), ("St_I_1", 3), ("St_I_1", 4), ("St_R_1", 1), ("St_R_1", 3),
+       ("St_R_2", 1), ("St_R_2", 3), ("St_I_2", 1), ("St_I_2", 3), ("St_I_2", 4)] := by
+  decide +kernel
+
+/-! ### The check is not vacuous
+
+`senc` passes, but `pair` and `hash` do not — and rightly so: `sdec` exposes the payload pair of
+either output, and `snd` then exposes `h(n)`.  Flagging only the variables a side condition
+makes fresh fails too, since `revealPsk`'s bare `Out(?2)` becomes an unbounded wildcard: the
+fresh position of `!Psk` is load-bearing.  So the anchored heads are exactly `[senc]`.
+
+They run on the same `outputsSafeAlong` the derived sources' certificate consumes, so a failure
+here is a failure of the real check. -/
+
+section Regression
+open Tamalean.Core.Anchoring
+
+example : outputsSafeAlong registry axioms (registryAtomic registry) Fun.pair
+    (fun f => !protocolSig.isDestructor f) = false := by decide +kernel
+example : outputsSafeAlong registry axioms (registryAtomic registry) Fun.h
+    (fun f => !protocolSig.isDestructor f) = false := by decide +kernel
+example : outputsSafeAlong registry axioms
+    (fun R x => R.sideConditions.any (fun c => match c with
+      | .isFresh (.metaVar y) => decide (y = x) | _ => false)) Fun.senc
+    (fun f => !protocolSig.isDestructor f) = false := by decide
+example : anchoredHeads registry axioms (fun f => !protocolSig.isDestructor f) = [Fun.senc] := by
+  decide +kernel
+
+/-- The carrier does **not** normalize to the identity: `sdec(senc(m,k),k)` really reduces, so
+the pattern-local gate — not an identity-normalizing short-circuit — is what carries the
+decision. -/
+example : registry.theory.normTerm
+    (.func Fun.sdec [.func Fun.senc [.const "m", .const "k"], .const "k"]) = .const "m" := by
+  decide
+
+end Regression
+
+/-! ## The default sources -/
+
+/-- The frontend registered the derived list, with the anchored head `senc`, as the registry's
+default (`MinimalPSK.lean`): every tactic front-end (`certify`, `refute_enter`, `chase`,
+`certify_leaf`, …) works without a `using` clause wherever the model is imported; an explicit
+`using refs` still overrides. -/
+example : (DefaultSources.sources : List (SourceRefinement registry)) =
+    derivedDefaultSourcesStructural registry axioms protocolRules [Fun.senc] rfl
+      registry_sourcesCheck := rfl
+
+/-- The schemas, in order: `KU(senc(…))` is received in an output or constructed; the two
+ciphertexts' `KD` are anchored; `KU` of every other constructor application is constructed
+from its arguments or extracted from an output; and the catch-all atomic `KU` and `KD` schemas
+come last, after the constructor schemas they would otherwise shadow. -/
+example : (DefaultSources.sources : List (SourceRefinement registry)).map (·.pattern) =
+    [.KU (sencP (mv 0) (mv 1)),
+     .KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
+     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3)),
+     .KU (hashP (mv 0)), .KU (sencP (mv 0) (mv 1)), .KU (pairP (mv 0) (mv 1)),
+     .KU (mv 0), .KD (mv 0)] := by decide +kernel
 
 section KDRegression
 open Tamalean.Core.DerivedSources.Keyed
 
-/-! ### The derived cases, pinned down
+/-! ### The keyed `KD` cases, pinned down
 
-In plan-shaped contexts the derived refinement computes **exactly** the hand-written case
-structures: the nonce query gets the received case and the pinned cipher-extraction case; the
-registered psk collapses to the received case alone (the freshness gate at work). -/
+In the contexts a refutation reaches, the nonce query gets the received case and the pinned
+cipher-extraction case; the registered psk collapses to the received case alone (the freshness
+gate at work). -/
 
-/-- A plan-shaped context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by `i1Send`,
+/-- A context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by `i1Send`,
 whose `setupI` premise view is recorded. -/
 private def nonceKDCtx : Ctx protocolSig :=
   [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
@@ -53,37 +121,6 @@ example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ pskKDCtx).map
   = [[.Out (mv 7)]] := by decide +kernel
 
 end KDRegression
-
-/-! ### The derived source really is the hand-written one
-
-Not just "same shape" as prose: the alternatives agree on the nose, ingredient facts and all.
-Only the `description` string differs, and the checker never reads it. -/
-
-example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (some (RegistrySources.anchoredKDCases (firstCipherP s k))).map
-        (List.map FactSourceCase.ingredientFacts)
-      = (firstCipherKDAlternatives s k ctx).map
-        (List.map FactSourceCase.ingredientFacts) := rfl
-
-example (s k : protocolSig.GTermPattern) (ctx : Ctx protocolSig) :
-    (some (RegistrySources.anchoredKDCases (secondCipherP s k))).map
-        (List.map FactSourceCase.ingredientFacts)
-      = (secondCipherKDAlternatives s k ctx).map
-        (List.map FactSourceCase.ingredientFacts) := rfl
-
-/-- The frontend registered exactly this list as the registry's default (`MinimalPSK.lean`):
-every tactic front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) works without a
-`using` clause wherever the model is imported; an explicit `using refs` still overrides. -/
-example : (DefaultSources.sources : List (SourceRefinement registry)) = minimalPSKSourcesFlat :=
-  rfl
-
-/-- The schemas, in order. -/
-example : minimalPSKSourcesFlat.map (·.pattern) =
-    [.KU (sencP (mv 0) (mv 1)),
-     .KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
-     .KD (sencP (pairP (constP "2") (hashP (mv 4))) (mv 3)),
-     .KU (hashP (mv 0)), .KU (sencP (mv 0) (mv 1)), .KU (pairP (mv 0) (mv 1)),
-     .KU (mv 0), .KD (mv 0)] := by decide +kernel
 
 section ConstructorKURegression
 open Tamalean.Core.DerivedSources.Keyed

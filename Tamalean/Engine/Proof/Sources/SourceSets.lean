@@ -197,9 +197,10 @@ Two consequences to keep in mind:
   stake — each step is checked against the refs it actually used — but branch
   shapes follow the refs).
 * Registering an instance changes the meaning of every **downstream** bare
-  `check`/`check_open`/step tactic for that registry.  Files whose stored plans
-  were synthesized against `[]` restore it with a `local instance` of higher priority
-  (see the tripwire `example`s in `Tamalean/Test/Checker/RefutationPlans.lean`). -/
+  `check`/`check_open`/step tactic for that registry.  A file that wants the raw
+  sources `[]` restores them with a `local instance` of higher priority
+  (as `Tamalean/Test/Spthy/MinimalSpthy.lean` does, to show where `certify` stops without
+  the derived ones). -/
 class DefaultSources (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 

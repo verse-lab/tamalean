@@ -1,5 +1,5 @@
 import Tamalean.Test.Attacker.XorGap
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationVisualize
 

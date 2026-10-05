@@ -1,4 +1,4 @@
-import Tamalean.Examples.Minimal.AnchoredIntegration
+import Tamalean.Examples.Minimal.Properties
 import Tamalean.Examples.DH.Certified
 import Tamalean.Engine.Tactics.RefutationInteractive
 
