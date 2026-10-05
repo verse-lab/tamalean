@@ -20,18 +20,20 @@ variable {Sig : GProtocolSignature}
 
 `collectPos` collects the variable positions the moves reach; a compound query can also be a
 compound position, so `collectSub` collects every position: the pattern itself and, below the
-arguments some move selects, their positions, each with the key patterns crossed to reach it. -/
+arguments some move selects, their positions, each with the key patterns crossed to reach it
+and its path. -/
 
 /-- Membership intro for the argument walk: a collected position of a selected argument lifts,
-prefixed with the selecting move's keys. -/
+prefixed with the selecting move's keys, at some path. -/
 theorem collectSubArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat}
     {all : List Sig.GTermPattern} {m : KeyedMove Sig} (hm : m ∈ moves)
     (hh : m.head = g) (hn : m.arity = n) :
     ∀ {as : List Sig.GTermPattern} {i k : Nat} {a : Sig.GTermPattern},
       as[k]? = some a → m.index = i + k →
-      ∀ {q : Sig.GTermPattern × List Sig.GTermPattern}, q ∈ collectSub moves a →
-      (q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2) ∈
-        collectSubArgs moves g n all i as := by
+      ∀ {q : Reached Sig Sig.GTermPattern}, q ∈ collectSub moves a →
+      ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, path⟩ :
+        Reached Sig Sig.GTermPattern) ∈ collectSubArgs moves g n all i as := by
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm
   intro as
   induction as with
   | nil => intro i k a hk _ _ _; simp at hk
@@ -42,13 +44,14 @@ theorem collectSubArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} 
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
           subst hk
-          apply List.mem_append_left
-          apply List.mem_flatMap.mpr
-          refine ⟨m, List.mem_filter.mpr ⟨hm, by simp [hh, hn, hidx]⟩, ?_⟩
+          refine ⟨(j, i) :: q.path, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
+          refine ⟨(m, j), List.mem_filter.mpr
+            ⟨List.mk_mem_zipIdx_iff_getElem?.mpr hj, by simp [hh, hn, hidx]⟩, ?_⟩
           exact List.mem_map.mpr ⟨q, hq, rfl⟩
       | succ k' =>
           simp only [List.getElem?_cons_succ] at hk
-          exact List.mem_append_right _ (ih hk (by omega) hq)
+          obtain ⟨path, h⟩ := ih (i := i + 1) hk (by omega) hq
+          exact ⟨path, List.mem_append_right _ h⟩
 
 /-- The key patterns of the argument walk are arguments of the output pattern (see
 `collectSub_keys_ok`). -/
@@ -130,15 +133,15 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
   | metaVar x =>
       intro _ hatom c keys hchain
       rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨(.metaVar x, []), by simp [collectSub], hc, by simp [hk]⟩
+      · exact ⟨⟨.metaVar x, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         exact absurd hparent (by
           simpa [GTermPattern.eval] using
-            hatom (.metaVar x, []) (by simp [collectSub]) x rfl m.head pargs)
+            hatom ⟨.metaVar x, [], []⟩ (by simp [collectSub]) x rfl m.head pargs)
   | concrete t =>
       intro hwf _ c keys hchain
       rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨(.concrete t, []), by simp [collectSub], hc, by simp [hk]⟩
+      · exact ⟨⟨.concrete t, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         cases t with
         | fresh n => simp [posWF] at hwf
@@ -147,7 +150,7 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
   | func f args ih =>
       intro hwf hatom c keys hchain
       rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, hrest, rfl⟩
-      · exact ⟨(.func f args, []), by simp [collectSub], hc, by simp [hk]⟩
+      · exact ⟨⟨.func f args, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
       · obtain ⟨m, hmmem, pargs, hparent, hlen, hget, hks₁⟩ :=
           extractStepKeys_move hrules hps hflat hstep
         rw [GTermPattern.eval_func] at hparent
@@ -168,14 +171,16 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
         -- the step's pattern-level keys
         have hks₁' : ks₁ = (m.keyIdxs.filterMap (fun j => args[j]?)).map (·.eval v) := by
           rw [hks₁, filterMap_getElem?_map]
-        have hlift : ∀ {q : Sig.GTermPattern × List Sig.GTermPattern},
+        have hlift : ∀ {q : Reached Sig Sig.GTermPattern},
             q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) a →
-            (q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2) ∈
-              collectSub (keyedMovesOf (Sig := Sig) axioms) (.func f args) := by
+            ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩ :
+              Reached Sig Sig.GTermPattern) ∈
+                collectSub (keyedMovesOf (Sig := Sig) axioms) (.func f args) := by
           intro q hq
+          obtain ⟨path, h⟩ := collectSubArgs_mem_lift (n := args.length) (all := args) (i := 0)
+            hmmem hhead (by simpa using hlen.symm) ha (by omega) hq
           rw [collectSub]
-          exact List.mem_cons_of_mem _
-            (collectSubArgs_mem_lift hmmem hhead (by simpa using hlen.symm) ha (by omega) hq)
+          exact ⟨path, List.mem_cons_of_mem _ h⟩
         -- descend
         rw [posWF] at hwf
         have hawf : posWF (keyedMovesOf (Sig := Sig) axioms) a = true :=
@@ -183,10 +188,12 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
         have haatom : ∀ q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) a, ∀ x,
             q.1 = .metaVar x → ∀ g gargs, v x ≠ .func g gargs := by
           intro q hq x hx g gargs
-          exact hatom _ (hlift hq) x hx g gargs
+          obtain ⟨path, hmem⟩ := hlift hq
+          exact hatom _ hmem x hx g gargs
         rw [hmid] at hrest
         obtain ⟨q, hqmem, hcval, hks₂⟩ := ih a hamem hawf haatom hrest
-        refine ⟨(q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2), hlift hqmem, hcval, ?_⟩
+        obtain ⟨path, hmem⟩ := hlift hqmem
+        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩, hmem, hcval, ?_⟩
         simp only [List.map_append]
         rw [← hks₁', ← hks₂]
 
