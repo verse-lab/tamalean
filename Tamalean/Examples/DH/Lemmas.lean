@@ -31,9 +31,9 @@ in the checker's normalized reading over the base model `DH.baseRegistry`, which
 rules and every equation except the verify equation.  The proof is then transferred by
 `Modulo.holds_of_base`: the conservativity of the ground layer (`GroundExtension.holds`)
 followed by the faithfulness of `DH.registry`'s carrier (`Modulo.registry_faithful`).  `exec`
-is an exists-trace lemma.  `Properties.exec` is its checker form over `DH.registry`, and
-`exec_modE` is its statement modulo the equations.  Its witness, the honest run, is checked by
-`witness` over `DH.registry` itself (`Modulo.exec_sat`).
+is an exists-trace lemma, and `Properties.exec` is its statement modulo the same equations
+(`ModuloTheory.Sat`).  Its witness, the honest run, is checked by `witness` over `DH.registry`
+itself (`Modulo.exec`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
@@ -53,14 +53,9 @@ namespace Tamalean.Examples.DH.Lemmas
 
 open Tamalean.Core Tamalean.Examples.DH
 
-/-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R','I',<A,B,k>)@i & Commit('I','R',<A,B,k>)@j"`
-— the checker form. -/
+/-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R','I',<A,B,k>)@i & Commit('I','R',<A,B,k>)@j"`,
+modulo all of `dh.spthy`'s equations. -/
 theorem exec : Properties.exec := Modulo.exec
-
-/-- `lemma exec`, modulo all of `dh.spthy`'s equations. -/
-theorem exec_modE :
-    TraceFormula.SatE DH.registry.rules Modulo.dhE Modulo.execFormula :=
-  Modulo.exec_modE
 
 /-- `lemma types [sources]`. -/
 theorem types : Properties.types := Types.types_proved
