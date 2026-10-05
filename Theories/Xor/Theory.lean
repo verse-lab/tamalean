@@ -1,6 +1,6 @@
 import Theories.Xor.NormalizeSpec
-import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.Theory.RTheoryFresh
+import TamaleanCore.Normalized.ModuloTheorySound
+import TamaleanCore.Theory.RTheoryFreshSound
 
 open TamaleanCore
 
@@ -28,7 +28,7 @@ def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
     (fun _ => rfl) (fun _ => rfl)
 
 /-- Not vacuous: xor's unit and nilpotence rules are rejected by the freshness test
-`Equations.noFreshCollapse` (`TamaleanCore/Theory/RTheoryFresh.lean`), so `xorTheory` keeps the weak
+`Equations.noFreshCollapse` (`TamaleanEngine/Theory/RTheoryFresh.lean`), so `xorTheory` keeps the weak
 freshness law and `GTheory.ofRTheory`. -/
 example {TSig : GTermSignature} (xr zr : TSig.FunSym) :
     (xorTheory xr zr).rules.noFreshCollapse = false := rfl

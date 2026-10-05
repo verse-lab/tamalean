@@ -1,4 +1,4 @@
-import TamaleanCore.Proof.Invariants.TheoryExposure
+import TamaleanCore.Proof.Invariants.TheoryExposureSound
 import TamaleanCore.Theory.ACComposable
 
 /-!

@@ -2,7 +2,7 @@ import Mathlib.Data.List.Basic
 import Theories.DH.Normalize
 import TamaleanCore.Theory.ACNormalizeSpec
 import TamaleanCore.Theory.SpineSpec
-import TamaleanCore.Theory.NormalizationSpec
+import TamaleanCore.Theory.NormalizationSpecSound
 
 open TamaleanCore
 
@@ -43,12 +43,12 @@ Four independent pieces, in the order they are consumed:
   rather than assumed.
 
 The order (`§1`), insertion (`Insert`), and the spine/`Canon` development (`Spine`,
-`Fix`) are generic in the symbol and now live in `TamaleanCore/Theory/TermOrder.lean`,
+`Fix`) are generic in the symbol and now live in `TamaleanEngine/Theory/TermOrder.lean`,
 `SortedInsert.lean`, `Spine.lean`, `SpineSpec.lean`; the DH namespaces below re-export
 them, so every `DH.`-qualified name is the same constant it always was.
 
 `§5` is now a **corollary section**.  `dhNorm exp` is *defined* as
-`AC.acNorm (AC.towerSpec₁ exp)` — the spine engine of `TamaleanCore/Theory/ACNormalize.lean` at its
+`AC.acNorm (AC.towerSpec₁ exp)` — the spine engine of `TamaleanEngine/Theory/ACNormalize.lean` at its
 one-declaration, base-not-in-the-bag instance — so `dhEq`/`dhTop` are that instance's
 equations and constructor, and `dhTop_cert`, `dhNorm_isNormalizingFor`, `decDhEq`,
 `dhNorm_idempotent` are one line each: the generic `AC.acTop_cert_of_noAC` &co. at
@@ -76,7 +76,7 @@ paths compare normalized evaluations or generate normalized argument equations.
 /-!
 # The structural term order of `DH/Normalize` is a genuine total order
 
-`cmp` / `le` from `TamaleanCore/Theory/TermOrder.lean` (re-exported by `DH/Normalize.lean`) are shown here to be a decidable
+`cmp` / `le` from `TamaleanEngine/Theory/TermOrder.lean` (re-exported by `DH/Normalize.lean`) are shown here to be a decidable
 linear order on ground terms: `cmp` is antisymmetric (`cmp_swap`), identifies exactly
 equal terms (`cmp_eq_iff`) and is transitive (`cmp_lt_trans`), so `le` is reflexive,
 total, antisymmetric and transitive.  These are what makes `sortedInsert` produce a
@@ -89,7 +89,7 @@ open TamaleanCore
 
 variable {TSig : GTermSignature}
 
-/-! The order and its total-order proof now live in `TamaleanCore/Theory/TermOrder.lean`; these
+/-! The order and its total-order proof now live in `TamaleanEngine/Theory/TermOrder.lean`; these
 are aliases of those constants, so every `DH.`-qualified name below is unchanged. -/
 
 export TamaleanCore.TermOrder (funIdx_inj cmpList_eq_iff_aux cmp_eq_iff cmpList_eq_iff
@@ -125,7 +125,7 @@ def dhEq {TSig : GTermSignature} (exp : TSig.FunSym) : Equations TSig :=
 def dhTop {TSig : GTermSignature} (exp : TSig.FunSym) : NormConstructor TSig :=
   fun f args => canonTop exp (.func f args)
 
-/-! The insertion lemmas now live in `TamaleanCore/Theory/SortedInsert.lean`; these are aliases
+/-! The insertion lemmas now live in `TamaleanEngine/Theory/SortedInsert.lean`; these are aliases
 of those constants. -/
 
 export TamaleanCore.Sorted (sortedInsert_nil sortedInsert_cons sortedInsert_length
@@ -219,7 +219,7 @@ theorem dhNorm_eq_norm (exp : TSig.FunSym) (t : GTerm TSig) :
 /-! ## 2–5. Plumbing, sorted lists, `Canon`, and `output_normal`
 
 All generic in the symbol, and now living in `TamaleanCore/Theory/SpineSpec.lean` (the spine
-plumbing and the `Canon` development) and `TamaleanCore/Theory/SortedInsert.lean` (sorted
+plumbing and the `Canon` development) and `TamaleanEngine/Theory/SortedInsert.lean` (sorted
 lists).  These are aliases of those constants. -/
 
 export TamaleanCore.Spine (spineOf_exp spineOf_ne spineOf_len canonTop_exp canonTop_ne

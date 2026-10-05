@@ -1,7 +1,7 @@
 # Current limitations
 
-This document records the known limitations of the active `TamaleanCore` stack
-(with `Theories` and the example libraries) as of 2026-09-30. It does
+This document records the known limitations of the active stack, `TamaleanEngine` and
+`TamaleanCore` (with `Theories` and the example libraries), as of 2026-09-30. It does
 not describe the legacy `Tamalean` library.
 
 The distinction between the following statuses matters:
@@ -718,8 +718,11 @@ such reduction: eager splitting (`Reduction.kuImplicit`), Tamarin's `insertActio
 adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier slots, for a head `f`
 the evidence names; its soundness is the certificate's `TransparentSplit`. The checker over every
 trace rejects it. So `checkPlanR` accepts every plan `checkPlan` accepts, and more:
-plans that split eagerly, and leaves closed by a pattern. The proof search uses the
-evidence (it splits eagerly, below) but looks for no pattern.
+plans that split eagerly, and leaves closed by a pattern. The checker and the search
+take the data they read from the criteria, the patterns' checks and the heads the
+evidence names (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), and not
+the criteria, which describe traces; the checker's soundness takes the criteria. The
+proof search uses the evidence (it splits eagerly, below) but looks for no pattern.
 
 The tactics decide once per goal which traces to refute it over. A bridgeable
 lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
@@ -834,8 +837,8 @@ The other root Markdown files are partly historical records. In particular:
   checker reduces them only in the shapes of §4 (`instantiate`,
   `openExistsFormula`, `openExistsMsg`, the closers).
 
-Use this file and executable definitions/tests in `TamaleanCore` and the example
-libraries for current status.
+Use this file and executable definitions/tests in `TamaleanEngine`, `TamaleanCore` and the
+example libraries for current status.
 
 Some prose in older design documents is aspirational about general
 `simp_all`/`omega`/`grind` closure. The verified Boolean checker instead has the

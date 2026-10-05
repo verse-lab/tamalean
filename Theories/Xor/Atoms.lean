@@ -1,11 +1,11 @@
 import Theories.Xor.Composable
-import TamaleanCore.Theory.LayerAtoms
+import TamaleanCore.Theory.LayerAtomsSound
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
 
 The xor analogue of `Theories/DHGroup/Atoms.lean`, over the generic layer-atom
-machinery of `TamaleanCore.Theory.LayerAtoms` (`layerAtoms`, `LayerAtomsClosed`,
+machinery of `TamaleanEngine.Theory.LayerAtoms` (`layerAtoms`, `LayerAtomsClosed`,
 `destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
 and any destructor set `D` disjoint from xor: nothing here mentions a protocol.
 

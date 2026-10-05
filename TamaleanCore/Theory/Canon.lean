@@ -1,4 +1,4 @@
-import TamaleanCore.Theory.NormalizationSpec
+import TamaleanCore.Theory.NormalizationSpecSound
 
 /-!
 # Canonical terms of a normalizing constructor

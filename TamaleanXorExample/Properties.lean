@@ -1,5 +1,5 @@
 import TamaleanXorExample.Model
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 
 /-!
 # LAK06: the four upstream lemmas, stated

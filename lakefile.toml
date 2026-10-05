@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "Theories", "TamaleanXorExample", "TamaleanSpthy"]
+defaultTargets = ["Tamalean", "TamaleanEngine", "TamaleanCore", "TamaleanMinimalExample", "TamaleanDHExample", "Theories", "TamaleanXorExample", "TamaleanSpthy"]
 
 [[require]]
 name = "mathlib"
@@ -14,11 +14,17 @@ name = "Tamalean"
 # with `evalExpr`, which runs a precompiled module's native code instead of interpreting it when
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
 # `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
-# TamaleanCore imports nothing outside Lean but ProofWidgets (TamaleanCore.ImportGuard checks),
-# so precompiling it compiles no Mathlib.
+# TamaleanEngine holds everything the search runs and imports nothing outside Lean but
+# ProofWidgets (TamaleanEngine.ImportGuard checks), so precompiling it compiles no Mathlib.
+[[lean_lib]]
+name = "TamaleanEngine"
+precompileModules = true
+
+# The semantics, the certificates and the soundness theorems.  The search runs none of it (a
+# model runs its few data definitions that take a proof, such as carrier constructors, once and
+# interpreted), so it is not precompiled; a file that imports it loads the engine's native code.
 [[lean_lib]]
 name = "TamaleanCore"
-precompileModules = true
 
 [[lean_lib]]
 name = "TamaleanMinimalExample"

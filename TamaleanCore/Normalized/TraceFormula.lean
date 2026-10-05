@@ -1,5 +1,5 @@
 import TamaleanCore.Normalized.Semantics
-import TamaleanCore.Syntax.Formula
+import TamaleanEngine.Syntax.Formula
 
 /-!
 # Trace formulas (deep embedding): evaluation

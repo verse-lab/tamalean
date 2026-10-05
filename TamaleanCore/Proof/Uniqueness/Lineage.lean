@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Freshness
+import TamaleanCore.Normalized.FreshnessSound
 
 /-!
 # Lineage induction: uniqueness propagates up a linear-fact chain

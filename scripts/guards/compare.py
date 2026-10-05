@@ -5,20 +5,44 @@
 Fails (exit status 1) when
 * a compiled declaration the search or a model runs changed (beyond the numbering and order of
   its variables and the names of the specializations it calls), appeared or disappeared,
-* the search's compiled code (models aside) comes from a module outside Lean and TamaleanCore,
+* the search's compiled code (models aside) comes from a module outside Lean and the engine
+  library `TamaleanEngine` (for a tree from before the engine library existed, `TamaleanCore`),
 * a theorem or definition depends on an axiom it did not depend on before, or
 * with `--types raw` (or `norm`), a constant's type differs (after renaming Mathlib's
-  multiset, finite-set and set API into TamaleanCore, for `norm`).
+  multiset, finite-set and set API into TamaleanCore, for `norm`; an auxiliary constant Lean
+  generates, see `is_aux`, does not count, as its name is a number the two trees may assign
+  differently).
+
+Auxiliary constants are also compared by content (kind, type and value after renaming), and
+the old contents no new constant has are listed for review.
 
 Everything else that differs (definition values, theorem values, i.e. proof terms, types when
 not checked, removed or added constants, axioms dropped) is listed for review.
 
 To compare trees whose modules have different names, write the new tree's fingerprint with
-`FP_MODULE_MAP` (see `Fingerprint.lean`), so that it uses the old tree's names.
+`FP_MODULE_MAP` (see `Fingerprint.lean`), so that it uses the old tree's names, and with
+`FP_NAME_MAP` for declarations that were private and no longer are.
 """
 
 import collections
 import sys
+
+# The auxiliary constants of `Fingerprint.lean`'s `isAux`: matchers and their equations and
+# splitters, abstracted proofs, `simp` and equation lemmas, auxiliary lemmas, sparse case
+# analyses.  A module numbers them in the order it makes them.
+AUX_NUMBERED = ('match_', '_proof_', 'proof_', '_simp_', 'eq_', '_sparseCasesOn_')
+AUX_NAMES = ('eq_def', 'splitter', '_auxLemma')
+
+
+def is_aux(name):
+    for c in name.split('.'):
+        if c in AUX_NAMES:
+            return True
+        for pre in AUX_NUMBERED:
+            if c.startswith(pre) and all(p.isdigit() for p in c[len(pre):].split('_')):
+                return True
+    return False
+
 
 AXIOMS = {1: 'Classical.choice', 2: 'propext', 4: 'Quot.sound', 8: 'sorryAx',
           16: 'Lean.ofReduceBool', 32: 'Lean.trustCompiler', 64: 'other', 128: 'Lean.ofReduceNat'}
@@ -79,12 +103,14 @@ def main():
     show('  only in new', set(ib) - set(ia))
     if changed or set(ia) != set(ib):
         fail = True
-    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std', 'TamaleanCore')]
-    show('  modules outside Lean and TamaleanCore in the search\'s closure', foreign)
+    engine = 'TamaleanEngine' if any(m.split('.')[0] == 'TamaleanEngine' for m in mb) \
+        else 'TamaleanCore'
+    foreign = [m for m in mb if m.split('.')[0] not in ('Init', 'Lean', 'Std', engine)]
+    show(f'  modules outside Lean and {engine} in the search\'s closure', foreign)
     if foreign:
         fail = True
-    core_mods = sorted(m for m in mb if m.startswith('TamaleanCore'))
-    print(f'  TamaleanCore modules in the search\'s new closure: {len(core_mods)}')
+    core_mods = sorted(m for m in mb if m.startswith(engine))
+    print(f'  {engine} modules in the search\'s new closure: {len(core_mods)}')
 
     print('== constants')
     common = [n for n in ca if n in cb]
@@ -97,14 +123,17 @@ def main():
 
     raw_ty = [n for n in common if ca[n]['ty'] != cb[n]['ty']]
     norm_ty = [n for n in common if ca[n]['nty'] != cb[n]['nty']]
-    print(f'  types differing: {len(raw_ty)} raw, {len(norm_ty)} after renaming')
+    user_ty = [n for n in norm_ty if not is_aux(n)]
+    print(f'  types differing: {len(raw_ty)} raw, {len(norm_ty)} after renaming, '
+          f'{len(user_ty)} of them not auxiliary')
     print('    raw, by library: '
           f'{dict(collections.Counter(ca[n]["lib"] for n in raw_ty))}')
     show('  types differing after renaming', norm_ty, limit=80)
     if types == 'raw' and raw_ty:
         show('  FAIL: types differing', raw_ty)
         fail = True
-    if types == 'norm' and norm_ty:
+    if types == 'norm' and user_ty:
+        show('  FAIL: types differing after renaming, auxiliary constants aside', user_ty)
         fail = True
 
     proofs = [n for n in common if ca[n]['kind'] == 'thm' and ca[n]['nval'] != cb[n]['nval']]
@@ -121,10 +150,23 @@ def main():
     show('  definition values differing after renaming, downstream of TamaleanCore',
          [n for n in norm_val if ca[n]['lib'] != 'TamaleanCore'])
 
-    gained = [n for n in common if cb[n]['ax'] & ~ca[n]['ax']]
+    key = lambda c: (c['kind'], c['nty'], c['nval'])
+    ka = collections.Counter(key(ca[n]) for n in ca if is_aux(n))
+    kb = collections.Counter(key(cb[n]) for n in cb if is_aux(n))
+    missing = ka - kb
+    print('== auxiliary constants, by content')
+    print(f'  {sum(ka.values())} -> {sum(kb.values())}; old contents no new constant has: '
+          f'{sum(missing.values())}; new contents: {sum((kb - ka).values())}')
+    # a content the new tree has fewer copies of, named by the old constants the new tree lacks
+    gone = [n for n in ca if is_aux(n) and key(ca[n]) in missing and n not in cb]
+    gone += [n for n in ca if is_aux(n) and key(ca[n]) in missing and n in cb and
+             key(cb[n]) != key(ca[n])]
+    show('  auxiliary constants whose content the new tree has fewer copies of', gone)
+
+    gained = [n for n in common if cb[n]['ax'] & ~ca[n]['ax'] and not is_aux(n)]
     lost = [n for n in common if ca[n]['ax'] & ~cb[n]['ax']]
     print('== axioms')
-    print(f'  constants gaining an axiom: {len(gained)}')
+    print(f'  constants gaining an axiom (auxiliary constants aside): {len(gained)}')
     for n in sorted(gained)[:60]:
         print(f'    {n}: {axnames(ca[n]["ax"])} -> {axnames(cb[n]["ax"])}')
     if gained:

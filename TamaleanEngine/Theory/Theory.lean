@@ -1,0 +1,258 @@
+import TamaleanEngine.Theory.Clash
+import TamaleanEngine.Theory.ClashGated
+import TamaleanEngine.Theory.ACNormalize
+import TamaleanEngine.Theory.NormalizationSpec
+import TamaleanEngine.Theory.FreshSubst
+
+/-!
+# A protocol's equational theory, as the semantics will consume it
+
+The carrier for the modulo-E work, built so that **a protocol declaring no theory pays
+nothing** — in reduction time and in proof obligations alike.
+
+The fact and action normalizers are *fields with `fun x => x` defaults*, not values
+derived from `normTerm` by mapping over arguments.  That is the whole design decision.
+Deriving them would make them non-definitional at the identity, because
+`List.map id args = args` is a theorem and not `rfl`, and a rewrite obligation would
+then sit in front of every generic lemma about steps even for the free theory.  As
+fields they *are* definitionally the identity — `GFactPattern.evalT_free` is `rfl` —
+while `normFact_eq` / `normAction_eq` keep them honest against `normTerm`.
+
+(Concrete goals were never at risk either way: `List.map id` on a literal list computes,
+so `decide`/`rfl` facts about concrete traces are unaffected.  It is the generic lemmas
+that this protects.)
+
+`GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC/tower
+spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
+any certified user normalizer.  Concrete equational theories (DH, xor, multiset) are
+instances of these constructors and live in a separate theory library, which imports
+this one and is never imported by it; for example the DH carrier is
+`ofACSpec (AC.towerSpec₁ exp)`.
+
+The operational semantics wires this carrier into `GStep.premise` / `.label` /
+`.conclusion`; valid transitions require the step and registry to use the same theory.
+Consequently every observable fact and action in a valid trace, and every fact in its
+reachable states, is normalized.  (`GStep.valuation` is retained as the rule-instance
+witness; it is not an observable state or label payload.)  Boundary APIs normalize
+queries before membership, and formula/constraint equality compares normal forms, so
+reasoning modulo the theory reduces to ordinary syntactic reasoning over canonical
+terms.
+
+The exception is valuation recovery by syntactic pattern matching.  That free-algebra
+argument is unsound for non-trivial theories, so the reduction gates read
+`constructorStructural` and `argwise` to decide where it *is* sound; theory-aware
+reductions use normalized evaluation, normalized argument equations, and `clashTerm`
+instead.
+
+The proofs about these definitions are in `TheorySound.lean`.
+-/
+
+namespace TamaleanCore
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Applying a term normalizer to a fact or an action -/
+
+def GFact.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GFact Sig → GFact Sig
+  | .In t => .In (nrm t)
+  | .Out t => .Out (nrm t)
+  | .Fr t => .Fr (nrm t)
+  | .KD t => .KD (nrm t)
+  | .KU t => .KU (nrm t)
+  | .ProtoFact s args => .ProtoFact s (args.map nrm)
+
+def GAction.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GAction Sig → GAction Sig
+  | .Fresh t => .Fresh (nrm t)
+  | .K t => .K (nrm t)
+  | .KU t => .KU (nrm t)
+  | .ProtoAction a args => .ProtoAction a (args.map nrm)
+
+/-! A universally sound fallback clash test.  Without any algebra-specific
+shape laws, only two closed terms can safely be separated by normalization;
+open structured patterns conservatively return `false`. -/
+
+def GTermPattern.clashNormalized (nrm : GTerm TSig → GTerm TSig) :
+    GTermPattern TSig → GTermPattern TSig → Bool
+  | .concrete s, .concrete t => decide (nrm s ≠ nrm t)
+  | _, _ => false
+
+/-! ## The theory carrier -/
+
+/-- The **strong** freshness law: normalizing a function application never yields a fresh
+name.  Holds for the free theory and pure AC, but is falsified by every unit law
+(`x ⊕ 0 = x` at `x := ~n`) and every destructor equation (`extract(sign(m,k)) = m`). -/
+def NormFuncNotFresh {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args, ¬ (nrm (.func f args)).IsFresh
+
+/-- The **weak** freshness law every theory satisfies: normalization may EXPOSE a fresh atom
+already present in an argument; it never INVENTS one. -/
+def NormFreshOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args n, nrm (.func f args) = .fresh n → ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
+
+/-- The weak law, generalized from fresh atoms to every **alien-headed** result.  Applying
+a symbol *of the theory* (`inTheory f = true`) never produces a term headed by a symbol
+*outside* it unless that term already sat inside an argument: rewrite rules mention only
+the theory's own symbols and variables, so an alien head can only come from an argument.
+
+This is what a `KU` source analysis needs once the theory has collapse rules.  With
+`exp(x, one) = x`, or `(h(a) ⊕ k) ⊕ k = h(a)`, a construction step headed by a theory
+symbol can conclude `KU(h(a))`; this law says the only way is that `h(a)` was a subterm of
+a premise.  A proof obligation, discharged per theory. -/
+def NormOpaqueOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig)
+    (inTheory : TSig.FunSym → Bool) : Prop :=
+  ∀ f args, inTheory f = true → ∀ g bs, nrm (.func f args) = .func g bs →
+    inTheory g = false → ∃ a ∈ args, (GTerm.func g bs).IsSubterm (nrm a)
+
+/-- A protocol's equational theory, as the semantics will consume it.
+
+The fact and action normalizers are **fields, not derived**, on purpose.  Deriving them
+from `normTerm` by `mapTerms` would make them non-definitional at the identity
+(`List.map id args = args` is a theorem, not `rfl`), which would put a rewrite in front
+of every generic lemma about steps even for protocols that declare no theory.  As
+fields with `fun x => x` defaults they *are* definitionally the identity; the coherence
+obligations keep them honest. -/
+structure GTheory (Sig : GProtocolSignature) where
+  normTerm : Sig.GTerm → Sig.GTerm := fun t => t
+  normFact : GFact Sig → GFact Sig := fun f => f
+  normAction : GAction Sig → GAction Sig := fun a => a
+  /-- Normalization is a projection onto normal forms. -/
+  normTerm_idempotent : ∀ t, normTerm (normTerm t) = normTerm t := by
+    intro t; rfl
+  /-- Normalization may expose a fresh atom already present in an argument, but
+  never invents one.  (The weak law; every equational theory satisfies it.) -/
+  normFreshOccurs : NormFreshOccurs normTerm := by
+    intro f args n h; simp at h
+  /-- The normalizer never collapses a constructor to a fresh atom.  Unlocks closer
+  disjuncts 4 and 7 and the attacker's constructor-freshness argument. -/
+  freshSafe : Bool := false
+  freshSafe_sound : freshSafe = true → NormFuncNotFresh normTerm := by
+    intro h; simp at h
+  /-- Equality of normalized arguments is a congruence for function
+  application.  This is the exact law needed to rewrite a subterm modulo the
+  equational theory while keeping the surrounding term well-defined. -/
+  normFunc_congr : ∀ f as bs, as.map normTerm = bs.map normTerm →
+    normTerm (.func f as) = normTerm (.func f bs)
+  normFact_eq : ∀ f, normFact f = f.mapTerms normTerm := by
+    intro f; cases f <;> simp [GFact.mapTerms]
+  normAction_eq : ∀ a, normAction a = a.mapTerms normTerm := by
+    intro a; cases a <;> simp [GAction.mapTerms]
+  /-- **The conditional law.**  Normalization fixes the atoms and is argument-wise at every
+  non-destructor symbol.  Two consequences the checker lives on: it is the *identity* on
+  destructor-free terms, and — by the trace invariant (`DestructorFree.lean`) — every term
+  the checker ever sees is destructor-free.  This is what the reduction gates really ask for.
+  A destructor layer over a free base sets it `true`; an AC carrier cannot (`pair(b,a)`
+  reorders).
+
+  Stated inline rather than as `GTheory.ConstructorStructural`, which is downstream. -/
+  constructorStructural : Bool := false
+  constructorStructural_sound : constructorStructural = true →
+      (∀ n, normTerm (.fresh n) = .fresh n)
+        ∧ (∀ c, normTerm (.const c) = .const c)
+        ∧ (∀ f : Sig.FunSym, Sig.isDestructor f = false → ∀ args : List Sig.GTerm,
+            normTerm (.func f args) = .func f (args.map normTerm)) := by
+    intro h
+    simp at h
+  /-- **The argument-wise gate.**  The symbols at which normalization commutes with the
+  arguments.  This is what the pattern-local reduction gates actually read, so a carrier
+  that admits its constructors here keeps the sharp reductions without having to claim
+  that normalization is the identity.  The free theory admits every symbol; an AC carrier
+  admits everything outside its declared symbols; a rewrite carrier admits its opaque
+  symbols.  Defaults to admitting nothing, which asks the carrier for nothing.
+
+  Stated inline rather than as `GTheory.ArgwiseFuncs`, which is downstream. -/
+  argwise : Sig.FunSym → Bool := fun _ => false
+  argwise_sound : ∀ f : Sig.FunSym, argwise f = true → ∀ args : List Sig.GTerm,
+      normTerm (.func f args) = .func f (args.map normTerm) := by
+    intro f h
+    simp at h
+  /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
+  closed-term fallback automatically; theories can install a stronger verified
+  test (as the AC carrier `ofACSpec` does). -/
+  clashTerm : Sig.GTermPattern → Sig.GTermPattern → Bool :=
+    GTermPattern.clashNormalized normTerm
+  clashTerm_sound : ∀ {p q}, clashTerm p q = true → ∀ tv tv',
+      normTerm (p.eval tv) ≠ normTerm (q.eval tv')
+  /-- **The open-comparison gate.**  Whether two *open* terms may be compared by
+  normalizing encodings in which each metavariable is a reserved fresh atom
+  (`Refutation.Checker.openEq`).  Sound exactly when equality of normal forms survives
+  putting terms back in for fresh atoms (`Normalization.FreshSubstStable`), which every
+  faithful carrier for fresh-free equations satisfies.  Defaults to off, which asks the
+  carrier for nothing. -/
+  openSubst : Bool := false
+  openSubst_sound : openSubst = true → Normalization.FreshSubstStable normTerm := by
+    intro h
+    simp at h
+  /-- Under the open-comparison gate normalization also fixes atoms, as every `norm`-built
+  carrier does, so an encoding atom stays an atom (`Refutation.Checker.openSortClash`). -/
+  openAtoms_sound : openSubst = true →
+      (∀ n, normTerm (.fresh n) = .fresh n) ∧ ∀ c, normTerm (.const c) = .const c := by
+    intro h
+    simp at h
+  /-- **The alien-head law.**  The symbols foreign to the theory: normalization at a symbol
+  that is not foreign yields a foreign-headed result only by exposing a subterm of a
+  normalized argument (`NormOpaqueOccurs`).  With it, the checker can rule out that a theory
+  term over atoms equals, say, a signature (`Refutation.Checker.sortedClash`).  Defaults to
+  "every symbol is foreign", for which the law says nothing and asks the carrier for
+  nothing. -/
+  alienOpaque : Sig.FunSym → Bool := fun _ => true
+  alienOpaque_sound : NormOpaqueOccurs normTerm (fun f => !alienOpaque f) := by
+    intro f _ hf
+    simp at hf
+
+namespace GTheory
+
+/-- **The free theory**: no equations, every normalizer definitionally the identity. -/
+def free (Sig : GProtocolSignature) : GTheory Sig where
+  freshSafe := true
+  freshSafe_sound := fun _ => by intro f args; simp [GTerm.IsFresh]
+  normFunc_congr := by simp_all
+  constructorStructural := true
+  constructorStructural_sound := fun _ =>
+    ⟨fun _ => rfl, fun _ => rfl, fun _ _ args => by simp⟩
+  argwise := fun _ => true
+  argwise_sound := fun _ _ _ => by simp
+  clashTerm := GTermPattern.clash
+  clashTerm_sound := by
+    intro p q h tv tv'
+    exact GTermPattern.clash_sound h tv tv'
+  openSubst := true
+  openSubst_sound := fun _ => Normalization.freshSubstStable_id
+  openAtoms_sound := fun _ => ⟨fun _ => rfl, fun _ => rfl⟩
+
+/-- The theory satisfies the strong freshness law. -/
+def FreshSafe (T : GTheory Sig) : Prop := NormFuncNotFresh T.normTerm
+
+end GTheory
+
+/-! ## Normalized evaluation -/
+
+def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) :
+    GFact Sig := T.normFact (F.eval tv)
+
+def GActionPattern.evalT (T : GTheory Sig) (A : GActionPattern Sig)
+    (tv : Sig.TermValuation) : GAction Sig := T.normAction (A.eval tv)
+
+def GTermPattern.evalT (T : GTheory Sig) (p : Sig.GTermPattern)
+    (tv : Sig.TermValuation) : Sig.GTerm := T.normTerm (p.eval tv)
+
+def GTheory.clashTermList (T : GTheory Sig) :
+    List Sig.GTermPattern → List Sig.GTermPattern → Bool
+  | p :: ps, q :: qs => T.clashTerm p q || T.clashTermList ps qs
+  | _, _ => false
+
+def GTheory.clashFact (T : GTheory Sig) :
+    GFactPattern Sig → GFactPattern Sig → Bool
+  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
+  | .KD a, .KD b | .KU a, .KU b => T.clashTerm a b
+  | .ProtoFact s as, .ProtoFact t bs =>
+      decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
+  | _, _ => true
+
+def GTheory.clashAction (T : GTheory Sig) :
+    GActionPattern Sig → GActionPattern Sig → Bool
+  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => T.clashTerm a b
+  | .ProtoAction s as, .ProtoAction t bs =>
+      decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
+  | _, _ => true
+
+end TamaleanCore

@@ -1,0 +1,208 @@
+import TamaleanEngine.Proof.Checker.RefutationChecker
+import TamaleanEngine.NonRedundant.GuardedInvariance
+import TamaleanEngine.Normalized.ModuloTheory
+import TamaleanEngine.Normalized.ConstraintLanguage
+
+/-!
+# The plan checker over non-redundant traces
+
+`checkPlan` refutes a context on every valid trace (`checkPlan_sound`).  On the traces a model's
+redundancy criteria keep more is sound: what a criterion rules out can be used to close or split
+a branch, as Tamarin's constraint solver does (eager pair splitting, the merges of repeated
+knowledge, the ordering of deconstruction before construction).  `checkPlanR` is the checker
+that may do so.  It takes the data it reads from the model's criteria `R`
+(`CriteriaData`, read off by `RedundancyCriteria.checkerData`), which the kernel evaluates when it
+checks a plan, and its soundness (`checkPlanR_sound`) takes the criteria themselves, with the
+hypothesis `hn : R.NonRedundant dt`.
+
+It mirrors `checkPlan` node for node, and differs from it only at the reductions that need
+non-redundant traces (`Reduction.needsNonRedundant`) and at its leaf closer (`checkCloserR`),
+which also closes a leaf whose context has one of the criteria's forbidden patterns
+(`RedundancyCriteria.patterns`, whose checks the data holds).
+
+**The reductions that need non-redundant traces** are fixed reduction kinds, each accepted only
+for criteria that have the evidence its soundness needs.  The evidence is the checker's, not the
+criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
+every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
+own (the frontend does, `Builtin.evidence`).  There is one such reduction: eager splitting of a
+transparent constructor application (`Reduction.kuImplicit`, `checkKuImplicitReduction`),
+Tamarin's `insertAction`, for the heads the evidence names (`ReductionEvidence.transparent`); its
+soundness is the evidence's certificate, `TransparentSplit` for each head
+(`ReductionEvidenceSound`, `checkKuImplicitReduction_sound`).  The checker
+over every trace rejects it.
+
+So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
+criteria without forbidden patterns, exactly those on a plan that uses no reduction that needs
+non-redundant traces (`Plan.needsNonRedundant`, `checkPlanR_eq_checkPlan`).  `certify`, `check`
+and `check_open` check a plan that uses none with `checkPlan` and prove the goal over every
+trace, so their proofs do not go through non-redundant traces at all; a plan that splits eagerly
+is checked with `checkPlanR`, on a goal that admits non-redundant traces.  Their search looks for
+no forbidden pattern.  `refute_enter`, which has no plan, and `check_open_partial`, whose open
+leaves the user proves, enter a goal that admits non-redundant traces over them, through
+`checkPlanLeavesR` and `leavesClosedR_sound`.
+
+`checkPlan` itself and its soundness theorem are unchanged.
+
+The proofs about these definitions are in `RedundancyCheckerSound.lean`.
+-/
+
+namespace TamaleanCore.Refutation
+
+variable {Sig : GProtocolSignature}
+
+/-- The reduction is sound only on non-redundant traces: the plain checker rejects it, and the
+checker over non-redundant traces (`checkPlanR`) handles it.  Eager splitting (`kuImplicit`) is
+the one. -/
+def Reduction.needsNonRedundant : Reduction Sig → Bool
+  | .kuImplicit _ _ => true
+  | _ => false
+
+mutual
+/-- The plan applies a reduction that is sound only on non-redundant traces. -/
+def Plan.needsNonRedundant : Plan Sig → Bool
+  | .close _ => false
+  | .reduce r cases => r.needsNonRedundant || Plan.needsNonRedundantList cases
+/-- `Plan.needsNonRedundant` for some plan of the list. -/
+def Plan.needsNonRedundantList : List (Plan Sig) → Bool
+  | [] => false
+  | plan :: plans => plan.needsNonRedundant || Plan.needsNonRedundantList plans
+end
+
+end TamaleanCore.Refutation
+
+namespace TamaleanCore.Refutation.Checker
+
+open TamaleanCore TamaleanCore.KnowledgeInvariant
+
+variable {Sig : GProtocolSignature}
+
+/-! ## What the checker reads from the criteria -/
+
+/-- **The data the checker over non-redundant traces reads from a model's criteria**: the checks of
+their forbidden patterns (`ForbiddenPattern.check`), and the transparent heads, with their arity,
+that their evidence names (`ReductionEvidence.transparent`).  The checker and the search take
+this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
+the criteria and their evidence, and the soundness of the checker takes the criteria. -/
+structure CriteriaData (Sig : GProtocolSignature) where
+  /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
+  patterns : List (Ctx Sig → Bool) := []
+  /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
+  transparent : List (Sig.FunSym × Nat) := []
+
+/-- The same data without the forbidden patterns: what the plan search checks with, which closes
+its leaves by the checker's own closer and never by a pattern. -/
+def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
+  { D with patterns := [] }
+
+/-! ## Eager splitting of transparent constructor applications -/
+
+/-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the
+first of them numbered `k`: `KU aₘ` logged at the fresh slot `#(c + k + m)`, before `#j`. -/
+def kuImplicitAdded (c : Nat) (j : TimeMetaId) : Nat → List Sig.GTermPattern → Ctx Sig
+  | _, [] => []
+  | k, a :: as => Constraint.observed (.KU a) ⟨c + k⟩ :: Constraint.ltIdx ⟨c + k⟩ j ::
+      kuImplicitAdded c j (k + 1) as
+
+/-- **The `kuImplicit t j` reduction**: the context's logged `KU (f(a₁, …, aₙ))` at `#j`, for a
+head `f` of arity `n` the evidence `transparent` names and at which the registry's normalizer is
+argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch, which adds
+`[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  Tamarin's `insertAction` (`requiresKU`,
+`Theory/Constraint/Solver/Reduction.hs`). -/
+def checkKuImplicitReduction (registry : GRuleRegistry Sig)
+    (transparent : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  match t with
+  | .func f as =>
+      if transparent.any (fun p => p.1 == f && p.2 == as.length) && registry.theory.argwise f &&
+          ctx.contains (Constraint.observed (.KU (.func f as)) j) then
+        some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
+      else none
+  | _ => none
+
+/-! ## The checker -/
+
+/-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
+the heads it names, every other reduction by `checkReduction`.
+
+**The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
+before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
+the arm accepts the reduction only for what the evidence covers, and its soundness arm in
+`checkReductionR_sound` uses the evidence's proof with `hn`. -/
+def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Reduction Sig → Option (List (Ctx Sig))
+  | .kuImplicit t j =>
+      checkKuImplicitReduction registry D.transparent ctx t j
+  | r => checkReduction registry refs ctx r
+
+/-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly
+as `checkReductionPruned` removes them. -/
+def checkReductionPrunedR (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionR registry refs D ctx r).map
+    (·.filter (fun br =>
+      !checkCloserF registry.theory.freshSafe br .contra registry.theory.constructorStructural))
+
+/-- The leaf closer over the traces the criteria keep, with their data `D`: `checkCloserT`, or
+one of the criteria's forbidden patterns.
+
+**The hook for forbidden patterns.**  A criterion that rules out a pattern of steps outright (a
+deconstruction of a message without fresh names, say) contributes a decidable check of the context
+(`ForbiddenPattern.check`), a disjunct next to `checkCloserT`, with its proof that no
+non-redundant trace realizes a context it accepts (`ForbiddenPattern.sound`). -/
+def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) : Bool :=
+  checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
+
+mutual
+/-- The structural plan checker over non-redundant traces: `checkPlan`, with
+`checkReductionPrunedR` and `checkCloserR`. -/
+def checkPlanR (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Plan Sig → Bool
+  | .close .contra => checkCloserR registry D ctx
+  | .reduce r cases =>
+      match checkReductionPrunedR registry refs D ctx r with
+      | none => false
+      | some ctxs =>
+          ctxs.length == cases.length && checkPlanListR registry refs D ctxs cases
+/-- Companion of `checkPlanR`, as `checkPlanList` is of `checkPlan`. -/
+def checkPlanListR (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    List (Ctx Sig) → List (Plan Sig) → Bool
+  | _, [] => true
+  | [], _ :: _ => false
+  | ctx :: ctxs, plan :: plans =>
+      checkPlanR registry refs D ctx plan && checkPlanListR registry refs D ctxs plans
+end
+
+mutual
+/-- `checkPlanLeaves` over non-redundant traces: walk the plan as `checkPlanR` does,
+collecting the contexts of the leaves `checkCloserR` does not discharge. -/
+def checkPlanLeavesR (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Plan Sig → Option (List (Ctx Sig))
+  | .close .contra =>
+      if checkCloserR registry D ctx then some [] else some [ctx]
+  | .reduce r cases =>
+      match checkReductionPrunedR registry refs D ctx r with
+      | none => none
+      | some ctxs =>
+          if ctxs.length == cases.length then
+            checkPlanLeavesListR registry refs D ctxs cases
+          else none
+/-- Companion of `checkPlanLeavesR`. -/
+def checkPlanLeavesListR (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
+  | _, [] => some []
+  | [], _ :: _ => none
+  | ctx :: ctxs, plan :: plans =>
+      match checkPlanLeavesR registry refs D ctx plan,
+            checkPlanLeavesListR registry refs D ctxs plans with
+      | some l₁, some l₂ => some (l₁ ++ l₂)
+      | _, _ => none
+end
+
+end TamaleanCore.Refutation.Checker

@@ -1,10 +1,11 @@
-import TamaleanCore.Normalized.DestructorFree
-import TamaleanCore.Theory.DestructorConservative
+import TamaleanCore.Normalized.DestructorFreeSound
+import TamaleanCore.Theory.DestructorConservativeSound
 
 namespace TamaleanCore
-variable {Sig : GProtocolSignature}
-variable {TSig : GTermSignature}
 
+variable {Sig : GProtocolSignature}
+
+variable {TSig : GTermSignature}
 
 /-- Evaluating a constructor-only pattern under a constructor-only valuation stays
 constructor-only.  (The valuation side is what the trace invariant supplies.) -/
@@ -37,18 +38,7 @@ theorem GTermPattern.evalT_eq_eval_of_constructorId (T : GTheory Sig)
     p.evalT T tv = p.eval tv :=
   hid _ (GTermPattern.eval_constructorOnly htv p hp)
 
-
 /-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
-
-/-- No destructor symbol occurs anywhere in the fact. -/
-def GFact.constructorOnly : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTerm.constructorOnly
-
-/-- No destructor symbol occurs anywhere in the action. -/
-def GAction.constructorOnly : GAction Sig → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTerm.constructorOnly
 
 theorem GTheory.normFact_eq_self_of_constructorId (T : GTheory Sig)
     (hid : ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t)
@@ -77,7 +67,6 @@ theorem GTheory.normAction_eq_self_of_constructorId (T : GTheory Sig)
       have : args.map T.normTerm = args.map id :=
         List.map_congr_left (fun t ht => hid t ((List.all_eq_true.mp hA) t ht))
       simpa using this
-
 
 /-! ## Bridging the signature split and the destructor rules -/
 
@@ -128,7 +117,6 @@ theorem destrFree_of_constructorOnly (D : DestructorRules TSig)
             simp only [Bool.and_eq_true]
             exact ⟨ih a (by simp) (hargs a (by simp)),
                    ihl (fun b hb => ih b (by simp [hb])) (fun b hb => hargs b (by simp [hb]))⟩
-
 
 /-! ## Carriers that satisfy the conditional law -/
 
@@ -186,6 +174,5 @@ theorem GTheory.ofRTheoryCS_constructorStructural (R : RTheory Sig.toGTermSignat
 theorem GTheory.ofRTheoryCS_structural (R : RTheory Sig.toGTermSignature) (hop) :
     (GTheory.ofRTheoryCS R hop).ConstructorStructural :=
   GTheory.constructorStructural_spec _ (GTheory.ofRTheoryCS_constructorStructural R hop)
-
 
 end TamaleanCore

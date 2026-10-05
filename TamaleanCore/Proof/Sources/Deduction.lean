@@ -1,7 +1,7 @@
-import TamaleanCore.Proof.Sources.SourceSets
-import TamaleanCore.Proof.Sources.ConsumeBridge
-import TamaleanCore.Normalized.Freshness
-import TamaleanCore.Syntax.Attacker
+import TamaleanCore.Proof.Sources.SourceSetsSound
+import TamaleanCore.Proof.Sources.ConsumeBridgeSound
+import TamaleanCore.Normalized.FreshnessSound
+import TamaleanEngine.Syntax.Attacker
 
 /-!
 # Message-deduction rule-outs (no sources lemmas)

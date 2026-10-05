@@ -1,7 +1,7 @@
 import TamaleanMinimalExample.MinimalPSK
 import TamaleanCore.Normalized.TraceReplay
-import TamaleanCore.NonRedundant.GuardedInvariance
-import TamaleanCore.Frontend.DSL
+import TamaleanCore.NonRedundant.GuardedInvarianceSound
+import TamaleanCore
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: examples

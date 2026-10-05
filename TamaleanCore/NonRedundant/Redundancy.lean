@@ -1,6 +1,6 @@
-import TamaleanCore.NonRedundant.GuardedInvariance
-import TamaleanCore.Normalized.ModuloTheory
-import TamaleanCore.Normalized.ConstraintLanguage
+import TamaleanCore.NonRedundant.GuardedInvarianceSound
+import TamaleanCore.Normalized.ModuloTheorySound
+import TamaleanCore.Normalized.ConstraintLanguageSound
 
 /-!
 # Redundancy criteria and non-redundant traces
@@ -155,8 +155,9 @@ def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonR
       (S.labels _ hv₁ hn₁).trans hl₁⟩
   patterns := R.patterns.map (·.weaken fun _ h => h.1) ++ S.patterns
 
-/-- The same criteria without their forbidden patterns: what the plan search checks with, which
-closes its leaves by the checker's own closer and never by a pattern. -/
+/-- The same criteria without their forbidden patterns, which keep the same traces.  The plan
+search checks with the data of the criteria without their patterns
+(`Refutation.Checker.CriteriaData.withoutPatterns`). -/
 def withoutPatterns (R : RedundancyCriteria registry) : RedundancyCriteria registry :=
   { R with patterns := [] }
 

@@ -1,5 +1,5 @@
 import TamaleanDHExample.Modulo
-import TamaleanCore.Proof.Sources.DerivedSources
+import TamaleanCore.Proof.Sources.DerivedSourcesSound
 import TamaleanCore.Proof.Sources.Deduction
 import TamaleanCore.Theory.DestructorAlienHead
 import TamaleanCore.Proof.Sources.TheorySources

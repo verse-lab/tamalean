@@ -1,6 +1,6 @@
 import Theories.DH.Clash
-import TamaleanCore.Theory.Theory
-import TamaleanCore.Normalized.ModuloTheory
+import TamaleanCore.Theory.TheorySound
+import TamaleanCore.Normalized.ModuloTheorySound
 
 open TamaleanCore
 

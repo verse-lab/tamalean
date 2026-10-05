@@ -1,4 +1,4 @@
-import TamaleanCore.Frontend.TamarinFrontend
+import TamaleanCore
 import Theories.DH
 
 /-!

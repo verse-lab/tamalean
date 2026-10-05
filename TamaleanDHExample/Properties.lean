@@ -1,5 +1,5 @@
 import TamaleanDHExample.Model
-import TamaleanCore.Frontend.DSL
+import TamaleanCore
 import Theories.DH.DeterminateMatch
 
 /-!

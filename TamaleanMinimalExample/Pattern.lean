@@ -1,4 +1,4 @@
-import TamaleanCore.Syntax.Pattern
+import TamaleanEngine.Syntax.Pattern
 import TamaleanMinimalExample.MinimalPSK
 
 /-!

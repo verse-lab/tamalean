@@ -1,4 +1,4 @@
-import TamaleanCore.Normalized.Registry
+import TamaleanCore.Normalized.RegistrySound
 import TamaleanCore.Prelude.Collections
 
 /-!

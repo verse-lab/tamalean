@@ -1,6 +1,6 @@
 import TamaleanCore.Proof.Sources.Deduction
-import TamaleanCore.Theory.RTheoryFresh
-import TamaleanCore.Proof.Sources.FreshSafeOnConstructors
+import TamaleanCore.Theory.RTheoryFreshSound
+import TamaleanCore.Proof.Sources.FreshSafeOnConstructorsSound
 import TamaleanMinimalExample.Properties
 
 /-!

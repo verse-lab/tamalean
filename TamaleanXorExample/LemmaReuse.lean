@@ -1,6 +1,6 @@
 import TamaleanXorExample.ExposureLaw
 import TamaleanXorExample.Properties
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationInteractive
 
 /-!
 # LAK06: reusing a lemma modulo xor

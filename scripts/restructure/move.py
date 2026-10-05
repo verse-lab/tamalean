@@ -7,6 +7,7 @@ the commits they produce can be regenerated on any new base instead of rebased:
     git reset --hard <base>
     python3 scripts/restructure/move.py --phase core --apply --commit
     python3 scripts/restructure/move.py --phase theories --apply --commit
+    python3 scripts/restructure/move.py --phase engine --apply
 
 Phases, one commit each:
 
@@ -21,14 +22,19 @@ Phases, one commit each:
   by `Theories` in every tracked text file: imports, namespaces, qualified names, the
   frontend's emitted text, the lakefile, the scripts and the docs.  The files of this script
   are left alone.
+* `engine`: `git mv` every module of the engine library, `TamaleanCore/<Layer>/X.lean`, to
+  `TamaleanEngine/<Layer>/X.lean` (table `engine-map.tsv`), create the library root
+  `TamaleanEngine.lean`, and rewrite module names on `import` lines and, in Markdown and in Lean
+  comments, paths and module-only dotted names, as `core` does.  Namespaces do not change: a
+  declaration keeps its full name.
 
 Without `--apply` the script prints what it would do and changes nothing.  It refuses to run
 on a tree with uncommitted changes, on a tree the table does not cover (a rebase brought a new
 module), or on a tree the phase was already applied to.
 
 `--fp-map PATH` writes the table `scripts/guards/Fingerprint.lean` reads as `FP_MODULE_MAP`:
-every new module name with the old one, for both phases, so that a fingerprint of the moved
-tree can be compared with one of the tree before it.
+every new module name with the old one, for the phases of the table given (`--map`), so that a
+fingerprint of the moved tree can be compared with one of the tree before it.
 """
 
 import argparse
@@ -366,6 +372,64 @@ def phase_theories(repo, rows, apply, verbose):
     print(f'{OLD_THEORIES} -> {NEW_THEORIES}: {dict(stats)}')
 
 
+ENGINE = 'TamaleanEngine'
+
+
+def phase_engine(repo, rows, apply, verbose):
+    if git(repo, 'status', '--porcelain', '--untracked-files=no').strip():
+        sys.exit('refusing: the working tree has uncommitted changes')
+    files = tracked(repo)
+    mods = {path_mod(f) for f in files if f.endswith('.lean')}
+    moves = [(o, n) for o, n, _ in rows if o != '-' and o != n]
+    missing = [o for o, _ in moves if o not in mods]
+    if missing:
+        sys.exit(f'refusing: the table lists modules the tree does not have: {missing[:3]}')
+    present = [n for _, n in moves if n in mods]
+    if present:
+        sys.exit(f'refusing: already moved ({present[:3]} exist)')
+    if any(n.split('.')[0] != ENGINE or o.split('.')[0] != CORE for o, n in moves):
+        sys.exit('refusing: every move goes from TamaleanCore to TamaleanEngine')
+    table = dict(moves)
+    not_modules = declared_names(repo, files, CORE)
+    for old, new in sorted(table.items()):
+        src, dst = mod_path(old), mod_path(new)
+        print(f'git mv {src} {dst}')
+        if apply:
+            os.makedirs(os.path.join(repo, os.path.dirname(dst)), exist_ok=True)
+            git(repo, 'mv', src, dst)
+    created = []
+    for old, new, imports in rows:
+        if old != '-':
+            continue
+        body = ''.join(f'import {m}\n' for m in imports)
+        print(f'create {mod_path(new)}: {len(imports)} imports')
+        write(repo, mod_path(new), body, apply)
+        if apply:
+            git(repo, 'add', mod_path(new))
+        created.append(mod_path(new))
+    stats = collections.Counter()
+    for f in text_files(repo, tracked(repo) if apply else files):
+        if f in created:
+            continue
+        with open(os.path.join(repo, f), encoding='utf-8') as fh:
+            text = fh.read()
+        new = text
+        if f.endswith('.lean'):
+            new, k = rewrite_imports(new, table)
+            stats['import lines'] += k
+        imported = new
+        new = rewrite_doc_refs(new, table, not_modules, {}, lean=f.endswith('.lean'))
+        if new != text:
+            stats['files changed'] += 1
+            for k, (a, b) in enumerate(zip(imported.split('\n'), new.split('\n')), 1):
+                if a != b:
+                    stats['doc and comment lines'] += 1
+                    if verbose:
+                        print(f'{f}:{k}: {b.strip()}')
+            write(repo, f, new, apply)
+    print(dict(stats))
+
+
 def write_fp_map(rows, path):
     """New module -> old module, as the moved tree and the tree before it name them."""
     pairs = sorted((n, o) for o, n, _ in rows if o != '-' and o != n)
@@ -380,19 +444,22 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--repo', default='.')
     ap.add_argument('--map', default=os.path.join(HERE, 'module-map.tsv'))
-    ap.add_argument('--phase', choices=['core', 'theories'])
+    ap.add_argument('--phase', choices=['core', 'theories', 'engine'])
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--commit', action='store_true')
     ap.add_argument('--fp-map', help='write the new -> old module table for the fingerprint')
     ap.add_argument('--message', help='a file holding the commit message')
     ap.add_argument('--verbose', action='store_true', help='print every rewritten line')
     a = ap.parse_args()
+    if a.phase == 'engine' and a.map == os.path.join(HERE, 'module-map.tsv'):
+        a.map = os.path.join(HERE, 'engine-map.tsv')
     rows = read_map(a.map)
     if a.fp_map:
         write_fp_map(rows, a.fp_map)
     if not a.phase:
         return
-    (phase_core if a.phase == 'core' else phase_theories)(a.repo, rows, a.apply, a.verbose)
+    phase = {'core': phase_core, 'theories': phase_theories, 'engine': phase_engine}[a.phase]
+    phase(a.repo, rows, a.apply, a.verbose)
     if a.apply and a.commit:
         git(a.repo, 'add', '-u')
         if a.message:
@@ -405,7 +472,9 @@ def main():
 DEFAULT_MSG = {'core': 'core: one folder per semantic layer\n\n'
                        'Generated by scripts/restructure/move.py --phase core.',
                'theories': 'theories: TamaleanTheories becomes Theories\n\n'
-                           'Generated by scripts/restructure/move.py --phase theories.'}
+                           'Generated by scripts/restructure/move.py --phase theories.',
+               'engine': 'engine: the engine modules move to TamaleanEngine\n\n'
+                         'Generated by scripts/restructure/move.py --phase engine.'}
 
 if __name__ == '__main__':
     main()

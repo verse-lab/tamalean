@@ -1,8 +1,8 @@
 import TamaleanMinimalExample.MinimalPSK
-import TamaleanCore.Proof.Checker.LemmaReuse
-import TamaleanCore.Proof.Checker.RefutationChecker
-import TamaleanCore.Search.RefutationSearch
-import TamaleanCore.Frontend.DSL
+import TamaleanCore.Proof.Checker.LemmaReuseSound
+import TamaleanCore.Proof.Checker.RefutationCheckerSound
+import TamaleanEngine.Search.RefutationSearch
+import TamaleanCore
 
 /-!
 # The reuse steps, evaluated by the kernel

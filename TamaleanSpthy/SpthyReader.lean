@@ -1,6 +1,5 @@
-import TamaleanCore.Frontend.TamarinFile
-import TamaleanCore.Frontend.DSL
-import TamaleanCore.Tactics.RefutationInteractive
+import TamaleanCore
+import TamaleanEngine.Tactics.RefutationInteractive
 import TamaleanSpthy.MinimalSpthy
 
 /-!

@@ -1,13 +1,13 @@
 import TamaleanMinimalExample.XorGap
 import TamaleanMinimalExample.AnchoredIntegration
-import TamaleanCore.Tactics.RefutationInteractive
-import TamaleanCore.Tactics.RefutationVisualize
+import TamaleanEngine.Tactics.RefutationInteractive
+import TamaleanEngine.Tactics.RefutationVisualize
 
 /-!
 # Dead ends: what a failed search says
 
 The search never backtracks, so a lemma it does not prove ends in a leaf it could not close,
-and its failure names that leaf's dead end (`TamaleanCore.Search.SearchGoals`): the goal that blocks it
+and its failure names that leaf's dead end (`TamaleanEngine.Search.SearchGoals`): the goal that blocks it
 and why, the path of moves from the goal to it, and the leaf, drawn as the visualizer draws a
 context — its term patterns resolved through the leaf's definitions, `~?n` a fresh-sorted and
 `$?n` a public-sorted metavariable.  The messages below are pinned
