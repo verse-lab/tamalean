@@ -95,6 +95,10 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   kdUnique : Bool := false
   /-- The checker orders a deconstruction before a construction of one term. -/
   kdBeforeKu : Bool := false
+  /-- The criteria include the fresh-names criterion: no step concludes `KD` of a term without a
+  fresh name.  It enables no reduction, and has no certificate: only what builds or checks a
+  concrete trace reads it (`CriteriaData.freshNames`). -/
+  freshNames : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
 splits (`TransparentSplit`), and the merges and the ordering it enables hold (`KUUnique`,
@@ -126,6 +130,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
+  freshNames := e.freshNames
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
@@ -144,6 +149,7 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
+  freshNames := e.freshNames
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
@@ -167,6 +173,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
+  freshNames := e.freshNames
 
 /-! ## Eager splitting of transparent constructor applications -/
 
