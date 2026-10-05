@@ -21,7 +21,8 @@ with a Lean expert. Performance is a first-class criterion here.
 - **`TamaleanCore/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
 - **`TamaleanCore/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
 - **`TamaleanCore/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that reflects a goal, seeds a context, and applies `checkPlan_sound`.
-- **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer (Phase A) that *constructs* a `Plan`.
+- **`TamaleanCore/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
+- **`TamaleanCore/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
 - **`TamaleanCore/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the one search tactic: it runs the synthesizer compiled and hands the kernel only the plan it found; also the step tactics (`chase`, `refute`, `rstep`, …).
 
 ## 2. Embedding: property modulo E, deep proof

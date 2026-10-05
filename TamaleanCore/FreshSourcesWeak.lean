@@ -50,7 +50,7 @@ Two limits remain.  The subterm relation `t ⊑ ?u` is still not recorded in the
 case when the chase bottomed out at `KD t` itself.  And the anchoring layer is gated on
 `anchorGate` — a syntactic or constructor-structural carrier — which the DH carriers do
 not pass; there a bare-metavariable `KD ?u` has no refinement at all, so the search
-reports the branch as a `missingSource` leaf instead of looping.  The weak (`KU`-case)
+reports the branch as a dead end at a missing source instead of looping.  The weak (`KU`-case)
 refinement is kept untouched.
 
 ## Structure

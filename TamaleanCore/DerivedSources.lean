@@ -1384,7 +1384,7 @@ theorem anchoredReceived_sound_along (registry : GRuleRegistry Sig) (hstd : regi
 
 /-- Does the attacker fact `F` ground (finite deconstruction), so the derived refinement
 is meaningful?  Only then do we attach it (else `refined = none`, so the search's
-`hasRefinement` gate declines to chase and reports `missingSource` rather than looping). -/
+`hasRefinement` gate declines to chase and reports a missing source rather than looping). -/
 def factGrounds (registry : GRuleRegistry Sig) : GFactPattern Sig → Bool
   | .KU t => kuGrounds registry (kdKnowledge registry) defaultFuel t
   | .KD t => coerceable (kdKnowledge registry) t

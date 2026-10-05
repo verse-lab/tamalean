@@ -48,6 +48,7 @@ import TamaleanCore.QuotientSemantics
 import TamaleanCore.QuotientTransfer
 import TamaleanCore.Refutation
 import TamaleanCore.RefutationChecker
+import TamaleanCore.RefutationGraph
 import TamaleanCore.RefutationInteractive
 import TamaleanCore.RefutationSearch
 import TamaleanCore.RefutationTactic
@@ -56,6 +57,7 @@ import TamaleanCore.Registry
 import TamaleanCore.ReplayCert
 import TamaleanCore.Rewrite
 import TamaleanCore.RTheory
+import TamaleanCore.SearchGoals
 import TamaleanCore.Semantics
 import TamaleanCore.Signature
 import TamaleanCore.SortedInsert

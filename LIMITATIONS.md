@@ -467,7 +467,28 @@ tactics run (`RefutationInteractive.lean`); `checkPlan` checks it either way.
 Limitations:
 
 - the search is one greedy pass (`goGreedyMin`), run once, with no backtracking
-  or retry; a goal it does not close fails;
+  or retry; a goal it does not close fails. The failure names one dead end among
+  the leaves it could not close (`SearchGoals.lean`), with the path of moves to
+  that leaf and the leaf drawn as `visualize` draws it: a missing source (the
+  fact, resolved through the leaf's definitions, the step that consumes it, and
+  the refinement that declined it), a bound of the search (`chaseBound`,
+  `protoChaseBound`, `lastResortBound`, `reuseChainBound`), the fuel (with the
+  move the search would take next), or nothing left to do; it also lists the
+  headlines of the other leaves that fail. The step tactics report on their
+  leaf the same way;
+- "nothing left to do" means that no goal the search tracks is open or blocked:
+  each is solved in the search's sense (an action whose slot has a rule, a fact
+  pattern chased on the path, a formula opened) or one of Tamarin's trivial
+  goals (`KU` of a message variable nothing constrains, or of a public name).
+  The lemma is then probably false, but no attack trace is extracted or checked
+  from such a leaf yet, and no solved-form theorem makes it an attack. The goal
+  table has one entry per fact pattern, not per occurrence, and leaves out what
+  no goal of the search stands for: pending collisions of fresh values (the
+  closing suffix tries them at every node; a report lists those left),
+  equations no split or decomposition addresses, and the moves `consumes` and
+  `rewriteFact`, which work on actions and facts the table has;
+- the bounds are constants of the search: a dead end at a bound is continued by
+  hand (`steps?`, the step tactics);
 - `certify` proves all-traces `tamarinProperty` goals only: exists-trace lemmas
   are proved by explicit witness traces, and sources lemmas and invariant
   proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) by hand;

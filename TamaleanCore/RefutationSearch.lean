@@ -170,14 +170,58 @@ the corpus never needs more than `chaseBound`, and a higher bound only makes the
 chase more. -/
 def protoChaseBound : Nat := 3
 
-/-- May `F` still be chased, given the facts chased so far?  `wide` raises the bound for
-protocol state facts to `protoChaseBound`. -/
-def Memo.mayChase (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false) : Bool :=
-  let bound := match F with
-    | .ProtoFact _ _ => if wide then protoChaseBound else chaseBound
-    | _ => chaseBound
-  !memo.chased.contains F
-    && (memo.chased.countP (fun G => factSkeleton G == factSkeleton F) < bound)
+/-- The search's loop backstops: bounds on what one path may repeat, which withhold a goal once
+the path reaches them. -/
+inductive SearchBound where
+  /-- `chaseBound`: chases of one fact skeleton. -/
+  | chase
+  /-- `protoChaseBound`: chases of one protocol fact skeleton, under a carrier whose
+  constructors are not structural. -/
+  | protoChase
+  /-- `lastResortBound`: chases through last-resort schemas. -/
+  | lastResort
+  /-- `reuseChainBound`: instances matched on what earlier instances added. -/
+  | reuseChain
+  deriving Inhabited, BEq
+
+/-- The name of the constant that sets a bound. -/
+def SearchBound.name : SearchBound → String
+  | .chase => "chaseBound"
+  | .protoChase => "protoChaseBound"
+  | .lastResort => "lastResortBound"
+  | .reuseChain => "reuseChainBound"
+
+/-- Whether the search chases a reachable fact (`producer`), and if not, why.  The move
+generators filter by it (`premiseGate`, `lastResortGate`), and the goal table
+(`SearchGoals.openGoals`) reports it, so the two cannot disagree. -/
+inductive PremiseGate where
+  /-- It is chased. -/
+  | chase
+  /-- The identical fact was chased on this path already. -/
+  | chased
+  /-- The bound `which` is reached: `count` chases of the kind it bounds on this path. -/
+  | bound (which : SearchBound) (count : Nat)
+  /-- An attacker fact no source refinement abstracts in this context. -/
+  | noSource
+  /-- Its schema asks to be chased last (`lastResortMoves`). -/
+  | lastResort
+  /-- A `KU` of a constructor application whose arguments are all message variables nothing
+  constrains, which `lastResortMoves` does not chase. -/
+  | trivial
+  deriving Inhabited
+
+/-- Whether `F` may still be chased, given the facts chased so far: `.chase`, `.chased` or
+`.bound`.  `wide` raises the bound for protocol state facts to `protoChaseBound`. -/
+def Memo.chaseGate (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false) :
+    PremiseGate :=
+  let proto := match F with
+    | .ProtoFact _ _ => wide
+    | _ => false
+  if memo.chased.contains F then .chased
+  else
+    let count := memo.chased.countP (fun G => factSkeleton G == factSkeleton F)
+    if count < (if proto then protoChaseBound else chaseBound) then .chase
+    else .bound (if proto then .protoChase else .chase) count
 
 /-- The formulas a branch `c` of a step at `ctx` added. -/
 def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
@@ -289,26 +333,34 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 Pure enumeration: every proposed tuple is read off the context or the
 registry; validity is always `checkReduction`'s to decide. -/
 
-/-- `decomposeFormula` on ∧/∨, `openExistsAction` on `∃#i. A@#i`,
-`openExistsFormula` on other time existentials, `openExistsMsg` on message existentials. -/
+/-- The formula move on the context formula `phi`: `decomposeFormula` on ∧/∨,
+`openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
+`openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
+(opened on this path, or an existential whose witness is present); `none` when it is none of
+them (an atom, a universal). -/
+def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
+    Option (Option (Reduction Sig)) :=
+  let solved := memo.opened.contains phi
+  let move := fun (r : Reduction Sig) => some (if solved then none else some r)
+  match phi with
+  | .and _ _ | .or _ _ => move (.decomposeFormula phi)
+  | .exT bound (.atom true (.action A bodySlot)) =>
+      if bodySlot = bound then
+        -- context-derived gate (the memo's intent, robust to per-step invocation
+        -- with a fresh memo, e.g. the interactive `chase`): an existential whose
+        -- witness observation is already present is never worth reopening
+        if solved || ctx.any fun c => match c with
+            | .formula (.atom true (.action A' _)) => A' == A
+            | _ => false then some none
+        else some (some (.openExistsAction phi))
+      else move (.openExistsFormula phi)
+  | .exT _ _ => move (.openExistsFormula phi)
+  | .exM _ _ _ => move (.openExistsMsg phi)
+  | _ => none
+
+/-- `formulaMove?` on every formula of the context, in context order. -/
 def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
-  (formulaList ctx).filterMap fun phi =>
-    if memo.opened.contains phi then none else
-    match phi with
-    | .and _ _ | .or _ _ => some (.decomposeFormula phi)
-    | .exT bound (.atom true (.action A bodySlot)) =>
-        if bodySlot = bound then
-          -- context-derived gate (the memo's intent, robust to per-step invocation
-          -- with a fresh memo, e.g. the interactive `chase`): an existential whose
-          -- witness observation is already present is never worth reopening
-          if ctx.any fun c => match c with
-              | .formula (.atom true (.action A' _)) => A' == A
-              | _ => false then none
-          else some (.openExistsAction phi)
-        else some (.openExistsFormula phi)
-    | .exT _ _ => some (.openExistsFormula phi)
-    | .exM _ _ _ => some (.openExistsMsg phi)
-    | _ => none
+  (formulaList ctx).filterMap fun phi => (formulaMove? ctx memo phi).join
 
 /-! ## Instantiating guarded universals before any other move
 
@@ -562,9 +614,10 @@ def freeSaturation : Nat := 16
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
-instances leave. -/
-def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Option (Reduction Sig) :=
+instances leave.  With `chainBound := false` the instances `reuseChainBound` withholds are
+candidates too (the goal table asks, to report the bound). -/
+def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (chainBound : Bool := true) : Option (Reduction Sig) :=
   let clauses := (formulaList ctx).filterMap fun φ => (guardedOf φ).map (φ, ·)
   -- only observations some guard could match are worth resolving
   let heads := clauses.flatMap fun (_, g) => g.guards.map (·.1)
@@ -610,7 +663,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           | _ =>
               let σx := σ.filter fun b => g.xs.contains b.1
               if taken σx ρ then none
-              else if memo.chainLink ρ && reuseChainBound ≤ memo.chainCount then none
+              else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
+              then none
               else if usefulInstance registry ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
@@ -656,6 +710,15 @@ def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
   | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
   | _ => none
 
+/-- `p` is, after substituting the definitions `defs`, a message variable that the fresh-sorted
+metavariables `fresh` do not include: a variable nothing constrains, whose `KU` Tamarin never
+solves (it is no open goal, `openGoals` in `Theory/Constraint/Solver/Goals.hs`). -/
+def unconstrainedMeta (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (fresh : List TermMetaId) (p : Sig.GTermPattern) : Bool :=
+  match resolveN defs n p with
+  | .metaVar m => !fresh.contains m
+  | _ => false
+
 /-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
 constrains is dropped: Tamarin never solves `KU` of such a variable (it is no open goal,
 `openGoals` in `Theory/Constraint/Solver/Goals.hs`).  An origin on `KU` of a variable the context
@@ -671,9 +734,7 @@ def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (R
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
-  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
-    | .metaVar m => !fresh.contains m
-    | _ => false
+  let unconstrained := unconstrainedMeta defs n fresh
   let freshValue := fun (p : Sig.GTermPattern) => match resolveN defs n p with
     | .metaVar m => fresh.contains m
     | .concrete (.fresh _) => true
@@ -819,29 +880,32 @@ def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         lr.rule.premises.map fun fp =>
           .consumes A (fp.subst (σ.toSubstOffset off)) off
 
+/-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
+at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
+anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through. -/
+def originMove? (ctx : Ctx Sig) (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId)
+    (r : Reduction Sig) : Option (Reduction Sig) :=
+  if hasRuleAt ctx s then none else
+  match A with
+  | .KU t =>
+      -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
+      -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
+      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
+      let reached := ctx.any fun c => match c with
+        | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx s p)
+        | _ => false
+      if memo.kuFacts.contains (t, s) || reached then none else some (Reduction.kuFact t s)
+  | _ => some r
+
 /-- `actionOrigin A` for observed actions whose slot carries no rule identity
-yet (the gate doubles as the anti-loop guard).  `actionOrigin A` reaches only the newest
-observation of `A`; an older observation of the same pattern at another slot gets
-`actionOriginAt A slot`. -/
+yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
+observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
 def actionOriginMoves (ctx : Ctx Sig) (memo : Memo Sig := {}) : List (Reduction Sig) :=
   let obs := observedList ctx
   let newest := dedupFirst obs
-  -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of the
-  -- reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
-  -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
-  let reached := fun (t : Sig.GTermPattern) (j : TimeMetaId) => ctx.any fun c => match c with
-    | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx j p)
-    | _ => false
-  let origin := fun (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig) =>
-    match A with
-    | .KU t =>
-        if memo.kuFacts.contains (t, s) || reached t s then none else some (Reduction.kuFact t s)
-    | _ => some r
-  (newest.filterMap fun (A, s) =>
-    if hasRuleAt ctx s then none else origin A s (.actionOrigin A))
+  (newest.filterMap fun (A, s) => originMove? ctx memo A s (.actionOrigin A))
   ++ (obs.filterMap fun (A, s) =>
-    if hasRuleAt ctx s || newest.contains (A, s) then none
-    else origin A s (.actionOriginAt A s))
+    if newest.contains (A, s) then none else originMove? ctx memo A s (.actionOriginAt A s))
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -889,19 +953,25 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
           | _ => false
     | _ => false
 
-/-- `producer F` frontmost-first over unchased reachable facts.  Attacker
-facts are chased only when a refinement abstracts them; a fact-skeleton is
-chased at most `chaseBound` times per path (loop backstop); `.Fr` facts are
-demoted last (they matter only for Fresh-witness leaves).  Facts whose schema is a last
-resort are left to `lastResortMoves`. -/
+/-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton is chased at most
+`chaseBound` times per path (loop backstop), an attacker fact only when a refinement abstracts
+it, and a fact whose schema is a last resort is left to `lastResortMoves`. -/
+def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig) : PremiseGate :=
+  match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
+  | .chase =>
+      if isAttackerFact F && !hasRefinement registry refs ctx F then .noSource
+      else if chasedLast refs F then .lastResort
+      else .chase
+  | g => g
+
+/-- `producer F` frontmost-first over the reachable facts `premiseGate` chases; `.Fr` facts are
+demoted last (their producer is the attacker's `fr`, which logs only the built-in `Fresh`). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let facts := dedupFirst (factInStateList ctx)
-  let allowed := facts.filter fun (F, _) =>
-    memo.mayChase F (wide := !registry.theory.constructorStructural)
-      && (!isAttackerFact F || hasRefinement registry refs ctx F)
-      && !chasedLast refs F
+  let allowed := facts.filter fun (F, _) => premiseGate registry refs ctx memo F matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
@@ -914,6 +984,28 @@ def producerMoves (registry : GRuleRegistry Sig)
 
 /-- The most chases of last-resort schemas one path takes. -/
 def lastResortBound : Nat := 1
+
+/-- Is the last-resort fact `F` worth chasing: not a `KU` of a constructor application whose
+arguments are all message variables nothing constrains (`unconstrainedMeta`)? -/
+def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    GFactPattern Sig → Bool :=
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n ctx
+  fun F => match F with
+    | .KU (.func _ args) => args.any fun a => !unconstrainedMeta defs n fresh a
+    | _ => true
+
+/-- Whether `lastResortMoves` chases the fact `F`, whose schema is a last resort, given its
+`worth` test: at most `lastResortBound` such chases per path, then as `premiseGate`. -/
+def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) :
+    PremiseGate :=
+  if lastResortBound ≤ memo.lastResortChases then .bound .lastResort memo.lastResortChases
+  else if !worth F then .trivial
+  else match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
+    | .chase => if hasRefinement registry refs ctx F then .chase else .noSource
+    | g => g
 
 /-- `producer F` for the facts whose schema is a last resort (`SourceRefinement.lastResort`),
 frontmost-first, at most `lastResortBound` per path: `acceptedMoves` proposes them only at a
@@ -928,19 +1020,10 @@ def lastResortMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   if lastResortBound ≤ memo.lastResortChases then [] else
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
-  let fresh := freshMetasR defs n ctx
-  let unconstrained := fun (p : Sig.GTermPattern) => match resolveN defs n p with
-    | .metaVar m => !fresh.contains m
-    | _ => false
-  let worth := fun (F : GFactPattern Sig) => match F with
-    | .KU (.func _ args) => args.any fun a => !unconstrained a
-    | _ => true
+  let worth := lastResortWorth registry ctx
   ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
-    chasedLast refs F && worth F
-      && memo.mayChase F (wide := !registry.theory.constructorStructural)
-      && hasRefinement registry refs ctx F).map fun (F, _) => .producer F
+    chasedLast refs F && lastResortGate registry refs ctx memo worth F matches .chase).map
+      fun (F, _) => .producer F
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/
@@ -1025,6 +1108,15 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
         || decide (maxSplitAtoms < ms.length) || l'.freshCeil != 0 || r'.freshCeil != 0)
   eqs.eraseDups.map fun (l, r) => .splitAtoms l r
 
+/-- The move is not on what a sending step that `inLog` added already solved: the chase of an
+`In t` it sent, or the origin of its `K t`. -/
+def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
+  | .producer (.In t) => !memo.inLogged.any (·.1 == t)
+  | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
+  | .actionOrigin (.K t) =>
+      !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
+  | _ => true
+
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
 (`freshUnique`/`chainUnique`/`stepActionEq`/`decomposeTermEq`/
@@ -1054,28 +1146,32 @@ closers are still incomplete on the path the other order takes.  The departures 
 temporary workarounds for that incompleteness, not design choices; the ranking is to be
 re-evaluated, and ideally returned to Tamarin's order, once the completeness work (exact
 sources, chain goals, a solved-form theorem) lands.  Measured on the corpus's certified goals,
-each departure undone on its own (step counts of the synthesized plans; a failure names its
-missing source):
+each departure undone on its own (step counts of the synthesized plans; for a failure, where
+measured, the dead end its report names, `SearchGoals`):
 * **A fresh value's `KU` with the action goals, before the premises.**  In Tamarin's position,
   after the protocol's and the `In` premises and before the other `KU` goals, nothing fails,
   but the guided nonce-secrecy leaves of `TacticShowcase` grow from 22 and 21 steps to 36 and
   53, a `certify_leaf` leaf of `InteractiveRefutation` from 56 to 141, and `secrecy_KU` from 52
   to 56.
   After every premise, `KU` premises included, as this search ranked it before,
-  `secrecy_KU_ordered` fails (no source for `KU` of a public name, a goal Tamarin never has),
-  and so does `secrecy_KU_ordered_honest`, with and without `secrecy_KU` seeded; `secrecy_KU`
-  grows from 52 to 91 and `Equalities.secrecy_KU_eq` from 55 to 92.
+  `secrecy_KU_ordered` fails, at the chase bound on the `Fr` of a third `initA`, and so does
+  `secrecy_KU_ordered_honest`: at the last-resort bound on `KU(h(n))` with `secrecy_KU` seeded,
+  at the chase bound without; `secrecy_KU` grows from 52 to 91 and `Equalities.secrecy_KU_eq`
+  from 55 to 92.  (These failures were first recorded as a missing source for `KU` of a public
+  name; that was the earlier report, which named any attacker fact without a source.  `KU` of a
+  public name is a trivial goal, as in Tamarin, and the dead ends are the search's bounds.)
 * **The action goals before the protocol's premises.**  With the protocol's premises first
   nothing fails; the first guided nonce-secrecy leaf grows from 22 to 36 steps, DH's
   `iAgreementInit_base` from 89 to 90 and `iAgreementResp_base` from 116 to 117.  With every
   premise first, `KU` premises included, `secrecy_KU_ordered` and `secrecy_KU_ordered_honest`
-  fail as above, the other guided leaf grows from 21 to 53, `iAgreementInit_base` to 94 and
+  fail too, the other guided leaf grows from 21 to 53, `iAgreementInit_base` to 94 and
   `iAgreementResp_base` to 121.
 * **Moves on what instances added after the other origins on `KU`, and newest first within a
   class.**  Without the tier nothing fails, but `secrecy_KU_ordered_honest` grows from 27 to 51
   steps (the responder's agreement with `first_message_KU` seeded shrinks from 27 to 25).  Oldest
   first within each class, as Tamarin orders by age, `secrecy_KU_ordered` and
-  `secrecy_KU_ordered_honest` fail (no source for `KU` of a public name), and the others grow:
+  `secrecy_KU_ordered_honest` fail, with and without `secrecy_KU` seeded, at the last-resort
+  bound on `KU(h(n))`, the hashed nonce, and the others grow:
   `iAgreementInit_base` from 89 to 115, `iAgreementResp_base` from 116 to 124, `secrecy_KU` from
   52 to 83, the guided leaves from 22 and 21 to 46 and 49 (nonce secrecy shrinks from 88 to 84).
 * **A disjunction an instance left that genuinely branches split last.**  Split right after the
@@ -1100,13 +1196,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
     -- renaming copy of a fact would only be chased again
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
     ++ producerMoves registry refs ctx memo
-  -- an `In t` whose sending step `inLog` added is not chased again, nor is that step's `K t`
-  let main := main.filter fun r => match r with
-    | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-    | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
-    | .actionOrigin (.K t) =>
-        !(observedList ctx).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
-    | _ => true
+  let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition memo.derivedTarget
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
@@ -1224,41 +1314,26 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
 
 /-! ## Search outcome
 
-The search returns an actionable error rather than a bare failure: a stuck
-node whose only remaining chase target is an **unabstracted attacker fact**
-(a `KU`/`KD` with no source refinement) reports `missingSource F`, telling the
-user exactly which pattern needs a refinement added to make progress. -/
+A search that fails returns every leaf it could not close, with the path of moves that led
+there.  Why each is a dead end — a missing source, a bound, the fuel, or nothing left to do — is
+the goal table's to say (`SearchGoals`), which reads the gates of the move generators above; the
+report names the most telling one. -/
 
-inductive SearchError (Sig : GProtocolSignature) where
-  /-- No refinement abstracts this attacker fact; add a source for it. -/
-  | missingSource (F : GFactPattern Sig)
-  /-- Search ran out of depth / applicable moves (no missing-source witness). -/
-  | exhausted
-  deriving Inhabited
+/-- One step of a path from the root: the move taken at `ctx`, and which of its `cases`
+successor cases (0-based) the path follows. -/
+structure PathStep (Sig : GProtocolSignature) where
+  ctx : Ctx Sig
+  move : Reduction Sig
+  case : Nat
+  cases : Nat
 
-/-- The report of a failed search; `raise` says how to run it again with more fuel. -/
-def SearchError.message (fuel : Nat) (raise : String) : SearchError Sig → String
-  | .missingSource F =>
-      s!"no source refinement engages for the attacker fact {F} — add one (or extend the \
-context so its guard fires) and pass it via `using`"
-  | .exhausted =>
-      s!"search exhausted at the fuel bound {fuel} — no accepted move at some node, or the \
-bound ran out; raise it ({raise}) or continue by hand"
-
-/-- Prefer the actionable `missingSource` over `exhausted` when combining
-sibling failures. -/
-def SearchError.pick : SearchError Sig → SearchError Sig → SearchError Sig
-  | .missingSource F, _ => .missingSource F
-  | _, e => e
-
-/-- Diagnose a stuck node: an attacker fact in the context with no refinement
-is the actionable blocker; otherwise the branch is genuinely exhausted. -/
-def stuckReason (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : SearchError Sig :=
-  match (factInStateList ctx).find? fun (F, _) =>
-      isAttackerFact F && !hasRefinement registry refs ctx F with
-  | some (F, _) => .missingSource F
-  | none => .exhausted
+/-- A leaf the search could not close: no move is accepted there, or the fuel ran out
+(`fuelOut`).  `memo` is its path's bookkeeping, `path` the moves from the root to it. -/
+structure OpenLeaf (Sig : GProtocolSignature) where
+  ctx : Ctx Sig
+  memo : Memo Sig
+  fuelOut : Bool
+  path : List (PathStep Sig) := []
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
 progress, paired with their successor contexts, in ranking order.  Before the first step, a
@@ -1301,17 +1376,20 @@ def acceptedMoves (registry : GRuleRegistry Sig)
     | [] => (lastResortMoves registry refs ctx memo).filterMap accept
     | ms => ms
 
-/-- Fold sibling branch results (AND): all must succeed; the first failure
-propagates, preferring `missingSource`. -/
-def combineBranches :
-    List (Except (SearchError Sig) (Plan Sig)) → Except (SearchError Sig) (List (Plan Sig))
-  | [] => .ok []
-  | r :: rs =>
-      match r, combineBranches rs with
+/-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
+branch that fails, with the step `r` taken at `ctx` (with `n` cases) prepended to their paths.
+`k` is the index of the first result. -/
+def combineBranches (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
+    Nat → List (Except (List (OpenLeaf Sig)) (Plan Sig)) →
+      Except (List (OpenLeaf Sig)) (List (Plan Sig))
+  | _, [] => .ok []
+  | k, res :: rest =>
+      match res, combineBranches ctx r n (k + 1) rest with
       | .ok p, .ok ps => .ok (p :: ps)
-      | .error e, .ok _ => .error e
-      | .ok _, .error e => .error e
-      | .error e, .error e' => .error (e.pick e')
+      | .ok _, .error ls => .error ls
+      | .error ls, .ok _ => .error (ls.map fun l => { l with path := ⟨ctx, r, k, n⟩ :: l.path })
+      | .error ls, .error ls' =>
+          .error (ls.map (fun l => { l with path := ⟨ctx, r, k, n⟩ :: l.path }) ++ ls')
 
 /-! ## Fuel -/
 
@@ -1473,37 +1551,37 @@ dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
 `freeSaturation` saturation steps on it cost none (`Memo.freeStep`). -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) :
-    Nat → Ctx Sig → Memo Sig → Except (SearchError Sig) (Plan Sig)
+    Nat → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, ctx, memo =>
     if leafCloses registry ctx then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs ctx with
       | some suffix => .ok suffix
       | none =>
         match fuel with
-        | 0 => .error (stuckReason registry refs ctx)
+        | 0 => .error [{ ctx, memo, fuelOut := true }]
         | fuel + 1 =>
           match acceptedMoves registry refs ctx memo with
-          | [] => .error (stuckReason registry refs ctx)
+          | [] => .error [{ ctx, memo, fuelOut := false }]
           | (r, ctxs) :: _ =>
             let memo' := Memo.update registry refs ctx memo r
             -- instantiating a universal is simplification, not a proof step: the first
             -- `freeSaturation` on a path cost no fuel
             let fuel' := if memo.freeStep r then fuel + 1 else fuel
-            match combineBranches (ctxs.map fun c =>
+            match combineBranches ctx r ctxs.length 0 (ctxs.map fun c =>
                 goGreedyMin registry refs fuel' c memo') with
-            | .error e => .error e
+            | .error ls => .error ls
             | .ok subs => .ok (dropStep registry refs ctx (.reduce r subs))
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
-Tamarin's simplifier does.  The search runs once: when it fails, its failure is reported, the
-most actionable first (`SearchError.pick`), and no other search runs.  A lemma can cost plan size:
-every useful instance is taken, and one that the proof turns out not to need stays in the plan
-when later steps open what it added. -/
+Tamarin's simplifier does.  The search runs once: when it fails, it returns the leaves it could
+not close, the report names the most telling (`SearchGoals.pickFailure`), and no other search
+runs.  A lemma can cost plan size: every useful instance is taken, and one that the proof turns
+out not to need stays in the plan when later steps open what it added. -/
 def synthPlanE (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Except (SearchError Sig) (Plan Sig) :=
+    Except (List (OpenLeaf Sig)) (Plan Sig) :=
   goGreedyMin registry refs fuel ctx {}
 
 /-- `synthPlanE`'s plan, minimal and encoded. -/
@@ -1520,25 +1598,14 @@ def synthPlan? (registry : GRuleRegistry Sig)
     Option (Plan Sig) :=
   (synthPlanE registry refs fuel ctx).toOption
 
-/-- `synthPlanE`, encoded for transport out of the elaborator, or the report of its failure;
-`raise` says how to run it again with more fuel. -/
-def synthPlanReport (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) (raise : String) :
-    Except String Checker.PlanD :=
-  match synthPlanE registry refs fuel ctx with
-  | .ok plan =>
-      match Checker.encodePlan registry plan with
-      | some d => .ok d
-      | none => .error "the synthesized plan could not be encoded"
-  | .error e => .error (e.message fuel raise)
-
 /-! ## What the step tactics ask
 
 The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionPruned_step`, or a plan, which it checks with `checkPlan_sound`.  The answers are
-encoded here (`Checker.RedD`, `Checker.PlanD`), as `synthPlanReport` encodes `certify`'s plan. -/
+encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
+`SearchGoals` (`nodeStep`, `outlineData`, `synthPlanReport`). -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
 else the closing suffix. -/
@@ -1557,53 +1624,15 @@ def closingPlanData (registry : GRuleRegistry Sig)
       | some d => .ok (some d)
       | none => .error "the closing plan could not be encoded"
 
-/-- One node action of the greedy search, encoded. -/
-inductive NodeStep where
-  /-- The leaf closes at once, by this plan (`closingPlan?`). -/
-  | closes (plan : Checker.PlanD)
-  /-- The first accepted move. -/
-  | move (r : Checker.RedD)
-  /-- No move is accepted; `missing` is the attacker fact no source abstracts, when that is the
-  reason (`stuckReason`). -/
-  | stuck (missing : Option Checker.FactD)
-  deriving Inhabited
-
-/-- What bare `chase` does at `ctx`: what the greedy search does at its root — close the leaf if
-it closes at once, else take the first accepted move. -/
-def nodeStep (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Except String NodeStep :=
-  match closingPlan? registry refs ctx with
-  | some p =>
-      match Checker.encodePlan registry p with
-      | some d => .ok (.closes d)
-      | none => .error "the closing plan could not be encoded"
-  | none =>
-      match acceptedMoves registry refs ctx {} with
-      | (r, _) :: _ =>
-          match Checker.encRed registry r with
-          | some d => .ok (.move d)
-          | none => .error "the chosen move could not be encoded"
-      | [] =>
-          .ok (.stuck (match stuckReason registry refs ctx with
-            | .missingSource F => Checker.encFact registry F
-            | .exhausted => none))
-
 /-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
 closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
 by one. -/
 inductive Outline (Sig : GProtocolSignature) where
   | closed (plan : Plan Sig)
-  | stuck
+  | stuck (leaf : OpenLeaf Sig)
   | step (r : Reduction Sig) (cases : List (Outline Sig))
 
-instance : Inhabited (Outline Sig) := ⟨.stuck⟩
-
-/-- `Outline`, encoded. -/
-inductive OutlineD where
-  | closed (plan : Checker.PlanD)
-  | stuck
-  | step (r : Checker.RedD) (cases : List OutlineD)
-  deriving Inhabited
+instance : Inhabited (Outline Sig) := ⟨.stuck { ctx := [], memo := {}, fuelOut := false }⟩
 
 /-- The plans of `os`, if every one is closed. -/
 def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
@@ -1612,7 +1641,8 @@ def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
   | _ :: _ => none
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
-move is accepted, or where the fuel runs out, is `stuck`, and a node whose cases all close is
+move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the
+outline itself, so it is not recorded), and a node whose cases all close is
 one minimal plan (so when every leaf closes, the whole outline is `goGreedyMin`'s plan).  Fuel
 is spent as there: the first `freeSaturation` saturation steps on a path cost none. -/
 partial def outline (registry : GRuleRegistry Sig)
@@ -1623,10 +1653,10 @@ partial def outline (registry : GRuleRegistry Sig)
     | some p => .closed p
     | none =>
       match fuel with
-      | 0 => .stuck
+      | 0 => .stuck { ctx, memo, fuelOut := true }
       | fuel + 1 =>
         match acceptedMoves registry refs ctx memo with
-        | [] => .stuck
+        | [] => .stuck { ctx, memo, fuelOut := false }
         | (r, ctxs) :: _ =>
           let memo' := Memo.update registry refs ctx memo r
           let fuel' := if memo.freeStep r then fuel + 1 else fuel
@@ -1634,26 +1664,5 @@ partial def outline (registry : GRuleRegistry Sig)
           match Outline.allClosed subs with
           | some ps => .closed (dropStep registry refs ctx (.reduce r ps))
           | none => .step r subs
-
-mutual
-def encodeOutline (registry : GRuleRegistry Sig) : Outline Sig → Option OutlineD
-  | .closed p => (Checker.encodePlan registry p).map .closed
-  | .stuck => some .stuck
-  | .step r cases => do
-      let rd ← Checker.encRed registry r
-      let cs ← encodeOutlineList registry cases
-      some (.step rd cs)
-def encodeOutlineList (registry : GRuleRegistry Sig) :
-    List (Outline Sig) → Option (List OutlineD)
-  | [] => some []
-  | o :: os => do
-      let d ← encodeOutline registry o; let ds ← encodeOutlineList registry os; some (d :: ds)
-end
-
-/-- `outline` from the empty memo, encoded: what `refute` replays. -/
-def outlineData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (fuel : Nat) (ctx : Ctx Sig) :
-    Option OutlineD :=
-  encodeOutline registry (outline registry refs fuel ctx {})
 
 end TamaleanCore.Refutation.Search

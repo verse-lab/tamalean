@@ -60,4 +60,56 @@ Tamarin finds: the reader accepts a response whose hash matches the tag's only m
 theorem noninjectiveagreementREADER_falsified : ¬ Properties.noninjectiveagreementREADER :=
   Traces.noninjectiveagreementREADER_falsified
 
+/-! ## What `certify` says on `noninjectiveagreementREADER`
+
+The search does not find the attack: it stops at the attacker's knowledge of the pair the
+reader receives, `<r1, h(~r0 ⊕ r1 ⊕ ~k)>`.  The model's one source, the exposure source of
+`ExposureLaw.lean`, matches every `KU` fact but refines only `KU` of an honest fresh name, so it
+declines this one.  The failure names that fact, the step that consumes it, and the source that
+declines it. -/
+
+/--
+error: certify: no source for the attacker fact KU(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) at #4
+  consumed by isend at #4, which feeds acceptreader at #0
+  the source refinement for KU(?0) (#1 of the 1 in use) matches it but declines this context, and raw sources are refused for attacker facts (KD regresses without chain goals)
+  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+path from the goal (7 steps):
+  1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
+  2. `chase ReaderState1` — case-split the sources of ReaderState1(~?1, ~?2) → initiatereader at #2
+  3. `chase Reader` — case-split the sources of Reader(~?1) → setup at #3
+  4. `chase In` — case-split the sources of In(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) → isend at #4
+  5. rewrite KU(?4) along ?4 = pair(?3, h(xor(xor(~?2, ?3), ~?1))) → KU(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) at #4
+  6. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
+  7. `chase Fr 2` — case-split the sources of Fr(~?2) → fr at #6
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #4  isend
+    consumes: KU(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
+    actions:  K(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
+    ⤷ before #0  [In(pair(?3, h(xor(xor(~?2, ?3), ~?1))))]
+■ #5  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #3  [Fr(~?1)]
+■ #6  fr
+    actions:  FreshBuiltin(~?2)
+    ⤷ before #2  [Fr(~?2)]
+■ #3  setup
+    consumes: Fr(~?1)
+    actions:  OnlyOnce($setup), Create(~?1)
+    ⤷ before #2  [Reader(~?1)]
+■ #2  initiatereader
+    consumes: Reader(~?1), Fr(~?2)
+    actions:  OnlyOnce($initiareader)
+    ⤷ before #0  [ReaderState1(~?1, ~?2)]
+■ #0  acceptreader
+    consumes: ReaderState1(~?1, ~?2), In(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
+    actions:  Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))), Running(pair($T, pair($R, pair(~?1, pair(~?2, ?3)))))
+constraints: (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : Properties.noninjectiveagreementREADER := by
+  unfold Properties.noninjectiveagreementREADER
+  certify
+
 end TamaleanXorExample.Lemmas
