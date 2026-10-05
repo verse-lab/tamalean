@@ -1179,7 +1179,8 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
     (hok : KDPatternsOK registry ok) (t : Sig.GTermPattern) (ht : ok t = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
+               derivation := some (.extract []) }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1197,7 +1198,8 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
   have ho : o = t.eval fun m => registry.theory.normTerm (tv m) :=
     hmax _ (iv querySlot) hOut hchain
   subst ho
-  refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t] }, by simp, ?_⟩
+  refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t],
+            derivation := some (.extract []) }, by simp, ?_⟩
   refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
   intro G hG
@@ -1211,7 +1213,8 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
     (t : Sig.GTermPattern) (hgate : anchoredGate registry t = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
+               derivation := some (.extract []) }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1303,7 +1306,8 @@ theorem anchoredReceived_sound_along (registry : GRuleRegistry Sig) (hstd : regi
     (t : Sig.GTermPattern) (hgate : anchoredGateAlong registry argwise t = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
+               derivation := some (.extract []) }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1720,7 +1724,8 @@ theorem DerivedSources.anchoredReceived_sound_ofRTheory {registry : GRuleRegistr
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
       DerivedSources.SelfAnchored registry dt t →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      (some [{ description := "received (anchored)", ingredientFacts := [.Out t] }] :
+      (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
+               derivation := some (.extract []) }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →

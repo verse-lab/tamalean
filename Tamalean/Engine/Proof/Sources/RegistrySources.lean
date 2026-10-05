@@ -76,7 +76,8 @@ def outHeads (registry : GRuleRegistry Sig) : List Sig.FunSym :=
 
 /-- The one case of the anchored `KD` source of `t`: received in an output `Out(t)`. -/
 def anchoredKDCases (t : Sig.GTermPattern) : List (FactSourceCase Sig) :=
-  [{ description := "received (anchored)", ingredientFacts := [.Out t] }]
+  [{ description := "received (anchored)", ingredientFacts := [.Out t],
+     derivation := some (.extract []) }]
 
 /-- **The anchored heads**: the output heads that pass the anchoring walk under the registry's
 atomicity flags.  Computed once, by the frontend when it installs a model's sources, and passed

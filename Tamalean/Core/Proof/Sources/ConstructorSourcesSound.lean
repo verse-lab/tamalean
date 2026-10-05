@@ -237,6 +237,26 @@ theorem alignBindList_eval {val tv : Sig.TermValuation} :
 
 end
 
+/-- **The equation of an extracted case holds** (`positionEq`): under a valuation `tvx` at which
+the case's substitution composes to `val`, and which agrees with `tv` on the query's variables,
+the position is the query, because the position evaluates at `val` to what the query evaluates
+to at `tv`, normalized. -/
+theorem positionEq_holds {T : GTheory Sig} {p t : Sig.GTermPattern}
+    {σ' : TermMetaId → Sig.GTermPattern} {tvx val tv : Sig.TermValuation}
+    (hcompose : ∀ id, T.normTerm ((σ' id).eval tvx) = val id)
+    (hp : t.eval (fun m => T.normTerm (tv m)) = p.eval val)
+    (hagree : ∀ m ∈ t.metas, tvx m = tv m) :
+    ∀ e ∈ positionEq (p.subst σ') t, T.TermEq (e.1.eval tvx) (e.2.eval tvx) := by
+  intro e he
+  rw [positionEq] at he
+  split at he
+  · simp at he
+  · obtain rfl := List.mem_singleton.mp he
+    show T.normTerm ((p.subst σ').eval tvx) = T.normTerm (t.eval tvx)
+    rw [GTermPattern.eval_subst, T.normTerm_eval_normalizeTv,
+      GTermPattern.eval_congr p (fun id _ => hcompose id), ← hp,
+      GTermPattern.eval_congr t hagree, T.normTerm_eval_normalizeTv t tv]
+
 /-! ## Soundness -/
 
 /-- **The extraction analysis for a compound query, at the law level.**  From `KD(f(args))` in
@@ -358,11 +378,15 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     · simp only [linkSubst, ite_eq_right hsome]
       exact hfresh
   -- the realized case is in the list
+  -- the realized case is in the list
   refine ⟨{ description := "extracted from an output"
             ingredientFacts :=
               .Out (op.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))
                 :: q.2.map (fun k =>
-                  .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))) },
+                  .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))))
+            equations :=
+              positionEq (q.1.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))) t
+            derivation := some (.extractLift (rulePath (moveRules registry axioms) q.path)) },
     ?_, ?_⟩
   · rw [compoundKDCases]
     refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -371,7 +395,8 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
     simp [positionCase, hnotvar, hnoclash]
   · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
-      (by simp) none
+      (positionEq_holds hcompose hcval
+        (fun m hm => ite_eq_right (by have := htmetas m hm; omega))) _
 
 /-- **The source of `KU(f(args))`, at the law level.**  The producing step is a construction
 (the `construct` case), a coercion (an extracted case, by `compoundKD_analysis_law` at the step
@@ -472,7 +497,8 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
         fun i => GTermPattern.metaVar ⟨i⟩)) : GFactPattern Sig) = true := by
       simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
     refine ⟨{ description := "construct",
-              ingredientFacts := args.map GFactPattern.KU }, List.mem_cons_self, ?_⟩
+              ingredientFacts := args.map GFactPattern.KU,
+              derivation := some .construct }, List.mem_cons_self, ?_⟩
     refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG

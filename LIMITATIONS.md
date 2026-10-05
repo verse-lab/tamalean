@@ -295,6 +295,18 @@ theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
+Every case of the derived sources names its derivation
+(`FactSourceCase.derivation`): a construction, the lift of a `KD` to a `KU`, or
+an extraction from an output along a recorded path of deconstruction rules,
+with the lift for a `KU` query. A case extracted from an output at a position
+that the query does not determine also states the equation of the position and
+the query (`positionEq`, `ConstructorSources.lean`), so it stands for no
+instance at which the output does not contain the queried term. The cases of
+the other sources name no derivation: the unanchored generic ones
+(`DerivedSources`), the weak fresh-name sources (`FreshSourcesWeak`), the
+sources from the analyses over every rule, and the hand-written sources of the
+Diffie–Hellman case study.
+
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
 non-projectable action-origin emitters now surface fully freshened rule bodies
