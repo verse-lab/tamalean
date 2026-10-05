@@ -486,7 +486,7 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       intro c hc id hid
       have := le_ctxTermCeil_of_mem hc hid
       simp only [tv', show ¬ off ≤ id.val by omega, ↓reduceIte]
-    apply FactSourceCase.realized_of_reachable _ tv iv henv hq tv' hagree
+    refine FactSourceCase.realized_of_reachable _ tv iv henv hq tv' hagree ?_ rfl
     intro F hFmem
     simp only [siteCase, List.mem_singleton] at hFmem
     subst hFmem

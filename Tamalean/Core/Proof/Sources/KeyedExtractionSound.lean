@@ -840,15 +840,23 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     (hopev : op.eval val = o) (hkeysval : keys = kpats.map (·.eval val))
     (hOut : ReachableFactBefore registry dt (iv querySlot) (GFact.Out o))
     (hkeys : ∀ k ∈ keys, ReachableFactBefore registry dt (iv querySlot) (GFact.KU k))
-    (desc : String) :
+    (desc : String) {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (heqs : ∀ e ∈ eqs, registry.theory.TermEq
+      (e.1.eval (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+        else tv id2))
+      (e.2.eval (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+        else tv id2)))
+    (d : Option DerivationShape) :
     CtxRealized registry dt
-      ((⟨desc, .Out (op.subst σ') :: kpats.map (fun k => .KU (k.subst σ'))⟩ :
-        FactSourceCase Sig).materialize querySlot ctx) := by
-  apply FactSourceCase.realized_of_reachable _ tv iv henv hq
+      (({ description := desc
+          ingredientFacts := .Out (op.subst σ') :: kpats.map (fun k => .KU (k.subst σ'))
+          equations := eqs
+          derivation := d } : FactSourceCase Sig).materialize querySlot ctx) := by
+  refine FactSourceCase.realized_of_reachable_eqs _ tv iv henv hq
     (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2)
     (fun c hc id hid => by
       show (if ctxTermCeil ctx ≤ id.val then val ⟨id.val - ctxTermCeil ctx⟩ else tv id) = tv id
-      rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)])
+      rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)]) ?_ heqs
   have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
       registry.theory.normTerm ((x.subst σ').eval
         (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
@@ -1054,10 +1062,12 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
             rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
             exact registry.theory.normTerm_idempotent _
     -- the realized case is in the list
-    refine ⟨⟨"derived: extracted from the honest output",
-      .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t))
-        :: q.2.map (fun k => .KU (k.subst
-          (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t)))⟩,
+    refine ⟨{ description := "derived: extracted from the honest output"
+              ingredientFacts :=
+                .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
+                    (ctxTermCeil ctx) t))
+                  :: q.2.map (fun k => .KU (k.subst
+                    (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t))) },
       ?_, ?_⟩
     · rw [freshKDCases]
       refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -1066,6 +1076,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [ite_eq_left hflag, ite_eq_left (by rw [hRR])]
     · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+        (by simp) none
   · -- ungated case: the reached position is not the rule's own freshness resource
     have hcompose : ∀ id,
         registry.theory.normTerm
@@ -1087,9 +1098,10 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
         simp only [GTermPattern.eval]
         rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
         exact registry.theory.normTerm_idempotent _
-    refine ⟨⟨"derived: received in an output",
-      .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
-        :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (ctxTermCeil ctx) t)))⟩,
+    refine ⟨{ description := "derived: received in an output"
+              ingredientFacts :=
+                .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
+                  :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (ctxTermCeil ctx) t))) },
       ?_, ?_⟩
     · rw [freshKDCases]
       refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -1098,6 +1110,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [ite_eq_right hflag]
     · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+        (by simp) none
 
 /-- **The coercion is the only source of construction knowledge for an honest nonce, at the
 law level.**  `AtomicSources.honestFresh_KU_source_KD` asks the carrier to be `FreshSafe`
@@ -1425,7 +1438,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
   · -- coerce: the KD it lifted anchors to its own output
     refine ⟨{ description := "received (anchored, flat)",
               ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -1481,7 +1494,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
       simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG

@@ -127,7 +127,7 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
   · refine ⟨
       { description := s!"{protocolSig.funName f} learned via KD"
         ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro F hF
     simp only [List.mem_singleton] at hF
     subst F
@@ -137,7 +137,7 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
   · refine ⟨
       { description := s!"{protocolSig.funName f} constructed from its arguments"
         ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
-    apply FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
     intro F hF
     rw [List.mem_map] at hF
     obtain ⟨a, ha, rfl⟩ := hF
@@ -152,7 +152,7 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
         ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] },
       by simp, ?_⟩
     refine FactSourceCase.realized_of_reachable _ tv iv henv hq
-      (tv.set ⟨Refutation.Checker.ctxTermCeil ctx⟩ u) ?_ ?_
+      (tv.set ⟨Refutation.Checker.ctxTermCeil ctx⟩ u) ?_ ?_ rfl
     · intro c hc id hid
       have hlt := Refutation.Checker.le_ctxTermCeil_of_mem hc hid
       simp only [TermValuation.set]
