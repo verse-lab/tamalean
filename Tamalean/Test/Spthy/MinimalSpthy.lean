@@ -136,7 +136,9 @@ The frontend derived the model's sources from the registry: the ciphertexts the 
 are anchored (the attacker knows `senc(<'1', n>, psk)` because an output carried it, or because
 he built it), and the key slot of `!Psk` always holds a fresh name, since only `Register_psk`
 concludes it, from `Fr(~psk)`.  With them, bare `certify` proves every all-traces lemma of
-`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` does not address:
+`minimal.spthy`.  `executable` is an exists-trace lemma.  `certify` proves such a lemma by a
+trace it builds from a leaf of its search, but not this one yet: every leaf has two steps that
+take the key, which the search does not identify (`Tamalean/Test/Search/AttackExtraction.lean`).
 `witness` proves it by the happy path, a trace the kernel replays and evaluates the lemma on. -/
 
 namespace MinimalExample
@@ -221,6 +223,7 @@ error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #
   consumed by isend at #5, which feeds R_1_receive at #2
   no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+attack extraction: no trace could be built from this leaf: the step at #5 (isend): KU(~9) is not explained: no source case of the leaf derives it
 path from the goal (8 steps):
   1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
   2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → case 2 of 2: B_2_send at #0

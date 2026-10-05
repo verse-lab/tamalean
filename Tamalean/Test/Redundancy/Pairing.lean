@@ -301,14 +301,14 @@ theorem ground_ku_pair_component :
 /-!
 Over every trace the lemma still fails, and the failure says why the bridge does not apply (the
 lemma mentions `KU`) and how to state Tamarin's reading.  The note is decided from the statement:
-no second search runs for it.  (`DeadEnds` pins the whole report.)
+no second search runs for it.  (`DeadEnds` pins the whole report, with why its leaf gives no
+attack trace.)
 -/
 
 /--
 error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   needed by i1Send at #6
 note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
-path from the goal (10 steps):
 -/
 #guard_msgs (substring := true) in
 set_option maxRecDepth 8000 in

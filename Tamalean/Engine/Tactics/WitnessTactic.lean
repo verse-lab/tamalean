@@ -26,7 +26,8 @@ that cannot fire and the premise it misses, the fresh name generated twice, the 
 false, or the quantifier the evaluator does not decide.  Steps are numbered from 0, as the
 positions of the trace.  The diagnosis is untrusted: it words the error message and nothing else.
 
-`certify` proves all-traces lemmas; on a goal `witness` proves it says so (`witnessGoal?`).
+`certify` proves the same goals (`witnessGoal?`) by a trace it builds itself, from an open leaf
+of its search (`SolvedForm.lean`), and closes them as `witness` does (`closeWithWitness`).
 -/
 
 namespace Tamalean.Core.Witness.Tactic
@@ -99,6 +100,22 @@ private unsafe def evalStringImpl (e : Expr) : MetaM String :=
 private def evalString (_e : Expr) : MetaM String :=
   return ""
 
+/-- **Close the goal `g`, which `goal` reads, by the witness `w`**, a closed term: the proof is
+the soundness of the witness check applied to `Eq.refl true`, whose type
+`check registry φ w = true` makes the kernel, and only the kernel, evaluate the check. -/
+def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let pf := match goal.inst?, goal.attack with
+    | some inst, false => mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
+        #[sig, goal.registry, inst, goal.formula, w, hchk]
+    | some inst, true => mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
+        #[sig, goal.registry, inst, goal.formula.appArg!, w, hchk]
+    | none, false => mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
+        #[sig, goal.registry, goal.formula, w, hchk]
+    | none, true => mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
+        #[sig, goal.registry, goal.formula.appArg!, w, hchk]
+  g.assign pf
+
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
   let g ← getMainGoal
@@ -122,18 +139,7 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
     unless report.isEmpty do
       throwError "witness: {if goal.attack then "the trace is no attack" else
         "the trace is no witness"}: {report}"
-    -- `check registry φ w = true`, by `rfl`: the kernel evaluates the check
-    let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-    let pf := match goal.inst?, goal.attack with
-      | some inst, false => mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
-          #[sig, goal.registry, inst, goal.formula, w, hchk]
-      | some inst, true => mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
-          #[sig, goal.registry, inst, goal.formula.appArg!, w, hchk]
-      | none, false => mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
-          #[sig, goal.registry, goal.formula, w, hchk]
-      | none, true => mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
-          #[sig, goal.registry, goal.formula.appArg!, w, hchk]
-    g.assign pf
+    closeWithWitness g goal sig w
     replaceMainGoal []
 
 /-- `witness w` — prove an exists-trace lemma (`Sat`) by a trace that satisfies it, or refute an
