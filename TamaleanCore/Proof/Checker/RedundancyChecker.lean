@@ -23,7 +23,8 @@ every criteria have (`ReductionEvidence.none`, enabling nothing) and a model reg
 own (the frontend does, `Builtin.evidence`).  There is one such reduction: eager splitting of a
 transparent constructor application (`Reduction.kuImplicit`, `checkKuImplicitReduction`),
 Tamarin's `insertAction`, for the heads the evidence names (`ReductionEvidence.transparent`); its
-soundness is the evidence's `TransparentSplit` (`checkKuImplicitReduction_sound`).  The checker
+soundness is the evidence's certificate, `TransparentSplit` for each head
+(`ReductionEvidenceSound`, `checkKuImplicitReduction_sound`).  The checker
 over every trace rejects it.
 
 So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
@@ -90,34 +91,55 @@ theorem TransparentSplit.weaken {registry : GRuleRegistry Sig}
   fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
-`R`**, kept on the checker's side: the criteria themselves know no checker.  The kernel evaluates
-only the data fields when it checks a plan; the proofs are irrelevant.  `transparent` names the
-transparent constructors, with their arity, whose applications the checker splits eagerly
-(`Reduction.kuImplicit`).  Every criteria have evidence (`ReductionEvidence.none`); a model
-registers its own for its criteria (the frontend does, `Builtin.evidence`). -/
+`R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
+kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSound`.
+`transparent` names the transparent constructors, with their arity, whose applications the
+checker splits eagerly (`Reduction.kuImplicit`).  Every criteria have evidence
+(`ReductionEvidence.none`); a model registers its own for its criteria (the frontend does,
+`Builtin.evidence`). -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
-  transparent_sound : ∀ p ∈ transparent, TransparentSplit registry R.NonRedundant p.1 p.2 := by
-    intro p hp; simp at hp
+
+/-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
+splits (`TransparentSplit`).  The soundness of the checker over non-redundant traces takes it;
+every evidence below has one, and a model registers one for its own (the frontend does,
+`Builtin.evidence_sound`). -/
+class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry)
+    [e : ReductionEvidence R] : Prop where
+  transparent_sound : ∀ p ∈ e.transparent, TransparentSplit registry R.NonRedundant p.1 p.2
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) : ReductionEvidence R := {}
+
+instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
+    (R : RedundancyCriteria registry) :
+    @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
+  ⟨fun _ hp => nomatch hp⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
     [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
     ReductionEvidence (R.extend S) where
   transparent := e.transparent
-  transparent_sound p hp := (e.transparent_sound p hp).weaken fun _ h => h.1
+
+instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
+    {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
+    {S : RedundancyStep registry R.NonRedundant} :
+    @ReductionEvidenceSound Sig registry (R.extend S) ReductionEvidence.extend :=
+  ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] :
     ReductionEvidence R.withoutPatterns where
   transparent := e.transparent
-  transparent_sound := e.transparent_sound
+
+instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
+    {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
+    @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
+  ⟨h.transparent_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
@@ -432,7 +454,10 @@ end Plain
 section Sound
 
 variable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-  (R : RedundancyCriteria registry) [ReductionEvidence R]
+  (hrefs : ∀ r ∈ refs, r.Sound) (R : RedundancyCriteria registry) [ReductionEvidence R]
+  [ReductionEvidenceSound R]
+
+include hrefs
 
 /-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
 realized: some case is.  An arm for a reduction that needs non-redundant traces uses `hn` with
@@ -445,12 +470,12 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
   · cases r with
     | kuImplicit t j =>
         exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
-          ReductionEvidence.transparent_sound hv hn ctx t j ctxs hred hreal
+          ReductionEvidenceSound.transparent_sound hv hn ctx t j ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R (by simpa using hk)] at hred
-    exact checkReduction_sound registry refs hv.1 hv.2 ctx r ctxs hred hreal
+    exact checkReduction_sound registry refs hrefs hv.1 hv.2 ctx r ctxs hred hreal
 
-omit [ReductionEvidence R] in
+omit hrefs [ReductionEvidence R] [ReductionEvidenceSound R] in
 /-- The leaf closer over non-redundant traces is sound on them: `checkCloserT` on every trace, a
 forbidden pattern on the traces the criteria keep. -/
 theorem checkCloserR_sound {dt : GDetailedTrace Sig} (hn : R.NonRedundant dt)
@@ -473,7 +498,7 @@ theorem checkReductionPrunedR_sound {dt : GDetailedTrace Sig} (hv : registry.Val
   simp only [Option.map_some, Option.some.injEq] at hred
   subst hred
   obtain ⟨ctx', hmem, hreal'⟩ :=
-    checkReductionR_sound registry refs R hv hn ctx r full hfull hreal
+    checkReductionR_sound registry refs hrefs R hv hn ctx r full hfull hreal
   refine ⟨ctx', List.mem_filter.mpr ⟨hmem, ?_⟩, hreal'⟩
   by_contra hcl
   simp only [Bool.not_eq_true', Bool.not_eq_false] at hcl
@@ -488,9 +513,11 @@ theorem checkReductionPrunedR_step {dt : GDetailedTrace Sig} (hv : registry.Vali
     CtxRealized registry dt ctx → False :=
   fun hreal =>
     let ⟨ctx', hmem, hreal'⟩ :=
-      checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal
+      checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal
     hcases ctx' hmem hreal'
 
+-- the companion theorem uses `hrefs` only through the mutual call
+set_option linter.unusedSectionVars false in
 mutual
 /-- **The checker over non-redundant traces is sound**: if `checkPlanR` accepts a plan in a
 context realized on a valid trace that the criteria keep, the context is contradictory. -/
@@ -509,7 +536,7 @@ theorem checkPlanR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
       simp only [Bool.and_eq_true, beq_iff_eq] at hchk
       obtain ⟨hlen, hlist⟩ := hchk
       exact checkPlanListR_sound hv hn ctxs cases hlist hlen
-        (checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal)
+        (checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal)
 /-- Companion induction for `checkPlanR_sound`. -/
 theorem checkPlanListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
@@ -529,6 +556,8 @@ theorem checkPlanListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace
   | _ :: _, [], _, hlen, _ => by simp at hlen
 end
 
+-- the companion theorem uses `hrefs` only through the mutual call
+set_option linter.unusedSectionVars false in
 mutual
 /-- **Open-leaf soundness over non-redundant traces**, as `checkPlanLeaves_sound`. -/
 theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
@@ -556,7 +585,7 @@ theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTra
       · simp only [hlen, ↓reduceIte] at hchk'
         exact checkPlanLeavesListR_sound hv hn ctxs cases leaves hchk'
           (by simpa using hlen) hleaves
-          (checkReductionPrunedR_sound registry refs R hv hn ctx r ctxs hred hreal)
+          (checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal)
       · simp only [hlen, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hchk'
 /-- Companion induction for `checkPlanLeavesR_sound`. -/
 theorem checkPlanLeavesListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
@@ -602,7 +631,7 @@ theorem leavesClosedR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace 
   | none => rw [hchk] at hclosed; exact hclosed
   | some leaves =>
     rw [hchk] at hclosed
-    exact checkPlanLeavesR_sound registry refs R hv hn plan ctx leaves hchk hclosed hreal
+    exact checkPlanLeavesR_sound registry refs hrefs R hv hn plan ctx leaves hchk hclosed hreal
 
 end Sound
 

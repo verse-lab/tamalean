@@ -47,7 +47,8 @@ theorem tag_origin {i : Nat} {state : GState protocolSig}
       (valOf [k]) ∈ state := by
     simpa [valOf, hnorm] using h
   obtain ⟨p, hp, hpi, hrule, hconcl, _hside, _s0, _hpre0, _hprem⟩ :=
-    (registry.rawSources (GFactPattern.ProtoFact Fact.Tag [.metaVar ⟨0⟩])).producer htr hpre hmem
+    (registry.rawSources (GFactPattern.ProtoFact Fact.Tag [.metaVar ⟨0⟩])).producer
+      (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Tag
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern)])).rules = [setup] := by rfl
   rw [hrules, List.mem_singleton] at hrule
@@ -70,8 +71,8 @@ theorem reader_origin {i : Nat} {state : GState protocolSig}
       (valOf [k]) ∈ state := by
     simpa [valOf, hnorm] using h
   obtain ⟨p, hp, hpi, hrule, hconcl, _hside, _s0, _hpre0, _hprem⟩ :=
-    (registry.rawSources (GFactPattern.ProtoFact Fact.Reader [.metaVar ⟨0⟩])).producer htr hpre
-      hmem
+    (registry.rawSources (GFactPattern.ProtoFact Fact.Reader [.metaVar ⟨0⟩])).producer
+      (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.Reader
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern)])).rules = [setup] := by rfl
   rw [hrules, List.mem_singleton] at hrule
@@ -102,7 +103,8 @@ theorem readerState1_origin {i : Nat} {state : GState protocolSig}
     simpa [valOf, hnk, hnr] using h
   obtain ⟨p, hp, hpi, hrule, hconcl, _hside, s0, hpre0, hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.ReaderState1
-      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer htr hpre hmem
+      [.metaVar ⟨0⟩, .metaVar ⟨1⟩])).producer
+        (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.ReaderState1
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩])).rules = [initiatereader] := by
     rfl
@@ -143,7 +145,8 @@ theorem tagState1_origin {i : Nat} {state : GState protocolSig}
     simpa [valOf, hnk, hnr1, hnr0] using h
   obtain ⟨p, hp, hpi, hrule, hconcl, _hside, s0, hpre0, hprem⟩ :=
     (registry.rawSources (GFactPattern.ProtoFact Fact.TagState1
-      [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩])).producer htr hpre hmem
+      [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩])).producer
+        (registry.rawSources_sound _) htr hpre hmem
   have hrules : (registry.rawSources (GFactPattern.ProtoFact Fact.TagState1
       [(.metaVar ⟨0⟩ : protocolSig.GTermPattern), .metaVar ⟨1⟩, .metaVar ⟨2⟩])).rules =
       [tag1] := by

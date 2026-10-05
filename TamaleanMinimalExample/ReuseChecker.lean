@@ -440,7 +440,10 @@ the tactics that seed lemmas do not seed one twice. -/
 private def trivialLemma : ReusableLemma registry where
   formula := .allT ⟨0⟩ (.or (.atom false (.action (.ProtoAction .Reveal [cst "A"]) ⟨0⟩)) .tt)
   closed := by decide
-  holds := by intros; simp [NNFFormula.evalT]
+
+private theorem trivialLemma_holds : trivialLemma.Holds := by
+  intro _ _ _ _ _
+  simp [trivialLemma, NNFFormula.evalT]
 
 example : trivialLemma.seededIn [.formula (trivialLemma.seeded 5 7), .observed secretObs ⟨1⟩] =
     true := by decide

@@ -8,7 +8,7 @@ open TamaleanCore
 # `clash`, modulo the DH theory
 
 `clash` is the checker's "these two patterns cannot denote the same term" test, and
-`rawSources.complete` is proved *from* `clash_sound`.  So when the semantics move to
+`rawSources_sound` is proved *from* `clash_sound`.  So when the semantics move to
 normalized terms, `clash` going wrong costs **soundness** — a missed producer makes a
 refutation conclude `False` from an incomplete case split — not merely completeness.
 That makes this the lemma to have before any of the wiring, and it is what this file is.

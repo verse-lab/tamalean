@@ -866,8 +866,10 @@ normal-form condition N2, for implicit pairing's `pair`, whose projection rules 
 from `fst` and `snd` (`{registry}PairingHead`, whose requirements the kernel decides once, here).
 `split?` is the list of the model's protocol rules when the registry's normalizer is structural (a
 model without an equational builtin or ground equations): the model then also registers the
-checker's evidence for its criteria (`Builtin.evidence`, from `SplitFacts`, decided once too), so
-that the checker over its non-redundant traces splits a logged `KU` of a pair eagerly.  Under
+checker's evidence for its criteria (`Builtin.evidence`) and its certificate
+(`Builtin.evidence_sound`), both from the theorem `<registry>_splitFacts` (`SplitFacts`, decided
+once too), so that the checker over its non-redundant traces splits a logged `KU` of a pair
+eagerly.  Under
 Diffie-Hellman, xor, multiset union or ground equations the criteria come without that evidence:
 a construction there can cancel to a pair. -/
 def emitRedundancyCriteria (registry : String) (split? : Option String := none) :
@@ -880,10 +882,15 @@ def emitRedundancyCriteria (registry : String) (split? : Option String := none) 
   emitCmd (s!"instance : TamaleanCore.HasRedundancyCriteria {registry} where\n" ++
     s!"  criteria := TamaleanCore.Builtin.criteria {registry} [{head}]")
   if let some ps := split? then
+    let facts := s!"{registry}_splitFacts"
+    emitCmd (s!"theorem {facts} : TamaleanCore.SplitFacts {registry} :=\n" ++
+      s!"  ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
     emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidence " ++
       s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
-      s!"  TamaleanCore.Builtin.evidence {registry} [{head}]\n" ++
-      s!"    ⟨⟨axioms, [{ps}], [], ⟨rfl, by decide +kernel⟩⟩, by decide +kernel, rfl⟩")
+      s!"  TamaleanCore.Builtin.evidence {registry} [{head}] {facts}")
+    emitCmd ("instance : TamaleanCore.Refutation.Checker.ReductionEvidenceSound " ++
+      s!"(TamaleanCore.HasRedundancyCriteria.criteria (registry := {registry})) :=\n" ++
+      s!"  TamaleanCore.Builtin.evidence_sound {registry} [{head}] {facts}")
 
 /-! ## The model's default sources -/
 
@@ -936,12 +943,15 @@ def builtinWhy (tables : Tables) : String :=
 The registry's carrier is structural (`GTheory.ofRTheoryCS`), argument-wise at every
 constructor.  The frontend computes the anchored heads (`RegistrySources.anchoredHeads`) with
 the compiled code and passes them as data, then evaluates the registry checks through the
-kernel.  Only if they pass does it emit the instance, whose checks `decide +kernel` replays, so
-the generated code always compiles; otherwise it registers which checks fail as the registry's
-`SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
+kernel.  Only if they pass does it emit the instance, after the theorem `<registry>_sourcesCheck`
+whose proof `decide +kernel` replays the checks, so the generated code always compiles; and the
+sources' certificate, an instance of `CertifiedSources` proved by
+`derivedDefaultSourcesStructural_sound` from the same theorem.  Otherwise it registers which
+checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
-does a `local instance` in a file that wants other sources.  The sources are proof aids: each
-carries its soundness proof, and none changes what a lemma means. -/
+does a `local instance` in a file that wants other sources.  The sources are proof aids: the
+`DefaultSources` instance registers their data, the `CertifiedSources` instance their
+certificate, and none changes what a lemma means. -/
 def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
   -- Untrusted data: a head the walk rejects makes the kernel check below fail, never unsound.
   let heads : List String ← do
@@ -958,8 +968,13 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
   let checks := s!"TamaleanCore.RegistrySources.structuralChecks {args}"
   let build := s!"TamaleanCore.RegistrySources.derivedDefaultSourcesStructural {args} rfl"
   if (← liftTermElabM do kernelBool? (← elabGenerated check)) == some true then
+    let checked := s!"{registry}_sourcesCheck"
+    emitCmd s!"theorem {checked} : {check} = true := by decide +kernel"
     emitCmd (s!"instance (priority := mid) : TamaleanCore.DefaultSources {registry} :=\n" ++
-      s!"  ⟨{build} (by decide +kernel)⟩")
+      s!"  ⟨{build} {checked}⟩")
+    emitCmd (s!"instance : TamaleanCore.CertifiedSources ({build} {checked}) :=\n" ++
+      s!"  ⟨TamaleanCore.RegistrySources.derivedDefaultSourcesStructural_sound {args} rfl " ++
+        s!"{checked}⟩")
   else
     let failed : List String ← do
       try

@@ -47,7 +47,7 @@ at a reported 1–3 person-days each.
 
 We run a backward refutation search: given an observed action, ask *which rule produced
 it, with what parameters*, and chase premises to a contradiction. Plans are untrusted
-data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4596`), and
+data verified by `checkPlan` / `checkPlan_sound` (`RefutationChecker.lean:4602`), and
 `certify` synthesizes them automatically.
 
 ### 1.1 Consequences that are ours alone
@@ -120,14 +120,14 @@ right-hand side.
 ## 3. Trust, kernel and axioms
 
 * **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of
-  `checkPlan … = true`: a `decide` proof in `check` (`RefutationTactic.lean:1123-1125`, first
+  `checkPlan … = true`: a `decide` proof in `check` (`RefutationTactic.lean:1148-1150`, first
   evaluated via `Kernel.whnf`, `kernelWhnf` at `:159`), and `Eq.refl true` in the tactics
   that close a leaf with a plan — `certify`, `certify_leaf`, `refute`, `close_suffix`,
   `rclose`, bare `chase` when it closes the leaf (`closeWithPlan`,
-  `RefutationInteractive.lean:243-264`). A single step (`rstep`, `chase`, `origin`,
+  `RefutationInteractive.lean:274-302`). A single step (`rstep`, `chase`, `origin`,
   `collide`) proves its `checkReductionPruned` equation (`checkReductionPrunedR` on a goal
   entered over non-redundant traces) by `mkDecideProof` after `kernelWhnf`
-  (`applyReductionCore`, `:276-307`). So any normalizer we adopt must be
+  (`applyReductionCore`, `:310-342`). So any normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan
@@ -251,10 +251,10 @@ Recorded here because both questions come back.
   obligation, not a completeness one, which is a *sharper* requirement than Tamarin's. We
   assume the property fails and derive False by case-splitting on producers; if the
   producer set misses a case we refute the cases we listed and wrongly conclude False.
-  Hence `rawSources.complete`, proved from the soundness of the theory's clash test
+  Hence `(rawSources_sound F).complete`, proved from the soundness of the theory's clash test
   (`GTheory.clashFact_sound`). Tamarin's `sources` lemmas play the same role and Tamarin
   verifies them by induction itself. Corollary: modulo E, `clash` going unsound costs us
-  **soundness** via `rawSources.complete`, not merely completeness — which is why each
+  **soundness** via `rawSources_sound`, not merely completeness — which is why each
   theory's clash test carries its own soundness proof (`GTheory.clashTerm_sound`), gated by
   what the normalizer preserves (`ClashGated.lean`).
 * **Search completeness** — will the automation find the plan? We run one greedy search,

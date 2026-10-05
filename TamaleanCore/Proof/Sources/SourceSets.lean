@@ -11,19 +11,27 @@ dual: *"`F` is producible **only** these ways"* — we must **cover every** prod
 of `F` (each branch then leads to some action on the property side, or is
 impossible).
 
-A `Sources registry F` *is* that covering set: a list of rules, proven to be a
-**subset of the registry** and **complete** (every producer of an `F`-match fired
-one of them).  `rawSources F` is the auto-computed over-approximation — every rule
-whose conclusion does not `clash` `F` (the registry already contains the
-materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers them).
+A `Sources registry F` *is* that covering set: a list of rules.  Its certificate,
+`Sources.Sound`, states that they are a **subset of the registry** and **complete** (every
+producer of an `F`-match fired one of them).  `rawSources F` is the auto-computed
+over-approximation — every rule whose conclusion does not `clash` `F` (the registry already
+contains the materialised attacker deduction rules `kuApply`/`kdApply`/…, so this covers them);
+`rawSources_sound` is its certificate.
 
 A **source-refinement** layer (Tamarin's "sources lemmas") lets a user inject a
-*smaller* `Sources` schema, carrying its own completeness proof for every
-instantiation.  It may also attach a proof-carrying AND-OR refinement.  The outer
-list is a disjunction of source cases; the facts within one case are conjunctive
-ingredient facts.  The checker, rather than the refinement, turns those facts into
-constraints.  Consequently a refinement can expose only source facts -- it
+*smaller* `Sources` schema, with a certificate for every instantiation
+(`SourceRefinement.Sound`).  It may also attach an AND-OR refinement (`RefinedSources`, with its
+certificate `RefinedSources.Sound`).  The outer list is a disjunction of source cases; the facts
+within one case are conjunctive ingredient facts.  The checker, rather than the refinement, turns
+those facts into constraints.  Consequently a refinement can expose only source facts -- it
 cannot inject an arbitrary property-specific consequence into a plan context.
+
+**Data and certificates.**  The search and the checker read only the data: `Sources`,
+`RefinedSources` and `SourceRefinement` are plain data, and every bundle that builds them is a
+data definition.  What makes a list of refinements usable in a proof is a separate certificate,
+`∀ r ∈ refs, r.Sound`, which the checker's soundness theorems take as a hypothesis (`hrefs`).
+Each bundle's certificate is its `…_sound` theorem; the tactics find the certificate of the
+refinements they use through the class `CertifiedSources`.
 
 `resolveSources` matches schemas against the requested pattern and falls back to
 `rawSources` when none applies; a refinement that declines a context with `none`
@@ -240,7 +248,7 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
 
 end FactSourceCase
 
-/-- A checked AND-OR refinement of one source query.
+/-- An AND-OR refinement of one source query.
 
 `alternatives` is allowed to inspect the current context, so a protocol lemma
 may apply only when its provenance hypotheses are present.  Its output is
@@ -248,12 +256,23 @@ nevertheless restricted to `FactSourceCase`: the checker itself materializes onl
 reachable ingredient facts at independent fresh slots.  Case-local existential
 term metavariables are conventionally allocated from `ctxTermCeil ctx` onward.
 
-The semantic proof is also the integration point for cyclic source reasoning:
-one normally discharges it with `CyclicFactCover.sound`, whose strong induction
-collapses recursive KD producer edges to the finite alternatives returned here. -/
+This is the data the checker reads; its certificate is `RefinedSources.Sound`. -/
 structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   alternatives : Ctx Sig → Option (List (FactSourceCase Sig))
-  sound : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
+
+/-- **The certificate of a refined source query**: on a valid trace, a realized context that
+places `F` in a state, and for which `alternatives` returns `cases`, is realized by one of the
+cases' materializations.
+
+It is stated by matching on the refinement, so that the certificate of a definition that builds
+one unfolds to a statement about that definition's own `alternatives`.  The certificate is also
+the integration point for cyclic source reasoning: one normally proves it with
+`CyclicFactCover.sound`, whose strong induction collapses recursive KD producer edges to the
+finite alternatives returned here. -/
+def RefinedSources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig} :
+    RefinedSources registry F → Prop
+  | ⟨alternatives⟩ =>
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
       alternatives ctx = some cases →
       ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
@@ -261,29 +280,47 @@ structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) w
       ∃ sourceCase ∈ cases,
         CtxRealized registry dt (sourceCase.materialize querySlot ctx)
 
-/-- A **covering set of sources** for a fact pattern `F`: a list of rules that is a
-subset of the registry and `SourcesCovered`, bundled with its own proof.  A user
-refinement may additionally attach a verified transitive AND-OR refinement; raw
-sources leave that field empty and retain the immediate producer behaviour. -/
+/-- A **covering set of sources** for a fact pattern `F`: a list of rules.  A user
+refinement may additionally attach a transitive AND-OR refinement; raw sources leave that
+field empty and retain the immediate producer behaviour.  This is the data the checker reads;
+its certificate is `Sources.Sound`. -/
 structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   /-- The covering rules. -/
   rules : List (GLawfulProtocolRule Sig)
-  /-- They are genuine registry rules. -/
-  subset : rules ⊆ registry.rules
-  /-- They cover every producer of an `F`-match in a valid trace. -/
-  complete : registry.SourcesCovered F rules
-  /-- Optional proof-carrying transitive/cyclic AND-OR source refinement. -/
+  /-- Optional transitive/cyclic AND-OR source refinement. -/
   refined : Option (RefinedSources registry F) := none
 
+/-- **The certificate of a source set**: its rules are registry rules that cover every producer
+of an `F`-match (`SourcesCovered`), and its refinement, if any, is sound. -/
+structure Sources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (S : Sources registry F) : Prop where
+  /-- The rules are genuine registry rules. -/
+  subset : S.rules ⊆ registry.rules
+  /-- They cover every producer of an `F`-match in a valid trace. -/
+  complete : registry.SourcesCovered F S.rules
+  /-- The refinement is sound. -/
+  refined : ∀ R ∈ S.refined, R.Sound
+
+/-- A sound source set with a sound refinement attached is sound. -/
+theorem Sources.Sound.withRefined {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    {S : Sources registry F} (hS : S.Sound) {R : RefinedSources registry F} (hR : R.Sound) :
+    ({ S with refined := some R } : Sources registry F).Sound :=
+  ⟨hS.subset, hS.complete, fun _ h => Option.some.inj h ▸ hR⟩
+
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
-conclusion that does not `clash` `F`.  A step concluding an `F`-match has a
-non-`clash`ing conclusion (`clash_sound`) and fires a registered rule
-(`rule_mem_of_mem`), so it lands in the filter — hence `complete`. -/
+conclusion that does not `clash` `F` (sound by `rawSources_sound`). -/
 def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
     Sources registry F where
   rules := registry.rules.filter fun lr =>
     lr.rule.conclusions.any fun fp => !registry.theory.clashFact fp F
+
+/-- **The raw sources are sound.**  A step concluding an `F`-match has a non-`clash`ing
+conclusion (`clash_sound`) and fires a registered rule (`rule_mem_of_mem`), so it lands in the
+filter — hence `complete`. -/
+theorem GRuleRegistry.rawSources_sound (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+    (registry.rawSources F).Sound where
   subset := fun _ ha => (List.mem_filter.mp ha).1
+  refined := fun _ h => nomatch h
   complete := by
     intro dt htr k hk qv hg
     obtain ⟨fp, hfpmem, hfpev⟩ := GStep.mem_conclusion.mp hg
@@ -298,6 +335,17 @@ def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Si
           (dt[k]'hk).valuation qv) hfpev').elim
     exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
       List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
+
+/-- **The raw sources, refined under a condition, are sound** when the refinement is. -/
+theorem GRuleRegistry.rawSources_dite_sound (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+    {c : Prop} [Decidable c] {R : c → RefinedSources registry F} (hR : ∀ h, (R h).Sound) :
+    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
+      else registry.rawSources F).Sound := by
+  by_cases h : c
+  · rw [dite_eq_left h]
+    exact (registry.rawSources_sound F).withRefined (hR h)
+  · rw [dite_eq_right h]
+    exact registry.rawSources_sound F
 
 /-! ## Conditional producer equations
 
@@ -468,11 +516,12 @@ theorem sourceFactEquations_complete_of_evalT_eq (T : GTheory Sig)
 in a reachable state was produced by an *earlier* step `p` that fired one of the
 covering `rules`, `p`'s side conditions held, and `p`'s own premises were
 available before it — the recursion target for the next covering step.  Combines
-`fact_origin`, `Sources.complete`, and `GTransition.premise_avail`.  The side
+`fact_origin`, `Sources.Sound.complete`, and `GTransition.premise_avail`.  The side
 conditions are what let an *impossible* source be ruled out (e.g. `pub`'s
 `isConst` cannot hold for a fresh secret). -/
 theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (S : Sources registry F) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (S : Sources registry F) (hS : S.Sound) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt)
     {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
     {qv : Sig.TermValuation} (hmem : F.evalT registry.theory qv ∈ s₁) :
     ∃ p, ∃ hp : p < dt.length, p < i ∧ (dt[p]'hp).lawfulRule ∈ S.rules ∧
@@ -482,25 +531,26 @@ theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
   obtain ⟨p, hp, hpi, hconcl, _, hside⟩ := fact_origin hpre hmem
   obtain ⟨sf, hsteps⟩ := htr
   obtain ⟨s₀, _, hpre₀, htrans⟩ := hsteps.decompose hp
-  exact ⟨p, hp, hpi, S.complete ⟨sf, hsteps⟩ hp hconcl, hconcl, hside, s₀, hpre₀,
+  exact ⟨p, hp, hpi, hS.complete ⟨sf, hsteps⟩ hp hconcl, hconcl, hside, s₀, hpre₀,
     htrans.premise_avail⟩
 
 /-- A fact whose covering sources are **empty** is never produced — hence never in
 any reachable state.  (The base/impossible leaf of a covering search; e.g. a `KU`
 goal all of whose sources `clash`.) -/
 theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (S : Sources registry F) (hempty : S.rules = []) {dt : GDetailedTrace Sig}
+    (S : Sources registry F) (hS : S.Sound) (hempty : S.rules = []) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {i : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) s₁) {qv : Sig.TermValuation}
     (hmem : F.evalT registry.theory qv ∈ s₁) : False := by
-  obtain ⟨_, _, _, hrule, _⟩ := S.producer htr hpre hmem
+  obtain ⟨_, _, _, hrule, _⟩ := S.producer hS htr hpre hmem
   simp [hempty] at hrule
 
 /-- A user-provable **source-refinement schema** (Tamarin's "sources lemma").
 `pattern` is matched against a producer query. For every matcher substitution,
-the user supplies a complete, possibly sharper source set for the instantiated
-pattern. Thus one refinement applies uniformly to queries that differ in
-metavariable names or instantiate a schema variable with a structured term. -/
+the user supplies a possibly sharper source set for the instantiated pattern, and proves it
+complete in the certificate `SourceRefinement.Sound`. Thus one refinement applies uniformly to
+queries that differ in metavariable names or instantiate a schema variable with a structured
+term. -/
 structure SourceRefinement (registry : GRuleRegistry Sig) where
   pattern : GFactPattern Sig
   sourcesFor : (σ : Bindings Sig) → Sources registry (pattern.subst σ.toSubst)
@@ -509,6 +559,12 @@ structure SourceRefinement (registry : GRuleRegistry Sig) where
   (`Search.lastResortMoves`).  For schemas whose cases a search rarely needs, such as the
   extracted cases of `KU` of a constructor application (`ConstructorSources`). -/
   lastResort : Bool := false
+
+/-- **The certificate of a source-refinement schema**: the source set it gives for every
+matcher substitution is sound. -/
+def SourceRefinement.Sound {registry : GRuleRegistry Sig} (r : SourceRefinement registry) :
+    Prop :=
+  ∀ σ, (r.sourcesFor σ).Sound
 
 /-- Try one source-refinement schema against `F`. Matcher soundness transports
 the schema's instantiated source set to the exact dependent type
@@ -521,8 +577,22 @@ def SourceRefinement.resolve? {registry : GRuleRegistry Sig}
       have heq : r.pattern.subst σ.toSubst = F := GFactPattern.matchFactPat_sound h
       some (heq ▸ r.sourcesFor σ)
 
+/-- The source set a sound schema resolves to is sound. -/
+theorem SourceRefinement.resolve?_sound {registry : GRuleRegistry Sig}
+    {r : SourceRefinement registry} (hr : r.Sound) {F : GFactPattern Sig}
+    {S : Sources registry F} (h : r.resolve? F = some S) : S.Sound := by
+  have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G), S'.Sound →
+      (heq ▸ S' : Sources registry F).Sound := by
+    intro G heq S' hS'
+    subst heq
+    exact hS'
+  unfold resolve? at h
+  split at h
+  · exact nomatch h
+  · exact Option.some.inj h ▸ cast _ _ (hr _)
+
 /-- The covering sources for `F`: the first schema that matches `F`, otherwise the
-auto-computed raw sources. The returned completeness proof always concerns the
+auto-computed raw sources. The returned sources always concern the
 exact query `F`; with no refinements this reduces to `rawSources`. -/
 def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
     List (SourceRefinement registry) → (F : GFactPattern Sig) → Sources registry F
@@ -532,15 +602,50 @@ def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
       | some sources => sources
       | none => registry.resolveSources rest F
 
+/-- **The resolved sources of sound refinements are sound.** -/
+theorem GRuleRegistry.resolveSources_sound (registry : GRuleRegistry Sig) :
+    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.Sound) →
+      ∀ F, (registry.resolveSources refs F).Sound
+  | [], _, F => registry.rawSources_sound F
+  | r :: rest, hrefs, F => by
+      simp only [GRuleRegistry.resolveSources]
+      split
+      · rename_i sources h
+        exact SourceRefinement.resolve?_sound (hrefs r (List.mem_cons_self ..)) h
+      · exact registry.resolveSources_sound
+          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
+
+/-- **A certificate for a list of refinements**, found by instance search: every refinement of
+`refs` is sound.  The tactics close a goal with a plan only when they find one for the
+refinements the plan was checked against: for those of a `using` clause, or for the
+registry's `DefaultSources`.  A model registers one for each list it names
+(`instance : CertifiedSources mySources := ⟨mySources_sound⟩`); the instances below cover the
+empty list and appends, and the frontend registers one for the sources it derives. -/
+class CertifiedSources {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
+    Prop where
+  sound : ∀ r ∈ refs, r.Sound
+
+instance CertifiedSources.nil {registry : GRuleRegistry Sig} :
+    CertifiedSources ([] : List (SourceRefinement registry)) :=
+  ⟨fun _ h => nomatch h⟩
+
+instance CertifiedSources.append {registry : GRuleRegistry Sig}
+    {refs refs' : List (SourceRefinement registry)} [h : CertifiedSources refs]
+    [h' : CertifiedSources refs'] : CertifiedSources (refs ++ refs') :=
+  ⟨fun r hr => (List.mem_append.mp hr).elim (h.sound r) (h'.sound r)⟩
+
 /-- The **default source refinements** of a registry.  A protocol development
 registers its (typically fully derived) refinement list once:
 
 ```
 instance : DefaultSources registry := ⟨mySources⟩
+instance : CertifiedSources mySources := ⟨mySources_sound⟩
 ```
 
 and every tactic front-end (`certify`, `refute_enter`, `chase`, `origin`, `certify_leaf`,
-…) then resolves sources without a `using` clause.  The `tamarin_theory` frontend registers
+…) then resolves sources without a `using` clause.  The class holds the data the search and the
+checker read; the certificate is the list's `CertifiedSources` instance, which a tactic needs
+when it closes a goal.  The `tamarin_theory` frontend registers
 the sources it derives from the registry (`RegistrySources.derivedDefaultSources`) for every
 model without an equational builtin whose registry checks pass, at priority `mid`, so an
 instance a model declares at the default priority overrides them.  An explicit
@@ -601,7 +706,7 @@ premise available so the IH applies one step down. -/
 theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
     (P : GLawfulProtocolRule Sig → Prop)
     (Imp : GFactPattern Sig → GLawfulProtocolRule Sig → Prop)
-    (refs : List (SourceRefinement registry))
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (hImp : ∀ {F : GFactPattern Sig} {p : Nat} (hp : p < dt.length),
       Imp F (dt[p]'hp).lawfulRule → ∀ {qv : Sig.TermValuation},
@@ -617,7 +722,8 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
     intro F hcov i s₁ hpre qv hmem
     simp only [GRuleRegistry.Covered] at hcov
     obtain ⟨p, hp, hpi, hrule, hconcl, hside, _⟩ :=
-      (registry.resolveSources refs F).producer htr hpre hmem
+      (registry.resolveSources refs F).producer (registry.resolveSources_sound hrefs F) htr hpre
+        hmem
     rcases hcov _ hrule with hP | himp
     · exact ⟨p, hp, hpi, hP⟩
     · exact (hImp hp himp hconcl hside).elim
@@ -625,7 +731,8 @@ theorem GRuleRegistry.Covered_sound (registry : GRuleRegistry Sig)
     intro F hcov i s₁ hpre qv hmem
     simp only [GRuleRegistry.Covered] at hcov
     obtain ⟨p, hp, hpi, hrule, hconcl, hside, s₀, hpre₀, hprem⟩ :=
-      (registry.resolveSources refs F).producer htr hpre hmem
+      (registry.resolveSources refs F).producer (registry.resolveSources_sound hrefs F) htr hpre
+        hmem
     rcases hcov _ hrule with hP | himp | ⟨G, hGmem, hGcov⟩
     · exact ⟨p, hp, hpi, hP⟩
     · exact (hImp hp himp hconcl hside).elim
@@ -649,17 +756,23 @@ is uniform over matcher substitutions; it expands to a fact-level schema for
 -/
 
 /-- A term-facing source-refinement schema. `ingredients σ` may specialize the
-covering rule set to an instantiation, while `sound σ` proves that it still covers
-every producer of that instantiated `KU` fact. -/
+covering rule set to an instantiation; the certificate `TermSourceRefinementSound` proves that
+it still covers every producer of that instantiated `KU` fact. -/
 class TermSourceRefinement (registry : GRuleRegistry Sig) (t : Sig.GTermPattern) where
   ingredients : Bindings Sig → List (GLawfulProtocolRule Sig)
-  /-- They are genuine registry rules. -/
-  subset : ∀ σ, ingredients σ ⊆ registry.rules
-  /-- They cover every producer of every matcher-instantiated `KU t`. -/
-  sound : ∀ σ, registry.SourcesCovered (.KU (t.subst σ.toSubst)) (ingredients σ)
-  /-- Optional verified transitive AND-OR refinement for each matcher instance. -/
+  /-- Optional transitive AND-OR refinement for each matcher instance. -/
   refined : ∀ (σ : Bindings Sig), Option
     (RefinedSources registry (.KU (t.subst σ.toSubst))) := fun _ => none
+
+/-- The certificate of a term-facing schema. -/
+class TermSourceRefinementSound (registry : GRuleRegistry Sig) (t : Sig.GTermPattern)
+    [inst : TermSourceRefinement registry t] : Prop where
+  /-- The ingredients are genuine registry rules. -/
+  subset : ∀ σ, inst.ingredients σ ⊆ registry.rules
+  /-- They cover every producer of every matcher-instantiated `KU t`. -/
+  sound : ∀ σ, registry.SourcesCovered (.KU (t.subst σ.toSubst)) (inst.ingredients σ)
+  /-- Each refinement is sound. -/
+  refined : ∀ σ, ∀ R ∈ inst.refined σ, R.Sound
 
 /-- Expand a term refinement into the fact-level `SourceRefinement` for `KU t`. -/
 def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GTermPattern)
@@ -667,8 +780,12 @@ def TermSourceRefinement.toRefinement {registry : GRuleRegistry Sig} (t : Sig.GT
   { pattern := .KU t
     sourcesFor := fun σ =>
       { rules := inst.ingredients σ
-        subset := inst.subset σ
-        complete := inst.sound σ
         refined := inst.refined σ } }
+
+/-- The expansion of a certified term refinement is sound. -/
+theorem TermSourceRefinement.toRefinement_sound {registry : GRuleRegistry Sig}
+    (t : Sig.GTermPattern) [inst : TermSourceRefinement registry t]
+    [h : TermSourceRefinementSound registry t] : (toRefinement (registry := registry) t).Sound :=
+  fun σ => ⟨h.subset σ, h.sound σ, h.refined σ⟩
 
 end TamaleanCore

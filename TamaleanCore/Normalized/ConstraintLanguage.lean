@@ -6,7 +6,7 @@ import TamaleanCore.Normalized.TraceFormula
 This module contains the single constraint representation shared by refutation
 plans, source analyses, and the verified checker, and what a constraint means on a trace
 (`Constraint.holds`, and `CtxRealized` for a context).  It deliberately sits below `SourceSets`
-and `RefutationChecker`: a proof-carrying source refinement may therefore describe a context
+and `RefutationChecker`: a certified source refinement may therefore describe a context
 reduction without introducing a parallel `SourceAnalysis` layer or a second logical language.
 It needs only the formulas and traces of layer 2, so it sits in that layer, below the
 redundancy criteria, whose forbidden patterns are properties of contexts (`ForbiddenPattern`).

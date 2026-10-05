@@ -72,6 +72,10 @@ def anchoredCipherKDSources : List (SourceRefinement registry) :=
   RegistrySources.anchoredKDSchemas registry axioms protocolRules rfl registry_standard
     checked.protocol checked.flat theory_argwiseAt registry_oracle [Fun.senc] checked.heads
 
+theorem anchoredCipherKDSources_sound : ∀ r ∈ anchoredCipherKDSources, r.Sound :=
+  RegistrySources.anchoredKDSchemas_sound registry axioms protocolRules rfl registry_standard
+    checked.protocol checked.flat theory_argwiseAt registry_oracle [Fun.senc] checked.heads
+
 /-- They are the two ciphertext patterns, in rule order. -/
 example : anchoredCipherKDSources.map (·.pattern) =
     [.KD (sencP (pairP (constP "1") (mv 4)) (mv 3)),
@@ -89,6 +93,10 @@ Only the registry facts `Standard` and `frFromFresh` are needed — both by `dec
 def derivedHonestFreshKUSources : SourceRefinement registry :=
   TamaleanCore.AtomicSources.honestFreshKUSources_of_constructors registry registry_standard
     (GRuleRegistry.frFromFresh_of_B (by decide))
+
+theorem derivedHonestFreshKUSources_sound : derivedHonestFreshKUSources.Sound :=
+  TamaleanCore.AtomicSources.honestFreshKUSources_of_constructors_sound registry
+    registry_standard (GRuleRegistry.frFromFresh_of_B checked.frFresh)
 
 /-! ## The derived compound `KU` refinement
 
@@ -114,6 +122,11 @@ def sencKUDerivedSources : SourceRefinement registry where
             theory_argwiseAt query hgate) }
     else raw
 
+theorem sencKUDerivedSources_sound : sencKUDerivedSources.Sound := by
+  intro σ
+  refine registry.rawSources_dite_sound _ fun h => ?_
+  exact derivedRefinement_along_sound registry registry_standard theory_argwiseAt _ h
+
 /-! ## The derived atomic `KD` refinement
 
 The last hand-written refinement falls: `TamaleanCore.DerivedSources.Keyed.derivedFreshKD`
@@ -132,6 +145,12 @@ is a registry `decide`, the atomicity oracle included: it is derived from the re
 def derivedHonestFreshKDSources : SourceRefinement registry :=
   RegistrySources.freshKDSchema registry axioms protocolRules rfl checked.protocol checked.decon
     checked.payload checked.keyedFlat theory_argwiseAt checked.posWF
+    (RegistrySources.registryAtomic registry) checked.collect registry_oracle
+    (GRuleRegistry.frFromFresh_of_B checked.frFresh)
+
+theorem derivedHonestFreshKDSources_sound : derivedHonestFreshKDSources.Sound :=
+  RegistrySources.freshKDSchema_sound registry axioms protocolRules rfl checked.protocol
+    checked.decon checked.payload checked.keyedFlat theory_argwiseAt checked.posWF
     (RegistrySources.registryAtomic registry) checked.collect registry_oracle
     (GRuleRegistry.frFromFresh_of_B checked.frFresh)
 
@@ -175,6 +194,17 @@ source lemma remains. -/
 def minimalPSKSourcesAnchored : List (SourceRefinement registry) :=
   anchoredCipherKDSources
     ++ [sencKUDerivedSources, derivedHonestFreshKUSources, derivedHonestFreshKDSources]
+
+theorem minimalPSKSourcesAnchored_sound : ∀ r ∈ minimalPSKSourcesAnchored, r.Sound := by
+  simp only [minimalPSKSourcesAnchored, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false]
+  rintro r (hr | rfl | rfl | rfl)
+  · exact anchoredCipherKDSources_sound r hr
+  · exact sencKUDerivedSources_sound
+  · exact derivedHonestFreshKUSources_sound
+  · exact derivedHonestFreshKDSources_sound
+
+instance : CertifiedSources minimalPSKSourcesAnchored := ⟨minimalPSKSourcesAnchored_sound⟩
 
 /-! ### The derived source really is the hand-written one
 
@@ -247,6 +277,10 @@ Tamarin's normal form rules out and Tamalean's traces do not. -/
 def minimalPSKSourcesFlat : List (SourceRefinement registry) :=
   RegistrySources.derivedDefaultSourcesStructural registry axioms protocolRules [Fun.senc] rfl
     registry_checked
+
+instance : CertifiedSources minimalPSKSourcesFlat :=
+  ⟨RegistrySources.derivedDefaultSourcesStructural_sound registry axioms protocolRules [Fun.senc]
+    rfl registry_checked⟩
 
 /-- The frontend registered exactly this list as the registry's default (`MinimalPSK.lean`):
 every tactic front-end (`certify`, `refute_enter`, `chase`, `certify_leaf`, …) works without a

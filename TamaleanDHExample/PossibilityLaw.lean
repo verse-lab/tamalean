@@ -86,14 +86,25 @@ def keyRefinedFor (t : protocolSig.GTermPattern) : RefinedSources baseRegistry (
   keyRefined baseRegistry view carrier rfl names table table_valid ExposureLaw.payload
     ExposureLaw.frFromFresh t
 
+theorem keyRefinedFor_sound (t : protocolSig.GTermPattern) : (keyRefinedFor t).Sound :=
+  keyRefined_sound baseRegistry view carrier rfl names table table_valid ExposureLaw.payload
+    ExposureLaw.frFromFresh t
+
 /-- **The `KU` source** for this model: the exposure analysis for an honest name, then the
 possibility analysis for an honest DH key, then the raw sources. -/
 def source : SourceRefinement baseRegistry :=
   Exposure.kuSources baseRegistry fun t => (ExposureLaw.refined t).orElse (keyRefinedFor t)
 
+theorem source_sound : source.Sound :=
+  Exposure.kuSources_sound baseRegistry fun t =>
+    RefinedSources.orElse_sound (ExposureLaw.refined_sound t) (keyRefinedFor_sound t)
+
 /-- The default sources for `DH.baseRegistry`: the derived signature source
 (`SignatureCheck.sources`, the counterpart of `dh.spthy`'s `types`), then the generic `KU`
 source, which matches every `KU` fact and so comes last. -/
 instance : DefaultSources baseRegistry := ⟨SignatureCheck.sources ++ [source]⟩
+
+instance : CertifiedSources (SignatureCheck.sources ++ [source]) :=
+  ⟨by simpa [or_imp, forall_and] using ⟨SignatureCheck.sources_sound, source_sound⟩⟩
 
 end TamaleanDHExample.PossibilityLaw
