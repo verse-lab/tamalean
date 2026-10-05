@@ -5,9 +5,8 @@ Status: **complete for the refutation-plan prover** (2026-08-06).  Increments
 `checkGoal_sound` threading, DSL + tactic, demo `running_implies_fresh_before`);
 that path has since been deleted, and their lemmas and demo with it (decision 1).
 Increment 5 (trichotomy + antecedent edges → joint conjunction) is **retracted**:
-`joint-conjunction-design.md` §9 shows the sibling mechanism it was meant to
-enable is unsound regardless of ordering (`j < i` does not give `j < tp` for the
-consumption point `tp`).
+the sibling mechanism it was meant to enable is unsound regardless of ordering
+(`j < i` does not give `j < tp` for the consumption point `tp`).
 
 Two decisions supersede the remaining roadmap:
 
@@ -20,9 +19,9 @@ Two decisions supersede the remaining roadmap:
    `Constraint.ltIdx p slot` (the previously discarded `p < i` from
    `Sources.producer`), and refined AND-OR source cases emit the same edges via
    the bounded contract `ReachableFactBefore` (`FactSourceCase.materializeFrom`
-   interleaves `ltIdx ⟨nextSlot⟩ querySlot`).  No new closers and no ordering
-   vocabulary in the checker: the edges realize as `Nat` hypotheses at the
-   hybrid (`check_open`) leaves and `omega`/`grind` close them — exactly the
+   interleaves `ltIdx ⟨nextSlot⟩ querySlot`).  No new closers and, at the time,
+   no ordering vocabulary in the checker: the edges realize as `Nat` hypotheses at
+   the hybrid (`check_open`) leaves and `omega`/`grind` close them — exactly the
    "constraint store = hypothesis context, solver = omega" principle below.
    Demos: `commit_implies_running_before`, `running_before_commit`,
    `commit_implies_fresh_before`, and the headline
@@ -30,8 +29,8 @@ Two decisions supersede the remaining roadmap:
    (`Commit@i ⟹ (∃j. Running@j ∧ j < i) ∨ escape`), all in
    `TamaleanMinimalExample/HybridChecks.lean`, axiom-clean.
    `certify` has no Lean leaves, so it later needed some ordering inside the
-   checker after all: `TimeGuard.before` chains the context's `#a < #b` and
-   `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
+   checker after all: `before` (`TimeGuard.lean`) chains the context's `#a < #b`
+   and `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
    time-guarded universal such as `forward_secrecy`'s
    `∀ #j. ¬Corrupt(B)@#j ∨ ¬(#j < #i)` against a `Corrupt` observation ordered
    before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
@@ -52,11 +51,12 @@ timepoint constraint *is* an ordinary `Nat` proposition (`i < j`, `i = j`,
   handles for time. Transitivity, equality, combination of several constraints:
   all `omega`.
 * **The proof-level case split is `Nat.lt_trichotomy` + `omega`.** Used only when
-  the *proof* must branch (e.g. to make joint conjunction temporally sound); not
-  a bespoke search.
+  the *proof* must branch; not a bespoke search.
 
 We therefore **do not** introduce a `TimeConstraint` datatype, a constraint
-store, or a closure procedure — that would reinvent `omega`.
+store, or a closure procedure — that would reinvent `omega`.  (`certify`, which
+has no Lean leaves, later needed a small closure inside the checker, `before` in
+`TimeGuard.lean`, over `<`, `=` and adjacency atoms; see decision 2.)
 
 ## The one irreducible piece: surface what the search proves
 
@@ -107,14 +107,15 @@ omega-friendly `Nat` props.
    tactic detects the `∧`-constraint in the `Ex` body and reflects it to the
    `reach` leaf's `TimeBound`. *Note:* for a consequent ordering relative to the
    antecedent root, no `omega` is needed — `checkGoal_sound` discharges the
-   bounded leaf directly from the certificate's exposed `k < i`. `omega` is
-   reserved for step 5, where antecedent constraints and trichotomy must be
-   *combined*.
+   bounded leaf directly from the certificate's exposed `k < i`. `omega` was
+   reserved for step 5 (retracted), where antecedent constraints and trichotomy
+   were to be *combined*.
 4. **Demo. (done; deleted with the certificate path)**
    `running_implies_fresh_before` : `Running@i ⟹ Ex #j. Fresh(n)@j & #j < #i`
    (the `Fresh` leaf is chase-rooted ⟹ strict). Verified, axiom-clean. On the
    plan path, `commit_implies_fresh_before` (`HybridChecks.lean`) proves an
    ordered `Fresh` witness.
 5. **(later) Trichotomy + antecedent edges → joint conjunction.** `rcases
-   Nat.lt_trichotomy` in the tactic; the `j < i` branch makes the sibling
-   mechanism of `joint-conjunction-design.md` temporally sound.
+   Nat.lt_trichotomy` in the tactic; the `j < i` branch was to make the
+   joint-conjunction sibling mechanism temporally sound (retracted, see the
+   status above).

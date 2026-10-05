@@ -949,7 +949,8 @@ theorem running_implies_fresh_check_with_sources :
 Each `producer` node now surfaces the strict ordering `ltIdx p slot` of the
 producing step below the consuming one.  The plans stop at open leaves; the
 ordering hypotheses realize as `Nat` inequalities and the hybrid cocktail
-(`omega`/`grind`) closes them — no ordering vocabulary in the checker.
+(`omega`/`grind`) closes them.  (The checker's closer orders slots too, since
+`before` in `TimeGuard.lean`: `timeGuardClash` and `orderClash`.)
 -/
 
 /-- Witness ordering: the commit's state fact leads to `i1Send`, whose
