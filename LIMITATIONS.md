@@ -307,6 +307,26 @@ the other sources name no derivation: the unanchored generic ones
 sources from the analyses over every rule, and the hand-written sources of the
 Diffie–Hellman case study.
 
+`DerivationShape.steps` (`Derivation.lean`) runs a recorded derivation on a
+ground instance and returns the attacker's steps as witness steps, which the
+witness check replays (`Tamalean/Test/Sources/Derivations.lean`). The steps
+depend on the instance and on what the attacker knows there: a ciphertext or a
+name is coerced, a pair is projected and rebuilt, a term without a fresh name
+is built from public names, a known fact is not derived again, and an
+extraction that would conclude a `KD` after the `KU` of the same term gives no
+steps. This is data. What is missing:
+
+- no theorem yet says that the steps run and meet the redundancy criteria; the
+  function checks each deconstruction step at the instance, and the replay
+  checks a concrete result;
+- `certify` does not yet build an attack from the derivations of a failing
+  search;
+- the checker's data has no flag for the fresh-names criterion, so an
+  extraction whose target `KD` has no fresh name is still emitted (the `KU` of
+  such a term is built from public names);
+- the theory-deconstruction rules of an equational builtin are no step of a
+  path.
+
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
 non-projectable action-origin emitters now surface fully freshened rule bodies

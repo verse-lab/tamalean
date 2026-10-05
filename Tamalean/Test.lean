@@ -37,6 +37,7 @@ import Tamalean.Test.Semantics.GuardedInvariance
 import Tamalean.Test.Semantics.Lineage
 import Tamalean.Test.Semantics.Patterns
 import Tamalean.Test.Semantics.WitnessChecks
+import Tamalean.Test.Sources.Derivations
 import Tamalean.Test.Sources.MinimalPSKDerived
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
