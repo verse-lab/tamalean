@@ -11,15 +11,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Mathlib's packages alone take about 8 GB, and saving the `.lake` cache packs it into an
-      # archive on the same disk. Remove preinstalled toolchains the build never uses.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
-          sudo docker image prune --all --force > /dev/null
-          df -h /
       - uses: actions/checkout@v7
       # TamaleanCore is compiled to native code, and Lake compiles a precompiled module's imports
       # from other packages along with it, a whole library at a time: a Mathlib import there would
@@ -32,4 +23,57 @@ jobs:
             echo "TamaleanCore must not import Mathlib, Batteries or Aesop"
             exit 1
           fi
-      - uses: leanprover/lean-action@v1
+      - name: Install elan
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # `lake env` loads the workspace: it installs the toolchain and clones the packages of
+      # `lake-manifest.json`, and builds nothing.  The cache below restores files into Mathlib's
+      # checkout, so the checkout has to exist first.
+      - name: Fetch the packages' sources
+        run: lake env true
+      # The cache holds what this repository builds itself: its own build directory, and Mathlib's
+      # cache tool.  Mathlib's own build is not in it.  It is 6.7 GB, of which this project imports
+      # about 0.9 GB, and Mathlib's server has it: the next step fetches the part we need.
+      - name: Restore the build cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .lake/build
+            .lake/packages/mathlib/.lake/build/bin
+            .lake/packages/mathlib/.lake/build/lib/lean/Cache
+            .lake/packages/mathlib/.lake/build/ir/Cache
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
+      # `lake exe cache get M₁ … Mₙ` downloads the build of the named modules and of everything they
+      # import.  The list is every module of a dependency that a source file of this repository
+      # imports, read from the sources, so it follows what a branch imports.
+      - name: Fetch Mathlib's build of the modules we import
+        run: |
+          mods=$(git ls-files '*.lean' | xargs grep -hoE \
+            '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?(Mathlib|Batteries|Aesop|Qq|Plausible|ProofWidgets|ImportGraph|LeanSearchClient|Cli)[A-Za-z0-9_.]*' \
+            | awk '{print $NF}' | sort -u)
+          echo "$mods"
+          if [ -n "$mods" ]; then lake exe cache get $mods; fi
+      - name: Build
+        run: lake build
+      # A test driver, once the package configures one, builds the tests.
+      - name: Test
+        run: if lake check-test; then lake test; fi
+      - name: Disk usage
+        if: always()
+        run: |
+          df -h /
+          du -sh .lake/build .lake/packages ~/.elan ~/.cache/mathlib 2>/dev/null || true
+      # Saved after the tests, so that what they build is cached too, and also when the build
+      # failed, so that the next run starts from what did build.
+      - name: Save the build cache
+        if: success() || failure()
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .lake/build
+            .lake/packages/mathlib/.lake/build/bin
+            .lake/packages/mathlib/.lake/build/lib/lean/Cache
+            .lake/packages/mathlib/.lake/build/ir/Cache
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
