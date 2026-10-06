@@ -1768,9 +1768,10 @@ def dropStep (registry : GRuleRegistry Sig)
 
 /-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
 dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
-`freeSaturation` saturation steps on it cost none (`Memo.freeStep`).  A leaf closes by the
-checker's closer or by a forbidden pattern of the criteria (`patternCloses`), before the closing
-suffix is tried. -/
+`freeSaturation` saturation steps on it cost none (`Memo.freeStep`), and a step that costs none
+is taken with none left, so a path that runs out of fuel stops at a step that costs some.  A
+leaf closes by the checker's closer or by a forbidden pattern of the criteria
+(`patternCloses`), before the closing suffix is tried. -/
 partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
@@ -1779,20 +1780,19 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
     else match tryCloseSuffixMin registry refs ctx with
       | some suffix => .ok suffix
       | none =>
-        match fuel with
-        | 0 => .error [{ ctx, memo, fuelOut := true }]
-        | fuel + 1 =>
-          match acceptedMoves registry refs D ctx memo with
-          | [] => .error [{ ctx, memo, fuelOut := false }]
-          | (r, ctxs) :: _ =>
-            let memo' := Memo.update registry refs ctx memo r
-            -- instantiating a universal is simplification, not a proof step: the first
-            -- `freeSaturation` on a path cost no fuel
-            let fuel' := if memo.freeStep r then fuel + 1 else fuel
-            match combineBranches ctx r ctxs.length 0 (ctxs.map fun c =>
-                goGreedyMin registry refs D fuel' c memo') with
-            | .error ls => .error ls
-            | .ok subs => .ok (dropStep registry refs D ctx (.reduce r subs))
+        match acceptedMoves registry refs D ctx memo with
+        | [] => .error [{ ctx, memo, fuelOut := fuel == 0 }]
+        | (r, ctxs) :: _ =>
+          -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
+          -- taken without any left too
+          let free := memo.freeStep r
+          if fuel == 0 && !free then .error [{ ctx, memo, fuelOut := true }] else
+          let memo' := Memo.update registry refs ctx memo r
+          let fuel' := if free then fuel else fuel - 1
+          match combineBranches ctx r ctxs.length 0 (ctxs.map fun c =>
+              goGreedyMin registry refs D fuel' c memo') with
+          | .error ls => .error ls
+          | .ok subs => .ok (dropStep registry refs D ctx (.reduce r subs))
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo, emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
@@ -1877,17 +1877,16 @@ partial def outline (registry : GRuleRegistry Sig)
     match closingPlan? registry refs ctx with
     | some p => .closed p
     | none =>
-      match fuel with
-      | 0 => .stuck { ctx, memo, fuelOut := true }
-      | fuel + 1 =>
-        match acceptedMoves registry refs D ctx memo with
-        | [] => .stuck { ctx, memo, fuelOut := false }
-        | (r, ctxs) :: _ =>
-          let memo' := Memo.update registry refs ctx memo r
-          let fuel' := if memo.freeStep r then fuel + 1 else fuel
-          let subs := ctxs.map fun c => outline registry refs D fuel' c memo'
-          match Outline.allClosed subs with
-          | some ps => .closed (dropStep registry refs D.withoutPatterns ctx (.reduce r ps))
-          | none => .step r subs
+      match acceptedMoves registry refs D ctx memo with
+      | [] => .stuck { ctx, memo, fuelOut := fuel == 0 }
+      | (r, ctxs) :: _ =>
+        let free := memo.freeStep r
+        if fuel == 0 && !free then .stuck { ctx, memo, fuelOut := true } else
+        let memo' := Memo.update registry refs ctx memo r
+        let fuel' := if free then fuel else fuel - 1
+        let subs := ctxs.map fun c => outline registry refs D fuel' c memo'
+        match Outline.allClosed subs with
+        | some ps => .closed (dropStep registry refs D.withoutPatterns ctx (.reduce r ps))
+        | none => .step r subs
 
 end Tamalean.Core.Refutation.Search
