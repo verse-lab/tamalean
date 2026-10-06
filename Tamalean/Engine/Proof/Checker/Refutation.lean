@@ -62,9 +62,9 @@ and open terms compared modulo the theory, a sort or head clash, an equation dis
 fresh names cannot satisfy, an action ordered before a time guard's bound, and an equation
 of a metavariable with a term that has it strictly inside (the occurs check); and tests
 of the context's time points: a negated ordering the context's ordering refutes, a cycle
-among its orderings, and a negated equality of two slots its equalities identify.  The
-interactive replay tactic additionally tries `omega`/`simp_all`, but that does not enlarge
-`checkPlan` acceptance.
+among its orderings, a negated equality of two slots its equalities identify, and a slot
+ordered between two that no step lies between.  The interactive replay tactic additionally
+tries `omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
 
 Message-deduction rule-outs are exposed by fact-surfacing reductions that add
 side conditions, equations, or fresh-premise facts; `contra` only recognizes

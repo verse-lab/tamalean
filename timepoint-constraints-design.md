@@ -43,6 +43,8 @@ Two decisions supersede the remaining roadmap:
    `#b`. The closer `cyclicOrder` (`SlotClasses.lean`) finds a cycle among the
    `#a < #b` atoms, taken between the classes of the slots the `#a = #b` atoms
    identify, and `slotEqClash` a negated `#a = #b` inside one class.
+   `adjacentClash` closes a branch that orders a slot strictly between two
+   slots of a `Constraint.adjacent`.
 
 ## Guiding decision: use Lean, don't build a solver
 

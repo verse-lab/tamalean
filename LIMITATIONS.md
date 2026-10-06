@@ -529,9 +529,12 @@ Currently supported:
   atoms that order `#a` before `#b` (`orderClash`);
 - a cycle among the context's `<` atoms, taken between the classes of the slots
   its `=` atoms identify, as `#i < #j`, `#j < #k`, `#k = #i` (`cyclicOrder`,
-  Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only: a
-  slot the context places strictly between two slots with no step between them
-  (`Constraint.adjacent`) is no such cycle;
+  Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only;
+- a slot the context orders strictly between two slots it says no step lies
+  between (`Constraint.adjacent`, which `kuFact` records): one of the two is
+  then ordered before itself by `before` (`adjacentClash`). The orderings must
+  name the two slots as they stand: an adjacency whose slots the orderings
+  reach only through an `=` atom is not refuted;
 - a negated `#a = #b` whose slots the context's `=` atoms identify, in either
   orientation and transitively (`slotEqClash`). The "exact complementary
   signed atoms" above are compared as they stand, so they give `¬(#a = #b)`

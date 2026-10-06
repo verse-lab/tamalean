@@ -112,12 +112,12 @@ example :
     orderClash [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), lt 2 3, eq 0 2, eq 1 3] = true := by
   decide
 
-/-! ## What the two closers do not read
+/-! ## A slot between two adjacent ones
 
 A statement that no step lies between two slots (`Constraint.adjacent`) is no ordering atom: a
 slot the context places strictly between two adjacent ones is no cycle of orderings.  The
 ordering of `TimeGuard.lean` reads it (`before`: `#5` is at or before `#0`, so `#0` is before
-itself). -/
+itself), and the adjacency closer closes the branch (`adjacentClash`). -/
 
 /-- `#0 < #5 < #1`, with no step between `#0` and `#1`. -/
 def betweenCtx : Ctx sig := [lt 0 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩]
@@ -125,6 +125,33 @@ def betweenCtx : Ctx sig := [lt 0 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩
 example : cyclicOrder betweenCtx = false := by decide
 
 example : before betweenCtx ⟨0⟩ ⟨0⟩ = true := by decide
+
+example : adjacentClash betweenCtx = true := by decide
+
+example : checkCloserT freeReg betweenCtx .contra = true := by decide
+
+/-- The slot in between may be reached through an equality, or through a chain. -/
+example :
+    adjacentClash [lt 0 5, eq 5 6, lt 6 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = true := by decide
+
+example :
+    adjacentClash [lt 0 4, lt 4 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = true := by decide
+
+/-- A slot after `#0`, or before `#1`, is not between them: with nothing between `#0` and `#1`
+it is at or after `#1`, or at or before `#0`. -/
+example : adjacentClash [lt 0 5, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by decide
+
+example : adjacentClash [lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by decide
+
+example :
+    checkCloserT freeReg [lt 0 5, lt 4 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] .contra = false := by
+  decide
+
+/-- **Not read**: the adjacency's own slots reached through an equality only.  `#2 < #5 < #3`
+with `#0 = #2` and `#1 = #3` has no trace, and the closer does not see it. -/
+example :
+    adjacentClash [lt 2 5, lt 5 3, eq 0 2, eq 1 3, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by
+  decide
 
 /-! ## Axioms -/
 
@@ -141,5 +168,12 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms slotEqClash_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.adjacentClash_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms adjacentClash_sound
 
 end Tamalean.Test.Checker.SlotClasses

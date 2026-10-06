@@ -154,8 +154,9 @@ argument-wise) and ordering contradictions: a time-guarded universal against an 
 ordered before its guard (`timeGuardClash`), `¬(#a < #b)` against an
 ordering that proves `#a < #b` (`orderClash`), a cycle among the `<` atoms,
 taken between the classes of the slots that the `=` atoms identify
-(`cyclicOrder`, Tamarin's `Cyclic`), and `¬(#a = #b)` for two slots of one
-class (`slotEqClash`).
+(`cyclicOrder`, Tamarin's `Cyclic`), `¬(#a = #b)` for two slots of one
+class (`slotEqClash`), and a slot ordered strictly between two that no step
+lies between (`adjacentClash`).
 
 `checkPlan`/`checkPlan_sound` are the whole trusted surface on this layer.
 Each new reasoning primitive is: one verified lemma + one `checkReduction`

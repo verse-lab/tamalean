@@ -932,9 +932,10 @@ once the branch's equations are substituted and open terms are compared modulo t
 (`sortedClash`), an equation that pairwise-distinct fresh names cannot satisfy
 (`atomDistinctClash`), an action the context orders before a time the property rules it
 out (`timeGuardClash`), and an equation of a metavariable with a term that has it strictly
-inside (`occursClash`) — and the three on time points: a negated ordering atom the context's
-ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicOrder`), and a
-negated equality of two slots the context's equalities identify (`slotEqClash`).
+inside (`occursClash`) — and the four on time points: a negated ordering atom the context's
+ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicOrder`), a
+negated equality of two slots the context's equalities identify (`slotEqClash`), and a slot
+the context orders strictly between two it says no step lies between (`adjacentClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -957,6 +958,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || orderClash ctx
         || cyclicOrder ctx
         || slotEqClash ctx
+        || adjacentClash ctx
         || occursClash registry ctx
 
 /-! Focused computation checks for the two logical forms above. -/
