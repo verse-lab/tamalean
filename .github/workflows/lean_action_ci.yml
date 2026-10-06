@@ -9,8 +9,7 @@ on:
 jobs:
   build:
     name: "Build Lean project"
-    runs-on: ubuntu-latest
-
+    runs-on: codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
       # Tamalean.Engine is compiled to native code, and Lake compiles a precompiled module's imports
