@@ -1,71 +1,80 @@
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.RefutationGraph
-import Tamalean.Engine.Search.SolvedForm
+import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Engine.Proof.Checker.LemmaReuse
 
 /-!
-# Why a search fails: the goal table and its dead ends
+# Why a search fails: the solved check, the goal table, and the dead ends
 
 The search never backtracks: at every node it commits to the first accepted move, and only the
 checker's case splits branch (`RefutationSearch`).  So when it fails, some branch ends in a
-leaf it could not close, and what matters is *why*.  Like Tamarin, which classifies a stuck
-constraint system by its open goals (`openGoals`, `Theory/Constraint/Solver/Goals.hs`), this
-module reads the goals of a leaf off its context and its path's bookkeeping, and names the
-leaf's dead end:
+leaf it could not close, and what matters is *why*.  A leaf is **solved** when it passes the
+solved check (`SolvedForm.solvedB`, `SolvedCheck.lean`): it then describes a non-redundant trace
+that the trace's construction builds, the lemma is probably false, and the leaf is a candidate
+attack.  A leaf that is neither closed nor solved fails a condition of the check, and its
+report names the first one, and says what the search has for it (`leafDeadEnd`):
 
-* **a missing source** — an attacker fact no source refinement abstracts in this context, which
-  the search may not chase through raw sources (`KD` would regress without chain goals), or a
-  fact whose last-resort schema declines it: the fact, resolved, who consumes it, and which
-  refinement declined;
-* **a bound** — a goal the search's loop backstops withhold (`chaseBound`, `protoChaseBound`,
-  `lastResortBound`, `reuseChainBound`);
 * **the fuel** — the path used up its proof steps, with the move the search would take next;
-* **nothing left to do** — no goal the search tracks is open or blocked: the lemma is probably
-  false, and the branch a candidate attack.  The table checks nothing of that: `certify` builds
-  a trace from the leaf and has the kernel check it (`SolvedForm.lean`), and says why when the
-  leaf gives none.
+* **a gate of the search** withholds the move for that condition: **a missing source** (an
+  attacker fact no source refinement abstracts in this context, which the search may not chase
+  through raw sources, since `KD` would regress without chain goals, or a fact whose last-resort
+  schema declines it: the fact, resolved, who consumes it, and which refinement declined), or
+  **a bound** (the search's loop backstops: `chaseBound`, `protoChaseBound`, `lastResortBound`,
+  `reuseChainBound`);
+* **unverifiable** — the fact was solved by a source case that records no derivation, so no
+  trace can be built from the leaf, and it is no attack;
+* **a move the search does not propose** — the checker accepts a move for the condition, and no
+  generator of the search proposes it at this leaf;
+* **stuck** — the checker accepts no move for the condition: the search has no way on, and the
+  report says so in that word, with the reason where the failure is a gap the search is known
+  to have, or the leaf is outside the fragment the check is designed for (`stuckReason`,
+  `scopeNotes`).
 
-**One source of truth.**  The goal table (`openGoals`) is not a second implementation of the
-search: it runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
+Which reductions answer a failing condition is a table of this module (`answers`).  It is for
+the reports only: nothing is proved about it, and it decides no move.
+
+**The goal table.**  Like Tamarin, which classifies a constraint system by its open goals
+(`openGoals`, `Theory/Constraint/Solver/Goals.hs`), `openGoals` reads the goals of a leaf off
+its context and its path's bookkeeping.  It is not a second implementation of the search: it
+runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
 `formulaMove?`, `notSent`, `saturationMove?`) and records what they decide instead of dropping
 the goals they withhold.  A goal is `open` when a generator proposes a move for it that the
 checker accepts, `blocked` when a gate withholds it (or the checker refuses the move), `solved`
 when the gates say the path is done with it, and `trivial` when it is one of Tamarin's trivial
-goals: `KU` of a message variable nothing constrains, or of a public name.  "Solved" is the
-search's notion, not a check of the leaf: an action is solved when its slot has a rule, a
-reachable fact when its pattern was chased on the path (the search does not chase it again; the
-table has one entry per fact pattern, at its frontmost occurrence, as the search's `dedupFirst`
-does, not one per occurrence), a formula when it was opened.
+goals: `KU` of a message variable nothing constrains, or of a public name.  A goal's `solved` is
+the search's notion, not the check's: an action is solved when its slot has a rule, a reachable
+fact when its pattern was chased on the path (the search does not chase it again; the table has
+one entry per fact pattern, at its frontmost occurrence, as the search's `dedupFirst` does, not
+one per occurrence), a formula when it was opened.  The table says which gate withholds the
+move for a failing condition, and a report lists its other blocked goals.
 
-**What the table leaves out.**  Some constraints are no goal of the table, so "nothing left to
-do" says nothing about them:
-* collisions of fresh values (Tamarin's `DG4` and `DG3`): the search takes them before any other
-  move (`collisionMoves`), and they merge steps rather than solve anything; a report lists those
-  still pending at its leaf, which are the ones the checker did not accept there;
-* the moves for a leaf that is not yet a trace (`completionMoves`): an equation solved on its
-  substituted sides, an action observed at a step that is none of its instance's, a negated
-  ordering left open, an occurrence of a fact that no step supplies.  The search takes them
-  where it has no other move, so a leaf of a report is one where none of them is accepted
-  either;
-* the moves `consumes` (an observed action's rule premise, put in the state) and `rewriteFact`
-  (a reachable fact rewritten along an equation): they work on goals the table has (actions,
-  facts), and have no key of their own.  At a leaf with no accepted move they are not accepted
-  either.
+**The order in which leaves are tried for a trace** is the table's alone (`tableRank`): a leaf
+where no goal is open or blocked first, then a missing source, a bound, and the fuel last.
+`certify` builds a trace from every leaf in that order, whatever the check says of it, and has
+the kernel check the first that passes the compiled witness check.
+
+**A leaf of a step tactic** has no recorded path, and so no certificate for the check: the
+instances of its steps and the source cases that solved its facts are read off the path.  The
+check runs on it with an empty certificate.  Where it fails, the dead end is the goal table's:
+its most telling blocked goal, or **nothing left to do** when no goal is open or blocked, with
+the note that the leaf is not checked.
 
 **What a leaf of a report is not.**  The search closes a branch as soon as the checker's
 closer does (`leafCloses`), so no report shows a leaf with a contradiction the closer
 recognizes.  Among those: a cycle among its orderings through its slot equalities
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
-that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf
-with "nothing left to do" can still be contradictory in a way no closer recognizes and no move
-leads away from: two instances of one rule at one step that differ in a parameter of two
-premises no clash tells apart, say (`instanceEq` equates neither).  Such a leaf gives no trace
-that the witness check accepts, and the report says so.
+that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
+still be contradictory in a way no closer recognizes and no move leads away from: two instances
+of one rule at one step that differ in a parameter of two premises no clash tells apart
+(`instanceEq` equates neither), or one step that takes one fresh name at two premises.  The
+check rejects such a leaf, and the report says that the search is stuck there.
 
-When several leaves fail, the report names the most telling: a leaf with nothing left to do
-first, then a missing source, (an over-approximating source case, a chain from a variable: kinds
-still to come), a bound, and the fuel last.  Everything here is untrusted and display only: it
-decides no move, so the search's choices, and the plans it emits, are what they were.
+When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
+the search is stuck at, a missing source, a source case without a derivation, (a chain from a
+variable: a kind still to come), a bound or a move the search does not propose, and the fuel
+last.  Everything here is untrusted and display only: it decides no move, so the search's
+choices, and the plans it emits, are what they were.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -103,8 +112,8 @@ inductive Blocked (Sig : GProtocolSignature) where
   | bound (which : SearchBound) (count : Nat)
   /-- The checker refuses the move the search proposes. -/
   | notAccepted (r : Reduction Sig)
-  /-- An over-approximating source case (the dead end may be spurious).  Nothing produces it
-  yet: it waits for source cases that say whether they are exact. -/
+  /-- The fact was solved by the source case `caseDesc` of `source`, which records no
+  derivation: the leaf is unverifiable there (the solved check's `Failure.inexact`). -/
   | inexact (source caseDesc : String)
   /-- A deconstruction chain from a message variable.  Nothing produces it yet: it waits for
   chain goals. -/
@@ -121,28 +130,42 @@ inductive GoalStatus (Sig : GProtocolSignature) where
   /-- A gate withholds it, or the checker refuses its move. -/
   | blocked (b : Blocked Sig)
 
-/-- Why a leaf is a dead end. -/
+/-- Why a leaf is a dead end.  A leaf is solved, or it fails a condition of the solved check
+(`SolvedForm.firstFailure`), and the other constructors say what keeps the search from that
+condition. -/
 inductive DeadEnd (Sig : GProtocolSignature) where
-  /-- The goal `g` is blocked by `why`. -/
-  | stuck (g : GoalKey Sig) (why : Blocked Sig)
+  /-- The leaf is solved: it passes the solved check (`SolvedForm.solvedB`). -/
+  | solved
+  /-- The checker accepts no move for the condition the leaf fails: the search is stuck. -/
+  | stuck
+  /-- A gate of the search withholds its move for the condition the leaf fails: the goal `g` is
+  blocked by `why`. -/
+  | withheld (g : GoalKey Sig) (why : Blocked Sig)
+  /-- The checker accepts the move `r` for the condition the leaf fails, and the search does not
+  propose it there. -/
+  | notProposed (r : Reduction Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- Nothing left to do: no goal of the table is open or blocked (a candidate attack). -/
-  | solved
+  /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
+  certificate for its steps, and at which no goal of the table is open or blocked. -/
+  | unchecked
 
-/-- Ranking of what blocks a goal: a missing source first, then (kinds still to come) an
-over-approximating source case and a chain from a variable, then the bounds. -/
+/-- Ranking of what blocks a goal: a missing source first, then a source case without a
+derivation, (a kind still to come) a chain from a variable, then the bounds. -/
 def Blocked.priority : Blocked Sig → Nat
   | .noSource .. => 4
   | .inexact .. => 3
   | .openChain .. => 2
   | .bound .. | .notAccepted .. => 1
 
-/-- Ranking of dead ends: nothing left to do > a missing source > an over-approximating source
-case > a chain from a variable > a bound > the fuel. -/
+/-- Ranking of dead ends: a solved leaf > a leaf the search is stuck at (or, for a step tactic's
+leaf, nothing left to do) > a missing source > a source case without a derivation > a chain
+from a variable > a bound, or a move the search does not propose > the fuel. -/
 def DeadEnd.priority : DeadEnd Sig → Nat
-  | .solved => 5
-  | .stuck _ b => b.priority
+  | .solved => 6
+  | .stuck | .unchecked => 5
+  | .withheld _ b => b.priority
+  | .notProposed _ => 1
   | .fuel _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
@@ -254,37 +277,154 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     key.map (·, status r)
   formulas ++ actions ++ premises ++ saturation ++ equations
 
-/-- The dead end of a leaf with the goal table `goals` and no accepted move: its most telling
-blocked goal, else nothing left to do.  (An `open` goal cannot occur there, as the table runs the
-search's own generators; it would be reported as a move the search did not take.) -/
-def DeadEnd.ofGoals (goals : List (GoalKey Sig × GoalStatus Sig)) : DeadEnd Sig :=
+/-- The most telling blocked goal of a goal table: what a gate of the search withholds.  (An
+`open` goal cannot occur at a leaf with no accepted move, as the table runs the search's own
+generators; it would be reported as a move the search did not take.) -/
+def blockedGoal (goals : List (GoalKey Sig × GoalStatus Sig)) :
+    Option (GoalKey Sig × Blocked Sig) :=
   let blocked := goals.filterMap fun (g, st) => match st with
     | .blocked b => some (g, b)
     | .open (r :: _) => some (g, .notAccepted r)
     | _ => none
-  match firstBest (·.2.priority) blocked with
-  | some (g, b) => .stuck g b
-  | none => .solved
+  firstBest (·.2.priority) blocked
 
-/-- The dead end of an open leaf, with its goal table: out of fuel with the next move when the
-fuel ran out where a move is accepted, else as its goal table says. -/
-def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (l : OpenLeaf Sig) :
-    DeadEnd Sig × List (GoalKey Sig × GoalStatus Sig) :=
+/-- **The order in which the open leaves are tried for a trace**: the rank of a leaf as its goal
+table alone ranks it, without the solved check: out of fuel 0, a blocked goal by what blocks it,
+and 5 for a leaf where no goal is open or blocked. -/
+def tableRank (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (l : OpenLeaf Sig) : Nat :=
   let next := if l.fuelOut then (acceptedMoves registry refs D l.ctx l.memo).head? else none
   match next with
-  | some (r, _) => (.fuel (some r), [])
+  | some _ => 0
   | none =>
-      let goals := openGoals registry refs D l.ctx l.memo
-      (DeadEnd.ofGoals goals, goals)
+      match blockedGoal (openGoals registry refs D l.ctx l.memo) with
+      | some (_, b) => b.priority
+      | none => 5
+
+/-! ## From a failing condition to the search
+
+A leaf that is not solved fails a condition of the solved check, and the report says what the
+search has for it: a move the fuel or a gate kept it from, a move the checker accepts and the
+search does not propose, or none.  The map from a failure to the reductions that answer it is
+display only: nothing is proved about it, and it decides no move. -/
+
+/-- **The reductions that answer a failure** of the solved check at `ctx`, in the order the
+search would try them; none for a failure a closer answers, or nothing does. -/
+def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
+  | .equation l r => [.decomposeTermEq l r]
+  | .twoInstances _ s t => if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
+  | .notBefore i j => [.splitNotBefore i j]
+  | .unsupplied F s => [.producerAt F s, .producer F]
+  | .freshTwice n s t =>
+      [.freshUnique n] ++ (if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s])
+  | .foreignAction A s => [.instanceEq s s, .actionOriginAt A s]
+  | .actionWithoutStep A s => [.actionOriginAt A s, .actionOrigin A]
+  | .unexplained F s =>
+      let logged := match F with
+        | .KU t => if ctx.contains (Constraint.observed (.KU t) s) then [Reduction.kuFact t s]
+            else []
+        | _ => []
+      logged ++ [.producerAt F s, .producer F]
+  | .unopened φ =>
+      match φ with
+      | .and _ _ | .or _ _ => [.decomposeFormula φ]
+      | .exT _ _ => [.openExistsAction φ, .openExistsFormula φ]
+      | .exM _ _ _ => [.openExistsMsg φ]
+      | _ => []
+  | .uninstantiated r | .unsplit r | .unmerged r | .unordered r => [r]
+  | _ => []
+
+/-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, with progress:
+it closes every case, or adds a constraint the context does not hold. -/
+def acceptsMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
+  match checkReductionPrunedR registry refs D ctx r with
+  | some [] => true
+  | some ctxs => progresses ctx ctxs
+  | none => false
+
+/-- The goal of the table that the move `r` works on, if a gate blocks it. -/
+def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
+    Option (GoalKey Sig × Blocked Sig) :=
+  goals.findSome? fun (g, st) =>
+    match st with
+    | .blocked b =>
+        let mine : Bool := match r, g with
+          | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
+          | .actionOrigin A, .action A' _ => A == A'
+          | .actionOriginAt A s, .action A' s' => A == A' && s == s'
+          | .kuFact t s, .action A' s' => A' == .KU t && s == s'
+          | .instantiate .., .inst .. | .kuLog .., .log .. | .inLog .., .log .. => true
+          | .decomposeFormula φ, .formula φ' | .openExistsAction φ, .formula φ'
+          | .openExistsFormula φ, .formula φ' | .openExistsMsg φ, .formula φ' => φ == φ'
+          | _, _ => false
+        if mine then some (g, b) else none
+    | _ => none
+
+/-- The source refinement that resolves the fact `F` (the first whose pattern matches it), as
+a report names it. -/
+def sourceOf {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) : String :=
+  match refs.zipIdx.find? (fun (r, _) => (matchFactPat r.pattern F []).isSome) with
+  | some (r, i) => s!"the source refinement for {r.pattern} (#{i + 1} of the {refs.length} in use)"
+  | none => "the raw sources"
+
+/-- **What a leaf is to a report**: its dead end, the first condition of the solved check it
+fails (none for a solved leaf, and for a step tactic's leaf whose check has no certificate), and
+its goal table. -/
+structure Verdict (Sig : GProtocolSignature) where
+  deadEnd : DeadEnd Sig
+  unsolved : Option (SolvedForm.Failure Sig) := none
+  goals : List (GoalKey Sig × GoalStatus Sig) := []
+
+/-- **The dead end of an open leaf.**  The leaf is solved when it passes the solved check, with
+the certificate its path gives and the seeded lemmas `lemmas` (`SolvedForm.leafFailure`).
+Otherwise it fails a condition, and the dead end says what the search has for it: out of fuel
+with the next move when the fuel ran out where a move is accepted; a source case without a
+derivation; else the first reduction that answers the failure (`answers`) and that the checker
+accepts, with the gate of the search that withholds it (`gateOf`), or as a move the search does
+not propose; and stuck when there is none.
+
+`recorded` says that the leaf's path is recorded, as it is for a leaf of `certify`'s search.  A
+step tactic's leaf has none, and with it no certificate for its steps: when the check fails
+there, the dead end is the goal table's, as before the check (`blockedGoal`, else `unchecked`). -/
+def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (recorded : Bool)
+    (l : OpenLeaf Sig) : Verdict Sig :=
+  match SolvedForm.leafFailure registry refs D lemmas l with
+  | none => { deadEnd := .solved, goals := openGoals registry refs D l.ctx l.memo }
+  | some f =>
+      let next := if l.fuelOut then (acceptedMoves registry refs D l.ctx l.memo).head? else none
+      match next with
+      | some (r, _) => { deadEnd := .fuel (some r), unsolved := some f }
+      | none =>
+          let goals := openGoals registry refs D l.ctx l.memo
+          if !recorded then
+            match blockedGoal goals with
+            | some (g, b) => { deadEnd := .withheld g b, goals }
+            | none => { deadEnd := .unchecked, goals }
+          else
+            let deadEnd := match f with
+              | .inexact F s case =>
+                  DeadEnd.withheld (.premise F s) (.inexact (sourceOf refs F) case)
+              | f =>
+                  match (answers l.ctx f).find? (acceptsMove registry refs D l.ctx) with
+                  | some r =>
+                      match gateOf goals r with
+                      | some (g, b) => .withheld g b
+                      | none => .notProposed r
+                  | none => .stuck
+            { deadEnd, unsolved := some f, goals }
 
 /-! ## Failures -/
 
-/-- A failed search, reported at one of its leaves: the leaf's dead end, the leaf and its
-path's bookkeeping, the path of moves from the root, the leaf's goal table, and the headlines of
-the dead ends of the other leaves that fail, in the search's order. -/
+/-- A failed search, reported at one of its leaves: the leaf's dead end and the first condition
+of the solved check it fails, the leaf and its path's bookkeeping, the path of moves from the
+root, the leaf's goal table, and the headlines of the dead ends of the other leaves that fail,
+in the search's order. -/
 structure Failure (Sig : GProtocolSignature) where
   deadEnd : DeadEnd Sig
+  unsolved : Option (SolvedForm.Failure Sig) := none
   leaf : Ctx Sig
   memo : Memo Sig
   path : List (PathStep Sig)
@@ -465,27 +605,189 @@ def GoalStatus.render : GoalStatus Sig → String
   | .blocked (.noSource ..) => "no source"
   | .blocked (.bound which _) => s!"{which.name} reached"
   | .blocked (.notAccepted _) => "its move is not accepted"
-  | .blocked (.inexact ..) => "over-approximating source case"
+  | .blocked (.inexact ..) => "source case without a derivation"
   | .blocked (.openChain _) => "chain from a variable"
 
-/-- The headline and the detail lines of a dead end at `ctx`, with the leaf's goal table
-`goals`; `fuel` is the search's fuel bound and how to raise it, when a whole search ran. -/
-def DeadEnd.lines (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig)
-    (goals : List (GoalKey Sig × GoalStatus Sig)) (fuel : Option (Nat × String)) :
-    DeadEnd Sig → String × List String
+/-! ### The failing condition
+
+A leaf that is not solved is reported with the first condition of the solved check it fails,
+by name, and what fails there. -/
+
+/-- A constraint, printed for a report. -/
+def constraintText (pr : Printer Sig) : Constraint Sig → String
+  | .formula φ => pr.formula φ
+  | .factInState F s => s!"{pr.fact F} in the state at #{s.val}"
+  | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
+  | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
+  | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
+  | .ruleAt R s => s!"{R.name} at #{s.val}"
+  | .termCondition c => toString c
+
+/-- The slot of a constraint that is at one. -/
+def constraintSlot? : Constraint Sig → Option TimeMetaId
+  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s | .ruleAt _ s => some s
+  | _ => none
+
+/-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
+fails it.  `pr` prints a pattern after the leaf's definitions and `raw` as it stands (for an
+equation, which the definitions would print as trivial). -/
+def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure Sig) : String :=
+  let detail := match f with
+    | .noCertificate why => why
+    | .equation l r => s!"the equation {raw.pat l} = {raw.pat r} does not hold once the leaf's \
+        definitions are substituted: {pr.pat l} ≠ {pr.pat r}"
+    | .disequation l r => s!"{raw.pat l} ≠ {raw.pat r} is false once the leaf's definitions are \
+        substituted: both sides are {pr.pat l}"
+    | .sort (.isFresh p) => s!"{pr.pat p} is no fresh name, and the leaf sorts it fresh"
+    | .sort (.isConst p) => s!"{pr.pat p} is no public name, and the leaf sorts it public"
+    | .sameSlot a b => s!"the leaf identifies #{a.val} and #{b.val}, and says they differ"
+    | .twoRules R R' s t => s!"#{s.val} and #{t.val} are one step, with the rules {R.name} and \
+        {R'.name}"
+    | .twoInstances R s t => s!"#{s.val} and #{t.val} are one step, with two instances of \
+        {R.name}"
+    | .cycle a b => s!"the orderings have a cycle through #{a} and #{b}"
+    | .notBefore i j =>
+        if before ctx i j then s!"the leaf orders #{i.val} before #{j.val}, and says it does not"
+        else s!"¬(#{i.val} < #{j.val}) is undecided: nothing orders the two time points"
+    | .between a b => s!"a slot lies between #{a.val} and #{b.val}, between which no step lies"
+    | .noInstance R s => s!"the step at #{s.val} ({R.name}) has no recorded instance"
+    | .notOfStep c =>
+        match constraintSlot? c with
+        | some s =>
+            if hasRuleAt ctx s then s!"{constraintText pr c} is none of its step's instance's"
+            else s!"{constraintText pr c}, which has no step"
+        | none => constraintText pr c
+    | .unrecorded s (some A) _ => s!"the step at #{s.val} logs {pr.act A}, which the leaf does \
+        not record"
+    | .unrecorded s none (some F) => s!"the step at #{s.val} consumes {pr.fact F}, which the leaf \
+        does not record"
+    | .unrecorded s none none => s!"the step at #{s.val}"
+    | .unsupplied F s => s!"no step supplies {pr.fact F} at #{s.val}"
+    | .freshTwice n s t =>
+        if s == t then s!"the step at #{s.val} takes the fresh name {pr.pat n} twice"
+        else s!"the steps at #{s.val} and #{t.val} both take the fresh name {pr.pat n}"
+    | .foreignAction A s => s!"{pr.act A} is observed at #{s.val}, whose step does not log it"
+    | .actionWithoutStep A s => s!"{pr.act A} is observed at #{s.val}, which has no step"
+    | .negatedLogged A s => s!"the leaf says {pr.act A} is not logged at #{s.val}, whose step \
+        logs it or is not known"
+    | .unexplained F s => s!"nothing explains {pr.fact F}, needed at #{s.val}: no step of the \
+        leaf concludes it, and no source case solved it"
+    | .inexact F s case => s!"{pr.fact F} at #{s.val} was solved by the source case \"{case}\", \
+        which records no derivation"
+    | .unopened φ => s!"{pr.formula φ} is not opened"
+    | .uninstantiated r => s!"a guarded universal has an instance the leaf lacks \
+        ({(stepText pr ctx r).2})"
+    | .unrecordedGuard φ => s!"{pr.formula φ} is guarded by `KU` or the built-in `Fresh`: the \
+        steps the trace's construction adds log such actions, and the leaf does not record them"
+    | .unguarded φ => s!"the universal {pr.formula φ} has no guard"
+    | .coerceOfTransparent t s => s!"the coerce at #{s.val} is of {pr.pat t}, an application of \
+        a transparent constructor"
+    | .unsplit r => s!"a `KU` of an application of a transparent constructor is not split \
+        ({(stepText pr ctx r).2})"
+    | .kdWithoutFreshName t s => s!"KD({pr.pat t}) is in the state at #{s.val}, and no instance \
+        of the term has a fresh name"
+    | .unmerged r => s!"one message is derived at two slots ({(stepText pr ctx r).2})"
+    | .unordered r => s!"a `KD` and a logged `KU` of one message are not ordered \
+        ({(stepText pr ctx r).2})"
+    | .kdOfVariable t s => s!"KD({pr.pat t}) at #{s.val} is of a message variable nothing \
+        constrains, a name of the attacker's own"
+    | .blocked why => s!"the trace's construction is blocked: {why}"
+  s!"{f.condition}: {detail}"
+
+/-- **Why the search is stuck** at a failure it has no move for, where that is a known gap. -/
+def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig → Option String
+  | .twoInstances .. => some "a known gap: `instanceEq` equates two recorded facts of one step \
+      only when its rule has a single pattern that either can be an instance of, and here the \
+      rule has two of one shape, and the context does not record which of them a fact is"
+  | .twoRules _ _ s t =>
+      if ctx.contains (Constraint.eqIdx s t) then none
+      else some "a known gap: the closer for two rules at one step reads a single equality of \
+        slots, and these two are identified through a third"
+  | .freshTwice _ s t =>
+      if s == t then some "a known gap: no closer sees one `Fr` fact consumed at two premises \
+        of one step"
+      else none
+  | .kdOfVariable .. => some "a known gap: no closer for a deconstruction chain from a message \
+      variable (it waits for chain goals)"
+  | .unmerged _ =>
+      if D.kuUnique then none
+      else some "the criteria do not merge two loggings of one `KU`, and the trace's \
+        construction derives a message once: it builds no trace with two"
+  | .blocked _ => some "the conditions on the leaf's constraints hold, and the construction \
+      does not run: a case the conditions do not cover"
+  | _ => none
+
+/-- **Where a leaf is outside the fragment the solved check is designed for**: a model with an
+equational builtin, criteria other than the four built-in ones (pairing, fresh names, the
+merges, deconstruction before construction), a universal guarded by `KU`, a source case without
+a derivation.  Inside the fragment a solved leaf is meant to have a non-redundant trace, and a
+leaf that is neither solved nor closed a move; outside it the check runs as it is. -/
+def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
+  let builtin := if registry.theory.constructorStructural then []
+    else ["the model has an equational builtin"]
+  let criteria :=
+    if D.kuUnique && D.kdUnique && D.kdBeforeKu && D.freshNames && !D.transparent.isEmpty then []
+    else if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && !D.freshNames
+        && D.transparent.isEmpty then ["the search runs without redundancy criteria"]
+    else ["the criteria are not the four built-in ones"]
+  let leaf := match unsolved with
+    | some (.unrecordedGuard _) =>
+        ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`)"]
+    | some (.inexact ..) => ["a source case records no derivation"]
+    | _ => []
+  leaf ++ builtin ++ criteria
+
+/-- The line of a report on the fragment, when the leaf is outside it. -/
+def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
+  match scopeNotes registry D unsolved with
+  | [] => []
+  | notes => [s!"outside the fragment the solved check is designed for: \
+      {String.intercalate "; " notes}"]
+
+/-- The headline and the detail lines of a dead end at `ctx`, with the condition `unsolved` the
+leaf fails and its goal table `goals`; `fuel` is the search's fuel bound and how to raise it,
+when a whole search ran.  The line that names the failing condition is the first detail, or,
+for a leaf the search is stuck at, part of the headline. -/
+def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw : Printer Sig)
+    (ctx : Ctx Sig) (unsolved : Option (SolvedForm.Failure Sig))
+    (goals : List (GoalKey Sig × GoalStatus Sig)) (fuel : Option (Nat × String))
+    (d : DeadEnd Sig) : String × List String :=
+  let trivial := goals.filterMap fun (g, st) => match st with
+    | .trivial => some (g.render pr)
+    | _ => none
+  let trivialLine := if trivial.isEmpty then []
+    else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"]
+  let notSolved := match unsolved with
+    | some f => [s!"the leaf is not solved: {failureText pr raw ctx f}"]
+    | none => []
+  match d with
   | .solved =>
-      let trivial := goals.filterMap fun (g, st) => match st with
-        | .trivial => some (g.render pr)
-        | _ => none
+      ("this leaf is solved: it passes the solved check, so the lemma is probably false (a \
+candidate attack)", trivialLine ++ scopeLine registry D none)
+  | .unchecked =>
       let pending := pendingCollisions registry pr ctx
       ("nothing left to do on this branch: no goal the search tracks is open or blocked, so the \
 lemma is probably false (a candidate attack)",
-        (if trivial.isEmpty then []
-          else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"])
+        trivialLine
         ++ (if pending.isEmpty then []
           else [s!"fresh values consumed at several steps the leaf does not identify (the \
-checker does not accept their collision here): {String.intercalate "; " pending}"]))
-  | .stuck g (.noSource F declined) =>
+checker does not accept their collision here): {String.intercalate "; " pending}"])
+        ++ ["the solved check has no certificate for this leaf: a step tactic records no path, \
+from which the instances of the leaf's steps and the source cases that solved its facts are \
+read; `certify` checks the leaves of its own search"])
+  | .stuck =>
+      let what := match unsolved with
+        | some f => failureText pr raw ctx f
+        | none => "the leaf is not solved"
+      (s!"stuck: the leaf is not solved, and the search has no move for the condition it fails \
+({what})",
+        ((unsolved.bind (stuckReason D ctx)).toList) ++ scopeLine registry D unsolved)
+  | .notProposed r =>
+      (s!"the leaf is not solved, and the search does not propose the move the checker accepts \
+for the condition it fails: {moveText pr raw ctx r}", notSolved)
+  | .withheld g (.noSource F declined) =>
       let at_ := match g with
         | .premise _ s => s!" at #{s.val}"
         | _ => ""
@@ -504,21 +806,21 @@ schema's refinement")
         consumer ++
         [s!"{why}, and {refused}",
          "add a `SourceRefinement` for it and pass it via `using` (or extend the context so a \
-refinement's guard fires)"])
-  | .stuck g (.bound which count) =>
+refinement's guard fires)"] ++ notSolved)
+  | .withheld g (.bound which count) =>
       (boundText (g.render pr) which count,
-        match g with
+        (match g with
         | .premise F s => (consumerText pr ctx F s).toList
-        | _ => [])
-  | .stuck g (.notAccepted r) =>
+        | _ => []) ++ notSolved)
+  | .withheld g (.notAccepted r) =>
       (s!"the checker does not accept the search's move for {g.render pr}: \
-{moveText pr pr ctx r}", [])
-  | .stuck g (.inexact source caseDesc) =>
-      (s!"stuck at an over-approximating source case of {g.render pr} ({source}: {caseDesc}); \
-the dead end may be spurious", [])
-  | .stuck g (.openChain x) =>
+{moveText pr pr ctx r}", notSolved)
+  | .withheld g (.inexact source caseDesc) =>
+      (s!"unverifiable: {g.render pr} was solved by the case \"{caseDesc}\" of {source}, which \
+records no derivation", ["no trace can be built from this leaf, and it is no attack"])
+  | .withheld g (.openChain x) =>
       (s!"stuck at a deconstruction chain from the message variable ?{x.val} at \
-{g.render pr}", [])
+{g.render pr}", notSolved)
   | .fuel next =>
       let bound := match fuel with
         | some (k, _) => s!"the fuel bound of {k} proof steps"
@@ -527,27 +829,34 @@ the dead end may be spurious", [])
         | some r => s!"; the search's next move there: {moveText pr pr ctx r}"
         | none => ""
       (s!"out of fuel: this path used up {bound}{move}",
-        match fuel with
+        (match fuel with
         | some (_, raise) => [s!"raise it ({raise}) or continue by hand"]
-        | none => [])
+        | none => []) ++ notSolved)
 
-/-- The headline of the dead end of the leaf `ctx`, with its goal table `goals`. -/
-def DeadEnd.headline (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (goals : List (GoalKey Sig × GoalStatus Sig)) (d : DeadEnd Sig) : String :=
-  (d.lines registry (leafPrinter registry ctx) ctx goals none).1
+/-- The headline of the dead end of the leaf `ctx`, with the condition it fails and its goal
+table `goals`. -/
+def DeadEnd.headline (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (unsolved : Option (SolvedForm.Failure Sig)) (goals : List (GoalKey Sig × GoalStatus Sig))
+    (d : DeadEnd Sig) : String :=
+  let (pr, raw) := leafPrinters registry ctx
+  (d.lines registry D pr raw ctx unsolved goals none).1
 
 /-- The most other open leaves a report lists. -/
 def maxOtherLeaves : Nat := 12
 
-/-- The failure to report among the open leaves of a search: the first leaf whose dead end
-ranks highest, with the headlines of the others (`DeadEnd.headline`). -/
+/-- The failure to report among the open leaves of a search, with the lemmas `lemmas` seeded
+into it: the first leaf whose dead end ranks highest, with the headlines of the others
+(`DeadEnd.headline`). -/
 def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : Option (Failure Sig) :=
-  let judged := leaves.zipIdx.map fun (l, i) => (l, leafDeadEnd registry refs D l, i)
-  (firstBest (fun x => x.2.1.1.priority) judged).map fun (l, (d, goals), i) =>
-    { deadEnd := d, leaf := l.ctx, memo := l.memo, path := l.path, others := goals
-      rest := (judged.filter (·.2.2 != i)).map fun (l', (d', goals'), _) =>
-        d'.headline registry l'.ctx goals' }
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
+    Option (Failure Sig) :=
+  let judged := leaves.zipIdx.map fun (l, i) =>
+    (l, leafDeadEnd registry refs D lemmas true l, i)
+  (firstBest (fun x => x.2.1.deadEnd.priority) judged).map fun (l, v, i) =>
+    { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
+      path := l.path, others := v.goals
+      rest := (judged.filter (·.2.2 != i)).map fun (l', v', _) =>
+        v'.deadEnd.headline registry D l'.ctx v'.unsolved v'.goals }
 
 /-- What a case of a step added, in a few words: the rule instance it introduces, else the
 facts a source case needs, else the formula it adds. -/
@@ -581,12 +890,12 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
 when a whole search ran; `notes` are printed after the dead end's details (why the leaf gives
 no trace, and the note of `certify_all_traces`, `noTraceNote`). -/
-def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
+def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
-  let (headline, details) := f.deadEnd.lines registry pr f.leaf f.others fuel
+  let (headline, details) := f.deadEnd.lines registry D pr raw f.leaf f.unsolved f.others fuel
   let reported := match f.deadEnd with
-    | .stuck g _ => some (g.render pr)
+    | .withheld g _ => some (g.render pr)
     | _ => none
   let others := f.others.filterMap fun (g, st) => match st with
     | .solved => none
@@ -608,12 +917,13 @@ def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
       ++ (if others.isEmpty then [] else "other goals of this leaf that are not solved:" :: others)
       ++ rest
 
-/-- The dead end of the leaf `ctx`, as the step tactics see it (an empty path, a fresh memo),
-when no move is accepted there. -/
+/-- The dead end of the leaf `ctx`, as the step tactics see it (no recorded path, a fresh
+memo, no seeded lemma named), when no move is accepted there. -/
 def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Failure Sig :=
-  let goals := openGoals registry refs D ctx {}
-  { deadEnd := DeadEnd.ofGoals goals, leaf := ctx, memo := {}, path := [], others := goals }
+  let v := leafDeadEnd registry refs D [] false { ctx, memo := {}, fuelOut := false }
+  { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := ctx, memo := {}, path := []
+    others := v.goals }
 
 /-! ## What the tactics ask
 
@@ -622,10 +932,10 @@ its report (`Failure.render`), rendered here, in compiled code: only the string 
 search.  What `certify` asks, a plan or else a trace built from an open leaf, is at the end
 (`certifyData`). -/
 
-/-- **The note of `certify_all_traces` on a leaf with nothing left to do**, where the lemma is
-probably false: that tactic proves a lemma over every trace and builds no trace, and `certify`
-builds one, from a search over non-redundant traces, which the kernel checks.  The note is
-static: it runs no search, so it says nothing of whether `certify` finds the trace. -/
+/-- **The note of `certify_all_traces` on a solved leaf**, where the lemma is probably false, **or
+one its search is stuck at**: that tactic proves a lemma over every trace and builds no trace,
+and `certify` builds one, from a search over non-redundant traces, which the kernel checks.  The
+note is static: it runs no search, so it says nothing of whether `certify` finds the trace. -/
 def noTraceNote : String :=
   "note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a \
 search over non-redundant traces, and has the kernel check it: run it on the negated goal \
@@ -659,7 +969,7 @@ def nodeStep (registry : GRuleRegistry Sig)
           match Checker.encRed registry r with
           | some d => .ok (.move d)
           | none => .error "the chosen move could not be encoded"
-      | [] => .ok (.stuck ((nodeFailure registry refs D ctx).render registry))
+      | [] => .ok (.stuck ((nodeFailure registry refs D ctx).render registry D))
 
 /-- Where the search stands at `ctx`, which the closing suffix does not close: the move it would
 take next, or, when there is none, the dead end. -/
@@ -670,7 +980,7 @@ def nodeReport (registry : GRuleRegistry Sig)
   | (r, _) :: _ =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"
-  | [] => (nodeFailure registry refs D ctx).render registry
+  | [] => (nodeFailure registry refs D ctx).render registry D
 
 /-- The headline of the dead end at `ctx` when no move is accepted there, for the listings of
 `steps?` and `visualize`. -/
@@ -681,7 +991,7 @@ def nodeDeadEnd? (registry : GRuleRegistry Sig)
   | _ :: _ => none
   | [] =>
       let f := nodeFailure registry refs D ctx
-      some (f.deadEnd.headline registry ctx f.others)
+      some (f.deadEnd.headline registry D ctx f.unsolved f.others)
 
 /-- `Outline`, encoded; a stuck leaf carries the headline of its dead end. -/
 inductive OutlineD where
@@ -695,8 +1005,8 @@ def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
     (D : CriteriaData Sig) : Outline Sig → Option OutlineD
   | .closed p => (Checker.encodePlan registry p).map .closed
   | .stuck l =>
-      let (d, goals) := leafDeadEnd registry refs D l
-      some (.stuck (d.headline registry l.ctx goals))
+      let v := leafDeadEnd registry refs D [] false l
+      some (.stuck (v.deadEnd.headline registry D l.ctx v.unsolved v.goals))
   | .step r cases => do
       let rd ← Checker.encRed registry r
       let cs ← encodeOutlineList registry refs D cases
@@ -785,11 +1095,13 @@ def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         | some why => .error s!"the trace built from this leaf is redundant: {why}"
         | none => .ok w
 
-/-- The open leaves in the order of their dead ends' ranks, highest first: nothing left to do,
-then a missing source, a bound, and the fuel last. -/
+/-- The open leaves in the order in which a trace is built from them: by the rank their goal
+tables give them (`tableRank`), highest first: no goal open or blocked, then a missing source, a
+bound, and the fuel last.  The solved check is not asked: a trace is tried from every leaf, and
+the witness check decides. -/
 def leavesByPriority (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=
-  let judged := leaves.map fun l => (l, (leafDeadEnd registry refs D l).1.priority)
+  let judged := leaves.map fun l => (l, tableRank registry refs D l)
   (List.range 6).reverse.flatMap fun p => (judged.filter (·.2 == p)).map (·.1)
 
 /-- The trace of the first leaf that gives one (`leafTrace`), or why the first leaf gives
@@ -821,10 +1133,13 @@ inductive CertifyD where
 when it fails and `want` says what a trace must be, the trace of the first open leaf that gives
 one (`firstTrace`); or the report of its failure (`pickFailure`), which says after its dead end's
 details why the reported leaf gives no trace.  `raise` says how to run the search again with more
-fuel.  `probablyFalse` is what a report adds when the leaf it reports has nothing left to do, so
-that the lemma is probably false: the note of a tactic that builds no trace (`noTraceNote`). -/
+fuel.  `lemmas` are the lemmas the tactic seeded into `ctx`, which the solved check exempts
+(`ReusableLemma.seededFormulas`).  `probablyFalse` is what a report adds when the leaf it reports
+is solved, so that the lemma is probably false, or one the search is stuck at: the note of a
+tactic that builds no trace (`noTraceNote`). -/
 def certifyData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
   match synthPlanE registry refs D fuel ctx with
   | .ok plan =>
@@ -846,12 +1161,12 @@ def certifyData (registry : GRuleRegistry Sig)
           let extra := match extraction with
             | some (want, .error e) => [s!"{want.noun} extraction: {e}{others}"]
             | _ => []
-          match pickFailure registry refs D leaves with
+          match pickFailure registry refs D (ReusableLemma.seededFormulas lemmas ctx) leaves with
           | some f =>
               let solved := match f.deadEnd with
-                | .solved => probablyFalse
+                | .solved | .stuck => probablyFalse
                 | _ => []
-              .failure (f.render registry (some (fuel, raise)) (extra ++ solved))
+              .failure (f.render registry D (some (fuel, raise)) (extra ++ solved))
           | none => .failure "the search failed without an open leaf"
 
 end Tamalean.Core.Refutation.Search

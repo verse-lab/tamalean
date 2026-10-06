@@ -911,9 +911,15 @@ private def wantedE (sig : Expr) (want? : Option (Expr × Bool × String)) : Met
       mkAppM ``Option.some
         #[mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr nonRedundant, mkStrLit noun]]
 
+/-- A trace the search returns, rebuilt as a literal term for the kernel to check; `tacticName`
+names the tactic in errors. -/
+def witnessLiteral (tacticName : String) (sig registry : Expr) (w : Search.WitnessD) :
+    MetaM Expr := do
+  witnessE (← mkSymCtx tacticName sig registry) w
+
 /-- **The kernel evaluates the Boolean `e` to `true`**, with the time it takes, in milliseconds:
 its reducer alone, with no fallback (`kernelWhnf` has one). -/
-private def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
+def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
   let t₀ ← IO.monoMsNow
   let ok := match Kernel.whnf (← getEnv) (← getLCtx) e with
     | .ok v => v.isConstOf ``Bool.true
@@ -972,8 +978,8 @@ it, and closes a leaf by a forbidden pattern of theirs; the plan is checked with
 With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one entered over every
 trace: the search runs with the data of no criteria and, without a `using` clause, in the
 registry's `DefaultSources` alone, and the plan is checked with `checkPlan`.
-No trace is built there, and when the leaf a report is about has nothing left to do, the report
-adds the note that says so and points to `certify` (`Search.noTraceNote`).
+No trace is built there, and when the leaf a report is about is solved, or one the search is
+stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
 **An attack.**  `attack?` is the negation of the lemma's formula, and whether the statement is
 over non-redundant traces, when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
@@ -983,13 +989,15 @@ then evaluates the same check on the trace, rebuilt as a literal term (`Witness.
 `Witness.nonRedundantB` for a statement over non-redundant traces), and only a trace the kernel
 accepts is reported as an attack.  The goal cannot be proved either way: the report is an error. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
-    (refsStx? : Option Syntax) (fuel : Nat)
+    (refsStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × Bool) := none) (overEveryTrace : Bool := false) :
     TacticM Unit := do
   let g ← getMainGoal
   let (plan, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx? overEveryTrace
+    -- the lemmas seeded into the leaf, which a report's solved check exempts
+    let lemmasExpr ← elabLemmas registry lemmasStx?
     let fuelE := mkNatLit fuel
     let D ← if overEveryTrace then
         criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry])
@@ -1001,7 +1009,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else []
     let planD ← match ← evalCertify
         (← mkAppM ``Search.certifyData
-          #[registry, refsExpr, D, fuelE, ctx, raise, want, toExpr probablyFalse]) with
+          #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]) with
       | .plan d => pure d
       | .trace w text =>
           let some (ψ, nonRedundant) := attack?
@@ -1055,7 +1063,7 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify_leaf"
     "(continue by hand from this leaf with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel
+    refsStx? fuel lemmasStx?
 
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
@@ -1113,12 +1121,13 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
         leaf.withContext do
           let (sig, registry, _, ctx) ← parseInteractiveGoal leaf
           let refsExpr ← elabRefs registry refsStx?
+          let lemmasExpr ← elabLemmas registry lemmasStx?
           let D ← searchCriteria
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want ← wantedE sig (some (goal.formula, goal.criteria?.isSome, noun))
           match ← evalCertify
               (← mkAppM ``Search.certifyData
-                #[registry, refsExpr, D, mkNatLit fuel, ctx, raise, want,
+                #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, raise, want,
                   toExpr ([] : List String)]) with
           | .plan _ => pure none
           | .trace w text =>
@@ -1215,7 +1224,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel (attack? := attack?)
+    refsStx? fuel lemmasStx? (attack? := attack?)
 
 /-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -1225,10 +1234,10 @@ traces nor the criteria.  So it is there for a lemma the bridge does not apply t
 mentions `KU`, say), and a lemma it proves holds on every valid trace.
 
 **It only proves.**  It builds and checks no trace: a failed search reports its dead end, and
-when that leaf has nothing left to do, so that the lemma is probably false, the report points to
-`certify`, which builds a trace from a search over non-redundant traces and has the kernel check
-it (`Search.noTraceNote`).  An exists-trace goal, the negation of a lemma, and a statement over
-non-redundant traces are `certify`'s.
+when that leaf is solved, so that the lemma is probably false, or one the search is stuck at, the
+report points to `certify`, which builds a trace from a search over non-redundant traces and has
+the kernel check it (`Search.noTraceNote`).  An exists-trace goal, the negation of a lemma, and a
+statement over non-redundant traces are `certify`'s.
 
 **Its sources are certified over every trace.**  Without a `using` clause it uses the registry's
 `DefaultSources` and not its `DefaultSourcesUnderCriteria`; sources of a `using` clause that are
@@ -1260,7 +1269,7 @@ def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify_all_traces"
     "(there are no step tactics over every trace: to continue by hand, state the lemma over \
 non-redundant traces and enter it with `refute_enter`.)"
-    refsStx? fuel (overEveryTrace := true)
+    refsStx? fuel lemmasStx? (overEveryTrace := true)
 
 /-! ## Tactic surface
 
@@ -1340,10 +1349,10 @@ syntax (name := certifyLeafStx)
 trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the search runs without
 redundancy criteria, and the kernel checks its plan with `checkPlan`.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
-builds no trace, and a failure whose leaf has nothing left to do points to `certify`, which
-does.  The sources need a certificate over every trace (`CertifiedSources`): without `using` they
-are the registry's `DefaultSources` alone, and sources certified only under the model's criteria
-are refused. -/
+builds no trace, and a failure whose leaf is solved, or one the search is stuck at, points to
+`certify`, which does.  The sources need a certificate over every trace (`CertifiedSources`):
+without `using` they are the registry's `DefaultSources` alone, and sources certified only under
+the model's criteria are refused. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
