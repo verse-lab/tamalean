@@ -1,4 +1,5 @@
 import Tamalean.Test.Attacker.XorGap
+import Tamalean.Examples.Xor.ExposureLaw
 
 /-!
 # Derivations through xor, run on instances
@@ -22,7 +23,8 @@ pins down:
   generated it (`TheoryExtraction.ownOutputCases`), with their keys and the shapes they record:
   through `d_xor_0` and `kd_fst` for `~s`; out of the sum with the pair as the key, or received
   as it is, for `~m`;
-* the model's source, which has those cases in front of the cases of the exposure analysis.
+* the model's source, which has those cases in front of the cases of the exposure analysis;
+* LAK06's source, which has them too, for the two names of LAK06 that reach the attacker.
 
 `Tamalean/Test/Sources/Derivations.lean` has the same for the shapes that cross no symbol of a
 theory, on a model without a builtin.
@@ -278,3 +280,53 @@ example : (DerivationShape.extractModulo []).modulo = true ∧
     (DerivationShape.extractLift []).modulo = false := by decide
 
 end Tamalean.Test.Sources.DerivationsXor
+
+namespace Tamalean.Test.Sources.DerivationsLAK06
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor.LAK06
+
+/-! ## LAK06
+
+LAK06's source (`Tamalean/Examples/Xor/ExposureLaw.lean`) has the extracted cases in front of
+the analysis's as well.  Its names that reach the attacker cross no sum: the reader's challenge
+`~r0` is its own output, and the tag's nonce `~r1` is projected out of the tag's reply,
+`<~r1, h(r0 ⊕ ~r1 ⊕ ~k)>`.  So their cases record `extractLift`.  Under `h` nothing is
+reached: the reply gives no case for `~k`. -/
+
+private abbrev L := protocolSig
+
+private def mv (i : Nat) : L.GTermPattern := .metaVar ⟨i⟩
+
+/-- The tag's reply, with `?0` for `~k`, `?1` for `~r1` and `?2` for `r0`. -/
+private def reply : L.GTermPattern :=
+  .func .pair [mv 1, .func .h [.func .xor [.func .xor [mv 2, mv 1], mv 0]]]
+
+/-- A context that records the tag's step at `#0`, which takes `Fr(?i)`, with the query. -/
+private def tagCtx (i : Nat) : Ctx L :=
+  [.frPremise (mv i) ⟨0⟩, .ruleAt tag1 ⟨0⟩, .conclusionAt (.Out reply) ⟨0⟩,
+   .factInState (.KU (mv i)) ⟨1⟩]
+
+/-- The cases LAK06's default sources give `KU(?i)` there. -/
+private def casesOf (i : Nat) : List (FactSourceCase L) :=
+  ((registry.resolveSources DefaultSources.sources (.KU (mv i))).refined.bind
+    (·.alternatives (tagCtx i))).getD []
+
+/-- The rules of an `extractLift` path, by name, with the argument each selects. -/
+private def path : Option DerivationShape → Option (List (String × Nat))
+  | some (.extractLift p) => some (p.map fun x => (registry.names[x.1]?.getD "?", x.2))
+  | _ => none
+
+example : (casesOf 1).map (·.description) =
+    ["extracted from the output of tag1", "tag1 outputs it"] := by decide +kernel
+
+example : (casesOf 1).map (·.ingredientFacts) = [[.Out reply],
+    [.Out (.func .pair [mv 1, .func .h [.func .xor [.func .xor [mv 5, mv 1], mv 3]]])]] := by
+  decide +kernel
+
+example : (casesOf 1).map (path ·.derivation) = [some [("kd_fst", 0)], none] := by
+  decide +kernel
+
+/-- A name of the tag's step that sits under `h` alone has the analysis's case and no other. -/
+example : (casesOf 0).map (·.description) = ["tag1 outputs it"] := by decide +kernel
+
+end Tamalean.Test.Sources.DerivationsLAK06
