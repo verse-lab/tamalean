@@ -94,6 +94,14 @@ example :
       [Constraint.eqTerm (pairP (mv 0) (constP "a")) (pairP (hP (mv 0)) (constP "a"))]
       = true := by decide
 
+/-- **Not read**: `?1 = h(?0)`, then `?1 = h(h(?0))`.  The second equation resolves to
+`h(?0) = h(h(?0))`, neither side of which is a metavariable, and no reduction decomposes an
+equation on its resolved sides. -/
+example :
+    occursClash registry
+      [Constraint.eqTerm (mv 1) (hP (hP (mv 0))), Constraint.eqTerm (mv 1) (hP (mv 0))]
+      = false := by decide
+
 /-- No occurrence, no clash: `?0 = h(?1)`, and `?0 = ?0`. -/
 example : occursClash registry [Constraint.eqTerm (mv 0) (hP (mv 1))] = false := by decide
 

@@ -550,7 +550,15 @@ Currently missing:
   the context does not decide is not split into `#a = #b` and `#b < #a`;
 - congruence closure for message equalities: an equation is used one at a time
   (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
-  definition of a metavariable (`openContra`);
+  definition of a metavariable (`openContra`). So the occurs check reads an
+  equation one side of which resolves to a metavariable: `?y = h(?x)` next to
+  `?y = h(h(?x))` is not closed, since no reduction decomposes an equation on
+  its resolved sides, `h(?x) = h(h(?x))`;
+- the time points of a disjunct that `instantiate` weighs: a negated `#a = #b`
+  is refuted there by one `=` atom of the context, in either orientation, not
+  through two, and an ordering between two slots of one class is not refuted.
+  The disjunct stays in the instance, and the closers read it once it is an
+  atom of the context;
 - normalization or canonicalization of arbitrary symmetric equality atoms.
 
 Formula lookup is syntactic and bound identifiers are not alpha-normalized.
@@ -703,6 +711,19 @@ Limitations:
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the
     fragment described below;
+- **a contradiction no closer recognizes.** A branch is closed where the
+  checker's closer finds a contradiction (§4), and a leaf with one that it does
+  not find is neither closed nor a trace: the search has no move there, and no
+  trace is built from it. The closer finds a cycle among the orderings and
+  equalities of time points, a negated equality of two time points the context
+  identifies, a slot between two with no step between them, and an equation
+  that fails the occurs check. It does not find: negated orderings and
+  equalities that together leave two time points no order (a negated ordering
+  the context does not decide is not split); two equations that define one
+  metavariable as two terms, one strictly inside the other (no reduction
+  decomposes an equation on its resolved sides); two instances of one rule at
+  one step that differ in a parameter no recorded conclusion fixes; a linear
+  fact that two steps consume and no fresh name identifies;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
 - an exists-trace lemma (`Sat`), and the negation of an all-traces lemma

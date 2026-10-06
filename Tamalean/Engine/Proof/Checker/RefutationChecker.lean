@@ -946,7 +946,17 @@ collection (`checkPlanLeavesR`) uses this closer too, so fewer leaves become `ch
 obligations.  Under the free theory `clashEquation` is `GTermPattern.clash` on
 equations that projection matching has already consumed, so nothing is paid there;
 `openContra` first checks for a same-headed action pair or a negated equation, and on the
-free theory's search contexts that check almost always fails after four linear scans. -/
+free theory's search contexts that check almost always fails after four linear scans.
+
+The disjuncts after `orderClash` come last, and none of them is part of branch pruning.  A
+disjunct is evaluated only when every one before it is false, so a leaf that an older closer
+closes pays nothing for them: the certified proofs of MinimalPSK and of Diffie–Hellman take
+the same number of instructions with them as without, to within half a percent (counted for
+the whole check of the file, the search included, which runs them at every node).  In the
+pruning filter each would run on every branch of every reduction, in the kernel.  Measured
+there on the same proofs, in the same count: the slot-equality test alone, one scan of the
+context, 4% and 15% more; the cycle test 16% and 19%; the occurs check 1% and 13%; the three
+together 20% and 31%. -/
 def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural

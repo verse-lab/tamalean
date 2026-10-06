@@ -77,7 +77,9 @@ context can only add definitions.  An equation between two metavariables points 
 undefined one at the defined one, and a definition whose right-hand side, resolved with the
 definitions accepted so far, mentions the metavariable itself is skipped, so the accepted
 definitions never form a cycle and substituting them cannot blow up.  Skipping a
-definition is always sound: each accepted one still holds on its own. -/
+definition is always sound: each accepted one still holds on its own.  (An equation skipped
+for that reason has no solution when the metavariable sits below argument-wise symbols only;
+the occurs check then closes the branch, `occursClash` in `OccursCheck.lean`.) -/
 
 /-- Whether a metavariable already has a definition. -/
 def hasDef (defs : List (TermMetaId × Sig.GTermPattern)) (m : TermMetaId) : Bool :=

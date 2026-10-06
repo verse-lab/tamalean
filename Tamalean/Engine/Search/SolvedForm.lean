@@ -809,7 +809,10 @@ def assemble (env : Env Sig) (g : Group Sig) : BuildM Sig Unit := do
         gives them two instances"
 
 /-- **The layout and the assembly**: of the classes left, in the layout's order of preference,
-the first that nothing left comes before and that waits for no fact; its steps; and on. -/
+the first that nothing left comes before and that waits for no fact; its steps; and on.  When
+every class left has one of them before it, the orderings have a cycle.  A leaf of the search
+has none, since the checker's closer closes such a branch (`cyclicOrder`, on the same
+orderings between the same classes); a context built by hand can. -/
 def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
     Nat → List (Group Sig) → BuildM Sig Unit
   | _, [] => pure ()

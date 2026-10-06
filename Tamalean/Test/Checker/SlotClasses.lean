@@ -130,6 +130,14 @@ example : adjacentClash betweenCtx = true := by decide
 
 example : checkCloserT freeReg betweenCtx .contra = true := by decide
 
+/-- A plan could close that branch before, by naming the instance of the adjacency at the
+slot in between, whose two disjuncts the context refutes (`instantiate`).  The search proposes
+no such instance: the adjacency has no action and no equation for it to match. -/
+example :
+    checkInstantiateReduction freeReg betweenCtx
+      (.allT ⟨9⟩ (.or (.atom false (.tLt ⟨0⟩ ⟨9⟩)) (.atom false (.tLt ⟨9⟩ ⟨1⟩)))) []
+      [(⟨9⟩, ⟨5⟩)] = some [] := by decide
+
 /-- The slot in between may be reached through an equality, or through a chain. -/
 example :
     adjacentClash [lt 0 5, eq 5 6, lt 6 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = true := by decide
@@ -152,6 +160,22 @@ with `#0 = #2` and `#1 = #3` has no trace, and the closer does not see it. -/
 example :
     adjacentClash [lt 2 5, lt 5 3, eq 0 2, eq 1 3, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by
   decide
+
+/-! ## What `instantiate` reads of the classes
+
+The reduction that instantiates a universal drops the disjuncts the context refutes
+(`refutedIn`).  It refutes a negated slot equality by one equality of the context, in either
+orientation, and not by two; and it does not refute an ordering between two slots of one
+class.  Such a disjunct stays in the instance, and the closers above read it once it is an
+atom of the context. -/
+
+example :
+    refutedIn freeReg [] 1 [eq 2 0] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = true := by decide
+
+example :
+    refutedIn freeReg [] 1 [eq 0 1, eq 1 2] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = false := by decide
+
+example : refutedIn freeReg [] 1 [eq 0 1] (.atom true (.tLt ⟨0⟩ ⟨1⟩)) = false := by decide
 
 /-! ## Axioms -/
 

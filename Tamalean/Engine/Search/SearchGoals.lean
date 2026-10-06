@@ -46,6 +46,16 @@ do" says nothing about them:
   facts), and have no key of their own.  At a leaf with no accepted move they are not accepted
   either.
 
+**What a leaf of a report is not.**  The search closes a branch as soon as the checker's
+closer does (`leafCloses`), so no report shows a leaf with a contradiction the closer
+recognizes.  Among those: a cycle among its orderings through its slot equalities
+(`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
+two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
+that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf
+with "nothing left to do" can still be contradictory in a way no closer recognizes: `¬(#i < #j)`,
+`¬(#j < #i)` and `¬(#i = #j)` together, say, which leave two slots no order and which no move
+splits.  Such a leaf gives no trace that the witness check accepts, and the report says so.
+
 When several leaves fail, the report names the most telling: a leaf with nothing left to do
 first, then a missing source, (an over-approximating source case, a chain from a variable: kinds
 still to come), a bound, and the fuel last.  Everything here is untrusted and display only: it
