@@ -61,6 +61,7 @@ import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Sources.DerivationSound
 import Tamalean.Core.Theory.SpineSpec
 import Tamalean.Core.Theory.SpineSubterm
 import Tamalean.Core.Theory.TheorySound
