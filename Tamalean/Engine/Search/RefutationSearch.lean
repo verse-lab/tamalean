@@ -29,9 +29,9 @@ The solver contributes only *choice*:
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
-  `enforceNodeUniqueness` and `enforceEdgeUniqueness`); a fact that is another under the two
-  names a merged step's parameter then has, a premise of the younger step say, gets no chase of
-  its own;
+  `enforceNodeUniqueness` and `enforceEdgeUniqueness`), and unifies their rule instances
+  (`instanceEqMoves`); a fact that is another under the two names a merged step's parameter
+  then has, a premise of the younger step say, gets no chase of its own;
 * **eager merging, ordering and splitting** over non-redundant traces: two slots logging one `KU`,
   or recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
   simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
@@ -1526,11 +1526,12 @@ So an open leaf does not keep apart two steps that take one fresh name, unless t
 refuses their collision there (a report lists those, `SearchGoals.pendingCollisions`): no trace
 has both, and no trace can be built from a leaf that does (`SolvedForm.build`).
 
-The moves cost no fuel (`Memo.freeStep`) and end: none of them adds a slot, a metavariable or a
-recorded conclusion, each is taken only when it adds a constraint the context does not hold, and
-what they can add is a finite set — the equations between the slots of the context, the
-equations between the arguments of its recorded conclusions, and the copies of its consumption
-constraints under renamings of its metavariables by one another.
+The moves cost no fuel (`Memo.freeStep`) and end: none of them adds a slot, a metavariable, a
+recorded conclusion or an observation, each is taken only when it adds a constraint the context
+does not hold, and what they can add is a finite set — the equations between the slots of the
+context, the equations between the arguments of its recorded conclusions, premises and observed
+actions, and the copies of its consumption constraints under renamings of its metavariables by
+one another.
 
 **After a merge.**  The checker keeps equations and does not substitute them, so the younger of
 two merged steps stays in the context, with the facts that mention its parameters, under its own
@@ -1540,10 +1541,20 @@ under a younger name is that fact, and gets no chase of its own (`openPremises`)
 premises of the younger step are the older step's, as in Tamarin.  And no fact is renamed along
 the renaming (`rewriteFactMoves`): the copy would be the same premise of the same step.
 
-**Where this departs from Tamarin.**  Tamarin unifies the whole of two merged rule instances,
-premises and actions included; here the recorded conclusions give the equations (`conclusionEq`,
-for a rule with one conclusion of the fact's shape), and the actions' are left to the closing
-suffix (`stepActionEq`), so two instances that differ in a parameter no such conclusion fixes
+**Two instances of one rule at one step.**  Two steps so identified each came with a rule
+instance, and the step has one.  Tamarin unifies the two (`setNodes`, `solveRuleEqs`): their
+premises, their actions and their conclusions, position by position.  Here `conclusionEq`
+equates two recorded conclusions first, and then `instanceEq` what is left apart of the two
+instances, premises and actions included, as part of the same eager moves
+(`instanceEqMoves`).  It adds equations between the arguments of facts the context records, and
+nothing else, so the moves still end.
+
+**Where this departs from Tamarin.**  Tamarin unifies two merged rule instances position by
+position.  A context records that a fact is a premise, an action or a conclusion of a step, not
+which one, so `instanceEq` equates two of them only when the rule has one pattern that either
+can be an instance of (`onePattern`).  A rule with two premises that no clash tells apart, two
+`Fr` say, gets no equation between those; its parameters are equated through the other facts
+they occur in, and two instances that differ in a parameter which occurs in such facts only
 stay two.  Tamarin also closes a branch in which one `Fr` fact is consumed at two different
 premise positions (`enforceEdgeUniqueness` wants the premise indices of two merged edges equal);
 here `freshUnique` identifies the two steps, and no closer sees that contradiction. -/
@@ -1571,6 +1582,53 @@ def pendingFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     if members.any fun (_, s) => members.any fun (_, t) => apart s t then some (r, members)
     else none
 
+/-- The equation `a = b` is one the context has: its sides are one term once its definitions
+`defs` are substituted, or, where the carrier compares open terms, equal modulo the theory
+then. -/
+def equated (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (k : Nat) (a b : Sig.GTermPattern) : Bool :=
+  let a' := resolveN defs k a
+  let b' := resolveN defs k b
+  a' == b' || (registry.theory.openSubst && openEq registry.theory a' b')
+
+/-- **The pairs of rule instances of one step**: two slots with a rule that are one time point
+of the context (one class of its slot equations, `slotClasses`), the older first; and a slot at
+which it records a rule twice, with itself. -/
+def identifiedInstances (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
+  let ruled := ctx.filterMap fun c => match c with
+    | .ruleAt _ s => some s
+    | _ => none
+  if ruled.length < 2 then [] else
+  let slots := ruled.eraseDups
+  let twice := (slots.filter fun s => 1 < ruled.count s).map fun s => (s, s)
+  match slotClasses ctx with
+  | [] => twice
+  | cls =>
+      twice ++ slots.flatMap fun s => slots.filterMap fun t =>
+        if s.val < t.val && classRep cls s.val == classRep cls t.val then some (s, t) else none
+
+/-- `instanceEq s t`, when the checker's equations between what the context records at `s`
+and at `t` (`instanceEquations`) include one the context does not have yet (`equated`). -/
+def instanceEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
+    Option (Reduction Sig) :=
+  match (ruleAtSlot? ctx s).orElse fun _ => ruleAtSlot? ctx t with
+  | some R =>
+      if (instanceEquations registry R ctx s t).any fun (a, b) =>
+          !equated registry defs (defs.length + 1) a b
+      then some (.instanceEq s t) else none
+  | none => none
+
+/-- **The instance moves**: `instanceEq s t` for the rule instances of one step
+(`identifiedInstances`) whose premises, actions or conclusions the context does not equate
+yet. -/
+def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  match identifiedInstances ctx with
+  | [] => []
+  | pairs =>
+      let defs := ctxDefs registry.theory ctx
+      pairs.filterMap fun (s, t) => instanceEqMove? registry ctx defs s t
+
 /-- **The eager collision moves**, in the order they are tried.  For each pending collision of
 fresh values (`pendingFresh`): `freshUnique` on its nonce; before it, under a
 constructor-structural carrier, where the checker compares the recorded patterns as they stand,
@@ -1579,7 +1637,8 @@ and that is not yet restated under `?b` (one definition at a time, so that the e
 split adds is one the context has).  Then the collisions through a linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
-their arguments. -/
+their arguments.  Last, `instanceEq` on two rule instances of one step, for what the recorded
+conclusions leave apart: their premises and their actions (`instanceEqMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let fresh := (pendingFresh registry ctx).flatMap fun (r, members) =>
     if registry.theory.constructorStructural then
@@ -1607,6 +1666,7 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduct
               resolveN defs k a != resolveN defs k b
           then some (Reduction.conclusionEq F G s t) else none
   fresh ++ chainUniqueMoves registry ctx ++ consumerCollideMoves registry ctx ++ merged
+    ++ instanceEqMoves registry ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/
@@ -1832,6 +1892,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- search takes, and they end too: each equates two slots, or two arguments of recorded
   -- conclusions, that the context has
   | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ | .conclusionEq _ _ _ _ => true
+  -- and the equations between what the context records of one step, at two slots or twice at
+  -- one: each equates arguments of facts the context has
+  | .instanceEq _ _ => true
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b

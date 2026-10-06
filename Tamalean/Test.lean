@@ -30,6 +30,7 @@ import Tamalean.Test.Reuse.LemmasDH
 import Tamalean.Test.Reuse.LemmasXor
 import Tamalean.Test.Search.DeadEnds
 import Tamalean.Test.Search.DeadEndsXor
+import Tamalean.Test.Search.LeafMoves
 import Tamalean.Test.Search.RefutationSearch
 import Tamalean.Test.Semantics.CollapseCounterexample
 import Tamalean.Test.Semantics.DHNormalization
