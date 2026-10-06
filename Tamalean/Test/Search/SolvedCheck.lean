@@ -27,9 +27,10 @@ This file has
   `SolvedCheckHarness.lean`): every failing search of `certify` that the tests under
   `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
   the construction builds a trace from it, the kernel accepts the witness check of the trace,
-  the built-in criteria keep it, and it realizes the leaf.  Every leaf the check accepts has all
-  four, and no leaf the check rejects gives a trace.  Three of these searches are over multiset
-  union, outside the fragment the check is designed for: none of their leaves is solved;
+  the built-in criteria keep it, and it realizes the leaf under the valuations the construction
+  recorded (`Witness.realizesB`, by the kernel).  Every leaf the check accepts has all four, and
+  no leaf the check rejects gives a trace.  Three of these searches are over multiset union,
+  outside the fragment the check is designed for: none of their leaves is solved;
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are exactly those with a trace;
