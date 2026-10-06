@@ -922,14 +922,41 @@ Limitations:
   builds. **That is not proved**: the check is the definition on which a
   solved-form theorem (a solved leaf has a valid non-redundant trace that
   realizes it) and progress (a leaf that is neither solved nor closed has a
-  move the checker accepts) are to be stated, and
-  `Tamalean/Test/Search/SolvedCheck.lean` tests the first on every open leaf of
-  the corpus: every leaf the check accepts builds a trace, which the kernel
-  accepts as a violation of the lemma, which the built-in criteria keep, and
-  which realizes the leaf (its valuation and some time points satisfy every
-  constraint of its context, decided by an evaluator that is test code). A
-  report's "solved" therefore still means "probably false, a candidate attack":
-  what makes an attack is the kernel's check of the trace `certify` builds.
+  move the checker accepts) are to be stated. Of the first, the last step is
+  proved. The construction returns, with its trace, how the trace realizes
+  the leaf (`Witness.Realization`: the value of each metavariable of the
+  context, and the time point of each of its slots, below), and a trace that
+  replays, generates each fresh name once, passes the built-in criteria
+  (`Witness.nonRedundantB`) and realizes the context under those valuations
+  (`Witness.realizesB`) is a valid non-redundant trace that realizes the leaf
+  (`Builtin.realized_of_realizesB`,
+  `Tamalean/Core/Search/SolvedFormSound.lean`). What is not proved is that the
+  construction's trace passes these four checks on every leaf the solved
+  check accepts. `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
+  open leaf of the corpus: every leaf the check accepts builds a trace on
+  which the kernel evaluates them to true, and the witness check against the
+  lemma's negation too. A report's "solved" therefore still means "probably
+  false, a candidate attack": what makes an attack is the kernel's check of
+  the trace `certify` builds.
+  `Witness.realizesB` decides every constraint of a context on a witness,
+  under given valuations, as `Constraint.holds` states it
+  (`Tamalean/Engine/Normalized/ConstraintEval.lean`; sound by
+  `Witness.ctxRealized_of_realizesB`): a fact in a state on the state the
+  replay reaches, what a step has on the step, a sort condition on the normal
+  form, and a formula by the witness evaluator (below), so a formula with a
+  quantifier that evaluator does not decide is not found to hold. One more
+  formula is decided, by what it says: that no step lies between two slots
+  (the second is at most one after the first). The time points are the
+  construction's, and nothing searches for others: a class of slots with a
+  step is at the position of its step (where the trace already has the step's
+  conclusion or its fresh name, at the step that concluded or generated it);
+  a class without a step that observes an action, at the step that logs the
+  action; and a class that only places facts in a state, at the earliest cut
+  after every class the context orders before it at which the trace has
+  concluded each of its facts. That last rule fixes a cut whatever the leaf,
+  and the cut need not be one at which the facts hold: a linear fact may have
+  been consumed before it. Where it is not, `realizesB` is false, and the
+  harness reports the constraint. No solved leaf of the corpus is such a leaf.
   The conditions, in the order they are tested, with Tamarin's counterpart:
   equations and sorts (a solved equation store, sorted unification); classes
   and instances (one rule instance per node); the layout (no cycle, every
@@ -1050,7 +1077,10 @@ Limitations:
   they record only where the rule has one pattern for a fact, above, and the
   leaf's certificate has each instance's parameters in order); and the
   attacker's steps are the derivations the source cases record (§3), each
-  message derived once. When a leaf gives no trace, the report names the first
+  message derived once. It records how its trace realizes the leaf (the
+  solved check, above), which `certify` does not read: an attack is a trace
+  that violates the lemma, whether or not it realizes the leaf it was built
+  from. When a leaf gives no trace, the report names the first
   constraint the construction could not meet, and the leaf stays a candidate.
   `certify_all_traces` builds no trace (§8): at a solved leaf, or one its
   search is stuck at, its report points to `certify`.
