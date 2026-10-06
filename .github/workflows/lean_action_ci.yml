@@ -9,8 +9,7 @@ on:
 jobs:
   build:
     name: "Build Lean project"
-    runs-on:
-      group: ubuntu-runners
+    runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@v7
       # Tamalean.Engine is compiled to native code, and Lake compiles a precompiled module's imports
