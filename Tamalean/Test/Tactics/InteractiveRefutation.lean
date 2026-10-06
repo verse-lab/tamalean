@@ -235,6 +235,23 @@ theorem noninjective_agreement_A_ordered :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify
 
+/-!
+### A consequent a cycle of orderings refutes
+
+The negation of a negated ordering is the ordering itself, and the context then orders its
+slots in a cycle: the commit's producer is the `Running` step (`#j = #p`) and comes before the
+commit (`#p < #i`).  The checker's closer finds the cycle through the slot equation
+(`cyclicOrder`). -/
+
+set_option maxRecDepth 8000 in
+/-- The commit is not before the `Running` it agrees with: `#i < #j`, `#j = #p`, `#p < #i`. -/
+theorem commit_not_before_running :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> not (#i < #j) := by
+  certify
+
 end Tamalean.Test.Tactics.InteractiveRefutation
 
 -- Trust check: same axiom footprint as the whole-plan `check`.
@@ -244,3 +261,4 @@ end Tamalean.Test.Tactics.InteractiveRefutation
 #print axioms Tamalean.Test.Tactics.InteractiveRefutation.nonce_secrecy_certified
 #print axioms Tamalean.Test.Tactics.InteractiveRefutation.noninjective_agreement_A_certified
 #print axioms Tamalean.Test.Tactics.InteractiveRefutation.unfocused_step_keeps_siblings
+#print axioms Tamalean.Test.Tactics.InteractiveRefutation.commit_not_before_running

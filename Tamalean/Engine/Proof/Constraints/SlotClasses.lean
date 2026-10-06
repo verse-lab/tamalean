@@ -1,0 +1,88 @@
+import Tamalean.Engine.Proof.Constraints.Constraint
+
+/-!
+# Closing a branch on its time points: a cycle of orderings
+
+Tamarin applies a time-point equality as a substitution, so its constraint system has one node
+variable per step.  A context here keeps the equality as an atom `#a = #b`, and a slot stands
+for its *class*: the slots the context's equalities identify with it, transitively.  The closer
+below reads the classes.
+
+**A cycle of orderings** (`cyclicOrder`), Tamarin's contradiction `Cyclic`
+(`Theory/Constraint/Solver/Contradictions.hs`): the context's `#a < #b` atoms, taken between
+classes, contain a cycle, as `#i < #j`, `#j < #k`, `#k = #i` do.  The orderings whose earlier
+class is the later class of none are on no cycle and are dropped, and so on until nothing
+changes; what is left, if anything, is the orderings on a cycle and those after one.  Time
+points are natural numbers, so nothing can be left: the ordering that is left with the least
+earlier side would have one before it.
+
+It does not read the statements that no step lies between two slots (`Constraint.adjacent`),
+which the ordering of `TimeGuard.lean` (`before`) does.
+
+The classes are a table from a slot to the least slot of its class (`slotClasses`), built in
+one pass over the context.  The construction of a trace from an open leaf lays out the same
+classes (`SolvedForm.lean`).
+
+The proofs about these definitions are in `SlotClassesSound.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The classes of the slots -/
+
+/-- The class of the slot `s` in the table `cls` (a slot with the least slot of its class). -/
+def classRep (cls : List (Nat × Nat)) (s : Nat) : Nat :=
+  ((cls.find? (·.1 == s)).map (·.2)).getD s
+
+/-- The table after the slots `s` and `t` are identified. -/
+def mergeClass (cls : List (Nat × Nat)) (s t : Nat) : List (Nat × Nat) :=
+  let rs := classRep cls s
+  let rt := classRep cls t
+  if rs == rt then cls
+  else
+    let cls := if cls.any (·.1 == s) then cls else (s, rs) :: cls
+    let cls := if cls.any (·.1 == t) then cls else (t, rt) :: cls
+    cls.map fun (x, r) => if r == max rs rt then (x, min rs rt) else (x, r)
+
+/-- The classes of the slots of a context: the closure of its slot equations. -/
+def slotClasses (ctx : Ctx Sig) : List (Nat × Nat) :=
+  ctx.foldl (fun cls c => match c with
+    | .formula (.atom true (.tEq s t)) => mergeClass cls s.val t.val
+    | _ => cls) []
+
+/-- The context's orderings `#a < #b`, between the classes of their slots. -/
+def classOrderings (ctx : Ctx Sig) : List (Nat × Nat) :=
+  let cls := slotClasses ctx
+  ctx.filterMap fun c => match c with
+    | .formula (.atom true (.tLt s t)) => some (classRep cls s.val, classRep cls t.val)
+    | _ => none
+
+/-! ## A cycle of orderings -/
+
+/-- The orderings of `es` whose earlier class is the later class of one of them.  An ordering
+it drops is on no cycle of `es`: nothing of `es` comes before it. -/
+def cycleStep (es : List (Nat × Nat)) : List (Nat × Nat) :=
+  es.filter fun e => es.any fun d => d.2 == e.1
+
+/-- `cycleStep`, until it drops nothing, at most `n` times.  Each round but the last drops an
+ordering, so `es.length` rounds reach the orderings on a cycle and those after one. -/
+def cycleCore : Nat → List (Nat × Nat) → List (Nat × Nat)
+  | 0, es => es
+  | n + 1, es =>
+      let es' := cycleStep es
+      if es'.length == es.length then es else cycleCore n es'
+
+/-- **The cycle leaf closer.**  The context's orderings, between the classes of its slot
+equalities, contain a cycle: some of them are left once those on no cycle are dropped, and each
+that is left has one of them before it (checked on the result, so the soundness of the closer
+does not depend on the number of rounds). -/
+def cyclicOrder (ctx : Ctx Sig) : Bool :=
+  let es := classOrderings ctx
+  let core := cycleCore es.length es
+  !core.isEmpty && core.all fun e => core.any fun d => d.2 == e.1
+
+end Tamalean.Core.Refutation.Checker

@@ -27,6 +27,7 @@ import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Proof.Constraints.ClashCloser
 import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Proof.Constraints.OpenEquality
+import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Engine.Proof.Constraints.SortedClash
 import Tamalean.Engine.Proof.Constraints.TimeGuard
 import Tamalean.Engine.Proof.Derivations.Derivation

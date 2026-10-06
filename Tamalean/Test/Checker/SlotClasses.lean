@@ -1,0 +1,97 @@
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Test.Checker.OpenEquality
+
+/-!
+# The closers on time points: regression examples
+
+Regression examples for `Tamalean/Core/Proof/Constraints/SlotClassesSound.lean`, on the signature
+of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the slots a context's equalities
+identify, and the closer that reads them, alone and through the plan checker's closer.
+-/
+
+namespace Tamalean.Test.Checker.SlotClasses
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+open Tamalean.Test.Checker.OpenEquality (sig freeReg)
+
+private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
+
+private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
+
+/-! ## The classes -/
+
+/-- `#1 = #2`, `#3 = #4`, then `#2 = #3`: one class, whose least slot is `#1`. -/
+example :
+    (List.range 6).map (classRep (slotClasses [eq 2 3, eq 3 4, eq 1 2])) = [0, 1, 1, 1, 1, 5] := by
+  decide
+
+/-- The orderings are taken between classes. -/
+example : classOrderings [lt 4 0, eq 2 3, eq 3 4, eq 1 2, lt 5 3] = [(1, 0), (5, 1)] := by decide
+
+/-! ## A cycle of orderings -/
+
+/-- `#0 < #1`, `#1 < #2`, `#2 = #0`: a cycle through an equality. -/
+def cycleCtx : Ctx sig := [lt 0 1, lt 1 2, eq 2 0]
+
+example : cyclicOrder cycleCtx = true := by decide
+
+/-- The plan checker's closer closes it, and no other disjunct of it does. -/
+example : checkCloserT freeReg cycleCtx .contra = true := by decide
+
+example : orderClash cycleCtx = false := by decide
+
+/-- A chain, with an equality that closes no cycle. -/
+example : cyclicOrder [lt 0 1, lt 1 2, lt 0 2, eq 3 0] = false := by decide
+
+/-- A diamond. -/
+example : cyclicOrder [lt 0 1, lt 0 2, lt 1 3, lt 2 3] = false := by decide
+
+example : checkCloserT freeReg [lt 0 1, lt 0 2, lt 1 3, lt 2 3] .contra = false := by decide
+
+/-- A slot before itself, as it stands and through an equality. -/
+example : cyclicOrder [lt 0 0] = true := by decide
+
+example : cyclicOrder [lt 0 1, eq 1 0] = true := by decide
+
+/-- The equalities are followed transitively, and in either orientation: `#3 < #0` with
+`#0 = #5 = #7 = #3`. -/
+example : cyclicOrder [lt 3 0, eq 0 5, eq 7 5, eq 7 3] = true := by decide
+
+/-- Without the middle equality the two classes are apart. -/
+example : cyclicOrder [lt 3 0, eq 0 5, eq 7 3] = false := by decide
+
+/-- A cycle with an ordering before it and one after it. -/
+example : cyclicOrder [lt 9 0, lt 0 1, lt 1 2, lt 2 0, lt 2 8] = true := by decide
+
+/-- The orderings after a cycle are left with it, and an ordering before it is dropped. -/
+example :
+    cycleCore 5 [(9, 0), (0, 1), (1, 2), (2, 0), (2, 8)] = [(0, 1), (1, 2), (2, 0), (2, 8)] := by
+  decide
+
+example : cyclicOrder ([] : Ctx sig) = false := by decide
+
+/-! ## What the closer does not read
+
+A statement that no step lies between two slots (`Constraint.adjacent`) is no ordering atom: a
+slot the context places strictly between two adjacent ones is no cycle of orderings.  The
+ordering of `TimeGuard.lean` reads it (`before`: `#5` is at or before `#0`, so `#0` is before
+itself). -/
+
+/-- `#0 < #5 < #1`, with no step between `#0` and `#1`. -/
+def betweenCtx : Ctx sig := [lt 0 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩]
+
+example : cyclicOrder betweenCtx = false := by decide
+
+example : before betweenCtx ⟨0⟩ ⟨0⟩ = true := by decide
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.cyclicOrder_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms cyclicOrder_sound
+
+end Tamalean.Test.Checker.SlotClasses

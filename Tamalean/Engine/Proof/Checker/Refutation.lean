@@ -59,9 +59,10 @@ term equated with a function application.  The closer the plan checker runs,
 `checkCloserT`, adds tests that need the registry's equational theory: an equation
 refuted modulo the theory, a contradiction once the context's equations are substituted
 and open terms compared modulo the theory, a sort or head clash, an equation distinct
-fresh names cannot satisfy, and an action ordered before a time guard's bound.  The
-interactive replay tactic additionally tries `omega`/`simp_all`, but that does not
-enlarge `checkPlan` acceptance.
+fresh names cannot satisfy, and an action ordered before a time guard's bound; and tests
+of the context's time points: a negated ordering the context's ordering refutes, and a
+cycle among its orderings.  The interactive replay tactic additionally tries
+`omega`/`simp_all`, but that does not enlarge `checkPlan` acceptance.
 
 Message-deduction rule-outs are exposed by fact-surfacing reductions that add
 side conditions, equations, or fresh-premise facts; `contra` only recognizes

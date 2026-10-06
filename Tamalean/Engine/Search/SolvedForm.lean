@@ -471,27 +471,10 @@ def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation
     | none => .fresh (base + m.val)
   fun m => (resolveN defs n (.metaVar m)).eval θ
 
-/-! ## The slots: classes and order -/
+/-! ## The slots: classes and order
 
-/-- The class of the slot `s` in the table `cls` (a slot with the least slot of its class). -/
-def classRep (cls : List (Nat × Nat)) (s : Nat) : Nat :=
-  ((cls.find? (·.1 == s)).map (·.2)).getD s
-
-/-- The table after the slots `s` and `t` are identified. -/
-def mergeClass (cls : List (Nat × Nat)) (s t : Nat) : List (Nat × Nat) :=
-  let rs := classRep cls s
-  let rt := classRep cls t
-  if rs == rt then cls
-  else
-    let cls := if cls.any (·.1 == s) then cls else (s, rs) :: cls
-    let cls := if cls.any (·.1 == t) then cls else (t, rt) :: cls
-    cls.map fun (x, r) => if r == max rs rt then (x, min rs rt) else (x, r)
-
-/-- The classes of the slots of a context: the closure of its slot equations. -/
-def slotClasses (ctx : Ctx Sig) : List (Nat × Nat) :=
-  ctx.foldl (fun cls c => match c with
-    | .formula (.atom true (.tEq s t)) => mergeClass cls s.val t.val
-    | _ => cls) []
+The classes are the checker's (`slotClasses`, `classRep`, in `SlotClasses.lean`), whose cycle
+closer reads the same orderings between them (`classOrderings`). -/
 
 /-- The slots a constraint places something at.  The bound slots of a formula are none. -/
 def constraintSlots : Constraint Sig → List Nat
@@ -566,12 +549,9 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
               if classRep cls s.val == r then some (s.val, A.evalT T tv) else none
           | _ => none }
 
-/-- The orderings of a context, between classes. -/
+/-- The orderings of a context, between classes, each once. -/
 def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
-  let cls := slotClasses ctx
-  (ctx.filterMap fun c => match c with
-    | .formula (.atom true (.tLt s t)) => some (classRep cls s.val, classRep cls t.val)
-    | _ => none).eraseDups
+  (classOrderings ctx).eraseDups
 
 /-- Depth-first, the class `r` after the classes ordered before it. -/
 def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat

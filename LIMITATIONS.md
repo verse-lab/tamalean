@@ -515,14 +515,21 @@ Currently supported:
 - contradiction between a time-guarded universal such as
   `∀ #j. ¬A@j ∨ ¬(#j < #i)` and an observed `A` that the context's `<`/`=`
   atoms order before `#i` (`timeGuardClash`), and between `¬(#a < #b)` and
-  atoms that order `#a` before `#b` (`orderClash`).
+  atoms that order `#a` before `#b` (`orderClash`);
+- a cycle among the context's `<` atoms, taken between the classes of the slots
+  its `=` atoms identify, as `#i < #j`, `#j < #k`, `#k = #i` (`cyclicOrder`,
+  Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only: a
+  slot the context places strictly between two slots with no step between them
+  (`Constraint.adjacent`) is no such cycle.
 
 Currently missing:
 
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker,
   beyond chaining the context's `<`, `=` and adjacency atoms (`before`,
-  `TimeGuard.lean`);
+  `TimeGuard.lean`) and finding a cycle among its `<` and `=` atoms
+  (`cyclicOrder`, `SlotClasses.lean`): a negated ordering `¬(#a < #b)` that
+  the context does not decide is not split into `#a = #b` and `#b < #a`;
 - congruence closure for message equalities: an equation is used one at a time
   (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
   definition of a metavariable (`openContra`);
@@ -1121,7 +1128,8 @@ for measurements only (the proof is the same).
 The active checker does not provide general automation for:
 
 - trace induction;
-- arbitrary temporal arithmetic or ordering cycles;
+- arbitrary temporal arithmetic (a cycle among the orderings and equalities
+  of time points that a context records is closed, §4);
 - general guarded universal uniqueness conditions;
 - joint reasoning where one observed action supplies facts needed while chasing
   another observation;

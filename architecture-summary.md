@@ -150,8 +150,10 @@ observation, rule mismatch at equal slots, fresh = function, the or-escape);
 `checkCloserT` adds shapes decided modulo the equational theory
 (`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`) and
 ordering contradictions: a time-guarded universal against an observation
-ordered before its guard (`timeGuardClash`), and `¬(#a < #b)` against an
-ordering that proves `#a < #b` (`orderClash`).
+ordered before its guard (`timeGuardClash`), `¬(#a < #b)` against an
+ordering that proves `#a < #b` (`orderClash`), and a cycle among the `<` atoms,
+taken between the classes of the slots that the `=` atoms identify
+(`cyclicOrder`, Tamarin's `Cyclic`).
 
 `checkPlan`/`checkPlan_sound` are the whole trusted surface on this layer.
 Each new reasoning primitive is: one verified lemma + one `checkReduction`

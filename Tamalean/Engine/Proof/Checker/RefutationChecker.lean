@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Constraints.ClashCloser
 import Tamalean.Engine.Proof.Constraints.TimeGuard
+import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Instantiate
@@ -929,8 +930,8 @@ once the branch's equations are substituted and open terms are compared modulo t
 (`openContra`), a term that cannot have the shape its sort or an equation requires
 (`sortedClash`), an equation that pairwise-distinct fresh names cannot satisfy
 (`atomDistinctClash`), and an action the context orders before a time the property rules it
-out (`timeGuardClash`) — and a negated ordering atom the context's ordering refutes
-(`orderClash`).
+out (`timeGuardClash`) — a negated ordering atom the context's ordering refutes
+(`orderClash`), and a cycle among the context's orderings (`cyclicOrder`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -951,6 +952,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || atomDistinctClash registry ctx
         || timeGuardClash registry ctx
         || orderClash ctx
+        || cyclicOrder ctx
 
 /-! Focused computation checks for the two logical forms above. -/
 
