@@ -17,7 +17,11 @@ pins down:
   be what cancels;
 * that a derivation modulo the equations continues the trace as the others do: it resumes at a
   known `KD`, and the lift of a pair it reaches projects and rebuilds;
-* a sum of three, crossed in two steps.
+* a sum of three, crossed in two steps;
+* the cases of `KU` of a name of the rule that are extracted from the outputs of the step that
+  generated it (`TheoryExtraction.ownOutputCases`), with their keys and the shapes they record:
+  through `d_xor_0` and `kd_fst` for `~s`; out of the sum with the pair as the key, or received
+  as it is, for `~m`.
 
 `Tamalean/Test/Sources/Derivations.lean` has the same for the shapes that cross no symbol of a
 theory, on a model without a builtin.
@@ -26,7 +30,7 @@ theory, on a model without a builtin.
 namespace Tamalean.Test.Sources.DerivationsXor
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
-open Tamalean.Test.Attacker.XorPairGap
+open Tamalean.Core.TheoryExtraction Tamalean.Test.Attacker.XorPairGap
 
 private abbrev S := protocolSig
 private abbrev Term := S.GTerm
@@ -163,6 +167,77 @@ example : names ((DerivationShape.extractLiftModulo
       [(rule "d_xor_0", [0]), (rule "d_xor_0", [1])]).steps registry criteria.checkerData {}
       (.KU s) [.Out sum3, .KU m, .KU t]) =
     some ["irecv", "d_xor_0", "d_xor_0", "coerce"] := by decide +kernel
+
+/-! ## The cases extracted from the step's outputs
+
+The context records the rule's step: the names it takes from `Fr`, and the outputs it
+concludes.  `KU(~s)` has one case, from the first output: its key is the sibling `~m`, and its
+path is the one above.  `KU(~m)` has two: out of the sum, with the pair for the key; and the
+second output as it is, a path that crosses nothing, and so a shape of the kind the derived
+sources record. -/
+
+private def mv (i : Nat) : S.GTermPattern := .metaVar ⟨i⟩
+
+/-- The pattern of the first output, `<?0, ?1> ⊕ ?2`. -/
+private def sumP : S.GTermPattern := .func .xor [.func .pair [mv 0, mv 1], mv 2]
+
+/-- A context that records the rule's step at `#0` as the search records it, with the queried
+fact. -/
+private def stepCtx (F : GFactPattern S) : Ctx S :=
+  [.frPremise (mv 0) ⟨0⟩, .frPremise (mv 1) ⟨0⟩, .frPremise (mv 2) ⟨0⟩, .ruleAt R ⟨0⟩,
+   .conclusionAt (.Out sumP) ⟨0⟩, .conclusionAt (.Out (mv 2)) ⟨0⟩, .factInState F ⟨1⟩]
+
+/-- The extracted cases of `KU(?i)` in the context `ctx`. -/
+private def extracted (i : Nat) (ctx : Ctx S := stepCtx (.KU (mv i))) : List (FactSourceCase S) :=
+  ownOutputCases registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor) (mv i) ctx
+
+/-- A shape, with the names of the rules on its path and, for each, the argument it selects
+(a path that crosses no symbol of the theory) or the keys it names (a path modulo the
+equations). -/
+private def shape : Option DerivationShape → Option (String × List (String × List Nat))
+  | none => none
+  | some .construct => some ("construct", [])
+  | some .lift => some ("lift", [])
+  | some (.extract p) => some ("extract", p.map fun x => (registry.names[x.1]?.getD "?", [x.2]))
+  | some (.extractLift p) =>
+      some ("extractLift", p.map fun x => (registry.names[x.1]?.getD "?", [x.2]))
+  | some (.extractModulo p) =>
+      some ("extractModulo", p.map fun x => (registry.names[x.1]?.getD "?", x.2))
+  | some (.extractLiftModulo p) =>
+      some ("extractLiftModulo", p.map fun x => (registry.names[x.1]?.getD "?", x.2))
+
+example : (extracted 0).map (·.description) = ["extracted from the output of R"] := by
+  decide +kernel
+
+example : (extracted 0).map (·.ingredientFacts) = [[.Out sumP, .KU (mv 2)]] := by decide +kernel
+
+example : (extracted 0).map (shape ·.derivation) =
+    [some ("extractLiftModulo", [("d_xor_0", [0]), ("kd_fst", [])])] := by decide +kernel
+
+example : (extracted 2).map (·.ingredientFacts) =
+    [[.Out sumP, .KU (.func .pair [mv 0, mv 1])], [.Out (mv 2)]] := by decide +kernel
+
+example : (extracted 2).map (shape ·.derivation) =
+    [some ("extractLiftModulo", [("d_xor_0", [0])]), some ("extractLift", [])] := by
+  decide +kernel
+
+/-- The valuation sending `?k` to the `k`-th term. -/
+private def val (l : List Term) : S.TermValuation := fun id => l.getD id.val (.const "")
+
+/-- At the instance the case of `KU(~s)` has the steps above. -/
+example : names ((extracted 0)[0]?.bind
+      (·.stepsAt registry criteria.checkerData {} (.KU (mv 0)) (val [s, t, m]))) =
+    some ["irecv", "d_xor_0", "kd_fst", "coerce"] := by decide +kernel
+
+/-- A name the context pins to no honest step has no case. -/
+example : extracted 0 [.factInState (.KU (mv 0)) ⟨1⟩] = [] := by decide +kernel
+
+/-- The step's outputs are read after the context's definitions.  Here a later instance of the
+rule at `#3` takes `Fr(?5)`, and the context has identified `?5` with `?2`: the cases of
+`KU(?5)` are those of `KU(?2)`, from the outputs recorded at `#0`. -/
+example : (extracted 5 (.eqTerm (mv 5) (mv 2) :: .frPremise (mv 5) ⟨3⟩ :: .ruleAt R ⟨3⟩ ::
+      stepCtx (.KU (mv 5)))).map (·.ingredientFacts) =
+    [[.Out sumP, .KU (.func .pair [mv 0, mv 1])], [.Out (mv 2)]] := by decide +kernel
 
 /-! ## The certificates
 

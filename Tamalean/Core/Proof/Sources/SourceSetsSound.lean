@@ -230,6 +230,18 @@ def RefinedSources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig} :
       ∃ sourceCase ∈ cases,
         CtxRealized registry dt (sourceCase.materialize querySlot ctx)
 
+/-- **More cases keep a cover**: the cases of a sound refinement are among those of
+`withCases`. -/
+theorem RefinedSources.Sound.withCases {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    {R : RefinedSources registry F} (hR : R.Sound)
+    (extra : Ctx Sig → List (FactSourceCase Sig)) : (R.withCases extra).Sound := by
+  cases R with
+  | mk alternatives =>
+      intro dt htr hfu ctx cases halt slot hmem hreal
+      obtain ⟨own, hown, rfl⟩ := Option.map_eq_some_iff.mp halt
+      obtain ⟨c, hc, hr⟩ := hR htr hfu hown hmem hreal
+      exact ⟨c, List.mem_append_right _ hc, hr⟩
+
 /-- **The certificate of a source set**: its rules are registry rules that cover every producer
 of an `F`-match (`SourcesCovered`), and its refinement, if any, is sound. -/
 structure Sources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
@@ -472,6 +484,14 @@ matcher substitution is sound. -/
 def SourceRefinement.Sound {registry : GRuleRegistry Sig} (r : SourceRefinement registry) :
     Prop :=
   ∀ σ, (r.sourcesFor σ).Sound
+
+/-- **A sound schema with further cases in front of its own is sound.** -/
+theorem SourceRefinement.Sound.withCases {registry : GRuleRegistry Sig}
+    {r : SourceRefinement registry} (hr : r.Sound)
+    (extra : Bindings Sig → Ctx Sig → List (FactSourceCase Sig)) : (r.withCases extra).Sound :=
+  fun σ => ⟨(hr σ).subset, (hr σ).complete, fun R hR => by
+    obtain ⟨R', hR', rfl⟩ := Option.map_eq_some_iff.mp hR
+    exact RefinedSources.Sound.withCases ((hr σ).refined R' hR') _⟩
 
 /-- The source set a sound schema resolves to is sound. -/
 theorem SourceRefinement.resolve?_sound {registry : GRuleRegistry Sig}
