@@ -520,7 +520,11 @@ Currently supported:
   its `=` atoms identify, as `#i < #j`, `#j < #k`, `#k = #i` (`cyclicOrder`,
   Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only: a
   slot the context places strictly between two slots with no step between them
-  (`Constraint.adjacent`) is no such cycle.
+  (`Constraint.adjacent`) is no such cycle;
+- a negated `#a = #b` whose slots the context's `=` atoms identify, in either
+  orientation and transitively (`slotEqClash`). The "exact complementary
+  signed atoms" above are compared as they stand, so they give `¬(#a = #b)`
+  next to `#a = #b` only.
 
 Currently missing:
 

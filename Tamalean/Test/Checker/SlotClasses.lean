@@ -6,7 +6,7 @@ import Tamalean.Test.Checker.OpenEquality
 
 Regression examples for `Tamalean/Core/Proof/Constraints/SlotClassesSound.lean`, on the signature
 of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the slots a context's equalities
-identify, and the closer that reads them, alone and through the plan checker's closer.
+identify, and the two closers that read them, alone and through the plan checker's closer.
 -/
 
 namespace Tamalean.Test.Checker.SlotClasses
@@ -71,7 +71,48 @@ example :
 
 example : cyclicOrder ([] : Ctx sig) = false := by decide
 
-/-! ## What the closer does not read
+/-! ## A negated equality inside one class -/
+
+private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+
+/-- `¬(#0 = #2)` with `#0 = #1` and `#1 = #2`: the equalities identify the two slots. -/
+def sameClassCtx : Ctx sig := [ne 0 2, eq 0 1, eq 1 2]
+
+example : slotEqClash sameClassCtx = true := by decide
+
+/-- The plan checker's closer closes it.  The syntactic closer does not: it compares the
+negated atom with the atoms of the context as they stand. -/
+example : checkCloserT freeReg sameClassCtx .contra = true := by decide
+
+example : checkCloser sameClassCtx .contra = false := by decide
+
+/-- Nor does it see one equality in the other orientation. -/
+example : checkCloser [ne 2 0, eq 0 2] .contra = false := by decide
+
+example : slotEqClash [ne 2 0, eq 0 2] = true := by decide
+
+/-- A slot is in its own class. -/
+example : slotEqClash [ne 0 0] = true := by decide
+
+/-- One equality short, the two slots are apart. -/
+example : slotEqClash [ne 0 2, eq 0 1] = false := by decide
+
+example : checkCloserT freeReg [ne 0 2, eq 0 1] .contra = false := by decide
+
+/-- An ordering between the slots identifies nothing. -/
+example : slotEqClash [ne 0 1, lt 0 1] = false := by decide
+
+/-! ## What the other closers on time points read
+
+A negated ordering is refuted through the classes too: the ordering of `TimeGuard.lean`
+(`before`) follows the context's equalities, in either orientation. -/
+
+/-- `¬(#0 < #1)` with `#2 < #3`, `#0 = #2` and `#1 = #3`. -/
+example :
+    orderClash [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), lt 2 3, eq 0 2, eq 1 3] = true := by
+  decide
+
+/-! ## What the two closers do not read
 
 A statement that no step lies between two slots (`Constraint.adjacent`) is no ordering atom: a
 slot the context places strictly between two adjacent ones is no cycle of orderings.  The
@@ -93,5 +134,12 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms cyclicOrder_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.slotEqClash_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms slotEqClash_sound
 
 end Tamalean.Test.Checker.SlotClasses

@@ -2,10 +2,10 @@ import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
-# A cycle of orderings: the proofs
+# The closers on time points: the proofs
 
-The soundness of the classes of slots and of the cycle closer.  The code they are about is in
-`SlotClasses.lean`.
+The soundness of the classes of slots, of the cycle closer and of the slot-equality closer.  The
+code they are about is in `SlotClasses.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -157,5 +157,26 @@ theorem cyclicOrder_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
   have h2 : iv ⟨e.1⟩ ≤ iv ⟨d.1⟩ := hmin d hd
   rw [hde] at h1
   omega
+
+/-! ## A negated equality inside one class -/
+
+/-- **Soundness.**  A context the slot-equality closer accepts has no realization. -/
+theorem slotEqClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : slotEqClash ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [slotEqClash, List.any_eq_true] at hchk
+  obtain ⟨c, hc, hcc⟩ := hchk
+  split at hcc
+  · rename_i a b
+    have hneg := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hneg
+    have hcls := slotClasses_sound registry henv
+    have ha : iv ⟨classRep (slotClasses ctx) a.val⟩ = iv a := classRep_sound hcls a.val
+    have hb : iv ⟨classRep (slotClasses ctx) b.val⟩ = iv b := classRep_sound hcls b.val
+    rw [beq_iff_eq] at hcc
+    rw [hcc] at ha
+    exact hneg (ha.symm.trans hb)
+  · simp at hcc
 
 end Tamalean.Core.Refutation.Checker

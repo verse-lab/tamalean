@@ -79,6 +79,7 @@ closes is one `checkPlan` accepts. -/
     || Checker.timeGuardClash registry ctx
     || Checker.orderClash ctx
     || Checker.cyclicOrder ctx
+    || Checker.slotEqClash ctx
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every

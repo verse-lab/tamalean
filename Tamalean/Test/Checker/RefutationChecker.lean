@@ -213,7 +213,7 @@ example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
       = (checkCloser ctx .contra || clashEquation { rules := rs } ctx
           || openContra { rules := rs } ctx || sortedClash { rules := rs } ctx
           || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx
-          || orderClash ctx || cyclicOrder ctx) := rfl
+          || orderClash ctx || cyclicOrder ctx || slotEqClash ctx) := rfl
 
 example : (GTheory.free Sig).openSubst = true := rfl
 

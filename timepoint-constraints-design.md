@@ -42,7 +42,7 @@ Two decisions supersede the remaining roadmap:
    `before` too, to refute `¬(#a < #b)` when the context orders `#a` before
    `#b`. The closer `cyclicOrder` (`SlotClasses.lean`) finds a cycle among the
    `#a < #b` atoms, taken between the classes of the slots the `#a = #b` atoms
-   identify.
+   identify, and `slotEqClash` a negated `#a = #b` inside one class.
 
 ## Guiding decision: use Lean, don't build a solver
 

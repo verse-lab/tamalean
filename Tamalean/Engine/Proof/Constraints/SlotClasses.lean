@@ -1,23 +1,28 @@
 import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
-# Closing a branch on its time points: a cycle of orderings
+# Closing a branch on its time points: a cycle of orderings, a negated equality in one class
 
 Tamarin applies a time-point equality as a substitution, so its constraint system has one node
 variable per step.  A context here keeps the equality as an atom `#a = #b`, and a slot stands
-for its *class*: the slots the context's equalities identify with it, transitively.  The closer
-below reads the classes.
+for its *class*: the slots the context's equalities identify with it, transitively.  The two
+closers below read the classes.
 
-**A cycle of orderings** (`cyclicOrder`), Tamarin's contradiction `Cyclic`
-(`Theory/Constraint/Solver/Contradictions.hs`): the context's `#a < #b` atoms, taken between
-classes, contain a cycle, as `#i < #j`, `#j < #k`, `#k = #i` do.  The orderings whose earlier
-class is the later class of none are on no cycle and are dropped, and so on until nothing
-changes; what is left, if anything, is the orderings on a cycle and those after one.  Time
-points are natural numbers, so nothing can be left: the ordering that is left with the least
-earlier side would have one before it.
+* **A cycle of orderings** (`cyclicOrder`), Tamarin's contradiction `Cyclic`
+  (`Theory/Constraint/Solver/Contradictions.hs`): the context's `#a < #b` atoms, taken between
+  classes, contain a cycle, as `#i < #j`, `#j < #k`, `#k = #i` do.  The orderings whose earlier
+  class is the later class of none are on no cycle and are dropped, and so on until nothing
+  changes; what is left, if anything, is the orderings on a cycle and those after one.  Time
+  points are natural numbers, so nothing can be left: the ordering that is left with the least
+  earlier side would have one before it.
+* **A negated equality inside one class** (`slotEqClash`): a negated `#a = #b` whose slots the
+  context's equalities identify.  In Tamarin the substitution makes the formula `¬(#a = #a)`,
+  which is false (the contradiction `FormulasFalse`).  The syntactic closer compares a negated
+  atom with the atoms of the context as they stand, so it closes `¬(#a = #b)` next to
+  `#a = #b`, and not next to `#b = #a`, nor where two equalities identify the slots.
 
-It does not read the statements that no step lies between two slots (`Constraint.adjacent`),
-which the ordering of `TimeGuard.lean` (`before`) does.
+Neither reads the statements that no step lies between two slots (`Constraint.adjacent`), which
+the ordering of `TimeGuard.lean` (`before`) does.
 
 The classes are a table from a slot to the least slot of its class (`slotClasses`), built in
 one pass over the context.  The construction of a trace from an open leaf lays out the same
@@ -84,5 +89,15 @@ def cyclicOrder (ctx : Ctx Sig) : Bool :=
   let es := classOrderings ctx
   let core := cycleCore es.length es
   !core.isEmpty && core.all fun e => core.any fun d => d.2 == e.1
+
+/-! ## A negated equality inside one class -/
+
+/-- **The slot-equality leaf closer.**  A negated `#a = #b` whose slots the context's
+equalities identify. -/
+def slotEqClash (ctx : Ctx Sig) : Bool :=
+  let cls := slotClasses ctx
+  ctx.any fun c => match c with
+    | .formula (.atom false (.tEq a b)) => classRep cls a.val == classRep cls b.val
+    | _ => false
 
 end Tamalean.Core.Refutation.Checker
