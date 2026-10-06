@@ -36,7 +36,8 @@ What is checked here:
   of the step tactics, a bridgeable lemma through the bridge (modulo the equations, and over
   normalized traces); and what they say of a lemma the bridge does not take there, for each
   reason: the formula mentions `KU`, has a time point no action guards, or is not closed, or the
-  model declares no criteria;
+  model declares no criteria (where `certify_all_traces` proves a lemma, and `certify` a goal
+  that a trace proves, all the same);
 * which checker and which bridge each proof goes through.
 -/
 
@@ -441,8 +442,8 @@ with `certify_all_traces`.
 example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
   certify
 
-/-- A model without rules, which declares no redundancy criteria. -/
-private def bare : GRuleRegistry S := { rules := [] }
+/-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
+private def bare : GRuleRegistry S := { rules := registry.rules, theory := registry.theory }
 
 /--
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
@@ -453,8 +454,20 @@ lemma over the traces explicit criteria `R` keep, as `TraceFormula.HoldsNonRedun
 or prove it over every trace with `certify_all_traces`.
 -/
 #guard_msgs in
-example : (tamarinFormula All x #i. Reveal(x) @ #i ==> Ex #j. Honest(x) @ #j :
-    TraceFormula S).Holds bare := by
+example : (tamarinFormula All I R n #i.
+    Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- Over every trace it is proved as it stands, with no criteria. -/
+theorem running_implies_fresh_bare : (tamarinFormula All I R n #i.
+    Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by
+  certify_all_traces
+
+/-- A goal that a trace proves needs no criteria either: on this model `certify` searches for the
+trace over every trace. -/
+theorem initiator_starts_bare : TraceFormula.Sat bare
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
 
 /-- The plan-taking tactics refuse it as well: there is no entry by hand over every trace. -/
@@ -542,7 +555,8 @@ run_meta do
       ``running_implies_fresh_nonRedundant_steps, ``register_fresh_unique_user,
       ``register_fresh_unique_user_steps, ``register_fresh_unique_declared,
       ``running_implies_fresh, ``running_implies_fresh_bridged,
-      ``running_implies_fresh_normalized, ``dh_ni_agreement_init_bridged,
+      ``running_implies_fresh_normalized, ``running_implies_fresh_bare,
+      ``initiator_starts_bare, ``dh_ni_agreement_init_bridged,
       ``running_implies_fresh_appendNil, ``running_implies_fresh_appendNil_explicit] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
