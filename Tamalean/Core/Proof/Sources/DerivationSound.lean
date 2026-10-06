@@ -1827,9 +1827,9 @@ theorem GRuleRegistry.rawSources_dite_exact (registry : GRuleRegistry Sig)
 refinement of `refs` is exact.  It is to explaining an attacker fact of a solved leaf what
 `CertifiedSources` is to covering it: a fact a case of an exact refinement solved comes about by
 the case's recorded derivation, which runs and meets the criteria on single steps.  The
-instances below cover the empty list and appends; the sources the frontend derives have one
-(`RegistrySources.derivedDefaultSourcesStructural_exact`).  A list with a case that records no
-derivation has none. -/
+instances below cover the empty list and appends, and the frontend registers one for the sources
+it derives (`RegistrySources.derivedDefaultSourcesStructural_exact`).  A list with a case that
+records no derivation has none. -/
 class ExactSources {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
     Prop where
   exact : ∀ r ∈ refs, r.Exact
