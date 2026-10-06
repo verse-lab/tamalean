@@ -17,7 +17,9 @@ criteria come in (`TraceSurgery.lean`):
   `ForbiddenPattern.ofStepResolved` is the same for a shape that reads terms after the context's
   definitions;
 * `ForbiddenPattern.ofFact`, for a fact no reachable state of a non-redundant trace holds: the
-  context places it in a state (`factInState F j`);
+  context places it in a state (`factInState F j`); `ForbiddenPattern.ofFactResolved` is the same
+  for a shape that reads the fact's terms after the context's definitions, with the context's
+  public-sorted metavariables;
 * `ForbiddenPattern.ofPair`, for a criterion on ordered pairs of steps (`PairwiseOrdered`): two
   named steps of shapes the criterion rules out, at slots the context orders (`ltIdx i j`).
 
@@ -130,6 +132,47 @@ def ofFact (name : String) (bad : GFactPattern Sig → Bool)
     | factInState F j =>
         obtain ⟨s, hs, hm⟩ := hreal _ hc
         exact sound hn F tv (iv j) s hb hs hm
+    | _ => simp at hb
+
+/-- A realization of a context values its public-sorted metavariables as public constants. -/
+theorem constMetas_sound {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∀ m ∈ constMetas ctx, (registry.theory.normTerm (tv m)).IsConst := by
+  intro m hm
+  obtain ⟨c, hc, he⟩ := List.mem_filterMap.mp hm
+  split at he
+  · cases he
+    exact hreal _ hc
+  · simp at he
+
+/-- **A forbidden fact, read after the context's definitions**: as `ofFact`, with a shape test
+that is given the substitution of the context's definitions and the test of its public-sorted
+metavariables (`resolvedFactCheck`).  The author proves that no state reached on a trace meeting
+the criteria holds a fact `bad` accepts under a substitution `res` that keeps the value of every
+pattern and a test `isPub` of metavariables valued as public constants; those of a realized
+context are such (`resolveN_sound`, `constMetas_sound`). -/
+def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
+    (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ tv res isPub,
+      (∀ p : Sig.GTermPattern,
+        registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv)) →
+      (∀ m, isPub m = true → (registry.theory.normTerm (tv m)).IsConst) →
+      ∀ F k s, bad res isPub F = true → GSteps registry initialState (dt.take k) s →
+        F.evalT registry.theory tv ∈ s → False) :
+    ForbiddenPattern registry NR where
+  name := name
+  check := resolvedFactCheck registry.theory bad
+  sound {dt} hn ctx hchk hreal := by
+    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | factInState F j =>
+        obtain ⟨s, hs, hm⟩ := hreal _ hc
+        have hdefs := ctxDefs_sound registry hreal
+        refine sound hn tv _ _ (fun p => resolveN_sound registry.theory tv hdefs _ p)
+          (fun m hmem => ?_) F (iv j) s hb hs hm
+        exact closeUnderDefs_sound registry.theory tv hdefs _
+          (fun a => (registry.theory.normTerm a).IsConst) (fun _ _ hab ha => hab ▸ ha)
+          (constMetas_sound hreal) m (List.contains_iff_mem.mp hmem)
     | _ => simp at hb
 
 /-- **A forbidden pair of steps**, for a criterion on ordered pairs of steps: a context that names

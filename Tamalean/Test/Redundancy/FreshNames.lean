@@ -21,6 +21,9 @@ What is checked here, in a model whose one rule sends `h('c')`:
   concludes no `KD` without a fresh name, where the input concludes one;
 * the branches of solving `KU(h('c'))`, by `rfl`: the `coerce` branch places `KD(h('c'))` in a
   state, which `kdFresh` closes over non-redundant traces and nothing closes over every trace;
+* terms that are not ground: `kdFresh` closes `KD(h(?0))` in a state when `?0` is public-sorted,
+  or when the context's equations give it a value without a fresh name, and not when `?0` is
+  unsorted or fresh-sorted;
 * `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i`, which Tamarin 1.10.0 verifies (solving the
   `KU` goal by `c_h` alone), proved by `certify` as an explicit statement over non-redundant
   traces; over every trace it is false, with the concrete trace as the counterexample;
@@ -187,6 +190,75 @@ theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace
   checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
     (by decide)
 
+/-! ## Terms that are not ground
+
+Tamarin's test is on open terms, after its substitution: `KD(t)` is forbidden when no instance of
+`t` has a fresh name, that is, when `t` has no fresh name and no variable of sort fresh or
+message (`neverContainsFreshPriv`).  A public-sorted variable stands for a public constant.  The
+pattern reads `t` after the context's definitions, with the context's public-sorted
+metavariables. -/
+
+private def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
+
+/-- `KD(h(?0))` in a state: `?0` may stand for a fresh name, so nothing closes it… -/
+private def kdOpenCtx : Ctx S := [.factInState (.KD hx) ⟨0⟩]
+
+example : checkPlanR registry [] criteria.checkerData kdOpenCtx (.close .contra) = false := by
+  decide
+
+/-- …nor when `?0` is fresh-sorted: then every instance has a fresh name… -/
+example : checkPlanR registry [] criteria.checkerData
+    (.termCondition (.isFresh (.metaVar ⟨0⟩)) :: kdOpenCtx) (.close .contra) = false := by
+  decide
+
+/-- …and `kdFresh` closes it when `?0` is public-sorted: `KD(h($A))`. -/
+private def kdPublicCtx : Ctx S := .termCondition (.isConst (.metaVar ⟨0⟩)) :: kdOpenCtx
+
+example : checkPlanR registry [] criteria.checkerData kdPublicCtx (.close .contra) = true := by
+  decide
+
+example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) = ["kdFresh"] := by
+  decide
+
+/-- So it does when the context's equations give `?0` a value without a fresh name, `'c'`, or
+rename it to a public-sorted variable, `?1`… -/
+private def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (.concrete c) :: kdOpenCtx
+
+example : checkPlanR registry [] criteria.checkerData kdDefCtx (.close .contra) = true := by
+  decide
+
+example : checkPlanR registry [] criteria.checkerData
+    ([Constraint.eqTerm (.metaVar ⟨0⟩) (.metaVar ⟨1⟩), .termCondition (.isConst (.metaVar ⟨1⟩))]
+      ++ kdOpenCtx) (.close .contra) = true := by
+  decide
+
+/-- …and not when they give it one with an unsorted variable, `h(?1)`, or with a fresh name. -/
+example : checkPlanR registry [] criteria.checkerData
+    (Constraint.eqTerm (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨1⟩]) :: kdOpenCtx)
+    (.close .contra) = false := by
+  decide
+
+example : checkPlanR registry [] criteria.checkerData
+    (Constraint.eqTerm (.metaVar ⟨0⟩) (.concrete (.fresh 0)) :: kdOpenCtx)
+    (.close .contra) = false := by
+  decide
+
+/-- A variable the context defines as a term without a fresh name: `KD(?0)` with `?0 = h('c')`. -/
+example : checkPlanR registry [] criteria.checkerData
+    [Constraint.eqTerm (.metaVar ⟨0⟩) hcPat, .factInState (.KD (.metaVar ⟨0⟩)) ⟨0⟩]
+    (.close .contra) = true := by
+  decide
+
+theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) kdPublicCtx
+    (by decide)
+
+theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) kdDefCtx
+    (by decide)
+
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
@@ -252,6 +324,10 @@ run_meta do
 -- Lean's axioms only.
 run_meta do
   for thm in [``ku_h_c, ``ku_h_c_fails, ``eliminate_dt, ``dt_valid, ``coerceCtx_not_realized,
+      ``kdPublicCtx_not_realized, ``kdDefCtx_not_realized, ``Tamalean.Core.kdFresh,
+      ``Tamalean.Core.ForbiddenPattern.ofFactResolved,
+      ``Tamalean.Core.ForbiddenPattern.constMetas_sound,
+      ``Tamalean.Core.GTerm.freshFree_of_isConst,
       ``Tamalean.Core.freshEliminate_valid, ``Tamalean.Core.freshEliminate_criterion,
       ``Tamalean.Core.kuFreeLabels_freshEliminate, ``Tamalean.Core.constructKU_runs,
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.dropped_spec,
