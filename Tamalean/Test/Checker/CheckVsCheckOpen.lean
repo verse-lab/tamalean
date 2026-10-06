@@ -64,9 +64,10 @@ identity and the *legacy* identity-gated bridge no longer applies; the theory-aw
 The consumed fact it surfaces is the normalized one, `Fr(normTerm n)` — all a collapsing
 carrier pins — which is exactly what `fresh_consumed_unique` needs, at that term. -/
 theorem register_fresh_unique_refute :
-    tamarinCheckerProperty
-      All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+    ∀ (a b c d n : Term) (i j : Nat), registry.forallTraces fun dt =>
+      registry.actionAtIdx dt (.ProtoAction .Register [a, b, n]) i ∧
+          registry.actionAtIdx dt (.ProtoAction .Register [c, d, n]) j →
+        i = j := by
   intro a b c d n i j dt htr hfu hAnd
   obtain ⟨hi, hj⟩ := hAnd
   set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
@@ -114,9 +115,7 @@ theorem register_fresh_unique_check :
 /-! ### The statements `check` takes
 
 `check` works over non-redundant traces: it takes a lemma over every trace (`tamarinProperty`)
-there through the bridge, and a statement over non-redundant traces as it is.
-`tamarinCheckerProperty`, the checker's shallow reading, states a property over the model's
-traces directly and names no formula, which the bridge needs: `check` refuses it. -/
+there through the bridge, and a statement over non-redundant traces as it is. -/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
 def runningQ : GActionPattern protocolSig :=
@@ -139,20 +138,6 @@ example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
-  check registerPlan
-
-/--
-error: check: this goal is the checker's shallow reading of a lemma (`tamarinCheckerProperty`),
-which names no formula, and the bridge to non-redundant traces takes one.
-`check` works over non-redundant traces only.  State the lemma by its formula: over every trace, as
-`tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge takes there when it applies,
-or over non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`.
--/
-#guard_msgs in
-example :
-    tamarinCheckerProperty
-      All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   check registerPlan
 
 /-!

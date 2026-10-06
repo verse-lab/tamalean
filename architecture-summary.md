@@ -47,9 +47,7 @@ normalizer in the statement (`DSL.lean`, `ModuloTheory.lean`). The tactics
 rewrite it with `ModuloTheory.holds_iff`, which spends the registry's
 faithfulness to `E`, into the checker's reading and unfold that into an
 ordinary Lean `Prop` over `registry.actionAtIdx dt (…) i`, real `∀/∃/∧/∨/¬`,
-real `Nat` timepoints. (`tamarinCheckerProperty` states that shallow reading
-directly, for theorems about the checker itself; it names no formula, and no
-tactic enters it.)
+real `Nat` timepoints.
 
 **Redundancy criteria are an add-on for proof search.** A model may declare
 classes of attacker derivations it rules out because an equivalent derivation
@@ -98,7 +96,7 @@ proves (`Sat`, `¬ Holds`, and their counterparts over non-redundant traces) is
 non-redundant trace is a trace, so such a goal may mention `KU`.
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
-tactic the negated consequent of that shallow reading is *reflected once* into a
+tactic the negated consequent of the unfolded `Prop` is *reflected once* into a
 deep `TraceFormula` (`reflectFormula`), normalised to NNF, and seeded — together
 with the reflected antecedent observations — as a `Ctx = List (Constraint Sig)`.
 A faithfulness bridge (`proveFormulaEvalIff` : the reflection evaluates back to

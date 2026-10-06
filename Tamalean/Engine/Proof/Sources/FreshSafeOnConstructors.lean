@@ -55,10 +55,9 @@ end Tamalean.Core
 /-! ## §4 The atomic `KU` source analysis without `FreshSafe`
 
 Verbatim copies of `AtomicSources.honestFresh_KU_source_KD`,
-`AtomicSources.honestFreshKURefined`, `AtomicSources.honestFreshKUSources`,
-`AtomicSources.honestFreshKUAliasedRefined` and
-`AtomicSources.honestFreshKUAliasedSources`, with the single hypothesis
-`registry.theory.FreshSafe` weakened to `registry.theory.FreshSafeOnConstructors`.  It is
+`AtomicSources.honestFreshKURefined` and `AtomicSources.honestFreshKUSources`, with the
+single hypothesis `registry.theory.FreshSafe` weakened to
+`registry.theory.FreshSafeOnConstructors`.  It is
 the *only* place the strong law was used: `pub` is excluded by its `isConst` side
 condition and `gen_fresh` by freshness uniqueness, neither of which mentions the theory.
 
@@ -92,29 +91,5 @@ def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
     { raw with refined := some (honestFreshKURefined_of_constructors registry hstd hwf hfs t) }
-
-/-- The alias-aware refinement for an atomic `KU` query, under the conditional law. -/
-def honestFreshKUAliasedRefined_of_constructors (registry : GRuleRegistry Sig)
-    {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys) (_hwf : registry.frFromFresh)
-    (_hfs : registry.theory.FreshSafeOnConstructors) (inj : Sig.FunSym → Bool)
-    (_hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
-    RefinedSources registry (.KU t) where
-  alternatives := honestFreshKUAliasedAlternatives inj t
-
-/-- **The alias-aware plug-in refinement**, under the conditional law. -/
-def honestFreshKUAliasedSources_of_constructors (registry : GRuleRegistry Sig)
-    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
-    (hinj : HeadInjective registry.theory inj)
-    (hfs : registry.theory.FreshSafeOnConstructors := by
-      exact GTheory.ConstructorStructural.freshSafeOnConstructors
-        (GTheory.constructorStructural_spec _ rfl)) :
-    SourceRefinement registry where
-  pattern := .KU (.metaVar ⟨0⟩)
-  sourcesFor := fun σ =>
-    let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with
-      refined :=
-        some (honestFreshKUAliasedRefined_of_constructors registry hstd hwf hfs inj hinj t) }
 
 end Tamalean.Core.AtomicSources

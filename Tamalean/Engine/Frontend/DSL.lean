@@ -32,20 +32,6 @@ normalized traces, and this is the one place faithfulness is spent.  The tactic
 front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive ones)
 cross the bridge themselves, so a proof script sees exactly the goal it saw before.
 
-`tamarinCheckerProperty` states the checker's reading directly:
-
-```lean
-∀ (I R n : _) (i : Nat),
-  registry.forallTraces fun dt =>
-    registry.actionAtIdx dt
-      (GAction.ProtoAction .Running [.const "R", .const "I", …]) i →
-      ∃ j : Nat, registry.actionAtIdx dt (GAction.ProtoAction .Fresh [n]) j
-```
-
-It is for theorems that are *about the checker* — hand-written backward searches — not for a
-protocol's security lemmas.  It names no formula, so no tactic enters it: the tactics take a
-lemma by its formula, `tamarinProperty` or a statement over non-redundant traces.
-
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
 
@@ -126,113 +112,9 @@ syntax:40 "not " tamConseq:40 : tamConseq
 syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
 syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
-/-- `tamarinCheckerProperty …` — the **checker's own** statement, over normalized traces.
-For files that are about the checker (hand-written derivations); a protocol's security lemmas
-say `tamarinProperty`, which is the same property modulo the registry's equations, and which
-the tactics take: this reading names no formula, and no tactic enters it. -/
-syntax (name := tamarinCheckerPropertyTerm)
-  "tamarinCheckerProperty "
-  "All " ident+ ("#" ident)+ ". "
-  tamHyp " ==> "
-  tamConseq : term
-
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
 def mkDotIdent (n : Name) : TSyntax `term :=
   ⟨mkNode ``Lean.Parser.Term.dotIdent #[mkAtom ".", mkIdent n]⟩
-
-partial def elabTamTerm (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
-    MacroM (TSyntax `term) := do
-  match stx with
-  | `(tamTerm| $x:ident) =>
-    match vars.find? (·.1 == x.getId) with
-    | some (_, v) => pure ⟨v.raw⟩
-    | none => Macro.throwErrorAt stx s!"unknown variable '{x.getId}' (bind it in the All prefix)"
-  | `(tamTerm| $s:str) => `(GTerm.const $s)
-  | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => do
-    `(GTerm.func $(mkDotIdent `pair) [$(← elabTamTerm vars a), $(← elabTamTerm vars b)])
-  | `(tamTerm| $f:ident($args:tamTerm,*)) => do
-    let es ← args.getElems.mapM (elabTamTerm vars)
-    `(GTerm.func $(mkDotIdent f.getId) [$es,*])
-  | _ => Macro.throwErrorAt stx "unsupported term syntax"
-
-def elabTamAction (vars : List (Name × TSyntax `ident)) (stx : Syntax) :
-    MacroM (TSyntax `term) := do
-  match stx with
-  | `(tamAction| $f:ident($args:tamTerm,*)) => do
-    let es ← args.getElems.mapM (elabTamTerm vars)
-    match f.getId.toString with
-    | "K" =>
-      match es with
-      | #[t] => `(GAction.K $t)
-      | _ => Macro.throwErrorAt stx "K takes exactly one argument"
-    | "KU" =>
-      match es with
-      | #[t] => `(GAction.KU $t)
-      | _ => Macro.throwErrorAt stx "KU takes exactly one argument"
-    -- One spelling per symbol: the action constructor is named exactly as the
-    -- registry names it (`Running` ↦ `Action.Running`), as the frontend generates.
-    | other => `(GAction.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
-  | _ => Macro.throwErrorAt stx "unsupported action syntax"
-
-/-- Message equality in the checker's reading: equality of normal forms,
-`registry.theory.TermEq s t`, as `evalT` reads the formula's `mEq` atom. -/
-def elabTamTermEq (vars : List (Name × TSyntax `ident)) (a b : Syntax) :
-    MacroM (TSyntax `term) := do
-  `($(mkCIdent `Tamalean.Core.GTheory.TermEq)
-      (GRuleRegistry.theory $(mkIdent `registry))
-      $(← elabTamTerm vars a) $(← elabTamTerm vars b))
-
-/-- Elaborate an antecedent into a shallow `Prop` over the trace `dt`: each
-`A @ #i` leaf is an `actionAtIdx`, a message equality is `TermEq` modulo the registry's
-theory, `not` maps to `¬`, `&` to `∧` and `|` to `∨`. -/
-partial def elabTamHyp (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
-    (stx : Syntax) : MacroM (TSyntax `term) := do
-  match stx with
-  | `(tamHyp| $act:tamAction @ #$idx:ident) => do
-    let actStx ← elabTamAction vars act
-    `($(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx) $(mkIdent `registry) $dt $actStx $idx)
-  | `(tamHyp| $a:tamTerm = $b:tamTerm) => elabTamTermEq vars a b
-  | `(tamHyp| #$a:ident = #$b:ident) => `($a = $b)
-  | `(tamHyp| #$a:ident < #$b:ident) => `($a < $b)
-  | `(tamHyp| not $h) => do `(¬ $(← elabTamHyp vars dt h))
-  | `(tamHyp| ($h)) => elabTamHyp vars dt h
-  | `(tamHyp| $a & $b) => do
-    `($(← elabTamHyp vars dt a) ∧ $(← elabTamHyp vars dt b))
-  | `(tamHyp| $a | $b) => do
-    `($(← elabTamHyp vars dt a) ∨ $(← elabTamHyp vars dt b))
-  | _ => Macro.throwErrorAt stx "unsupported antecedent syntax"
-
-/-- Elaborate a consequent into a shallow `Prop` over the trace `dt`. -/
-partial def elabTamConseq (vars : List (Name × TSyntax `ident)) (dt : TSyntax `ident)
-    (stx : Syntax) : MacroM (TSyntax `term) := do
-  match stx with
-  | `(tamConseq| Ex #$idx. $body) => do
-    `(Exists fun ($idx : Nat) => $(← elabTamConseq vars dt body))
-  | `(tamConseq| Ex $xs:ident* $[#$times:ident]*. $body) => do
-    let boundVars := xs.toList.map fun x => (x.getId, x)
-    let mut result ← elabTamConseq (boundVars ++ vars) dt body
-    for t in times.toList.reverse do
-      result ← `(Exists fun ($t : Nat) => $result)
-    for x in xs.toList.reverse do
-      result ← `(Exists fun ($x : _) => $result)
-    pure result
-  | `(tamConseq| All #$idx. $hyp ==> $body) => do
-    `(∀ ($idx : Nat), $(← elabTamConseq vars dt hyp) → $(← elabTamConseq vars dt body))
-  | `(tamConseq| not $body) => do
-    `(¬ $(← elabTamConseq vars dt body))
-  | `(tamConseq| $act:tamAction @ #$idx:ident) => do
-    `($(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx) $(mkIdent `registry) $dt
-      $(← elabTamAction vars act) $idx)
-  | `(tamConseq| #$a:ident < #$b:ident) => `($a < $b)
-  | `(tamConseq| #$a:ident <= #$b:ident) => `($a ≤ $b)
-  | `(tamConseq| #$a:ident = #$b:ident) => `($a = $b)
-  | `(tamConseq| $a:tamTerm = $b:tamTerm) => elabTamTermEq vars a b
-  | `(tamConseq| ($c)) => elabTamConseq vars dt c
-  | `(tamConseq| $a & $b) => do
-    `($(← elabTamConseq vars dt a) ∧ $(← elabTamConseq vars dt b))
-  | `(tamConseq| $a | $b) => do
-    `($(← elabTamConseq vars dt a) ∨ $(← elabTamConseq vars dt b))
-  | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
 
 /-! ## Guardedness -/
 
@@ -285,29 +167,9 @@ def checkGuarded (vars times : List (TSyntax `ident)) (hyp : Syntax) : MacroM Un
       occur in an action of the antecedent, or be fixed by an equality of the antecedent whose \
       other side is guarded"
 
-/-- The **checker** reading, over normalized traces: `registry.forallTraces fun dt => …`.
-`tamarinProperty` states the same property modulo the registry's equations; the two are
-bridged by `ModuloTheory.holds_iff`. -/
-macro_rules (kind := tamarinCheckerPropertyTerm)
-  | `(tamarinCheckerProperty
-        All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
-    checkGuarded vars.toList times.toList hyp
-    let varList := vars.toList.map fun v => (v.getId, v)
-    let dt := mkIdent `dt
-    let hypStx ← elabTamHyp varList dt hyp
-    let conseqStx ← elabTamConseq varList dt conseq
-    let msgBinders ← vars.toList.mapM fun (v : TSyntax `ident) => `(bracketedBinder| ($v : _))
-    let timeBinders ← times.toList.mapM fun (t : TSyntax `ident) =>
-      `(bracketedBinder| ($t : Nat))
-    let bindersArr := (msgBinders ++ timeBinders).toArray
-    `(∀ $[$bindersArr]*,
-        $(mkCIdent `Tamalean.Core.GRuleRegistry.forallTraces) $(mkIdent `registry) fun $dt:ident =>
-          $hypStx → $conseqStx)
-
-
 /-! # Stated modulo the registry's equations
 
-The same surface grammar, elaborated into a `TraceFormula` and stated as
+The surface grammar, elaborated into a `TraceFormula` and stated as
 `ModuloTheory.Holds registry φ` — the semantics over `E`-classes, in which no normalizer
 occurs.  `ModuloTheory.holds_iff` bridges it to the checker's statement, and the tactic
 front-ends take this shape. -/

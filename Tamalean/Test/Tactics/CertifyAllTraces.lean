@@ -13,8 +13,7 @@ does not apply to, such as one that mentions `KU`.  What is checked here, on Min
 * a lemma that mentions `KU`, proved over every trace, modulo the equations and over normalized
   traces, and what its proof goes through;
 * that the tactic only proves: an exists-trace lemma, the negation of a lemma and a statement
-  over non-redundant traces are refused, with a pointer to `certify`, and so is the checker's
-  shallow reading, which has no formula for the search to read.
+  over non-redundant traces are refused, with a pointer to `certify`.
 
 Its report on a lemma that is probably false, which points back to `certify`, is in
 `Tamalean/Test/Redundancy/Merges.lean`.
@@ -141,22 +140,6 @@ is stated over non-redundant traces: use `certify`
 #guard_msgs in
 example : ModuloTheory.SatNonRedundant registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
-  certify_all_traces
-
-/-!
-The checker's shallow reading names no formula: entered without a plan, its seed would hold the
-statement's binders themselves, which no search can read.
--/
-
-/--
-error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
-is the checker's shallow reading (`tamarinCheckerProperty`), which names no formula for the search
-to read: state the lemma with `tamarinProperty`
--/
-#guard_msgs in
-example : tamarinCheckerProperty
-    All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify_all_traces
 
 end Tamalean.Test.Tactics.CertifyAllTraces

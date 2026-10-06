@@ -677,9 +677,6 @@ inductive PropertyStatement where
   /-- `TraceFormula.HoldsNonRedundant registry R φ` (`ModuloTheory.HoldsNonRedundant registry φ`
   is it for the instance's criteria): over the traces the criteria `R` keep. -/
   | holdsNonRedundant (registry R φ : Expr)
-  /-- The checker's shallow reading, `∀ x⃗ i⃗, registry.forallTraces fun dt => …`
-  (`tamarinCheckerProperty`): a statement over every normalized trace that names no formula. -/
-  | shallow
   /-- Anything else. -/
   | other
 
@@ -716,12 +713,6 @@ def criteriaData (R : Expr) : MetaM Expr :=
   -- the evidence is the last argument: `mkAppOptM` synthesizes it
   mkAppOptM `Tamalean.Core.RedundancyCriteria.checkerData #[none, none, some R, none]
 
-/-- The statement is the checker's shallow reading: binders, then `registry.forallTraces …`. -/
-private def isShallowReading : Expr → Bool
-  | .forallE _ _ b _ => isShallowReading b
-  | .mdata _ e => isShallowReading e
-  | e => e.isAppOf `Tamalean.Core.GRuleRegistry.forallTraces
-
 /-- Read a goal's statement. -/
 def readStatement (t : Expr) : MetaM PropertyStatement := do
   let t ← exposeStatement (← instantiateMVars t)
@@ -736,7 +727,7 @@ def readStatement (t : Expr) : MetaM PropertyStatement := do
     return .holdsNonRedundant args[1]! (← criteriaOf args[1]! args[3]!) args[4]!
   if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 4 then
     return .holdsNonRedundant args[1]! args[2]! args[3]!
-  return if isShallowReading t then .shallow else .other
+  return .other
 
 /-- The formula evaluates to a bridgeable one (`TraceFormula.bridgeableB`), in the kernel. -/
 def bridgeable (φ : Expr) : MetaM Bool := do
@@ -837,14 +828,6 @@ private def nonRedundantTarget (tactic : String) (g : MVarId) : PropertyStatemen
       throwError "{tactic}: this lemma is stated modulo equations that are not a registry's \
         (`ModuloTheory.equations registry`), and `{tactic}` works over the non-redundant traces \
         of a registry"
-  | .shallow =>
-      throwError "{tactic}: this goal is the checker's shallow reading of a lemma \
-        (`tamarinCheckerProperty`), which names no formula, and the bridge to non-redundant \
-        traces takes one.\n\
-        `{tactic}` works over non-redundant traces only.  State the lemma by its formula: over \
-        every trace, as `tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge \
-        takes there when it applies, or over non-redundant traces, as \
-        `ModuloTheory.HoldsNonRedundant registry φ`."
   | .other =>
       throwError "{tactic}: this goal is not a lemma the tactic reads: a lemma over every trace \
         (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) or over non-redundant \
