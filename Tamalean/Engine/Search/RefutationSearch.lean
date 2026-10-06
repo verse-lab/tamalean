@@ -380,18 +380,26 @@ before its simplifier merges, orders or splits (`substSystem`,
 `Theory/Constraint/Solver/Simplify.hs`), so it compares terms after them.  The eager moves below
 do the same: they compare the terms of the context's `KU` and `KD` after its definitions are
 substituted (`ctxDefs`, `resolveN`), and the checker's reductions accept what they then propose
-(`RedundancyChecker.lean`, "Reading a context after its definitions"). -/
+(`RedundancyChecker.lean`, "Reading a context after its definitions").  The definitions are read
+once per node, for all of them (`Resolved`, `eagerMoves`). -/
 
-/-- The logged `KU` of a context, newest first: the term each resolves to under `res`, its
-pattern as recorded, and its slot. -/
-def loggedKU (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig) :
-    List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId) :=
-  (observedList ctx).filterMap fun (A, s) => match A with
+/-- **A context's logged `KU` after its definitions**: the substitution of the definitions, and
+the logged `KU`, newest first, each with the term its pattern resolves to, the pattern as
+recorded, and its slot. -/
+structure Resolved (Sig : GProtocolSignature) where
+  res : Sig.GTermPattern → Sig.GTermPattern
+  logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)
+
+/-- The logged `KU` of `ctx` after its definitions. -/
+def Resolved.of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Resolved Sig :=
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  ⟨res, (observedList ctx).filterMap fun (A, s) => match A with
     | .KU t => some (res t, t, s)
-    | _ => none
+    | _ => none⟩
 
 /-- The reachable `KU` at `#s` of a pattern that resolves to `r` is logged: among the logged
-`KU` of the context, `logged` (`loggedKU`), one resolves to `r` at a slot before `#s`. -/
+`KU` of the context, `logged` (`Resolved.logged`), one resolves to `r` at a slot before `#s`. -/
 def kuLoggedBefore (ctx : Ctx Sig)
     (logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)) (r : Sig.GTermPattern)
     (s : TimeMetaId) : Bool :=
@@ -422,12 +430,14 @@ def transparentApp (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
 
 /-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`)
 after the context's definitions.  They keep the head of an application, so they are read only
-for a metavariable. -/
+for a metavariable, and only for one that an equation of the context mentions: no other has a
+definition. -/
 def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   match p with
-  | .metaVar _ =>
+  | .metaVar m =>
       !D.transparent.isEmpty &&
+        ((eqTermList ctx).any fun (a, b) => a.metas.contains m || b.metas.contains m) &&
         let defs := ctxDefs registry.theory ctx
         transparentApp registry D (resolveN defs (defs.length + 1) p)
   | p => transparentApp registry D p
@@ -453,8 +463,8 @@ any other move: a younger slot is merged into the oldest of its kind, as Tamarin
 node of the ones it merges.  A logged `KU` merged into an older one is then solved by it: it gets
 no origin of its own, and is not split again.
 
-The terms are compared after the context's definitions (`loggedKU`): two loggings of `KU(?x)` and
-of `KU(h(?y))` are of one term once the context has `?x = h(?y)`, and are merged then. -/
+The terms are compared after the context's definitions (`Resolved`): two loggings of `KU(?x)`
+and of `KU(h(?y))` are of one term once the context has `?x = h(?y)`, and are merged then. -/
 
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
 `KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
@@ -490,17 +500,14 @@ def mergePairs (ctx : Ctx Sig)
 `#i` of the same term after the context's definitions, `#i` the oldest and `t` the pattern
 recorded there, not merged yet; and `kdUnique t i j` likewise for the recorded conclusions `KD`;
 each when the criteria's evidence enables it. -/
-def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
-  if !D.kuUnique && !D.kdUnique then [] else
-  let defs := ctxDefs registry.theory ctx
-  let res := resolveN defs (defs.length + 1)
+def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ku := if D.kuUnique then
-      (mergePairs ctx (loggedKU res ctx)).map fun (t, i, j) => Reduction.kuUnique t i j
+      (mergePairs ctx v.logged).map fun (t, i, j) => Reduction.kuUnique t i j
     else []
   let kd := if D.kdUnique then
       (mergePairs ctx (ctx.filterMap fun c => match c with
-        | .conclusionAt (.KD t) s => some (res t, t, s)
+        | .conclusionAt (.KD t) s => some (v.res t, t, s)
         | _ => none)).map fun (t, i, j) => Reduction.kdUnique t i j
     else []
   ku ++ kd
@@ -512,17 +519,13 @@ inserts the `KU` action of a `KU` premise as soon as the premise appears (the co
 DG2_{2,u}, `exploitPrem` in `Theory/Constraint/Solver/Reduction.hs`), so that its simplifier
 merges it with the other logging (N5↑); the search logs the premise when that merge follows,
 which `mergeMoves` then makes. -/
-def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
-  if !D.kuUnique then [] else
-  let defs := ctxDefs registry.theory ctx
-  let res := resolveN defs (defs.length + 1)
-  let logged := loggedKU res ctx
-  if logged.isEmpty then [] else
+def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
+  if !D.kuUnique || v.logged.isEmpty then [] else
   (factInStateList ctx).filterMap fun (F, s) => match F with
     | .KU t =>
-        let r := res t
-        if logged.any (·.1 == r) && !kuLoggedBefore ctx logged r s then some (.kuLog t s)
+        let r := v.res t
+        if v.logged.any (·.1 == r) && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
         else none
     | _ => none
 
@@ -530,24 +533,21 @@ def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
 is not split yet, nor merged into an older one, then `kuLog` on every reachable `KU` of such a
 term that is not logged yet.  A logged `KU` is split under its pattern as recorded when that is
 an application, and under what the context's definitions resolve it to otherwise. -/
-def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
+def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   if D.transparent.isEmpty then [] else
-  let defs := ctxDefs registry.theory ctx
-  let res := resolveN defs (defs.length + 1)
-  let logged := loggedKU res ctx
-  let splits := logged.filterMap fun (r, t, j) =>
+  let splits := v.logged.filterMap fun (r, t, j) =>
     let u := match t with
       | .func _ _ => t
       | _ => r
-    if transparentApp registry D r && !splitDone res ctx logged u j
+    if transparentApp registry D r && !splitDone v.res ctx v.logged u j
         && !kuMergedAway registry D ctx t j then
       some (.kuImplicit u j)
     else none
   let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
     | .KU t =>
-        let r := res t
-        if transparentApp registry D r && !kuLoggedBefore ctx logged r s then some (.kuLog t s)
+        let r := v.res t
+        if transparentApp registry D r && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
         else none
     | _ => none
   splits ++ logs
@@ -576,6 +576,17 @@ merge the logging into an older one. -/
 def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   splitsKU registry D ctx t || kuMergedAway registry D ctx t s
+
+/-- **The eager moves over non-redundant traces**, in the order the search tries them: the
+merges, the loggings a merge needs, the orderings, then the eager splits.  They read the
+context's `KU` after its definitions, which are computed once for all of them; with the data of
+no criteria there is none. -/
+def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
+  if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty then [] else
+  let v := Resolved.of registry ctx
+  mergeMoves registry D ctx v ++ mergeLogMoves registry D ctx v ++
+    kdBeforeKuMoves registry D ctx ++ eagerSplitMoves registry D ctx v
 
 /-! ## Move families
 
@@ -2061,7 +2072,7 @@ structure OpenLeaf (Sig : GProtocolSignature) where
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
 progress, paired with their successor contexts, in ranking order.  A collision of fresh values
 (`collisionMoves`) is returned first and alone; then a merge or an eager split the
-criteria's data `D` enables (`mergeMoves`, `eagerSplitMoves`); then,
+criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
@@ -2080,9 +2091,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   -- then merges, orderings and eager splits, and alone: Tamarin merges repeated knowledge and
   -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
   -- soon as it appears
-  let eager := (mergeMoves registry D ctx ++ mergeLogMoves registry D ctx ++
-      kdBeforeKuMoves registry D ctx ++
-      eagerSplitMoves registry D ctx).findSome? fun r =>
+  let eager := (eagerMoves registry D ctx).findSome? fun r =>
     match checkReductionPrunedR registry refs D ctx r with
     | some [] => some [(r, [])]
     | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none

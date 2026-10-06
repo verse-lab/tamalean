@@ -51,12 +51,13 @@ abbrev ResolvedStepShape (Sig : GProtocolSignature) :=
 /-- **The check of a forbidden step read after the context's definitions**: the context names a
 step (`ruleAt r j`) whose rule, with the premises and conclusions it records at the slot, has a
 shape `bad` accepts under the substitution of the context's definitions.  The definitions are
-computed once, and by the kernel only when `bad` applies the substitution. -/
+computed when `bad` first applies the substitution, and once. -/
 def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
-  let defs := ctxDefs T ctx
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
   ctx.any fun c => match c with
     | .ruleAt r j =>
-        bad (resolveN defs (defs.length + 1)) r (premisesAt ctx j) (conclusionsAt ctx j)
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) r (premisesAt ctx j)
+          (conclusionsAt ctx j)
     | _ => false
 
 end ForbiddenPattern
