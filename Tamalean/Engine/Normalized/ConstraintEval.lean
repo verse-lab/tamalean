@@ -1,0 +1,155 @@
+import Tamalean.Engine.Normalized.ConstraintLanguage
+import Tamalean.Engine.Normalized.Witness
+
+/-!
+# Evaluating a constraint on a witness
+
+A trace realizes a context of the refutation checker when one valuation of the context's
+metavariables and one of its slots satisfy every constraint of it (`CtxRealized`,
+`Constraint.holds`).  `Constraint.holdsB registry w tv iv c` decides a constraint on a *witness*
+(`Witness.StepD`, the steps the witness check replays) under given valuations, and
+`realizesB registry w tv iv ctx` every constraint of a context.  The kernel runs them, so they
+are trusted only through their soundness theorems, `Constraint.holds_of_holdsB` and
+`ctxRealized_of_realizesB` in `ConstraintEvalSound.lean`: a context the witness realizes under
+`tv` and `iv`, as `realizesB` finds, is realized by the witness's trace.
+
+Each constraint is decided as `Constraint.holds` states it:
+
+* **a formula**, by the witness evaluator on the labels (`TraceEval.evalG`), where that decides
+  it.  One more shape is decided: the statement that no step lies between two slots,
+  `∀ #k. ¬(#a < #k) ∨ ¬(#k < #b)` (`Constraint.adjacent`).  No action bounds its quantifier, so
+  `evalG` leaves it undecided; it says that `#b` is at most one after `#a`, and is decided so;
+* **a sort condition**, on the normal form it reads (`Witness.condB`);
+* **a fact in the state at a slot**, on the state of the replay before the step at the slot's
+  time point (`stateAtD`); beyond the witness that is the state after its last step, as
+  `Constraint.holds` has it;
+* **a rule, a premise or a conclusion at a slot**, on the step at the slot's time point.
+
+It is sound and not complete: a formula with a quantifier that `evalG` does not decide, other
+than the one above, is not found to hold.
+
+The valuations a construction returns are data (`Realization`): the values of the context's
+metavariables and the time points of its slots, as lists, which a kernel evaluation reads as a
+literal term.
+-/
+
+namespace Tamalean.Core.Witness
+
+open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The states and the steps of a witness -/
+
+/-- The states of the replay of a witness from `s`, as far as its steps fire: the state before
+each step, and the state after the last. -/
+def statesFromD (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig) → List (StateD Sig)
+  | s, [] => [s]
+  | s, st :: sts =>
+      s :: match registry.rules[st.rule]? with
+        | some r =>
+            match fireD registry.theory s r st.valuation with
+            | some s' => statesFromD registry s' sts
+            | none => []
+        | none => []
+
+/-- **The state at the time point `k`** of a witness: the state after its first `k` steps, if
+they fire; after all of them, for a `k` beyond the witness. -/
+def stateAtD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat) :
+    Option (StateD Sig) :=
+  (statesFromD registry ⟨[], []⟩ w)[min k w.length]?
+
+/-- A test of the step at the time point `k` of a witness's trace, on its rule and its
+valuation; false beyond the trace. -/
+def stepB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat)
+    (test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool) : Bool :=
+  match (instances registry w)[k]? with
+  | some p => test p.1 p.2
+  | none => false
+
+/-! ## Formulas -/
+
+/-- The slots `#a` and `#b` of a statement that no step lies between them,
+`∀ #k. ¬(#a < #k) ∨ ¬(#k < #b)` with `#k` neither of the two (`Constraint.adjacent`). -/
+def adjacentSlots? : NNFFormula Sig → Option (TimeMetaId × TimeMetaId)
+  | .allT k (.or (.atom false (.tLt a k')) (.atom false (.tLt k'' b))) =>
+      if k' = k ∧ k'' = k ∧ a ≠ k ∧ b ≠ k then some (a, b) else none
+  | _ => none
+
+/-- **A formula, decided on the labels of a witness**: a statement that no step lies between two
+slots holds when the second is at most one after the first; any other formula, when the witness
+evaluator finds it true. -/
+def formulaB (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (φ : NNFFormula Sig) : Bool :=
+  match adjacentSlots? φ with
+  | some (a, b) => decide (iv b ≤ iv a + 1)
+  | none =>
+      match evalG T L φ tv iv with
+      | some true => true
+      | _ => false
+
+end Tamalean.Core.Witness
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core Tamalean.Core.Witness
+
+variable {Sig : GProtocolSignature}
+
+/-- **A constraint, decided on a witness** under the valuations `tv` and `iv`, as
+`Constraint.holds` reads it on the witness's trace. -/
+def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+    (tv : Sig.TermValuation) (iv : TimeValuation) : Constraint Sig → Bool
+  | .formula φ => formulaB registry.theory (labelsD registry w) tv iv φ
+  | .frPremise n s => stepB registry w (iv s) fun r ρ =>
+      (premisesOf registry.theory r ρ).contains ((GFactPattern.Fr n).evalT registry.theory tv)
+  | .factInState F s =>
+      match stateAtD registry w (iv s) with
+      | some st =>
+          st.linear.contains (F.evalT registry.theory tv) ||
+            st.persistent.contains (F.evalT registry.theory tv)
+      | none => false
+  | .premiseAt F s => stepB registry w (iv s) fun r ρ =>
+      (premisesOf registry.theory r ρ).contains (F.evalT registry.theory tv)
+  | .termCondition c => condB registry.theory tv c
+  | .ruleAt rule s => stepB registry w (iv s) fun r _ => decide (r = rule)
+  | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
+      (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
+
+end Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Core.Witness
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Contexts -/
+
+/-- **The witness realizes the context** under the valuations `tv` and `iv`: every constraint
+of the context holds on it (`Constraint.holdsB`). -/
+def realizesB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (ctx : Ctx Sig) : Bool :=
+  ctx.all (Constraint.holdsB registry w tv iv)
+
+/-- **How a witness realizes a context**, as data: the values of the context's metavariables,
+and the time points of its slots (the position of a slot's step in the witness, or the cut at
+which the state holds the slot's facts). -/
+structure Realization (Sig : GProtocolSignature) where
+  terms : List (TermMetaId × Sig.GTerm) := []
+  times : List (TimeMetaId × Nat) := []
+
+/-- The term valuation of a realization: a metavariable it lists no value for is the public
+name `""`. -/
+def Realization.tv (r : Realization Sig) : Sig.TermValuation :=
+  fun m => match r.terms.find? (·.1 == m) with
+    | some p => p.2
+    | none => .const ""
+
+/-- The time valuation of a realization: a slot it lists no time point for is at `0`. -/
+def Realization.iv (r : Realization Sig) : TimeValuation :=
+  fun s => match r.times.find? (·.1 == s) with
+    | some p => p.2
+    | none => 0
+
+end Tamalean.Core.Witness
