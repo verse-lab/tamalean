@@ -772,12 +772,13 @@ Limitations:
   solved-form theorem (a solved leaf has a valid non-redundant trace that
   realizes it) and progress (a leaf that is neither solved nor closed has a
   move the checker accepts) are to be stated. Of the first, the last step is
-  proved. The construction returns, with its trace, how the trace realizes
-  the leaf (`Witness.Realization`: the value of each metavariable of the
-  context, and the time point of each of its slots, below), and a trace that
-  replays, generates each fresh name once, passes the built-in criteria
-  (`Witness.nonRedundantB`) and realizes the context under those valuations
-  (`Witness.realizesB`) is a valid non-redundant trace that realizes the leaf
+  proved. The construction records, with its trace, how the trace realizes
+  the leaf (`SolvedForm.buildRealized`, a `Witness.Realization`: the value of
+  each metavariable of the context, and the time point of each of its slots,
+  below), and a trace that replays, generates each fresh name once, passes
+  the built-in criteria (`Witness.nonRedundantB`) and realizes the context
+  under those valuations (`Witness.realizesB`) is a valid non-redundant trace
+  that realizes the leaf
   (`Builtin.realized_of_realizesB`,
   `Tamalean/Core/Search/SolvedFormSound.lean`). What is not proved is that the
   construction's trace passes these four checks on every leaf the solved
@@ -922,9 +923,9 @@ Limitations:
   leaf's certificate has each instance's parameters in order); and the
   attacker's steps are the derivations the source cases record (§3), each
   message derived once. It records how its trace realizes the leaf (the
-  solved check, above), which `certify` does not read: an attack is a trace
-  that violates the lemma, whether or not it realizes the leaf it was built
-  from. When a leaf gives no trace, the report names the first
+  solved check, above), which `certify` neither reads nor has computed: an
+  attack is a trace that violates the lemma, whether or not it realizes the
+  leaf it was built from. When a leaf gives no trace, the report names the first
   constraint the construction could not meet, and the leaf stays a candidate.
   `certify_all_traces` builds no trace (§8): at a solved leaf, or one its
   search is stuck at, its report points to `certify`.

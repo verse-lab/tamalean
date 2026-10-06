@@ -79,7 +79,7 @@ private def knownUnsent : Ctx S :=
 
 #guard (failure knownUnsent).isNone
 #guard solvedB registry D [] knownUnsent {}
-#guard (buildFrom registry D knownUnsent {}).toOption.map (·.1.length) == some 2
+#guard (buildFrom registry D knownUnsent {}).toOption.map (·.length) == some 2
 
 /-! ### Equations and sorts -/
 
@@ -218,7 +218,7 @@ kind. -/
 private def freshObserved : Ctx S := [.observed (.Fresh (mv 0)) ⟨0⟩]
 
 #guard failure freshObserved matches some (.actionWithoutStep ..)
-#guard (buildFrom registry D freshObserved {}).toOption.map (·.1.length) == some 1
+#guard (buildFrom registry D freshObserved {}).toOption.map (·.length) == some 1
 
 /-! ### In the kernel
 
@@ -232,12 +232,15 @@ example : solvedB registry D [] [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)
 
 /-! ### The realization
 
-The construction returns, with the trace, how it realizes the leaf.  On the solved leaf above
-the trace is `fr`, `gen_fresh`, of a name of the attacker's own for `?0`; the slot `#0`, which
-observes `KU(?0)`, is at the step that logs it, the second.  (`#1` is bound by the universal,
-and has no time point.) -/
+The construction records, with the trace, how it realizes the leaf (`buildRealizedFrom`).  On
+the solved leaf above the trace is `fr`, `gen_fresh`, of a name of the attacker's own for `?0`;
+the slot `#0`, which observes `KU(?0)`, is at the step that logs it, the second.  (`#1` is bound
+by the universal, and has no time point.)  The trace is the one `buildFrom` gives. -/
 
-#guard (buildFrom registry D knownUnsent {}).toOption.map
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map (·.1.map (·.vals)) ==
+  (buildFrom registry D knownUnsent {}).toOption.map (·.map (·.vals))
+
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map
     (fun x => (x.1.map (·.rule), x.2.times.map fun p => (p.1.val, p.2))) ==
   some ([registry.rules.findIdx (·.name == "fr"), registry.rules.findIdx (·.name == "gen_fresh")],
     [(0, 1)])
@@ -249,7 +252,7 @@ private def knownUnsentTrace : List (Witness.StepD S) :=
 private def knownUnsentRealization : Witness.Realization S :=
   { terms := [(⟨0⟩, .fresh 0)], times := [(⟨0⟩, 1)] }
 
-#guard (buildFrom registry D knownUnsent {}).toOption.map
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map
     (fun x => (x.1.map (·.vals), x.2.terms.map fun p => (p.1.val, p.2))) ==
   some (knownUnsentTrace.map (·.vals), knownUnsentRealization.terms.map fun p => (p.1.val, p.2))
 

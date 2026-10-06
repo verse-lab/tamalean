@@ -1136,7 +1136,7 @@ def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     Except String (List (StepD Sig)) :=
   match SolvedForm.build registry refs D l with
   | .error e => .error s!"no trace could be built from this leaf: {e}"
-  | .ok (w, _) =>
+  | .ok w =>
       let why := diagnose registry want.formula w
       if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
       else
