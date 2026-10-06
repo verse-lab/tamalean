@@ -17,6 +17,8 @@ where it must refuse.
 * `splitNotBefore`: the case split of a negated ordering;
 * `decomposeTermEq` on an equation one side of which is no application as recorded: it is read
   after the context's definitions are substituted.
+
+The searches that need them are in `Tamalean/Test/Search/LeafMoves.lean`.
 -/
 
 namespace Tamalean.Test.Checker.LeafReductions

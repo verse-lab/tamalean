@@ -41,6 +41,10 @@ The solver contributes only *choice*:
   constructor the model's criteria split (`CriteriaData.transparent`), a pair say, is split into
   its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor
   a reachable `KU` of such a term is ever solved as a goal;
+* **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
+  move is accepted: an equation solved on its substituted sides, an action observed at a step
+  that is none of its instance's, a negated ordering left open, and an occurrence of a fact
+  that no step supplies;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
@@ -1675,6 +1679,201 @@ def restates (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : TermMetaId) :
   let k := defs.length + 1
   resolveN defs k (.metaVar a) == resolveN defs k (.metaVar b)
 
+/-! ## Moves for a leaf that is not yet a trace
+
+A leaf without a move is a candidate attack, and `certify` builds a trace from it
+(`SolvedForm.build`).  The moves above leave four things undone that a trace needs, each of
+which Tamarin's constraint solving does:
+
+* **an equation whose sides differ once the definitions are substituted**
+  (`resolvedEquationMoves`): `?y = h(h(?x))` next to the definition `?y = h(?x)`, say.  Tamarin
+  keeps its equations solved by unification; here `decomposeTermEq` reads such an equation on
+  its substituted sides;
+* **an action observed at a step that is none of its instance's** (`stepActionMoves`): the
+  search takes the origin of an observation only at a slot without a rule.  Tamarin solves an
+  action goal at a node that has a rule by unifying it with an action of that node's instance
+  (`solveAction`, `Theory/Constraint/Solver/Goals.hs`).  Here the action is equated with the
+  one action of the instance it can be (`instanceEq`), or, when the rule has several it can be
+  or none, its origin is taken at the slot: the other rules close at once, and the same rule
+  gives the step a second instance, which the eager moves on two instances of one step merge
+  with the first (`conclusionEq`, `instanceEq`);
+* **a negated ordering `¬(#i < #j)` that the context leaves open** (`notBeforeMoves`): the
+  trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
+  is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
+* **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
+  fact pattern once, at its frontmost occurrence.  Tamarin solves every premise of every node.
+
+They are proposed only at a node where no other move is accepted (`acceptedMoves`), in this
+order, so a search that succeeds without them takes the steps it took before they existed. -/
+
+/-- **The equations to solve on their substituted sides**: `decomposeTermEq l r` for an
+equation of the context whose sides differ once its definitions are substituted (and, where the
+carrier compares open terms, modulo the theory), when the substituted sides are two
+applications of one symbol, or one of them is a metavariable. -/
+def resolvedEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
+  match eqTermList ctx with
+  | [] => []
+  | eqs =>
+      let defs := ctxDefs registry.theory ctx
+      let n := defs.length + 1
+      eqs.eraseDups.filterMap fun (l, r) =>
+        if equated registry defs n l r then none else
+        match resolveN defs n l, resolveN defs n r with
+        | .func f as, .func g bs =>
+            if f = g && as.length == bs.length then some (.decomposeTermEq l r) else none
+        | .metaVar _, _ | _, .metaVar _ => some (.decomposeTermEq l r)
+        | _, _ => none
+
+/-- **The actions the rule instances of a context brought**, each at its slot.  A reduction
+that introduces a step puts its instance in front of the context as one block
+(`matchedRuleBody`): the rule, its side conditions, then its actions, in the rule's order.  The
+actions are read back from there: the constraints right after a `ruleAt` and its rule's side
+conditions that are observations, at its slot, of instances of the rule's action patterns. -/
+def ownActions : Ctx Sig → List (GActionPattern Sig × TimeMetaId)
+  | [] => []
+  | .ruleAt lr p :: rest =>
+      let block := (rest.drop lr.rule.sideConditions.length).take lr.rule.actions.length
+      ((block.zip lr.rule.actions).filterMap fun (c, ap) => match c with
+        | .formula (.atom true (.action A s)) =>
+            if s = p && (matchActionPat ap A []).isSome then some (A, p) else none
+        | _ => none) ++ ownActions rest
+  | _ :: rest => ownActions rest
+
+/-- The actions `A` and `B` are one for the context: argument by argument, the context has
+their equation (`equated`, or as a constraint). -/
+def sameActionIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (A B : GActionPattern Sig) : Bool :=
+  match actionArgEquations A B with
+  | some eqs => eqs.all fun (a, b) =>
+      equated registry defs (defs.length + 1) a b || ctx.contains (Constraint.eqTerm a b)
+        || ctx.contains (Constraint.eqTerm b a)
+  | none => false
+
+/-- **The moves for an action observed at a step that is none of its instance's**: the
+observations at a slot with a rule that no action a rule instance brought to that step is
+(`ownActions`, `sameActionIn`).  First `instanceEq s s` at their slots, where it equates such
+an action with the one action of the instance it can be; then their origins at their slots
+(`actionOriginAt`); the instance an origin brings accounts for its action, so each is taken
+once.  An attacker's step has one action, and a step the ordering of deconstruction before
+construction makes a `coerce` (`kdBeforeKu`) has no recorded instance: an action its rule can
+log gets no origin there. -/
+def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) × List (Reduction Sig) :=
+  let obs := (observedList ctx).eraseDups.filter fun (_, s) => hasRuleAt ctx s
+  if obs.isEmpty then ([], []) else
+  let defs := ctxDefs registry.theory ctx
+  let cls := slotClasses ctx
+  let own := ownActions ctx
+  let foreign := obs.filter fun (A, s) =>
+    !own.any fun (B, p) =>
+      classRep cls p.val == classRep cls s.val && sameActionIn registry ctx defs A B
+  let equations := ((foreign.map (·.2)).eraseDups).filterMap fun s =>
+    instanceEqMove? registry ctx defs s s
+  let origins := foreign.filterMap fun (A, s) =>
+    match ruleAtSlot? ctx s with
+    | some R =>
+        if R.role matches .attacker
+            && R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) then none
+        else some (.actionOriginAt A s)
+    | none => none
+  (equations, origins)
+
+/-- **The negated orderings to split**: `splitNotBefore i j` for a `¬(#i < #j)` of the context
+that it leaves undecided: its slot equations do not identify the two slots, and its orderings
+put neither before the other (`before`). -/
+def notBeforeMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let negs := ctx.filterMap fun c => match c with
+    | .formula (.atom false (.tLt i j)) => some (i, j)
+    | _ => none
+  match negs with
+  | [] => []
+  | negs =>
+      let cls := slotClasses ctx
+      negs.eraseDups.filterMap fun (i, j) =>
+        if classRep cls i.val == classRep cls j.val || before ctx j i || before ctx i j then none
+        else some (.splitNotBefore i j)
+
+/-- A fact that a step of the leaf must conclude: a protocol fact, or an output.  (The
+attacker's knowledge is derived once for each message, by the source case that solved it, and
+the trace's construction supplies a `Fr` or an `In` itself.) -/
+def stepConcluded : GFactPattern Sig → Bool
+  | .ProtoFact _ _ | .Out _ => true
+  | _ => false
+
+/-- A fact pattern with the definitions substituted. -/
+def resolveFact (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (F : GFactPattern Sig) :
+    GFactPattern Sig :=
+  F.subst fun m => resolveN defs n (.metaVar m)
+
+/-- **The occurrences of facts that no step of the context supplies**, among the facts a step
+must conclude (`stepConcluded`), read after the definitions are substituted and between the
+classes of the slots:
+
+* a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
+  (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
+  first;
+* any other occurrence (a persistent fact, or a fact a source case needs in a state), when no
+  step concludes the fact that the context's orderings let come before it.
+
+A step that consumes or concludes one fact twice is counted once. -/
+def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (GFactPattern Sig × TimeMetaId) :=
+  let occs := ((factInStateList ctx).filter fun (F, _) => stepConcluded F).eraseDups
+  if occs.isEmpty then [] else
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let cls := slotClasses ctx
+  let rep := fun (s : TimeMetaId) => classRep cls s.val
+  -- the conclusions the context records: the fact, the class of its step, and its slot
+  let concluded := ctx.filterMap fun c => match c with
+    | .conclusionAt G p => some (resolveFact defs n G, rep p, p)
+    | _ => none
+  let consumed := ctx.filterMap fun c => match c with
+    | .premiseAt G q => if G.isLinear && stepConcluded G then some (resolveFact defs n G, rep q)
+        else none
+    | _ => none
+  let producersOf := fun (F : GFactPattern Sig) =>
+    let f := resolveFact defs n F
+    concluded.filter (·.1 == f)
+  let (consumedOccs, others) := occs.partition fun (F, s) =>
+    F.isLinear && ctx.contains (.premiseAt F s)
+  -- the consumed occurrences of a linear fact with more consumers than producers
+  let short := consumedOccs.filter fun (F, _) =>
+    let f := resolveFact defs n F
+    (((producersOf F).map (·.2.1)).eraseDups).length
+      < (((consumed.filter (·.1 == f)).map (·.2)).eraseDups).length
+  let (fed, unfed) := short.partition fun (F, s) =>
+    (producersOf F).any fun (_, _, p) => ctx.contains (Constraint.ltIdx p s)
+  unfed
+    ++ (others.filter fun (F, s) =>
+      !(producersOf F).any fun (_, c, p) => c != rep s && !before ctx s p)
+    ++ fed
+
+/-- **The occurrence moves**: `producerAt F s` for the occurrences no step supplies
+(`unsuppliedOccurrences`) of a fact pattern this path has chased: the frontmost occurrence of
+a pattern is `producerMoves`' to chase, under its gates, and the others are chased here.  They
+are not chased through a last-resort schema.  Nothing bounds them but the fuel: where two steps
+consume one linear fact that one step concludes, and no fresh name identifies the two, each
+such move adds a producer that is identified with the first, and the path runs out of fuel
+(Tamarin identifies the two consumers: a linear conclusion has one outgoing edge,
+`enforceEdgeUniqueness`). -/
+def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
+  if memo.chased.isEmpty then [] else
+  (unsuppliedOccurrences registry ctx).filterMap fun (F, s) =>
+    if memo.chased.contains F && !chasedLast refs F then some (.producerAt F s) else none
+
+/-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
+equations on their substituted sides, the equations of the actions observed at a step, the
+negated orderings, the origins of the actions observed at a step, and the occurrences without
+a supplier. -/
+def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
+  let (equations, origins) := stepActionMoves registry ctx
+  resolvedEquationMoves registry ctx ++ equations ++ notBeforeMoves ctx ++ origins
+    ++ producerAtMoves registry refs ctx memo
+
 /-! ## Driver -/
 
 /-- Progress guard: at least one successor contributes a constraint not
@@ -1800,7 +1999,8 @@ criteria's data `D` enables (`mergeMoves`, `eagerSplitMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
-accepted. -/
+accepted, and the moves for a leaf that is not yet a trace (`completionMoves`) only when none
+of those is either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
@@ -1853,7 +2053,11 @@ def acceptedMoves (registry : GRuleRegistry Sig)
       | [] => (splitEqMoves registry ctx).filterMap accept
       | s => s
     match splits ++ all with
-    | [] => (lastResortMoves registry refs D ctx memo).filterMap accept
+    | [] =>
+        match (lastResortMoves registry refs D ctx memo).filterMap accept with
+        -- what a leaf with no other move still lacks to be a trace
+        | [] => (completionMoves registry refs ctx memo).filterMap accept
+        | ms => ms
     | ms => ms
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every

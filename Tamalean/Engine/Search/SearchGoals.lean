@@ -40,7 +40,11 @@ do" says nothing about them:
 * collisions of fresh values (Tamarin's `DG4` and `DG3`): the search takes them before any other
   move (`collisionMoves`), and they merge steps rather than solve anything; a report lists those
   still pending at its leaf, which are the ones the checker did not accept there;
-* equations that no split or decomposition addresses;
+* the moves for a leaf that is not yet a trace (`completionMoves`): an equation solved on its
+  substituted sides, an action observed at a step that is none of its instance's, a negated
+  ordering left open, an occurrence of a fact that no step supplies.  The search takes them
+  where it has no other move, so a leaf of a report is one where none of them is accepted
+  either;
 * the moves `consumes` (an observed action's rule premise, put in the state) and `rewriteFact`
   (a reachable fact rewritten along an equation): they work on goals the table has (actions,
   facts), and have no key of their own.  At a leaf with no accepted move they are not accepted
@@ -52,9 +56,10 @@ recognizes.  Among those: a cycle among its orderings through its slot equalitie
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
 that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf
-with "nothing left to do" can still be contradictory in a way no closer recognizes: `¬(#i < #j)`,
-`¬(#j < #i)` and `¬(#i = #j)` together, say, which leave two slots no order and which no move
-splits.  Such a leaf gives no trace that the witness check accepts, and the report says so.
+with "nothing left to do" can still be contradictory in a way no closer recognizes and no move
+leads away from: two instances of one rule at one step that differ in a parameter of two
+premises no clash tells apart, say (`instanceEq` equates neither).  Such a leaf gives no trace
+that the witness check accepts, and the report says so.
 
 When several leaves fail, the report names the most telling: a leaf with nothing left to do
 first, then a missing source, (an over-approximating source case, a chain from a variable: kinds
