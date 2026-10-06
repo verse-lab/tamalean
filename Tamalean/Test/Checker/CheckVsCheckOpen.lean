@@ -101,21 +101,22 @@ theorem register_fresh_unique_refute :
   have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
   exact fresh_consumed_unique hwf htr hfu hi'.1 hj'.1 hci hcj
 
-/-- The **same** collision lemma, by the structural `checkPlan` / `checkPlan_sound` (recursion
-on the `Plan` datatype) on `registerPlan`: `check` negates the goal, seeds the constraint
-context with the two observations and the index disequality, and has the kernel evaluate the
-checker on the plan. -/
+/-- The **same** collision lemma, by the structural `checkPlanR` / `checkPlanR_sound` (recursion
+on the `Plan` datatype) on `registerPlan`: `check` takes the lemma to the model's non-redundant
+traces through the bridge, negates the goal, seeds the constraint context with the two
+observations and the index disequality, and has the kernel evaluate the checker on the plan. -/
 theorem register_fresh_unique_check :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   check registerPlan
 
-/-! ### The shallow statement shape through `check`
+/-! ### The statements `check` takes
 
-`tamarinCheckerProperty` states a property over the model's traces directly.  `check` enters
-it through the same front end as `tamarinProperty`: the universal prefix and the antecedent are
-introduced, and the consequent stays the goal. -/
+`check` works over non-redundant traces: it takes a lemma over every trace (`tamarinProperty`)
+there through the bridge, and a statement over non-redundant traces as it is.
+`tamarinCheckerProperty`, the checker's shallow reading, states a property over the model's
+traces directly and names no formula, which the bridge needs: `check` refuses it. -/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
 def runningQ : GActionPattern protocolSig :=
@@ -128,11 +129,26 @@ def runningOriginPlan : Refutation.Plan protocolSig :=
   .reduce (.actionOrigin runningQ) []
 
 example :
-    tamarinCheckerProperty
+    tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   check runningOriginPlan
 
+/-- A statement over non-redundant traces, entered as it is. -/
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
+  check registerPlan
+
+/--
+error: check: this goal is the checker's shallow reading of a lemma (`tamarinCheckerProperty`),
+which names no formula, and the bridge to non-redundant traces takes one.
+`check` works over non-redundant traces only.  State the lemma by its formula: over every trace, as
+`tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge takes there when it applies,
+or over non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`.
+-/
+#guard_msgs in
 example :
     tamarinCheckerProperty
       All a b c d n #i #j.
@@ -165,15 +181,15 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
 ## 1. `check` — the whole refutation is ONE decidable step
 
 `check` reflects the negated property into a constraint context and discharges
-it with a single kernel `decide` on `checkPlan … = true`, lifted to the goal by
-`checkPlan_sound`.  The plan must be *fully closed*: every leaf has to be recognised by the
+it with a single kernel `decide` on `checkPlanR … = true`, lifted to the goal by
+`checkPlanR_sound`.  The plan must be *fully closed*: every leaf has to be recognised by the
 syntactic `checkCloser`.  Here the leaf holds the negated consequent `¬(#j < #i)` next to the
 slot equation `#j = #p` of the collision and the producer edge `#p < #i`, which the checker's
 own ordering refutes (`orderClash`).
 
 **Info view:** place the cursor at the start of `check …` to see the single goal; place it
 just after — the goal is gone in one opaque step.  There are no intermediate goals: the entire
-proof lives inside the kernel evaluation of `checkPlan`.
+proof lives inside the kernel evaluation of `checkPlanR`.
 -/
 theorem running_before_commit :
     tamarinProperty

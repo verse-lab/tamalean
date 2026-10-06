@@ -17,8 +17,14 @@ axioms:
 
 The search runs compiled during elaboration, where computation leaves no trace
 in the proof term; only its *result* — a plan — reaches the kernel, which
-re-derives and checks every step with `checkPlan`.  A plan is untrusted data, so
+re-derives and checks every step with `checkPlanR`.  A plan is untrusted data, so
 a wrong one cannot yield a theorem, only a failure.
+
+`certify` searches and checks over the model's non-redundant traces, and takes a lemma
+stated over every trace there through the bridge.  The three lemmas on the attacker's
+knowledge at the end mention `KU`, which the bridge does not take, and are proved over
+every trace as they are stated, by `certify_all_traces`: the same search without the
+redundancy criteria, and the checker over every trace, `checkPlan`.
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
@@ -128,7 +134,7 @@ theorem first_message_payload :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j) := by
-  certify
+  certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- A first-message payload the attacker knows as a pair: he built it from the nonce, or took it
@@ -138,7 +144,7 @@ theorem first_payload_pair :
     tamarinProperty
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
-  certify
+  certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- The same for the reply's payload: built from the hash, or taken out of a responder's reply,
@@ -147,7 +153,7 @@ theorem reply_payload_pair :
     tamarinProperty
       All y #i. KU(⟨"2", h(y)⟩) @ #i
         ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
-  certify
+  certify_all_traces
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 8000 in

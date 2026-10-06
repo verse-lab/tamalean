@@ -26,8 +26,9 @@ What is checked here:
   the evidence;
 * `KU(x) @ #i & KU(x) @ #j ⇒ #i = #j`, Tamarin's N5↑ read as a lemma, proved by `certify` as an
   explicit statement over non-redundant traces, in one merge; over every trace it is false (the
-  attacker may build a term twice), and `certify` fails there, saying how to state Tamarin's
-  reading, and so does `certify_all_traces`, whose report points back to `certify`;
+  attacker may build a term twice): stated there, `certify` refuses it and says how to state
+  Tamarin's reading, and `certify_all_traces` fails on it, with a report that points back to
+  `certify`;
 * the proofs' axioms.
 -/
 
@@ -230,24 +231,16 @@ example :
 
 /-!
 Over every trace the lemma is false: the attacker may build a term twice, a public name with two
-`pub` steps say.  `certify` fails there: with the merge out of reach, the two `KU` are trivial
-goals, as in Tamarin, and nothing is left to do on the branch, a candidate attack.  The trace
-`certify` builds from the leaf is no attack: it derives each message once, and the counterexample
-is a repeated derivation, which the construction never makes.  The failure says so, and why the
-bridge does not apply (the lemma mentions `KU`) and how to state Tamarin's reading.
+`pub` steps say.  Stated there, `certify` refuses it: it mentions `KU`, so the bridge does not
+take it to non-redundant traces.
 -/
 
 /--
-error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
-  trivial goals left, as in Tamarin: KU(?0) at #0, KU(?0) at #1
-note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
-attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃#0. (∃#1. ((KU(?0) @ #0 ∧ KU(?0) @ #1) ∧ #0 ≠ #1)))) (its candidates: [~0])
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #0  KU(?0)
-■ #1  KU(?0)
-constraints: #0 ≠ #1
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: its formula mentions `KU`.
+`certify` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every
+trace with `certify_all_traces`.
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in
@@ -255,9 +248,13 @@ example : tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j := by
   certify
 
 /-!
-`certify_all_traces`, which proves a lemma over every trace, fails there too, at the same leaf.
-It builds no trace, and says so: its report points back to `certify`, on the negated goal or on
-the lemma stated over non-redundant traces (`ku_once` above, where it holds).
+`certify_all_traces`, which proves a lemma over every trace, fails on it: with the merge out of
+reach, the two `KU` are trivial goals, as in Tamarin, and nothing is left to do on the branch, a
+candidate attack.  That tactic builds no trace, and says so: its report points back to `certify`,
+on the negated goal or on the lemma stated over non-redundant traces (`ku_once` above, where it
+holds).  On the negated goal `certify` finds no trace either, since the counterexample is a
+repeated derivation, which no non-redundant trace has, and says that this does not settle every
+trace (`Tamalean/Test/Search/AttackExtraction.lean`, where `witness` then takes the trace).
 -/
 
 /--

@@ -41,15 +41,15 @@ The solver contributes only *choice*:
   emitting a minimal plan (`goGreedyMin`) that the kernel checks; the step tactics ask it for
   one step (`nodeStep`) or for a refutation with open leaves (`outline`).
 
-The search runs over the traces a model's redundancy criteria keep when the goal was entered
-over them, and over every trace otherwise.  It takes the data the checker reads from the criteria
-(`Checker.CriteriaData`, empty over every trace), and uses of it the heads to split eagerly, the
-merges the evidence enables, and the forbidden patterns' checks: `goGreedyMin` closes a leaf one of
-them matches (`patternCloses`), as Tamarin's solver rejects a constraint system with a forbidden
-`KD` (`hasForbiddenKD`), and checks its plans with `checkPlanR`.  A plan that neither splits nor
-merges and closes no leaf by a pattern is one `checkPlan` accepts; `certifyData` says which
-kind a plan is.  The step tactics' search (`nodeStep`, `outline`) closes leaves by the checker's
-closer only.
+The search runs over the traces a model's redundancy criteria keep: every tactic but
+`certify_all_traces` enters its goal over them, and that one runs the search over every trace.
+It takes the data the checker reads from the criteria (`Checker.CriteriaData`, empty over every
+trace), and uses of it the heads to split eagerly, the merges the evidence enables, and the
+forbidden patterns' checks: `goGreedyMin` closes a leaf one of them matches (`patternCloses`), as
+Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
+its plans with `checkPlanR`.  With the empty data a plan neither splits nor merges and closes no
+leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
+`outline`) closes leaves by the checker's closer only.
 
 Being untrusted, nothing here carries a soundness obligation; the verified
 `checkPlan`/`checkPlan_sound` (or `checkPlanR`/`checkPlanR_sound`) re-checks whatever is emitted.
@@ -1825,7 +1825,7 @@ def synthPlan? (registry : GRuleRegistry Sig)
 The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
-`checkReductionPruned_step`, or a plan, which it checks with `checkPlan_sound`.  The answers are
+`checkReductionPrunedR_step`, or a plan, which it checks with `checkPlanR_sound`.  The answers are
 encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
 `SearchGoals` (`nodeStep`, `outlineData`) and `SolvedForm` (`certifyData`). -/
 

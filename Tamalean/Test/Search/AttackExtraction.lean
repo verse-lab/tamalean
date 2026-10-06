@@ -9,11 +9,14 @@ trace from each of them in turn (`SolvedForm.build`), and a trace is an attack o
 has run the witness check on it (`Witness.check`, as the tactic `witness` does).  This file pins
 down, on MinimalPSK:
 
-* **attacks on false lemmas**, printed by `certify`: the attacker knows a name he never sends,
-  and an initiator starts a run no responder commits to;
+* **attacks on false lemmas**, printed by `certify`: an initiator starts a run no responder
+  commits to, and, over non-redundant traces, the attacker knows a name he never sends;
 * **the negations of those lemmas**, proved by bare `certify`, and **exists-trace lemmas**, proved
-  by bare `certify`: no witness is written out, and the proofs use no axiom beyond Lean's;
-* **what `certify` says when there is no trace**: the lemma holds, or no leaf gives a trace;
+  by bare `certify`: no witness is written out, and the proofs use no axiom beyond Lean's.  The
+  trace is searched for over non-redundant traces, and is a trace: so the negation of a lemma
+  that mentions `KU` is proved over every trace too;
+* **what `certify` says when there is no trace**: the lemma holds, or holds over non-redundant
+  traces, which for a formula with `KU` says nothing about every trace, or no leaf gives a trace;
 * **the leaves that need a collision of fresh values first**.  The search does not identify two
   steps that take the same fresh name at an open leaf: it tries such collisions in its closing
   suffix, and keeps them only when the leaf closes.  The leaf of nonce secrecy without its
@@ -36,18 +39,21 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## Attacks, printed
 
-The attacker knows a name of his own, which he never sends.  An initiator starts a run, and no
-responder commits to it; the same lemma stated over the model's non-redundant traces has the same
-attack, which must then pass the redundancy criteria too, and the kernel checks that it does. -/
+An initiator starts a run, and no responder commits to it; the same lemma stated over the model's
+non-redundant traces has the same attack, which must then pass the redundancy criteria too, and
+the kernel checks that it does.  The attacker knows a name of his own, which he never sends: that
+lemma mentions `KU`, so `certify` takes it stated over non-redundant traces (it refuses the lemma
+over every trace, which the bridge does not take there; its negation is proved below). -/
 
 /--
-error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+error: certify: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if these are the model's criteria: they are unless the model has an equational builtin or criteria of its own
 attack trace (2 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. gen_fresh: [Fr(~0)] --[KU(~0)]-> [KU(~0)]
 -/
 #guard_msgs in
-example : tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify
 
 /--
@@ -125,7 +131,25 @@ info: 'Tamalean.Test.Search.AttackExtraction.initiator_starts' depends on axioms
 /-! ## No trace
 
 A lemma that holds has no attack, and a formula no trace satisfies has no witness: the search
-proves the opposite lemma, and `certify` says so. -/
+proves the opposite lemma, and `certify` says so.  The search is over non-redundant traces.  For
+a formula the bridge applies to, that settles every trace.  For one that mentions `KU` it does
+not, and the report says so: a `KU` is logged once on a non-redundant trace, and twice on the
+trace with two `pub` steps for one name, which `witness` takes. -/
+
+/--
+error: certify: no non-redundant trace violates the lemma: the search found a proof of it over
+non-redundant traces.  That says nothing about every trace: the bridge to non-redundant traces does
+not apply (its formula mentions `KU`), so a redundant trace may still violate the lemma.  A trace
+can be supplied with `witness w`.
+-/
+#guard_msgs in
+example : ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  certify
+
+/-- The attack that needs a redundant trace, by hand. -/
+theorem ku_logged_twice :
+    ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
 /--
 error: certify: the lemma holds: the search found a proof of it, so no trace violates it

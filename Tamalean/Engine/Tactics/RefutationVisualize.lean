@@ -322,7 +322,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
       match refsStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
-    let D ← searchCriteria registry
+    let D ← searchCriteria
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, D, ctx])
     if steps.isEmpty then
       let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
@@ -409,9 +409,9 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
             return some (registry, ctx)
           catch _ => return none)
         | return none
-      -- over non-redundant traces the search splits pairs eagerly: the criteria's data is part of
-      -- the key
-      let D ← searchCriteria registry
+      -- the search runs with the data of the criteria of the goal's `hnonredundant`, which is
+      -- part of the key; a goal without the hypothesis is not one the step tactics work on
+      let some D ← (try pure (some (← searchCriteria)) catch _ => pure none) | return none
       let key := mixHash (mixHash (hash ctx) (hash registry)) (hash D)
       if let some hit := (← panelCache.get)[key]? then
         return some (.ok hit)
@@ -583,7 +583,7 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
         (← getRef)
     -- the static rendering, for plain message views (CI logs, `#print`-style output)
     let (txt, svg) ←
-      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ← searchCriteria registry,
+      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ← searchCriteria,
         ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
     if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then

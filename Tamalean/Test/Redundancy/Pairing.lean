@@ -33,9 +33,9 @@ What is checked here:
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
 * the forbidden pattern closing a leaf that names a coerced pair;
-* `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace (`certify` must fail on it), proved by
-  `certify` as an explicit statement over non-redundant traces, in one split; stated over every
-  trace it still fails, and the failure says how to state Tamarin's reading;
+* `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace, proved by `certify` as an
+  explicit statement over non-redundant traces, in one split; stated over every trace, `certify`
+  refuses it and says how to state Tamarin's reading, and `certify_all_traces` fails on it;
 * the proofs' axioms.
 -/
 
@@ -249,12 +249,13 @@ theorem ku_pair_component :
 condition N2), so the action `KU(<'1', x>)` is always preceded by `KU(x)`.  Tamalean's traces
 are not restricted to normal form, and the property is false in them: after a reveal of the
 key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and coerces that
-to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify` must fail on it. -/
+to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify_all_traces`, which proves a
+lemma over every trace, must fail on it. -/
 example : True := by
   fail_if_success
     have : tamarinProperty
         All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
-      certify
+      certify_all_traces
   trivial
 
 open Lean Elab Tactic in
@@ -299,18 +300,19 @@ theorem ground_ku_pair_component :
   certify
 
 /-!
-Over every trace the lemma still fails, and the failure says why the bridge does not apply (the
-lemma mentions `KU`) and how to state Tamarin's reading.  The note is decided from the statement:
-no second search runs for it.  (`DeadEnds` pins the whole report, with why its leaf gives no
-attack trace.)
+Stated over every trace, the lemma is refused by `certify`: it mentions `KU`, so the bridge does
+not take it to non-redundant traces, and the rejection says how to state Tamarin's reading.
+(`DeadEnds` pins the report of `certify_all_traces` on it.)
 -/
 
 /--
-error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  needed by i1Send at #6
-note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: its formula mentions `KU`.
+`certify` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every
+trace with `certify_all_traces`.
 -/
-#guard_msgs (substring := true) in
+#guard_msgs in
 set_option maxRecDepth 8000 in
 example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
   certify

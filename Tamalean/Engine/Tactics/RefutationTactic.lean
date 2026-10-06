@@ -3,20 +3,22 @@ import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 
 /-!
-# `check`: prove a `tamarinProperty` via the verified `checkPlan_sound`
+# `check`: prove a `tamarinProperty` via the verified `checkPlanR_sound`
 
 `check planTerm` discharges a `tamarinProperty` goal by **reflecting** it into a
-seeded constraint context and applying the verified Phase-B function checker
-`checkPlan_sound` + `decide` — eliminating the per-proof boilerplate (the `set qv`,
-the `pat.eval qv = …` rewrites, the seed context, and the `CtxRealized`
-realisation).  Rather than *interpreting* the plan interactively, `check` builds a
-kernel proof term whose correctness rests entirely on `checkPlan_sound`.
+seeded constraint context and applying the verified Phase-B function checker over
+non-redundant traces, `checkPlanR_sound` + `decide` — eliminating the per-proof
+boilerplate (the `set qv`, the `pat.eval qv = …` rewrites, the seed context, and the
+`CtxRealized` realisation).  Rather than *interpreting* the plan interactively, `check`
+builds a kernel proof term whose correctness rests entirely on `checkPlanR_sound` and,
+for a lemma stated over every trace, on the bridge to non-redundant traces (see "The
+traces a goal is entered over").
 
 It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
 `CtxRealized` witness (via `List.forall_mem_cons`), the `not_exists` transport, the
-`Classical.byContradiction` wrapper, and the `checkPlan_sound` application are all
-constructed as `Expr`s and `assign`ed.  The only localized tactic is `proveEvalEq`,
-a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
+`Classical.byContradiction` wrapper, and the `checkPlanR_sound` application are all
+constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic is
+`proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
 Bare `check planTerm` resolves the registry's registered `DefaultSources`
 instance — the conservative `[]` (hence `rawSources`) via the low-priority
@@ -641,58 +643,29 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
         introPrefixAndAntecedent g' (acc.push x)
   | _ => throwError "check: no antecedent to introduce{indentExpr tgt}"
 
-/-- Unfold the head of a statement until it is `ModuloTheory.Holds` (or nothing unfolds). -/
-partial def exposeHolds (e : Expr) : MetaM Expr := do
-  if e.isAppOf `Tamalean.Core.ModuloTheory.Holds || e.isAppOf `Tamalean.Core.TraceFormula.HoldsE then
-    return e
-  match ← unfoldDefinition? e with
-  | some e' => exposeHolds e'
-  | none => return e
-
 /-! ## The traces a goal is entered over
 
-A property goal is refuted either on every valid trace (`checkPlan_sound`) or on every trace the
-model's redundancy criteria `R` keep (`checkPlanR_sound`, with the hypothesis
-`hnonredundant : R.NonRedundant dt` in scope).
+`certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
+`check_open_partial`, `refute_enter` and the step tactics) refute a goal on the traces the model's
+redundancy criteria `R` keep, with `checkPlanR` (`checkPlanR_sound`) and the hypothesis
+`hnonredundant : R.NonRedundant dt` in scope (`enterPropertyGoal`):
 
-* A goal stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant`,
-  `TraceFormula.HoldsNonRedundant`) admits both: over every trace through
-  `holdsNonRedundant_of_holds`.
-* A lemma over every trace (`ModuloTheory.Holds`) admits non-redundant traces through the bridge
-  (`ModuloTheory.holds_iff_holdsNonRedundant`, proved for all criteria) when `bridge?` finds it
-  applies: the option `tamalean.redundancyBridge` is on, the registry has a
-  `HasRedundancyCriteria` instance, and the formula is bridgeable (`TraceFormula.bridgeableB`: no
-  `KU` action, time-guarded, closed).  `bridge?` also produces the evidence the bridge takes, and
-  the entry applies the bridge only through it.
-* Any other goal, the checker's shallow reading among them, is refuted over every trace.
+* a goal stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant`,
+  `TraceFormula.HoldsNonRedundant`) is entered as it is;
+* a lemma over every trace, modulo the equations (`ModuloTheory.Holds`) or over normalized traces
+  (`TraceFormula.Holds`), is entered through the bridge (`ModuloTheory.holds_iff_holdsNonRedundant`,
+  `RedundancyCriteria.holds_iff`, proved for all criteria), which applies when the registry has a
+  `HasRedundancyCriteria` instance and the formula is bridgeable (`TraceFormula.bridgeableB`: no
+  `KU` action, time-guarded, closed).  `bridge?` decides it, and produces the evidence the bridge
+  takes;
+* where the bridge does not apply, the entry fails, before any search, and says why and what to
+  do (`bridgeRejection`): state the lemma over non-redundant traces, or prove it over every trace
+  with `certify_all_traces`.
 
-`refute_enter`, which has no plan, and `check_open_partial`, whose open leaves the user proves,
-enter a goal over non-redundant traces when it admits them: `hnonredundant` is then in scope for
-the step tactics and the user's leaf proofs, and their proofs go through `leavesClosedR_sound`.
-`certify`, `check` and `check_open` prove a goal over every trace unless their plan uses a
-reduction that needs non-redundant traces (`Plan.needsNonRedundant`) or, for `certify`, closes a
-leaf by a forbidden pattern of the criteria (`Search.checksOverEveryTrace`); their proof terms
-then do not go through non-redundant traces at all. -/
+`certify_all_traces` alone refutes a goal on every valid trace, with `checkPlan`
+(`checkPlan_sound`), and takes a lemma over every trace only (`enterOverEveryTrace`).
 
-/-- **Opting out of the bridge**, for debugging and regression comparison only.  With
-`set_option tamalean.redundancyBridge false`, a lemma stated over every trace is always refuted
-over every trace; a goal stated over non-redundant traces is still entered over them. -/
-register_option tamalean.redundancyBridge : Bool := {
-  defValue := true
-  descr := "the refutation tactics refute a lemma whose formula is bridgeable (no `KU` action, \
-    time-guarded, closed) over the traces the model's redundancy criteria keep, when the bridge \
-    applies to them; `false` refutes it over every trace (debugging and regression comparison \
-    only)"
-}
-
-/-- The traces a goal's refutation is realized on. -/
-inductive EntryMode where
-  /-- Every valid trace: the refutation is checked with `checkPlan`. -/
-  | allTraces
-  /-- Every trace the model's redundancy criteria `R` keep: `hnonredundant : R.NonRedundant dt`
-  is in scope, and the refutation may be checked with `checkPlanR`. -/
-  | nonRedundant
-  deriving BEq, Inhabited
+Which traces a goal is refuted over follows from the tactic, never from a plan. -/
 
 /-- A property goal's statement, as the tactics read it. -/
 inductive PropertyStatement where
@@ -730,6 +703,13 @@ private def registryOfEquations? (E : Expr) : Option Expr :=
 private def criteriaOf (registry inst : Expr) : MetaM Expr :=
   mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, some inst]
 
+/-- The criteria a model declares (its registry's `HasRedundancyCriteria` instance), if it
+declares any. -/
+def modelCriteria? (registry : Expr) : MetaM (Option Expr) := do
+  let some inst ← synthInstance? (← mkAppM `Tamalean.Core.HasRedundancyCriteria #[registry])
+    | return none
+  return some (← criteriaOf registry inst)
+
 /-- The data the checker over non-redundant traces reads from the criteria `R`
 (`RedundancyCriteria.checkerData`), with their evidence, which instance search finds. -/
 def criteriaData (R : Expr) : MetaM Expr :=
@@ -762,8 +742,8 @@ def readStatement (t : Expr) : MetaM PropertyStatement := do
 def bridgeable (φ : Expr) : MetaM Bool := do
   return (← kernelWhnf (← mkAppM ``TraceFormula.bridgeableB #[φ])).isConstOf ``Bool.true
 
-/-- The bridge from `ModuloTheory.Holds registry φ` to the traces the model's criteria keep, with
-the evidence it takes. -/
+/-- The bridge from a lemma over every trace of a registry, with formula `φ`, to the traces the
+model's criteria keep, with the evidence it takes. -/
 structure BridgeEvidence where
   /-- The registry's `HasRedundancyCriteria` instance. -/
   inst : Expr
@@ -772,50 +752,53 @@ structure BridgeEvidence where
   /-- `hb : φ.bridgeableB = true`, by `rfl`, which the kernel checks. -/
   hb : Expr
 
+/-- Why the bridge does not take a lemma over every trace to non-redundant traces. -/
+inductive BridgeObstacle where
+  /-- The model declares no redundancy criteria. -/
+  | noCriteria
+  /-- The formula is not bridgeable; `why` names the condition it fails. -/
+  | formula (why : String)
+
+/-- The first condition of the bridge that the formula `φ`, which is not bridgeable, fails. -/
+private def notBridgeable (φ : Expr) : MetaM String := do
+  let isTrue := fun (e : Expr) => do return (← kernelWhnf e).isConstOf ``Bool.true
+  if ← isTrue (← mkAppM ``TraceFormula.mentionsKU #[φ]) then return "its formula mentions `KU`"
+  let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
+  unless ← isTrue (← mkAppM ``NNFFormula.timeGuarded #[nnf]) do
+    return "its formula has a time point that no action guards"
+  return "its formula is not closed"
+
 /-- **The gate of the bridge**, for a lemma over every trace of `registry` with formula `φ`: the
-bridge and its evidence, or `none` when it does not apply: the option `tamalean.redundancyBridge`
-is off, the registry has no `HasRedundancyCriteria` instance, or `φ` is not bridgeable.  The bridge
-is proved for all criteria, so the instance's criteria are not inspected.  The mode decision and
-the entry both go through it. -/
-def bridge? (registry φ : Expr) : MetaM (Option BridgeEvidence) := do
-  unless tamalean.redundancyBridge.get (← getOptions) do return none
+evidence the bridge takes, or why it does not apply: the registry has no `HasRedundancyCriteria`
+instance, or `φ` is not bridgeable.  The bridge is proved for all criteria, so the instance's
+criteria are not inspected.  Every entry of a lemma over every trace goes through it. -/
+def bridge? (registry φ : Expr) : MetaM (Except BridgeObstacle BridgeEvidence) := do
   let some inst ← synthInstance? (← mkAppM `Tamalean.Core.HasRedundancyCriteria #[registry])
-    | return none
-  unless ← bridgeable φ do return none
+    | return .error .noCriteria
+  unless ← bridgeable φ do return .error (.formula (← notBridgeable φ))
   let criteria ← criteriaOf registry inst
   let hbTy ← mkEq (← mkAppM ``TraceFormula.bridgeableB #[φ]) (mkConst ``Bool.true)
   let hb ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) hbTy
-  return some { inst, criteria, hb }
+  return .ok { inst, criteria, hb }
 
-/-- The redundancy criteria a goal with statement `st` is entered over non-redundant traces with,
-if it admits them (see above). -/
-def nonRedundantCriteria? (st : PropertyStatement) : MetaM (Option Expr) := do
-  match st with
-  | .holds (some registry) φ => return (← bridge? registry φ).map (·.criteria)
-  | .holdsNonRedundant _ R _ => return some R
-  | _ => return none
-
-/-- The mode a goal is entered in by `refute_enter`, which has no plan, and by
-`check_open_partial`, whose open leaves the user proves: over non-redundant traces when it admits
-them. -/
-def preferredMode (g : MVarId) : MetaM EntryMode := do
-  let admits := (← nonRedundantCriteria? (← readStatement (← g.getType))).isSome
-  return if admits then .nonRedundant else .allTraces
-
-/-- The plan uses a reduction that needs non-redundant traces (`Plan.needsNonRedundant`),
-evaluated in the kernel. -/
-def planNeedsNonRedundant (plan : Expr) : MetaM Bool := do
-  let needs ← mkAppM ``Plan.needsNonRedundant #[← instantiateMVars plan]
-  return (← kernelWhnf needs).isConstOf ``Bool.true
-
-/-- The mode a goal is proved in by the plan `plan`: over every trace, unless the plan uses a
-reduction that needs non-redundant traces. -/
-def planMode (tactic : String) (g : MVarId) (plan : Expr) : MetaM EntryMode := do
-  unless ← planNeedsNonRedundant plan do
-    return .allTraces
-  if (← nonRedundantCriteria? (← readStatement (← g.getType))).isSome then return .nonRedundant
-  throwError "{tactic}: the plan uses a reduction that is sound only on non-redundant traces, and \
-    this goal neither is stated over them nor bridges to them"
+/-- **The error of an entry the bridge does not apply to**: `tactic` works over non-redundant
+traces only, the bridge does not take the lemma there, and there are two ways forward: state the
+lemma over non-redundant traces, or prove it over every trace with `certify_all_traces`. -/
+def bridgeRejection (tactic : String) : BridgeObstacle → MessageData
+  | .formula why =>
+      m!"{tactic}: this lemma is stated over every trace, and the bridge to non-redundant \
+        traces does not apply to it: {why}.\n\
+        `{tactic}` works over non-redundant traces only.  Either state the lemma over them, as \
+        `ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over \
+        every trace with `certify_all_traces`."
+  | .noCriteria =>
+      m!"{tactic}: this lemma is stated over every trace, and the bridge to non-redundant \
+        traces does not apply to it: the model has no redundancy criteria (its registry has no \
+        `HasRedundancyCriteria` instance).\n\
+        `{tactic}` works over non-redundant traces only.  Either declare the model's criteria, \
+        or state the lemma over the traces explicit criteria `R` keep, as \
+        `TraceFormula.HoldsNonRedundant registry R φ`, or prove it over every trace with \
+        `certify_all_traces`."
 
 /-- Close `g` by `h.mpr ?new`, for `h : A ↔ B` whose `A` is `g`'s statement; return `?new : B`. -/
 private def replaceByMpr (g : MVarId) (h : Expr) : MetaM MVarId := do
@@ -827,33 +810,46 @@ private def replaceByMpr (g : MVarId) (h : Expr) : MetaM MVarId := do
   g.assign (← mkAppM ``Iff.mpr #[h, g'])
   return g'.mvarId!
 
-/-- Close a goal `φ.HoldsNonRedundant registry R` by `holdsNonRedundant_of_holds ?new`; return
-`?new : φ.Holds registry`, the goal over every trace. -/
-private def holdsOfHoldsNonRedundant (g : MVarId) (registry R φ : Expr) : MetaM MVarId := do
-  let g' ← mkFreshExprSyntheticOpaqueMVar (← mkAppM `Tamalean.Core.TraceFormula.Holds #[registry, φ])
-    (← g.getTag)
-  g.assign (← mkAppOptM `Tamalean.Core.TraceFormula.holdsNonRedundant_of_holds
-    #[none, some registry, some R, some φ, some g'])
-  return g'.mvarId!
-
-/-- Move a goal stated over non-redundant traces, or bridgeable to them, to the checker's
-statement over them, `φ.HoldsNonRedundant registry R`.  A lemma over every trace crosses the bridge
-only through its gate (`bridge?`), whatever mode the caller asked for. -/
-private def nonRedundantTarget (g : MVarId) : PropertyStatement → MetaM MVarId
+/-- Move a goal stated over non-redundant traces, or over every trace, to the checker's statement
+over non-redundant traces, `φ.HoldsNonRedundant registry R`.  A lemma over every trace crosses the
+bridge, through its gate (`bridge?`), or is rejected (`bridgeRejection`); `tactic` names the
+tactic in the error. -/
+private def nonRedundantTarget (tactic : String) (g : MVarId) : PropertyStatement → MetaM MVarId
   | .holds (some registry) φ => do
       -- the bridge: `ModuloTheory.Holds registry φ ↔ φ.HoldsNonRedundant registry R`, with the
       -- evidence its gate produced
-      let some b ← bridge? registry φ
-        | throwError "check: the bridge to non-redundant traces does not apply to this goal (the \
-            option `tamalean.redundancyBridge` is off, the registry has no \
-            `HasRedundancyCriteria` instance, or the formula is not bridgeable)"
-      replaceByMpr g
-        (← mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
-          #[none, some registry, none, some b.inst, some φ, some b.hb])
+      match ← bridge? registry φ with
+      | .error why => throwError (bridgeRejection tactic why)
+      | .ok b =>
+          replaceByMpr g
+            (← mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
+              #[none, some registry, none, some b.inst, some φ, some b.hb])
+  | .holdsNormalized registry φ => do
+      -- the same bridge from the normalized statement: `φ.Holds registry ↔ …`
+      match ← bridge? registry φ with
+      | .error why => throwError (bridgeRejection tactic why)
+      | .ok b =>
+          replaceByMpr g
+            (← mkAppM `Tamalean.Core.RedundancyCriteria.holds_iff #[b.criteria, b.hb])
   | .holdsNonRedundant registry R φ => do
       g.replaceTargetDefEq (← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[registry, R, φ])
-  | _ => throwError "check: this goal is not stated over non-redundant traces, and does not \
-      bridge to them"
+  | .holds none _ =>
+      throwError "{tactic}: this lemma is stated modulo equations that are not a registry's \
+        (`ModuloTheory.equations registry`), and `{tactic}` works over the non-redundant traces \
+        of a registry"
+  | .shallow =>
+      throwError "{tactic}: this goal is the checker's shallow reading of a lemma \
+        (`tamarinCheckerProperty`), which names no formula, and the bridge to non-redundant \
+        traces takes one.\n\
+        `{tactic}` works over non-redundant traces only.  State the lemma by its formula: over \
+        every trace, as `tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge \
+        takes there when it applies, or over non-redundant traces, as \
+        `ModuloTheory.HoldsNonRedundant registry φ`."
+  | .other =>
+      throwError "{tactic}: this goal is not a lemma the tactic reads: a lemma over every trace \
+        (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) or over non-redundant \
+        traces (`ModuloTheory.HoldsNonRedundant registry φ`, \
+        `TraceFormula.HoldsNonRedundant registry R φ`)"
 
 /-- Close a goal `φ.HoldsNonRedundant registry R` by `HoldsNonRedundant.intro ?new`; return
 `?new : ∀ dt, DetailedTraces dt → FreshUnique dt → R.NonRedundant dt → …`, the valid trace's two
@@ -913,82 +909,41 @@ private def enterCheckerStatement (g : MVarId) (nonRedundant : Bool) :
   let (fvars2, hAnd, g3) ← introPrefixAndAntecedent g2
   return (fvars1 ++ fvars2, hAnd, g3)
 
-/-- Enter a goal over all traces, in the modulo-`E` or the shallow shape (`enterPropertyGoal`). -/
-private def enterOverAllTraces (g : MVarId) :
-    Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
-  let tgt ← whnfR (← g.getType)
-  match tgt.getAppFnArgs with
-  | (`Tamalean.Core.ModuloTheory.Holds, _) | (`Tamalean.Core.TraceFormula.HoldsE, _) =>
-      -- modulo-E shape: spend faithfulness, then unfold the interpreter
-      -- `ModuloTheory.Holds` is an abbreviation for `HoldsE`, so the goal may present as
-      -- either; spend faithfulness in both cases.
-      -- A goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to
-      -- the `ModuloTheory.Holds` it names, so that the bridge's rewrite finds it.
-      let g ← do
-        let t ← instantiateMVars (← g.getType)
-        if t.isAppOf `Tamalean.Core.ModuloTheory.Holds ||
-            t.isAppOf `Tamalean.Core.TraceFormula.HoldsE then
-          pure g
-        else g.replaceTargetDefEq (← exposeHolds t)
-      let g ← do
-        let (gs, _) ← Lean.Elab.runTactic g
-          (← `(tactic| rw [$(mkCIdent `Tamalean.Core.ModuloTheory.holds_iff):term]))
-        match gs with
-        | [g'] => pure g'
-        | _ => throwError "check: the modulo-E bridge did not leave a single goal"
-      enterCheckerStatement g (nonRedundant := false)
-  | (`Tamalean.Core.TraceFormula.Holds, _) =>
-      -- over every normalized trace: the checker's own statement
-      enterCheckerStatement g (nonRedundant := false)
-  | _ =>
-      -- shallow shape, as `tamarinCheckerProperty` produces it: the outer binders stop at
-      -- the (unreduced) `forallTraces` application
-      let (fvars1, g1) ← g.intros
-      let g1u ← try g1.deltaTarget (· == `Tamalean.Core.GRuleRegistry.forallTraces)
-        catch _ => pure g1
-      let (fvars2, g2) ← g1u.introN 3
-      let (fvars3, hAnd, g3) ← introPrefixAndAntecedent g2
-      -- this reading states the message binders bare, where the refutation binds their normal
-      -- forms; only an antecedent of actions pins them, through the plan's observation patterns
-      g3.withContext do
-        for h in ← splitAntecedent g3 (.fvar hAnd) do
-          let ty ← whnfR (← inferType h)
-          unless ty.isAppOf `Tamalean.Core.GRuleRegistry.actionAtIdx
-              || ty.isAppOf `Tamalean.Core.GDetailedTrace.actionAtIdx do
-            throwError "check: in the checker's reading (`tamarinCheckerProperty`) the \
-              antecedent may only observe actions, but it has the conjunct{indentExpr ty}\n\
-              state the property with `tamarinProperty` to use equalities, orderings or \
-              negations there"
-      return (fvars1 ++ fvars2 ++ fvars3, hAnd, g3)
+/-- **Enter a property goal over non-redundant traces**, for `tactic`: a statement over them as
+it is, a lemma over every trace through the bridge, where it applies, and an error that says
+what to do where it does not (see "The traces a goal is entered over").
 
-/-- Enter a property goal, in any of its shapes.
+The trace binders `dt`, `htr`, `hfu` are introduced, and `hnonredundant : R.NonRedundant dt`;
+then the interpreter is unfolded, and exactly the formula's universal prefix and its antecedent
+are introduced (`introPrefixAndAntecedent`): the consequent stays the goal, whatever its shape.
 
-* the **shallow** shape `∀ x⃗ i⃗, registry.forallTraces fun dt => hyp → conseq`, as
-  `tamarinCheckerProperty` produces it: intro the binders, unfold `forallTraces`, intro
-  `dt`/`htr`/`hfu` and the antecedent;
-* the **modulo-`E`** shape `ModuloTheory.Holds registry φ` (`tamarinProperty`): rewrite
-  with `ModuloTheory.holds_iff` — this is where the registry's faithfulness to `E` is
-  spent — then unfold the interpreter and enter the formula's universal prefix and its
-  antecedent.  A statement over non-redundant traces (`ModuloTheory.HoldsNonRedundant`,
-  `TraceFormula.HoldsNonRedundant`) is entered through `holdsNonRedundant_of_holds`.
-
-With `mode := .nonRedundant` the goal is entered over non-redundant traces instead (see above),
-and the trace binders are followed by `hnonredundant : R.NonRedundant dt`.
-
-In every shape exactly the universal prefix and the antecedent are introduced
-(`introPrefixAndAntecedent`): the consequent stays the goal, whatever its shape.
-
-Returns the introduced free variables (so the caller can find `DetailedTraces`/`FreshUnique`,
-and `NonRedundant`, by type), the antecedent hypothesis, and the resulting goal. -/
-def enterPropertyGoal (g : MVarId) (mode : EntryMode := .allTraces) :
+Returns the introduced free variables (so the caller can find `DetailedTraces`, `FreshUnique`
+and `NonRedundant` by type), the antecedent hypothesis, and the resulting goal. -/
+def enterPropertyGoal (tactic : String) (g : MVarId) :
     Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
   let st ← readStatement (← g.getType)
-  match mode, st with
-  | .nonRedundant, _ => enterCheckerStatement (← nonRedundantTarget g st) (nonRedundant := true)
-  | .allTraces, .holdsNonRedundant registry R φ =>
-      let g ← nonRedundantTarget g st
-      enterCheckerStatement (← holdsOfHoldsNonRedundant g registry R φ) (nonRedundant := false)
-  | .allTraces, _ => enterOverAllTraces g
+  enterCheckerStatement (← nonRedundantTarget tactic g st) (nonRedundant := true)
+
+/-- **Enter a lemma over every trace on every valid trace**, for `certify_all_traces`:
+`ModuloTheory.Holds registry φ` through `ModuloTheory.holds_iff`, which is where the registry's
+faithfulness to its equations is spent, and `TraceFormula.Holds registry φ` as it is.  The trace
+binders `dt`, `htr`, `hfu` are introduced, and no `hnonredundant`; the rest is as in
+`enterPropertyGoal`. -/
+def enterOverEveryTrace (g : MVarId) :
+    Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
+  -- a goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to the
+  -- statement it names, so that the rewrite finds it
+  let g ← g.replaceTargetDefEq (← exposeStatement (← instantiateMVars (← g.getType)))
+  match ← readStatement (← g.getType) with
+  | .holds (some _) _ =>
+      let (gs, _) ← Lean.Elab.runTactic g
+        (← `(tactic| rw [$(mkCIdent `Tamalean.Core.ModuloTheory.holds_iff):term]))
+      match gs with
+      | [g'] => enterCheckerStatement g' (nonRedundant := false)
+      | _ => throwError "certify_all_traces: the modulo-E bridge did not leave a single goal"
+  | .holdsNormalized .. => enterCheckerStatement g (nonRedundant := false)
+  | _ => throwError "certify_all_traces: the goal is not a lemma over every trace \
+      (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`)"
 
 /-- The hypothesis `hn : R.NonRedundant dt` among `fvars`, with its criteria `R`: the hypotheses
 of a goal entered over non-redundant traces. -/
@@ -1185,24 +1140,18 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
 surface syntaxes below. -/
 elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent: over all
-  -- traces, unless the plan uses a reduction that needs non-redundant traces.
-  let g ← getMainGoal
-  let mode ← planMode "check" g planExpr
-  let (fvars, hAnd, g2) ← enterPropertyGoal g mode
+  -- Enter the goal over non-redundant traces: intro the trace binders, `hnonredundant`, the
+  -- universal prefix and the antecedent.
+  let (fvars, hAnd, g2) ← enterPropertyGoal "check" (← getMainGoal)
   g2.withContext do
     let s ← reflectSeed "check" g2 fvars hAnd (← collectObsPatterns planExpr)
     let (registry, seed) := (s.registry, s.seed)
-    let nonRedundant? ← if mode == .nonRedundant then nonRedundantHyp? fvars else pure none
-    if mode == .nonRedundant && nonRedundant?.isNone then
-      throwError "check: no `NonRedundant` hypothesis in scope"
+    let some (R, hn) ← nonRedundantHyp? fvars
+      | throwError "check: no `NonRedundant` hypothesis in scope"
     let refTy ← mkAppM ``SourceRefinement #[registry]
     let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
     -- Re-check the supplied plan against this exact normalized seed in the kernel.
-    let chk ← match nonRedundant? with
-      | none => mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
-      | some (R, _) => do
-          mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
+    let chk ← mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
     let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
       -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
       -- reduction of its own, so a plan that does **not** check slipped through here and
@@ -1218,19 +1167,17 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
       else
         throwError "check: plan evaluation got stuck at{indentExpr v}"
     let hrefs ← sourcesCertificate refsExpr
-    s.close fun real => match nonRedundant? with
-      | none =>
-          mkAppM `Tamalean.Core.Refutation.Checker.checkPlan_sound
-            #[registry, refsExpr, hrefs, .fvar s.htr, .fvar s.hfu, planExpr, seed, hchk, real]
-      | some (R, hn) => do
-          mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, hrefs, R,
-            ← mkValidTrace registry s.dt s.htr s.hfu, .fvar hn, planExpr, seed, hchk, real]
+    s.close fun real => do
+      mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, hrefs, R,
+        ← mkValidTrace registry s.dt s.htr s.hfu, .fvar hn, planExpr, seed, hchk, real]
 
-/-- `check plan [using refs]` — prove a `tamarinProperty` goal by the plan `plan`, which the
-kernel checks.  Without `using`, with the registry's registered `DefaultSources` (the raw
-auto-computed sources if the protocol registered none); with it, with the certified
-source refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either
-list needs its certificate (`CertifiedSources`). -/
+/-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over
+non-redundant traces, by the plan `plan`, which the kernel checks over non-redundant traces
+(`checkPlanR`).  A lemma over every trace is taken there through the bridge, and refused where
+the bridge does not apply.  Without `using`, with the registry's registered `DefaultSources` (the
+raw auto-computed sources if the protocol registered none); with it, with the certified source
+refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either list needs
+its certificate (`CertifiedSources`). -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
 macro_rules
@@ -1242,8 +1189,8 @@ macro_rules
 ## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
 
 The reduction spine is checked exactly as in `check` (kernel evaluation of
-`checkPlanLeaves`), but leaves the plan checker's closer (`checkCloserT`) cannot discharge become
-ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
+`checkPlanLeavesR`), but leaves the plan checker's closer (`checkCloserR`) cannot discharge
+become ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
 fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
 -/
 
@@ -1294,7 +1241,7 @@ the goal left is `CtxRealized registry dt seed → False`, with the trace's hypo
 no `hnonredundant`.  A plan closes it through `checkPlan_sound`, on every valid trace: there are
 no step tactics over every trace. -/
 def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
-  let (fvars, hAnd, g2) ← enterPropertyGoal (← getMainGoal) .allTraces
+  let (fvars, hAnd, g2) ← enterOverEveryTrace (← getMainGoal)
   let leaf ← g2.withContext do
     let s ← reflectSeed "certify_all_traces" g2 fvars hAnd #[]
     let leafTy ← mkArrow
@@ -1369,7 +1316,7 @@ def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
       | simp_all))
 
 /-- Hybrid elaborator core: identical to `check_with_sources` up to seed
-realization, then applies `leavesClosed_sound` and realizes each open leaf as
+realization, then applies `leavesClosedR_sound` and realizes each open leaf as
 a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
 every leaf; with `true` the realized leaves are left as ordinary goals for
 the user's own tactics.
@@ -1381,35 +1328,24 @@ none` seeds the trivial plan `.close .contra`, so with `deReflect := false` the
 single exposed goal is `CtxRealized registry dt seed → False` (or none, if the
 seed is already contradictory).
 
-The goal is entered over the traces `mode?` names, or else as the tactics decide (see "The
-traces a goal is entered over"): over non-redundant traces when it admits them and there is no
-plan, or the user proves the plan's leaves (`partialLeaves`), who may use `hnonredundant` there;
-over every trace for a plan that uses no reduction needing non-redundant traces.  `check_open`'s
-leaf cocktail does not see `hnonredundant`. -/
-def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
-    (refsStx : Syntax) (planStx? : Option Syntax) (mode? : Option EntryMode := none) :
-    Lean.Elab.Tactic.TacticM Unit := do
+The goal is entered over non-redundant traces, as `tactic`'s (see "The traces a goal is entered
+over"), and the hypothesis `hnonredundant` is in scope of the leaves that are left as goals.
+`check_open`'s leaf cocktail does not see it. -/
+def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
+    (refsStx : Syntax) (planStx? : Option Syntax) : Lean.Elab.Tactic.TacticM Unit := do
   let g ← getMainGoal
-  -- A supplied plan is elaborated first: which traces the goal is entered over depends on it.
   let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
-  let mode ← match mode?, plan? with
-    | some mode, _ => pure mode
-    | none, none => preferredMode g
-    | none, some plan => do
-        if partialLeaves && (← preferredMode g) == .nonRedundant then pure .nonRedundant
-        else planMode "check_open" g plan
-  let (fvars, hAnd, g2) ← enterPropertyGoal g mode
-  let (leafGoals, hnonredundant?) ← g2.withContext do
+  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
+  let (leafGoals, hnonredundant) ← g2.withContext do
     -- Resolve the plan: an explicit plan term, or the trivial `.close .contra` used by
     -- `refute_enter` to expose the raw seed (it has no observation patterns).
     let obsPats ← match plan? with
       | some plan => collectObsPatterns plan
       | none => pure #[]
-    let s ← reflectSeed "check_open" g2 fvars hAnd obsPats
+    let s ← reflectSeed tactic g2 fvars hAnd obsPats
     let (sig, registry, dt, seed) := (s.sig, s.registry, s.dt, s.seed)
-    let nonRedundant? ← if mode == .nonRedundant then nonRedundantHyp? fvars else pure none
-    if mode == .nonRedundant && nonRedundant?.isNone then
-      throwError "check_open: no `NonRedundant` hypothesis in scope"
+    let some (R, hn) ← nonRedundantHyp? fvars
+      | throwError "{tactic}: no `NonRedundant` hypothesis in scope"
     let planExpr ← match plan? with
       | some plan => pure plan
       | none =>
@@ -1418,15 +1354,13 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     let refTy ← mkAppM ``SourceRefinement #[registry]
     let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
     -- evaluate the spine, collecting open leaves
-    let scrut ← match nonRedundant? with
-      | none => mkAppM ``checkPlanLeaves #[registry, refsExpr, seed, planExpr]
-      | some (R, _) => do
-          mkAppM ``checkPlanLeavesR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
+    let D ← criteriaData R
+    let scrut ← mkAppM ``checkPlanLeavesR #[registry, refsExpr, D, seed, planExpr]
     let scrutV ← kernelWhnf scrut
     let leavesExpr ← match_expr scrutV with
       | Option.some _ l => pure l
-      | Option.none _ => throwError "check_open: the plan's reduction spine was rejected"
-      | _ => throwError "check_open: spine evaluation stuck at{indentExpr scrutV}"
+      | Option.none _ => throwError "{tactic}: the plan's reduction spine was rejected"
+      | _ => throwError "{tactic}: spine evaluation stuck at{indentExpr scrutV}"
     let leaves ← peelList leavesExpr
     let litLeaves ← ((leaves.mapM (literalCtx sig)) : MetaM (Array Expr))
     -- per-leaf obligations `CtxRealized registry dt leafᵢ → False`
@@ -1439,7 +1373,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       let m ← mkFreshExprMVar obTy
       leafMVars := leafMVars.push m.mvarId!
       leafPfs := leafPfs.push m
-    -- `hclosed : LeavesClosed …` from the per-leaf proofs: build the
+    -- `hclosed : LeavesClosedR …` from the per-leaf proofs: build the
     -- `∀ l ∈ [lit₁, …], CtxRealized … l → False` proof by folding
     -- `List.forall_mem_cons` from the right, then coerce by defeq.
     let ctxTy ← mkAppM ``Ctx #[sig]
@@ -1456,29 +1390,20 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
       let iff ← mkAppOptM ``List.forall_mem_cons #[some ctxTy, some P, some hd, some tailList]
       acc ← mkAppM ``Iff.mpr #[iff, pair]
       tailList ← mkAppM ``List.cons #[hd, tailList]
-    let closedTy ← match nonRedundant? with
-      | none =>
-          mkAppM `Tamalean.Core.Refutation.Checker.LeavesClosed
-            #[registry, refsExpr, dt, seed, planExpr]
-      | some (R, _) => do
-          mkAppM `Tamalean.Core.Refutation.Checker.LeavesClosedR
-            #[registry, refsExpr, ← criteriaData R, dt, seed, planExpr]
-    -- the rebuilt obligations are validated against `LeavesClosed` by the
+    let closedTy ← mkAppM `Tamalean.Core.Refutation.Checker.LeavesClosedR
+      #[registry, refsExpr, D, dt, seed, planExpr]
+    -- the rebuilt obligations are validated against `LeavesClosedR` by the
     -- kernel when the declaration is accepted (the hint below); checking here
     -- too would run the full spine evaluation one extra time
     let hclosed ← mkExpectedTypeHint acc closedTy
     let hrefs ← sourcesCertificate refsExpr
     -- by_contra wrapper, as in `check`: the leaf goals are made outside it, so they do not
     -- capture the negated goal
-    s.close fun real => match nonRedundant? with
-      | none =>
-          mkAppM `Tamalean.Core.Refutation.Checker.leavesClosed_sound
-            #[registry, refsExpr, hrefs, .fvar s.htr, .fvar s.hfu, seed, planExpr, hclosed, real]
-      | some (R, hn) => do
-          mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
-            #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
-              seed, planExpr, hclosed, real]
-    pure (leafMVars, nonRedundant?.map (·.2))
+    s.close fun real => do
+      mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
+        #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
+          seed, planExpr, hclosed, real]
+    pure (leafMVars, hn)
   -- interactive mode: leave the raw reflected leaf obligations as goals
   if !deReflect then
     Lean.Elab.Tactic.setGoals leafGoals.toList
@@ -1487,9 +1412,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
   let mut leftover : Array MVarId := #[]
   for m in leafGoals, k in [0:leafGoals.size] do
     -- the cocktail works without `hnonredundant`; the user's own leaf proofs keep it
-    let m ← match hnonredundant? with
-      | some hn => if partialLeaves then pure m else m.clear hn
-      | none => pure m
+    let m ← if partialLeaves then pure m else m.clear hnonredundant
     Lean.Elab.Tactic.setGoals [m]
     leafPreludeStx
     let realized ← Lean.Elab.Tactic.getGoals
@@ -1506,17 +1429,18 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
   Lean.Elab.Tactic.setGoals leftover.toList
 
 elab "check_open_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore false true refsStx (some planStx.raw)
+  checkOpenCore false true "check_open" refsStx (some planStx.raw)
 
 elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore true true refsStx (some planStx.raw)
+  checkOpenCore true true "check_open_partial" refsStx (some planStx.raw)
 
 /-- `check_open plan [using refs]` — hybrid check: the kernel checks the plan's spine, and the
 fixed leaf cocktail closes the leaves it leaves open.  Sources as for `check`. -/
 syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
 
 /-- `check_open_partial plan [using refs]` — escape-hatch mode: verify the spine, realize every open
-leaf, and leave the realized goals (`tv`, `iv`, `henv` in scope) to the user's own tactics. -/
+leaf, and leave the realized goals (`tv`, `iv`, `henv` and `hnonredundant` in scope) to the user's
+own tactics. -/
 syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
 macro_rules

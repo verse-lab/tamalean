@@ -171,7 +171,8 @@ theorem running_implies_fresh :
   certify_leaf
 
 set_option maxRecDepth 8000 in
-/-- The same by `certify`, whose plan needs no non-redundant traces. -/
+/-- The same by `certify`, which crosses the same bridge and has its plan checked over the same
+traces. -/
 theorem running_implies_fresh_certify :
     tamarinProperty
       All I R n #i.
@@ -261,8 +262,10 @@ run_meta do
       ``leavesClosedR_sound] do
     unless consts.contains c do throwError "the proof of running_implies_fresh does not mention {c}"
   let consts ← proofConstants ``running_implies_fresh_certify
-  if consts.contains ``RedundancyCriteria.NonRedundant then
-    throwError "the proof of running_implies_fresh_certify goes through non-redundant traces"
+  for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``declared,
+      ``checkPlanR_sound] do
+    unless consts.contains c do
+      throwError "the proof of running_implies_fresh_certify does not mention {c}"
 
 -- Lean's axioms only.
 run_meta do

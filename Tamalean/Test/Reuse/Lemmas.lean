@@ -12,6 +12,11 @@ action `KU t` it must have been (`Reduction.kuLog`).  The instance's consequence
 (`openExistsMsg`, `openExistsFormula`), and a disjunction that genuinely branches waits until
 the protocol moves are done.
 
+A reusable lemma has to hold on every valid trace (`ReusableLemma.Holds`).  The lemmas on `KU`
+below, which the bridge to non-redundant traces does not take, are therefore proved over every
+trace, by `certify_all_traces`, and then seeded into proofs that `certify` makes over
+non-redundant traces.
+
 * Nonce secrecy proves a corollary with no sources at all: `certify using []` alone fails on the
   first attacker fact (`KU(senc(pair($1, ?2), ?7))` has no source); with the lemma the plan has
   four steps.
@@ -72,7 +77,7 @@ def leafPlanTags (tactic : String) : TacticM (List String) := do
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
     let refs ← elabRefs registry none
-    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ← searchCriteria registry, ctx]) with
+    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ← searchCriteria, ctx]) with
     | some tags => return tags
     | none => throwError "{tactic}: the search finds no plan here"
 
@@ -128,7 +133,7 @@ theorem secrecy_KU :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & KU(s) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
-  certify
+  certify_all_traces
 
 /-- `secrecy_KU`, ready to be seeded. -/
 def secrecyKU : ReusableLemma registry :=
@@ -146,7 +151,7 @@ theorem secrecy_KU_ordered :
     tamarinProperty
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex #r. Reveal(I) @ #r & #r < #j := by
-  certify
+  certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- Nonce secrecy from `secrecy_KU`: a guard of two actions, completed by logging `KU(s)`. -/
@@ -217,15 +222,16 @@ theorem secrecy_KU_ordered_honest :
     tamarinProperty
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
-  certify with [secrecyKU]
+  certify_all_traces with [secrecyKU]
 
 set_option maxRecDepth 8000 in
-/-- The same proof, checked to solve the `KU(n)` action through the sources of the reachable
-`KU(n)` (`kuFact`) and to use instances (`instantiate`). -/
+/-- The same lemma over non-redundant traces, where a goal is entered by hand, checked to solve
+the `KU(n)` action through the sources of the reachable `KU(n)` (`kuFact`) and to use instances
+(`instantiate`).  The lemma seeded there is one proved over every trace. -/
 example :
-    tamarinProperty
-      All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j) := by
   refute_enter
   reuse [secrecyKU]
   guard_plan_steps "kuFact" "instantiate"
@@ -241,7 +247,7 @@ theorem first_message_KU :
     tamarinProperty
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j) := by
-  certify
+  certify_all_traces
 
 /-- `first_message_KU`, ready to be seeded. -/
 def firstMessageKU : ReusableLemma registry :=
