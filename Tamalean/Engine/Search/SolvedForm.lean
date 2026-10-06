@@ -815,15 +815,14 @@ def supplied : GFact Sig → Bool
 
 /-- **What the derivation of a fact still waits for**: the first fact a step of the leaf must
 conclude, and the state does not hold, among what `ensure` will need for `f`: `f` itself if a
-step must conclude it, the output an extraction starts from (unless its `KD` is known), and what
-the ingredients of the fact's explanation, or the arguments of an application it builds, wait
-for. -/
+step must conclude it, and what the ingredients of the fact's explanation, or the arguments of
+an application it builds, wait for.  An output is waited for until the state holds it or its `KD`
+is known: an output the attacker has received was in the state, and a derivation that starts
+from it resumes from what is known. -/
 def needs (env : Env Sig) (s : Built Sig) : Nat → GFact Sig → Option (GFact Sig)
   | 0, _ => none
   | fuel + 1, f =>
-      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? fun g => match g with
-        | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
-        | g => needs env s fuel g
+      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel)
       match f with
       | .KU t =>
           if s.known.ku.contains t || t.freshFree || s.known.kd.contains t then none
@@ -837,6 +836,7 @@ def needs (env : Env Sig) (s : Built Sig) : Nat → GFact Sig → Option (GFact 
           else (env.explained.find? (·.fact == .KD t)).bind ingredients
       | .In t => if s.holds (.In t) then none else needs env s fuel (.KU t)
       | .Fr _ => none
+      | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
       | f => if s.holds f then none else some f
 
 /-- **The first fact the class `g` waits for**: a premise of its step, or a fact the context
