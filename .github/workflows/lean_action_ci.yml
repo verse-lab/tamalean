@@ -43,7 +43,7 @@ jobs:
       # cache tool.  Mathlib's own build is not in it.  It is 6.7 GB, of which this project imports
       # about 0.9 GB, and Mathlib's server has it: the next step fetches the part we need.
       - name: Restore the build cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: |
             .lake/build
@@ -76,7 +76,7 @@ jobs:
       # failed, so that the next run starts from what did build.
       - name: Save the build cache
         if: success() || failure()
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: |
             .lake/build
