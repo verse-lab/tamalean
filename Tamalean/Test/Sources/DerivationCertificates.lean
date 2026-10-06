@@ -363,7 +363,7 @@ theorem threaded_run : ∃ s', Derivation.Run registry D (fun _ => True) network
       some (piece₃.1, piece₃.2) := some_getD (by decide +kernel) ([], {})
   have hag := nothing_agrees network
   -- the key: received and coerced
-  obtain ⟨s₁, r₁, y₁, c₁⟩ := DerivationShape.run_sound structural _ hag
+  obtain ⟨s₁, r₁, y₁, c₁⟩ := DerivationShape.run_sound structural _ rfl hag
     (s := network) (ingredients := [GFact.Out psk])
     ⟨.inl (by simp [network]), fun _ h => (nomatch h)⟩ (normalized _ (by decide +kernel))
     (destructorFree_KU (by decide)) (wellFormed_KU (by decide)) h₁
@@ -381,7 +381,7 @@ theorem threaded_run : ∃ s', Derivation.Run registry D (fun _ => True) network
         rw [← ho] at h
         exact absurd h (by decide)
   -- the payload: the message received, decrypted, and the pair rebuilt
-  obtain ⟨s₂, r₂, -, -⟩ := DerivationShape.run_sound structural _ (r₁.agrees hag)
+  obtain ⟨s₂, r₂, -, -⟩ := DerivationShape.run_sound structural _ rfl (r₁.agrees hag)
     (ingredients := [GFact.Out m1, GFact.KU psk])
     ⟨.inl hm1, fun g hg => by
       rw [List.mem_singleton.mp hg]
@@ -389,7 +389,7 @@ theorem threaded_run : ∃ s', Derivation.Run registry D (fun _ => True) network
     (normalized _ (by decide +kernel)) (destructorFree_KU (by decide))
     (wellFormed_KU (by decide)) h₂
   -- the message: its `KD` is known, so the lift alone
-  obtain ⟨s₃, r₃, y₃, -⟩ := DerivationShape.run_sound structural _
+  obtain ⟨s₃, r₃, y₃, -⟩ := DerivationShape.run_sound structural _ rfl
     (r₂.agrees (r₁.agrees hag)) (ingredients := [GFact.Out m1])
     ⟨.inr (by decide +kernel), fun _ h => (nomatch h)⟩ (normalized _ (by decide +kernel))
     (destructorFree_KU (by decide)) (wellFormed_KU (by decide)) h₃
@@ -428,7 +428,7 @@ theorem tag_built : ∃ s', GSteps registry ⟨{GFact.Out m1}, {GFact.KU psk}⟩
     (traceOfD registry tagPiece.1) s' ∧ GFact.KU one ∈ s'.persistent := by
   have h : (DerivationShape.extract [(12, 0), (10, 0)]).run registry D {} (.KD one)
       [.Out m1, .KU psk] = some (tagPiece.1, tagPiece.2) := some_getD (by decide +kernel) ([], {})
-  obtain ⟨s', r, y, -⟩ := DerivationShape.run_sound structural _
+  obtain ⟨s', r, y, -⟩ := DerivationShape.run_sound structural _ rfl
     (s := ⟨{GFact.Out m1}, {GFact.KU psk}⟩) (ingredients := [GFact.Out m1, GFact.KU psk])
     (nothing_agrees _)
     ⟨.inl (Multiset.mem_singleton_self _), fun g hg => by

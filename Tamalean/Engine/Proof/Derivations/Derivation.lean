@@ -46,6 +46,16 @@ facts.  So a result `some steps` never depends on the path being the right one, 
 without the rule a shape needs (`coerce`, `pub`, `irecv`, a construction or a projection rule)
 gives `none`.
 
+**Modulo the equations.**  In a model with an equational builtin a path may cross a symbol of
+the theory: the attacker receives `<~s, ~t> ⊕ ~m`, cancels `~m`, which he knows, and projects.
+The cancellation is a step of the theory's deconstruction rule (`AttackerRules.kdTheoryRule`:
+`d_xor_0` is `[KD x, KU y] --> [KD x ⊕ y]`), with the current term for `x` and a key for `y`.
+The term it reaches is no argument of the current term: it is what the rule concludes at the
+instance, after normalization.  The shapes `extractModulo` and `extractLiftModulo` have such
+paths (`moduloD?`): a step names its rule and the keys that are its `KU` premises.  Everything
+else is as for `extract` and `extractLift`: the receipt, the resumption at a known `KD`, the
+lift.
+
 This file is data: the steps, for the search and the tactics.  That the steps run and meet the
 criteria on single steps is the cases' certificate, in the proof library.
 -/
@@ -154,6 +164,49 @@ def deconD? (avail : List (GFact Sig)) (r i : Nat) (cur : Sig.GTerm) :
           | none => none
       | _, _ => none
   | _, _ => none
+
+/-- The term of a `KU` fact pattern. -/
+def kuPat? : GFactPattern Sig → Option Sig.GTermPattern
+  | .KU p => some p
+  | _ => none
+
+/-- The term of a `KU` fact. -/
+def kuTerm? : GFact Sig → Option Sig.GTerm
+  | .KU t => some t
+  | _ => none
+
+/-- **One deconstruction step of a path modulo the equations**: rule `r` of the registry, from
+`KD cur`, with the facts of `avail` at `keys` as its `KU` premises, in the rule's order.  The
+rule's one `KD` premise is matched against `cur`, and its `KU` premises against the keys: that
+is the instance, and the term it concludes `KD` of is returned with the step.  For
+`d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]`, it is `cur ⊕ key`, normalized: `cur` without the
+summands of `key`.  The step is checked at this instance as `deconD?` checks its own: every key
+is a `KU` of `avail`, the rule logs nothing, its side conditions hold, it concludes that `KD`
+and nothing else, and its other premises are among `avail`. -/
+def moduloD? (avail : List (GFact Sig)) (r : Nat) (keys : List Nat) (cur : Sig.GTerm) :
+    Option (StepD Sig × Sig.GTerm) :=
+  match registry.rules[r]? with
+  | some rule =>
+      match rule.rule.premises.filterMap kdPat? with
+      | [carrier] =>
+          let named := keys.filterMap fun k => avail[k]?.bind kuTerm?
+          let bound := ((rule.rule.premises.filterMap kuPat?).zip named).foldl
+            (fun σ? pk => σ?.bind (dmatch pk.1 pk.2)) (dmatch carrier cur [])
+          match bound with
+          | some σ =>
+              let st : StepD Sig := ⟨r, valsOf σ⟩
+              match conclusionsOf registry.theory rule st.valuation with
+              | [.KD next] =>
+                  if named.length == keys.length
+                      && rule.rule.actions.isEmpty
+                      && rule.rule.sideConditions.all (condB registry.theory st.valuation)
+                      && (premisesOf registry.theory rule st.valuation).all
+                        (fun P => decide (P = .KD cur) || avail.contains P)
+                  then some (st, next) else none
+              | _ => none
+          | none => none
+      | _ => none
+  | none => none
 
 end Steps
 
@@ -293,6 +346,27 @@ def extractKD (ordered : Bool) (avail : List (GFact Sig)) (o : Sig.GTerm)
       if (all.getLast?.map (·.2)) = some target then emit ordered (resume K all) K else none
   | _, _ => none
 
+/-- The deconstruction steps of a path modulo the equations from `cur` (`moduloD?`), each with
+the term it concludes `KD` of. -/
+def chainModulo? (avail : List (GFact Sig)) :
+    Sig.GTerm → List (Nat × List Nat) → Option (List (StepD Sig × Sig.GTerm))
+  | _, [] => some []
+  | cur, (r, keys) :: rest =>
+      match moduloD? registry avail r keys cur with
+      | some (st, next) => (chainModulo? avail next rest).map ((st, next) :: ·)
+      | none => none
+
+/-- **The extraction modulo the equations**: `extractKD` along a path that may cross a symbol
+of the theory (`chainModulo?`). -/
+def extractKDModulo (ordered : Bool) (avail : List (GFact Sig)) (o : Sig.GTerm)
+    (path : List (Nat × List Nat)) (target : Sig.GTerm) (K : Knowledge Sig) :
+    Option (Piece Sig) :=
+  match irecvD? registry o, chainModulo? registry avail o path with
+  | some st, some steps =>
+      let all := (st, o) :: steps
+      if (all.getLast?.map (·.2)) = some target then emit ordered (resume K all) K else none
+  | _, _ => none
+
 end Extract
 
 end Derivation
@@ -303,7 +377,8 @@ and the ingredient facts, ground, and what the attacker knows before.  `none`: t
 have the shape's form, the registry lacks a rule the shape needs, a step the path names is not
 the deconstruction it stands for at this instance, or there is no non-redundant derivation of
 this shape.  An extraction to `KD` of a term without a fresh name, under the fresh-names
-criterion, gives the construction of its `KU` instead. -/
+criterion, gives the construction of its `KU` instead.  The shapes modulo the equations differ
+from `extract` and `extractLift` in the steps of their paths alone (`extractKDModulo`). -/
 def DerivationShape.run (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (known : Knowledge Sig) :
     DerivationShape → GFact Sig → List (GFact Sig) → Option (Piece Sig)
@@ -323,6 +398,15 @@ def DerivationShape.run (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
       else if t.freshFree then publicKU registry t known
       else
         Piece.andThen (extractKD registry D.kdBeforeKu keys o path t known)
+          (liftKU registry D.transparent t)
+  | .extractModulo path, .KD t, .Out o :: keys =>
+      if D.freshNames && t.freshFree then publicKU registry t known
+      else extractKDModulo registry D.kdBeforeKu keys o path t known
+  | .extractLiftModulo path, .KU t, .Out o :: keys =>
+      if known.ku.contains t then some ([], known)
+      else if t.freshFree then publicKU registry t known
+      else
+        Piece.andThen (extractKDModulo registry D.kdBeforeKu keys o path t known)
           (liftKU registry D.transparent t)
   | _, _, _ => none
 

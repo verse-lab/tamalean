@@ -22,8 +22,15 @@ at an instance of the case is such a run, from every state that supplies the cas
 facts and that the knowledge agrees with, to a state that yields the queried fact, and that the
 knowledge it returns is the knowledge the run ends with.  It is proved per shape of derivation
 and not per case (`DerivationShape.run_sound`): `run` checks the steps it emits at the instance,
-so the certificate holds for every case that records a derivation, over a structural normalizer
-(`FactSourceCase.derivationSound`).
+so the certificate holds for every case that records a derivation whose path crosses no symbol
+of the theory, over a structural normalizer (`FactSourceCase.derivationSound`).
+
+**The shapes modulo the equations** (`extractModulo`, `extractLiftModulo`,
+`DerivationShape.modulo`) have no certificate here, and the statements below exclude them.  A
+step of a deconstruction rule of the theory reaches a term that is no argument of the term it
+deconstructs, which the proof for an extraction uses (`Chain.subterm`), and a model with such
+rules has no structural normalizer.  Their steps are still checked at the instance by `run`, and
+a trace built from them is checked as every witness is.
 
 Three points where the statement follows what `run` does:
 
@@ -1647,11 +1654,13 @@ theorem run_extractLift (hs : registry.theory.ConstructorStructural) {path : Lis
       | _ => simp [DerivationShape.run] at h
 
 /-- **A recorded derivation runs.**  Over a structural normalizer, at a well-formed instance
-built from constructors: from a state that supplies the ingredient facts and that the knowledge
-agrees with, the steps `run` returns are a derivation run (`Derivation.Run`) to a state that
-yields the queried fact, with the knowledge `run` returns, and they consume nothing but the
-output of the first ingredient fact. -/
+built from constructors, for a shape that is no extraction modulo the equations: from a state
+that supplies the ingredient facts and that the knowledge agrees with, the steps `run` returns
+are a derivation run (`Derivation.Run`) to a state that yields the queried fact, with the
+knowledge `run` returns, and they consume nothing but the output of the first ingredient
+fact. -/
 theorem run_sound (hs : registry.theory.ConstructorStructural) (d : DerivationShape)
+    (hd : d.modulo = false)
     {fact : GFact Sig} (hag : known.Agrees s) (hsup : known.Supplies s ingredients)
     (hnorm : ∀ g ∈ ingredients, registry.theory.FactNormalized g)
     (hdf : fact.DestructorFree) (hwf : fact.TermsWellFormed)
@@ -1685,6 +1694,8 @@ theorem run_sound (hs : registry.theory.ConstructorStructural) (d : DerivationSh
           exact run_extractLift hs hag hsup hnorm (hdf t (by simp [GFact.terms]))
             (hwf t (by simp [GFact.terms])) h
       | _ => simp [DerivationShape.run] at h
+  | extractModulo path => simp [DerivationShape.modulo] at hd
+  | extractLiftModulo path => simp [DerivationShape.modulo] at hd
 
 /-- The steps of a derivation are the steps of its run. -/
 theorem steps_eq_some {d : DerivationShape} {fact : GFact Sig} :
@@ -1764,12 +1775,14 @@ theorem quiet : ∀ st ∈ traceOfD registry steps,
 end FactSourceCase.DerivationSound
 
 /-- **Every case that records a derivation has its certificate**, over a structural normalizer,
-whatever the queried fact and the criteria data: `run` checks the steps it emits at the instance
+whatever the queried fact and the criteria data, unless the derivation is an extraction modulo
+the equations: `run` checks the steps it emits at the instance
 (`DerivationShape.run_sound`). -/
 theorem FactSourceCase.derivationSound {registry : GRuleRegistry Sig}
     (hs : registry.theory.ConstructorStructural) (D : CriteriaData Sig) (F : GFactPattern Sig)
-    (c : FactSourceCase Sig) (d : DerivationShape) : c.DerivationSound registry D F d :=
-  ⟨fun _ _ _ _ _ hag hsup hdf hwf h => d.run_sound hs hag hsup (fun g hg => by
+    (c : FactSourceCase Sig) (d : DerivationShape) (hd : d.modulo = false) :
+    c.DerivationSound registry D F d :=
+  ⟨fun _ _ _ _ _ hag hsup hdf hwf h => d.run_sound hs hd hag hsup (fun g hg => by
     obtain ⟨G, -, rfl⟩ := List.mem_map.mp hg
     exact registry.theory.normFact_normalized _) hdf hwf h⟩
 
@@ -1801,16 +1814,17 @@ theorem GRuleRegistry.rawSources_exact (registry : GRuleRegistry Sig) (F : GFact
     (registry.rawSources F).Exact :=
   fun _ h => nomatch h
 
-/-- A refined source query whose every case records a derivation is exact, over a structural
-normalizer. -/
+/-- A refined source query whose every case records a derivation that is no extraction modulo
+the equations is exact, over a structural normalizer. -/
 theorem RefinedSources.exact_of_recorded {registry : GRuleRegistry Sig}
     (hs : registry.theory.ConstructorStructural) {F : GFactPattern Sig}
     {R : RefinedSources registry F}
-    (h : ∀ ctx cases, R.alternatives ctx = some cases → ∀ c ∈ cases, c.derivation.isSome = true) :
+    (h : ∀ ctx cases, R.alternatives ctx = some cases → ∀ c ∈ cases,
+      ∃ d, c.derivation = some d ∧ d.modulo = false) :
     R.Exact := by
   intro ctx cases hcases c hc
-  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (h ctx cases hcases c hc)
-  exact ⟨d, hd, fun D => FactSourceCase.derivationSound hs D F c d⟩
+  obtain ⟨d, hd, hm⟩ := h ctx cases hcases c hc
+  exact ⟨d, hd, fun D => FactSourceCase.derivationSound hs D F c d hm⟩
 
 /-- **The raw sources, refined under a condition, are exact** when the refinement is. -/
 theorem GRuleRegistry.rawSources_dite_exact (registry : GRuleRegistry Sig)

@@ -64,7 +64,26 @@ inductive DerivationShape where
   | extract (path : List (Nat × Nat))
   /-- `extract path`, then lift the position to `KU`. -/
   | extractLift (path : List (Nat × Nat))
+  /-- An extraction whose path may cross a symbol of the equational theory.  Ingredient 0 is
+  `Out o`, the others the keys' `KU`: `irecv`, then one deconstruction step per element of
+  `path`, down to `KD` of the position.  An element is the index of a rule in the registry, and
+  the keys that are the rule's `KU` premises, in the rule's order, where the term it
+  deconstructs does not determine them: their indices among the ingredient facts after the
+  output.  A projection or a decryption names none.  A deconstruction rule of the theory does:
+  `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]`, with `x` the current term and `y` a key, cancels
+  `y` out of the sum.  The step takes `KD` of the current term to `KD` of what the rule
+  concludes at that instance. -/
+  | extractModulo (path : List (Nat × List Nat))
+  /-- `extractModulo path`, then lift the position to `KU`. -/
+  | extractLiftModulo (path : List (Nat × List Nat))
   deriving DecidableEq, Repr
+
+/-- The shape is an extraction modulo the equations: its path may cross a symbol of the theory.
+The certificates of the recorded derivations (`DerivationSound.lean`) are for the other
+shapes. -/
+def DerivationShape.modulo : DerivationShape → Bool
+  | .extractModulo _ | .extractLiftModulo _ => true
+  | _ => false
 
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
