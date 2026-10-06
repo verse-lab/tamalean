@@ -138,10 +138,16 @@ The immediate rule-list contract `SourcesCovered` remains unconditional. A
 list is a disjunction; the `ingredientFacts` within each case are conjunctive.
 The high-level intuition is that a term might have been constructed by either
 case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
-the case's ingredients. The checker materialises those facts itself, so a
-refinement cannot inject property-specific actions, equations, or
-contradictions. If a refinement declines a context with `none`, the checker
-falls back to the immediate covering rules.
+the case's ingredients. A case may also state term equations
+(`FactSourceCase.equations`), which its certificate proves with the facts. The
+checker materialises the facts and the equations itself, so a refinement cannot
+inject property-specific actions or contradictions. If a refinement declines a
+context with `none`, the checker falls back to the immediate covering rules.
+
+A case may name the derivation it stands for (`FactSourceCase.derivation`, a
+`DerivationShape`): how the attacker gets the queried fact from the ingredient
+facts. No checker reads it, and a case without one is no error: it covers its
+fact without saying how the fact comes about.
 
 Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
@@ -288,6 +294,38 @@ use it, and neither has a hand-written refinement
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
+
+Every case of the derived sources names its derivation
+(`FactSourceCase.derivation`): a construction, the lift of a `KD` to a `KU`, or
+an extraction from an output along a recorded path of deconstruction rules,
+with the lift for a `KU` query. A case extracted from an output at a position
+that the query does not determine also states the equation of the position and
+the query (`positionEq`, `ConstructorSources.lean`), so it stands for no
+instance at which the output does not contain the queried term. The cases of
+the other sources name no derivation: the unanchored generic ones
+(`DerivedSources`), the weak fresh-name sources (`FreshSourcesWeak`), the
+sources from the analyses over every rule, and the hand-written sources of the
+Diffie–Hellman case study.
+
+`DerivationShape.steps` (`Derivation.lean`) runs a recorded derivation on a
+ground instance and returns the attacker's steps as witness steps, which the
+witness check replays (`Tamalean/Test/Sources/Derivations.lean`). The steps
+depend on the instance and on what the attacker knows there: a ciphertext or a
+name is coerced, a pair is projected and rebuilt, a term without a fresh name
+is built from public names, a known fact is not derived again, and an
+extraction that would conclude a `KD` after the `KU` of the same term gives no
+steps. This is data. What is missing:
+
+- no theorem yet says that the steps run and meet the redundancy criteria; the
+  function checks each deconstruction step at the instance, and the replay
+  checks a concrete result;
+- `certify` does not yet build an attack from the derivations of a failing
+  search;
+- the checker's data has no flag for the fresh-names criterion, so an
+  extraction whose target `KD` has no fresh name is still emitted (the `KU` of
+  such a term is built from public names);
+- the theory-deconstruction rules of an equational builtin are no step of a
+  path.
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
