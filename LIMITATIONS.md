@@ -997,7 +997,11 @@ they are pairs, `coerce` otherwise) and `ku_pair`, whose label is the replaced
 step's. The frontend declares it for every model, and decides its requirements
 (the projection and construction rules, a normalizer that is argument-wise at
 `pair`) once, in the kernel. Its forbidden pattern is Tamarin's `illegalCoerce`: a
-context that names a `coerce` of a pair. For a model whose normalizer brings no
+context that names a `coerce` of a pair, read off the `KU` the context records as
+the step's conclusion or the `KD` it records as its premise (a search records the
+premise of an attacker's step and not its conclusion), after the context's
+definitions: a `coerce` of `?x` is one of a pair once the context has
+`?x = <a, b>` among its equations. For a model whose normalizer brings no
 argument-wise head to the root of another constructor's application
 (`GTheory.KeepsArgwiseRoots`, `RootHeads.lean`), the frontend also registers the
 checker's evidence for eager splitting (below): there only `ku_pair` constructs a
@@ -1077,7 +1081,13 @@ theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fres
 name from a `KD` without one, and a ground equation (`verify(sign(m, k), m, pk(k)) =
 true`) makes the normalizer non-structural; the versions of the package for them
 are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
-in a state, for a ground `t` without a fresh name.
+in a state, for a `t` no instance of which has a fresh name: a ground `t` without
+one, or a `t` that, after the context's definitions, has no fresh name and no
+variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among the
+equations). This is Tamarin's test (`neverContainsFreshPriv`: no variable of sort
+message or fresh), which it applies after its substitution. `KD` of a term with a
+fresh-sorted or an unsorted variable is not forbidden: the first stands for a fresh
+name, and the second may stand for a term with one.
 
 The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Tamalean/Test/Redundancy/Merges.lean`): no step
 derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step
@@ -1165,7 +1175,11 @@ A criterion may also contribute *forbidden patterns* (`RedundancyStep.patterns`,
 non-redundant trace realizes, each with its proof. The checker over non-redundant
 traces closes a leaf whose context has one (`checkCloserR`), and
 `RedundancyPatterns.lean` builds them for criteria on single steps, on facts in a
-state and on ordered pairs of steps. The checker also keeps, for criteria, the
+state and on ordered pairs of steps, and for a step or a fact whose shape is read
+after the context's definitions (`ofStepResolved`, `ofFactResolved`: the shape is
+given the substitution of the definitions, and the test of the context's
+public-sorted metavariables, and its author proves it sound for every substitution
+that keeps the value of every pattern). The checker also keeps, for criteria, the
 *evidence* of the reductions that are sound only on their non-redundant traces
 (`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
 the criteria themselves know no checker), as data, with its certificate apart
@@ -1184,7 +1198,16 @@ deconstruction before construction (`Reduction.kdBeforeKu`), Tamarin's constrain
 N6 (`exploitUniqueMsgOrder`), which orders a recorded conclusion `KD(t)`, or `KD(t)` in a
 state, before a logged `KU(t)`, and makes that step a `coerce` when `t` is an
 application of a symbol the normalizer keeps argument-wise and not of a transparent
-head, sound by the certificate's `KDBeforeKU`. So `checkPlanR` accepts every plan
+head, sound by the certificate's `KDBeforeKU`. Each of the four takes the `KU` and
+the `KD` it is about under the reduction's own pattern, as the context records
+them, and otherwise under patterns that are the reduction's after the context's
+definitions (`ctxDefs`, `resolveN`): a context keeps its equations and does not
+substitute them, so it can log `KU(?x)` with `?x = <a, b>` among them, which is
+split as the pair, or log `KU(?x)` and `KU(h(?y))` with `?x = h(?y)`, which are
+merged. That is sound because a realization of the context satisfies its
+definitions (`resolveN_sound`), and the definitions are computed only when the
+recorded patterns do not match, so a plan that needs none of it is checked as
+before. So `checkPlanR` accepts every plan
 `checkPlan` accepts, and more: plans that split eagerly, merge or order, and leaves
 closed by a pattern. The checker and the search take the data they read from the
 criteria, the patterns' checks, the heads the evidence names and the merges and the
@@ -1206,12 +1229,17 @@ Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logg
 by the older one's; to that end it logs a reachable `KU(t)` of a term the context
 logs, as Tamarin inserts the `KU` action of a `KU` premise at once (the constraint
 rule DG2_{2,u}, `exploitPrem`); it orders a logged `KU(t)`, for an application `t` of a symbol
-that is no transparent head, after a `KD(t)` the context has in a state or as a
-recorded conclusion at another slot, and so solves it by a `coerce`, as Tamarin's
-simplifier orders them (`exploitUniqueMsgOrder`); and it splits
+that is no transparent head, after every `KD(t)` the context has in a state or as a
+recorded conclusion at another slot, so that its step is a `coerce`, as Tamarin's
+simplifier orders them (`exploitUniqueMsgOrder`), also at a slot whose step is
+known: a step there that is no `coerce` closes the branch; and it splits
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
 `KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
+In all of this it compares terms after the context's definitions, read once per
+node (`eagerMoves`), as Tamarin compares them after its substitution
+(`substSystem`): two loggings recorded under two patterns that the equations make
+one message are merged, and a logged `KU(?x)` that they make a pair's is split.
 Over them `certify` also closes a leaf that a forbidden pattern of the criteria
 matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
 rules that log it, as Tamarin solves such a goal by its construction rules alone
@@ -1222,6 +1250,26 @@ tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge
 never fires in a search today (a hand-written plan can use it).
+What these tests still do not read, so that an open leaf can have it:
+- terms are compared as patterns after substitution, not modulo the equations: two
+  loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
+  (Tamarin compares normal forms modulo AC);
+- a term the context holds as one concrete term rather than as a pattern
+  application is not looked into: no test sees a pair there;
+- the ordering is proposed for an application of a symbol that is no transparent
+  head; a `KD` and a logged `KU` of one fresh name, of one variable or of one pair
+  are not ordered by the search (the reduction accepts them);
+- `kdFresh` reads the `KD` facts a context places in a state, which is where a
+  search records one, and not a recorded conclusion `KD`;
+- which logged `KU(t)` the search solves by the rules that log it is still decided
+  on the term as recorded (`kdForbidden`), so a `KU(h($A))` is solved through its
+  sources, whose `KD` cases the pattern then closes;
+- a reachable `KU(?x)` that the equations make a pair's is logged and split at
+  once, and the search still rewrites the fact along the equation afterwards, a
+  step that adds nothing;
+- Tamarin's chain condition N6′ and the versions of fresh names and of the
+  ordering modulo Diffie-Hellman and xor (above).
+
 `certify_all_traces` runs the same search with the data of no criteria, where it
 neither splits eagerly, merges nor orders and closes no leaf by a pattern, and
 its plan is one `checkPlan` accepts over every trace. `set_option
