@@ -147,7 +147,9 @@ context with `none`, the checker falls back to the immediate covering rules.
 A case may name the derivation it stands for (`FactSourceCase.derivation`, a
 `DerivationShape`): how the attacker gets the queried fact from the ingredient
 facts. No checker reads it, and a case without one is no error: it covers its
-fact without saying how the fact comes about.
+fact without saying how the fact comes about. A list of refinements whose every
+case records a derivation has a second certificate, `ExactSources`
+(`DerivationSound.lean`, §3), which no tactic reads yet either.
 
 Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
@@ -317,13 +319,56 @@ extraction that would conclude a `KD` after the `KU` of the same term gives no
 steps. Where the criteria include the fresh-names criterion
 (`CriteriaData.freshNames`), an extraction to `KD` of a term without a fresh
 name becomes the construction of its `KU` from public names. This is data,
-which attack extraction assembles (§6). What is missing:
+which attack extraction assembles (§6).
 
-- no theorem yet says that the steps run and meet the redundancy criteria; the
-  function checks each deconstruction step at the instance, and the replay
-  checks a concrete result;
-- the theory-deconstruction rules of an equational builtin are no step of a
-  path.
+That the steps run is a theorem (`DerivationShape.run_sound`,
+`DerivationSound.lean`), proved for each shape of derivation. From a state that
+supplies the ingredient facts and that the knowledge agrees with, the steps
+`run` returns are a *derivation run* (`Derivation.Run`): each fires, derives
+one attacker fact that the knowledge before it lacked (its only conclusion,
+with only `KU` logged), consumes nothing but the output an `irecv` receives,
+and meets the criteria on single steps (no `coerce` of a transparent
+application; under the fresh-names criterion no `KD` of a term without a fresh
+name). The run ends in a state that yields the queried fact, and the knowledge
+`run` returns agrees with that state. A case that records a derivation has
+this as its certificate (`FactSourceCase.DerivationSound`), a list of sources
+whose every case records one is *exact* (`SourceRefinement.Exact`, the class
+`ExactSources`), and the frontend registers the instance for the sources it
+derives (`derivedDefaultSourcesStructural_exact`), so MinimalPSK and the model
+read from `minimal.spthy` have it and prove nothing for it
+(`Tamalean/Test/Sources/DerivationCertificates.lean`). What the theorem asks,
+and what it does not say:
+
+- **a structural normalizer** (a model without an equational builtin or ground
+  equations), and **a well-formed instance built from constructors**: a
+  construction step concludes the application at the declared arity, in normal
+  form, so at an instance with a wrong arity or a destructor symbol the steps
+  still fire but conclude another fact. The queried fact's terms must therefore
+  be shown well-formed and destructor-free by whoever applies the certificate
+  (§7.1);
+- **the state need not hold every ingredient fact, and need not end holding the
+  queried one.** An extraction that resumes at a known `KD` does not need its
+  output, which was consumed when it was received, and the lift does not read
+  `KD` of a term without a fresh name (`Knowledge.Supplies`). Under the
+  fresh-names criterion an extraction to `KD t`, for a `t` without a fresh
+  name, leaves `KU t` and no `KD t` (`Derivation.Yields`);
+- **the merges and the ordering of deconstruction before construction are not
+  claimed for a trace.** They relate pairs of steps, also of different
+  derivations. A run gives what an assembly needs for them: each step's fact is
+  new to the knowledge threaded through the run, so the steps of one run, or of
+  runs composed through one knowledge, derive no fact twice
+  (`Derivation.Run.mergedKU`, `mergedKD`), and a step concludes no `KD t` for a
+  known `KU t` where the criteria order the two. Two things `run` leaves to its
+  caller: a construction (`construct`) does not look at whether `KD` of the
+  term it builds is known, and the lift builds a term without a fresh name from
+  public names even when its `KD` is known, which the ordering allows only
+  because the fresh-names criterion keeps such a `KD` out of a trace;
+- **nothing reads the certificate yet.** No tactic and no theorem takes
+  `ExactSources`: that a trace built from an open leaf is a valid non-redundant
+  trace is still decided by the kernel on each trace (§6), not proved once;
+- the cases that record no derivation (above) have no certificate, so the
+  sources of the Diffie–Hellman and xor case studies are not exact; and the
+  theory-deconstruction rules of an equational builtin are no step of a path.
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
