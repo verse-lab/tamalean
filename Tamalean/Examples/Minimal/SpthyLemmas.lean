@@ -1,17 +1,15 @@
-import Tamalean.Examples.Minimal.ExampleTraces
 import Tamalean.Examples.Minimal.CertifiedProofs
 
 /-!
 # The `minimal.spthy` lemmas
 
-Every lemma of `minimal.spthy` that holds, proved.  The trace lemmas are found by the plan
-search and checked by the kernel (`CertifiedProofs.lean`: `certify`, with the model's derived
-sources); `executable`, an exists-trace lemma, is proved by a witness trace.  Every statement
-is modulo the model's equations: `tamarinProperty` is `ModuloTheory.Holds`, and `executable`
-is a `ModuloTheory.Sat`.
+Every lemma of `minimal.spthy` that holds, proved by `certify`, with the model's derived sources
+(`CertifiedProofs.lean`).  The all-traces lemmas are proved by a plan the search finds and the
+kernel checks; `executable`, an exists-trace lemma, by a trace `certify` builds from a leaf of
+its search, which the kernel checks too.  Every statement is modulo the model's equations:
+`tamarinProperty` is `ModuloTheory.Holds`, and `executable` is a `ModuloTheory.Sat`.
 
-* **`executable`** (`exists-trace "Ex #i. Finish() @ i"`) — the 17-step happy path
-  (`ExampleTraces.HappyPath.executable`).
+* **`executable`** (`exists-trace "Ex #i. Finish() @ i"`) — by the 17-step happy path.
 * **`nonce_secrecy`** —
   `Secret(A,B,s)@i ⟹ ¬(∃j. K(s)@j) ∨ (∃X #r. Reveal(X)@r ∧ Honest(X)@i)`.
 * **`noninjective_agreement_A`**, **`noninjective_agreement_B`**, **`injective_agreement_A`**.
@@ -33,7 +31,7 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
     ModuloTheory.Sat MinimalPSK.registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  ExampleTraces.HappyPath.executable
+  CertifiedProofs.executable
 
 /-- `minimal.spthy`'s `nonce_secrecy`. -/
 theorem nonce_secrecy : nonceSecrecyProperty :=

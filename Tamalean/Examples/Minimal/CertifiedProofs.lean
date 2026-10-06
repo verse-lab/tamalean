@@ -28,10 +28,11 @@ redundancy criteria, and the checker over every trace, `checkPlan`.
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
-secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, except the
-exists-trace `executable` (`SpthyLemmas.lean`), and so are both statements of
-`Properties.lean`.  This file is the regression of the derived sources: a lemma that needed a
-hand-written source or plan would fail here.
+secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, and so are both
+statements of `Properties.lean`.  The exists-trace lemma `executable` is among them: `certify`
+searches for a proof of its negation, builds the 17-step happy path from a leaf of the failed
+search, and the kernel checks that trace (under 0.1 s).  This file is the regression of the
+derived sources: a lemma that needed a hand-written source, plan or trace would fail here.
 -/
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
@@ -170,6 +171,14 @@ theorem nonce_secrecy_wo_honesty : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
   certify
 
+/-- `minimal.spthy`'s `executable`: `exists-trace "Ex #i. Finish() @ i"`, modulo the model's
+equations (`ModuloTheory.Sat`, the statement the `.spthy` reader emits for it).  The witness is
+the trace `certify` builds: key registration, both session setups, the two messages, each
+relayed by the attacker, and the initiator's `Finish`. -/
+theorem executable :
+    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+  certify
+
 -- All depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.
 #print axioms running_implies_fresh
 #print axioms register_fresh_unique
@@ -184,5 +193,6 @@ theorem nonce_secrecy_wo_honesty : nonceSecrecyWoHonestyProperty := by
 #print axioms first_message_payload
 #print axioms first_payload_pair
 #print axioms reply_payload_pair
+#print axioms executable
 
 end Tamalean.Examples.Minimal.CertifiedProofs

@@ -7,8 +7,9 @@ Unit tests of the formula evaluator (`TraceEval.evalG`) and of the witness check
 of MinimalPSK's 17-step happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
 quantifiers decided through action guards and equality guards, a formula the trace does not
 satisfy (`some false`), formulas outside the decided fragment (`none`), and witnesses that fail
-the check.  Then the messages of `witness` on witnesses that fail.  `certify` on the goals a
-witness proves is tested in `Tamalean/Test/Search/AttackExtraction.lean`.  The Diffie–Hellman
+the check.  Then `witness` on the happy path, and its messages on witnesses that fail.
+`certify` on the goals a witness proves is tested in
+`Tamalean/Test/Search/AttackExtraction.lean`.  The Diffie–Hellman
 tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 -/
 
@@ -98,6 +99,15 @@ example : check registry finish (StepD.named registry "fr" [.fresh 0] :: happyRu
 /-- A rule the registry does not have. -/
 example : check registry finish (StepD.named registry "Finish" [] :: happyRun) = false := by
   decide +kernel
+
+/-! ## The tactic
+
+`minimal.spthy`'s `executable`, by the happy path written out: `witness` has the kernel run the
+check on it.  (The model's own proof of the lemma is `certify`'s, which builds the trace:
+`Tamalean/Examples/Minimal/CertifiedProofs.lean`.) -/
+
+example : ModuloTheory.Sat registry finish := by
+  witness happyRun
 
 /-! ## The messages -/
 

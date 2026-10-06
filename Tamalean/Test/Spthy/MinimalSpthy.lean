@@ -11,8 +11,8 @@ with their `let … in` blocks, and the lemmas.  The command generates the model
 (`MinimalExample.Lemmas`), and it registers the sources it derives from the registry as the
 model's `DefaultSources` (`Tamalean.Core.RegistrySources`).  This file checks, by `rfl`, that the
 registry has the file's rules, facts and actions and that the statements are the expected
-formulas, proves every all-traces lemma of the file by bare `certify`, and the exists-trace
-lemma `executable` by a witness trace (`witness`).
+formulas, and proves every lemma of the file by bare `certify`: the all-traces lemmas by a plan,
+and the exists-trace lemma `executable` by a trace `certify` builds.
 -/
 
 namespace Tamalean.Test.Spthy
@@ -136,10 +136,10 @@ The frontend derived the model's sources from the registry: the ciphertexts the 
 are anchored (the attacker knows `senc(<'1', n>, psk)` because an output carried it, or because
 he built it), and the key slot of `!Psk` always holds a fresh name, since only `Register_psk`
 concludes it, from `Fr(~psk)`.  With them, bare `certify` proves every all-traces lemma of
-`minimal.spthy`.  `executable` is an exists-trace lemma.  `certify` proves such a lemma by a
-trace it builds from a leaf of its search, but not this one yet: every leaf has two steps that
-take the key, which the search does not identify (`Tamalean/Test/Search/AttackExtraction.lean`).
-`witness` proves it by the happy path, a trace the kernel replays and evaluates the lemma on. -/
+`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` proves by a trace it
+builds from a leaf of its search for the opposite lemma: the happy path, which the kernel
+replays and evaluates the lemma on.  (Every leaf of that search has two steps that take the key,
+the initiator's registration and the responder's, which the search identifies.) -/
 
 namespace MinimalExample
 
@@ -171,30 +171,8 @@ set_option maxRecDepth 8000 in
 theorem injective_agreement_A : Lemmas.injective_agreement_A := by
   certify
 
-private abbrev Term := protocolSig.GTerm
-private def A : Term := .const "A"
-private def B : Term := .const "B"
-private def psk : Term := .fresh 0
-private def sidA : Term := .fresh 1
-private def sidB : Term := .fresh 2
-private def n : Term := .fresh 3
-private def m1 : Term := .func .senc [.func .pair [.const "1", n], psk]
-private def m2 : Term := .func .senc [.func .pair [.const "2", .func .h [n]], psk]
-
-/-- **The happy path**: key registration, both session setups, the two messages, each relayed
-by the attacker, and the initiator's `Finish`. -/
-def happyRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
-  [("fr", [psk]), ("Register_psk", [psk, A, B]),
-   ("fr", [sidA]), ("Init_A", [sidA, A, B, psk]),
-   ("fr", [sidB]), ("Init_B", [sidB, A, B, psk]),
-   ("fr", [n]), ("I_1_send", [A, sidA, B, psk, n]),
-   ("irecv", [m1]), ("coerce", [m1]), ("isend", [m1]),
-   ("R_1_receive", [B, sidB, A, psk, n]), ("B_2_send", [B, sidB, A, psk, n]),
-   ("irecv", [m2]), ("coerce", [m2]), ("isend", [m2]),
-   ("A_2_receive", [A, sidA, B, psk, n])]
-
 theorem executable : Lemmas.executable := by
-  witness happyRun
+  certify
 
 #print axioms executable
 #print axioms runningImpliesFreshLemma
