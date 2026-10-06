@@ -235,7 +235,7 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
           | .error _ => l.ctx
         match SolvedForm.build registry refs D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
-        | .ok w =>
+        | .ok (w, _) =>
             { fuelOut := l.fuelOut, failure, unbuilt := none
               checks := Witness.check registry ψ w
               nonRedundant := nonRedundantB registry D w

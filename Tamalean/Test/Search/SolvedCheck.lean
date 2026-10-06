@@ -20,6 +20,7 @@ This file has
 * **the conditions**, each on a small context built by hand: the context that passes, and one
   context for each way a condition fails, with the failure the check returns;
 * **the check in the kernel**: `solvedB` is total and structural, and the kernel evaluates it;
+* **the realization the construction records**, on that leaf: the time point of its slot;
 * **the check against the construction, on the corpus** (`solved_table`, of
   `SolvedCheckHarness.lean`): every failing search of `certify` that the tests under
   `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
@@ -79,7 +80,7 @@ private def knownUnsent : Ctx S :=
 
 #guard (failure knownUnsent).isNone
 #guard solvedB registry D [] knownUnsent {}
-#guard (buildFrom registry D knownUnsent {}).toOption.map (·.length) == some 2
+#guard (buildFrom registry D knownUnsent {}).toOption.map (·.1.length) == some 2
 
 /-! ### Equations and sorts -/
 
@@ -218,7 +219,7 @@ kind. -/
 private def freshObserved : Ctx S := [.observed (.Fresh (mv 0)) ⟨0⟩]
 
 #guard failure freshObserved matches some (.actionWithoutStep ..)
-#guard (buildFrom registry D freshObserved {}).toOption.map (·.length) == some 1
+#guard (buildFrom registry D freshObserved {}).toOption.map (·.1.length) == some 1
 
 /-! ### In the kernel
 
@@ -229,6 +230,29 @@ example : solvedB registry D [] knownUnsent {} = true := by decide +kernel
 
 example : solvedB registry D [] [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] {} = false := by
   decide +kernel
+
+/-! ### The realization
+
+The construction returns, with the trace, how it realizes the leaf.  On the solved leaf above
+the trace is `fr`, `gen_fresh`, of a name of the attacker's own for `?0`; the slot `#0`, which
+observes `KU(?0)`, is at the step that logs it, the second.  (`#1` is bound by the universal,
+and has no time point.) -/
+
+#guard (buildFrom registry D knownUnsent {}).toOption.map
+    (fun x => (x.1.map (·.rule), x.2.times.map fun p => (p.1.val, p.2))) ==
+  some ([registry.rules.findIdx (·.name == "fr"), registry.rules.findIdx (·.name == "gen_fresh")],
+    [(0, 1)])
+
+/-- The trace of the solved leaf, and its realization, written out. -/
+private def knownUnsentTrace : List (Witness.StepD S) :=
+  Witness.ofNamed registry [("fr", [.fresh 0]), ("gen_fresh", [.fresh 0])]
+
+private def knownUnsentRealization : Witness.Realization S :=
+  { terms := [(⟨0⟩, .fresh 0)], times := [(⟨0⟩, 1)] }
+
+#guard (buildFrom registry D knownUnsent {}).toOption.map
+    (fun x => (x.1.map (·.vals), x.2.terms.map fun p => (p.1.val, p.2))) ==
+  some (knownUnsentTrace.map (·.vals), knownUnsentRealization.terms.map fun p => (p.1.val, p.2))
 
 end Tamalean.Test.Search.SolvedCheck.Conditions
 
