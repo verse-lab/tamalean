@@ -37,8 +37,9 @@ does, not one per occurrence), a formula when it was opened.
 
 **What the table leaves out.**  Some constraints are no goal of the table, so "nothing left to
 do" says nothing about them:
-* pending collisions of fresh values (Tamarin's `DG4`): the closing suffix tries them at every
-  node, and they merge steps rather than solve anything; a report lists those still pending;
+* collisions of fresh values (Tamarin's `DG4` and `DG3`): the search takes them before any other
+  move (`collisionMoves`), and they merge steps rather than solve anything; a report lists those
+  still pending at its leaf, which are the ones the checker did not accept there;
 * equations that no split or decomposition addresses;
 * the moves `consumes` (an observed action's rule premise, put in the state) and `rewriteFact`
   (a reachable fact rewritten along an equation): they work on goals the table has (actions,
@@ -195,7 +196,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else if !notSent ctx memo m then .solved
           else status m)
   let worth := lastResortWorth registry ctx
-  let premises := (dedupFirst (factInStateList ctx)).map fun (F, s) =>
+  let premises := (openPremises registry ctx).map fun (F, s) =>
     let gate := match premiseGate registry refs D ctx memo F with
       | .lastResort => lastResortGate registry refs D ctx memo worth F
       | g => g
@@ -336,7 +337,8 @@ def leafPrinter (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig :=
 it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
-    | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms .. =>
+    | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
+    | .conclusionEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
@@ -430,20 +432,14 @@ def boundText (g : String) : SearchBound → Nat → String
 {plural count "time" "times"} on this path already ({b.name} = {b.value})"
 
 /-- The fresh values of `ctx` consumed at more than one step that the context does not
-identify (`freshUniqueMovesE`), with the slots of the steps: collisions the search does not
-track as goals. -/
+identify (`pendingFresh`, the collisions the search takes before any other move), with the slots
+of the steps.  At a leaf where no move is accepted these are the collisions the checker does not
+accept there. -/
 def pendingCollisions (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig) :
     List String :=
-  let defs := ctxDefs registry.theory ctx
-  let k := defs.length + 1
-  let same := fun (a b : Sig.GTermPattern) =>
-    if registry.theory.constructorStructural then a == b
-    else resolveN defs k a == resolveN defs k b
-  (freshUniqueMovesE registry ctx).filterMap fun r => match r with
-    | .freshUnique n =>
-        let slots := ((((frPremiseList ctx).filter (same ·.1 n)).map (·.2.val)).eraseDups).mergeSort
-        some s!"Fr({pr.pat n}) at {String.intercalate ", " (slots.map (s!"#{·}"))}"
-    | _ => none
+  (pendingFresh registry ctx).map fun (r, members) =>
+    let slots := ((members.map (·.2.val)).eraseDups).mergeSort
+    s!"Fr({pr.pat r}) at {String.intercalate ", " (slots.map (s!"#{·}"))}"
 
 /-- The status of a goal, in a word or two. -/
 def GoalStatus.render : GoalStatus Sig → String
@@ -471,8 +467,8 @@ lemma is probably false (a candidate attack)",
         (if trivial.isEmpty then []
           else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"])
         ++ (if pending.isEmpty then []
-          else [s!"fresh values consumed at several steps the leaf does not identify (no goal \
-of the search; identifying them does not close the branch): {String.intercalate "; " pending}"]))
+          else [s!"fresh values consumed at several steps the leaf does not identify (the \
+checker does not accept their collision here): {String.intercalate "; " pending}"]))
   | .stuck g (.noSource F declined) =>
       let at_ := match g with
         | .premise _ s => s!" at #{s.val}"

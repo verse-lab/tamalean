@@ -625,10 +625,28 @@ Limitations:
   The lemma is then probably false. This is a statement about the search's
   goals, not a check of the leaf, and no solved-form theorem makes such a leaf
   an attack. The goal table has one entry per fact pattern, not per occurrence,
-  and leaves out what no goal of the search stands for: pending collisions of
-  fresh values (the closing suffix tries them at every node; a report lists
-  those left), equations no split or decomposition addresses, and the moves
-  `consumes` and `rewriteFact`, which work on actions and facts the table has;
+  and leaves out what no goal of the search stands for: equations no split or
+  decomposition addresses, the moves `consumes` and `rewriteFact`, which work
+  on actions and facts the table has, and collisions of fresh values, which the
+  search takes before any other move (below; a report lists one the checker did
+  not accept at its leaf);
+- **collisions of fresh values** are taken eagerly: two steps that consume one
+  fresh name are identified as soon as both are there, at every node and before
+  any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
+  `consumerCollide`, then `conclusionEq` for the equations between the two rule
+  instances), the names compared after the context's definitions are
+  substituted. This is what Tamarin's simplifier does for `Fr` facts
+  (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
+  and DG3). The moves cost no fuel. What differs from Tamarin: it unifies the
+  whole of two merged rule instances, and here only the recorded conclusions
+  give equations, for a rule with one conclusion of the fact's shape, so two
+  instances that differ in a parameter no such conclusion fixes stay two (and
+  no trace is built from a leaf that has them); the equations are kept, not
+  substituted, so the younger step's facts stay in the context under their own
+  names, where a fact that is another fact under such a name gets no chase of
+  its own; and a branch in which one `Fr` fact is consumed at two different
+  premise positions is not closed. Two steps that consume one linear fact with
+  no fresh name to identify them are not merged;
 - **attack extraction.** When its search fails, `certify` builds a trace from
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
@@ -645,18 +663,13 @@ Limitations:
   constraint the construction could not meet, and the leaf stays a candidate.
   `certify_all_traces` builds no trace (§8): at a leaf with nothing left to do
   its report points to `certify`.
+  A leaf in which a persistent fact is used through two patterns has two steps
+  that take one fresh name, which the search identifies (above): nonce secrecy
+  without its escape (the key is registered once for the responder and once
+  for the reveal) gives its 16-step attack, and `minimal.spthy`'s `executable`
+  (the initiator and the responder each chase their `!Psk`) its 17-step happy
+  path (`Tamalean/Test/Search/AttackExtraction.lean`).
   Its limits:
-  - *pending collisions of fresh values.* The search identifies two steps that
-    take one fresh name only in its closing suffix, and only when that closes
-    the leaf. An open leaf keeps them apart, and no trace has both. Every leaf
-    in which a persistent fact is used through two patterns is of this kind:
-    nonce secrecy without its escape (the key is registered once for the
-    responder and once for the reveal), and `minimal.spthy`'s `executable`
-    (the initiator and the responder each chase their `!Psk`). With the
-    collisions taken by hand, by the checker's own reductions, both traces
-    come out and the kernel accepts them
-    (`Tamalean/Test/Search/AttackExtraction.lean`); `certify` does not take
-    them;
   - a fact that a source case without a recorded derivation solved (§3) is
     reported as unverifiable. A model with an equational builtin has no
     derived sources, so its leaves give no trace: the attacks on the xor
@@ -679,11 +692,11 @@ Limitations:
   trace proves the goal; for a formula the bridge of §8 does not apply to, that
   says nothing about every trace, the report says so, and the trace is written
   out by hand (`KU(x) @ i & KU(x) @ j ⇒ i = j` fails on the trace with two `pub`
-  steps for one name, which no search over non-redundant traces finds). It
-  proves the exists-trace lemmas whose leaves need no collision (an initiator
-  starts a run), and not yet `minimal.spthy`'s `executable`, whose witness stays
-  written out by hand. `certify` proves the same goals stated over non-redundant
-  traces (`SatNonRedundant`, `¬ HoldsNonRedundant`), where the kernel also
+  steps for one name, which no search over non-redundant traces finds).
+  `certify` proves `minimal.spthy`'s `executable` (`SpthyLemmas.lean`, and on
+  the model read from the file). It proves the same goals stated over
+  non-redundant traces (`SatNonRedundant`, `¬ HoldsNonRedundant`), where the
+  kernel also
   evaluates the built-in criteria on the trace (`Witness.nonRedundantB`). That
   covers the built-in criteria without normal construction: for a model over
   Diffie-Hellman or xor, and for criteria of a model's own, `certify` refuses
@@ -1122,9 +1135,11 @@ renaming, but they are not a general trace constraint solver.
 
 In `Tamalean.Examples.Minimal`:
 
-- the happy path, a witness trace that `witness` checks (`ExampleTraces.lean`),
-  proves `minimal.spthy`'s `executable` (`SpthyLemmas.lean`, and on the model
-  read from the file, `Tamalean/Test/Spthy/MinimalSpthy.lean`);
+- `minimal.spthy`'s `executable` is proved by bare `certify`, which builds the
+  17-step happy path from a leaf of its search and has the kernel check it
+  (`SpthyLemmas.lean`, and on the model read from the file,
+  `Tamalean/Test/Spthy/MinimalSpthy.lean`); the same run written out by hand
+  (`ExampleTraces.lean`) is what the tests of the witness check run on;
 - the constant-role `running_implies_fresh` reachability property is proved;
 - register/fresh collision and several structural formula examples are checked;
 - every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`

@@ -4,8 +4,12 @@ import Tamalean.Examples.Minimal.Pattern
 /-!
 # MinimalPSK: the happy path
 
-A complete run of the protocol, the witness of `minimal.spthy`'s `executable`.  The smoke
-tests of the attacker's `fr` step are in `Tamalean/Test/Semantics/FrStep.lean`.
+A complete run of the protocol, written out by hand.  The tests of the witness check, of the
+built-in `Fresh` label and of the redundancy criteria run on it
+(`Tamalean/Test/Semantics/WitnessChecks.lean`, `FreshLabel.lean`,
+`Tamalean/Test/Redundancy/NonRedundantWitness.lean`).  `minimal.spthy`'s `executable` is not
+proved by it: `certify` builds a run of its own (`CertifiedProofs.lean`).  The smoke tests of the
+attacker's `fr` step are in `Tamalean/Test/Semantics/FrStep.lean`.
 -/
 
 -- ============================================================================
@@ -17,9 +21,9 @@ The full protocol execution, with the attacker relaying the two messages
 (`irecv → coerce → isend`): key registration, both session setups, the
 initiator's send, the responder's receive and reply, and the initiator's
 finish.  It is written as a witness (`Witness.StepD`): the rules and their parameters, and
-nothing else.  `witness` replays it in the kernel, where the linear facts are consumed
-(`Setup_I`, `Fr`, …), the persistent `!Psk` is checked twice but never consumed, and attacker
-knowledge (`KD`/`KU`) accumulates persistently.
+nothing else.  The witness check replays it (`Witness.check`, which the tactic `witness` has
+the kernel run): the linear facts are consumed (`Setup_I`, `Fr`, …), the persistent `!Psk` is
+checked twice but never consumed, and attacker knowledge (`KD`/`KU`) accumulates persistently.
 -/
 
 namespace Tamalean.Examples.Minimal.ExampleTraces.HappyPath
@@ -50,13 +54,5 @@ def happyRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 
 /-- The complete run. -/
 def happyPath : GDetailedTrace protocolSig := Witness.traceOfD registry happyRun
-
-/-- `minimal.spthy`'s `executable` lemma: `exists-trace "Ex #i. Finish() @ i"`, modulo the
-model's equations (`ModuloTheory.Sat`, the statement the `.spthy` reader emits for it).
-The 17-step happy path is the witness (it reaches `Finish` at step 16), which `witness`
-checks. -/
-theorem executable :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  witness happyRun
 
 end Tamalean.Examples.Minimal.ExampleTraces.HappyPath

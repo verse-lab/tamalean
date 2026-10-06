@@ -354,7 +354,13 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .chainUnique A n _ _ =>
       ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
   | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
-  | .splitEq a b => ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
+  | .splitEq a b =>
+      -- on an equation the context has, the split only restates (the search's collisions)
+      if ctx.contains (Constraint.eqTerm (.metaVar a) (.metaVar b))
+          || ctx.contains (Constraint.eqTerm (.metaVar b) (.metaVar a)) then
+        ("", s!"restate the consumed facts that mention {pr.pat (.metaVar a)} with \
+          {pr.pat (.metaVar b)}, which equals it")
+      else ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
   | .consumerCollide n _ _ =>
       ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
