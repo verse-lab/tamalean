@@ -35,8 +35,8 @@ Three points where the statement follows what `run` does:
   `KD t`, for a `t` without a fresh name, builds `KU t` from public names: the state then holds
   `KU t` and not `KD t`, which no trace the criteria keep has;
 * **the instance** is well-formed and built from constructors.  A construction step concludes
-  the application at the declared arity, in normal form, so at any other instance the steps run
-  but conclude another fact.
+  the application at the declared arity, in normal form, so at any other instance a step may
+  conclude another fact than the one it is for.
 
 **A list of sources is exact** (`ExactSources`) when every case of every instantiation of each of
 its refinements records a derivation with its certificate (`SourceRefinement.Exact`).  The class
@@ -161,7 +161,8 @@ inductive Run (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (B : Sig.GTe
 section RunLemmas
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {B B' : Sig.GTerm → Prop}
-  {s s₁ s' : GState Sig} {K K₁ K' : Knowledge Sig} {st : GStep Sig} {dt dt₁ dt₂ : GDetailedTrace Sig}
+  {s s₁ s' : GState Sig} {K K₁ K' : Knowledge Sig} {st : GStep Sig}
+  {dt dt₁ dt₂ : GDetailedTrace Sig}
 
 namespace Step
 

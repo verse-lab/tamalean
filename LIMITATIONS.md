@@ -342,10 +342,10 @@ and what it does not say:
 - **a structural normalizer** (a model without an equational builtin or ground
   equations), and **a well-formed instance built from constructors**: a
   construction step concludes the application at the declared arity, in normal
-  form, so at an instance with a wrong arity or a destructor symbol the steps
-  still fire but conclude another fact. The queried fact's terms must therefore
-  be shown well-formed and destructor-free by whoever applies the certificate
-  (§7.1);
+  form, so at an instance with a wrong arity or a destructor symbol a step may
+  conclude another fact than the one it is for. The queried fact's terms must
+  therefore be shown well-formed and destructor-free by whoever applies the
+  certificate (§7.1);
 - **the state need not hold every ingredient fact, and need not end holding the
   queried one.** An extraction that resumes at a known `KD` does not need its
   output, which was consumed when it was received, and the lift does not read
