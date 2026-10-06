@@ -553,23 +553,40 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   splits ++ logs
 
 /-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
-logged `KU t` at `#j` whose step is not known yet, for which the context has `KD t` in a state, or
-a recorded conclusion `KD t`, at another slot `#i`, and `t` is an application the evidence says is
-no transparent one (`nonTransparentHead`), when the criteria's evidence enables it.  The step at
-`#j` is then a `coerce`, as on Tamarin's normal dependency graphs (N6), where a node concluding
-`KD m` comes before the node with the action `KU m`, which is a `coerce`. -/
-def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
+logged `KU` at `#j` and every `KD` of the same term after the context's definitions that the
+context has in a state, or as a recorded conclusion, at another slot `#i`, when the term is an
+application the evidence says is no transparent one (`nonTransparentHead`) and the criteria's
+evidence enables it, unless the context already has what the move adds.  The step at `#j` is then
+a `coerce`, as on Tamarin's normal dependency graphs (N6), where a node concluding `KD m` comes
+before the node with the action `KU m`, which is a `coerce`.
+
+The move is proposed at a slot whose step is known too, as Tamarin orders every `KD` conclusion
+before every `KU` action of one message (`exploitUniqueMsgOrder`): a step there that is no
+`coerce` closes the branch, with two rules at one slot, and a `coerce` gets the ordering.  `t`
+is the pattern as recorded where the context has the `KU` and the `KD` under it, and what the
+definitions resolve it to otherwise. -/
+def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   if !D.kdBeforeKu then [] else
-  (observedList ctx).filterMap fun (A, j) => match A with
-    | .KU t =>
-        if !hasRuleAt ctx j && nonTransparentHead registry D.transparent t then
-          ctx.findSome? fun c => match c with
-            | .factInState (.KD t') i | .conclusionAt (.KD t') i =>
-                if t' == t && i != j then some (.kdBeforeKu t i j) else none
-            | _ => none
-        else none
+  -- the context's `KD`: what each resolves to, its pattern, its slot, whether it is in a state
+  let kds := ctx.filterMap fun c => match c with
+    | .factInState (.KD t) i => some (v.res t, t, i, true)
+    | .conclusionAt (.KD t) i => some (v.res t, t, i, false)
     | _ => none
+  if kds.isEmpty then [] else
+  v.logged.flatMap fun (r, t, j) =>
+    if !nonTransparentHead registry D.transparent r then [] else
+    let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
+    kds.filterMap fun (r', t', i, inState) =>
+      if r' != r || i == j then none else
+      -- what the move adds is there: the `coerce`, and the `KD` in the state at `#j` or the order
+      let done := coerced &&
+        (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
+          else ctx.contains (Constraint.ltIdx i j))
+      if done then none
+      else if t' == t && nonTransparentHead registry D.transparent t then
+        some (.kdBeforeKu t i j)
+      else some (.kdBeforeKu r i j)
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
@@ -586,7 +603,7 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty then [] else
   let v := Resolved.of registry ctx
   mergeMoves registry D ctx v ++ mergeLogMoves registry D ctx v ++
-    kdBeforeKuMoves registry D ctx ++ eagerSplitMoves registry D ctx v
+    kdBeforeKuMoves registry D ctx v ++ eagerSplitMoves registry D ctx v
 
 /-! ## Move families
 

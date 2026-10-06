@@ -132,6 +132,13 @@ def concludesKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
     | .conclusionAt (.KD a) s => decide (s = i) && decide (res a = t)
     | _ => false
 
+/-- The context has in the state at `#i` the `KD` of a pattern that `res` takes to `t`. -/
+def holdsKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .factInState (.KD a) s => decide (s = i) && decide (res a = t)
+    | _ => false
+
 /-! ## Eager splitting of transparent constructor applications -/
 
 /-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the
@@ -220,18 +227,36 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
     (t : Sig.GTermPattern) (j : TimeMetaId) : Ctx Sig :=
   if nonTransparentHead registry heads t then [.ruleAt (AttackerRules.coerce Sig) j] else []
 
+/-- `kdBeforeKu t i j` for a logged `KU` at `#j` and a `KD` at `#i` that the context records
+under patterns that are `t` after its definitions. -/
+def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  if logsKUAfter res ctx (res t) j then
+    if concludesKDAfter res ctx (res t) i then
+      some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
+    else if holdsKDAfter res ctx (res t) i then
+      some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
+    else none
+  else none
+
 /-- **The `kdBeforeKu t i j` reduction**, when `enabled`: the context's `KU t` logged at `#j`
 comes after the `KD t` concluded at `#i` (`#i < #j`) or in the state at `#i` (then `KD t` is in
-the state at `#j`); and the step at `#j` is a `coerce` when `t` is no transparent application. -/
+the state at `#j`); and the step at `#j` is a `coerce` when `t` is no transparent application.
+The `KU` and the `KD` are of `t` as recorded, or of patterns that are `t` after the context's
+definitions (`kdBeforeKuAfter`). -/
 def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     (heads : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Ctx Sig)) :=
-  if enabled && ctx.contains (Constraint.observed (.KU t) j) then
-    if ctx.contains (.conclusionAt (.KD t) i) then
-      some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
-    else if ctx.contains (.factInState (.KD t) i) then
-      some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
-    else none
+  if enabled then
+    if ctx.contains (Constraint.observed (.KU t) j) then
+      if ctx.contains (.conclusionAt (.KD t) i) then
+        some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
+      else if ctx.contains (.factInState (.KD t) i) then
+        some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
+      else kdBeforeKuAfter registry heads ctx t i j
+    else kdBeforeKuAfter registry heads ctx t i j
   else none
 
 /-! ## The checker -/
