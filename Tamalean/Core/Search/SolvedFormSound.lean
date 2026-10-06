@@ -23,12 +23,13 @@ Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), 
 Boolean check and the criterion agree step by step, or pair by pair.
 
 **A trace that realizes a leaf.**  The construction returns a witness with how it realizes the
-leaf's context: the values of the metavariables and the time points of the slots
-(`Witness.Realization`).  A witness that replays, generates each fresh name once, passes
-`nonRedundantB` and realizes the context under those valuations (`Witness.realizesB`) gives a
-valid trace the criteria keep that realizes the context: `Builtin.realized_of_realizesB`, the
-statement that a solved leaf has such a trace, with the four checks as hypotheses.  That the
-construction's result passes them on a leaf the solved check accepts is not proved here.
+leaf's context (`SolvedForm.buildRealized`): the values of the metavariables and the time points
+of the slots (`Witness.Realization`).  A witness that replays, generates each fresh name once,
+passes `nonRedundantB` and realizes the context under those valuations (`Witness.realizesB`)
+gives a valid trace the criteria keep that realizes the context:
+`Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
+four checks as hypotheses.  That the construction's result passes them on a leaf the solved
+check accepts is not proved here.
 -/
 
 namespace Tamalean.Core.Witness
@@ -255,9 +256,9 @@ generates each fresh name once (`Witness.freshUniqueB`), it passes the criteria
 (`Witness.nonRedundantB`, with data `D` as `Builtin.nonRedundant_of_nonRedundantB` asks of it),
 and it realizes `ctx` under `tv` and `iv` (`Witness.realizesB`).
 
-It is meant for what the construction returns from a leaf (`SolvedForm.buildFrom`: the witness,
-and the valuations of its realization, `Witness.Realization.tv` and `iv`), and it is the
-composition of the four checks' soundness theorems.  It claims nothing about the construction or
+It is meant for what the construction returns from a leaf (`SolvedForm.buildRealizedFrom`: the
+witness, and the valuations of its realization, `Witness.Realization.tv` and `iv`), and it is
+the composition of the four checks' soundness theorems.  It claims nothing about the construction or
 the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
 that its result passes the four checks.  The trace it gives is the witness's, so nothing is
 searched for. -/

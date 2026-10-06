@@ -45,10 +45,10 @@ A step is added only if it fires in the state built so far, so a failure names t
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
 case explains, a case that records no derivation, a fresh name two steps consume.
 
-**The realization.**  `build` returns, with the witness, how it realizes the leaf's context, as
-data (`Witness.Realization`): the value the valuation gives each metavariable of the context,
-and the **time point** of each of its slots, which is that of the slot's class, recorded when
-the class is assembled:
+**The realization.**  `buildRealized` returns, with the witness of `build`, how it realizes the
+leaf's context, as data (`Witness.Realization`): the value the valuation gives each metavariable
+of the context, and the **time point** of each of its slots, which is that of the slot's class,
+recorded when the class is assembled:
 
 * *a class with a step*: the position of the step in the trace.  Where the assembly does not
   add the step, because the trace has what it concludes or the name it generates, the position
@@ -66,8 +66,9 @@ the class is assembled:
 Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
 (`ConstraintEval.lean`) decides whether the witness realizes the context under the realization,
 and its soundness gives the statement (`Builtin.realized_of_realizesB`, `SolvedFormSound.lean`).
-`certify` does not read the realization: an attack is a trace that violates the lemma, whether
-or not it realizes the leaf it was built from.
+`certify` calls `build`, which runs the same construction and does not compute the realization:
+an attack is a trace that violates the lemma, whether or not it realizes the leaf it was built
+from.
 
 **The criteria on a witness.**  `Witness.nonRedundantB` decides the built-in redundancy criteria
 on a witness: pairing, fresh names, the merges, and deconstruction before construction, each
@@ -1025,12 +1026,12 @@ def Built.realization (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation) :
     times := (ctx.flatMap Constraint.timeMetas).eraseDups.filterMap fun t =>
       (s.points.find? (·.1 == classRep cls t.val)).map fun p => (t, p.2) }
 
-/-- **The trace of a context with its certificate**: the witness the construction above gives,
-with how it realizes the context (`Built.realization`), or the first constraint of the context
-it cannot meet.  The context is read with the equations that make the instances of one step
-agree (`instanceEquations`). -/
-def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) := do
+/-- **The construction, run on a context with its certificate**: the trace under construction
+when the layout ends, with the time points of the classes it assembled, or the first constraint
+of the context it cannot meet.  The context is read with the equations that make the instances
+of one step agree (`instanceEquations`). -/
+def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (Built Sig) := do
   let ctx := instanceEquations ctx cert ++ ctx
   let T := registry.theory
   let tv := valuation registry ctx
@@ -1049,17 +1050,40 @@ def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
           | .Fr t => some t
           | _ => none }
   let ((), s) ← (schedule env edges (sorted.length + 1) sorted).run {}
-  pure (s.steps.reverse, s.realization ctx tv)
+  pure s
 
-/-- **A trace from an open leaf**: the witness the construction gives for its context, with how
-it realizes the context, the certificate being recovered from the leaf's path (`buildFrom`); or
-the first constraint of the leaf it cannot meet.  Untrusted: the witness check decides whether
-the trace is one, and whether it violates the lemma, and `Witness.realizesB` whether it realizes
-the leaf. -/
+/-- **The trace of a context with its certificate**: the witness the construction above gives,
+or the first constraint of the context it cannot meet. -/
+def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (List (StepD Sig)) :=
+  (constructFrom registry D ctx cert).map (·.steps.reverse)
+
+/-- **The trace of a context, with how it realizes the context**: the witness of `buildFrom`,
+and the realization read off the same run of the construction (`Built.realization`).  The
+values of the metavariables are computed here, and not by `buildFrom`: each is a call of the
+valuation, which only a reader of the realization pays for.  The valuation is the
+construction's: that of the context with the equations between the instances of one step. -/
+def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
+  (constructFrom registry D ctx cert).map fun s =>
+    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations ctx cert ++ ctx)))
+
+/-- **A trace from an open leaf**: the witness the construction gives for its context, with the
+certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
+meet.  Untrusted: the witness check decides whether the trace is one, and whether it violates
+the lemma. -/
 def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
+  let cert ← certificate registry refs leaf
+  buildFrom registry D leaf.ctx cert
+
+/-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`).
+Untrusted, like the trace: `Witness.realizesB` decides whether the trace realizes the leaf's
+context under the realization. -/
+def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
     Except String (List (StepD Sig) × Realization Sig) := do
   let cert ← certificate registry refs leaf
-  buildFrom registry D leaf.ctx cert
+  buildRealizedFrom registry D leaf.ctx cert
 
 end Tamalean.Core.Refutation.SolvedForm

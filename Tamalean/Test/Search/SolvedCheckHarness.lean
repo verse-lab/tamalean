@@ -105,7 +105,7 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
         let (pr, raw) := leafPrinters registry l.ctx
         let failure := (SolvedForm.leafFailure registry refs D seeded l).map
           (failureText pr raw l.ctx)
-        match SolvedForm.build registry refs D l with
+        match SolvedForm.buildRealized registry refs D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
         | .ok (w, r) =>
             { fuelOut := l.fuelOut, failure, unbuilt := none
