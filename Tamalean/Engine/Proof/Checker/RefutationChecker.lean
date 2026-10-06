@@ -625,6 +625,101 @@ def checkConclusionEqReduction (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : T
     | _, _ => none
   else none
 
+/-! ## Two instances of one rule at one step
+
+A context records a step's rule (`ruleAt`) and what the instance that introduced the step gives:
+its premises (`premiseAt`, `frPremise`), its actions (observations) and, for a protocol rule,
+its conclusions (`conclusionAt`).  It records that each is a premise, an action or a conclusion of
+the step, not which one.  When two slots are one time point, the step there has one instance,
+and what the two slots record are facts of it.  Two of them are one fact when the rule has one
+pattern only that either can be an instance of: then both are that pattern's instance.  A rule
+with two premises that no clash tells apart (two `Fr`, say) gives no equation between such
+premises; its parameters are equated through the facts in which they also occur. -/
+
+/-- The premises the context records at `slot`: its `premiseAt`, and its `frPremise` as `Fr`. -/
+def premisesAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GFactPattern Sig) :=
+  ctx.filterMap fun c => match c with
+    | .premiseAt F s => if s = slot then some F else none
+    | .frPremise n s => if s = slot then some (.Fr n) else none
+    | _ => none
+
+/-- The conclusions the context records at `slot`. -/
+def conclusionsAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GFactPattern Sig) :=
+  ctx.filterMap fun c => match c with
+    | .conclusionAt F s => if s = slot then some F else none
+    | _ => none
+
+/-- The actions the context observes at `slot`. -/
+def actionsAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GActionPattern Sig) :=
+  ctx.filterMap fun c => match c with
+    | .formula (.atom true (.action A s)) => if s = slot then some A else none
+    | _ => none
+
+/-- `x` and `y` can only be instances of one and the same pattern of `pats`: the patterns that
+`clash` does not rule out are the same for both, and at most one (`uniqueEmitterPair`, for any
+kind of pattern). -/
+def onePattern {α β : Type} [DecidableEq α] (clash : α → β → Bool) (pats : List α)
+    (x y : β) : Bool :=
+  let l₁ := pats.filter fun p => !clash p x
+  let l₂ := pats.filter fun p => !clash p y
+  decide (l₁.length ≤ 1) && decide (l₁ = l₂)
+
+/-- Every unordered pair of a list, once. -/
+def unorderedPairs {α : Type} : List α → List (α × α)
+  | [] => []
+  | x :: xs => xs.map (fun y => (x, y)) ++ unorderedPairs xs
+
+/-- What is recorded at two slots, pair by pair: every element of `xs` with every element of
+`ys`, or, when the two slots are the same one (`same`, and then `ys` is `xs`), every unordered
+pair of `xs`. -/
+def instancePairs {α : Type} (same : Bool) (xs ys : List α) : List (α × α) :=
+  if same then unorderedPairs xs else xs.flatMap fun x => ys.map fun y => (x, y)
+
+/-- The equations between the facts `xs` and `ys` recorded at two slots of one step, which
+has one instance of a rule with the fact patterns `pats`. -/
+def instanceFactEquations (T : GTheory Sig) (pats : List (GFactPattern Sig)) (same : Bool)
+    (xs ys : List (GFactPattern Sig)) : List (Sig.GTermPattern × Sig.GTermPattern) :=
+  (instancePairs same xs ys).flatMap fun p =>
+    if decide (p.1 ≠ p.2) && onePattern T.clashFact pats p.1 p.2 then
+      (sourceFactEquations p.1 p.2).getD []
+    else []
+
+/-- `instanceFactEquations`, for the actions observed at the two slots. -/
+def instanceActionEquations (T : GTheory Sig) (pats : List (GActionPattern Sig)) (same : Bool)
+    (xs ys : List (GActionPattern Sig)) : List (Sig.GTermPattern × Sig.GTermPattern) :=
+  (instancePairs same xs ys).flatMap fun p =>
+    if decide (p.1 ≠ p.2) && onePattern T.clashAction pats p.1 p.2 then
+      (actionArgEquations p.1 p.2).getD []
+    else []
+
+/-- The equations between what the context records at `s` and at `t`, two slots of one step
+that fires `R`: between its premises, its actions and its conclusions.  Each equation once, and
+none between a term and itself: a parameter of the rule occurs in several of its facts. -/
+def instanceEquations (registry : GRuleRegistry Sig) (R : GLawfulProtocolRule Sig)
+    (ctx : Ctx Sig) (s t : TimeMetaId) : List (Sig.GTermPattern × Sig.GTermPattern) :=
+  let same := decide (s = t)
+  ((instanceFactEquations registry.theory R.rule.premises same
+      (premisesAtSlot ctx s) (premisesAtSlot ctx t)
+    ++ instanceActionEquations registry.theory R.rule.actions same
+      (actionsAtSlot ctx s) (actionsAtSlot ctx t)
+    ++ instanceFactEquations registry.theory R.rule.conclusions same
+      (conclusionsAtSlot ctx s) (conclusionsAtSlot ctx t)).filter
+        fun e => decide (e.1 ≠ e.2)).eraseDups
+
+/-- The `instanceEq s t` reduction: `s` and `t` are one slot, or two of one class of the
+context's slot equations, and the context records a rule at one of them; adds the equations
+between what it records at the two (`instanceEquations`). -/
+def checkInstanceEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (s t : TimeMetaId) : Option (List (Ctx Sig)) :=
+  if decide (s = t) ||
+      (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val) then
+    match (ruleAtSlot? ctx s).orElse fun _ => ruleAtSlot? ctx t with
+    | some R =>
+        some [(instanceEquations registry R ctx s t).map
+          (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+    | none => none
+  else none
+
 /-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
 instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are added
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
@@ -724,6 +819,7 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .chainUnique A nPat chain off =>
       checkChainUniqueReduction registry ctx A nPat chain off
   | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
+  | .instanceEq s t => checkInstanceEqReduction registry ctx s t
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none

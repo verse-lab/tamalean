@@ -391,6 +391,13 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       let head := headOfStr (toString F)
       (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, slot)}",
        s!"case-split the sources of {pr.fact F} at #{slot.val}")
+  | .instanceEq s t =>
+      if s == t then
+        ("", s!"the step at #{s.val} has one instance: equate the premises, actions and \
+          conclusions recorded there")
+      else
+        ("", s!"#{s.val} and #{t.val} are one step: equate their premises, actions and \
+          conclusions")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
