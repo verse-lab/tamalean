@@ -699,17 +699,22 @@ inductive PropertyStatement where
   /-- `ModuloTheory.Holds registry φ`: over every trace, modulo the equations.  The registry is
   `none` for a `TraceFormula.HoldsE` whose equations are not a registry's. -/
   | holds (registry : Option Expr) (φ : Expr)
+  /-- `TraceFormula.Holds registry φ`: over every normalized trace. -/
+  | holdsNormalized (registry φ : Expr)
   /-- `TraceFormula.HoldsNonRedundant registry R φ` (`ModuloTheory.HoldsNonRedundant registry φ`
   is it for the instance's criteria): over the traces the criteria `R` keep. -/
   | holdsNonRedundant (registry R φ : Expr)
-  /-- Anything else: the checker's shallow reading (`tamarinCheckerProperty`), say. -/
+  /-- The checker's shallow reading, `∀ x⃗ i⃗, registry.forallTraces fun dt => …`
+  (`tamarinCheckerProperty`): a statement over every normalized trace that names no formula. -/
+  | shallow
+  /-- Anything else. -/
   | other
 
 /-- Unfold the head of a statement until it is one of `PropertyStatement`'s (or nothing
 unfolds). -/
 partial def exposeStatement (e : Expr) : MetaM Expr := do
   if [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Core.TraceFormula.HoldsE,
-      `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
+      `Tamalean.Core.TraceFormula.Holds, `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
       `Tamalean.Core.TraceFormula.HoldsNonRedundant].any
       e.isAppOf then
     return e
@@ -731,6 +736,12 @@ def criteriaData (R : Expr) : MetaM Expr :=
   -- the evidence is the last argument: `mkAppOptM` synthesizes it
   mkAppOptM `Tamalean.Core.RedundancyCriteria.checkerData #[none, none, some R, none]
 
+/-- The statement is the checker's shallow reading: binders, then `registry.forallTraces …`. -/
+private def isShallowReading : Expr → Bool
+  | .forallE _ _ b _ => isShallowReading b
+  | .mdata _ e => isShallowReading e
+  | e => e.isAppOf `Tamalean.Core.GRuleRegistry.forallTraces
+
 /-- Read a goal's statement. -/
 def readStatement (t : Expr) : MetaM PropertyStatement := do
   let t ← exposeStatement (← instantiateMVars t)
@@ -739,11 +750,13 @@ def readStatement (t : Expr) : MetaM PropertyStatement := do
     return .holds (some args[1]!) args[3]!
   if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsE 4 then
     return .holds (registryOfEquations? args[2]!) args[3]!
+  if t.isAppOfArity `Tamalean.Core.TraceFormula.Holds 3 then
+    return .holdsNormalized args[1]! args[2]!
   if t.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsNonRedundant 5 then
     return .holdsNonRedundant args[1]! (← criteriaOf args[1]! args[3]!) args[4]!
   if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 4 then
     return .holdsNonRedundant args[1]! args[2]! args[3]!
-  return .other
+  return if isShallowReading t then .shallow else .other
 
 /-- The formula evaluates to a bridgeable one (`TraceFormula.bridgeableB`), in the kernel. -/
 def bridgeable (φ : Expr) : MetaM Bool := do
@@ -923,6 +936,9 @@ private def enterOverAllTraces (g : MVarId) :
         match gs with
         | [g'] => pure g'
         | _ => throwError "check: the modulo-E bridge did not leave a single goal"
+      enterCheckerStatement g (nonRedundant := false)
+  | (`Tamalean.Core.TraceFormula.Holds, _) =>
+      -- over every normalized trace: the checker's own statement
       enterCheckerStatement g (nonRedundant := false)
   | _ =>
       -- shallow shape, as `tamarinCheckerProperty` produces it: the outer binders stop at
@@ -1272,6 +1288,24 @@ def literalCtx (sig ctx : Expr) : MetaM Expr := do
   let cons ← cons.mapM literalConstraint
   let cTy ← mkAppM ``Constraint #[sig]
   mkListLit cTy cons.toList
+
+/-- **Enter a lemma over every trace and reflect it into its seed**, for `certify_all_traces`:
+the goal left is `CtxRealized registry dt seed → False`, with the trace's hypotheses in scope and
+no `hnonredundant`.  A plan closes it through `checkPlan_sound`, on every valid trace: there are
+no step tactics over every trace. -/
+def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
+  let (fvars, hAnd, g2) ← enterPropertyGoal (← getMainGoal) .allTraces
+  let leaf ← g2.withContext do
+    let s ← reflectSeed "certify_all_traces" g2 fvars hAnd #[]
+    let leafTy ← mkArrow
+      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized
+        #[s.registry, s.dt, ← literalCtx s.sig s.seed])
+      (mkConst ``False)
+    let leaf ← mkFreshExprSyntheticOpaqueMVar leafTy
+    -- the goal's negation realizes the seed, which the leaf refutes
+    s.close fun real => pure (mkApp leaf real)
+    pure leaf.mvarId!
+  Lean.Elab.Tactic.setGoals [leaf]
 
 /-- Leaf realization prelude: introduce the leaf's valuations and unfold the
 realized constraints into first-order hypotheses over `actionAtIdx` atoms,

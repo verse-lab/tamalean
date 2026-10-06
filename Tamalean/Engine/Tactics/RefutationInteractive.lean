@@ -43,6 +43,12 @@ does there; only its answer, a literal reduction or a literal plan, goes into th
   synthesize the rest of it with compiled, untrusted search, emit the resulting plan as a
   literal term, and have the kernel check it with `checkPlan`.
 
+## Over every trace
+
+* `certify_all_traces [fuel] [using refs] [with lemmas]` — `certify` for a lemma over every
+  trace, proved there: the search runs without redundancy criteria, and the kernel checks its
+  plan with `checkPlan`.  It only proves, and has no step tactics.
+
 All soundness rests on the same lemmas as `check`: `checkReduction_step` /
 `checkPlan_sound`.  The search (`RefutationSearch`) stays untrusted — it only *chooses*
 moves, running compiled in the elaborator, and none of its code appears in a proof: every
@@ -50,13 +56,14 @@ applied step is re-checked by the kernel.
 -/
 
 /-- **Development mode**, off by default.  With `set_option tamalean.nativeCheck true`, the
-tactics that close a goal with a plan (`certify`, `certify_leaf`, `close_suffix`, `saturate`,
-`refute`, bare `chase` when it closes the leaf, and `rclose`) have compiled code check the plan,
-as `native_decide` does, instead of the kernel.  The search and the plan are the same; only who
-checks the plan changes.  The proof then relies on the Lean compiler — `#print axioms` lists a
-`native_decide` axiom — and every use logs a warning.  Meant for iterating on a slow proof: no
-theorem that stays should use it.  (`check <plan>` and `check_open` check their plans as before,
-in the kernel; a step tactic's single reduction always is.) -/
+tactics that close a goal with a plan (`certify`, `certify_all_traces`, `certify_leaf`,
+`close_suffix`, `saturate`, `refute`, bare `chase` when it closes the leaf, and `rclose`) have
+compiled code check the plan, as `native_decide` does, instead of the kernel.  The search and the
+plan are the same; only who checks the plan changes.  The proof then relies on the Lean
+compiler — `#print axioms` lists a `native_decide` axiom — and every use logs a warning.  Meant
+for iterating on a slow proof: no theorem that stays should use it.  (`check <plan>` and
+`check_open` check their plans as before, in the kernel; a step tactic's single reduction always
+is.) -/
 register_option tamalean.nativeCheck : Bool := {
   defValue := false
   descr := "development mode: the refutation tactics check the plans they close goals with by \
@@ -64,12 +71,12 @@ register_option tamalean.nativeCheck : Bool := {
     Lean compiler, and every use logs a warning"
 }
 
-/-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`
-and `certify_leaf` log the size of the plan they check (its nodes, its eager splits,
-`Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`) and whether
-it is checked over every trace or over non-redundant traces.  For a trace `certify` builds (an
-attack, or the witness of an exists-trace lemma), they log its length and the time the kernel
-takes to check it, and for a goal the trace proves, the trace.
+/-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
+`certify_all_traces` and `certify_leaf` log the size of the plan they check (its nodes, its eager
+splits, `Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`)
+and whether it is checked over every trace or over non-redundant traces.  For a trace `certify`
+builds (an attack, or the witness of an exists-trace lemma), they log its length and the time
+the kernel takes to check it, and for a goal the trace proves, the trace.
 For measurements only: the proof is the same. -/
 register_option tamalean.certifyStats : Bool := {
   defValue := false
@@ -1004,6 +1011,8 @@ private def sourcesNote (registry refsExpr : Expr) (refsStx? : Option Syntax) (m
 /-- Shared back half of `certify` and `certify_leaf`: synthesize from the current interactive
 leaf, reify the result as a literal plan, and let the kernel check it.  A failed search is reported
 as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
+`probablyFalse` is what the report adds when the leaf it reports has nothing left to do (the
+note of `certify_all_traces`, which builds no trace).
 
 The search runs with the data of the criteria `searchR?` (else that of the leaf's,
 `searchCriteria`): over non-redundant traces it splits pairs eagerly, and closes a leaf by a
@@ -1025,8 +1034,8 @@ accepts is reported as an attack.  The goal cannot be proved either way: the rep
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (refsStx? : Option Syntax) (fuel : Nat) (reenter? : Option (TacticM Unit) := none)
     (searchR? : Option Expr := none) (notes : List String := [])
-    (attack? : Option (Expr × Bool) := none) (prepare? : Option Name := none) :
-    TacticM Unit := do
+    (attack? : Option (Expr × Bool) := none) (prepare? : Option Name := none)
+    (probablyFalse : List String := []) : TacticM Unit := do
   let g ← getMainGoal
   let (plan, overEvery, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
@@ -1042,7 +1051,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       (attack?.map fun (ψ, nonRedundant) => (ψ, nonRedundant, "attack"))
     let (planD, overEvery) ← match ← evalCertify
         (← mkAppM ``Search.certifyData
-          #[registry, refsExpr, D, fuelE, ctx, raise, toExpr notes, want]) with
+          #[registry, refsExpr, D, fuelE, ctx, raise, toExpr notes, want,
+            toExpr probablyFalse]) with
       | .plan d overEvery => pure (d, overEvery)
       | .trace w text =>
           let some (ψ, nonRedundant) := attack?
@@ -1159,7 +1169,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
           match ← evalCertify
               (← mkAppM ``Search.certifyData
                 #[registry, refsExpr, D, mkNatLit fuel, ctx, raise, toExpr ([] : List String),
-                  want]) with
+                  want, toExpr ([] : List String)]) with
           | .plan _ _ => pure none
           | .trace w text =>
               pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text)))
@@ -1239,6 +1249,41 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     refsStx? fuel reenter? (searchR? := searchR?) (notes := note?.toList) (attack? := attack?)
     (prepare? := prepare?)
 
+/-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
+every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
+normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan
+with `checkPlan`, through `checkPlan_sound`: the proof uses neither the bridge to non-redundant
+traces nor the criteria.  So it is there for a lemma the bridge does not apply to (one that
+mentions `KU`, say), and a lemma it proves holds on every valid trace.
+
+**It only proves.**  It builds and checks no trace: a failed search reports its dead end, and
+when that leaf has nothing left to do, so that the lemma is probably false, the report points to
+`certify`, which builds a trace from a search over non-redundant traces and has the kernel check
+it (`Search.noTraceNote`).  An exists-trace goal, the negation of a lemma, and a statement over
+non-redundant traces are `certify`'s.  The checker's shallow reading (`tamarinCheckerProperty`)
+names no formula for the search to read, and is refused too. -/
+def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  let t ← (← getMainGoal).getType
+  let refuse : String → TacticM Unit := fun what => throwError "certify_all_traces: this \
+    tactic proves an all-traces lemma over every trace (`ModuloTheory.Holds registry φ`, \
+    `TraceFormula.Holds registry φ`) and nothing else, and this goal is {what}"
+  if let some goal ← Witness.Tactic.witnessGoal? t then
+    refuse (if goal.attack then "the negation of a lemma, which a trace proves: use `certify`"
+      else "an exists-trace lemma, which a trace proves: use `certify`")
+  match ← readStatement t with
+  | .holds (some _) _ | .holdsNormalized .. => pure ()
+  | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
+  | .shallow => refuse "the checker's shallow reading (`tamarinCheckerProperty`), which names \
+      no formula for the search to read: state the lemma with `tamarinProperty`"
+  | _ => refuse "neither"
+  enterSeedOverEveryTrace
+  seedWithClause lemmasStx?
+  certifyCurrentLeafCore "certify_all_traces"
+    "(there are no step tactics over every trace: to continue by hand, state the lemma over \
+non-redundant traces and enter it with `refute_enter`.)"
+    refsStx? fuel (probablyFalse := [Search.noTraceNote])
+
 /-! ## Tactic surface
 
 One syntax per tactic.  The optional clauses come in this order: a fuel bound (default 26),
@@ -1300,6 +1345,15 @@ syntax (name := certifyStx)
 syntax (name := certifyLeafStx)
   "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
+/-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma over every
+trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the search runs without
+redundancy criteria, and the kernel checks its plan with `checkPlan`.  For a lemma the bridge to
+non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
+builds no trace, and a failure whose leaf has nothing left to do points to `certify`, which
+does. -/
+syntax (name := certifyAllTracesStx)
+  "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+
 elab "realize" : tactic => leafPreludeStx
 elab "realize!" : tactic => do
   leafPreludeStx
@@ -1322,5 +1376,7 @@ elab_rules : tactic
       certifyCore (rawOf refs) (fuelOf fuel) (rawOf ls)
   | `(tactic| certify_leaf $[$fuel]? $[using $refs]? $[with $ls]?) =>
       certifyLeafCore (rawOf refs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| certify_all_traces $[$fuel]? $[using $refs]? $[with $ls]?) =>
+      certifyAllTracesCore (rawOf refs) (fuelOf fuel) (rawOf ls)
 
 end Tamalean.Core.Refutation.Interactive

@@ -629,6 +629,17 @@ state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registr
   s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
 apply: {why}.  {reading}."
 
+/-- **The note of `certify_all_traces` on a leaf with nothing left to do**, where the lemma is
+probably false: that tactic proves a lemma over every trace and builds no trace, and `certify`
+builds one, from a search over non-redundant traces, which the kernel checks.  The note is
+static: it runs no search, so it says nothing of whether `certify` finds the trace. -/
+def noTraceNote : String :=
+  "note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a \
+search over non-redundant traces, and has the kernel check it: run it on the negated goal \
+(`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces \
+(`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every \
+trace."
+
 /-- The plan checks over every trace (`checkPlan`): it neither splits a pair nor merges two slots,
 and the checker's own closer closes each of its leaves.  A plan of the search over every trace
 always does; one over the traces the criteria keep may close a leaf by one of their forbidden

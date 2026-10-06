@@ -997,10 +997,13 @@ inductive CertifyD where
 whether it checks over every trace; or, when it fails and `want` says what a trace must be, the
 trace of the first open leaf that gives one (`firstTrace`); or the report of its failure
 (`pickFailure`), with the `notes` after its dead end's details, the last of them saying why the
-reported leaf gives no trace.  `raise` says how to run the search again with more fuel. -/
+reported leaf gives no trace.  `raise` says how to run the search again with more fuel.
+`probablyFalse` is what a report adds when the leaf it reports has nothing left to do, so that
+the lemma is probably false: the note of a tactic that builds no trace (`noTraceNote`). -/
 def certifyData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
-    (raise : String) (notes : List String) (want : Option (Wanted Sig)) : CertifyD :=
+    (raise : String) (notes : List String) (want : Option (Wanted Sig))
+    (probablyFalse : List String) : CertifyD :=
   match synthPlanE registry refs D fuel ctx with
   | .ok plan =>
       match Checker.encodePlan registry plan with
@@ -1022,7 +1025,11 @@ def certifyData (registry : GRuleRegistry Sig)
             | some (want, .error e) => [s!"{want.noun} extraction: {e}{others}"]
             | _ => []
           match pickFailure registry refs D leaves with
-          | some f => .failure (f.render registry (some (fuel, raise)) (notes ++ extra))
+          | some f =>
+              let solved := match f.deadEnd with
+                | .solved => probablyFalse
+                | _ => []
+              .failure (f.render registry (some (fuel, raise)) (notes ++ extra ++ solved))
           | none => .failure "the search failed without an open leaf"
 
 end Tamalean.Core.Refutation.Search
