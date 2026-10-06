@@ -24,6 +24,9 @@ What is checked here:
 * the branches of the two merges, by `rfl`: the checker over non-redundant traces adds the
   equality of the slots, the checker over every trace rejects both, and so do criteria without
   the evidence;
+* one message under two patterns: `KU(?0)` and `KU(h(?1))` logged at two slots are merged once
+  the context has `?0 = h(?1)`, by the checker and by the search, and not without the equation;
+  likewise two recorded conclusions `KD`;
 * `KU(x) @ #i & KU(x) @ #j ⇒ #i = #j`, Tamarin's N5↑ read as a lemma, proved by `certify` as an
   explicit statement over non-redundant traces, in one merge; over every trace it is false (the
   attacker may build a term twice): stated there, `certify` refuses it and says how to state
@@ -209,6 +212,91 @@ theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
 example : checkPlan registry [] distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
   decide
 
+/-! ## One message under two patterns
+
+The checker keeps the equations of a context, so a context can log `KU(?0)` at one slot and
+`KU(h(?1))` at another with `?0 = h(?1)` among its equations: one message, under two patterns.
+The merges compare the terms after the context's definitions, as Tamarin's simplifier compares
+them after the substitution it has solved. -/
+
+private def hy : S.GTermPattern := .func .h [.metaVar ⟨1⟩]
+
+/-- `KU(?0)` logged at `#0` and `KU(h(?1))` at `#1`: two terms… -/
+private def kuTwoCtx : Ctx S :=
+  [Constraint.observed (.KU x) ⟨0⟩, Constraint.observed (.KU hy) ⟨1⟩]
+
+/-- …and one, once the context has `?0 = h(?1)`. -/
+private def kuDefCtx : Ctx S := Constraint.eqTerm x hy :: kuTwoCtx
+
+/-- The context's definitions take `?0` to `h(?1)`. -/
+example : resolveN (ctxDefs registry.theory kuDefCtx) 2 x = hy := by decide
+
+/-- **The two loggings are one step**, under either pattern: one branch, which adds `#0 = #1`. -/
+example : checkReductionR registry [] criteria.checkerData kuDefCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
+    some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx] := by decide
+example : checkReductionR registry [] criteria.checkerData kuDefCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
+    some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx] := by decide
+
+/-- Without the equation they are loggings of two terms, and nothing merges them. -/
+example : checkReductionR registry [] criteria.checkerData kuTwoCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
+    none := by
+  decide
+example : checkReductionR registry [] criteria.checkerData kuTwoCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
+    none := by
+  decide
+
+/-- Nor does the equation merge a logging with one of another term, `KU(h(?2))`. -/
+example : checkReductionR registry [] criteria.checkerData
+    (Constraint.observed (.KU (.func .h [.metaVar ⟨2⟩])) ⟨2⟩ :: kuDefCtx)
+    (.kuUnique x ⟨0⟩ ⟨2⟩) = none := by
+  decide
+
+/-- **The search's merge move**: the younger logging into the older one, with the pattern the
+older one is recorded under… -/
+example : (match Search.mergeMoves registry criteria.checkerData kuDefCtx with
+    | [.kuUnique t i j] => t == x && i == ⟨0⟩ && j == ⟨1⟩
+    | _ => false) = true := by
+  decide
+
+/-- …and none without the equation, or once the two slots are merged. -/
+example : (Search.mergeMoves registry criteria.checkerData kuTwoCtx).isEmpty = true := by decide
+example : (Search.mergeMoves registry criteria.checkerData
+    (Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx)).isEmpty = true := by
+  decide
+
+/-- The younger logging is then solved by the older one's: it gets no origin of its own. -/
+example : Search.kuMergedAway registry criteria.checkerData
+    (Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) hy ⟨1⟩ = true := by
+  decide
+example : Search.kuMergedAway registry criteria.checkerData kuDefCtx hy ⟨1⟩ = false := by decide
+
+/-- With `#0 ≠ #1` on top, the merge's branch closes: no non-redundant trace logs the one
+message at two steps. -/
+theorem kuDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) :
+    ¬ CtxRealized registry dt (Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+    (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) _ (by decide)
+
+/-- Two steps that conclude `KD(?0)` and `KD(h(?1))`, with `?0 = h(?1)`. -/
+private def kdDefCtx : Ctx S :=
+  [Constraint.eqTerm x hy, .conclusionAt (.KD x) ⟨0⟩, .conclusionAt (.KD hy) ⟨1⟩]
+
+/-- **They are one step**… -/
+example : checkReductionR registry [] criteria.checkerData kdDefCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
+    some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kdDefCtx] := by decide
+
+/-- …which the search merges, and without the equation they are two. -/
+example : (match Search.mergeMoves registry criteria.checkerData kdDefCtx with
+    | [.kdUnique t i j] => t == x && i == ⟨0⟩ && j == ⟨1⟩
+    | _ => false) = true := by
+  decide
+example : checkReductionR registry [] criteria.checkerData kdDefCtx.tail (.kdUnique x ⟨0⟩ ⟨1⟩) =
+    none := by
+  decide
+example : (Search.mergeMoves registry criteria.checkerData kdDefCtx.tail).isEmpty = true := by
+  decide
+
 /-! ## Tamarin's N5↑, read as a lemma -/
 
 set_option maxRecDepth 8000 in
@@ -312,6 +400,9 @@ run_meta do
 -- Lean's axioms only.
 run_meta do
   for thm in [``ku_once, ``eliminate_dt, ``dt_valid, ``distinctCtx_not_realized,
+      ``kuDefCtx_not_realized, ``Tamalean.Core.Refutation.Checker.logsKUAfter_sound,
+      ``Tamalean.Core.Refutation.Checker.concludesKDAfter_sound,
+      ``Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_sound,
       ``Tamalean.Core.mergeEliminate_valid, ``Tamalean.Core.mergeEliminate_traces,
       ``Tamalean.Core.mergeEliminate_mergedBy, ``Tamalean.Core.kuFreeLabels_mergeEliminate,
       ``Tamalean.Core.mergeEliminate_sublist, ``Tamalean.Core.MergedBy.conclusionOnly,

@@ -131,6 +131,32 @@ def checkKuImplicitReduction (registry : GRuleRegistry Sig)
       else none
   | _ => none
 
+/-! ## Reading a context after its definitions
+
+The checker keeps the equations of a context and does not substitute them, so a context can
+record one message under several patterns: `KU(?x)` logged at one slot and `KU(h(?y))` at
+another, with `?x = h(?y)` among its equations.  Tamarin substitutes the equations it has solved
+before its simplifier compares anything (`substSystem`, `Theory/Constraint/Solver/Simplify.hs`).
+A reduction below therefore takes the `KU` and the `KD` it is about as the context records them
+when it has them under the reduction's own pattern, and otherwise compares the patterns after
+the context's definitions are substituted (`ctxDefs`, `resolveN`), which every realization of
+the context satisfies (`resolveN_sound`).  The definitions are computed in the second case
+only, and once. -/
+
+/-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t`. -/
+def logsKUAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom true (.action (.KU a) s)) => decide (s = j) && decide (res a = t)
+    | _ => false
+
+/-- The context records at `#i` a conclusion `KD` of a pattern that `res` takes to `t`. -/
+def concludesKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .conclusionAt (.KD a) s => decide (s = i) && decide (res a = t)
+    | _ => false
+
 /-! ## The merges of repeated knowledge
 
 Tamarin's simplifier identifies two nodes with a `KU` action of one term, and two nodes with a
@@ -140,20 +166,31 @@ once, they are one step.  Here the merge adds the equality of the two slots, whi
 the ordering reasoning read (`before` follows it). -/
 
 /-- **The `kuUnique t i j` reduction**, when `enabled`: the context's `KU t` logged at `#i` and at
-`#j`, two distinct slots, was logged by one step: one branch, which adds `#i = #j`. -/
-def checkKuUniqueReduction (enabled : Bool) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if enabled && decide (i ≠ j) && ctx.contains (Constraint.observed (.KU t) i)
-      && ctx.contains (Constraint.observed (.KU t) j) then
+`#j`, two distinct slots, was logged by one step: one branch, which adds `#i = #j`.  The two
+loggings are of `t` as recorded, or of patterns that are `t` after the context's definitions. -/
+def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  if enabled && decide (i ≠ j) &&
+      ((ctx.contains (Constraint.observed (.KU t) i)
+          && ctx.contains (Constraint.observed (.KU t) j)) ||
+        (let defs := ctxDefs registry.theory ctx
+          let res := resolveN defs (defs.length + 1)
+          logsKUAfter res ctx (res t) i && logsKUAfter res ctx (res t) j)) then
     some [Constraint.eqIdx i j :: ctx]
   else none
 
 /-- **The `kdUnique t i j` reduction**, when `enabled`: the steps at `#i` and at `#j`, two distinct
-slots, both conclude `KD t`, so they are one step: one branch, which adds `#i = #j`. -/
-def checkKdUniqueReduction (enabled : Bool) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if enabled && decide (i ≠ j) && ctx.contains (Constraint.conclusionAt (.KD t) i)
-      && ctx.contains (Constraint.conclusionAt (.KD t) j) then
+slots, both conclude `KD t`, so they are one step: one branch, which adds `#i = #j`.  The two
+conclusions are of `t` as recorded, or of patterns that are `t` after the context's
+definitions. -/
+def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  if enabled && decide (i ≠ j) &&
+      ((ctx.contains (Constraint.conclusionAt (.KD t) i)
+          && ctx.contains (Constraint.conclusionAt (.KD t) j)) ||
+        (let defs := ctxDefs registry.theory ctx
+          let res := resolveN defs (defs.length + 1)
+          concludesKDAfter res ctx (res t) i && concludesKDAfter res ctx (res t) j)) then
     some [Constraint.eqIdx i j :: ctx]
   else none
 
@@ -208,8 +245,8 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     Reduction Sig → Option (List (Ctx Sig))
   | .kuImplicit t j =>
       checkKuImplicitReduction registry D.transparent ctx t j
-  | .kuUnique t i j => checkKuUniqueReduction D.kuUnique ctx t i j
-  | .kdUnique t i j => checkKdUniqueReduction D.kdUnique ctx t i j
+  | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique ctx t i j
+  | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
   | r => checkReduction registry refs ctx r
 

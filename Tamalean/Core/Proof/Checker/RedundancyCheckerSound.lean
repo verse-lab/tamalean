@@ -268,6 +268,61 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
         exact hlt
     · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
 
+/-! ## Reading a context after its definitions -/
+
+section Resolved
+
+variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+  {iv : TimeValuation} {ctx : Ctx Sig}
+
+/-- **What a logged `KU` read after the definitions gives**: for a `res` that keeps the value of
+every pattern under the realization, as the substitution of the context's definitions does
+(`resolveN_sound`), the step at `#j` logs `KU` of the value of `t`. -/
+theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {t : Sig.GTermPattern} {j : TimeMetaId} (h : logsKUAfter res ctx (res t) j = true) :
+    ∃ hj : iv j < dt.length,
+      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, ha⟩ := hb
+    have ho := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, evalT_actKU] at ho
+    rw [← hres t, ← ha, hres a]
+    exact ho
+  · simp at hb
+
+/-- The same for a recorded conclusion `KD`: the step at `#i` concludes `KD` of the value of
+`t`. -/
+theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
+    ∃ hi : iv i < dt.length,
+      GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, ha⟩ := hb
+    have ho := henv _ hc
+    simp only [Constraint.holds, evalT_KD] at ho
+    rw [← hres t, ← ha, hres a]
+    exact ho
+  · simp at hb
+
+/-- The substitution of a realized context's definitions keeps the value of every pattern. -/
+theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (n : Nat)
+    (p : Sig.GTermPattern) :
+    registry.theory.normTerm ((resolveN (ctxDefs registry.theory ctx) n p).eval tv) =
+      registry.theory.normTerm (p.eval tv) :=
+  resolveN_sound registry.theory tv (ctxDefs_sound registry henv) n p
+
+end Resolved
+
 /-! ## The merges of repeated knowledge -/
 
 /-- An equality of slots holds when the slots are valued alike, in either orientation. -/
@@ -277,12 +332,14 @@ theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTra
   unfold Constraint.eqIdx
   split <;> simp [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, h]
 
-/-- **The merge of two logged `KU` is sound on the traces the evidence covers** (`KUUnique`). -/
+/-- **The merge of two logged `KU` is sound on the traces the evidence covers** (`KUUnique`),
+for two loggings the context records under the reduction's pattern or under patterns that are it
+after the context's definitions. -/
 theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
     {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KUUnique registry NR)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkKuUniqueReduction enabled ctx t i j = some ctxs)
+    (hred : checkKuUniqueReduction registry enabled ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
@@ -290,16 +347,24 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   split at hred
   case isFalse => simp at hred
   case isTrue hg =>
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
-  obtain ⟨⟨⟨hen, -⟩, hi⟩, hj⟩ := hg
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
+  obtain ⟨⟨hen, -⟩, hlog⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
-  have hoi := henv _ hi
-  have hoj := henv _ hj
-  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-    evalT_actKU] at hoi hoj
-  obtain ⟨hi', hli⟩ := hoi
-  obtain ⟨hj', hlj⟩ := hoj
+  -- both slots log `KU` of the value of `t`
+  have hboth : (∃ hi : iv i < dt.length,
+        GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).label) ∧
+      ∃ hj : iv j < dt.length,
+        GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
+    rcases hlog with ⟨hi, hj⟩ | ⟨hi, hj⟩
+    · have hoi := henv _ hi
+      have hoj := henv _ hj
+      simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        evalT_actKU] at hoi hoj
+      exact ⟨hoi, hoj⟩
+    · exact ⟨logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hi,
+        logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hj⟩
+  obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
   refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
   intro c hc
@@ -308,12 +373,13 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   · exact henv c hc
 
 /-- **The merge of two conclusions `KD` is sound on the traces the evidence covers**
-(`KDUnique`). -/
+(`KDUnique`), for two conclusions the context records under the reduction's pattern or under
+patterns that are it after the context's definitions. -/
 theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
     {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkKdUniqueReduction enabled ctx t i j = some ctxs)
+    (hred : checkKdUniqueReduction registry enabled ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
@@ -321,15 +387,23 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   split at hred
   case isFalse => simp at hred
   case isTrue hg =>
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
-  obtain ⟨⟨⟨hen, -⟩, hi⟩, hj⟩ := hg
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
+  obtain ⟨⟨hen, -⟩, hrec⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
-  have hci := henv _ hi
-  have hcj := henv _ hj
-  simp only [Constraint.holds, evalT_KD] at hci hcj
-  obtain ⟨hi', hki⟩ := hci
-  obtain ⟨hj', hkj⟩ := hcj
+  -- both steps conclude `KD` of the value of `t`
+  have hboth : (∃ hi : iv i < dt.length,
+        GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion) ∧
+      ∃ hj : iv j < dt.length,
+        GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).conclusion := by
+    rcases hrec with ⟨hi, hj⟩ | ⟨hi, hj⟩
+    · have hci := henv _ hi
+      have hcj := henv _ hj
+      simp only [Constraint.holds, evalT_KD] at hci hcj
+      exact ⟨hci, hcj⟩
+    · exact ⟨concludesKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hi,
+        concludesKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hj⟩
+  obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
   refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
   intro c hc
