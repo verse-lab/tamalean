@@ -1043,8 +1043,10 @@ constructor.  The frontend computes the anchored heads (`RegistrySources.anchore
 the compiled code and passes them as data, then evaluates the registry checks through the
 kernel.  Only if they pass does it emit the instance, after the theorem `<registry>_sourcesCheck`
 whose proof `decide +kernel` replays the checks, so the generated code always compiles; and the
-sources' certificate, an instance of `CertifiedSources` proved by
-`derivedDefaultSourcesStructural_sound` from the same theorem.  Otherwise it registers which
+sources' two certificates from the same theorem: an instance of `CertifiedSources`, proved by
+`derivedDefaultSourcesStructural_sound` (they cover every producer of a fact), and an instance
+of `ExactSources`, proved by `derivedDefaultSourcesStructural_exact` (the derivation each of
+their cases records runs).  Otherwise it registers which
 checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
 does a `local instance` in a file that wants other sources.  The sources are proof aids: the
@@ -1073,6 +1075,9 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
     emitCmd (s!"instance : Tamalean.Core.CertifiedSources ({build} {checked}) :=\n" ++
       s!"  ⟨Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_sound {args} rfl " ++
         s!"{checked}⟩")
+    emitCmd (s!"instance : Tamalean.Core.ExactSources ({build} {checked}) :=\n" ++
+      s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_exact {args} rfl " ++
+        s!"{checked}")
   else
     let failed : List String ← do
       try
