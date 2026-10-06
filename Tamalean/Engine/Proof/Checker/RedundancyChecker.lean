@@ -106,31 +106,6 @@ its leaves by the checker's own closer and never by a pattern. -/
 def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with patterns := [] }
 
-/-! ## Eager splitting of transparent constructor applications -/
-
-/-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the
-first of them numbered `k`: `KU aₘ` logged at the fresh slot `#(c + k + m)`, before `#j`. -/
-def kuImplicitAdded (c : Nat) (j : TimeMetaId) : Nat → List Sig.GTermPattern → Ctx Sig
-  | _, [] => []
-  | k, a :: as => Constraint.observed (.KU a) ⟨c + k⟩ :: Constraint.ltIdx ⟨c + k⟩ j ::
-      kuImplicitAdded c j (k + 1) as
-
-/-- **The `kuImplicit t j` reduction**: the context's logged `KU (f(a₁, …, aₙ))` at `#j`, for a
-head `f` of arity `n` the evidence `transparent` names and at which the registry's normalizer is
-argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch, which adds
-`[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  Tamarin's `insertAction` (`requiresKU`,
-`Theory/Constraint/Solver/Reduction.hs`). -/
-def checkKuImplicitReduction (registry : GRuleRegistry Sig)
-    (transparent : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (j : TimeMetaId) : Option (List (Ctx Sig)) :=
-  match t with
-  | .func f as =>
-      if transparent.any (fun p => p.1 == f && p.2 == as.length) && registry.theory.argwise f &&
-          ctx.contains (Constraint.observed (.KU (.func f as)) j) then
-        some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
-      else none
-  | _ => none
-
 /-! ## Reading a context after its definitions
 
 The checker keeps the equations of a context and does not substitute them, so a context can
@@ -156,6 +131,35 @@ def concludesKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
   ctx.any fun c => match c with
     | .conclusionAt (.KD a) s => decide (s = i) && decide (res a = t)
     | _ => false
+
+/-! ## Eager splitting of transparent constructor applications -/
+
+/-- The constraints eager splitting adds for the arguments `as` of a `KU` logged at `#j`, the
+first of them numbered `k`: `KU aₘ` logged at the fresh slot `#(c + k + m)`, before `#j`. -/
+def kuImplicitAdded (c : Nat) (j : TimeMetaId) : Nat → List Sig.GTermPattern → Ctx Sig
+  | _, [] => []
+  | k, a :: as => Constraint.observed (.KU a) ⟨c + k⟩ :: Constraint.ltIdx ⟨c + k⟩ j ::
+      kuImplicitAdded c j (k + 1) as
+
+/-- **The `kuImplicit t j` reduction**: the context's logged `KU (f(a₁, …, aₙ))` at `#j`, for a
+head `f` of arity `n` the evidence `transparent` names and at which the registry's normalizer is
+argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch, which adds
+`[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  The logging is of `f(a₁, …, aₙ)` as recorded, or of a pattern
+that is it after the context's definitions (`KU(?x)` with `?x = f(a₁, …, aₙ)` among the
+equations).  Tamarin's `insertAction` (`requiresKU`, `Theory/Constraint/Solver/Reduction.hs`). -/
+def checkKuImplicitReduction (registry : GRuleRegistry Sig)
+    (transparent : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  match t with
+  | .func f as =>
+      if transparent.any (fun p => p.1 == f && p.2 == as.length) && registry.theory.argwise f &&
+          (ctx.contains (Constraint.observed (.KU (.func f as)) j) ||
+            (let defs := ctxDefs registry.theory ctx
+              let res := resolveN defs (defs.length + 1)
+              logsKUAfter res ctx (res (.func f as)) j)) then
+        some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
+      else none
+  | _ => none
 
 /-! ## The merges of repeated knowledge
 

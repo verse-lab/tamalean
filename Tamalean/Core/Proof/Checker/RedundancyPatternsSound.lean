@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 import Tamalean.Core.NonRedundant.Redundancy
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Forbidden patterns for the three criterion shapes
@@ -13,6 +14,8 @@ criteria come in (`TraceSurgery.lean`):
 * `ForbiddenPattern.ofStep`, for a criterion on single steps (`StepLocal`): the context names a
   step (`ruleAt r j`) whose rule, with the premises and conclusions the context records at the
   same slot (`premiseAt P j`, `conclusionAt C j`), has a shape the criterion rules out;
+  `ForbiddenPattern.ofStepResolved` is the same for a shape that reads terms after the context's
+  definitions;
 * `ForbiddenPattern.ofFact`, for a fact no reachable state of a non-redundant trace holds: the
   context places it in a state (`factInState F j`);
 * `ForbiddenPattern.ofPair`, for a criterion on ordered pairs of steps (`PairwiseOrdered`): two
@@ -85,6 +88,29 @@ def ofStep (name : String) (bad : StepShape Sig)
     | ruleAt r j =>
         obtain ⟨h, hm⟩ := stepMatches_of_holds hreal hc
         exact sound hn _ (List.getElem_mem h) tv r _ _ hb hm
+    | _ => simp at hb
+
+/-- **A forbidden step, read after the context's definitions**, for a criterion on single steps:
+as `ofStep`, with a shape test that is given the substitution of the context's definitions
+(`resolvedStepCheck`).  The author proves that no trace meeting the criteria has a step of a shape
+`bad` accepts under a substitution `res` that keeps the value of every pattern; the substitution
+of a realized context's definitions does (`resolveN_sound`). -/
+def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
+    (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ st ∈ dt, ∀ tv res r Ps Cs,
+      (∀ p : Sig.GTermPattern,
+        registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv)) →
+      bad res r Ps Cs = true → StepMatches registry st tv r Ps Cs → False) :
+    ForbiddenPattern registry NR where
+  name := name
+  check := resolvedStepCheck registry.theory bad
+  sound {dt} hn ctx hchk hreal := by
+    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | ruleAt r j =>
+        obtain ⟨h, hm⟩ := stepMatches_of_holds hreal hc
+        exact sound hn _ (List.getElem_mem h) tv _ r _ _
+          (resolveN_sound registry.theory tv (ctxDefs_sound registry hreal) _) hb hm
     | _ => simp at hb
 
 /-- **A forbidden fact**: a context that places in a state a fact `bad` accepts.  The author proves

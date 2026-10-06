@@ -175,6 +175,74 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
 
+/-! ## Reading a context after its definitions -/
+
+section Resolved
+
+variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+  {iv : TimeValuation} {ctx : Ctx Sig}
+
+/-- **What a logged `KU` read after the definitions gives**: for a `res` that keeps the value of
+every pattern under the realization, as the substitution of the context's definitions does
+(`resolveN_sound`), the step at `#j` logs `KU` of the value of `t`. -/
+theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {t : Sig.GTermPattern} {j : TimeMetaId} (h : logsKUAfter res ctx (res t) j = true) :
+    ∃ hj : iv j < dt.length,
+      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, ha⟩ := hb
+    have ho := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, evalT_actKU] at ho
+    rw [← hres t, ← ha, hres a]
+    exact ho
+  · simp at hb
+
+/-- A logging read after the definitions is at a slot of the context. -/
+theorem logsKUAfter_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.GTermPattern}
+    {j : TimeMetaId} (h : logsKUAfter res ctx t j = true) : ∃ c ∈ ctx, j ∈ c.timeMetas := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, -⟩ := hb
+    exact ⟨_, hc, by
+      simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+        TraceFormula.timeMetas]⟩
+  · simp at hb
+
+/-- The same for a recorded conclusion `KD`: the step at `#i` concludes `KD` of the value of
+`t`. -/
+theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
+    ∃ hi : iv i < dt.length,
+      GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, ha⟩ := hb
+    have ho := henv _ hc
+    simp only [Constraint.holds, evalT_KD] at ho
+    rw [← hres t, ← ha, hres a]
+    exact ho
+  · simp at hb
+
+/-- The substitution of a realized context's definitions keeps the value of every pattern. -/
+theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (n : Nat)
+    (p : Sig.GTermPattern) :
+    registry.theory.normTerm ((resolveN (ctxDefs registry.theory ctx) n p).eval tv) =
+      registry.theory.normTerm (p.eval tv) :=
+  resolveN_sound registry.theory tv (ctxDefs_sound registry henv) n p
+
+end Resolved
+
 /-! ## Eager splitting of transparent constructor applications -/
 
 theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} :
@@ -212,14 +280,28 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     split at hred
     case isFalse => simp at hred
     case isTrue hg =>
-    simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq, List.contains_iff_mem] at hg
+    simp only [Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq,
+      List.contains_iff_mem] at hg
     obtain ⟨⟨⟨p, hp, hpf, hpn⟩, harg⟩, hobs⟩ := hg
     simp only [Option.some.injEq] at hred
     subst hred
-    -- the logged `KU (f(…))` at `#j`, with its arguments normalized one by one
-    have hobs' := henv _ hobs
-    simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-      evalT_actKU] at hobs'
+    -- the logged `KU (f(…))` at `#j`, as recorded or after the definitions, with its arguments
+    -- normalized one by one
+    have hobs' : ∃ hj : iv j < dt.length,
+        GAction.KU (registry.theory.normTerm ((GTermPattern.func f as).eval tv)) ∈
+          (dt[iv j]'hj).label := by
+      rcases hobs with hobs | hobs
+      · have ho := henv _ hobs
+        simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+          evalT_actKU] at ho
+        exact ho
+      · exact logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hobs
+    have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
+      rcases hobs with hobs | hobs
+      · exact ⟨_, hobs, by
+          simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
+            NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]⟩
+      · exact logsKUAfter_slot hobs
     obtain ⟨hj, hlab⟩ := hobs'
     have hnorm : registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
         .func f (as.map fun a => registry.theory.normTerm (a.eval tv)) := by
@@ -245,9 +327,9 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
       have := slot_lt_ctxSlotCeil hx hu
       simp only [iv', c]
       rw [ite_eq_right (by omega)]
-    have hjv : iv' j = iv j := hold _ hobs j (by
-      simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas])
+    have hjv : iv' j = iv j := by
+      obtain ⟨x, hx, hjx⟩ := hslot
+      exact hold x hx j hjx
     refine ⟨_, List.mem_singleton_self _, tv, iv', ?_⟩
     intro x hx
     rcases List.mem_append.mp hx with hx | hx
@@ -267,61 +349,6 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
         rw [hiv', hjv]
         exact hlt
     · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
-
-/-! ## Reading a context after its definitions -/
-
-section Resolved
-
-variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
-  {iv : TimeValuation} {ctx : Ctx Sig}
-
-/-- **What a logged `KU` read after the definitions gives**: for a `res` that keeps the value of
-every pattern under the realization, as the substitution of the context's definitions does
-(`resolveN_sound`), the step at `#j` logs `KU` of the value of `t`. -/
-theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
-    {res : Sig.GTermPattern → Sig.GTermPattern}
-    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
-    {t : Sig.GTermPattern} {j : TimeMetaId} (h : logsKUAfter res ctx (res t) j = true) :
-    ∃ hj : iv j < dt.length,
-      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
-  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
-  split at hb
-  · rename_i a s
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    obtain ⟨rfl, ha⟩ := hb
-    have ho := henv _ hc
-    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, evalT_actKU] at ho
-    rw [← hres t, ← ha, hres a]
-    exact ho
-  · simp at hb
-
-/-- The same for a recorded conclusion `KD`: the step at `#i` concludes `KD` of the value of
-`t`. -/
-theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
-    {res : Sig.GTermPattern → Sig.GTermPattern}
-    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
-    {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
-    ∃ hi : iv i < dt.length,
-      GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion := by
-  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
-  split at hb
-  · rename_i a s
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    obtain ⟨rfl, ha⟩ := hb
-    have ho := henv _ hc
-    simp only [Constraint.holds, evalT_KD] at ho
-    rw [← hres t, ← ha, hres a]
-    exact ho
-  · simp at hb
-
-/-- The substitution of a realized context's definitions keeps the value of every pattern. -/
-theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (n : Nat)
-    (p : Sig.GTermPattern) :
-    registry.theory.normTerm ((resolveN (ctxDefs registry.theory ctx) n p).eval tv) =
-      registry.theory.normTerm (p.eval tv) :=
-  resolveN_sound registry.theory tv (ctxDefs_sound registry henv) n p
-
-end Resolved
 
 /-! ## The merges of repeated knowledge -/
 

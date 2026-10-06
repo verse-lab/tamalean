@@ -120,6 +120,11 @@ theorem coerce_mem_premise : GFact.KD (coerceTerm st) ∈ st.premise := by
   rw [GStep.premise, hc]
   simp [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id, evalT_KD, coerceTerm]
 
+theorem coerce_mem_premise_iff {f : GFact Sig} :
+    f ∈ st.premise ↔ f = GFact.KD (coerceTerm st) := by
+  rw [GStep.premise, hc]
+  simp [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id, evalT_KD, coerceTerm]
+
 theorem coerce_label_isKU : ∀ a ∈ st.label, a.isKU = true := by
   intro a ha
   rw [GStep.label, hc] at ha
@@ -607,25 +612,69 @@ section Pattern
 
 variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
 
+/-- An application of a transparent head evaluates to one. -/
+theorem transparentPattern_sound (tv : Sig.TermValuation) {p : Sig.GTermPattern}
+    (h : transparentPattern registry heads p = true) :
+    ∃ h ∈ heads, ∃ args : List Sig.GTerm, args.length = h.arity ∧
+      registry.theory.normTerm (p.eval tv) = .func h.f args := by
+  cases p with
+  | func f as =>
+      simp only [transparentPattern, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨h, hh, hf, hlen⟩ := h
+      subst hf
+      refine ⟨h, hh, as.map fun a => registry.theory.normTerm (a.eval tv), by simp [hlen], ?_⟩
+      rw [GTermPattern.eval_func, registry.theory.argwise_sound _ h.ok'.2.1, List.map_map]
+      rfl
+  | metaVar _ => simp [transparentPattern] at h
+  | concrete _ => simp [transparentPattern] at h
+
+/-- So does a pattern that is one after a substitution that keeps the value of every pattern. -/
+theorem resolvesTransparent_sound {tv : Sig.TermValuation}
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {p : Sig.GTermPattern} (h : resolvesTransparent registry heads res p = true) :
+    ∃ h ∈ heads, ∃ args : List Sig.GTerm, args.length = h.arity ∧
+      registry.theory.normTerm (p.eval tv) = .func h.f args := by
+  cases p with
+  | metaVar m =>
+      rw [← hres]
+      exact transparentPattern_sound registry heads tv h
+  | func f as => exact transparentPattern_sound registry heads tv h
+  | concrete t => exact transparentPattern_sound registry heads tv h
+
 /-- **Tamarin's `illegalCoerce`** (in `solveChain`, `Theory/Constraint/Solver/Goals.hs`: "contradicts
-normal form condition N2"): a context that names a `coerce` step concluding `KU` of a
-transparent application is realized by no trace the criterion keeps. -/
+normal form condition N2"): a context that names a `coerce` step of a transparent application,
+read after the context's definitions off the step's recorded conclusion `KU` or premise `KD`, is
+realized by no trace the criterion keeps. -/
 def illegalCoerce :
     ForbiddenPattern registry (fun dt => True ∧ pairingCriterion registry heads dt) :=
-  ForbiddenPattern.ofStep "illegalCoerce" (illegalCoerceShape registry heads)
-    fun {dt} hn st hst tv r Ps Cs hbad hm => by
-      simp only [illegalCoerceShape, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hbad
-      obtain ⟨hr, C, hC, hCb⟩ := hbad
+  ForbiddenPattern.ofStepResolved "illegalCoerce" (illegalCoerceShape registry heads)
+    fun {dt} hn st hst tv res r Ps Cs hres hbad hm => by
+      simp only [illegalCoerceShape, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
+        List.any_eq_true] at hbad
+      obtain ⟨hr, hbad⟩ := hbad
       subst hr
-      rcases C with _ | _ | _ | _ | p | _
-      all_goals try simp at hCb
-      rcases p with _ | _ | ⟨f, as⟩
-      all_goals try simp at hCb
-      obtain ⟨h, hh, hf, hlen⟩ := hCb
-      subst hf
-      have hmemC := hm.2.2 _ hC
-      rw [evalT_KU, GTermPattern.eval_func, registry.theory.argwise_sound _ h.ok'.2.1] at hmemC
-      exact hn.2 st hst hm.1 h hh _ (by simp [hlen]) hmemC
+      -- the step concludes `KU` of the value of `p`, a transparent application
+      have key : ∀ p, resolvesTransparent registry heads res p = true →
+          GFact.KU (registry.theory.normTerm (p.eval tv)) ∈ st.conclusion → False := by
+        intro p hp hmem
+        obtain ⟨h, hh, args, hlen, heq⟩ := resolvesTransparent_sound registry heads hres hp
+        rw [heq] at hmem
+        exact hn.2 st hst hm.1 h hh args hlen hmem
+      rcases hbad with ⟨C, hC, hCb⟩ | ⟨P, hP, hPb⟩
+      · cases C with
+        | KU p =>
+            have hmemC := hm.2.2 _ hC
+            rw [evalT_KU] at hmemC
+            exact key p hCb hmemC
+        | _ => simp at hCb
+      · cases P with
+        | KD p =>
+            -- a `coerce` concludes `KU` of what its premise is `KD` of
+            have hmemP := hm.2.1 _ hP
+            rw [evalT_KD, coerce_mem_premise_iff hm.1, GFact.KD.injEq] at hmemP
+            exact key p hPb ((coerce_mem_conclusion hm.1).mpr (by rw [hmemP]))
+        | _ => simp at hPb
 
 end Pattern
 

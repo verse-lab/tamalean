@@ -404,25 +404,42 @@ Over non-redundant traces, a model's criteria may name transparent constructors 
 Tamarin's `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) does, the search splits such
 a `KU` as soon as it appears, before any other move, and a reachable `KU` of such a term is
 logged first (`kuLog`), so that it is split too.  Neither is ever solved as a goal: Tamarin's
-`openGoals` (`Goals.hs`) never offers the `KU` of a pair ("handled by `insertAction`"). -/
+`openGoals` (`Goals.hs`) never offers the `KU` of a pair ("handled by `insertAction`").
 
-/-- The criteria split the logged `KU p`: `p` is an application of a head, with its arity, their
-data `D` names (`CriteriaData.transparent`), at which the registry's normalizer is argument-wise
-(the checker's gate, `checkKuImplicitReduction`). -/
-def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+A `KU` is of such a term when its pattern is one after the context's definitions: `KU(?x)` with
+`?x = <a, b>` among the equations is split into `KU(a)` and `KU(b)`, as Tamarin's `KU(<a, b>)`
+after its substitution. -/
+
+/-- `p` is an application of a head, with its arity, the criteria's data `D` names
+(`CriteriaData.transparent`), at which the registry's normalizer is argument-wise (the checker's
+gate, `checkKuImplicitReduction`). -/
+def transparentApp (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
     Sig.GTermPattern → Bool
   | .func f as =>
       D.transparent.any (fun p => p.1 == f && p.2 == as.length) &&
         registry.theory.argwise f
   | _ => false
 
-/-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged at a slot the
-context orders before `#j`. -/
-def splitDone (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
+/-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`)
+after the context's definitions.  They keep the head of an application, so they are read only
+for a metavariable. -/
+def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : Bool :=
+  match p with
+  | .metaVar _ =>
+      !D.transparent.isEmpty &&
+        let defs := ctxDefs registry.theory ctx
+        transparentApp registry D (resolveN defs (defs.length + 1) p)
+  | p => transparentApp registry D p
+
+/-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged, under a
+pattern that resolves to what the argument resolves to, at a slot the context orders before
+`#j`. -/
+def splitDone (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)) (t : Sig.GTermPattern)
+    (j : TimeMetaId) : Bool :=
   match t with
-  | .func _ as => as.all fun a => ctx.any fun c => match c with
-      | .formula (.atom true (.action (.KU a') s)) => a' == a && ctx.contains (Constraint.ltIdx s j)
-      | _ => false
+  | .func _ as => as.all fun a => kuLoggedBefore ctx logged (res a) j
   | _ => true
 
 /-! ## Merging repeated knowledge
@@ -511,22 +528,26 @@ def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
 
 /-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
 is not split yet, nor merged into an older one, then `kuLog` on every reachable `KU` of such a
-term that is not logged yet. -/
+term that is not logged yet.  A logged `KU` is split under its pattern as recorded when that is
+an application, and under what the context's definitions resolve it to otherwise. -/
 def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   if D.transparent.isEmpty then [] else
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
   let logged := loggedKU res ctx
-  let splits := (observedList ctx).filterMap fun (A, j) => match A with
-    | .KU t =>
-        if splitsKU registry D t && !splitDone ctx t j && !kuMergedAway registry D ctx t j then
-          some (.kuImplicit t j)
-        else none
-    | _ => none
+  let splits := logged.filterMap fun (r, t, j) =>
+    let u := match t with
+      | .func _ _ => t
+      | _ => r
+    if transparentApp registry D r && !splitDone res ctx logged u j
+        && !kuMergedAway registry D ctx t j then
+      some (.kuImplicit u j)
+    else none
   let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
     | .KU t =>
-        if splitsKU registry D t && !kuLoggedBefore ctx logged (res t) s then some (.kuLog t s)
+        let r := res t
+        if transparentApp registry D r && !kuLoggedBefore ctx logged r s then some (.kuLog t s)
         else none
     | _ => none
   splits ++ logs
@@ -554,7 +575,7 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
 merge the logging into an older one. -/
 def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
-  splitsKU registry D t || kuMergedAway registry D ctx t s
+  splitsKU registry D ctx t || kuMergedAway registry D ctx t s
 
 /-! ## Move families
 
@@ -1264,7 +1285,7 @@ data `D` splits is never chased: its components' `KU` are logged instead. -/
 def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig) :
     PremiseGate :=
-  if (match F with | .KU t => splitsKU registry D t | _ => false) then .split else
+  if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
   match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
   | .chase =>
       if isAttackerFact F && !hasRefinement registry refs ctx F then .noSource
@@ -1309,7 +1330,7 @@ def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) : PremiseGate :=
-  if (match F with | .KU t => splitsKU registry D t | _ => false) then .split else
+  if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
   if lastResortBound ≤ memo.lastResortChases then .bound .lastResort memo.lastResortChases
   else if !worth F then .trivial
   else match memo.chaseGate F (wide := !registry.theory.constructorStructural) with
