@@ -64,16 +64,29 @@ private def binderOffset (ofL ofφ : List Nat) : Nat :=
   | some a, some b => b - a
   | _, _ => 0
 
-/-- The lemma is already seeded in the context: a formula of the context is the lemma with its
-variables moved up (`seeded`), at the offsets its binders show.  Seeding it again would add
-nothing, so the tactics that seed lemmas skip it. -/
-def seededIn (L : ReusableLemma registry) (ctx : Ctx Sig) : Bool :=
+/-- The formula `φ` is the lemma, seeded: the lemma with its variables moved up (`seeded`), at
+the offsets `φ`'s binders show. -/
+def seededAs (L : ReusableLemma registry) (φ : NNFFormula Sig) : Bool :=
   let (ms, ts) := L.formula.binderIds
+  let (ms', ts') := φ.binderIds
+  φ == L.seeded (binderOffset ms ms') (binderOffset ts ts')
+
+/-- The lemma is already seeded in the context: a formula of the context is the lemma with its
+variables moved up (`seededAs`).  Seeding it again would add nothing, so the tactics that seed
+lemmas skip it. -/
+def seededIn (L : ReusableLemma registry) (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
-    | .formula φ =>
-        let (ms', ts') := φ.binderIds
-        φ == L.seeded (binderOffset ms ms') (binderOffset ts ts')
+    | .formula φ => L.seededAs φ
     | _ => false
+
+/-- **The seeded lemmas of a context**: its formulas that are one of `lemmas`, seeded
+(`seededAs`).  They hold on every valid trace, whatever a leaf does with them, so the solved
+check exempts them (`SolvedForm.firstFailure`). -/
+def seededFormulas (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig) :
+    List (NNFFormula Sig) :=
+  ctx.filterMap fun c => match c with
+    | .formula φ => if lemmas.any (·.seededAs φ) then some φ else none
+    | _ => none
 
 end ReusableLemma
 
