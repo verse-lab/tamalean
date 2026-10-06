@@ -193,6 +193,9 @@ Three distinct shallow roles, none of which is the "real" proof search:
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
+   it identifies two steps that consume one fresh name (`freshUnique`, then
+   `conclusionEq` for the equations between the two rule instances), as
+   Tamarin's simplifier enforces the uniqueness of `Fr` facts (DG4, DG3);
    it merges two slots logging one `KU` and splits a logged `KU` of a pair over
    non-redundant traces, as Tamarin's simplifier and its `insertAction` do, and
    instantiates the context's guarded universals — the
@@ -294,10 +297,13 @@ unified with the antecedent psk, which the greedy pass of the time could not
 do — is behind it. When its search fails, `certify` builds a trace from an
 open leaf (`SolvedForm.build`), and reports it as an attack once the kernel has
 run the witness check on it; it proves an exists-trace lemma, or the negation
-of a lemma, by such a trace, over every trace or over non-redundant traces. A leaf with a pending collision of fresh values
-gives none (`LIMITATIONS.md` §6), so `minimal.spthy`'s `executable` and the
-attacks on the Diffie-Hellman and xor models are still witness traces written
-out by hand and checked in the kernel by `witness`. Proved by hand:
+of a lemma, by such a trace, over every trace or over non-redundant traces:
+`minimal.spthy`'s `executable` is proved so, by the 17-step happy path that
+`certify` builds (two steps that take one fresh name are identified as soon as
+both are there, so no leaf keeps them apart). The attacks on the Diffie-Hellman
+and xor models are still witness traces written out by hand and checked in the
+kernel by `witness`: those models have no derived sources, so their leaves give
+no trace (`LIMITATIONS.md` §6). Proved by hand:
 `dh.spthy`'s sources lemma `types` (induction
 over the trace) and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
 itself is solved the Tamarin way: by *source precision*
