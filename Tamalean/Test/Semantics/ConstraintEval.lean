@@ -13,7 +13,13 @@ happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
 * the statement that no step lies between two slots, which the formula evaluator does not
   decide, and which is decided by what it says;
 * a state beyond the trace, which is the state after its last step, and a step beyond it, which
-  there is none of.
+  there is none of;
+* the theorem the evaluator is for: a witness that replays, generates each fresh name once,
+  passes the criteria and realizes a context gives a valid non-redundant trace that realizes it
+  (`Witness.realized_of_realizesB`), by four kernel evaluations.
+
+The evaluator on the traces the construction builds from the open leaves of a search is in
+`Tamalean/Test/Search/SolvedCheck.lean`.
 -/
 
 namespace Tamalean.Test.Semantics.ConstraintEval
@@ -113,6 +119,16 @@ example : (stateAtD registry happyRun 40).isSome = true := by decide +kernel
 example : holds (.ruleAt a2Receive ⟨5⟩) = false := by decide +kernel
 example : holds (.premiseAt psk ⟨5⟩) = false := by decide +kernel
 
+/-! ## A valid non-redundant trace that realizes the context -/
+
+example : ∃ dt, registry.ValidTrace dt ∧
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ∧
+    CtxRealized registry dt ctx :=
+  Witness.realized_of_realizesB (tv := r.tv) (iv := r.iv) (w := happyRun) (by decide +kernel)
+    (by decide +kernel)
+    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (by decide +kernel)
+
 /-! ## Axioms -/
 
 /--
@@ -128,5 +144,12 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms ctxRealized_of_realizesB
+
+/--
+info: 'Tamalean.Core.Builtin.realized_of_realizesB' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs in
+#print axioms Builtin.realized_of_realizesB
 
 end Tamalean.Test.Semantics.ConstraintEval

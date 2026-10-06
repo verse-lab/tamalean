@@ -1,5 +1,6 @@
 import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 
 /-!
@@ -18,6 +19,14 @@ Statements over every trace need none of this: `sat_of_check` and `not_holds_of_
 
 Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), on which the
 Boolean check and the criterion agree step by step, or pair by pair.
+
+**A trace that realizes a leaf.**  The construction returns a witness with how it realizes the
+leaf's context: the values of the metavariables and the time points of the slots
+(`Witness.Realization`).  A witness that replays, generates each fresh name once, passes
+`nonRedundantB` and realizes the context under those valuations (`Witness.realizesB`) gives a
+valid trace the criteria keep that realizes the context: `Builtin.realized_of_realizesB`, the
+statement that a solved leaf has such a trace, with the four checks as hypotheses.  That the
+construction's result passes them on a leaf the solved check accepts is not proved here.
 -/
 
 namespace Tamalean.Core.Witness
@@ -215,5 +224,58 @@ theorem Witness.not_holdsNonRedundant_of_check (hc : check registry φ.neg w = t
   fun h => evalT_of_check hc (h _ ⟨traces_of_check hc, freshUnique_of_check hc⟩ hn)
 
 end Statements
+
+/-! ## A trace that realizes a leaf -/
+
+section Realized
+
+variable {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {tv : Sig.TermValuation}
+  {iv : TimeValuation} {ctx : Ctx Sig}
+
+/-- **A witness that realizes a context, on a trace the criteria keep**: a witness that replays,
+generates each fresh name once and realizes `ctx` under `tv` and `iv` (`Witness.realizesB`), and
+whose trace the criteria `R` keep, gives a valid non-redundant trace that realizes `ctx`. -/
+theorem Witness.realized_of_realizesB {R : RedundancyCriteria registry}
+    (hreplay : (replayD registry w).isSome = true)
+    (hfresh : freshUniqueB (labelsD registry w) = true)
+    (hn : R.NonRedundant (traceOfD registry w))
+    (hreal : realizesB registry w tv iv ctx = true) :
+    ∃ dt, registry.ValidTrace dt ∧ R.NonRedundant dt ∧ CtxRealized registry dt ctx :=
+  ⟨traceOfD registry w,
+    ⟨traces_of_replayD hreplay,
+      freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩,
+    hn, ctxRealized_of_realizesB hreal⟩
+
+/-- **The solved-leaf statement, in evaluator form**: a context has a valid trace that the
+built-in criteria keep and that realizes it, when a witness `w` and valuations `tv` and `iv`
+pass four checks, each a Boolean the kernel evaluates: `w` replays (`Witness.replayD`), it
+generates each fresh name once (`Witness.freshUniqueB`), it passes the criteria
+(`Witness.nonRedundantB`, with data `D` as `Builtin.nonRedundant_of_nonRedundantB` asks of it),
+and it realizes `ctx` under `tv` and `iv` (`Witness.realizesB`).
+
+It is meant for what the construction returns from a leaf (`SolvedForm.buildFrom`: the witness,
+and the valuations of its realization, `Witness.Realization.tv` and `iv`), and it is the
+composition of the four checks' soundness theorems.  It claims nothing about the construction or
+the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
+that its result passes the four checks.  The trace it gives is the witness's, so nothing is
+searched for. -/
+theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
+    {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)} {D : CriteriaData Sig}
+    (hT : D.transparent = heads.map fun h => (h.f, h.arity))
+    (hku : D.kuUnique = true) (hkd : D.kdUnique = true)
+    (hF : fresh.isSome = true → D.freshNames = true)
+    (hO : order.isSome = true → D.kdBeforeKu = true)
+    (hreplay : (replayD registry w).isSome = true)
+    (hfresh : freshUniqueB (labelsD registry w) = true)
+    (hn : nonRedundantB registry D w = true)
+    (hreal : realizesB registry w tv iv ctx = true) :
+    ∃ dt, registry.ValidTrace dt ∧
+      (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
+      CtxRealized registry dt ctx :=
+  Witness.realized_of_realizesB hreplay hfresh
+    (Builtin.nonRedundant_of_nonRedundantB hT hku hkd hF hO hn) hreal
+
+end Realized
 
 end Tamalean.Core

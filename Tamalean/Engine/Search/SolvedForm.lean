@@ -64,7 +64,8 @@ the class is assembled:
   the context's other constraints on the slot admit: that is not the construction's to say.
 
 Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
-(`ConstraintEval.lean`) decides whether the witness realizes the context under the realization.
+(`ConstraintEval.lean`) decides whether the witness realizes the context under the realization,
+and its soundness gives the statement (`Builtin.realized_of_realizesB`, `SolvedFormSound.lean`).
 `certify` does not read the realization: an attack is a trace that violates the lemma, whether
 or not it realizes the leaf it was built from.
 

@@ -12,7 +12,10 @@ a leaf's context and its certificate, in order, and returns the first that fails
 about the search: the dead-end reports are built on them (`SearchGoals.lean`), and the theorems
 planned on them are that a solved leaf has a valid non-redundant trace that realizes it, and that
 a leaf that is neither solved nor closed has a move the checker accepts.  Nothing is proved
-here.
+here.  Of the first, the last step is proved (`Builtin.realized_of_realizesB`,
+`SolvedFormSound.lean`): the trace the construction builds, if it replays, generates each fresh
+name once, passes the criteria and realizes the context under the valuations the construction
+records, is such a trace.  That it does so on every solved leaf is what remains.
 
 Tamarin calls a constraint system solved when no constraint-reduction rule applies to it and it
 has no open goal (`openGoals`, `Theory/Constraint/Solver/Goals.hs`; the contradictions of

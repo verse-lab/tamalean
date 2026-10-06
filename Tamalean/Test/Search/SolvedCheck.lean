@@ -17,7 +17,9 @@ This file has
 * **the conditions**, each on a small context built by hand: the context that passes, and one
   context for each way a condition fails, with the failure the check returns;
 * **the check in the kernel**: `solvedB` is total and structural, and the kernel evaluates it;
-* **the realization the construction records**, on that leaf: the time point of its slot;
+* **the realization the construction records**, on that leaf: the time point of its slot, and
+  the theorem that the leaf has a valid non-redundant trace that realizes it, from four kernel
+  evaluations on the trace and the realization, written out;
 * **the check against the construction, on the corpus** (`solved_table`, of
   `SolvedCheckHarness.lean`): every failing search of `certify` that the tests under
   `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
@@ -249,6 +251,17 @@ private def knownUnsentRealization : Witness.Realization S :=
 #guard (buildFrom registry D knownUnsent {}).toOption.map
     (fun x => (x.1.map (·.vals), x.2.terms.map fun p => (p.1.val, p.2))) ==
   some (knownUnsentTrace.map (·.vals), knownUnsentRealization.terms.map fun p => (p.1.val, p.2))
+
+/-- **The solved leaf has a valid non-redundant trace that realizes it**: the four checks of
+`Builtin.realized_of_realizesB`, each evaluated by the kernel on the trace and the realization
+above.  Nothing is searched for, and no construction code is evaluated. -/
+example : ∃ dt, registry.ValidTrace dt ∧
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ∧
+    CtxRealized registry dt knownUnsent :=
+  Witness.realized_of_realizesB (w := knownUnsentTrace) (tv := knownUnsentRealization.tv)
+    (iv := knownUnsentRealization.iv) (by decide +kernel) (by decide +kernel)
+    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (by decide +kernel)
 
 end Tamalean.Test.Search.SolvedCheck.Conditions
 
