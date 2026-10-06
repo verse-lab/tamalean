@@ -29,13 +29,13 @@ the union,
     rule (modulo AC) d_union:
        [ !KD( (x++y) ) ] --> [ !KD( x ) ]
 
-(`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`).  Before the attacker
-had `d_union`, his rules at the union symbol only built unions (`ku_mun` on the construction
-side, `d_mun_0` and `d_mun_1` on the deconstruction side), so `KD(~s)` was underivable from
-`KD(~s ++ 'a')`: the attack below was no trace of the model, and `secret_s` was true of it
-(`UnionGapBefore` proves it over those rules), a lemma Tamarin refutes.  The default attacker of a multiset model now has `d_union`
-(`AttackerRules.kdUnionRule` at `mun`, named `d_mun`), and `secret_s_attack` checks the attack as
-a 6-step witness (`witness`):
+(`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`).  Without `d_union`
+the attacker only builds unions (`ku_mun`), so `KD(~s)` is underivable from `KD(~s ++ 'a')`: the
+attack below is no trace, and `secret_s` is true (`UnionGapBefore` proves it over the model's
+rules without `d_union`), a lemma Tamarin refutes.  The default attacker of a multiset model has
+both rules, and no other rule at the union: `c_union` is the union's construction rule `ku_mun`,
+and `d_union` is `AttackerRules.kdUnionRule` at `mun`, named `d_mun`.  `secret_s_attack` checks
+the attack as a 6-step witness (`witness`):
 
     fr ~s, R,
     irecv (~s ++ 'a'),
@@ -44,8 +44,8 @@ a 6-step witness (`witness`):
 
 What is checked here:
 
-* the attacker's rules of the generated registry against Tamarin's message theory, and its
-  union rules as a pinned listing;
+* the attacker's rules of the generated registry against Tamarin's message theory, rule for
+  rule, as a pinned listing;
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
@@ -67,23 +67,56 @@ open Tamalean.Core Tamalean.Core.Refutation.Interactive
 
 /-! ## The attacker's rules -/
 
-/-- The builtin's symbols reach the attacker, and its union symbol as such. -/
-example : builtinSymbols = [Fun.mun] := rfl
+/-- The builtin's one symbol reaches the attacker as a union symbol, and as no theory symbol:
+the registry has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`). -/
 example : unionSymbols = [Fun.mun] := rfl
 example : registry.rules =
-    defaultAttackerRules protocolSig axioms builtinSymbols unionSymbols ++ [R] := rfl
+    defaultAttackerRules protocolSig axioms [] unionSymbols ++ [R] := rfl
 
 /-- The attacker's rules, against the message theory Tamarin shows for the file.  Its
 construction rules `c_pair`, `coerce`, `pub`, `fresh` and `c_union` are `ku_pair`, `coerce`,
 `pub`, `gen_fresh` and `ku_mun`, and its deconstruction rules `d_0_fst`, `d_0_snd` and `d_union`
 are `kd_fst`, `kd_snd` and `d_mun`.  Tamalean's attacker has no construction rule for a
-destructor (Tamarin's `c_fst`, `c_snd`), and has two rules more at the union, `d_mun_0` and
-`d_mun_1` (below).  The other four are not in Tamarin's message theory: its fresh rule and its
-two network rules, and the equality check, which Tamarin has in its equivalence mode only and
-which concludes and logs nothing. -/
+destructor (Tamarin's `c_fst`, `c_snd`).  The other four are not in Tamarin's message theory:
+its fresh rule and its two network rules, and the equality check, which Tamarin has in its
+equivalence mode only and which concludes and logs nothing. -/
 example : (registry.rules.filter (·.role == .attacker)).map (·.name) =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
-     "ku_mun", "ku_pair", "kd_fst", "kd_snd", "d_mun_0", "d_mun_1", "d_mun"] := by decide
+     "ku_mun", "ku_pair", "kd_fst", "kd_snd", "d_mun"] := by decide
+
+/-- **The attacker's rules, rule for rule.**  Tamarin's message theory for the file
+(`tamarin-prover` 1.10.0, interactive mode) lists, modulo AC,
+
+    c_pair:   [ !KU( x ), !KU( x.1 ) ] --[ !KU( <x, x.1> ) ]-> [ !KU( <x, x.1> ) ]
+    coerce:   [ !KD( x ) ] --[ !KU( x ) ]-> [ !KU( x ) ]
+    pub:      [ ] --[ !KU( $x ) ]-> [ !KU( $x ) ]
+    fresh:    [ Fr( ~x ) ] --[ !KU( ~x ) ]-> [ !KU( ~x ) ]
+    c_union:  [ !KU( x ), !KU( y ) ] --[ !KU( (x++y) ) ]-> [ !KU( (x++y) ) ]
+    d_0_fst:  [ !KD( <x.1, x.2> ) ] --> [ !KD( x.1 ) ]
+    d_0_snd:  [ !KD( <x.1, x.2> ) ] --> [ !KD( x.2 ) ]
+    d_union:  [ !KD( (x++y) ) ] --> [ !KD( x ) ]
+
+and `c_fst`, `c_snd`.  Its `$x` is the side condition of `pub`, and its `~x` the sort of the
+name `fr` generates. -/
+example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) =
+    ["fr: [] --[FreshBuiltin(?0)]-> [Fr(?0)]",
+     "coerce: [KD(?0)] --[KU(?0)]-> [KU(?0)]",
+     "pub: [] --[KU(?0)]-> [KU(?0)]",
+     "gen_fresh: [Fr(?0)] --[KU(?0)]-> [KU(?0)]",
+     "isend: [KU(?0)] --[K(?0)]-> [In(?0)]",
+     "irecv: [Out(?0)] --[]-> [KD(?0)]",
+     "iequality: [KU(?0), KD(?0)] --[]-> []",
+     "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
+     "ku_pair: [KU(?0), KU(?1)] --[KU(pair(?0, ?1))]-> [KU(pair(?0, ?1))]",
+     "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
+     "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]",
+     "d_mun: [KD(mun(?0, ?1))] --[]-> [KD(?0)]"] := by decide +kernel
+
+example : (registry.rules.filter (·.role == .attacker)).map
+      (fun r => (r.name, r.rule.sideConditions.map toString)) =
+    [("fr", ["isFresh(?0)"]), ("coerce", []), ("pub", ["isConst(?0)"]), ("gen_fresh", []),
+     ("isend", []), ("irecv", []), ("iequality", []), ("ku_mun", []), ("ku_pair", []),
+     ("kd_fst", []), ("kd_snd", []), ("d_mun", [])] := by decide +kernel
 
 /-- Does the pattern apply the union symbol? -/
 def mentionsUnion : protocolSig.GTermPattern → Bool
@@ -101,11 +134,9 @@ def unionRule (r : GLawfulProtocolRule protocolSig) : Bool :=
   r.role == .attacker &&
     (r.rule.premises ++ r.rule.conclusions).any fun F => ((factTerm F).map mentionsUnion).getD false
 
-/-- **The attacker's rules at the union symbol.** -/
+/-- **The attacker's rules at the union symbol**: Tamarin's two, and no other. -/
 example : (registry.rules.filter unionRule).map (toString ·.rule) =
     ["ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
-     "d_mun_0: [KD(?0), KU(?1)] --[]-> [KD(mun(?0, ?1))]",
-     "d_mun_1: [KU(?0), KD(?1)] --[]-> [KD(mun(?0, ?1))]",
      "d_mun: [KD(mun(?0, ?1))] --[]-> [KD(?0)]"] := by decide +kernel
 
 /-!
@@ -113,11 +144,15 @@ Against Tamarin's two rules:
 
 * `ku_mun` is `c_union`, `[KU(x), KU(y)] --[KU(x ++ y)]-> [KU(x ++ y)]`: the same rule;
 * `d_mun` is `d_union`, `[KD(x ++ y)] --> [KD(x)]`: the same rule, with the same instances modulo
-  AC (below);
-* `d_mun_0` and `d_mun_1` are no rules of Tamarin's.  They conclude `KD` of a larger union from
-  `KD` of one part and `KU` of the other.  The attacker constructs that union anyway (`ku_mun`),
-  and they log nothing.
+  AC (below).
+
+The union symbol has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`,
+`[KD(x), KU(y)] --> [KD(x ++ y)]` and its twin for the other argument), which the symbols of
+Diffie-Hellman and xor have: Tamarin has no such rule for a union.
 -/
+
+/-- No rule of the registry is a theory-deconstruction rule. -/
+example : AttackerRules.kdTheoryRules protocolSig ([] : List Fun) = [] := rfl
 
 /-- `d_mun` is `[KD (x₀ ++ x₁)] --> [KD x₀]`, with no action label. -/
 example : AttackerRules.kdUnionRule protocolSig Fun.mun =
@@ -130,15 +165,14 @@ def isKD : GFactPattern protocolSig → Bool
   | .KD _ => true
   | _ => false
 
-/-- The rules concluding `KD`: `irecv`, the two projections, the two rules that build a union,
-and — new — the union deconstruction. -/
+/-- The rules concluding `KD`: `irecv`, the two projections and the union deconstruction. -/
 example : (registry.rules.filter (fun r => r.rule.conclusions.any isKD)).map (·.rule.name)
-    = ["irecv", "kd_fst", "kd_snd", "d_mun_0", "d_mun_1", "d_mun"] := by decide
+    = ["irecv", "kd_fst", "kd_snd", "d_mun"] := by decide
 
-/-- Without the union symbol the attacker would be the old one: nothing takes a union apart. -/
-example : ((defaultAttackerRules protocolSig axioms builtinSymbols).filter
+/-- Without the union symbol nothing takes a union apart. -/
+example : ((defaultAttackerRules protocolSig axioms).filter
       (fun r => r.rule.conclusions.any isKD)).map (·.rule.name)
-    = ["irecv", "kd_fst", "kd_snd", "d_mun_0", "d_mun_1"] := by decide
+    = ["irecv", "kd_fst", "kd_snd"] := by decide
 
 /-- A model without the multiset builtin passes no union symbol, and has no such rule. -/
 example : AttackerRules.kdUnionRules protocolSig [] = [] := rfl
@@ -293,9 +327,9 @@ the producer classifications and the induction over attacker knowledge are state
 example : registry.Grounded :=
   GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide)
 example : registry.frFromFreshB = true := by decide
-example : registry.StandardWith builtinSymbols unionSymbols :=
+example : registry.StandardWith [] unionSymbols :=
   ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
-example : KnowledgeInvariant.ProtocolSplit registry axioms [R] builtinSymbols unionSymbols :=
+example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :=
   ⟨rfl, by decide⟩
 
 /-! ## The exposure analysis
@@ -314,10 +348,10 @@ projections reach. -/
 def unionOpen : Exposure.OpenTable protocolSig :=
   Exposure.theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors
 
-/-- Over the rules the model had before, the analysis names `R`'s output as the place where `~s`
-reaches the attacker… -/
+/-- Over the model's rules without the union deconstruction, the analysis names `R`'s output as
+the place where `~s` reaches the attacker… -/
 example : (Exposure.exposureTable registry.theory.argwise unionOpen
-      (defaultAttackerRules protocolSig axioms builtinSymbols ++ [R])).map
+      (defaultAttackerRules protocolSig axioms ++ [R])).map
       (fun e => (e.rule.name, e.sites.map (·.1.name))) = [("R", ["R"])] := by decide
 
 /-- …and over the model's rules its check fails, at the union deconstruction alone… -/
@@ -386,8 +420,7 @@ example : registry.rules = baseRegistry.rules := rfl
 
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality", "ku_mun", "ku_sign",
-     "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun_0", "d_mun_1",
-     "d_mun", "S"] := rfl
+     "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun", "S"] := rfl
 
 example : Refutation.Checker.ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide

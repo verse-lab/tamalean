@@ -104,11 +104,12 @@ and the Lean constructors are named *exactly* as the theory names them (`Fact.St
 When an equational builtin is present, its certified rewrite theory is the base of the
 model's theory, and the destructor equations (implicit pairing's and the model's own) are
 layered on it (`RTheory.withDestructors`); the framework then normalizes rule projections and
-query boundaries without protocol-specific calls to the normalizer.  The builtin's symbols are
-also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which gives the
-attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); under
-`multiset` the union symbol is emitted as `unionSymbols` too, and gives the attacker Tamarin's
-union deconstruction `d_union` (`AttackerRules.kdUnionRule`); a
+query boundaries without protocol-specific calls to the normalizer.  The symbols of a builtin
+with cancellation (`diffie-hellman`, `xor`) are also emitted as `builtinSymbols` and passed to
+`defaultAttackerRules`, which gives the attacker Tamarin's theory-deconstruction rules for them
+(`AttackerRules.kdTheoryRule`); under `multiset` the union symbol is emitted as `unionSymbols`
+instead, and gives the attacker Tamarin's union deconstruction `d_union`
+(`AttackerRules.kdUnionRule`) and no theory-deconstruction rule; a
 model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
 frontend only generates that text, so core does not import the theory library: a module using
 a builtin must itself import the theory module (`Tamalean.Theories.DHGroup`, `.DH`, `.Xor` or
@@ -824,6 +825,23 @@ that has one (`multiset`), the empty list otherwise. -/
 def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
 
+/-- The symbols of an equational builtin that get the theory-deconstruction rules
+`[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁, …, xₙ)]` (`AttackerRules.kdTheoryRule`): every symbol of a
+builtin with cancellation (`diffie-hellman`, `xor`), whose deconstruction rules in Tamarin are
+variants of these.  A union symbol gets none: Tamarin's intruder rules for multisets are
+`d_union` and `c_union` alone (`multisetIntruderRules`,
+`lib/theory/src/Theory/Tools/IntruderRules.hs`). -/
+def theoryDeconstructed (name : String) : List String :=
+  match equationalBuiltin name with
+  | some (syms, _) => (syms.map (·.1)).filter fun f => !(unionBuiltin name).contains f
+  | none => []
+
+/-- The model's theory-deconstruction symbols, as the generated code names them:
+`builtinSymbols` under a builtin that has some (`diffie-hellman`, `xor`), the empty list
+otherwise. -/
+def theorySymbolsName (tables : Tables) : String :=
+  if ((tables.theory.map theoryDeconstructed).getD []).isEmpty then "[]" else "builtinSymbols"
+
 /-- Tamarin 1.10's subterm-convergent builtins: the symbols each declares (in `Fun` order)
 and its equations, spelled exactly as Tamarin's `Term.Builtin` modules state them (the
 theory `tamarin-prover` prints for a model with these builtins). -/
@@ -1154,7 +1172,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
-  let thys := if tables.theory.isNone then "[]" else "builtinSymbols"
+  let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
@@ -1281,28 +1299,27 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
   emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
   let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
-  -- **The builtin's symbols reach the attacker.**  Under an equational builtin the default
-  -- attacker also gets the theory-deconstruction rules `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]`
-  -- for its symbols (`AttackerRules.kdTheoryRule`: Tamarin's `d_exp`/`d_xor`), so the
-  -- registry passes them to `defaultAttackerRules`.  A model without a builtin passes
-  -- nothing, and gets no theory-deconstruction rule.  Under `multiset` the registry also
-  -- passes the union symbol, for the union deconstruction `[KD (x ++ y)] --> [KD x]`
-  -- (`AttackerRules.kdUnionRule`: Tamarin's `d_union`).
-  let builtinSyms : List String :=
-    match tables.theory.bind equationalBuiltin with
-    | some (syms, _) => syms.map (·.1)
-    | none => []
+  -- **The builtin's symbols reach the attacker.**  Under a builtin with cancellation
+  -- (`diffie-hellman`, `xor`) the default attacker also gets the theory-deconstruction rules
+  -- `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]` for its symbols (`AttackerRules.kdTheoryRule`:
+  -- Tamarin's `d_exp`/`d_xor`), so the registry passes them to `defaultAttackerRules`.  Under
+  -- `multiset` the registry passes the union symbol as a union symbol alone, for the union
+  -- deconstruction `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`: Tamarin's
+  -- `d_union`), and gets no theory-deconstruction rule, as in Tamarin.  A model without an
+  -- equational builtin passes nothing, and gets neither.
+  let builtinSyms : List String := (tables.theory.map theoryDeconstructed).getD []
   let unionSyms : List String := (tables.theory.map unionBuiltin).getD []
-  let attackerRules ←
-    if builtinSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms"
-    else do
-      emitCmd ("def builtinSymbols : List Fun := [" ++
-        String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
-      if unionSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms builtinSymbols"
-      else do
-        emitCmd ("def unionSymbols : List Fun := [" ++
-          String.intercalate ", " (unionSyms.map (fun c => s!".{ctorId c}")) ++ "]")
-        pure "defaultAttackerRules protocolSig axioms builtinSymbols unionSymbols"
+  unless builtinSyms.isEmpty do
+    emitCmd ("def builtinSymbols : List Fun := [" ++
+      String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
+  unless unionSyms.isEmpty do
+    emitCmd ("def unionSymbols : List Fun := [" ++
+      String.intercalate ", " (unionSyms.map (fun c => s!".{ctorId c}")) ++ "]")
+  let attackerRules :=
+    if unionSyms.isEmpty then
+      if builtinSyms.isEmpty then "defaultAttackerRules protocolSig axioms"
+      else "defaultAttackerRules protocolSig axioms builtinSymbols"
+    else s!"defaultAttackerRules protocolSig axioms {theorySymbolsName tables} unionSymbols"
   if tables.theory == some "diffie-hellman" then
     emitCmd "def theorySymbols : Tamalean.Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
@@ -1344,7 +1361,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (fun _ => rfl) (fun _ => rfl)"
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
-    (ruleNames, if tables.theory.isNone then "[]" else "builtinSymbols",
+    (ruleNames, theorySymbolsName tables,
       unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"

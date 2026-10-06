@@ -33,20 +33,22 @@ The function-dependent capabilities are generic as well:
   construction knowledge (`kdRule`); redundant rules are then dropped, as Tamarin drops
   them.  This replaces the classic `kd_fst`/`kd_snd`/`kd_sdec` rules; protocol authors
   state *axioms*, never intruder rules;
-* **theory deconstruction** (`kdTheory`): for every symbol `f` of the model's
-  *equational builtin* (`exp`, `mult`, `inv` for Diffie-Hellman, `xor`, multiset
-  union) and every argument position `i`,
+* **theory deconstruction** (`kdTheory`): for every symbol `f` of a model's
+  *equational builtin with cancellation* (`exp`, `mult`, `inv` for Diffie-Hellman,
+  `xor`) and every argument position `i`,
   `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁,…,xₙ)]`, conclusion normalized as usual.
-  This is Tamarin's `d_exp`/`d_xor` family (at multiset union, where Tamarin has
-  no rule of this shape, it only builds a larger union, which the attacker
-  constructs anyway); see `kdTheoryRule` for why it is needed and why it is
-  faithful.  A free-algebra model passes no theory symbols and gets no such rule;
+  This is Tamarin's `d_exp`/`d_xor` family; see `kdTheoryRule` for why it is needed
+  and why it is faithful.  A free-algebra model passes no theory symbols and gets no
+  such rule, and neither does a model over multiset union, for which Tamarin has no
+  rule of this shape;
 * **union deconstruction** (`kdUnion`): for every *union* symbol `f` of the model's
   equational builtin (multiset union, the one such symbol), `[KD f(x, y)] --> [KD x]`.
   This is Tamarin's `d_union`: an associative-commutative symbol without a further
-  equation has no cancellation for the rules above to expose its arguments by, so
-  taking a union apart is a rule of its own; see `kdUnionRule`.  A model without the
-  multiset builtin passes no union symbol and gets no such rule.
+  equation has no cancellation for a theory-deconstruction rule to expose its
+  arguments by, so taking a union apart is a rule of its own; see `kdUnionRule`.  A
+  model without the multiset builtin passes no union symbol and gets no such rule.
+  With the union's construction rule (`ku_f`, Tamarin's `c_union`) these are the
+  attacker's rules at a union, as in Tamarin (`multisetIntruderRules`).
 -/
 
 namespace Tamalean.Core
@@ -794,7 +796,12 @@ rule Tamalean would prove lemmas Tamarin refutes.
   attacker's knowledge nor any label.
 * *Free models are unaffected.*  The generator takes the theory's symbol list, which is
   `[]` for a model without an equational builtin (`defaultAttackerRules`' default), and
-  then produces no rule at all. -/
+  then produces no rule at all.
+* *It is not for a union.*  Tamarin's intruder rules for multisets are `d_union` and
+  `c_union` alone (`multisetIntruderRules`), and no variant of this rule is among them: a
+  union cancels nothing, so at a union the rule would only build `KD` of a larger union.
+  The frontend passes the union symbol as a union symbol (`kdUnionRule`), not in this
+  list. -/
 def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩
@@ -867,13 +874,14 @@ the second argument (`kdUnionStep_instance`, in
 `Tamalean/Core/Normalized/UnionDeconstruction.lean`: every instance of Tamarin's rule modulo the
 equations is a step of this one).
 
-**Why it is needed.**  The theory-deconstruction rules (`kdTheoryRule`) only *build*
-deconstruction knowledge at `f`: `[KD x, KU y] --> [KD f(x, y)]`.  Under xor or Diffie-Hellman the
-normal form of their conclusion can be smaller than a premise, and that is how those theories'
-deconstruction arises.  A union cancels nothing, so with those rules alone the attacker who
-receives `~s ++ 'a'` never learns `~s`.  Tamarin's attacker does (it falsifies `secret_s` of the
-four-line model in `Tamalean/Test/Attacker/UnionGap.lean`), so without this rule Tamalean proves
-lemmas Tamarin refutes (that one, in `Tamalean/Test/Attacker/UnionGapBefore.lean`).
+**Why it is needed.**  A theory-deconstruction rule (`kdTheoryRule`) only *builds*
+deconstruction knowledge at its symbol: `[KD x, KU y] --> [KD f(x, y)]`.  Under xor or
+Diffie-Hellman the normal form of its conclusion can be smaller than a premise, and that is how
+those theories' deconstruction arises.  A union cancels nothing, so no such rule takes one
+apart (a union symbol gets none), and without this rule the attacker who receives `~s ++ 'a'`
+never learns `~s`.  Tamarin's attacker does (it falsifies `secret_s` of the four-line model in
+`Tamalean/Test/Attacker/UnionGap.lean`), so without this rule Tamalean proves lemmas Tamarin
+refutes (that one, in `Tamalean/Test/Attacker/UnionGapBefore.lean`).
 
 **It is for a union only.**  At a symbol with a further equation the rule is not Tamarin's: from
 `KD(a ⊕ b)` its attacker does not learn `a`.  The generator takes the union symbols as a list of
@@ -946,7 +954,8 @@ union-deconstruction steps for its union symbols `unions` — every protocol
 registry prepends these.
 
 `thys` defaults to `[]`: a free-algebra model (no equational builtin) gets no
-theory-deconstruction rule, and its list is *exactly* the one without the
+theory-deconstruction rule, and neither does a model over multiset union, whose
+one builtin symbol is a union symbol; its list is *exactly* the one without the
 parameter (the trailing `kdTheoryRules Sig []` is `[]`).  Every lemma stated over
 `defaultAttackerRules Sig axioms` is therefore a lemma about registries *without*
 theory rules — that is the "no theory rules" hypothesis, carried by the default.

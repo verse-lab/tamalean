@@ -150,7 +150,7 @@ the library: the AC-with-unit layer used by xor and the DH monoid.
 | `Reuse/` | `certify … with lemmas` and the reuse steps, over MinimalPSK, DH and xor (`Lemmas`, `Checker`, `LemmasDH`, `CheckerDH`, `LemmasXor`). |
 | `DSL/` | Equality in the property DSL (`Equalities`). |
 | `Redundancy/` | Non-redundant traces: how the tactics enter a goal over them and what they say where the bridge does not apply, and a user-supplied criterion (`NonRedundantTraces`), a criterion whose elimination changes traces (`NoIEquality`), the built-in criteria end to end, each with a lemma on `KU` proved in Tamarin's reading (`Pairing`, `NormalConstruction`, `FreshNames`, `Merges`, `DeconstructionFirst`), and the criteria decided on a witness (`NonRedundantWitness`). |
-| `Attacker/` | Tamarin's attack on a pair under xor, which needs the attacker's `d_xor` rule and which `certify` finds (`XorGap`), and its attack on an element of a multiset union, which needs the attacker's `d_union` rule, with the union rules of a multiset model compared with Tamarin's (`UnionGap`); without that rule the lemma Tamarin falsifies is a theorem, proved by hand (`UnionGapBefore`). |
+| `Attacker/` | Tamarin's attack on a pair under xor, which needs the attacker's `d_xor` rule and which `certify` finds (`XorGap`), and its attack on an element of a multiset union, which needs the attacker's `d_union` rule, with the attacker rules of a multiset model pinned against Tamarin's, rule for rule (`UnionGap`); without that rule the lemma Tamarin falsifies is a theorem, proved by hand (`UnionGapBefore`). |
 
 ### Supporting Files
 

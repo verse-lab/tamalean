@@ -257,9 +257,9 @@ The registry already materializes generic attacker rules, including public
 knowledge, attacker-generated fresh values, KU/KD coercion, constructor
 application, network input/output, destructor rules derived from declared
 subterm-convergent rewrite axioms, for the symbols of an equational
-builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
-`Attacker.lean`), and, for multiset union, Tamarin's union deconstruction
-(`kdUnionRule`).
+builtin with cancellation (Diffie-Hellman, xor), Tamarin's
+theory-deconstruction rules (`kdTheoryRule`, `Attacker.lean`), and, for
+multiset union, Tamarin's union deconstruction (`kdUnionRule`).
 
 The destructor rules are the ones Tamarin's `destructionRules` derives
 (`AttackerRules.kdApplyRules`): a rule for every function application between
@@ -295,9 +295,17 @@ those messages or actions:
 Under `builtins: multiset` Tamarin's attacker has two rules for the union,
 taken modulo AC (`multisetIntruderRules`): `d_union: [KD(x ++ y)] --> [KD(x)]`
 and `c_union: [KU(x), KU(y)] --[KU(x ++ y)]-> [KU(x ++ y)]`. Tamalean's has
-both. `c_union` is the union symbol's construction rule (`ku_mun`), and
-`d_union` is its union deconstruction (`d_mun`, `AttackerRules.kdUnionRule`),
-which the frontend adds for the union symbol alone. A step's premise is the
+these two, and no other rule at the union. `c_union` is the union symbol's
+construction rule (`ku_mun`), and `d_union` is its union deconstruction
+(`d_mun`, `AttackerRules.kdUnionRule`), which the frontend adds for the union
+symbol alone; the union symbol gets no theory-deconstruction rule (the
+`[KD(x), KU(y)] --> [KD(x ++ y)]` that the symbols of Diffie-Hellman and xor
+get), since Tamarin has none for it. So the attacker rules of a multiset
+model are Tamarin's, rule for rule, apart from the differences every model
+has (no construction rule for a destructor, below; `fr`'s action, §3.1; the
+equality check `iequality`, which concludes and logs nothing): the test
+`Tamalean/Test/Attacker/UnionGap.lean` pins the generated list against the
+message theory Tamarin shows. A step's premise is the
 normal form of `x ++ y` at its valuation, so the one rule concludes every
 non-empty proper sub-multiset of a deconstructed union, as Tamarin's rule
 does modulo AC (`kdUnionStep_instance`, `UnionDeconstruction.lean`;
@@ -306,14 +314,8 @@ Without the rule the attacker who receives `~s ++ 'a'` never learns `~s`, and a
 secrecy lemma that Tamarin falsifies is true of the model
 (`Tamalean/Test/Attacker/UnionGap.lean` checks Tamarin's attack as a witness, and
 `UnionGapBefore.lean` proves the lemma over the rules without it).
-Three differences from Tamarin remain for a multiset model:
+Two differences from Tamarin remain for a multiset model:
 
-- the union symbol also has the theory-deconstruction rules that every symbol
-  of a builtin gets, `d_mun_0: [KD(x), KU(y)] --> [KD(x ++ y)]` and `d_mun_1`
-  for the other argument, which Tamarin does not have. They conclude `KD` of a
-  union the attacker also constructs (`ku_mun`) and log nothing, so they
-  change neither the messages the attacker derives nor the actions of a
-  trace;
 - Tamarin's solver does not apply `c_union` in trace mode. It replaces the
   `KU` of a union at once by the `KU` of its elements (`insertAction`), and it
   extends a deconstruction chain from the `KD` of a union by one element at a
@@ -377,9 +379,10 @@ registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
 want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK (`MinimalPSK.lean`)
 and the model read from `minimal.spthy` (`Tamalean/Test/Spthy/MinimalSpthy.lean`)
 use it, and neither has a hand-written refinement
-(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (their
-theory-deconstruction rules build `KD` facts the derivation reads as extracted
-from outputs); they get their sources from analyses checked over every rule
+(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (the
+theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
+derivation reads as extracted from outputs, and a union deconstruction is no
+destructor equation's rule); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
 A model over multiset union gets none of these yet, because of its union

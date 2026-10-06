@@ -5,18 +5,18 @@ import Tamalean.Core.Proof.Invariants.FreshOrigin
 # Before the union deconstruction: the lemma Tamarin refutes was a theorem
 
 `UnionGap` checks Tamarin's attack on `secret_s` of `spthy/union_gap.spthy`.  This file is the
-other half of the gap: over the rules the frontend generated for that file before the attacker
-had Tamarin's `d_union`, the same registry without `d_mun`, **`secret_s` holds**
-(`secret_s_before`), a lemma that Tamarin falsifies.  So the missing rule was no matter of proof
-search: the model's meaning was wrong, in the unsafe direction.
+other half of the gap: over the model's rules without Tamarin's `d_union`, the same registry
+without `d_mun`, **`secret_s` holds** (`secret_s_before`), a lemma that Tamarin falsifies.  So
+the missing rule was no matter of proof search: the model's meaning was wrong, in the unsafe
+direction.
 
 The proof is by hand, an induction over attacker knowledge
 (`KnowledgeInvariant.knowledge_induction`) with the invariant that the attacker knows no term
 from which the pair projections reach the secret (`Reach`):
 
-* a construction or a deconstruction at the union concludes a union, which is no name and no
-  pair (`not_reach_union`), and so does the reception of `R`'s output `~s ++ 'a'`: with no rule
-  that takes a union apart, the secret inside it is out of reach;
+* a construction at the union concludes a union, which is no name and no pair
+  (`not_reach_union`), and so does the reception of `R`'s output `~s ++ 'a'`: with no rule that
+  takes a union apart, the secret inside it is out of reach;
 * a pair is reached from one of its components, and a projection's result from its pair;
 * a name the attacker generated himself is none that `R` drew (`Consumes.same_rule`).
 -/
@@ -27,10 +27,10 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
 /-! ## The registry as it was -/
 
-/-- The registry the frontend generated for the file before the attacker had the union
-deconstruction: the model's rules without `d_mun`, over the same theory. -/
+/-- The registry without the union deconstruction: the model's rules without `d_mun`, over the
+same theory. -/
 def registry₀ : GRuleRegistry protocolSig where
-  rules := defaultAttackerRules protocolSig axioms builtinSymbols ++ [R]
+  rules := defaultAttackerRules protocolSig axioms ++ [R]
   theory := registry.theory
 
 example : registry₀.rules = registry.rules.filter (·.name != "d_mun") := by decide
@@ -40,10 +40,10 @@ instance : ModuloTheory registry₀ :=
   ModuloTheory.ofCarrier registry₀ rtheory.equations _ rfl
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) (fun _ => rfl) (fun _ => rfl)
 
-theorem standard₀ : registry₀.StandardWith builtinSymbols :=
+theorem standard₀ : registry₀.Standard :=
   ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
 
-theorem split₀ : ProtocolSplit registry₀ axioms [R] builtinSymbols := ⟨rfl, by decide⟩
+theorem split₀ : ProtocolSplit registry₀ axioms [R] := ⟨rfl, by decide⟩
 
 theorem frFromFresh₀ : registry₀.frFromFresh :=
   GRuleRegistry.frFromFresh_of_default (protoRules := [R]) rfl (by decide)
@@ -125,7 +125,7 @@ theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
   refine knowledge_induction standard₀ split₀ htr _
     (fun p => Generated dt n p ∨ LoggedBefore dt (.fresh n) p)
     (fun p p' hle h => h.imp (Generated.mono hle) (LoggedBefore.mono hle))
-    ?_ ?_ ?_ ?_ ?_ (kdPath_vacuous (by decide)) (by simp)
+    ?_ ?_ ?_ ?_ (by simp) (kdPath_vacuous (by decide)) (by simp)
   · -- atoms: the atom is `~n`, and it was logged
     intro p q hq hqp T hT hatom hlab
     cases hT with
@@ -158,11 +158,6 @@ theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
         hcar (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
       rw [norm_pair] at hc
       exact below q hqp _ (.snd hT) (.inr hc)
-  · -- the rules that build a union on the deconstruction side conclude a union
-    intro p _ q _ _ f hf _ as _ _ _ _ _ hT
-    simp only [builtinSymbols, List.mem_singleton] at hf
-    subst hf
-    exact absurd hT (not_reach_union n as)
 
 /-- **The attacker knows no term from which the projections reach a name he did not generate
 himself.** -/
