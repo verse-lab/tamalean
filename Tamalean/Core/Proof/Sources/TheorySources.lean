@@ -1,4 +1,4 @@
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import Tamalean.Core.Proof.Sources.DerivedSourcesSound
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.TheorySound
@@ -8,12 +8,9 @@ import Tamalean.Core.Theory.GroundLayerSound
 # Theory-generic source lemmas
 
 Obligations about an **equational theory**, as opposed to a protocol: they were first
-proved inside the signed-DH example and are stated here once, for any AC carrier
-(`GTheory.ofACSpec`) or any registry whose theory is argument-wise at a symbol.
+proved inside the signed-DH example and are stated here once, for any registry whose
+theory is argument-wise at a symbol.
 
-* `GTheory.ofACSpec_headInjective` — every symbol with no AC declaration is
-  injective modulo the AC normalizer (the side condition of the alias-aware
-  honest-freshness catch-all, `AtomicSources.HeadInjective`).
 * `ku_opaque_sources` — a `KU` fact whose term is headed by a symbol at which the
   theory is argument-wise was either coerced from `KD`, or built from `KU` of its
   arguments.  Needs the theory to preserve top shapes, so it is for theories without
@@ -32,33 +29,6 @@ namespace Tamalean.Core
 open Tamalean.Core.DerivedSources
 
 variable {Sig : GProtocolSignature}
-
-/-! ## Head injectivity away from the declared symbols -/
-
-/-- **Every undeclared symbol is injective modulo AC.**  The AC normalizer is
-argument-wise at a symbol with no declaration, so two same-headed normal forms have
-pointwise-equal arguments. -/
-theorem GTheory.ofACSpec_headInjective (A : AC.ACSpec Sig.toGTermSignature) :
-    AtomicSources.HeadInjective (GTheory.ofACSpec A) (fun f => (A.declFor f).isNone) := by
-  intro f hf as bs _hlen heq p hp
-  have hnone : A.declFor f = none := Option.isNone_iff_eq_none.mp hf
-  rw [GTheory.ofACSpec_normFunc_argwise A hnone as,
-    GTheory.ofACSpec_normFunc_argwise A hnone bs] at heq
-  injection heq with _ hargs
-  exact AtomicSources.zip_of_map_eq hargs p hp
-
-/-- **Every opaque symbol of a rewrite theory is injective.**  An `RTheory` declares
-which heads its normalizer leaves argument-wise (`isOpaque`, certified by `gated`), and
-at those heads two equal normal forms have pointwise-equal arguments.  This is the weak
-theories' counterpart of `ofACSpec_headInjective`, and it is what lets a protocol over
-xor or the full DH group reuse the alias machinery away from the theory's own symbols. -/
-theorem GTheory.ofRTheory_headInjective (R : RTheory Sig.toGTermSignature) :
-    AtomicSources.HeadInjective (GTheory.ofRTheory R) R.isOpaque := by
-  intro f hf as bs _hlen heq p hp
-  rw [show (GTheory.ofRTheory R).normTerm = Normalization.norm R.top from rfl] at heq
-  rw [R.gated.argwise f hf as, R.gated.argwise f hf bs] at heq
-  injection heq with _ hargs
-  exact AtomicSources.zip_of_map_eq hargs p hp
 
 /-! ## `KU` sources at an argument-wise symbol -/
 

@@ -186,10 +186,9 @@ end Tamalean.Core.AttackerRules
 /-! ## §4 The atomic `KU` source analysis without `FreshSafe`
 
 Verbatim copies of `AtomicSources.honestFresh_KU_source_KD`,
-`AtomicSources.honestFreshKURefined`, `AtomicSources.honestFreshKUSources`,
-`AtomicSources.honestFreshKUAliasedRefined` and
-`AtomicSources.honestFreshKUAliasedSources`, with the single hypothesis
-`registry.theory.FreshSafe` weakened to `registry.theory.FreshSafeOnConstructors`.  It is
+`AtomicSources.honestFreshKURefined` and `AtomicSources.honestFreshKUSources`, with the
+single hypothesis `registry.theory.FreshSafe` weakened to
+`registry.theory.FreshSafeOnConstructors`.  It is
 the *only* place the strong law was used: `pub` is excluded by its `isConst` side
 condition and `gen_fresh` by freshness uniqueness, neither of which mentions the theory.
 
@@ -297,48 +296,5 @@ theorem honestFreshKUSources_of_constructors_sound (registry : GRuleRegistry Sig
     (honestFreshKUSources_of_constructors registry hstd hwf hfs).Sound :=
   fun _ => (registry.rawSources_sound _).withRefined
     (honestFreshKURefined_of_constructors_sound registry hstd hwf hfs _)
-
-/-- The certificate of `honestFreshKUAliasedRefined_of_constructors`. -/
-theorem honestFreshKUAliasedRefined_of_constructors_sound (registry : GRuleRegistry Sig)
-    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
-    (hfs : registry.theory.FreshSafeOnConstructors) (inj : Sig.FunSym → Bool)
-    (hinj : HeadInjective registry.theory inj) (t : Sig.GTermPattern) :
-    (honestFreshKUAliasedRefined_of_constructors registry hstd hwf hfs inj hinj t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
-  simp only [honestFreshKUAliasedAlternatives] at hcases
-  cases hslot : honestFreshSlotAliased? inj t ctx with
-  | none => rw [hslot] at hcases; simp at hcases
-  | some freshSlot =>
-      rw [hslot] at hcases
-      simp only [Option.some.injEq] at hcases
-      subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
-      obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-      have huse := honestFreshUseAliased_of_slot hinj henv hslot
-      have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
-        simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-          GFactPattern.eval, GFact.mapTerms] using hKU
-      have hKD := honestFresh_KU_source_KD_of_constructors hstd hwf htr hfu hpre huse
-        hKU' hfs
-      refine ⟨{ description := "honest fresh value learned via KD",
-                ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
-      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
-        (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
-      intro G hG
-      simp only [List.mem_singleton] at hG
-      subst G
-      simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-        GFactPattern.eval, GFact.mapTerms] using hKD
-
-/-- The certificate of `honestFreshKUAliasedSources_of_constructors`. -/
-theorem honestFreshKUAliasedSources_of_constructors_sound (registry : GRuleRegistry Sig)
-    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) (inj : Sig.FunSym → Bool)
-    (hinj : HeadInjective registry.theory inj)
-    (hfs : registry.theory.FreshSafeOnConstructors := by
-      exact GTheory.ConstructorStructural.freshSafeOnConstructors
-        (GTheory.constructorStructural_spec _ rfl)) :
-    (honestFreshKUAliasedSources_of_constructors registry hstd hwf inj hinj hfs).Sound :=
-  fun _ => (registry.rawSources_sound _).withRefined
-    (honestFreshKUAliasedRefined_of_constructors_sound registry hstd hwf hfs inj hinj _)
 
 end Tamalean.Core.AtomicSources
