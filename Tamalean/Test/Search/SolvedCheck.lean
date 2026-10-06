@@ -28,7 +28,11 @@ This file has
   solved; on a false one, the solved ones are exactly those with a trace;
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
   the same tables, and a leaf the search is stuck at, in which one step takes a fresh name
-  twice.
+  twice;
+* **two leaves that are not solved for a gap the search is known to have**, with the report of
+  `certify`: two consumers of one linear fact that a single step concludes, where the search's
+  move does not converge; and two instances of one rule at one step that no reduction equates,
+  where the search is stuck.
 -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
@@ -365,6 +369,64 @@ although the check rejects them: 0
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
   solved_table
+
+/-! **Two consumers of one linear fact that one step concludes.**  The lemma holds: with a
+single `Start`, two `Use` steps would consume the one `St` it concludes.  No fresh name
+identifies the two `Use` steps, and a linear fact has no edge here, so no reduction does.  The
+leaf is not solved (supplies), the search's move adds a `Start` each time, which the lemma's
+restriction identifies with the first, and the search runs out of fuel.  The report names the
+condition, and says that the move need not converge. -/
+
+/--
+error: certify: out of fuel: this path used up the fuel bound of 10 proof steps; the search's next
+move there: `chase St 2` — case-split the sources of St($?0) at #0
+  raise it (`certify 20`) or continue by hand
+  the leaf is not solved: supplies: no step supplies St($?0) at #0
+  more steps consume this linear fact than conclude it: with no fresh name to identify the steps
+that consume it, a `producerAt` adds a producer that the leaf can identify with one it has, and the
+search need not converge
+attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
+state: no step of the leaf supplies it
+path from the goal (13 steps):
+  1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
+  2. Used($?0) consumes St($?0) from the state → St($?0) at #0
+  3. Started(~?1) consumes Fr(~?1) from the state
+  4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
+  5. `origin Started` — the step that emitted Started(~?1) → Start at #2
+  6. the step that emitted Used($?0) at #1 → Use at #1
+  7. `chase St 1` — case-split the sources of St($?0) → Start at #4
+  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
+  9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
+  10. #2 and #4 are one step: equate their premises, actions and conclusions
+  11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
+  12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
+  13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+■ #5  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #6  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #2 = #4  Start
+    consumes: Fr(~?1)
+    actions:  Started(~?1)
+    ⤷ before #1  [St($?0)]
+■ #1  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  certify 10
 
 end Tamalean.Test.Search.LeafMoves.Twice
 
@@ -777,3 +839,83 @@ example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m�
   certify
 
 end Tamalean.Test.Search.SolvedCheck.Vault
+
+/-! ## Two instances of one rule at one step
+
+A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
+their equality: two instances of `R` at one step.  A context records that a fact is a premise of
+a step, not which one, so `instanceEq` equates neither `In` of one instance with an `In` of the
+other (the rule has two patterns either can be an instance of), and the two instances stay two.
+Tamarin unifies them position by position.  The leaf is not solved, the search has no move for
+it, and the report says that it is stuck there, and why. -/
+
+namespace Tamalean.Test.Search.SolvedCheck
+
+open Tamalean.Core.Frontend
+
+tamarin_theory TwoIn
+rule R:
+  [ Fr(~n), In(x), In(y) ]
+  --[ Act(~n) ]->
+  [ ]
+end
+
+end Tamalean.Test.Search.SolvedCheck
+
+namespace Tamalean.Test.Search.SolvedCheck.TwoIn
+
+open Tamalean.Core
+
+/--
+error: 1 open leaf
+  1. not solved (classes and instances: #1 and #0 are one step, with two instances of R): builds no
+(the leaf identifies the steps at #1 (R) and #0 (R), and gives them two instances)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  solved_table
+
+/--
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
+(classes and instances: #1 and #0 are one step, with two instances of R)
+  a known gap: `instanceEq` equates two recorded facts of one step only when its rule has a single
+pattern that either can be an instance of, and here the rule has two of one shape, and the context
+does not record which of them a fact is
+attack extraction: no trace could be built from this leaf: the leaf identifies the steps at #1 (R)
+and #0 (R), and gives them two instances
+path from the goal (6 steps):
+  1. Act(~?0) consumes Fr(~?0) from the state
+  2. `origin Act 1` — the step that emitted Act(~?0) → R at #0
+  3. the step that emitted Act(~?0) at #1 → R at #1
+  4. `chase In 1` — case-split the sources of In(?5) → isend at #2
+  5. `chase In 2` — case-split the sources of In(?6) → isend at #3
+  6. `chase Fr 1` — case-split the sources of Fr(~?0) → fr at #4
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #2  isend
+    consumes: KU(?5)
+    actions:  K(?5)
+    ⤷ before #0  [In(?5) ?, In(?6) ?, In(?2) ?, In(?3) ?]
+■ #3  isend
+    consumes: KU(?6)
+    actions:  K(?6)
+    ⤷ before #0  [In(?5) ?, In(?6) ?, In(?2) ?, In(?3) ?]
+■ #4  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0)]
+■ #0 = #1  R
+    consumes: Fr(~?0), In(?5), In(?6), In(?2), In(?3)
+    actions:  Act(~?0)
+other goals of this leaf that are not solved:
+  In(?2) at #0: chaseBound reached
+  In(?3) at #0: chaseBound reached
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  certify
+
+end Tamalean.Test.Search.SolvedCheck.TwoIn
