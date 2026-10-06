@@ -212,7 +212,7 @@ example : checkReductionR registry [] criteria.checkerData [] (.kuImplicit pairP
   rfl
 
 /-- The reduction is one that needs non-redundant traces. -/
-example : (Plan.reduce (.kuImplicit pairPat ⟨0⟩) [] : Plan S).needsNonRedundant = true := rfl
+example : (.kuImplicit pairPat ⟨0⟩ : Reduction S).needsNonRedundant = true := rfl
 
 /-! ## The forbidden pattern -/
 

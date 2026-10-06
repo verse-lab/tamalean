@@ -192,8 +192,8 @@ example : checkReductionR registry [] criteria.checkerData kdCtx (.kdUnique x �
 example : checkReduction registry [] kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) = none := rfl
 
 /-- Both merges need non-redundant traces. -/
-example : (Plan.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) [] : Plan S).needsNonRedundant = true := rfl
-example : (Plan.reduce (.kdUnique x ⟨0⟩ ⟨1⟩) [] : Plan S).needsNonRedundant = true := rfl
+example : (.kuUnique x ⟨0⟩ ⟨1⟩ : Reduction S).needsNonRedundant = true := rfl
+example : (.kdUnique x ⟨0⟩ ⟨1⟩ : Reduction S).needsNonRedundant = true := rfl
 
 /-- With `#0 ≠ #1` on top, the merge's branch is contradictory: two steps that log one `KU`
 would be a second derivation.  The branch closes syntactically, so the merge's node has no

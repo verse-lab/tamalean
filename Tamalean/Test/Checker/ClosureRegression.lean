@@ -1,4 +1,5 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Engine.Proof.Checker.RedundancyChecker
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
@@ -155,9 +156,10 @@ theorem checkerT_declines : checkCloserT weakReg ctx .contra = false := by decid
 /-- …and the plan checker refuses `close contra`. -/
 theorem checkPlan_declines : checkPlan weakReg [] ctx (.close .contra) = false := by decide
 
-/-- …and open-leaf mode keeps the branch as an obligation instead of closing it. -/
+/-- …and open-leaf mode keeps the branch as an obligation instead of closing it (the checker
+with open leaves is the one over non-redundant traces, here with no criteria's data). -/
 theorem checkPlanLeaves_keeps :
-    checkPlanLeaves weakReg [] ctx (.close .contra) = some [ctx] := by decide
+    checkPlanLeavesR weakReg [] {} ctx (.close .contra) = some [ctx] := by decide
 
 /-! ## The context really is satisfiable -/
 

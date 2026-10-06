@@ -445,8 +445,9 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
 
 /-! ## The checker -/
 
-/-- `LeavesClosed` over non-redundant traces, with the criteria's data `D`: the spine checks, and
-every open leaf's realization on the non-redundant trace `dt` is contradictory. -/
+/-- The hybrid obligation over non-redundant traces, with the criteria's data `D`: the spine
+checks, and every open leaf's realization on the non-redundant trace `dt` is contradictory.
+Reduces (by evaluating `checkPlanLeavesR`) to one `CtxRealized … → False` goal per open leaf. -/
 def LeavesClosedR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (dt : GDetailedTrace Sig)
     (ctx : Ctx Sig) (plan : Plan Sig) : Prop :=
@@ -454,7 +455,7 @@ def LeavesClosedR (registry : GRuleRegistry Sig)
   | none => False
   | some leaves => ∀ l ∈ leaves, CtxRealized registry dt l → False
 
-/-! ## Without reductions that need non-redundant traces it is `checkPlan` -/
+/-! ## A reduction that needs no non-redundant traces is checked as over every trace -/
 
 section Plain
 
@@ -465,81 +466,6 @@ theorem checkReductionR_eq {ctx : Ctx Sig} {r : Reduction Sig}
     (h : r.needsNonRedundant = false) :
     checkReductionR registry refs D ctx r = checkReduction registry refs ctx r := by
   cases r <;> first | rfl | simp [Reduction.needsNonRedundant] at h
-
-theorem checkReductionPrunedR_eq {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r.needsNonRedundant = false) :
-    checkReductionPrunedR registry refs D ctx r = checkReductionPruned registry refs ctx r := by
-  rw [checkReductionPrunedR, checkReductionR_eq registry refs D h, checkReductionPruned]
-
-/-- Without forbidden patterns the closer over non-redundant traces is `checkCloserT`. -/
-theorem checkCloserR_eq (ctx : Ctx Sig) (hp : D.patterns = []) :
-    checkCloserR registry D ctx = checkCloserT registry ctx .contra := by
-  simp [checkCloserR, hp]
-
-/-- The closer over non-redundant traces closes every leaf `checkCloserT` closes. -/
-theorem checkCloserR_of_checkCloserT {ctx : Ctx Sig}
-    (h : checkCloserT registry ctx .contra = true) : checkCloserR registry D ctx = true := by
-  simp [checkCloserR, h]
-
-mutual
-/-- **A plan without reductions that need non-redundant traces checks over them exactly when it
-checks over every trace**, for criteria without forbidden patterns. -/
-theorem checkPlanR_eq_checkPlan (hp : D.patterns = []) :
-    ∀ (plan : Plan Sig) (ctx : Ctx Sig), plan.needsNonRedundant = false →
-      checkPlanR registry refs D ctx plan = checkPlan registry refs ctx plan
-  | .close .contra, ctx, _ => by
-    simp only [checkPlanR, checkPlan, checkCloserR_eq registry D ctx hp]
-  | .reduce r cases, ctx, h => by
-    simp only [Plan.needsNonRedundant, Bool.or_eq_false_iff] at h
-    simp only [checkPlanR, checkPlan, checkReductionPrunedR_eq registry refs D h.1]
-    cases checkReductionPruned registry refs ctx r with
-    | none => rfl
-    | some ctxs => simp only [checkPlanListR_eq_checkPlanList hp ctxs cases h.2]
-/-- Companion of `checkPlanR_eq_checkPlan`. -/
-theorem checkPlanListR_eq_checkPlanList (hp : D.patterns = []) :
-    ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)),
-      Plan.needsNonRedundantList cases = false →
-      checkPlanListR registry refs D ctxs cases = checkPlanList registry refs ctxs cases
-  | _, [], _ => by simp only [checkPlanListR, checkPlanList]
-  | [], _ :: _, _ => by simp only [checkPlanListR, checkPlanList]
-  | ctx :: ctxs, plan :: plans, h => by
-    simp only [Plan.needsNonRedundantList, Bool.or_eq_false_iff] at h
-    simp only [checkPlanListR, checkPlanList, checkPlanR_eq_checkPlan hp plan ctx h.1,
-      checkPlanListR_eq_checkPlanList hp ctxs plans h.2]
-end
-
-mutual
-/-- **A plan without reductions that need non-redundant traces that checks over every trace checks
-over them**, whatever the criteria. -/
-theorem checkPlanR_of_checkPlan :
-    ∀ (plan : Plan Sig) (ctx : Ctx Sig), plan.needsNonRedundant = false →
-      checkPlan registry refs ctx plan = true → checkPlanR registry refs D ctx plan = true
-  | .close .contra, ctx, _, hc => by
-    simp only [checkPlanR, checkPlan] at hc ⊢
-    exact checkCloserR_of_checkCloserT registry D hc
-  | .reduce r cases, ctx, h, hc => by
-    simp only [Plan.needsNonRedundant, Bool.or_eq_false_iff] at h
-    simp only [checkPlanR, checkPlan, checkReductionPrunedR_eq registry refs D h.1] at hc ⊢
-    cases hred : checkReductionPruned registry refs ctx r with
-    | none => rw [hred] at hc; simp at hc
-    | some ctxs =>
-      rw [hred] at hc
-      simp only [Bool.and_eq_true] at hc ⊢
-      exact ⟨hc.1, checkPlanListR_of_checkPlanList ctxs cases h.2 hc.2⟩
-/-- Companion of `checkPlanR_of_checkPlan`. -/
-theorem checkPlanListR_of_checkPlanList :
-    ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)),
-      Plan.needsNonRedundantList cases = false →
-      checkPlanList registry refs ctxs cases = true →
-        checkPlanListR registry refs D ctxs cases = true
-  | _, [], _, _ => by simp only [checkPlanListR]
-  | [], _ :: _, _, hc => by simp only [checkPlanList] at hc; exact hc
-  | ctx :: ctxs, plan :: plans, h, hc => by
-    simp only [Plan.needsNonRedundantList, Bool.or_eq_false_iff] at h
-    simp only [checkPlanListR, checkPlanList, Bool.and_eq_true] at hc ⊢
-    exact ⟨checkPlanR_of_checkPlan plan ctx h.1 hc.1,
-      checkPlanListR_of_checkPlanList ctxs plans h.2 hc.2⟩
-end
 
 end Plain
 
@@ -665,7 +591,9 @@ end
 -- the companion theorem uses `hrefs` only through the mutual call
 set_option linter.unusedSectionVars false in
 mutual
-/-- **Open-leaf soundness over non-redundant traces**, as `checkPlanLeaves_sound`. -/
+/-- **Open-leaf soundness over non-redundant traces.**  If the spine checks and every collected
+open leaf's realization is contradictory, a realized root is contradictory.  A closed leaf is one
+`checkCloserR` discharges (`checkCloserR_sound`); an open leaf is the hypothesis. -/
 theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
     ∀ (plan : Plan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
@@ -694,7 +622,8 @@ theorem checkPlanLeavesR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTra
           (by simpa using hlen) hleaves
           (checkReductionPrunedR_sound registry refs hrefs R hv hn ctx r ctxs hred hreal)
       · simp only [hlen, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hchk'
-/-- Companion induction for `checkPlanLeavesR_sound`. -/
+/-- Companion induction for `checkPlanLeavesR_sound`: locate the realized branch; its plan's
+open leaves are a sublist of the collected leaves, so the restricted hypothesis applies. -/
 theorem checkPlanLeavesListR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
     ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)) (leaves : List (Ctx Sig)),

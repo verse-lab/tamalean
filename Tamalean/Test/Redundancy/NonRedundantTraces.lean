@@ -99,13 +99,11 @@ example : (.exM .msg ⟨0⟩ (.action (reveal 0) ⟨1⟩) : TraceFormula S).brid
 example : (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) : TraceFormula S).bridgeableB =
     true := by decide
 
-/-- A plan that splits no pair needs no non-redundant traces… -/
-example : (Plan.reduce (.freshUnique (.metaVar ⟨0⟩)) [.close .contra] : Plan S).needsNonRedundant =
-    false := rfl
+/-- A reduction that splits no pair needs no non-redundant traces… -/
+example : (.freshUnique (.metaVar ⟨0⟩) : Reduction S).needsNonRedundant = false := rfl
 
 /-- …one that does, needs them. -/
-example : (Plan.reduce (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩) [.close .contra] : Plan S).needsNonRedundant =
-    true := rfl
+example : (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩ : Reduction S).needsNonRedundant = true := rfl
 
 /-! ## Every generated model declares its criteria -/
 

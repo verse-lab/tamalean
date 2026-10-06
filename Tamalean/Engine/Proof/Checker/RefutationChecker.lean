@@ -937,7 +937,7 @@ It is a separate definition rather than an eighth disjunct of `checkCloser` beca
 search and by the interactive tactics' `mkAppM`.  Keeping `checkCloser` fixed also keeps
 the change *additive*: branch pruning (`checkReductionPruned`) stays syntactic, so no
 stored plan changes shape, while `checkPlan` accepts strictly more leaves.  Open-leaf
-collection (`checkPlanLeaves`) uses this closer too, so fewer leaves become `check_open`
+collection (`checkPlanLeavesR`) uses this closer too, so fewer leaves become `check_open`
 obligations.  Under the free theory `clashEquation` is `GTermPattern.clash` on
 equations that projection matching has already consumed, so nothing is paid there;
 `openContra` first checks for a same-headed action pair or a negated equation, and on the
@@ -956,7 +956,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
 
 /-- `checkReduction` with the trivially-contradictory branches removed: a branch the
 syntactic contra closer already discharges needs no sub-plan — the checker infers it.
-This is the branch list `checkPlan`/`checkPlanLeaves` pair sub-plans against. -/
+This is the branch list `checkPlan` pairs sub-plans against. -/
 def checkReductionPruned (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
@@ -993,50 +993,6 @@ def checkPlanList (registry : GRuleRegistry Sig)
   | [], _ :: _ => false
   | ctx :: ctxs, plan :: plans =>
       checkPlan registry refs ctx plan && checkPlanList registry refs ctxs plans
-end
-
-/-!
-## Open-leaf checking (hybrid mode)
-
-`checkPlanLeaves` walks a plan exactly like `checkPlan`, but instead of
-rejecting a leaf the leaf closer (`checkCloserT`) cannot discharge, it *collects* that
-leaf's context.  The soundness contract (`checkPlanLeaves_sound`, via the
-`LeavesClosed` wrapper) then requires a Lean-level contradiction proof for
-every collected context: the reduction spine stays a decidable kernel
-computation, while leaf contradictions may be discharged by ordinary tactics
-(`omega`/`grind`/`simp_all`) over the realized constraints.  A plan whose
-leaves all close produces no obligations, so this is a strict extension of `checkPlan`
-acceptance.  Branch pruning stays syntactic, as in `checkPlan`, so plans keep their shape.
--/
-
-mutual
-/-- Walk the plan, collecting the contexts of leaves the leaf closer does
-not discharge.  Reduction failure is still rejection (`none`). -/
-def checkPlanLeaves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
-    Plan Sig → Option (List (Ctx Sig))
-  | .close c =>
-      if checkCloserT registry ctx c then some [] else some [ctx]
-  | .reduce r cases =>
-      match checkReductionPruned registry refs ctx r with
-      | none => none
-      | some ctxs =>
-          if ctxs.length == cases.length then
-            checkPlanLeavesList registry refs ctxs cases
-          else none
-
-/-- Companion of `checkPlanLeaves`: zip the per-case contexts against the
-sub-plans and concatenate their open leaves. -/
-def checkPlanLeavesList (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
-    List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
-  | _, [] => some []
-  | [], _ :: _ => none
-  | ctx :: ctxs, plan :: plans =>
-      match checkPlanLeaves registry refs ctx plan,
-            checkPlanLeavesList registry refs ctxs plans with
-      | some l₁, some l₂ => some (l₁ ++ l₂)
-      | _, _ => none
 end
 
 /-- Decode the slot chosen by the `observed A ·` scan: it comes from an
