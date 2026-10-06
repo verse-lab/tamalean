@@ -143,9 +143,10 @@ right-hand side.
   On our side no tactic relies on the compiler: every one, `certify` included, has the
   kernel check its plan, so the theorems it proves are axiom-clean. So are the attacks:
   `witness` has the kernel replay the attack trace and evaluate the lemma on it
-  (`Tamalean/Test/Attacker/XorGap.lean`, `Tamalean/Examples/Xor/Traces.lean`), and `certify`
+  (`Tamalean/Examples/Xor/Traces.lean`), and `certify`
   reports an attack it built from its failed search only after the kernel has done the same
-  (`Tamalean/Test/Search/AttackExtraction.lean`). `native_decide` is left
+  (`Tamalean/Test/Search/AttackExtraction.lean`, and modulo xor
+  `Tamalean/Test/Attacker/XorGap.lean`). `native_decide` is left
   only in a few `example` sanity checks, and no library has a `sorry`. The exception is
   opt-in: under `tamalean.nativeCheck` compiled code checks the plan, `#print axioms` shows
   a `native_decide` axiom, and every use logs a warning; no theorem of the libraries uses
