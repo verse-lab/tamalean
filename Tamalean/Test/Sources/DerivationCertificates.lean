@@ -21,6 +21,7 @@ checks:
   third resumes at a `KD` the second concluded, after the output was consumed, and the nine
   steps derive no fact twice;
 * the fresh-names branch: an extraction to `KD` of a public name yields its `KU`;
+* why the instance must be well-formed: at a wrong arity a construction concludes another fact;
 * the axioms of the theorems.
 -/
 
@@ -439,64 +440,84 @@ theorem tag_built : ∃ s', GSteps registry ⟨{GFact.Out m1}, {GFact.KU psk}⟩
   rw [Derivation.Yields, ite_eq_left hfn] at y
   exact ⟨s', r.steps, y⟩
 
+/-! ## Why the instance must be well-formed
+
+`pair` has two arguments.  At `KU(pair(A))`, constructed from `KU(A)`, the construction is
+`ku_pair` with its second parameter at the default value: the step concludes `KU(<A, ''>)`,
+another fact.  The certificate is about well-formed instances. -/
+
+example : ((DerivationShape.construct.steps registry D {} (.KU (.func .pair [A])) [.KU A]).map
+    fun steps => (views registry steps).map (·.conclusions)) =
+    some [[.KU (pairT A (.const ""))]] := by decide +kernel
+
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.DerivationShape.run_construct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.DerivationShape.run_construct' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms DerivationShape.run_construct
 
 /--
-info: 'Tamalean.Core.DerivationShape.run_lift' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.DerivationShape.run_lift' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms DerivationShape.run_lift
 
 /--
-info: 'Tamalean.Core.DerivationShape.run_extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.DerivationShape.run_extract' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms DerivationShape.run_extract
 
 /--
-info: 'Tamalean.Core.DerivationShape.run_extractLift' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.DerivationShape.run_extractLift' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms DerivationShape.run_extractLift
 
 /--
-info: 'Tamalean.Core.DerivationShape.run_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.DerivationShape.run_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms DerivationShape.run_sound
 
 /--
-info: 'Tamalean.Core.FactSourceCase.derivationSound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.FactSourceCase.derivationSound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms FactSourceCase.derivationSound
 
 /--
-info: 'Tamalean.Core.RegistrySources.derivedDefaultSources_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.RegistrySources.derivedDefaultSources_exact' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms derivedDefaultSources_exact
 
 /--
-info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_exact' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms derivedDefaultSourcesStructural_exact
 
 /--
-info: 'Tamalean.Test.Sources.DerivationCertificates.payload_extracted' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Sources.DerivationCertificates.payload_extracted' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms payload_extracted
 
 /--
-info: 'Tamalean.Test.Sources.DerivationCertificates.threaded_criteria' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Sources.DerivationCertificates.threaded_criteria' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms threaded_criteria
