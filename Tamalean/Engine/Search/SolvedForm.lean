@@ -397,16 +397,6 @@ def certificate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (leaf : OpenLeaf Sig) : Except String (Certificate Sig) :=
   certificateOf registry refs leaf.ctx leaf.path
 
-/-- **An open leaf after a move taken by hand**: the leaf of the one case the move `r` leaves at
-`leaf`, with the step added to its path; `none` when the checker does not accept the move, or
-does not leave exactly one case.  For a leaf that needs a move the search does not take. -/
-def stepLeaf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) (r : Reduction Sig) : Option (OpenLeaf Sig) :=
-  match checkReductionPrunedR registry refs D leaf.ctx r with
-  | some [next] =>
-      some { leaf with ctx := next, path := leaf.path ++ [⟨leaf.ctx, r, 0, 1⟩] }
-  | _ => none
-
 /-! ## The valuation -/
 
 /-- The public names of a term. -/
@@ -940,9 +930,6 @@ structure Wanted (Sig : GProtocolSignature) where
   nonRedundant : Bool
   /-- What it is called: an `attack`, or a `witness`. -/
   noun : String
-  /-- Moves taken by hand at an open leaf before a trace is built from it
-  (`SolvedForm.stepLeaf`).  `certify` takes none. -/
-  prepare : OpenLeaf Sig → OpenLeaf Sig := id
 
 /-- **The trace of a leaf**, built and checked: the witness `SolvedForm.build` gives, if the
 compiled witness check passes it (and the criteria, when the statement is over non-redundant
@@ -951,7 +938,7 @@ of the trace that cannot fire, the part of the formula that fails, or the redund
 def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
     Except String (List (StepD Sig)) :=
-  match SolvedForm.build registry refs D (want.prepare l) with
+  match SolvedForm.build registry refs D l with
   | .error e => .error s!"no trace could be built from this leaf: {e}"
   | .ok w =>
       let why := diagnose registry want.formula w
