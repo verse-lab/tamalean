@@ -283,6 +283,7 @@ initiator's setup is found. -/
 error: certify: no witness trace: the search for a proof of the formula's negation failed, and none of its open leaves gives a trace.  Its report:
 out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
   raise it (`certify 6`) or continue by hand
+  the leaf is not solved: supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #2
 witness extraction: no trace could be built from this leaf: Setup_I(~0, ~1, ~2, ~3), needed at #2, is not in the state: no step of the leaf supplies it
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1

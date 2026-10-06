@@ -7,33 +7,43 @@ import Tamalean.Engine.Tactics.RefutationVisualize
 # Dead ends: what a failed search says
 
 The search never backtracks, so a lemma it does not prove ends in a leaf it could not close,
-and its failure names that leaf's dead end (`Tamalean.Engine.Search.SearchGoals`): the goal that blocks it
-and why, the path of moves from the goal to it, and the leaf, drawn as the visualizer draws a
-context — its term patterns resolved through the leaf's definitions, `~?n` a fresh-sorted and
-`$?n` a public-sorted metavariable.  The messages below are pinned
-(`Tamalean/Test/Spthy/MinimalSpthy.lean` and `Tamalean/Examples/Xor/Lemmas.lean` pin two more missing
-sources, on their own models).  The full report of `certify`, and of `certify_all_traces` for
-the second and the third, for four dead ends:
+and its failure names that leaf's dead end (`Tamalean.Engine.Search.SearchGoals`): whether the
+leaf is solved (the solved check, `Tamalean/Engine/Search/SolvedCheck.lean`), and if not, the
+first condition of the check it fails and what keeps the search from it; the path of moves from
+the goal to the leaf; and the leaf, drawn as the visualizer draws a context — its term patterns
+resolved through the leaf's definitions, `~?n` a fresh-sorted and `$?n` a public-sorted
+metavariable.  The messages below are pinned (`Tamalean/Test/Spthy/MinimalSpthy.lean` and
+`Tamalean/Examples/Xor/Lemmas.lean` pin two more missing sources, on their own models).  The
+full report of `certify`, and of `certify_all_traces` for the second and the third, for four
+dead ends:
 
 * **a missing source** — `secret_s` of the xor gap is false, and without the sources the model
   registers the search stops at the attacker's knowledge of `~s`, for which no source refinement
   is in use; the report says why the frontend derives no default sources for the model (an
-  equational builtin, `SourcesDiagnostic`).  With the model's sources `certify` finds the attack
+  equational builtin, `SourcesDiagnostic`), and names the condition the leaf fails: nothing
+  explains that knowledge.  With the model's sources `certify` finds the attack
   (`Tamalean/Test/Attacker/XorGap.lean`);
-* **nothing left to do** — nonce secrecy without the compromise escape is false; the search
-  reaches a leaf where no goal it tracks is open or blocked: the attacker, after a reveal of the
-  key, encrypts a value of its own for the responder, who then claims it secret.  The key is
-  registered once for the responder and once for the reveal, and the search identifies the two
-  `registerPsk` steps when the second appears (steps 13 and 14 of the path): the leaf has one.
-  The report is that of `certify_all_traces`, which builds no trace and says so; `certify`
-  builds the attack from its leaf and prints it (`AttackExtraction`);
-* **the chase bound** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see
-  `Pairing`); the search follows the pair back to an initiator's first message, and the
-  chase bound withholds that initiator's `Fr`, the third `Fr` on the path.  The lemma mentions
-  `KU`, so the bridge to non-redundant traces does not apply and `certify` refuses it: the report
-  is that of `certify_all_traces`, which searches over every trace and builds no trace.  Over
-  non-redundant traces, Tamarin's reading, `certify` proves the lemma (`Pairing`);
-* **the fuel** — injective agreement with the fuel bound 3, with the move that would come next.
+* **a solved leaf** — nonce secrecy without the compromise escape is false; the search reaches
+  a leaf that passes the solved check: the attacker, after a reveal of the key, encrypts a value
+  of its own for the responder, who then claims it secret.  The key is registered once for the
+  responder and once for the reveal, and the search identifies the two `registerPsk` steps when
+  the second appears (steps 13 and 14 of the path): the leaf has one.  The report is that of
+  `certify_all_traces`, which builds no trace and says so, and whose search runs without
+  redundancy criteria, which the report says too; `certify` builds the attack from its leaf and
+  prints it (`AttackExtraction`).  One of the other leaves is solved as well: the initiator's
+  side of the same attack;
+* **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
+  follows the pair back to an initiator's first message and has no move left.  The leaf is not
+  solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
+  since the steps the trace's construction adds log `KU` too.  The search has no move for that,
+  and the report says that it is stuck, and that the leaf is outside the fragment the check is
+  designed for; it lists the goal the chase bound withholds, that initiator's `Fr`, among the
+  leaf's other goals.  The lemma mentions `KU`, so the bridge to non-redundant traces does not
+  apply and `certify` refuses it: the report is that of `certify_all_traces`, which searches
+  over every trace and builds no trace.  Over non-redundant traces, Tamarin's reading, `certify`
+  proves the lemma (`Pairing`);
+* **the fuel** — injective agreement with the fuel bound 3, with the move that would come next,
+  and the condition the leaf fails: no step supplies the initiator's state.
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
 open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
@@ -42,12 +52,15 @@ has none.  (`AttackExtraction` has the lemmas
 whose leaves do give an attack.)
 
 A report also lists the headline of every other leaf that fails: the nonce-secrecy report below
-lists the chase bound and the last-resort bound among them.  The step tactics report on their
-leaf in the same terms: `refute` gives the headline of each leaf it leaves open, `close_suffix`
-names the move the search would take, and at a leaf where no move is accepted `chase` prints the
-full report and `steps?` and `visualize` the headline (on a lemma about `KU` stated over
-non-redundant traces, where a goal is entered by hand).  One dead end is reached by no test: the
-lemma-chaining bound (`reuseChainBound`), which needs lemmas whose instances feed each other.
+lists the chase bound among them.  The step tactics report on their leaf in the same terms:
+`refute` gives the headline of each leaf it leaves open, `close_suffix` names the move the
+search would take, and at a leaf where no move is accepted `chase` prints the full report and
+`steps?` and `visualize` the headline (on a lemma about `KU` stated over non-redundant traces,
+where a goal is entered by hand).  A step tactic records no path, so the check has no
+certificate for the steps of its leaf; the leaf of the last test has no step, and is solved.
+One dead end is reached by no test: the lemma-chaining bound (`reuseChainBound`), which needs
+lemmas whose instances feed each other.  The leaves the search is stuck at for a gap it is known
+to have, and the check on every open leaf of these searches, are in `SolvedCheck.lean`.
 -/
 
 namespace Tamalean.Test.Search.DeadEnds
@@ -67,6 +80,7 @@ error: certify: no source for the attacker fact KU(~?0) at #2
   consumed by isend at #2
   no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+  the leaf is not solved: attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf concludes it, and no source case solved it
 attack extraction: no trace could be built from this leaf: the step at #2 (isend): KU(~0) is not explained: no source case of the leaf derives it
 path from the goal (7 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
@@ -102,11 +116,12 @@ example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   certify
 
-/-! ## Nothing left to do -/
+/-! ## A solved leaf -/
 
 /--
-error: certify_all_traces: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   trivial goals left, as in Tamarin: KU($1) at #14, KU(?2) at #15
+  outside the fragment the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (17 steps):
   1. open the witness of (∃#1. K(?2) @ #1) → K(?2) @ #2
@@ -177,13 +192,13 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (∃#1. K(?2) @ #1)
 8 other open leaves, in the search's order:
   - the chase bound withholds Psk(?10, ?11, ~?6) at #14: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds KU(?12) at #19: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Psk($?13, $?15, ?12) at #17: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?13, ?14, ~?6) at #18: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #16: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #16: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the last-resort bound withholds KU(h(~?2)) at #18: this path already chased 1 fact through a last-resort source (lastResortBound = 1)
-  - the chase bound withholds Fr(~?17) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the last-resort bound withholds KU(pair($1, ~?2)) at #23: this path already chased 1 fact through a last-resort source (lastResortBound = 1)
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - the chase bound withholds Psk($?18, $?16, ~?6) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Psk($?18, $?16, ?15) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
@@ -192,11 +207,12 @@ open MinimalPSK in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify_all_traces
 
-/-! ## The chase bound -/
+/-! ## Stuck: a universal guarded by `KU` -/
 
 /--
-error: certify_all_traces: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  needed by i1Send at #6
+error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
+  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`); the search runs without redundancy criteria
+note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (12 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
@@ -248,6 +264,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #2  ?
     in state: KU(pair($1, ~?0))
 constraints: (∀#3. (#0 ≮ #3 ∨ #3 ≮ #2)); (∀#1. ¬KU(~?0) @ #1)
+other goals of this leaf that are not solved:
+  Fr(~?0) at #6: chaseBound reached
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
@@ -261,6 +279,7 @@ example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
   raise it (`certify 6`) or continue by hand
+  the leaf is not solved: supplies: no step supplies St_I_1(?0, ?5, ?1, ?7, ~?2) at #0
 attack extraction: no trace could be built from this leaf: St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it
 path from the goal (3 steps):
   1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))
@@ -313,20 +332,20 @@ example : XorPairGap.secret_s := by
   close_suffix
 
 /-! At the goal's root, `KU(x) ⇒ K(x)` has no move: the attacker's knowledge of `x` is a trivial
-goal, and nothing else is to be done.  The lemma is false (the attacker knows a public name
-without sending it). -/
+goal, and nothing else is to be done.  The leaf is solved, and the lemma false (the attacker
+knows a name of his own without sending it). -/
 
 /--
 info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or realize the leaf (`realize!`) and close it by hand
-dead end: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+dead end: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
 ---
 info: ── constraint graph (happens-before order) ──
 ■ #0  KU(?0)
 constraints: (∀#1. ¬K(?0) @ #1)
 no applicable steps — the search is stuck here
-dead end: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+dead end: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
 ---
-error: chase: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+error: chase: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   trivial goals left, as in Tamarin: KU(?0) at #0
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──

@@ -337,18 +337,25 @@ example : tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j := by
 
 /-!
 `certify_all_traces`, which proves a lemma over every trace, fails on it: with the merge out of
-reach, the two `KU` are trivial goals, as in Tamarin, and nothing is left to do on the branch, a
-candidate attack.  That tactic builds no trace, and says so: its report points back to `certify`,
-on the negated goal or on the lemma stated over non-redundant traces (`ku_once` above, where it
-holds).  On the negated goal `certify` finds no trace either, since the counterexample is a
-repeated derivation, which no non-redundant trace has, and says that this does not settle every
-trace (`Tamalean/Test/Search/AttackExtraction.lean`, where `witness` then takes the trace).
+reach, the two `KU` are trivial goals, as in Tamarin, and the search has no move.  Its leaf is
+not solved: two time points log one `KU`, which without the merge stay two, and the trace's
+construction derives a message once (the solved check's condition on merges,
+`Tamalean/Engine/Search/SolvedCheck.lean`).  The search is stuck there, and the report says so,
+and why.  That tactic builds no trace, and says so: its report points back to `certify`, on the
+negated goal or on the lemma stated over non-redundant traces (`ku_once` above, where it holds).
+On the negated goal `certify` finds no trace either, since the counterexample is a repeated
+derivation, which no non-redundant trace has, and says that this does not settle every trace
+(`Tamalean/Test/Search/AttackExtraction.lean`, where `witness` then takes the trace).
 -/
 
 /--
-error: certify_all_traces: nothing left to do on this branch: no goal the search tracks is open or
-blocked, so the lemma is probably false (a candidate attack)
-  trivial goals left, as in Tamarin: KU(?0) at #0, KU(?0) at #1
+error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the
+condition it fails (merges: one message is derived at two slots (KU(?0) logged at #0 and #1: one
+step, #0 = #1))
+  the criteria do not merge two loggings of one `KU`, and the trace's construction derives a
+message once: it builds no trace with two
+  outside the fragment the solved check is designed for: the search runs without redundancy
+criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search
 over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬
 ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces

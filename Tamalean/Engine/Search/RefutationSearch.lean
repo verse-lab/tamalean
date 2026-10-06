@@ -2139,8 +2139,9 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
 /-! ## Search outcome
 
 A search that fails returns every leaf it could not close, with the path of moves that led
-there.  Why each is a dead end — a missing source, a bound, the fuel, or nothing left to do — is
-the goal table's to say (`SearchGoals`), which reads the gates of the move generators above; the
+there.  Whether a leaf is solved is the solved check's to say (`SolvedCheck`), and what keeps the
+search from a leaf that is not — a missing source, a bound, the fuel, or nothing it has a move
+for — the goal table's (`SearchGoals`), which reads the gates of the move generators above; the
 report names the most telling one. -/
 
 /-- One step of a path from the root: the move taken at `ctx`, and which of its `cases`

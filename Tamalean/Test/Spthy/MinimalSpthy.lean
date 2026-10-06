@@ -201,6 +201,7 @@ error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #
   consumed by isend at #5, which feeds R_1_receive at #2
   no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+  the leaf is not solved: attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step of the leaf concludes it, and no source case solved it
 attack extraction: no trace could be built from this leaf: the step at #5 (isend): KU(~9) is not explained: no source case of the leaf derives it
 path from the goal (8 steps):
   1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
