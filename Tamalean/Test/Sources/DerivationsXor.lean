@@ -21,7 +21,8 @@ pins down:
 * the cases of `KU` of a name of the rule that are extracted from the outputs of the step that
   generated it (`TheoryExtraction.ownOutputCases`), with their keys and the shapes they record:
   through `d_xor_0` and `kd_fst` for `~s`; out of the sum with the pair as the key, or received
-  as it is, for `~m`.
+  as it is, for `~m`;
+* the model's source, which has those cases in front of the cases of the exposure analysis.
 
 `Tamalean/Test/Sources/Derivations.lean` has the same for the shapes that cross no symbol of a
 theory, on a model without a builtin.
@@ -238,6 +239,34 @@ rule at `#3` takes `Fr(?5)`, and the context has identified `?5` with `?2`: the 
 example : (extracted 5 (.eqTerm (mv 5) (mv 2) :: .frPremise (mv 5) ⟨3⟩ :: .ruleAt R ⟨3⟩ ::
       stepCtx (.KU (mv 5)))).map (·.ingredientFacts) =
     [[.Out sumP, .KU (.func .pair [mv 0, mv 1])], [.Out (mv 2)]] := by decide +kernel
+
+/-! ## In the model's source
+
+The model's source (`XorPairGap.Sources.source`) has the extracted cases in front of the four
+cases of the exposure analysis, which cover and record no derivation
+(`SourceRefinement.withCases`). -/
+
+/-- The cases the model's default sources give `KU(?i)`. -/
+private def casesOf (i : Nat) : List (FactSourceCase S) :=
+  ((registry.resolveSources DefaultSources.sources (.KU (mv i))).refined.bind
+    (·.alternatives (stepCtx (.KU (mv i))))).getD []
+
+example : (casesOf 0).map (·.description) = ["extracted from the output of R", "R outputs it",
+    "R outputs it", "R outputs it", "R outputs it"] := by decide +kernel
+
+example : (casesOf 0).map (·.ingredientFacts) =
+    [[.Out sumP, .KU (mv 2)],
+     [.Out (.func .xor [.func .pair [mv 0, mv 4], mv 5])],
+     [.Out (.func .xor [.func .pair [mv 3, mv 0], mv 5])],
+     [.Out (.func .xor [.func .pair [mv 3, mv 4], mv 0])],
+     [.Out (mv 0)]] := by decide +kernel
+
+example : (casesOf 0).map (shape ·.derivation) =
+    [some ("extractLiftModulo", [("d_xor_0", [0]), ("kd_fst", [])]), none, none, none, none] := by
+  decide +kernel
+
+example : (casesOf 0).take 1 = extracted 0 ∧ (casesOf 2).take 2 = extracted 2 := by
+  decide +kernel
 
 /-! ## The certificates
 

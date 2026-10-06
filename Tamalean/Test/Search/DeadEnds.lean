@@ -15,9 +15,11 @@ context — its term patterns resolved through the leaf's definitions, `~?n` a f
 sources, on their own models).  The full report of `certify`, and of `certify_all_traces` for
 the second and the third, for four dead ends:
 
-* **a missing source** — `secret_s` of the xor gap is false, and the search stops at the
-  attacker's knowledge of `~s`, for which no source refinement is in use; the report says why
-  the model has no default sources (an equational builtin, `SourcesDiagnostic`);
+* **a missing source** — `secret_s` of the xor gap is false, and without the sources the model
+  registers the search stops at the attacker's knowledge of `~s`, for which no source refinement
+  is in use; the report says why the frontend derives no default sources for the model (an
+  equational builtin, `SourcesDiagnostic`).  With the model's sources `certify` finds the attack
+  (`Tamalean/Test/Attacker/XorGap.lean`);
 * **nothing left to do** — nonce secrecy without the compromise escape is false; the search
   reaches a leaf where no goal it tracks is open or blocked: the attacker, after a reveal of the
   key, encrypts a value of its own for the responder, who then claims it secret.  The key is
@@ -52,7 +54,13 @@ namespace Tamalean.Test.Search.DeadEnds
 
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker
 
-/-! ## A missing source -/
+/-! ## A missing source
+
+The xor gap's model registers sources of its own, with which `certify` finds the attack on
+`secret_s`.  The reports here are those of the search on the raw sources, which a model has
+when it registers none. -/
+
+local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]⟩
 
 /--
 error: certify: no source for the attacker fact KU(~?0) at #2
