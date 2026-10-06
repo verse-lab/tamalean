@@ -1,5 +1,4 @@
 import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Engine.Tactics.Tactic
 import Tamalean.Engine.Tactics.WitnessTactic
 import Tamalean.Engine.Frontend.TamarinFile
 import Tamalean.Engine.Frontend.DSL
@@ -70,9 +69,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
     (`Tamalean.Core.GRuleRegistry.forallTraces, .definition),
-    (`Tamalean.Core.GStep.mem_conclusion, .theorem),
-    (`Tamalean.Core.GStep.mem_label, .theorem),
-    (`Tamalean.Core.GStep.mem_premise, .theorem),
     (`Tamalean.Core.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),

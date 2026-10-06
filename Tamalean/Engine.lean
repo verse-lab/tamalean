@@ -71,7 +71,6 @@ import Tamalean.Engine.Syntax.Term
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationTactic
 import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Engine.Tactics.Tactic
 import Tamalean.Engine.Tactics.WitnessTactic
 import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.BagCount
