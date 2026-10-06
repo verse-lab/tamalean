@@ -717,6 +717,31 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       does not run: a case the conditions do not cover"
   | _ => none
 
+/-- **The occurrence of `F` at `#s` shares its supplier**: `F` is a linear fact the step at `#s`
+consumes, some step of the leaf concludes it, and more steps consume it than conclude it
+(counted as `unsuppliedOccurrences` counts them: after the definitions, between the classes of
+the slots).  The search's move there (`producerAt`) adds a producer, and where no fresh name
+identifies the steps that consume the fact, the context can identify the new producer with one
+it has: the move need not converge.  Tamarin identifies two such consumers, through the one edge
+that leaves a linear conclusion; a context has no edges, and no counting argument closes the
+branch. -/
+def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (s : TimeMetaId) : Bool :=
+  F.isLinear && ctx.contains (.premiseAt F s) &&
+    let defs := ctxDefs registry.theory ctx
+    let n := defs.length + 1
+    let cls := slotClasses ctx
+    let f := resolveFact defs n F
+    let classes := fun (at_ : Constraint Sig → Option TimeMetaId) =>
+      ((ctx.filterMap at_).map fun p => classRep cls p.val).eraseDups.length
+    let producers := classes fun c => match c with
+      | .conclusionAt G p => if resolveFact defs n G == f then some p else none
+      | _ => none
+    let consumers := classes fun c => match c with
+      | .premiseAt G q => if resolveFact defs n G == f then some q else none
+      | _ => none
+    0 < producers && producers < consumers
+
 /-- **Where a leaf is outside the fragment the solved check is designed for**: a model with an
 equational builtin, criteria other than the four built-in ones (pairing, fresh names, the
 merges, deconstruction before construction), a universal guarded by `KU`, a source case without
@@ -760,7 +785,16 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
   let trivialLine := if trivial.isEmpty then []
     else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"]
   let notSolved := match unsolved with
-    | some f => [s!"the leaf is not solved: {failureText pr raw ctx f}"]
+    | some f =>
+        s!"the leaf is not solved: {failureText pr raw ctx f}" ::
+          match f with
+          | .unsupplied F s =>
+              if sharedSupplier registry ctx F s then
+                ["more steps consume this linear fact than conclude it: with no fresh name to \
+identify the steps that consume it, a `producerAt` adds a producer that the leaf can identify \
+with one it has, and the search need not converge"]
+              else []
+          | _ => []
     | none => []
   match d with
   | .solved =>

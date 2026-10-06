@@ -1113,8 +1113,8 @@ Limitations:
     bound withholds on one branch, while another branch ends in such a step;
   - a linear fact that two steps consume and one step concludes, with no fresh
     name to identify the two: the leaf is not solved (supplies), the move there
-    (`producerAt`) does not converge, and the search runs out of fuel. There is
-    no counting argument and there are no edges;
+    (`producerAt`) does not converge, and the search runs out of fuel; the
+    report says so. There is no counting argument and there are no edges;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);
