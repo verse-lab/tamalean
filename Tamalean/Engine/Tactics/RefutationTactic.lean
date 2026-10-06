@@ -1006,112 +1006,119 @@ def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
       for the list (or for the list a `DefaultSources` instance names)."
   mkAppOptM `Tamalean.Core.CertifiedSources.sound #[none, none, some refsExpr, some inst]
 
-/-- Internal elaborator shared by the default and refinement-aware `check`
-surface syntaxes below. -/
-elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
-  let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent: over all
-  -- traces, unless the plan uses a reduction that needs non-redundant traces.
-  let g ← getMainGoal
-  let mode ← planMode "check" g planExpr
-  let (fvars, hAnd, g2) ← enterPropertyGoal g mode
-  let fvars1 := fvars
-  g2.withContext do
-    let mut htr? : Option FVarId := none
-    let mut hfu? : Option FVarId := none
+/-- An entered goal, reflected into its seed context. -/
+structure ReflectedSeed where
+  /-- The signature, the registry and the trace of the goal's `DetailedTraces` hypothesis. -/
+  sig : Expr
+  registry : Expr
+  dt : Expr
+  /-- The trace's hypotheses `registry.DetailedTraces dt` and `dt.FreshUnique`. -/
+  htr : FVarId
+  hfu : FVarId
+  /-- The seed: the antecedent's observations, its other conjuncts, and the negated consequent
+  in NNF, as one formula. -/
+  seed : Expr
+  /-- Close the entered goal by contradiction: the goal's negation realizes the seed, and
+  `refute real` is the proof of `False` from `real : CtxRealized registry dt seed`. -/
+  close : (Expr → MetaM Expr) → MetaM Unit
+
+/-- **Reflect an entered goal into its seed.**  `g2` is the goal `enterPropertyGoal` left, with the
+free variables `fvars` and the antecedent `hAnd` it introduced; `obsPats` are the observation
+patterns of the plan the goal is proved by (`collectObsPatterns`; none without a plan).  Runs in
+`g2`'s context.  Errors are reported as `tactic`'s. -/
+def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : FVarId)
+    (obsPats : Array Expr) : MetaM ReflectedSeed := do
+  let mut htr? : Option FVarId := none
+  let mut hfu? : Option FVarId := none
+  for f in fvars do
+    match (← whnfR (← f.getType)).getAppFnArgs with
+    | (`Tamalean.Core.GRuleRegistry.DetailedTraces, _) => htr? := some f
+    | (`Tamalean.Core.GDetailedTrace.FreshUnique, _) => hfu? := some f
+    | _ => pure ()
+  let some htr := htr? | throwError "{tactic}: no `DetailedTraces` hypothesis in scope"
+  let some hfu := hfu? | throwError "{tactic}: no `FreshUnique` hypothesis in scope"
+  let htrArgs := (← htr.getType).getAppArgs
+  let sig := htrArgs[0]!
+  let registry := htrArgs[1]!
+  let dt := htrArgs[2]!
+  let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
+  let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
+  -- The antecedent: its observations, its other conjuncts, and one slot per timepoint,
+  -- its timepoint equalities solved by substitution (`prepareAntecedent`).  Some observation-
+  -- consuming plan nodes can refer to actions introduced by earlier reductions, so the number
+  -- of observation patterns is not in general the number of antecedent conjuncts.
+  let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
+  let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
+  -- Recover `qv` by matching each observation pattern against its conjunct.
+  --
+  -- A later reduction may consume an observation introduced by the plan itself
+  -- (for example `openExistsAction K(s)` followed by `consumes K(s) KU(s)`).
+  -- Such a pattern need not match the antecedent action.  If direct recovery
+  -- fails, use the shallow property's universally quantified message variables
+  -- in their source order, and reflect the actual antecedent actions under that
+  -- valuation.  Existing directly-matched plans keep their explicit meta layout.
+  -- An antecedent with equalities always takes the source order: a variable an
+  -- equality alone fixes occurs in no observation.
+  let mut binds : Array (Nat × Expr) := #[]
+  let mut directMatch := obsPats.size == obs.size && others.isEmpty
+  if directMatch then
+    for pat in obsPats, observed in observeds do
+      let matched? ←
+        (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
+      match matched? with
+      | some newBinds => binds := binds ++ newBinds
+      | none => directMatch := false
+  let mut seedPats := obsPats
+  if !directMatch then
+    binds := #[]
+    let termTy ← mkAppM ``GTerm #[tsig]
+    let mut nextId := 0
     for f in fvars do
-      match (← whnfR (← f.getType)).getAppFnArgs with
-      | (`Tamalean.Core.GRuleRegistry.DetailedTraces, _) => htr? := some f
-      | (`Tamalean.Core.GDetailedTrace.FreshUnique, _) => hfu? := some f
-      | _ => pure ()
-    let some htr := htr? | throwError "check: no `DetailedTraces` hypothesis in scope"
-    let some hfu := hfu? | throwError "check: no `FreshUnique` hypothesis in scope"
-    let htrArgs := (← htr.getType).getAppArgs
-    let sig := htrArgs[0]!
-    let registry := htrArgs[1]!
-    let dt := htrArgs[2]!
-    let nonRedundant? ← if mode == .nonRedundant then nonRedundantHyp? fvars else pure none
-    if mode == .nonRedundant && nonRedundant?.isNone then
-      throwError "check: no `NonRedundant` hypothesis in scope"
-    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
-    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
-    -- Split the observations from the actual antecedent.  Some observation-
-    -- consuming plan nodes can refer to actions introduced by earlier reductions,
-    -- so their number is not in general the number of antecedent conjuncts.
-    let obsPats ← collectObsPatterns planExpr
-    -- The antecedent: its observations, its other conjuncts, and one slot per timepoint,
-    -- its timepoint equalities solved by substitution (`prepareAntecedent`).
-    let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
-    let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
-    -- Recover `qv` by matching each observation pattern against its conjunct.
-    --
-    -- A later reduction may consume an observation introduced by the plan itself
-    -- (for example `openExistsAction K(s)` followed by `consumes K(s) KU(s)`).
-    -- Such a pattern need not match the antecedent action.  If direct recovery
-    -- fails, use the shallow property's universally quantified message variables
-    -- in their source order, and reflect the actual antecedent actions under that
-    -- valuation.  Existing directly-matched plans keep their explicit meta layout.
-    -- An antecedent with equalities always takes the source order: a variable an
-    -- equality alone fixes occurs in no observation.
-    let mut binds : Array (Nat × Expr) := #[]
-    let mut directMatch := obsPats.size == obs.size && others.isEmpty
-    if directMatch then
-      for pat in obsPats, observed in observeds do
-        let matched? ←
-          (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
-        match matched? with
-        | some newBinds => binds := binds ++ newBinds
-        | none => directMatch := false
-    let mut seedPats := obsPats
-    if !directMatch then
-      binds := #[]
-      let termTy ← mkAppM ``GTerm #[tsig]
-      let mut nextId := 0
-      for f in fvars1 do
-        if ← isDefEq (← whnfR (← f.getType)) termTy then
-          -- The property's outer message binders are `allM`s of the reflected
-          -- formula, so — exactly as for an inner quantifier (`boundMsgValue`) —
-          -- the goal never mentions `f` bare: every occurrence is
-          -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
-          -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
-          -- fall back to `.concrete`, which no plan pattern can match.
-          binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
-          nextId := nextId + 1
-      seedPats := #[]
-      for observed in observeds do
-        seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
-    let qv ← buildReplayQv tsig binds
-    let timepoints := ante.slots
-    let iv ← mkIv timepoints
-    -- For each observation, prove `pat.eval qv = observed`, then rewrite the
-    -- registry-aware hypothesis.  Its normalized query is definitionally the
-    -- `pat.evalT registry.theory qv` used by the `observed` constraint.
-    let mut obsRw : Array Expr := #[]
-    let mut obsCons : Array Expr := #[]
-    for pat in seedPats, h in obs, k in [0:seedPats.size] do
-      let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
-      let hAeq ← proveEvalEq aEval observeds[k]!
-      obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
-      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
-      obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
-    -- Reflect the whole consequent, its solved timepoints replaced, then seed its negation in
-    -- NNF as one formula.  Any conjunction/disjunction decomposition is therefore explicit in
-    -- the plan.
-    let (goalTy, hGoal?) ← substAliases ante.aliases (← whnfR (← g2.getType))
-    let mut timeEnv : Array (Expr × Expr) := #[]
-    for tp in timepoints, k in [0:timepoints.size] do
-      timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
-    let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
-    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
-    let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
-    let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
-    let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
-      timepoints.size others
-    let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
-    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
-    -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
-    -- `Classical.byContradiction`.
+      if ← isDefEq (← whnfR (← f.getType)) termTy then
+        -- The property's outer message binders are `allM`s of the reflected
+        -- formula, so — exactly as for an inner quantifier (`boundMsgValue`) —
+        -- the goal never mentions `f` bare: every occurrence is
+        -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
+        -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
+        -- fall back to `.concrete`, which no plan pattern can match.
+        binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
+        nextId := nextId + 1
+    seedPats := #[]
+    for observed in observeds do
+      seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
+  let qv ← buildReplayQv tsig binds
+  let timepoints := ante.slots
+  let iv ← mkIv timepoints
+  -- For each observation, prove `pat.eval qv = observed`, then rewrite the
+  -- registry-aware hypothesis.  Its normalized query is definitionally the
+  -- `pat.evalT registry.theory qv` used by the `observed` constraint.
+  let mut obsRw : Array Expr := #[]
+  let mut obsCons : Array Expr := #[]
+  for pat in seedPats, h in obs, k in [0:seedPats.size] do
+    let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
+    let hAeq ← proveEvalEq aEval observeds[k]!
+    obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
+    let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
+    obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
+  -- Reflect the whole consequent, its solved timepoints replaced, then seed its negation in
+  -- NNF as one formula.  Any conjunction/disjunction decomposition is therefore explicit in
+  -- the plan.
+  let (goalTy, hGoal?) ← substAliases ante.aliases (← whnfR (← g2.getType))
+  let mut timeEnv : Array (Expr × Expr) := #[]
+  for tp in timepoints, k in [0:timepoints.size] do
+    timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
+  let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
+  let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+  let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
+  let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
+  let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
+  let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
+    timepoints.size others
+  let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
+  let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
+  -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
+  -- `Classical.byContradiction`.
+  let close := fun (refute : Expr → MetaM Expr) => g2.withContext do
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
       -- `hne` and the theory-aware reflection bridge realise the negated formula.
@@ -1154,37 +1161,54 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
         mkLambdaFVars #[tv'] innerExTy
       let real ← mkAppOptM ``Exists.intro
         #[some (← inferType qv), some outerPred, some qv, some inner]
-      let refTy ← mkAppM ``SourceRefinement #[registry]
-      let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
-      -- Re-check the supplied plan against this exact normalized seed in the kernel.
-      let chk ← match nonRedundant? with
-        | none => mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
-        | some (R, _) => do
-            mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
-      let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
-        -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
-        -- reduction of its own, so a plan that does **not** check slipped through here and
-        -- surfaced as an opaque `(kernel) application type mismatch` when the declaration was
-        -- added.  Evaluate the check first — through the kernel, which is the same computation
-        -- the `decide` proof will replay — and report the failure where it happened.
-        let v ← kernelWhnf chk
-        if v.isConstOf ``Bool.true then
-          mkDecideProof (← mkEq chk (mkConst ``Bool.true))
-        else if v.isConstOf ``Bool.false then
-          throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
-            (`check_open_partial` exposes the leaves the plan leaves open)"
-        else
-          throwError "check: plan evaluation got stuck at{indentExpr v}"
-      let hrefs ← sourcesCertificate refsExpr
-      let falsePf ← match nonRedundant? with
-        | none =>
-            mkAppM `Tamalean.Core.Refutation.Checker.checkPlan_sound
-              #[registry, refsExpr, hrefs, .fvar htr, .fvar hfu, planExpr, seed, hchk, real]
-        | some (R, hn) =>
-            mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, hrefs, R,
-              ← mkValidTrace registry dt htr hfu, .fvar hn, planExpr, seed, hchk, real]
-      let proof ← mkLambdaFVars #[hne] falsePf
+      let proof ← mkLambdaFVars #[hne] (← refute real)
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
+  return { sig, registry, dt, htr, hfu, seed, close }
+
+/-- Internal elaborator shared by the default and refinement-aware `check`
+surface syntaxes below. -/
+elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
+  let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
+  -- Intro the universal vars, unfold `forallTraces`, intro `htr`/`hfu`/antecedent: over all
+  -- traces, unless the plan uses a reduction that needs non-redundant traces.
+  let g ← getMainGoal
+  let mode ← planMode "check" g planExpr
+  let (fvars, hAnd, g2) ← enterPropertyGoal g mode
+  g2.withContext do
+    let s ← reflectSeed "check" g2 fvars hAnd (← collectObsPatterns planExpr)
+    let (registry, seed) := (s.registry, s.seed)
+    let nonRedundant? ← if mode == .nonRedundant then nonRedundantHyp? fvars else pure none
+    if mode == .nonRedundant && nonRedundant?.isNone then
+      throwError "check: no `NonRedundant` hypothesis in scope"
+    let refTy ← mkAppM ``SourceRefinement #[registry]
+    let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+    -- Re-check the supplied plan against this exact normalized seed in the kernel.
+    let chk ← match nonRedundant? with
+      | none => mkAppM ``checkPlan #[registry, refsExpr, seed, planExpr]
+      | some (R, _) => do
+          mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
+    let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
+      -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
+      -- reduction of its own, so a plan that does **not** check slipped through here and
+      -- surfaced as an opaque `(kernel) application type mismatch` when the declaration was
+      -- added.  Evaluate the check first — through the kernel, which is the same computation
+      -- the `decide` proof will replay — and report the failure where it happened.
+      let v ← kernelWhnf chk
+      if v.isConstOf ``Bool.true then
+        mkDecideProof (← mkEq chk (mkConst ``Bool.true))
+      else if v.isConstOf ``Bool.false then
+        throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
+          (`check_open_partial` exposes the leaves the plan leaves open)"
+      else
+        throwError "check: plan evaluation got stuck at{indentExpr v}"
+    let hrefs ← sourcesCertificate refsExpr
+    s.close fun real => match nonRedundant? with
+      | none =>
+          mkAppM `Tamalean.Core.Refutation.Checker.checkPlan_sound
+            #[registry, refsExpr, hrefs, .fvar s.htr, .fvar s.hfu, planExpr, seed, hchk, real]
+      | some (R, hn) => do
+          mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, hrefs, R,
+            ← mkValidTrace registry s.dt s.htr s.hfu, .fvar hn, planExpr, seed, hchk, real]
 
 /-- `check plan [using refs]` — prove a `tamarinProperty` goal by the plan `plan`, which the
 kernel checks.  Without `using`, with the registry's registered `DefaultSources` (the raw
@@ -1342,88 +1366,21 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
         else planMode "check_open" g plan
   let (fvars, hAnd, g2) ← enterPropertyGoal g mode
   let (leafGoals, hnonredundant?) ← g2.withContext do
-    let mut htr? : Option FVarId := none
-    let mut hfu? : Option FVarId := none
-    for f in fvars do
-      match (← whnfR (← f.getType)).getAppFnArgs with
-      | (`Tamalean.Core.GRuleRegistry.DetailedTraces, _) => htr? := some f
-      | (`Tamalean.Core.GDetailedTrace.FreshUnique, _) => hfu? := some f
-      | _ => pure ()
-    let some htr := htr? | throwError "check_open: no `DetailedTraces` hypothesis in scope"
-    let some hfu := hfu? | throwError "check_open: no `FreshUnique` hypothesis in scope"
-    let htrArgs := (← htr.getType).getAppArgs
-    let sig := htrArgs[0]!
-    let registry := htrArgs[1]!
-    let dt := htrArgs[2]!
+    -- Resolve the plan: an explicit plan term, or the trivial `.close .contra` used by
+    -- `refute_enter` to expose the raw seed (it has no observation patterns).
+    let obsPats ← match plan? with
+      | some plan => collectObsPatterns plan
+      | none => pure #[]
+    let s ← reflectSeed "check_open" g2 fvars hAnd obsPats
+    let (sig, registry, dt, seed) := (s.sig, s.registry, s.dt, s.seed)
     let nonRedundant? ← if mode == .nonRedundant then nonRedundantHyp? fvars else pure none
     if mode == .nonRedundant && nonRedundant?.isNone then
       throwError "check_open: no `NonRedundant` hypothesis in scope"
-    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
-    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
-    -- Resolve the plan now that `sig` is known: an explicit plan term, or the
-    -- trivial `.close .contra` used by `refute_enter` to expose the raw seed.
     let planExpr ← match plan? with
       | some plan => pure plan
       | none =>
           mkAppOptM ``Refutation.Plan.close
             #[some sig, some (mkConst ``Refutation.Closer.contra)]
-    let obsPats ← collectObsPatterns planExpr
-    let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
-    let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
-    let mut binds : Array (Nat × Expr) := #[]
-    let mut directMatch := obsPats.size == obs.size && others.isEmpty
-    if directMatch then
-      for pat in obsPats, observed in observeds do
-        let matched? ←
-          (try pure (some (← collectActionBinds pat observed)) catch _ => pure none)
-        match matched? with
-        | some newBinds => binds := binds ++ newBinds
-        | none => directMatch := false
-    let mut seedPats := obsPats
-    if !directMatch then
-      binds := #[]
-      let termTy ← mkAppM ``GTerm #[tsig]
-      let mut nextId := 0
-      for f in fvars do
-        if ← isDefEq (← whnfR (← f.getType)) termTy then
-          -- The property's outer message binders are `allM`s of the reflected
-          -- formula, so — exactly as for an inner quantifier (`boundMsgValue`) —
-          -- the goal never mentions `f` bare: every occurrence is
-          -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
-          -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
-          -- fall back to `.concrete`, which no plan pattern can match.
-          binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
-          nextId := nextId + 1
-      seedPats := #[]
-      for observed in observeds do
-        seedPats := seedPats.push (← reflectActionPat sig tsig binds observed)
-    let qv ← buildReplayQv tsig binds
-    let timepoints := ante.slots
-    let iv ← mkIv timepoints
-    let mut obsRw : Array Expr := #[]
-    let mut obsCons : Array Expr := #[]
-    for pat in seedPats, h in obs, k in [0:seedPats.size] do
-      let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
-      let hAeq ← proveEvalEq aEval observeds[k]!
-      obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
-      let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
-      obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
-    -- the consequent, its solved timepoints replaced
-    let (goalTy, hGoal?) ← substAliases ante.aliases (← whnfR (← g2.getType))
-    let mut timeEnv : Array (Expr × Expr) := #[]
-    for tp in timepoints, k in [0:timepoints.size] do
-      timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
-    let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
-    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
-    let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
-    let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
-    let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
-    let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
-      timepoints.size others
-    let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
-    let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
-    -- refinements + the open-leaf obligation, OUTSIDE the `hne` binder so the
-    -- leaf goals do not capture it
     let refTy ← mkAppM ``SourceRefinement #[registry]
     let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
     -- evaluate the spine, collecting open leaves
@@ -1476,53 +1433,17 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool)
     -- kernel when the declaration is accepted (the hint below); checking here
     -- too would run the full spine evaluation one extra time
     let hclosed ← mkExpectedTypeHint acc closedTy
-    -- by_contra wrapper, as in `check`
-    let negGoal ← mkAppM ``Not #[← g2.getType]
-    withLocalDeclD `hne negGoal fun hne => do
-      let notEval ← withLocalDeclD `heval (← mkAppM `Tamalean.Core.TraceFormula.evalT
-          #[theory, dt, formula, qv, iv]) fun heval => do
-        let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
-        let goalPf ← match hGoal? with
-          | some hGoal => mkEqMPR hGoal shallowPf
-          | none => pure shallowPf
-        mkLambdaFVars #[heval] (.app hne goalPf)
-      let hnorm ← mkAppM `Tamalean.Core.TraceFormula.toNNF_evalT
-        #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
-      let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
-      let cons := (obsCons ++ eqCons).push tail
-      let pfs := (obsRw ++ eqPfs).push tailPf
-      let realFn ← mkRealFn registry dt qv iv seed cons pfs
-      let cTy ← mkAppM ``Constraint #[sig]
-      let mkAllHolds ← withLocalDeclD `tv' (← inferType qv) fun tv' =>
-        withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
-          let body ← withLocalDeclD `c cTy fun cVar => do
-            mkForallFVars #[cVar]
-              (← mkArrow (← mkAppM ``Membership.mem #[seed, cVar])
-                (← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
-                  #[registry, dt, tv', iv', cVar]))
-          mkLambdaFVars #[tv', iv'] body
-      let innerPred ← withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
-        mkLambdaFVars #[iv'] (mkAllHolds.beta #[qv, iv'])
-      let inner ← mkAppOptM ``Exists.intro
-        #[some (mkConst ``TimeValuation), some innerPred, some iv, some realFn]
-      let outerPred ← withLocalDeclD `tv' (← inferType qv) fun tv' => do
-        let innerExTy ← mkAppM ``Exists #[← (do
-          withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' =>
-            mkLambdaFVars #[iv'] (mkAllHolds.beta #[tv', iv']))]
-        mkLambdaFVars #[tv'] innerExTy
-      let real ← mkAppOptM ``Exists.intro
-        #[some (← inferType qv), some outerPred, some qv, some inner]
-      let hrefs ← sourcesCertificate refsExpr
-      let falsePf ← match nonRedundant? with
-        | none =>
-            mkAppM `Tamalean.Core.Refutation.Checker.leavesClosed_sound
-              #[registry, refsExpr, hrefs, .fvar htr, .fvar hfu, seed, planExpr, hclosed, real]
-        | some (R, hn) =>
-            mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
-              #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt htr hfu, .fvar hn, seed,
-                planExpr, hclosed, real]
-      let proof ← mkLambdaFVars #[hne] falsePf
-      g2.assign (← mkAppM ``Classical.byContradiction #[proof])
+    let hrefs ← sourcesCertificate refsExpr
+    -- by_contra wrapper, as in `check`: the leaf goals are made outside it, so they do not
+    -- capture the negated goal
+    s.close fun real => match nonRedundant? with
+      | none =>
+          mkAppM `Tamalean.Core.Refutation.Checker.leavesClosed_sound
+            #[registry, refsExpr, hrefs, .fvar s.htr, .fvar s.hfu, seed, planExpr, hclosed, real]
+      | some (R, hn) => do
+          mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
+            #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
+              seed, planExpr, hclosed, real]
     pure (leafMVars, nonRedundant?.map (·.2))
   -- interactive mode: leave the raw reflected leaf obligations as goals
   if !deReflect then
