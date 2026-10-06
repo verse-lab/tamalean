@@ -15,6 +15,7 @@ import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Checker.LemmaReuseSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # The proof library's constants that the tactics name
@@ -54,6 +55,8 @@ def kindOf : ConstantInfo → Option Kind
 
 /-- The proof library's constants the tactics and the frontend name, with their kinds. -/
 def named : List (Name × Kind) := [
+    (`Tamalean.Core.Builtin.criteria, .definition),
+    (`Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB, .theorem),
     (`Tamalean.Core.CertifiedLemma, .inductive),
     (`Tamalean.Core.CertifiedLemma.holds, .theorem),
     (`Tamalean.Core.CertifiedSources, .inductive),
@@ -77,6 +80,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.ModuloTheory.Holds, .definition),
     (`Tamalean.Core.ModuloTheory.HoldsNonRedundant, .definition),
     (`Tamalean.Core.ModuloTheory.Sat, .definition),
+    (`Tamalean.Core.ModuloTheory.SatNonRedundant, .definition),
     (`Tamalean.Core.ModuloTheory.holds_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
     (`Tamalean.Core.ModuloTheory.not_holds_of_witness, .theorem),
@@ -85,11 +89,10 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.NNFFormula.evalT, .definition),
     (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
     (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
-    (`Tamalean.Core.RedundancyCriteria.hasHooks, .definition),
+    (`Tamalean.Core.RedundancyCriteria.holds_iff, .theorem),
     (`Tamalean.Core.RedundancyCriteria.none, .definition),
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
-    (`Tamalean.Core.Refutation.Checker.LeavesClosed, .definition),
     (`Tamalean.Core.Refutation.Checker.LeavesClosedR, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound, .inductive),
@@ -97,9 +100,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.checkPlanR_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkPlan_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkReductionPruned_step, .theorem),
     (`Tamalean.Core.Refutation.Checker.leavesClosedR_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.leavesClosed_sound, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
@@ -112,10 +113,12 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TraceFormula.HoldsNonRedundant.intro, .theorem),
     (`Tamalean.Core.TraceFormula.Sat, .definition),
     (`Tamalean.Core.TraceFormula.SatE, .definition),
+    (`Tamalean.Core.TraceFormula.SatNonRedundant, .definition),
     (`Tamalean.Core.TraceFormula.evalT, .definition),
-    (`Tamalean.Core.TraceFormula.holdsNonRedundant_of_holds, .theorem),
     (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
+    (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
+    (`Tamalean.Core.Witness.satNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.sat_of_check, .theorem)]
 
 /-- The modules whose code names the proof library's constants by literal. -/

@@ -121,14 +121,15 @@ right-hand side.
 ## 3. Trust, kernel and axioms
 
 * **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of
-  `checkPlan … = true`: a `decide` proof in `check` (`RefutationTactic.lean:1170-1172`, first
-  evaluated via `Kernel.whnf`, `kernelWhnf` at `:159`), and `Eq.refl true` in the tactics
-  that close a leaf with a plan — `certify`, `certify_leaf`, `refute`, `close_suffix`,
-  `rclose`, bare `chase` when it closes the leaf (`closeWithPlan`,
-  `RefutationInteractive.lean:282-313`). A single step (`rstep`, `chase`, `origin`,
-  `collide`) proves its `checkReductionPruned` equation (`checkReductionPrunedR` on a goal
-  entered over non-redundant traces) by `mkDecideProof` after `kernelWhnf`
-  (`applyReductionCore`, `:321-355`). So any normalizer we adopt must be
+  `checkPlanR … = true`, the checker over non-redundant traces (`checkPlan … = true` for
+  `certify_all_traces`, which proves over every trace): a `decide` proof in `check`
+  (`RefutationTactic.lean:1161-1163`, first evaluated via `Kernel.whnf`, `kernelWhnf` at
+  `:161`), and `Eq.refl true` in the tactics that close a leaf with a plan — `certify`,
+  `certify_all_traces`, `certify_leaf`, `refute`, `close_suffix`, `rclose`, bare `chase`
+  when it closes the leaf (`closeWithPlan`, `RefutationInteractive.lean:294-315`). A single
+  step (`rstep`, `chase`, `origin`, `collide`) proves its `checkReductionPrunedR` equation
+  by `mkDecideProof` after `kernelWhnf` (`applyReductionCore`, `:323-349`). So any
+  normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.
   (The opt-in development mode `tamalean.nativeCheck` lets compiled code check a plan

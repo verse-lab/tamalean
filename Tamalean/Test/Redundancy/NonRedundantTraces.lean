@@ -5,11 +5,14 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Redundancy criteria and non-redundant traces
 
-Every lemma is stated over every trace: `tamarinProperty`, a `.spthy` file, or a hand-written
-`ModuloTheory.Holds`.  A model's redundancy criteria rule out attacker derivations for which an
-equivalent derivation remains, and the tactics may refute a bridgeable lemma over the traces the
-criteria keep.  A lemma that mentions `KU` may be stated by hand over them, as a fallback, to
-prove it in Tamarin's exact reading: `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`.
+A lemma is stated over every trace (`tamarinProperty`, a `.spthy` file, or a hand-written
+`ModuloTheory.Holds`), or over the traces the model's redundancy criteria keep
+(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`).  The criteria rule out attacker
+derivations for which an equivalent derivation remains, and `certify` and the tactics that work
+by hand search and check over the traces they keep, and over no others: a lemma over every trace
+is taken there through the bridge, and refused where the bridge does not apply.  Proving a lemma
+over every trace as it stands is `certify_all_traces`'s
+(`Tamalean/Test/Tactics/CertifyAllTraces.lean`).
 Every generated model has the built-in criteria (`Builtin.criteria`): pairing and the merges, whose
 eliminations change traces (`Tamalean.Test.Redundancy.Pairing`, `Tamalean.Test.Redundancy.Merges`),
 and, for a model without an equational builtin, fresh names and deconstruction before
@@ -23,15 +26,19 @@ What is checked here:
 * statements over non-redundant traces proved by `certify`, for the model's criteria and for
   explicit ones;
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
-  the composition obligation, and a model declaring them as its criteria;
+  the composition obligation, and a model declaring them as its criteria; a goal over their
+  traces that a trace would prove is refused by `certify`, which can show that the built-in
+  criteria keep a trace, and no others;
 * the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode, and crossed by the
   tactics for criteria whose elimination is the identity only propositionally
   (`Tamalean.Test.Redundancy.NoIEquality` has criteria whose elimination changes traces);
-* how the tactics enter a goal: a bridgeable lemma over non-redundant traces when it is entered
-  without a plan (`refute_enter`, which introduces `hnonredundant`), a lemma that mentions `KU`
-  over every trace, even when the entry over non-redundant traces is asked for; and `certify`'s
-  proof of a bridgeable lemma, whose plan uses no reduction that needs non-redundant traces, does
-  not go through them at all.
+* how the tactics enter a goal: always over non-redundant traces, with `hnonredundant` in scope
+  of the step tactics, a bridgeable lemma through the bridge (modulo the equations, and over
+  normalized traces); and what they say of a lemma the bridge does not take there, for each
+  reason: the formula mentions `KU`, has a time point no action guards, or is not closed, or the
+  model declares no criteria (where `certify_all_traces` proves a lemma, and `certify` a goal
+  that a trace proves, all the same);
+* which checker and which bridge each proof goes through.
 -/
 
 namespace Tamalean.Test.Redundancy.NonRedundantTraces
@@ -93,13 +100,11 @@ example : (.exM .msg ⟨0⟩ (.action (reveal 0) ⟨1⟩) : TraceFormula S).brid
 example : (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) : TraceFormula S).bridgeableB =
     true := by decide
 
-/-- A plan that splits no pair needs no non-redundant traces… -/
-example : (Plan.reduce (.freshUnique (.metaVar ⟨0⟩)) [.close .contra] : Plan S).needsNonRedundant =
-    false := rfl
+/-- A reduction that splits no pair needs no non-redundant traces… -/
+example : (.freshUnique (.metaVar ⟨0⟩) : Reduction S).needsNonRedundant = false := rfl
 
 /-- …one that does, needs them. -/
-example : (Plan.reduce (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩) [.close .contra] : Plan S).needsNonRedundant =
-    true := rfl
+example : (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩ : Reduction S).needsNonRedundant = true := rfl
 
 /-! ## Every generated model declares its criteria -/
 
@@ -240,6 +245,25 @@ example : (tamarinFormula All a b c d n #i #j.
     registry :=
   (userCriteria.holds_iff (by decide)).mpr register_fresh_unique_user_steps
 
+/-!
+A goal over the traces of the user's criteria that a trace would prove is refused by `certify`:
+a trace proves it only with a proof that the criteria keep the trace, and `certify` has one for
+the built-in criteria alone.
+-/
+
+/--
+error: certify: a trace proves a statement over non-redundant traces only with a proof that the
+criteria keep it, and `certify` has one for the built-in criteria without normal construction
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the built-in ones.
+Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
+`Witness.not_holdsNonRedundant_of_check`).
+-/
+#guard_msgs in
+example : TraceFormula.SatNonRedundant registry userCriteria
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+  certify
+
 section Declared
 
 /-- A model that declares the user's criteria as its own: here MinimalPSK, locally. -/
@@ -252,7 +276,7 @@ example (φ : TraceFormula S) :
   Iff.rfl
 
 set_option maxRecDepth 8000 in
-/-- A bridgeable lemma, entered without a plan: over the traces the declared criteria keep. -/
+/-- A bridgeable lemma, entered by hand: over the traces the declared criteria keep. -/
 theorem register_fresh_unique_declared :
     tamarinProperty
       All a b c d n #i #j.
@@ -309,11 +333,13 @@ theorem running_implies_fresh_appendNil_explicit :
 
 end AppendNil
 
-/-! ## How the tactics enter a lemma over every trace -/
+/-! ## How the tactics enter a lemma over every trace
+
+Over non-redundant traces, through the bridge, whatever the plan needs: the tactic decides. -/
 
 set_option maxRecDepth 8000 in
-/-- A bridgeable lemma, by `certify`: its plan uses no reduction that needs non-redundant traces,
-so the proof is made over every trace. -/
+/-- A bridgeable lemma, by `certify`: through the bridge, its plan checked over non-redundant
+traces. -/
 theorem running_implies_fresh :
     tamarinProperty
       All I R n #i.
@@ -321,7 +347,7 @@ theorem running_implies_fresh :
   certify
 
 set_option maxRecDepth 8000 in
-/-- The same lemma entered without a plan: over non-redundant traces, through the bridge. -/
+/-- The same lemma entered by hand: through the same bridge, with `hnonredundant` in scope. -/
 theorem running_implies_fresh_bridged :
     tamarinProperty
       All I R n #i.
@@ -331,36 +357,17 @@ theorem running_implies_fresh_bridged :
   certify_leaf
 
 set_option maxRecDepth 8000 in
-/-- The same with the bridge switched off: over every trace. -/
-theorem running_implies_fresh_unbridged :
-    tamarinProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  set_option tamalean.redundancyBridge false in
-  refute_enter
-  fail_if_success have := hnonredundant
-  certify_leaf
-
-set_option maxRecDepth 8000 in
-/-- A lemma that mentions `KU` is never bridged: it is refuted over every trace, as before. -/
-theorem first_payload_pair :
-    tamarinProperty
-      All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
-  refute_enter
-  fail_if_success have := hnonredundant
-  certify_leaf
-
-set_option maxRecDepth 8000 in
-theorem first_payload_pair_certify :
-    tamarinProperty
-      All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+/-- The same lemma over normalized traces (`TraceFormula.Holds`): through the bridge from that
+statement (`RedundancyCriteria.holds_iff`). -/
+theorem running_implies_fresh_normalized :
+    (tamarinFormula All I R n #i.
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds
+        registry := by
   certify
 
 set_option maxHeartbeats 1000000 in
-/-- A lemma of the Diffie-Hellman model, `ni_agreement_init` over its base model, entered without
-a plan: over its non-redundant traces, through the bridge. -/
+/-- A lemma of the Diffie-Hellman model, `ni_agreement_init` over its base model, entered by
+hand: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
     ModuloTheory.Holds Tamalean.Examples.DH.DH.baseRegistry
       Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
@@ -368,43 +375,120 @@ theorem dh_ni_agreement_init_bridged :
   have _hn := hnonredundant
   certify_leaf
 
-/-- Entry over non-redundant traces, asked for whatever the goal: the bridge's gate still
-decides. -/
-elab "refute_enter_over_nonredundant" : tactic =>
-  refuteEnterCore none (mode? := some .nonRedundant)
+/-! ### Where the bridge does not apply
 
-set_option maxRecDepth 8000 in
-/-- Asked for on a bridgeable lemma, the entry crosses the bridge. -/
-example :
-    tamarinProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  refute_enter_over_nonredundant
-  have _hn := hnonredundant
-  certify_leaf
+A lemma that mentions `KU` is not taken to non-redundant traces by the bridge, and neither is one
+with a time point no action guards, or one that is not closed.  `certify` and the tactics that
+work by hand refuse such a goal at once, before any search, and name the reason and the two ways
+forward: the lemma stated over non-redundant traces (`first_message_payload_nonRedundant` above
+is one), or `certify_all_traces`, which proves it over every trace. -/
 
-set_option maxRecDepth 8000 in
-/-- Asked for on a lemma that mentions `KU`, or with the bridge switched off, it is refused. -/
+/--
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: its formula mentions `KU`.
+`certify` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
+with `certify_all_traces`.
+-/
+#guard_msgs in
 example :
     tamarinProperty
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
-  fail_if_success refute_enter_over_nonredundant
+  certify
+
+/--
+error: refute_enter: this lemma is stated over every trace, and the bridge to non-redundant traces
+does not apply to it: its formula mentions `KU`.
+`refute_enter` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
+with `certify_all_traces`.
+-/
+#guard_msgs in
+example :
+    tamarinProperty
+      All x #i. KU(⟨"1", x⟩) @ #i
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+  refute_enter
+
+/-- The same lemma over normalized traces is refused for the same reason. -/
+example : True := by
+  fail_if_success
+    have : (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) :
+        TraceFormula S).Holds registry := by
+      certify
+  trivial
+
+/--
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: its formula has a time point that no action guards.
+`certify` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
+with `certify_all_traces`.
+-/
+#guard_msgs in
+example : ModuloTheory.Holds registry (.exT ⟨0⟩ .tt) := by
+  certify
+
+/--
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: its formula is not closed.
+`certify` works over non-redundant traces only.  Either state the lemma over them, as
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
+with `certify_all_traces`.
+-/
+#guard_msgs in
+example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
+  certify
+
+/-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
+private def bare : GRuleRegistry S := { rules := registry.rules, theory := registry.theory }
+
+/--
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
+not apply to it: the model has no redundancy criteria (its registry has no
+`HasRedundancyCriteria` instance).
+`certify` works over non-redundant traces only.  Either declare the model's criteria, or state the
+lemma over the traces explicit criteria `R` keep, as `TraceFormula.HoldsNonRedundant registry R φ`,
+or prove it over every trace with `certify_all_traces`.
+-/
+#guard_msgs in
+example : (tamarinFormula All I R n #i.
+    Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by
   certify
 
 set_option maxRecDepth 8000 in
-example :
-    tamarinProperty
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  set_option tamalean.redundancyBridge false in
-  fail_if_success refute_enter_over_nonredundant
+/-- Over every trace it is proved as it stands, with no criteria. -/
+theorem running_implies_fresh_bare : (tamarinFormula All I R n #i.
+    Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by
+  certify_all_traces
+
+/-- A goal that a trace proves needs no criteria either: on this model `certify` searches for the
+trace over every trace. -/
+theorem initiator_starts_bare : TraceFormula.Sat bare
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
+
+/-- The plan-taking tactics refuse it as well: there is no entry by hand over every trace. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All x #i. KU(⟨"1", x⟩) @ #i
+          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+      check (.close .contra)
+  fail_if_success
+    have : tamarinProperty
+        All x #i. KU(⟨"1", x⟩) @ #i
+          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+      check_open_partial (.close .contra)
+  trivial
 
 /-! ### Which proofs go through non-redundant traces
 
-A proof goes through non-redundant traces exactly when it mentions
-`RedundancyCriteria.NonRedundant`: the bridge and the checker over non-redundant traces do. -/
+All of them: a proof by `certify` or by the step tactics mentions
+`RedundancyCriteria.NonRedundant` and the checker over non-redundant traces, and, for a lemma
+stated over every trace, the bridge. -/
 
 open Lean Meta in
 /-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
@@ -429,27 +513,30 @@ private def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := do
 
 run_meta do
   let bridge := ``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
-  -- `certify` proves a bridgeable lemma over every trace, `hnonredundant` never introduced
-  expectMention ``running_implies_fresh ``RedundancyCriteria.NonRedundant false
-  expectMention ``running_implies_fresh bridge false
-  expectMention ``running_implies_fresh ``checkPlan_sound true
-  -- entered without a plan, the same lemma goes through the bridge
+  -- `certify` proves a bridgeable lemma through the bridge, by the checker over non-redundant
+  -- traces, and not by the one over every trace
+  expectMention ``running_implies_fresh bridge true
+  expectMention ``running_implies_fresh ``checkPlanR_sound true
+  expectMention ``running_implies_fresh ``checkPlan_sound false
+  -- entered by hand, the same lemma goes through the same bridge
   expectMention ``running_implies_fresh_bridged bridge true
   expectMention ``running_implies_fresh_bridged ``leavesClosedR_sound true
   expectMention ``dh_ni_agreement_init_bridged bridge true
   expectMention ``dh_ni_agreement_init_bridged ``leavesClosedR_sound true
   expectMention ``register_fresh_unique_declared bridge true
   expectMention ``register_fresh_unique_declared ``userCriteria true
-  -- unless the bridge is switched off
-  expectMention ``running_implies_fresh_unbridged ``RedundancyCriteria.NonRedundant false
-  -- a `KU` lemma never does
-  expectMention ``first_payload_pair ``RedundancyCriteria.NonRedundant false
-  expectMention ``first_payload_pair_certify ``RedundancyCriteria.NonRedundant false
-  -- a statement over non-redundant traces proved by a plan over every trace
-  expectMention ``running_implies_fresh_nonRedundant ``TraceFormula.holdsNonRedundant_of_holds true
-  expectMention ``running_implies_fresh_nonRedundant ``checkPlanR_sound false
-  expectMention ``register_fresh_unique_user ``TraceFormula.holdsNonRedundant_of_holds true
-  -- entered without a plan, over non-redundant traces
+  -- the statement over normalized traces crosses the bridge from that statement
+  expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
+  expectMention ``running_implies_fresh_normalized bridge false
+  expectMention ``running_implies_fresh_normalized ``checkPlanR_sound true
+  -- a statement over non-redundant traces needs no bridge, and is proved over them
+  expectMention ``running_implies_fresh_nonRedundant bridge false
+  expectMention ``running_implies_fresh_nonRedundant ``checkPlanR_sound true
+  expectMention ``running_implies_fresh_nonRedundant ``checkPlan_sound false
+  expectMention ``first_message_payload_nonRedundant ``checkPlanR_sound true
+  expectMention ``register_fresh_unique_user ``checkPlanR_sound true
+  expectMention ``register_fresh_unique_user ``userCriteria true
+  -- entered by hand, over non-redundant traces
   expectMention ``running_implies_fresh_nonRedundant_steps ``leavesClosedR_sound true
   expectMention ``register_fresh_unique_user_steps ``leavesClosedR_sound true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
@@ -458,7 +545,7 @@ run_meta do
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
   expectMention ``running_implies_fresh_appendNil_explicit ``leavesClosedR_sound true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
-  -- the identity bridge is no longer what the tactics cross
+  -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged
     ``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id false
 
@@ -468,9 +555,9 @@ run_meta do
       ``running_implies_fresh_nonRedundant_steps, ``register_fresh_unique_user,
       ``register_fresh_unique_user_steps, ``register_fresh_unique_declared,
       ``running_implies_fresh, ``running_implies_fresh_bridged,
-      ``running_implies_fresh_unbridged, ``first_payload_pair, ``first_payload_pair_certify,
-      ``dh_ni_agreement_init_bridged, ``running_implies_fresh_appendNil,
-      ``running_implies_fresh_appendNil_explicit] do
+      ``running_implies_fresh_normalized, ``running_implies_fresh_bare,
+      ``initiator_starts_bare, ``dh_ni_agreement_init_bridged,
+      ``running_implies_fresh_appendNil, ``running_implies_fresh_appendNil_explicit] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

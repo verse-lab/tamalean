@@ -93,12 +93,13 @@ antecedent whose other side is guarded
 example : TraceFormula S := tamarinFormula All x #i #j. Reveal(x) @ #i & #j < #i ==> Honest(x) @ #j
 
 -- The checker's reading states the prefix's messages bare, where a refutation binds their normal
--- forms: its antecedent may only observe actions, and the front end says so.
+-- forms, and names no formula: the tactics take a lemma by its formula, and say so.
 /--
-error: check: in the checker's reading (`tamarinCheckerProperty`) the antecedent may only observe
-actions, but it has the conjunct
-  registry.theory.TermEq k✝ l✝
-state the property with `tamarinProperty` to use equalities, orderings or negations there
+error: certify: this goal is the checker's shallow reading of a lemma (`tamarinCheckerProperty`),
+which names no formula, and the bridge to non-redundant traces takes one.
+`certify` works over non-redundant traces only.  State the lemma by its formula: over every trace,
+as `tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge takes there when it
+applies, or over non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`.
 -/
 #guard_msgs (whitespace := lax) in
 set_option maxRecDepth 8000 in
@@ -152,10 +153,14 @@ theorem running_implies_fresh_eq :
 
 set_option maxRecDepth 8000 in
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
-honest. -/
+honest.  No action guards `#j`, which the equality alone fixes: the property DSL accepts that, as
+Tamarin does, but the bridge to non-redundant traces asks for an action at every time point
+(`TraceFormula.bridgeableB`), so `certify` refuses the lemma, and it is proved over every trace
+as it stands. -/
 theorem secret_step_honest :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
-  certify
+  fail_if_success certify
+  certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- Two `Running` claims of one step are one claim. -/
@@ -170,12 +175,13 @@ theorem running_same_step :
 
 set_option maxRecDepth 8000 in
 /-- `secrecy_KU` with its secret and the attacker's knowledge joined by an equality: a filter
-guard, both sides fixed by the actions. -/
+guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is proved over every
+trace. -/
 theorem secrecy_KU_eq :
     tamarinProperty
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
-  certify
+  certify_all_traces
 
 /-- `secrecy_KU_eq`, ready to be seeded. -/
 def secrecyKUEq : ReusableLemma registry :=

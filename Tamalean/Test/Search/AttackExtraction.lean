@@ -9,11 +9,16 @@ trace from each of them in turn (`SolvedForm.build`), and a trace is an attack o
 has run the witness check on it (`Witness.check`, as the tactic `witness` does).  This file pins
 down, on MinimalPSK:
 
-* **attacks on false lemmas**, printed by `certify`: the attacker knows a name he never sends,
-  and an initiator starts a run no responder commits to;
+* **attacks on false lemmas**, printed by `certify`: an initiator starts a run no responder
+  commits to, and, over non-redundant traces, the attacker knows a name he never sends;
 * **the negations of those lemmas**, proved by bare `certify`, and **exists-trace lemmas**, proved
-  by bare `certify`: no witness is written out, and the proofs use no axiom beyond Lean's;
-* **what `certify` says when there is no trace**: the lemma holds, or no leaf gives a trace;
+  by bare `certify`: no witness is written out, and the proofs use no axiom beyond Lean's.  The
+  trace is searched for over non-redundant traces, and is a trace: so the negation of a lemma
+  that mentions `KU` is proved over every trace too;
+* **the same goals over non-redundant traces** (`SatNonRedundant`, `¬ HoldsNonRedundant`), where
+  the kernel also evaluates the redundancy criteria on the trace;
+* **what `certify` says when there is no trace**: the lemma holds, or holds over non-redundant
+  traces, which for a formula with `KU` says nothing about every trace, or no leaf gives a trace;
 * **the leaves that need a collision of fresh values first**.  The search does not identify two
   steps that take the same fresh name at an open leaf: it tries such collisions in its closing
   suffix, and keeps them only when the leaf closes.  The leaf of nonce secrecy without its
@@ -36,18 +41,21 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## Attacks, printed
 
-The attacker knows a name of his own, which he never sends.  An initiator starts a run, and no
-responder commits to it; the same lemma stated over the model's non-redundant traces has the same
-attack, which must then pass the redundancy criteria too, and the kernel checks that it does. -/
+An initiator starts a run, and no responder commits to it; the same lemma stated over the model's
+non-redundant traces has the same attack, which must then pass the redundancy criteria too, and
+the kernel checks that it does.  The attacker knows a name of his own, which he never sends: that
+lemma mentions `KU`, so `certify` takes it stated over non-redundant traces (it refuses the lemma
+over every trace, which the bridge does not take there; its negation is proved below). -/
 
 /--
-error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+error: certify: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if these are the model's criteria: they are unless the model has an equational builtin or criteria of its own
 attack trace (2 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. gen_fresh: [Fr(~0)] --[KU(~0)]-> [KU(~0)]
 -/
 #guard_msgs in
-example : tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify
 
 /--
@@ -122,10 +130,132 @@ info: 'Tamalean.Test.Search.AttackExtraction.initiator_starts' depends on axioms
 #guard_msgs in
 #print axioms initiator_starts
 
+/-! ## The same goals over non-redundant traces
+
+Stated over the traces the model's criteria keep (`ModuloTheory.SatNonRedundant`,
+`¬ ModuloTheory.HoldsNonRedundant`), such a goal needs a trace that the criteria keep.  The
+search asks its leaves for one, and the kernel evaluates the built-in criteria on it
+(`Witness.nonRedundantB`) next to the witness check.  A lemma that mentions `KU` is among them:
+over non-redundant traces it is no special case. -/
+
+/-- Some initiator generates a nonce, on a trace the model's criteria keep. -/
+theorem initiator_starts_nonRedundant : ModuloTheory.SatNonRedundant registry
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+  certify
+
+/-- The same with the criteria written out (`TraceFormula.SatNonRedundant registry R φ`). -/
+example : TraceFormula.SatNonRedundant registry HasRedundancyCriteria.criteria
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+  certify
+
+theorem initiator_alone_nonRedundant :
+    ¬ ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+        ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
+  certify
+
+theorem attacker_name_not_sent_nonRedundant :
+    ¬ ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
+  certify
+
+open Lean Meta in
+/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
+private partial def proofConstants (thm : Name) : MetaM NameSet := do
+  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
+    let some info := (← getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+-- The proofs are the two theorems on a checked witness whose trace the criteria keep, with the
+-- soundness of the criteria's check on a witness.
+run_meta do
+  for (thm, closer) in [(``initiator_starts_nonRedundant, ``Witness.satNonRedundant_of_check),
+      (``initiator_alone_nonRedundant, ``Witness.not_holdsNonRedundant_of_check),
+      (``attacker_name_not_sent_nonRedundant, ``Witness.not_holdsNonRedundant_of_check)] do
+    let consts ← proofConstants thm
+    for c in [closer, ``Builtin.nonRedundant_of_nonRedundantB] do
+      unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
+
+/--
+info: 'Tamalean.Test.Search.AttackExtraction.initiator_starts_nonRedundant' depends on axioms:
+[propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms initiator_starts_nonRedundant
+
+/--
+info: 'Tamalean.Test.Search.AttackExtraction.initiator_alone_nonRedundant' depends on axioms:
+[propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms initiator_alone_nonRedundant
+
+/--
+info: 'Tamalean.Test.Search.AttackExtraction.attacker_name_not_sent_nonRedundant' depends on axioms:
+[propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms attacker_name_not_sent_nonRedundant
+
 /-! ## No trace
 
 A lemma that holds has no attack, and a formula no trace satisfies has no witness: the search
-proves the opposite lemma, and `certify` says so. -/
+proves the opposite lemma, and `certify` says so.  The search is over non-redundant traces.  For
+a formula the bridge applies to, that settles every trace.  For one that mentions `KU` it does
+not, and the report says so: a `KU` is logged once on a non-redundant trace, and twice on the
+trace with two `pub` steps for one name, which `witness` takes. -/
+
+/--
+error: certify: no non-redundant trace violates the lemma: the search found a proof of it over
+non-redundant traces.  That says nothing about every trace: the bridge to non-redundant traces does
+not apply (its formula mentions `KU`), so a redundant trace may still violate the lemma.  A trace
+can be supplied with `witness w`.
+-/
+#guard_msgs in
+example : ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  certify
+
+/-!
+Stated over non-redundant traces, the same goal is false, and `certify` says that the lemma
+holds there.
+-/
+
+/--
+error: certify: the lemma holds over non-redundant traces: the search found a proof of it, so no
+non-redundant trace violates it
+-/
+#guard_msgs in
+example : ¬ ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  certify
+
+/--
+error: certify: no non-redundant trace satisfies the formula: the search found a proof of its
+negation over non-redundant traces
+-/
+#guard_msgs in
+example : ModuloTheory.SatNonRedundant registry
+    (.exT ⟨0⟩ (.and (.action (.ProtoAction .Finish []) ⟨0⟩)
+      (.neg (.action (.ProtoAction .Finish []) ⟨0⟩)))) := by
+  certify
+
+/-- The attack that needs a redundant trace, by hand. -/
+theorem ku_logged_twice :
+    ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
 /--
 error: certify: the lemma holds: the search found a proof of it, so no trace violates it

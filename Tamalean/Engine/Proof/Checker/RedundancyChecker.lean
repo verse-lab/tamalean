@@ -41,18 +41,15 @@ reductions, and the checker over every trace rejects them:
   (`ReductionEvidence.kdBeforeKu`); its soundness is the certificate's `KDBeforeKU`
   (`checkKdBeforeKuReduction_sound`).
 
-So `checkPlanR` accepts every plan `checkPlan` accepts (`checkPlanR_of_checkPlan`), and, for
-criteria without forbidden patterns, exactly those on a plan that uses no reduction that needs
-non-redundant traces (`Plan.needsNonRedundant`, `checkPlanR_eq_checkPlan`).  `check` and
-`check_open` check a plan that uses none with `checkPlan` and prove the goal over every trace, so
-their proofs do not go through non-redundant traces at all; a plan that splits eagerly is checked
-with `checkPlanR`, on a goal that admits non-redundant traces.  `certify` does the same for a plan
-its search found, except that the search, over non-redundant traces, also closes a leaf by a
-forbidden pattern: the compiled checker decides after the search whether the plan checks over
-every trace (`Search.checksOverEveryTrace`).  `refute_enter`, which has no plan, and
-`check_open_partial`, whose open
-leaves the user proves, enter a goal that admits non-redundant traces over them, through
-`checkPlanLeavesR` and `leavesClosedR_sound`.
+So `checkPlanR` accepts every plan `checkPlan` accepts, and more: on a reduction that needs no
+non-redundant traces it is `checkReduction` (`checkReductionR_eq`), and its closer has
+`checkCloserT` as a disjunct.
+
+`certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
+`check_open_partial`, `refute_enter` and the step tactics) enter every goal over non-redundant
+traces and check with `checkPlanR`, whatever the plan uses; the tactics that leave leaves open go
+through `checkPlanLeavesR` and `leavesClosedR_sound`.  `checkPlan` is the checker of
+`certify_all_traces`, which proves a lemma over every trace.
 
 `checkPlan` itself and its soundness theorem are unchanged.
 
@@ -69,17 +66,6 @@ merges (`kuUnique`, `kdUnique`) and deconstruction before construction (`kdBefor
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
   | _ => false
-
-mutual
-/-- The plan applies a reduction that is sound only on non-redundant traces. -/
-def Plan.needsNonRedundant : Plan Sig → Bool
-  | .close _ => false
-  | .reduce r cases => r.needsNonRedundant || Plan.needsNonRedundantList cases
-/-- `Plan.needsNonRedundant` for some plan of the list. -/
-def Plan.needsNonRedundantList : List (Plan Sig) → Bool
-  | [] => false
-  | plan :: plans => plan.needsNonRedundant || Plan.needsNonRedundantList plans
-end
 
 end Tamalean.Core.Refutation
 
@@ -269,9 +255,22 @@ def checkPlanListR (registry : GRuleRegistry Sig)
       checkPlanR registry refs D ctx plan && checkPlanListR registry refs D ctxs plans
 end
 
+/-!
+## Open-leaf checking (hybrid mode)
+
+`checkPlanLeavesR` walks a plan exactly like `checkPlanR`, but instead of rejecting a leaf the
+leaf closer (`checkCloserR`) cannot discharge, it *collects* that leaf's context.  The soundness
+contract (`checkPlanLeavesR_sound`, via the `LeavesClosedR` wrapper) then requires a Lean-level
+contradiction proof for every collected context: the reduction spine stays a decidable kernel
+computation, while leaf contradictions may be discharged by ordinary tactics
+(`omega`/`grind`/`simp_all`) over the realized constraints.  A plan whose leaves all close
+produces no obligations, so this is a strict extension of `checkPlanR` acceptance.  Branch
+pruning stays syntactic, as in `checkPlanR`, so plans keep their shape.
+-/
+
 mutual
-/-- `checkPlanLeaves` over non-redundant traces: walk the plan as `checkPlanR` does,
-collecting the contexts of the leaves `checkCloserR` does not discharge. -/
+/-- Walk the plan as `checkPlanR` does, collecting the contexts of the leaves `checkCloserR` does
+not discharge.  Reduction failure is still rejection (`none`). -/
 def checkPlanLeavesR (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Option (List (Ctx Sig))

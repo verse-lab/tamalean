@@ -36,6 +36,9 @@ What is checked here, for both:
   (`simplify`, then "by contradiction /* from formulas */"), proved by `certify` as an explicit
   statement over non-redundant traces, in one split; over every trace it is false, with the
   concrete trace as the counterexample;
+* a goal over the Diffie-Hellman model's non-redundant traces that a trace would prove, which
+  `certify` refuses: the proof that the criteria keep a witness's trace does not cover normal
+  construction;
 * the proofs' axioms.
 -/
 
@@ -222,6 +225,26 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
       (((TraceFormula.dummyTV S).set ⟨0⟩ (registry.theory.normTerm n)) ⟨0⟩) = n := by
     decide +kernel
   exact hku j hj (by simpa [hn] using hjl)
+
+/-!
+A goal over this model's non-redundant traces that a trace would prove is refused by `certify`:
+the proof that the criteria keep a witness's trace covers the built-in criteria without normal
+construction, and this model's start with it.
+-/
+
+/--
+error: certify: a trace proves a statement over non-redundant traces only with a proof that the
+criteria keep it, and `certify` has one for the built-in criteria without normal construction
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal construction (a
+model over Diffie-Hellman or xor).
+Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
+`Witness.not_holdsNonRedundant_of_check`).
+-/
+#guard_msgs in
+example : ¬ ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
+  certify
 
 end DhCase
 

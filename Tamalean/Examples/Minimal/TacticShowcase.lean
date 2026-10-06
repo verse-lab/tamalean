@@ -6,8 +6,9 @@ import Tamalean.Examples.Minimal.Properties
 
 Two properties, each proved twice: **fully automatically** (state the property and let
 the synthesizer find the refutation) and **guided** (the named surface — every step
-still runs through the verified `checkReductionPruned_step`; the names only *select*
-facts and actions from what the goal displays, they never trust anything).
+still runs through the verified `checkReductionPrunedR_step`; the names only *select*
+facts and actions from what the goal displays, they never trust anything).  Both work
+over the model's non-redundant traces, to which the bridge takes each property.
 
 No tactic below names a source list: the frontend registers the sources it derives from the
 registry (`RegistrySources.derivedDefaultSourcesStructural`) as the registry's

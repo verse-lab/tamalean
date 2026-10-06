@@ -12,7 +12,8 @@ and why, the path of moves from the goal to it, and the leaf, drawn as the visua
 context — its term patterns resolved through the leaf's definitions, `~?n` a fresh-sorted and
 `$?n` a public-sorted metavariable.  The messages below are pinned
 (`Tamalean/Test/Spthy/MinimalSpthy.lean` and `Tamalean/Examples/Xor/Lemmas.lean` pin two more missing
-sources, on their own models).  `certify`'s full report, for four of its dead ends:
+sources, on their own models).  The full report of `certify`, and of `certify_all_traces` for
+the third, for four dead ends:
 
 * **a missing source** — `secret_s` of the xor gap is false, and the search stops at the
   attacker's knowledge of `~s`, for which no source refinement is in use; the report says why
@@ -26,13 +27,15 @@ sources, on their own models).  `certify`'s full report, for four of its dead en
 * **the chase bound** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see
   `Pairing`); the search follows the pair back to an initiator's first message, and the
   chase bound withholds that initiator's `Fr`, the third `Fr` on the path.  The lemma mentions
-  `KU`, so the bridge to non-redundant traces does not apply, and the report notes how to state
-  Tamarin's reading, over non-redundant traces, where `certify` proves it (`Pairing`);
+  `KU`, so the bridge to non-redundant traces does not apply and `certify` refuses it: the report
+  is that of `certify_all_traces`, which searches over every trace and builds no trace.  Over
+  non-redundant traces, Tamarin's reading, `certify` proves the lemma (`Pairing`);
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next.
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
 open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
-construction cannot meet), and that no other leaf gives one.  (`AttackExtraction` has the lemmas
+construction cannot meet), and that no other leaf gives one.  A report of `certify_all_traces`
+has none.  (`AttackExtraction` has the lemmas
 whose leaves do give an attack.)
 
 A report also lists the headline of every other leaf that fails: the nonce-secrecy report below
@@ -42,7 +45,8 @@ components' `KU` (`KU($1)`, trivial, and `KU(?2)`) rather than chased, and the `
 attacker's `isend` needs is logged and merged with the component's.  The step tactics report on their
 leaf in the same terms: `refute` gives the headline of each leaf it leaves open, `close_suffix`
 names the move the search would take, and at a leaf where no move is accepted `chase` prints the
-full report and `steps?` and `visualize` the headline.  One dead end is reached by no test: the
+full report and `steps?` and `visualize` the headline (on a lemma about `KU` stated over
+non-redundant traces, where a goal is entered by hand).  One dead end is reached by no test: the
 lemma-chaining bound (`reuseChainBound`), which needs lemmas whose instances feed each other.
 -/
 
@@ -189,10 +193,8 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 /-! ## The chase bound -/
 
 /--
-error: certify: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+error: certify_all_traces: the chase bound withholds Fr(~?0) at #6: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   needed by i1Send at #6
-note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
-attack extraction: no trace could be built from this leaf: the step at #11 (registerPsk): the fresh name ~4 is consumed a second time: two steps of the leaf take Fr(~4), and the leaf does not identify them (a pending collision of fresh values)
 path from the goal (10 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
@@ -245,13 +247,13 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #2  ?
     in state: KU(pair($1, ~?0))
 constraints: (∀#3. (#0 ≮ #3 ∨ #3 ≮ #2)); (∀#1. ¬KU(~?0) @ #1)
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+(there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in
 open MinimalPSK in
 example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
-  certify
+  certify_all_traces
 
 /-! ## Out of fuel -/
 
@@ -333,7 +335,8 @@ constraints: (∀#1. ¬K(?0) @ #1)
 #guard_msgs in
 set_option maxRecDepth 8000 in
 open MinimalPSK in
-example : tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+example : ModuloTheory.HoldsNonRedundant MinimalPSK.registry
+    (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   refute_enter
   steps?
   visualize

@@ -1,7 +1,7 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
-# Transporting a plan out of the elaborator and back
+# Transporting a plan out of the search, to the elaborator
 
 A `Plan` is untrusted data: anything may produce one, as long as `checkPlan`
 verifies it.  Computation performed *during elaboration* leaves no trace in the
@@ -21,12 +21,11 @@ with every signature-specific leaf replaced by an index:
   rule.
 
 `PlanData` is an ordinary monomorphic inductive, so the elaborator can evaluate
-a plan into one (`encodePlan`, compiled) and reify it as a term.  The kernel
-turns it back (`decodePlan`) and checks the result with the same verified
-`checkPlan`.  Both directions are untrusted: a wrong table, a bad index or a
-mangled tree yields `none`, hence `false`, and never a theorem.
-
-The proofs about these definitions are in `PlanEncodingSound.lean`.
+a plan into one (`encodePlan`, compiled).  The tactics rebuild it there as a literal
+`Plan` term (`planE`, `RefutationInteractive.lean`), resolving each index against the
+same tables, and the kernel checks that term with the verified checker.  The transport
+is untrusted: a wrong table, a bad index or a mangled tree yields no term, or a plan the
+checker rejects, and never a theorem.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -272,151 +271,5 @@ def encodePlanList (registry : GRuleRegistry Sig) : List (Plan Sig) → Option (
   | p :: ps => do
       let d ← encodePlan registry p; let ds ← encodePlanList registry ps; some (d :: ds)
 end
-
-/-! ## Decoding (runs in the kernel: structural, no search) -/
-
-mutual
-def decTerm (sig : GProtocolSignature) : TermD → Option (GTerm sig.toGTermSignature)
-  | .fresh n => some (.fresh n)
-  | .const s => some (.const s)
-  | .func i args => do
-      let f ← sig.funSymbols[i]?
-      let as ← decTermList sig args
-      some (.func f as)
-def decTermList (sig : GProtocolSignature) :
-    List TermD → Option (List (GTerm sig.toGTermSignature))
-  | [] => some []
-  | t :: ts => do let d ← decTerm sig t; let ds ← decTermList sig ts; some (d :: ds)
-end
-
-mutual
-def decPat (sig : GProtocolSignature) : PatD → Option sig.GTermPattern
-  | .metaVar n => some (.metaVar ⟨n⟩)
-  | .concrete t => (decTerm sig t).map .concrete
-  | .func i args => do
-      let f ← sig.funSymbols[i]?
-      let as ← decPatList sig args
-      some (.func f as)
-def decPatList (sig : GProtocolSignature) : List PatD → Option (List sig.GTermPattern)
-  | [] => some []
-  | t :: ts => do let d ← decPat sig t; let ds ← decPatList sig ts; some (d :: ds)
-end
-
-def decFact (ftab : List Sig.FactSym) : FactD → Option (GFactPattern Sig)
-  | .In t => (decPat Sig t).map .In
-  | .Out t => (decPat Sig t).map .Out
-  | .Fr t => (decPat Sig t).map .Fr
-  | .KD t => (decPat Sig t).map .KD
-  | .KU t => (decPat Sig t).map .KU
-  | .proto i args => do
-      let s ← ftab[i]?
-      let as ← decPatList Sig args
-      some (.ProtoFact s as)
-
-def decFactList (ftab : List Sig.FactSym) :
-    List FactD → Option (List (GFactPattern Sig))
-  | [] => some []
-  | F :: Fs => do
-      let d ← decFact ftab F; let ds ← decFactList ftab Fs; some (d :: ds)
-
-def decAction (atab : List Sig.ActionSym) : ActD → Option (GActionPattern Sig)
-  | .fresh t => (decPat Sig t).map .Fresh
-  | .k t => (decPat Sig t).map .K
-  | .ku t => (decPat Sig t).map .KU
-  | .proto i args => do
-      let a ← atab[i]?
-      let as ← decPatList Sig args
-      some (.ProtoAction a as)
-
-def decSort : Nat → VarSort
-  | 0 => .msg | 1 => .fresh | _ => .pub
-
-def decAtom (atab : List Sig.ActionSym) : AtomD → Option (FormulaAtom Sig)
-  | .action A i => (decAction atab A).map (.action · ⟨i⟩)
-  | .tLt i j => some (.tLt ⟨i⟩ ⟨j⟩)
-  | .tEq i j => some (.tEq ⟨i⟩ ⟨j⟩)
-  | .mEq a b => do let x ← decPat Sig a; let y ← decPat Sig b; some (.mEq x y)
-
-def decFml (atab : List Sig.ActionSym) : FmlD → Option (NNFFormula Sig)
-  | .tt => some .tt
-  | .ff => some .ff
-  | .atom pos a => (decAtom atab a).map (.atom pos)
-  | .and f g => do let x ← decFml atab f; let y ← decFml atab g; some (.and x y)
-  | .or f g => do let x ← decFml atab f; let y ← decFml atab g; some (.or x y)
-  | .allM s x f => (decFml atab f).map (.allM (decSort s) ⟨x⟩)
-  | .exM s x f => (decFml atab f).map (.exM (decSort s) ⟨x⟩)
-  | .allT i f => (decFml atab f).map (.allT ⟨i⟩)
-  | .exT i f => (decFml atab f).map (.exT ⟨i⟩)
-
-def decRed (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) : RedD → Option (Reduction Sig)
-  | .producer F => (decFact ftab F).map .producer
-  | .consumes A L off => do
-      let a ← decAction atab A; let l ← decFact ftab L; some (.consumes a l off)
-  | .actionOrigin A => (decAction atab A).map .actionOrigin
-  | .actionOriginAt A slot => (decAction atab A).map (.actionOriginAt · ⟨slot⟩)
-  | .splitEq a b => some (.splitEq ⟨a⟩ ⟨b⟩)
-  | .consumerCollide n chain off => do
-      let x ← decPat Sig n; let cs ← chain.mapM (decFact ftab)
-      some (.consumerCollide x cs off)
-  | .splitAtoms l r => do
-      let x ← decPat Sig l; let y ← decPat Sig r; some (.splitAtoms x y)
-  | .conclusionEq F G s t => do
-      let x ← decFact ftab F; let y ← decFact ftab G; some (.conclusionEq x y ⟨s⟩ ⟨t⟩)
-  | .instantiate φ σ ρ => do
-      let f ← decFml atab φ
-      let σ' ← σ.mapM fun (m, p) => (decPat Sig p).map (⟨m⟩, ·)
-      some (.instantiate f σ' (ρ.map fun (i, s) => (⟨i⟩, ⟨s⟩)))
-  | .openExistsMsg φ => (decFml atab φ).map .openExistsMsg
-  | .kuLog t s => (decPat Sig t).map (.kuLog · ⟨s⟩)
-  | .kuFact t j => (decPat Sig t).map (.kuFact · ⟨j⟩)
-  | .inLog t s => (decPat Sig t).map (.inLog · ⟨s⟩)
-  | .kuImplicit t j => (decPat Sig t).map (.kuImplicit · ⟨j⟩)
-  | .kuUnique t i j => (decPat Sig t).map (.kuUnique · ⟨i⟩ ⟨j⟩)
-  | .kdUnique t i j => (decPat Sig t).map (.kdUnique · ⟨i⟩ ⟨j⟩)
-  | .kdBeforeKu t i j => (decPat Sig t).map (.kdBeforeKu · ⟨i⟩ ⟨j⟩)
-  | .freshUnique n => (decPat Sig n).map .freshUnique
-  | .openExistsAction f => (decFml atab f).map .openExistsAction
-  | .decomposeFormula f => (decFml atab f).map .decomposeFormula
-  | .stepActionEq a b => do
-      let x ← decAction atab a; let y ← decAction atab b; some (.stepActionEq x y)
-  | .rewriteObserved A s d => do
-      let a ← decAction atab A; let x ← decPat Sig s; let y ← decPat Sig d
-      some (.rewriteObserved a x y)
-  | .rewriteFact F s d => do
-      let f ← decFact ftab F; let x ← decPat Sig s; let y ← decPat Sig d
-      some (.rewriteFact f x y)
-  | .decomposeTermEq a b => do
-      let x ← decPat Sig a; let y ← decPat Sig b; some (.decomposeTermEq x y)
-  | .openExistsFormula f => (decFml atab f).map .openExistsFormula
-  | .chainUnique A n chain off => do
-      let a ← decAction atab A; let x ← decPat Sig n
-      let cs ← decFactList ftab chain
-      some (.chainUnique a x cs off)
-
-mutual
-def decodePlan (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) :
-    PlanD → Option (Plan Sig)
-  | .close => some (.close .contra)
-  | .reduce r cases => do
-      let rd ← decRed ftab atab r
-      let cs ← decodePlanList ftab atab cases
-      some (.reduce rd cs)
-def decodePlanList (ftab : List Sig.FactSym) (atab : List Sig.ActionSym) :
-    List PlanD → Option (List (Plan Sig))
-  | [] => some []
-  | p :: ps => do
-      let d ← decodePlan ftab atab p; let ds ← decodePlanList ftab atab ps; some (d :: ds)
-end
-
-/-! ## The verified front door -/
-
-/-- Decode a transported plan and check it.  Composition of an untrusted
-reconstruction with the verified checker, so its soundness is `checkPlan`'s. -/
-def checkPlanData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (d : PlanD) : Bool :=
-  -- the symbol tables are computed once, not once per symbol occurrence
-  match decodePlan (factSyms registry) (actionSyms registry) d with
-  | some plan => checkPlan registry refs ctx plan
-  | none => false
 
 end Tamalean.Core.Refutation.Checker

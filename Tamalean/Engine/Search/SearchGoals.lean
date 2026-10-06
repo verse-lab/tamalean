@@ -567,8 +567,8 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 
 /-- A failure's report: its dead end, the path to its leaf, the leaf, the leaf's other open
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
-when a whole search ran; `notes` are printed after the dead end's details (the mode note of a
-lemma the bridge to non-redundant traces does not apply to, `bridgeNote`). -/
+when a whole search ran; `notes` are printed after the dead end's details (why the leaf gives
+no trace, and the note of `certify_all_traces`, `noTraceNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
@@ -610,34 +610,16 @@ its report (`Failure.render`), rendered here, in compiled code: only the string 
 search.  What `certify` asks, a plan or else a trace built from an open leaf, is in
 `SolvedForm.lean` (`certifyData`). -/
 
-/-- **The note on a failure of a lemma the bridge to non-redundant traces does not apply to**, for
-a model whose criteria have hooks: the search ran over every trace, `why` says why the bridge does
-not apply, and the note says how to state the lemma over the model's non-redundant traces (for a
-lemma that mentions `KU`, Tamarin's reading of it).  The note is static: it runs no search, so it
-says nothing of whether that statement holds.  `mentionsKU` adds the advice to restate the lemma
-without `KU`. -/
-def bridgeNote (why : String) (mentionsKU : Bool) : String :=
-  let reading := if mentionsKU then
-      "Tamarin reads such a lemma over its normal dependency graphs, where it may hold although \
-it fails over all traces.  To prove that reading, state the theorem as \
-`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, \
-e.g. with `K`, the action logged when the attacker sends a message"
-    else
-      "Over the model's non-redundant traces it may hold although it fails over all traces; to \
-state it over them, write the theorem as `ModuloTheory.HoldsNonRedundant registry \
-(tamarinFormula …)`"
-  s!"note: the search ran over all traces, because the bridge to non-redundant traces does not \
-apply: {why}.  {reading}."
-
-/-- The plan checks over every trace (`checkPlan`): it neither splits a pair nor merges two slots,
-and the checker's own closer closes each of its leaves.  A plan of the search over every trace
-always does; one over the traces the criteria keep may close a leaf by one of their forbidden
-patterns, and the
-compiled checker decides whether it does. -/
-def checksOverEveryTrace (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
-  !plan.needsNonRedundant && (D.patterns.isEmpty || checkPlan registry refs ctx plan)
+/-- **The note of `certify_all_traces` on a leaf with nothing left to do**, where the lemma is
+probably false: that tactic proves a lemma over every trace and builds no trace, and `certify`
+builds one, from a search over non-redundant traces, which the kernel checks.  The note is
+static: it runs no search, so it says nothing of whether `certify` finds the trace. -/
+def noTraceNote : String :=
+  "note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a \
+search over non-redundant traces, and has the kernel check it: run it on the negated goal \
+(`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces \
+(`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every \
+trace."
 
 /-- One node action of the greedy search, encoded. -/
 inductive NodeStep where

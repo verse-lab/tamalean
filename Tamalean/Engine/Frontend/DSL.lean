@@ -29,8 +29,8 @@ them; a model with no instance cannot state a modulo-`E` property at all.
 
 `ModuloTheory.holds_iff` bridges that statement to the checker's own reading over
 normalized traces, and this is the one place faithfulness is spent.  The tactic
-front-ends (`certify`, `check`, `check_open`, the interactive ones) cross the bridge
-themselves, so a proof script sees exactly the goal it saw before.
+front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive ones)
+cross the bridge themselves, so a proof script sees exactly the goal it saw before.
 
 `tamarinCheckerProperty` states the checker's reading directly:
 
@@ -42,8 +42,9 @@ themselves, so a proof script sees exactly the goal it saw before.
       ∃ j : Nat, registry.actionAtIdx dt (GAction.ProtoAction .Fresh [n]) j
 ```
 
-It is for theorems that are *about the checker* — stored refutation plans, hand-written
-backward searches — not for a protocol's security lemmas.
+It is for theorems that are *about the checker* — hand-written backward searches — not for a
+protocol's security lemmas.  It names no formula, so no tactic enters it: the tactics take a
+lemma by its formula, `tamarinProperty` or a statement over non-redundant traces.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -126,9 +127,9 @@ syntax:35 tamConseq:36 " & " tamConseq:35 : tamConseq
 syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 
 /-- `tamarinCheckerProperty …` — the **checker's own** statement, over normalized traces.
-For files that are about the checker (stored plans, hand-written derivations); a protocol's
-security lemmas say `tamarinProperty`, which is the same property modulo the registry's
-equations. -/
+For files that are about the checker (hand-written derivations); a protocol's security lemmas
+say `tamarinProperty`, which is the same property modulo the registry's equations, and which
+the tactics take: this reading names no formula, and no tactic enters it. -/
 syntax (name := tamarinCheckerPropertyTerm)
   "tamarinCheckerProperty "
   "All " ident+ ("#" ident)+ ". "
@@ -309,7 +310,7 @@ macro_rules (kind := tamarinCheckerPropertyTerm)
 The same surface grammar, elaborated into a `TraceFormula` and stated as
 `ModuloTheory.Holds registry φ` — the semantics over `E`-classes, in which no normalizer
 occurs.  `ModuloTheory.holds_iff` bridges it to the checker's statement, and the tactic
-front-ends take either shape. -/
+front-ends take this shape. -/
 
 /-! ## Terms and actions, as patterns -/
 

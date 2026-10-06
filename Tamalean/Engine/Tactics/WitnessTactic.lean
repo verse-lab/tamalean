@@ -27,7 +27,10 @@ false, or the quantifier the evaluator does not decide.  Steps are numbered from
 positions of the trace.  The diagnosis is untrusted: it words the error message and nothing else.
 
 `certify` proves the same goals (`witnessGoal?`) by a trace it builds itself, from an open leaf
-of its search (`SolvedForm.lean`), and closes them as `witness` does (`closeWithWitness`).
+of its search (`SolvedForm.lean`), and closes them as `witness` does (`closeWithWitness`).  It
+also proves their counterparts over non-redundant traces (`nonRedundantGoal?`), where the trace
+must be one the model's criteria keep: the kernel then evaluates the criteria on the witness too
+(`closeWithNonRedundantWitness`).  `witness` does not take those.
 -/
 
 namespace Tamalean.Core.Witness.Tactic
@@ -43,6 +46,9 @@ structure WitnessGoal where
   formula : Expr
   /-- The goal is `¬ Holds`: the witness is an attack. -/
   attack : Bool
+  /-- The criteria, for a goal over non-redundant traces (`nonRedundantGoal?`): the witness's
+  trace must be one they keep. -/
+  criteria? : Option Expr := none
 
 /-- Unfold the head of `e` until it is one of `heads`, or nothing unfolds. -/
 partial def exposeAt (heads : List Name) (e : Expr) : MetaM Expr := do
@@ -92,6 +98,115 @@ def witnessGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
                   attack := true }
   let some (registry, inst?, φ) ← readLemma? satHeads t | return none
   return some { registry, inst?, formula := φ, attack := false }
+
+private def satNonRedundantHeads : List Name :=
+  [`Tamalean.Core.ModuloTheory.SatNonRedundant, `Tamalean.Core.TraceFormula.SatNonRedundant]
+
+private def holdsNonRedundantHeads : List Name :=
+  [`Tamalean.Core.ModuloTheory.HoldsNonRedundant, `Tamalean.Core.TraceFormula.HoldsNonRedundant]
+
+/-- Read a statement over non-redundant traces at the head of `e`: over the model's criteria
+(`heads[0]`), or over explicit ones (`heads[1]`).  Returns the registry, the criteria and the
+formula. -/
+private def readNonRedundant? (heads : List Name) (e : Expr) :
+    MetaM (Option (Expr × Expr × Expr)) := do
+  let e ← exposeAt heads e
+  let args := e.getAppArgs
+  if e.isAppOfArity heads[0]! 5 then
+    let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+      #[none, some args[1]!, some args[3]!]
+    return some (args[1]!, R, args[4]!)
+  if e.isAppOfArity heads[1]! 4 then
+    return some (args[1]!, args[2]!, args[3]!)
+  return none
+
+/-- **The goal, if a trace the criteria keep proves it**: an exists-trace lemma over
+non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
+`TraceFormula.SatNonRedundant registry R φ`), or the negation of an all-traces lemma over them
+(`¬ ModuloTheory.HoldsNonRedundant registry φ`, `¬ TraceFormula.HoldsNonRedundant registry R φ`).
+`certify` proves these goals, by a trace it builds; `witness` does not take them. -/
+def nonRedundantGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
+  let t ← exposeAt (``Not :: satNonRedundantHeads) t
+  if t.isAppOfArity ``Not 1 then
+    let some (registry, R, φ) ← readNonRedundant? holdsNonRedundantHeads t.appArg! | return none
+    let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
+    return some { registry, inst? := none, formula := mkApp2 (mkConst ``TraceFormula.neg) sig φ,
+                  attack := true, criteria? := some R }
+  let some (registry, R, φ) ← readNonRedundant? satNonRedundantHeads t | return none
+  return some { registry, inst? := none, formula := φ, attack := false, criteria? := some R }
+
+/-- **The proof that the criteria `R` keep the trace of a witness**, as a function of the witness
+`w`: a proof of `R.NonRedundant (traceOfD registry w)`.  There is one when `R` are the built-in
+criteria without normal construction (`Builtin.criteria registry heads fresh order`) and the
+checker's evidence for them is the built-in one: `Builtin.nonRedundant_of_nonRedundantB`, whose
+premise `Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
+`Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that `D` is the
+data of those criteria; they hold by `rfl`, and are checked here, before any search.
+
+For other criteria this is an error, which says so: a model over Diffie-Hellman or xor, whose
+criteria include normal construction, and criteria of a model's own. -/
+def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
+  let uncovered : String → MetaM Unit := fun why => throwError "certify: a trace proves a \
+    statement over non-redundant traces only with a proof that the criteria keep it, and \
+    `certify` has one for the built-in criteria without normal construction alone \
+    (`Builtin.nonRedundant_of_nonRedundantB`): {why}.\n\
+    Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
+    `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \
+    (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`)."
+  -- the model's criteria are its instance's: unfold instances, and not `Builtin.criteria`
+  let R' ← whnfI R
+  unless R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 do
+    uncovered "these criteria are not the built-in ones"
+  let args := R'.getAppArgs
+  let (heads, fresh, order) := (args[2]!, args[3]!, args[4]!)
+  unless (← whnfR args[5]!).isAppOf ``Option.none do
+    uncovered "these criteria include normal construction (a model over Diffie-Hellman or xor)"
+  let D ← Refutation.Checker.criteriaData R
+  let thm := mkAppN (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
+    #[sig, registry, heads, fresh, order, D]
+  -- past the witness, the premises that say `D` is the data of the built-in criteria: three
+  -- equations, by `rfl`, and two implications between equal conditions, by `id`
+  let .forallE _ _ premises _ ← inferType thm
+    | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+  let mut ty := premises
+  let mut side : Array Expr := #[]
+  for k in [0:5] do
+    let .forallE _ dom body _ := ty
+      | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+    if dom.hasLooseBVars then
+      throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+    let (lhs, rhs, pf) ← if k < 3 then do
+        let some (_, lhs, rhs) := dom.eq?
+          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+        pure (lhs, rhs, ← mkEqRefl rhs)
+      else do
+        let .forallE _ a b _ := dom
+          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+        let (some (_, lhs, _), some (_, rhs, _)) := (a.eq?, b.eq?)
+          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
+        pure (lhs, rhs, Expr.lam `h a (.bvar 0) .default)
+    unless ← isDefEq lhs rhs do
+      uncovered "the checker's evidence for these criteria is not the built-in one \
+        (`Builtin.evidence`)"
+    side := side.push pf
+    ty := body
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  return fun w => mkAppN (mkApp thm w) (side.push hchk)
+
+/-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`**:
+`Witness.satNonRedundant_of_check`, or `Witness.not_holdsNonRedundant_of_check`, applied to the
+witness check, which is `Eq.refl true` as in `closeWithWitness`, and to `keeps`, the proof that
+the criteria `R` keep the witness's trace (`nonRedundantProof`).  The kernel evaluates both. -/
+def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keeps : Expr) :
+    MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let pf := if goal.attack then
+      mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check)
+        #[sig, goal.registry, R, goal.formula.appArg!, w, hchk, keeps]
+    else
+      mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check)
+        #[sig, goal.registry, R, goal.formula, w, hchk, keeps]
+  g.assign pf
 
 private unsafe def evalStringImpl (e : Expr) : MetaM String :=
   evalExpr String (mkConst ``String) e

@@ -30,24 +30,26 @@ directions.  A bridgeable lemma refuted over non-redundant traces holds on every
 witness or a counterexample on any trace becomes a non-redundant one when run through the
 elimination (`RedundancyCriteria.eliminate_witness`, `RedundancyCriteria.eliminate_counterexample`),
 which is what a completeness argument over non-redundant traces needs to reach every trace.  The
-criteria therefore only affect proof search: the refutation tactics may refute a bridgeable lemma
-over non-redundant traces, where the checker can use what the criteria rule out
-(`RedundancyChecker`).  Soundness never depends on which criteria a model declares.
+criteria therefore only affect proof search: `certify` and the tactics that work by hand refute a
+bridgeable lemma over non-redundant traces, where the checker can use what the criteria rule out
+(`RedundancyChecker`), and `certify_all_traces` proves a lemma over every trace without them.
+Soundness never depends on which criteria a model declares.
 
 The three readings of a trace formula, each over its own set of traces (the *layers*):
 
 1. **every trace, modulo the equations**: `ModuloTheory.Holds registry φ` (`TraceFormula.HoldsE`),
-   over `E`-classes, with no normalizer in the statement.  Every lemma states this, whether it is
-   written with `tamarinProperty`, read from a `.spthy` file, or stated by hand.
+   over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinProperty`
+   or read from a `.spthy` file states this.
 2. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with,
    equivalent to the first for every formula (`ModuloTheory.holds_iff`).
 3. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
    normalized traces the criteria keep.  `ModuloTheory.HoldsNonRedundant`/`SatNonRedundant` state
    it over the model's own criteria.
 
-A statement of the third kind is written by hand, and only as a fallback: to prove a lemma that
-mentions `KU` in Tamarin's exact reading.  For a formula that is not bridgeable the readings can
-differ.
+A statement of the third kind is written by hand.  For a formula that is not bridgeable (one that
+mentions `KU`, say) the readings can differ: the third is Tamarin's, and the one `certify` proves,
+which refuses such a lemma stated over every trace; over every trace it is proved by
+`certify_all_traces`.
 -/
 
 namespace Tamalean.Core
