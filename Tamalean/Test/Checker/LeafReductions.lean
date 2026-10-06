@@ -1,5 +1,6 @@
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Examples.Minimal.MinimalPSK
+import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The reductions for a leaf that is not yet a trace: regression examples
@@ -13,6 +14,7 @@ where it must refuse.
   occurrence of the fact;
 * `instanceEq`: two instances of one rule at one step, equated fact by fact, where the rule has
   one pattern for the two facts, and not where it has two;
+* `splitNotBefore`: the case split of a negated ordering;
 -/
 
 namespace Tamalean.Test.Checker.LeafReductions
@@ -65,6 +67,48 @@ example :
   rfl
 
 end ProducerAt
+
+/-! ## A negated ordering -/
+
+section NotBefore
+
+open Tamalean.Test.Checker.OpenEquality (sig freeReg)
+
+private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
+private def nlt (a b : Nat) : Constraint sig := .formula (.atom false (.tLt ⟨a⟩ ⟨b⟩))
+private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
+private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+
+/-- `¬(#0 < #1)`: `#0 = #1`, or `#1 < #0`. -/
+example : checkReduction freeReg [] [nlt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) =
+    some [[eq 0 1, nlt 0 1], [lt 1 0, nlt 0 1]] := by decide
+
+/-- The equality is recorded with its lesser slot first, as every slot equation is. -/
+example : checkReduction freeReg [] [nlt 1 0] (.splitNotBefore ⟨1⟩ ⟨0⟩) =
+    some [[eq 0 1, nlt 1 0], [lt 0 1, nlt 1 0]] := by decide
+
+/-- It is refused without the negated ordering: for the ordering the other way round, and for
+the ordering itself. -/
+example : checkReduction freeReg [] [nlt 1 0] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
+
+example : checkReduction freeReg [] [lt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
+
+/-- Two slots with no order left: neither before the other, and not equal.  No closer reads
+that off the three atoms; after the split of one negated ordering both cases close, the first
+on the negated equality and the second on the other negated ordering. -/
+def noOrderCtx : Ctx sig := [nlt 0 1, nlt 1 0, ne 0 1]
+
+example : checkCloserT freeReg noOrderCtx .contra = false := by decide
+
+example : checkPlan freeReg [] noOrderCtx (.reduce (.splitNotBefore ⟨0⟩ ⟨1⟩) []) = true := by
+  decide
+
+/-- With the negated equality the other way round, the first case is closed at the leaf, by the
+closer that reads the classes of the slots. -/
+example : checkPlan freeReg [] [nlt 0 1, nlt 1 0, ne 1 0]
+    (.reduce (.splitNotBefore ⟨0⟩ ⟨1⟩) [.close .contra]) = true := by decide
+
+end NotBefore
 
 /-! ## Two instances of one rule at one step -/
 
@@ -154,6 +198,12 @@ info: 'Tamalean.Core.Refutation.Checker.instanceEq_sound' depends on axioms: [pr
 -/
 #guard_msgs in
 #print axioms instanceEq_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.splitNotBefore_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms splitNotBefore_sound
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.checkPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

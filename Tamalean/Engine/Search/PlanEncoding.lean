@@ -124,6 +124,7 @@ inductive RedD where
   | kdBeforeKu (t : PatD) (i j : Nat)
   | producerAt (F : FactD) (slot : Nat)
   | instanceEq (s t : Nat)
+  | splitNotBefore (i j : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -244,6 +245,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .kdBeforeKu t i j => (encPat Sig t).map (.kdBeforeKu · i.val j.val)
   | .producerAt F slot => (encFact registry F).map (.producerAt · slot.val)
   | .instanceEq s t => some (.instanceEq s.val t.val)
+  | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula

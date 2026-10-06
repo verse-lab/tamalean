@@ -267,6 +267,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   `solveRuleEqs` in `Theory/Constraint/Solver/Reduction.hs`): their premises, their actions and
   their conclusions, position by position. -/
   | instanceEq (s t : TimeMetaId)
+  /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
+  Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
+  negated atom by the disjunction of the two. -/
+  | splitNotBefore (i j : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

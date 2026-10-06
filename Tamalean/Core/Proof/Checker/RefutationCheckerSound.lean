@@ -2258,6 +2258,39 @@ theorem instanceEq_sound (registry : GRuleRegistry Sig)
           rwa [hstep ht] at hmem
     · exact henv c hc
 
+/-- **`splitNotBefore` soundness**: two time points one of which is not before the other are
+one, or in the other order. -/
+theorem splitNotBefore_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.splitNotBefore i j) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkReduction, checkSplitNotBeforeReduction] at hred
+  split_ifs at hred with hmem
+  simp only [Option.some.injEq] at hred
+  subst hred
+  have hnot : ¬ iv i < iv j := by
+    simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
+      henv _ (List.contains_iff_mem.mp hmem)
+  by_cases heq : iv i = iv j
+  · refine ⟨_, List.mem_cons_self .., tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · by_cases hij : i.val ≤ j.val
+      · simpa [Constraint.eqIdx, hij, Constraint.holds, NNFFormula.evalT,
+          FormulaAtom.evalT] using heq
+      · simpa [Constraint.eqIdx, hij, Constraint.holds, NNFFormula.evalT,
+          FormulaAtom.evalT] using heq.symm
+    · exact henv c hc
+  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · have hlt : iv j < iv i := by omega
+      simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
+    · exact henv c hc
+
 /-- A slot `collideSlots` returns carries a consumed instance of the chain top, read at a
 valuation that agrees with `tv` below `off`. -/
 private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -2771,6 +2804,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
   | producerAt F slot =>
       exact producerAt_sound registry refs hrefs htr hfu ctx F slot ctxs hred tv iv henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv
+  | splitNotBefore i j =>
+      exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
   | actionOriginAt A slot =>
       exact actionOriginAt_sound registry refs htr ctx A slot ctxs hred tv iv henv

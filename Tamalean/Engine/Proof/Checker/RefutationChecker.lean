@@ -720,6 +720,14 @@ def checkInstanceEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     | none => none
   else none
 
+/-- The `splitNotBefore i j` reduction: the context has `¬(#i < #j)`; then `#i = #j`, or
+`#j < #i`. -/
+def checkSplitNotBeforeReduction (ctx : Ctx Sig) (i j : TimeMetaId) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.formula (.atom false (.tLt i j))) then
+    some [Constraint.eqIdx i j :: ctx, Constraint.ltIdx j i :: ctx]
+  else none
+
 /-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
 instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are added
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
@@ -820,6 +828,7 @@ def checkReduction (registry : GRuleRegistry Sig)
       checkChainUniqueReduction registry ctx A nPat chain off
   | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
   | .instanceEq s t => checkInstanceEqReduction registry ctx s t
+  | .splitNotBefore i j => checkSplitNotBeforeReduction ctx i j
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none
