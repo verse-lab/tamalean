@@ -32,8 +32,8 @@ open Normalization
 variable {Sig : GProtocolSignature}
 
 /-- Fold a normalized action occurrence back into the registry-aware query — the shape the
-shallow property DSL and the refutation pipeline use.  Definitional; stated so that `simp`
-can fold with it when entering a modulo-`E` goal. -/
+refutation pipeline uses.  Definitional; stated so that `simp` can fold with it when entering
+a modulo-`E` goal. -/
 theorem GRuleRegistry.actionAtIdx_eq (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (a : GAction Sig) (i : Nat) :
     dt.actionAtIdx (registry.theory.normAction a) i = registry.actionAtIdx dt a i := rfl

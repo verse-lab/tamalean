@@ -567,10 +567,9 @@ Known limitations include:
   (what `tamarinProperty` states), `TraceFormula.Holds registry φ` over
   normalized traces, or a statement over non-redundant traces
   (`ModuloTheory.HoldsNonRedundant registry φ` or `TraceFormula.HoldsNonRedundant`,
-  §8). They are not a general `Prop` reflection procedure, and none enters the
-  `GRuleRegistry.forallTraces` shape of `tamarinCheckerProperty`, the checker's
-  shallow reading, which names no formula: such a statement is proved in Lean,
-  or stated with `tamarinProperty`.
+  §8). They are not a general `Prop` reflection procedure, and none enters a
+  statement written in Lean over `GRuleRegistry.forallTraces`, which names no
+  formula: such a statement is proved in Lean, or stated with `tamarinProperty`.
 
 Additional DSL restrictions:
 

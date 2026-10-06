@@ -9,8 +9,7 @@ property DSL states them as Tamarin does: `s = t` between messages is `GTheory.T
 registry's theory, the formula atom `mEq`.
 
 * **The DSL**: what message equality, its negation, and timepoint equality and ordering in an
-  antecedent elaborate to, in both readings, and that `=` is equality modulo MinimalPSK's
-  equations.
+  antecedent elaborate to, and that `=` is equality modulo MinimalPSK's equations.
 * **Consequents**: two registrations of one key are of the same pair of agents.
 * **Antecedents**.  The refutation solves the goal's equalities first, as Tamarin solves the
   equations of a constraint system before any goal: a timepoint equality by substitution when
@@ -53,13 +52,6 @@ example : (tamarinFormula All x #i #j.
           (.and (.neg (.tEq ⟨0⟩ ⟨1⟩)) (.tLt ⟨1⟩ ⟨0⟩))))
       (.neg (.mEq (mv 0) (.func .h [mv 0])))))) := rfl
 
-/-- The checker's reading states message equality as `TermEq` modulo the registry's theory. -/
-example : (tamarinCheckerProperty All x y #i. Reveal(x) @ #i & y = h(x) ==> not (x = y)) ↔
-    ∀ (x y : S.GTerm) (i : Nat), registry.forallTraces fun dt =>
-      registry.actionAtIdx dt (.ProtoAction .Reveal [x]) i ∧
-          registry.theory.TermEq y (.func .h [x]) →
-        ¬ registry.theory.TermEq x y := Iff.rfl
-
 /-- The formula atom means equality modulo the theory … -/
 example (dt : GDetailedTrace S) (tv : S.TermValuation) (iv : TimeValuation)
     (a b : S.GTermPattern) :
@@ -91,21 +83,6 @@ antecedent whose other side is guarded
 -/
 #guard_msgs (whitespace := lax) in
 example : TraceFormula S := tamarinFormula All x #i #j. Reveal(x) @ #i & #j < #i ==> Honest(x) @ #j
-
--- The checker's reading states the prefix's messages bare, where a refutation binds their normal
--- forms, and names no formula: the tactics take a lemma by its formula, and say so.
-/--
-error: certify: this goal is the checker's shallow reading of a lemma (`tamarinCheckerProperty`),
-which names no formula, and the bridge to non-redundant traces takes one.
-`certify` works over non-redundant traces only.  State the lemma by its formula: over every trace,
-as `tamarinProperty …` (`ModuloTheory.Holds registry φ`), which the bridge takes there when it
-applies, or over non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`.
--/
-#guard_msgs (whitespace := lax) in
-set_option maxRecDepth 8000 in
-example : tamarinCheckerProperty All a b c d k l #i #j.
-    Register(a, b, k) @ #i & Register(c, d, l) @ #j & k = l ==> #i = #j := by
-  certify
 
 /-! ## A message equality in the consequent -/
 

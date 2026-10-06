@@ -1238,8 +1238,7 @@ mentions `KU`, say), and a lemma it proves holds on every valid trace.
 when that leaf has nothing left to do, so that the lemma is probably false, the report points to
 `certify`, which builds a trace from a search over non-redundant traces and has the kernel check
 it (`Search.noTraceNote`).  An exists-trace goal, the negation of a lemma, and a statement over
-non-redundant traces are `certify`'s.  The checker's shallow reading (`tamarinCheckerProperty`)
-names no formula for the search to read, and is refused too. -/
+non-redundant traces are `certify`'s. -/
 def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let t ← (← getMainGoal).getType
@@ -1254,8 +1253,6 @@ def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   match ← readStatement t with
   | .holds (some _) _ | .holdsNormalized .. => pure ()
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
-  | .shallow => refuse "the checker's shallow reading (`tamarinCheckerProperty`), which names \
-      no formula for the search to read: state the lemma with `tamarinProperty`"
   | _ => refuse "neither"
   enterSeedOverEveryTrace
   seedWithClause lemmasStx?

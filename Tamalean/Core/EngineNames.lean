@@ -68,7 +68,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
-    (`Tamalean.Core.GRuleRegistry.forallTraces, .definition),
     (`Tamalean.Core.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
