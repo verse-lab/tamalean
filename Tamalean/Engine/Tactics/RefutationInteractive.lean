@@ -1063,23 +1063,31 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     refsStx? fuel
 
-/-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`): an exists-trace
-lemma, or the negation of an all-traces lemma.  The trace is built from the search for a proof of
+/-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
+`Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
+lemma, over every trace or over non-redundant traces.  The trace is built from the search for a
+proof of
 the opposite all-traces lemma (the lemma itself, for its negation; the negation of the formula,
-for an exists-trace lemma) **over non-redundant traces**: the traces the model's criteria keep,
-which are all of them when it declares none.  That lemma is stated over them on a goal of its
-own, which is entered as it is, with no bridge, and then discarded: only the trace is used, and a
-non-redundant trace is a trace.  So the goal's formula may mention `KU`.  The search runs as for
-`certify` on that lemma, and when it fails, the first of its open leaves whose trace the compiled
-check accepts gives the witness (`Search.certifyData`).  The goal is closed as `witness` closes
-it (`closeWithWitness`), so the kernel evaluates the check, and the search leaves nothing in the
-proof.
+for an exists-trace lemma) **over non-redundant traces**: the traces the goal's criteria keep,
+or, for a goal over every trace, the model's, which keep every trace when it declares none.  That
+lemma is stated over them on a goal of its own, which is entered as it is, with no bridge, and
+then discarded: only the trace is used, and a non-redundant trace is a trace.  So the goal's
+formula may mention `KU`.  The search runs as for `certify` on that lemma, and when it fails, the
+first of its open leaves whose trace the compiled check accepts gives the witness
+(`Search.certifyData`).  The goal is closed as `witness` closes it (`closeWithWitness`), so the
+kernel evaluates the check, and the search leaves nothing in the proof.
 
-When the search succeeds, no non-redundant trace proves the goal.  Where the bridge applies to
-the formula, no trace does, and the goal is false.  Where it does not (the formula mentions `KU`,
-say), a redundant trace still may, and the report says that, and that a trace can be supplied
-with `witness w`.  When no leaf gives a trace, the report says why the leaf it reports gives
-none. -/
+A goal over non-redundant traces needs more than a trace: the criteria must keep it.  The search
+asks its leaves for such a trace, and the goal is closed with the proof that the criteria keep it
+(`Witness.Tactic.nonRedundantProof`, `closeWithNonRedundantWitness`), in which the kernel also
+evaluates the criteria on the witness.  That proof exists for the built-in criteria without
+normal construction; for other criteria the goal is refused before the search.
+
+When the search succeeds, no non-redundant trace proves the goal: a goal over non-redundant
+traces is false.  For a goal over every trace, where the bridge applies to the formula, no trace
+proves it, and it is false; where it does not (the formula mentions `KU`, say), a redundant trace
+still may, and the report says that, and that a trace can be supplied with `witness w`.  When no
+leaf gives a trace, the report says why the leaf it reports gives none. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Syntax)
     (fuel : Nat) (lemmasStx? : Option Syntax) (prepare? : Option Name := none) :
     TacticM Unit := do
@@ -1089,10 +1097,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
   -- the all-traces lemma whose failed search gives the trace
   let lemmaφ := if goal.attack then goal.formula.appArg!
     else mkApp2 (mkConst ``TraceFormula.neg) sig goal.formula
-  -- stated over the traces the model's criteria keep: every trace, when it declares none
-  let R ← match ← modelCriteria? goal.registry with
-    | some R => pure R
-    | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some goal.registry]
+  -- stated over the traces the goal's criteria keep, else the model's: every trace, when it
+  -- declares none
+  let R ← match goal.criteria?, ← modelCriteria? goal.registry with
+    | some R, _ | none, some R => pure R
+    | none, none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some goal.registry]
+  -- a goal over non-redundant traces also takes the proof that its criteria keep the trace:
+  -- without one the goal is refused here
+  let keeps? : Option (Expr → Expr) ← match goal.criteria? with
+    | some R => pure (some (← Witness.Tactic.nonRedundantProof sig goal.registry R))
+    | none => pure none
   let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
   let saved ← saveState
   -- `none`: the search proved the lemma
@@ -1108,7 +1122,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
           let refsExpr ← elabRefs registry refsStx?
           let D ← searchCriteria
           let raise := toExpr s!"`certify {fuel * 2}`"
-          let want ← wantedE sig registry refsExpr D prepare? (some (goal.formula, false, noun))
+          let want ← wantedE sig registry refsExpr D prepare?
+            (some (goal.formula, goal.criteria?.isSome, noun))
           match ← evalCertify
               (← mkAppM ``Search.certifyData
                 #[registry, refsExpr, D, mkNatLit fuel, ctx, raise, want,
@@ -1120,6 +1135,13 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
     finally saved.restore
   match outcome with
   | none =>
+      if goal.criteria?.isSome then
+        if goal.attack then
+          throwError "certify: the lemma holds over non-redundant traces: the search found a \
+            proof of it, so no non-redundant trace violates it"
+        else
+          throwError "certify: no non-redundant trace satisfies the formula: the search found a \
+            proof of its negation over non-redundant traces"
       -- a proof over non-redundant traces is one over every trace where the bridge applies
       let obstacle? ← match ← bridge? goal.registry lemmaφ with
         | .error (.formula why) => pure (some why)
@@ -1148,9 +1170,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text)) =>
       if tamalean.certifyStats.get (← getOptions) then
-        let (_, ms) ← kernelAccepts (witnessCheckE sig goal.registry goal.formula w)
+        let chk := witnessCheckE sig goal.registry goal.formula w
+        let chk ← if goal.criteria?.isSome then
+            pure (mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB)
+              #[sig, goal.registry, ← criteriaData R, w]))
+          else pure chk
+        let (_, ms) ← kernelAccepts chk
         logInfo s!"certify: {noun} of {steps} steps, checked by the kernel in {ms} ms\n{text}"
-      Witness.Tactic.closeWithWitness g goal sig w
+      match keeps? with
+      | some keeps => Witness.Tactic.closeWithNonRedundantWitness g goal sig R w (keeps w)
+      | none => Witness.Tactic.closeWithWitness g goal sig w
       replaceMainGoal []
 
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
@@ -1173,6 +1202,9 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
+    certifyWitnessCore goal refsStx? fuel lemmasStx? prepare?
+    return
+  if let some goal ← Witness.Tactic.nonRedundantGoal? t then
     certifyWitnessCore goal refsStx? fuel lemmasStx? prepare?
     return
   -- what an attack on the lemma must satisfy: its negation, and the criteria when the statement
@@ -1217,6 +1249,8 @@ def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   if let some goal ← Witness.Tactic.witnessGoal? t then
     refuse (if goal.attack then "the negation of a lemma, which a trace proves: use `certify`"
       else "an exists-trace lemma, which a trace proves: use `certify`")
+  if (← Witness.Tactic.nonRedundantGoal? t).isSome then
+    refuse "stated over non-redundant traces: use `certify`"
   match ← readStatement t with
   | .holds (some _) _ | .holdsNormalized .. => pure ()
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
@@ -1291,7 +1325,9 @@ code checks the plan instead, and the proof relies on the Lean compiler; see
 `tamalean.nativeCheck`.  When the search fails, `certify` builds a trace from its open leaves and
 reports one the kernel accepts as an attack.  An exists-trace goal, or the negation of a lemma,
 is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
-goal may mention `KU`. -/
+goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
+`¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
+the trace. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 

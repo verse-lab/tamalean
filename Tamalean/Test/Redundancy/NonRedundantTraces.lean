@@ -26,7 +26,9 @@ What is checked here:
 * statements over non-redundant traces proved by `certify`, for the model's criteria and for
   explicit ones;
 * a criterion supplied by the user: two `RedundancyStep`s composed by `extend`, each discharging
-  the composition obligation, and a model declaring them as its criteria;
+  the composition obligation, and a model declaring them as its criteria; a goal over their
+  traces that a trace would prove is refused by `certify`, which can show that the built-in
+  criteria keep a trace, and no others;
 * the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode, and crossed by the
   tactics for criteria whose elimination is the identity only propositionally
   (`Tamalean.Test.Redundancy.NoIEquality` has criteria whose elimination changes traces);
@@ -243,6 +245,25 @@ example : (tamarinFormula All a b c d n #i #j.
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j : TraceFormula S).Holds
     registry :=
   (userCriteria.holds_iff (by decide)).mpr register_fresh_unique_user_steps
+
+/-!
+A goal over the traces of the user's criteria that a trace would prove is refused by `certify`:
+a trace proves it only with a proof that the criteria keep the trace, and `certify` has one for
+the built-in criteria alone.
+-/
+
+/--
+error: certify: a trace proves a statement over non-redundant traces only with a proof that the
+criteria keep it, and `certify` has one for the built-in criteria without normal construction
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the built-in ones.
+Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
+`Witness.not_holdsNonRedundant_of_check`).
+-/
+#guard_msgs in
+example : TraceFormula.SatNonRedundant registry userCriteria
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+  certify
 
 section Declared
 

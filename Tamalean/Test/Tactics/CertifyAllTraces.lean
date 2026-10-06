@@ -133,6 +133,16 @@ example : ModuloTheory.HoldsNonRedundant registry
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify_all_traces
 
+/--
+error: certify_all_traces: this tactic proves an all-traces lemma over every trace
+(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+is stated over non-redundant traces: use `certify`
+-/
+#guard_msgs in
+example : ModuloTheory.SatNonRedundant registry
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+  certify_all_traces
+
 /-!
 The checker's shallow reading names no formula: entered without a plan, its seed would hold the
 statement's binders themselves, which no search can read.
