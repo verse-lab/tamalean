@@ -1,4 +1,4 @@
-import Tamalean.Core.Proof.Sources.DerivationSound
+import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 
 /-!

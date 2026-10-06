@@ -29,6 +29,7 @@ import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Proof.Constraints.SortedClash
 import Tamalean.Engine.Proof.Constraints.TimeGuard
+import Tamalean.Engine.Proof.Derivations.Derivation
 import Tamalean.Engine.Proof.Invariants.ExposureCover
 import Tamalean.Engine.Proof.Invariants.InvariantCover
 import Tamalean.Engine.Proof.Invariants.KeyedOrigin
@@ -44,7 +45,6 @@ import Tamalean.Engine.Proof.Sources.Anchoring
 import Tamalean.Engine.Proof.Sources.AtomicSources
 import Tamalean.Engine.Proof.Sources.ConstructorSources
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Proof.Sources.Derivation
 import Tamalean.Engine.Proof.Sources.DerivedSources
 import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Engine.Proof.Sources.FreshSourcesWeak

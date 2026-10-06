@@ -1,6 +1,6 @@
 import Tamalean.Engine.Search.SearchGoals
 import Tamalean.Engine.Search.WitnessDiagnosis
-import Tamalean.Engine.Proof.Sources.Derivation
+import Tamalean.Engine.Proof.Derivations.Derivation
 
 /-!
 # Attack extraction: a trace from an open leaf

@@ -1,4 +1,4 @@
-import Tamalean.Engine.Proof.Sources.Derivation
+import Tamalean.Engine.Proof.Derivations.Derivation
 import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Sources.SourceSetsSound

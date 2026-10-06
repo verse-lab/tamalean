@@ -56,12 +56,12 @@ import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
-import Tamalean.Core.Proof.Sources.RegistrySourcesExact
+import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
-import Tamalean.Core.Proof.Sources.DerivationSound
+import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Theory.SpineSpec
 import Tamalean.Core.Theory.SpineSubterm
 import Tamalean.Core.Theory.TheorySound
