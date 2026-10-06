@@ -83,6 +83,7 @@ import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 import Tamalean.Core.Proof.Invariants.KeyedOriginSound
 import Tamalean.Core.Normalized.TraceReplay
+import Tamalean.Core.Normalized.UnionDeconstruction
 import Tamalean.Core.Normalized.TraceEvalSound
 import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.NonRedundant.TraceSurgery
