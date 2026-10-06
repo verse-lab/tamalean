@@ -337,7 +337,7 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
       ∀ f ∈ s, FactInv (domain V) (γ V) P f :=
     invariant registry hk.table hk.std.1 hk.frFromFresh htr hfu (domain_sound hcar)
       (fun n _ => free_fresh n) (fun n _ => free_fresh n)
-  refine knowledge_induction hk.std hk.split htr _ _ Goal.mono ?_ ?_ ?_ ?_ ?_ ?_
+  refine knowledge_induction hk.std hk.split htr _ _ Goal.mono ?_ ?_ ?_ ?_ ?_ ?_ (by simp)
   · -- atoms: no application inside
     intro p q hq hqp T hsub hT _
     have heq := eq_of_isSubterm_atom hsub hT
@@ -495,9 +495,10 @@ theorem ku_label_rule (hs : ProtocolSplit registry axioms ps thys) {step : GStep
     · rw [GStep.label, h'] at h; simp [AttackerRules.iequality] at h
   · exact .inr (.inr (.inr ⟨f, hf, hku⟩))
   · rw [GStep.label, AttackerRules.kdRulesOf_actions Sig hkd] at h; simp at h
-  · rcases hps with ⟨f, -, -, i, -, hkdt⟩ | hps
+  · rcases hps with ⟨f, -, -, i, -, hkdt⟩ | ⟨u, hu, -⟩ | hps
     · obtain ⟨ap, hap, -⟩ := GStep.mem_label.mp h
       rw [hkdt] at hap; simp [AttackerRules.kdTheoryRule] at hap
+    · simp at hu
     · obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp h
       obtain ⟨s, args, rfl⟩ := hs.action_shape hps hap
       simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,

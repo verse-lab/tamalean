@@ -686,8 +686,8 @@ variable {registry : GRuleRegistry Sig}
 
 /-- A step of a split registry that concludes `KU t` logs `KU t`. -/
 theorem ku_logged_of_concluded {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
-    (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+    {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+    (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) : GAction.KU t ∈ step.label := by
   rcases ku_producer hs hmem hC with h | h | h | ⟨f, _, h⟩
@@ -700,16 +700,19 @@ variable (registry)
 
 /-- **What eager splitting needs of the registry, besides the criterion**: the registry is the
 default attacker followed by protocol rules (so the steps that log `KU` are `coerce`, `pub`,
-`gen_fresh` and the construction rules), a reachable `Fr` holds a fresh name, and the normalizer
-brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`), so that no construction
-but `ku_f` builds an `f`-application.  Decided once per model: a structural normalizer has the
-law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do multiset union and a
-ground layer over it (`RTheory.keepsArgwiseRoots`,
+`gen_fresh` and the construction rules, whatever its theory and union symbols: their
+deconstruction rules conclude `KD` and log nothing), a reachable `Fr` holds a fresh name, and
+the normalizer brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`), so that
+no construction but `ku_f` builds an `f`-application.  Decided once per model: a structural
+normalizer has the law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do
+multiset union and a ground layer over it (`RTheory.keepsArgwiseRoots`,
 `RTheory.withGround_keepsArgwiseRoots`).  Diffie-Hellman and xor do not: there a construction can
 cancel to a pair (`(<a, b>^x)^(x⁻¹)`, `<a, b> ⊕ c ⊕ c`), which Tamarin's normal-form conditions
-for those theories rule out. -/
+for those theories rule out.  A union deconstruction can conclude `KD(<a, b>)`, from
+`KD(<a, b> ++ c)`; that is deconstruction knowledge, and the `coerce` that would log
+`KU(<a, b>)` from it is what the pairing criterion rules out. -/
 structure SplitFacts : Prop where
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   payload : registry.freshPayloadCheck = true
   roots : registry.theory.KeepsArgwiseRoots
 
@@ -722,7 +725,8 @@ meeting `NR` meet the pairing criterion (`hpair`) and a construction step on the
 `KU (f(a₁, …, aₙ))` was logged by `ku_f`, whose premises `KU aₖ` were logged earlier.  The other
 steps that log `KU` cannot: `coerce` of a transparent application is what the criterion rules
 out, `pub` logs a public name, `gen_fresh` a fresh one. -/
-theorem transparentSplit_of (hs : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+theorem transparentSplit_of
+    (hs : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hpay : registry.freshPayloadCheck = true) {NR : GDetailedTrace Sig → Prop}
     (hpair : ∀ dt, NR dt → pairingCriterion registry heads dt) {h : TransparentHead registry}
     (hh : h ∈ heads)
@@ -732,7 +736,7 @@ theorem transparentSplit_of (hs : ∃ axioms ps thys, ProtocolSplit registry axi
         g = h.f) :
     Refutation.Checker.TransparentSplit registry NR h.f h.arity := by
   intro dt hv hn j hj args hlen hlab a ha
-  obtain ⟨axioms, ps, thys, hs⟩ := hs
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hs
   obtain ⟨_final, hsteps⟩ := hv.1
   obtain ⟨s0, _s1, hpre0, htrans⟩ := hsteps.decompose hj
   have hrule := htrans.rule_mem

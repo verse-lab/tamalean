@@ -309,9 +309,10 @@ theorem kdRulesOf_deconShape {ax : GLawfulRewriteRule Sig.toGTermSignature} {rid
 /-- In a standard registry, any step concluding a `KU` fact fired one of the fixed
 construction rules: `coerce`, `pub`, `genFresh`, or some `kuApply f`.  (Protocol rules
 conclude no `KU`; the other attacker rules conclude `Fr`/`In`/`KD`/nothing.)  This holds
-over any theory symbols: the theory-deconstruction rules conclude `KD`. -/
-theorem ku_producer_classification {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
-    (hstd : registry.StandardWith thys) {step : GStep Sig}
+over any theory and union symbols: the theory- and union-deconstruction rules conclude `KD`. -/
+theorem ku_producer_classification {registry : GRuleRegistry Sig}
+    {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.coerce Sig ∨
@@ -337,8 +338,8 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig} {thys : List S
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
-    rw [List.mem_append, List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with ((hBase | hKu) | hKd) | hKdT
+    rw [List.mem_append, List.mem_append, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with (((hBase | hKu) | hKd) | hKdT) | hKdU
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with h | h | h | h | h | h | h
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.fr])
@@ -356,23 +357,29 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig} {thys : List S
       simp at hfpmem
     · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
       exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdTheoryRule])
+    · obtain ⟨u, -, -, -, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hKdU
+      exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdUnionRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
 
-/-- Over a registry that is standard for the theory symbols `thys`, any step concluding a
-`KD` fact fired `irecv` (network receipt), a destruction rule of one of the axioms — of the
-shape `[KD carrier, KU keys…] --> [KD ?rid]` with the rhs in the carrier — or the
-theory-deconstruction rule of some `f ∈ thys` at some position `i` (`d_exp`, `d_xor`, …).
+/-- Over a registry that is standard for the theory symbols `thys` and the union symbols
+`unions`, any step concluding a `KD` fact fired `irecv` (network receipt), a destruction rule of
+one of the axioms — of the shape `[KD carrier, KU keys…] --> [KD ?rid]` with the rhs in the
+carrier — the theory-deconstruction rule of some `f ∈ thys` at some position `i` (`d_exp`,
+`d_xor`, …), or the union-deconstruction rule of some `u ∈ unions` (`d_union`).
 (Protocol rules conclude no `KD`; the other attacker rules conclude `Fr`/`KU`/`In`/nothing.) -/
-theorem kd_producer_classification_with {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
-    (hstd : registry.StandardWith thys) {step : GStep Sig}
+theorem kd_producer_classification_with {registry : GRuleRegistry Sig}
+    {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KD t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.irecv Sig ∨
     (∃ (carrier : Sig.GTermPattern) (keys : List Sig.GTermPattern) (rid : TermMetaId),
       DeconShape step.lawfulRule.rule carrier keys (.metaVar rid) ∧
       (GTermPattern.metaVar rid : Sig.GTermPattern).occursIn carrier = true) ∨
-    ∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
-      step.lawfulRule.rule = AttackerRules.kdTheoryRule Sig f i := by
+    (∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
+      step.lawfulRule.rule = AttackerRules.kdTheoryRule Sig f i) ∨
+    ∃ u ∈ unions, Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧
+      step.lawfulRule.rule = AttackerRules.kdUnionRule Sig u := by
   obtain ⟨_, axioms, ps, hrules, hnoKUKD, hdeconB⟩ := hstd
   have hnoKD := noKD_of_all hnoKUKD
   have hdecon := deconWF_of_all hdeconB
@@ -393,8 +400,8 @@ theorem kd_producer_classification_with {registry : GRuleRegistry Sig} {thys : L
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt
-    rw [List.mem_append, List.mem_append, List.mem_append] at hAtt
-    rcases hAtt with ((hBase | hKu) | hKd) | hKdT
+    rw [List.mem_append, List.mem_append, List.mem_append, List.mem_append] at hAtt
+    rcases hAtt with (((hBase | hKu) | hKd) | hKdT) | hKdU
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
       rcases hBase with h | h | h | h | h | h | h
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.fr])
@@ -413,14 +420,16 @@ theorem kd_producer_classification_with {registry : GRuleRegistry Sig} {thys : L
       rw [hrid] at hshape hocc
       exact Or.inr (Or.inl ⟨carrier, keys, rid, hshape, hocc⟩)
     · obtain ⟨f, hf, hnd, i, hi, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
-      exact Or.inr (Or.inr ⟨f, hf, hnd, i, hi, hr⟩)
+      exact Or.inr (Or.inr (Or.inl ⟨f, hf, hnd, i, hi, hr⟩))
+    · obtain ⟨u, hu, hnd, har, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hKdU
+      exact Or.inr (Or.inr (Or.inr ⟨u, hu, hnd, har, hr⟩))
   · exact absurd hfpmem (hnoKD _ hPs p)
 
 /-- In a standard registry, any step concluding a `KD` fact fired `irecv` (network
 receipt) or a destruction rule `[KD carrier, KU keys…] --> [KD ?rid]` with the rhs in the
 carrier.  (Protocol rules conclude no `KD`; the other attacker rules conclude
 `Fr`/`KU`/`In`/nothing.)  This is where "no theory rules" is used: a `Standard` registry has
-no theory-deconstruction rule. -/
+no theory-deconstruction rule, and no union-deconstruction rule. -/
 theorem kd_producer_classification {registry : GRuleRegistry Sig}
     (hstd : registry.Standard) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
@@ -492,7 +501,9 @@ the default attacker, a registered rule of the deconstruction shape whose rhs oc
 carrier is a destruction rule of one axiom: `kdApply` of it, with the carrier its one argument
 containing the rhs and the keys the other arguments, or the `kdRule` of one of its
 `pathDestructions`.  (A theory-deconstruction rule has the shape too, but its rhs `f(x₁,…,xₙ)`
-occurs in no argument `xᵢ`.) -/
+occurs in no argument `xᵢ`.)  The registry has no union deconstruction (`unions` is the default
+`[]`): the rule `[KD u(x, y)] --> [KD x]` has the shape, its rhs occurs in its carrier, and it
+is the rule of no axiom. -/
 theorem deconShape_inversion {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys : List Sig.FunSym}
@@ -511,7 +522,8 @@ theorem deconShape_inversion {registry : GRuleRegistry Sig}
   have hconcl := hshape.1
   rw [hrules, List.mem_append] at hlr
   rcases hlr with hAtt | hPs
-  · rw [defaultAttackerRules, List.mem_append, List.mem_append, List.mem_append] at hAtt
+  · rw [defaultAttackerRules_unions_nil, List.mem_append, List.mem_append,
+      List.mem_append] at hAtt
     rcases hAtt with ((hBase | hKu) | hKd) | hKdT
     · -- the seven signature-independent rules: none has the shape
       exfalso
