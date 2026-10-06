@@ -535,6 +535,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kdUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
   | .kdBeforeKu t i j => do
       return mkAppN (mkConst ``Reduction.kdBeforeKu) #[sc.sig, ← patE sc t, timeE i, timeE j]
+  | .producerAt F slot => do
+      return mkAppN (mkConst ``Reduction.producerAt) #[sc.sig, ← factE sc F, timeE slot]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -835,7 +837,9 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
       if h : n - 1 < ms.size then return ms[n - 1]
       else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
 
-/-- Targeted `chase`: `producer` on the context fact named `f`. -/
+/-- Targeted `chase`: `producer` on the context fact named `f`, or, when the occurrence picked
+is not the frontmost one of its pattern (the one `producer` takes), `producerAt` on it at its
+slot. -/
 def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
@@ -843,8 +847,13 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    let (F, _) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
-    let rExpr ← mkAppM ``Reduction.producer #[F]
+    let facts ← ctxFacts ctx
+    let (F, slot) ← pickMatch "chase" fStx.getId idx? facts
+    let frontmost := match facts.find? (·.2.1 == F) with
+      | some (_, _, slot') => slot' == slot
+      | none => true
+    let rExpr ← if frontmost then mkAppM ``Reduction.producer #[F]
+      else mkAppM ``Reduction.producerAt #[F, slot]
     replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
 
 /-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
@@ -1277,7 +1286,8 @@ syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 
 /-- `chase [using refs]` — the search's next step at this leaf: close it if it closes at once,
 else take the first accepted move.  `chase F [n] [using refs]` — find where the fact named `F`
-(the `n`-th such fact, when there are several) came from (`producer`). -/
+(the `n`-th such fact, when there are several) came from (`producer`; `producerAt` for an
+occurrence of a pattern that is not its frontmost). -/
 syntax (name := chaseStx)
   "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
 

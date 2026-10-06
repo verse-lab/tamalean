@@ -252,6 +252,12 @@ inductive Reduction (Sig : GProtocolSignature) where
   checker over every trace rejects it, and the checker over non-redundant traces accepts it when
   the criteria's evidence enables it (`ReductionEvidence.kdBeforeKu`). -/
   | kdBeforeKu (t : Sig.GTermPattern) (i j : TimeMetaId)
+  /-- `Sources.producer` on the fact `F` in the state at `slot`: like `producer`, for the
+  occurrence `factInState F slot` of the context.  `producer F` always takes the frontmost
+  occurrence of `F`; this reaches any other, a second premise of one pattern at another step,
+  say.  Tamarin solves every premise of every node as a goal of its own (`PremiseG`,
+  `solvePremise` in `Theory/Constraint/Solver/Goals.hs`). -/
+  | producerAt (F : GFactPattern Sig) (slot : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

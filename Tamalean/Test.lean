@@ -2,6 +2,7 @@ import Tamalean.Test.Attacker.XorGap
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
+import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
 import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality

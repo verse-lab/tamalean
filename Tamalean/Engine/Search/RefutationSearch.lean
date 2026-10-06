@@ -293,7 +293,7 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
 
 def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Reduction Sig → Memo Sig
-  | .producer F => { memo with chased := F :: memo.chased }
+  | .producer F | .producerAt F _ => { memo with chased := F :: memo.chased }
   | .decomposeFormula phi => memo.opening registry ctx phi (.decomposeFormula phi) false
   | .openExistsAction phi => memo.opening registry ctx phi (.openExistsAction phi) true
   | .openExistsFormula phi => memo.opening registry ctx phi (.openExistsFormula phi) true
@@ -330,7 +330,7 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 /-- The move works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) : Reduction Sig → Bool
   | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ => memo.derivedObs A
-  | .producer F | .rewriteFact F _ _ => memo.derivedFact F
+  | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .kuFact t _ => memo.derivedObs (.KU t)
   | _ => false
 
@@ -1887,6 +1887,7 @@ def reductionTag : Reduction Sig → String
   | .kuUnique _ _ _ => "kuUnique"
   | .kdUnique _ _ _ => "kdUnique"
   | .kdBeforeKu _ _ _ => "kdBeforeKu"
+  | .producerAt _ _ => "producerAt"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

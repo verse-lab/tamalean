@@ -401,6 +401,22 @@ def checkProducerReduction (registry : GRuleRegistry Sig)
     | none => some (producerBranches registry refs ctx F slot)
   | none => none
 
+/-- The `producerAt F slot` reduction: `producer F` for the occurrence `factInState F slot` of
+the context, whichever of the occurrences of `F` it is.  The cases are those of
+`checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
+state has them. -/
+def checkProducerAtReduction (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
+    (F : GFactPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
+  if ctx.contains (Constraint.factInState F slot) then
+    match (registry.resolveSources refs F).refined with
+    | some refined =>
+        match refined.alternatives ctx with
+        | some cases => some (refinedSourceBranches ctx slot cases)
+        | none => some (producerBranches registry refs ctx F slot)
+    | none => some (producerBranches registry refs ctx F slot)
+  else none
+
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
 NNF shape `exT bound (atom true (action A bound))` is accepted.  The original
 formula remains in the context; the new observation records its witness in the
@@ -707,6 +723,7 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .openExistsFormula phi => checkOpenExistsFormula ctx phi
   | .chainUnique A nPat chain off =>
       checkChainUniqueReduction registry ctx A nPat chain off
+  | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none

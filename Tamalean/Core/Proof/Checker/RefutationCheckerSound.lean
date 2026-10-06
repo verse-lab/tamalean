@@ -2301,6 +2301,44 @@ theorem producer_sound (registry : GRuleRegistry Sig)
             refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
             exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
 
+/-- **`producerAt` soundness**: `producer_sound`, for the occurrence of the fact at the named
+slot. -/
+theorem producerAt_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkReduction, checkProducerAtReduction] at hred
+  split_ifs at hred with hmem
+  have hfismem : Constraint.factInState F slot ∈ ctx := List.contains_iff_mem.mp hmem
+  cases hrefined : (registry.resolveSources refs F).refined with
+  | none =>
+      rw [hrefined] at hred
+      simp only [Option.some.injEq] at hred
+      subst ctxs
+      exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+  | some refined =>
+      rw [hrefined] at hred
+      simp only at hred
+      cases halternatives : refined.alternatives ctx with
+      | none =>
+          rw [halternatives] at hred
+          simp only [Option.some.injEq] at hred
+          subst ctxs
+          exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+      | some cases =>
+          rw [halternatives] at hred
+          simp only [Option.some.injEq] at hred
+          subst ctxs
+          obtain ⟨sourceCase, hcase, hreal⟩ :=
+            (registry.resolveSources_sound hrefs F).refined refined hrefined htr hfu
+              halternatives hfismem ⟨tv, iv, henv⟩
+          refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
+          exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
+
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced
 case-context is again realised — the branch matching the step that actually fired
@@ -2484,6 +2522,8 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
     · rw [ite_eq_right (by simpa using hm)] at hred; simp at hred
   | producer F => exact producer_sound registry refs hrefs htr hfu ctx F ctxs hred tv iv henv
+  | producerAt F slot =>
+      exact producerAt_sound registry refs hrefs htr hfu ctx F slot ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
   | actionOriginAt A slot =>
       exact actionOriginAt_sound registry refs htr ctx A slot ctxs hred tv iv henv
