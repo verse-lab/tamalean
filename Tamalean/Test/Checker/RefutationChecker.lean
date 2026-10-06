@@ -197,7 +197,7 @@ example :
 /-! **Tripwires.**  At every registry whose theory is `freshSafe` — every registry
 built with the default free theory, as here at generic rules — the freshness gate reduces
 away by iota, so branch pruning is *definitionally* what it was before the gate existed and
-stored plans cannot move.  The plan checker's closer adds the five registry-aware
+stored plans cannot move.  The plan checker's closer adds the six registry-aware
 disjuncts of `checkCloserT` and the ones on time points; the free theory deliberately turns
 the open-equality one on (`openSubst`).
 If any of these stops being `rfl`, stop. -/
@@ -213,7 +213,8 @@ example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
       = (checkCloser ctx .contra || clashEquation { rules := rs } ctx
           || openContra { rules := rs } ctx || sortedClash { rules := rs } ctx
           || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx
-          || orderClash ctx || cyclicOrder ctx || slotEqClash ctx) := rfl
+          || orderClash ctx || cyclicOrder ctx || slotEqClash ctx
+          || occursClash { rules := rs } ctx) := rfl
 
 example : (GTheory.free Sig).openSubst = true := rfl
 

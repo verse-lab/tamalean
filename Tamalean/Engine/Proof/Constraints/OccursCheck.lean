@@ -1,0 +1,87 @@
+import Tamalean.Engine.Proof.Constraints.OpenEquality
+
+/-!
+# Closing a branch on an equation no term satisfies: the occurs check
+
+An equation `?x = t` with `?x` strictly inside `t` has no solution among free terms: a term is
+no proper subterm of itself.  Tamarin's unification fails on such an equation, and the
+constraint system is contradictory (`eqsIsFalse`, the contradiction `IncompatibleEqs` of
+`Theory/Constraint/Solver/Contradictions.hs`).  The definitions a context supplies refuse it
+(`addDef` in `OpenEquality.lean`, so that substituting them ends), which leaves it an equation
+that nothing reads.  `occursClash` closes the branch on it.
+
+**The condition.**  Modulo an equational theory a symbol on the way from the root of `t` to
+`?x` may disappear.  A destructor undoes a constructor: `?x = sdec(senc(?x, k), k)` holds for
+every `?x`.  A unit does the same: `?x = ?x ⊕ zero`.  So the closer follows `?x` into `t` only
+below symbols at which the carrier normalizes argument-wise (`GTheory.argwise`, with its law
+`argwise_sound`): every symbol of the free theory, the opaque symbols of a rewrite theory
+(`RTheory.isOpaque`), the symbols an AC carrier does not declare.  Below such symbols the
+normal form of `t`'s value has the normal form of `?x`'s value as a proper subterm, so it is
+the larger term, and the two are not equal.  Nothing else is asked of the carrier.
+
+This is narrower than Tamarin's check, which works on terms in normal form and fails below
+every symbol, an AC one included.  It is not wider: where it fires, the equation has no
+solution modulo the theory.
+
+Both sides are read after substituting the context's definitions, and the equations are those
+the definitions are read from (`ctxEqPairs`: split along argument-wise heads), so
+`pair(?x, a) = pair(h(?x), a)` and `?x = h(?y)` next to `?y = ?x` are found.
+
+The proofs about these definitions are in `OccursCheckSound.lean`.
+-/
+
+namespace Tamalean.Core
+
+namespace GTermPattern
+
+variable {TSig : GTermSignature}
+
+mutual
+
+/-- `?x` occurs in the pattern, at its root or below symbols of `argwise` only. -/
+def occursBelow (argwise : TSig.FunSym → Bool) (x : TermMetaId) : GTermPattern TSig → Bool
+  | .metaVar y => y == x
+  | .concrete _ => false
+  | .func f args => argwise f && occursBelowList argwise x args
+
+/-- `occursBelow` in one of the patterns. -/
+def occursBelowList (argwise : TSig.FunSym → Bool) (x : TermMetaId) :
+    List (GTermPattern TSig) → Bool
+  | [] => false
+  | p :: ps => occursBelow argwise x p || occursBelowList argwise x ps
+
+end
+
+end GTermPattern
+
+end Tamalean.Core
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- One side is a metavariable and the other an application that has it strictly inside, below
+symbols of `argwise` only. -/
+def occursPair (argwise : Sig.FunSym → Bool) : Sig.GTermPattern → Sig.GTermPattern → Bool
+  | .metaVar x, .func f args | .func f args, .metaVar x =>
+      argwise f && GTermPattern.occursBelowList argwise x args
+  | _, _ => false
+
+/-- **The occurs-check leaf closer.**  An equation of the context (`ctxEqPairs`) whose sides,
+after substituting the context's definitions, are a metavariable and an application that has it
+strictly inside, below symbols at which the carrier normalizes argument-wise.  Only an equation
+one side of which is a metavariable as it stands can be one, since substitution keeps an
+application an application. -/
+def occursClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let pairs := (ctxEqPairs registry.theory ctx).filter fun p => match p with
+    | (.metaVar _, _) | (_, .metaVar _) => true
+    | _ => false
+  !pairs.isEmpty &&
+    let defs := ctxDefs registry.theory ctx
+    pairs.any fun p =>
+      occursPair registry.theory.argwise (resolveN defs (defs.length + 1) p.1)
+        (resolveN defs (defs.length + 1) p.2)
+
+end Tamalean.Core.Refutation.Checker

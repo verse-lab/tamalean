@@ -148,8 +148,9 @@ fresh metavariables and time slots — or rejects. `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
 observation, rule mismatch at equal slots, fresh = function, the or-escape);
 `checkCloserT` adds shapes decided modulo the equational theory
-(`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`) and
-ordering contradictions: a time-guarded universal against an observation
+(`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`, and the
+occurs check `occursClash`, below the symbols at which the theory normalizes
+argument-wise) and ordering contradictions: a time-guarded universal against an observation
 ordered before its guard (`timeGuardClash`), `¬(#a < #b)` against an
 ordering that proves `#a < #b` (`orderClash`), a cycle among the `<` atoms,
 taken between the classes of the slots that the `=` atoms identify

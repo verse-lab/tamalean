@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.OccursCheckSound
 import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Proof.Checker.InstantiateSound
@@ -3262,14 +3263,16 @@ equations and comparing open terms modulo the theory exposes a contradiction
 (`atomDistinctClash_sound`), or an action happens before a time that rules it out
 (`timeGuardClash_sound`), or the context orders the slots of a negated ordering atom
 (`orderClash_sound`), or its orderings contain a cycle (`cyclicOrder_sound`), or it negates
-the equality of two slots it identifies (`slotEqClash_sound`). -/
+the equality of two slots it identifies (`slotEqClash_sound`), or it equates a metavariable
+with a term that has it strictly inside (`occursClash_sound`). -/
 theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hchk : checkCloserT registry ctx .contra = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   simp only [checkCloserT, Bool.or_eq_true] at hchk
   rcases hchk with
-    (((((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime) | horder) | hcycle) | hslot
+    ((((((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime) | horder) | hcycle) | hslot)
+      | hoccurs
   · exact checkCloserF_contra_sound registry ctx hsyn hreal
   · exact clashEquation_sound registry ctx hclash hreal
   · exact openContra_sound registry ctx hopen hreal
@@ -3279,6 +3282,7 @@ theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
   · exact orderClash_sound registry ctx horder hreal
   · exact cyclicOrder_sound registry ctx hcycle hreal
   · exact slotEqClash_sound registry ctx hslot hreal
+  · exact occursClash_sound registry ctx hoccurs hreal
 
 /-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
 branches — the dropped ones are contra-closable, hence unrealizable
@@ -3315,8 +3319,9 @@ a plan in a *realised* context, that context is inconsistent (`False`).
   head clash (`sortedClash`), an equation distinct fresh names cannot satisfy
   (`atomDistinctClash`), an action ordered before a time guard's bound
   (`timeGuardClash`), a negated ordering atom the context orders (`orderClash`), a cycle
-  among its orderings (`cyclicOrder`), or a negated equality of two slots it identifies
-  (`slotEqClash`); their realisations clash.
+  among its orderings (`cyclicOrder`), a negated equality of two slots it identifies
+  (`slotEqClash`), or an equation of a metavariable with a term that has it strictly inside
+  (`occursClash`); their realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/

@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Constraints.ClashCloser
 import Tamalean.Engine.Proof.Constraints.TimeGuard
 import Tamalean.Engine.Proof.Constraints.SlotClasses
+import Tamalean.Engine.Proof.Constraints.OccursCheck
 import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Instantiate
@@ -924,15 +925,16 @@ def checkCloserF (fs : Bool) (ctx : Ctx Sig) (closer : Closer) (cs : Bool := fal
         | _ => false)
 
 /-- The closer **the plan checker actually runs**: `checkCloser`'s theory-blind logical
-disjuncts, plus the five disjuncts that need the registry — a retained equation refuted
+disjuncts, plus the six disjuncts that need the registry — a retained equation refuted
 modulo the registry's equational theory (`clashEquation`), a contradiction that appears
 once the branch's equations are substituted and open terms are compared modulo the theory
 (`openContra`), a term that cannot have the shape its sort or an equation requires
 (`sortedClash`), an equation that pairwise-distinct fresh names cannot satisfy
-(`atomDistinctClash`), and an action the context orders before a time the property rules it
-out (`timeGuardClash`) — a negated ordering atom the context's ordering refutes
-(`orderClash`), a cycle among the context's orderings (`cyclicOrder`), and a negated equality
-of two slots the context's equalities identify (`slotEqClash`).
+(`atomDistinctClash`), an action the context orders before a time the property rules it
+out (`timeGuardClash`), and an equation of a metavariable with a term that has it strictly
+inside (`occursClash`) — and the three on time points: a negated ordering atom the context's
+ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicOrder`), and a
+negated equality of two slots the context's equalities identify (`slotEqClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -955,6 +957,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || orderClash ctx
         || cyclicOrder ctx
         || slotEqClash ctx
+        || occursClash registry ctx
 
 /-! Focused computation checks for the two logical forms above. -/
 
