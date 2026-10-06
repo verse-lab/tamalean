@@ -1,4 +1,4 @@
-import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Proof.Derivations.Derivation
 
@@ -50,8 +50,9 @@ when the criteria's data (`CriteriaData`) says the criteria include it.  Its sou
 `Builtin.nonRedundant_of_nonRedundantB` (`SolvedFormSound.lean`).  A statement over every trace
 needs none of it; a statement over non-redundant traces does.
 
-**What `certify` asks** is at the end: the search's plan, or an attack built from one of its
-open leaves, or the report of its failure (`certifyData`).
+Whether a leaf is *solved*, so that the construction succeeds on it, is `SolvedCheck.lean`'s to
+say; what `certify` asks of the two, the search's plan, or an attack built from one of its open
+leaves, or the report of its failure, is at the end of `SearchGoals.lean` (`certifyData`).
 -/
 
 namespace Tamalean.Core.Witness
@@ -481,22 +482,28 @@ def publicNames (n : Nat) : List String :=
   ((List.range 26).map fun k => (Char.ofNat (65 + k)).toString)
     ++ (List.range n).map fun k => s!"A{k + 1}"
 
+/-- **The variables a leaf sorts public**: the metavariables its definitions `defs` leave open
+that a condition `isConst` of the context is on, in order. -/
+def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
+    List Nat :=
+  (ctx.filterMap fun c => match c with
+    | .termCondition (.isConst p) => match resolveN defs n p with
+        | .metaVar m => some m.val
+        | _ => none
+    | _ => none).eraseDups.mergeSort
+
 /-- **The valuation of a leaf**: a metavariable goes to what the context's definitions resolve
 it to, and a variable they leave open to a name of its own: a public name if the context sorts
-it public, a fresh name otherwise.  The fresh name of `?m` is `~(b + m)`, with `b` above every
-fresh name of the context and the rules; the public names are among `publicNames`, in the order
-of the variables, without those of the context and the rules. -/
+it public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is `~(b + m)`, with
+`b` above every fresh name of the context and the rules; the public names are among
+`publicNames`, in the order of the variables, without those of the context and the rules. -/
 def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let pats := ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs
   let base := pats.foldl (fun b p => max b p.freshCeil) 0
   let used := pats.flatMap patConsts
-  let pub := (ctx.filterMap fun c => match c with
-    | .termCondition (.isConst p) => match resolveN defs n p with
-        | .metaVar m => some m.val
-        | _ => none
-    | _ => none).eraseDups.mergeSort
+  let pub := publicVars defs n ctx
   let names := (publicNames pub.length).filter (!used.contains ·)
   let θ : Sig.TermValuation := fun m =>
     match pub.idxOf? m.val with
@@ -566,6 +573,24 @@ def nodeByActions (ctx : Ctx Sig) (lr : GLawfulProtocolRule Sig) (slot : TimeMet
       some ⟨slot, lr, paramPatterns lr σ.toSubst⟩
     else none
 
+/-- **The instance of the step `lr` at `slot`**: the one the certificate records, else the one
+the actions observed at the slot give (`nodeByActions`). -/
+def nodeAt (ctx : Ctx Sig) (cert : Certificate Sig) (lr : GLawfulProtocolRule Sig)
+    (slot : TimeMetaId) : Option (Node Sig) :=
+  (cert.nodes.find? fun n => n.slot == slot && decide (n.rule = lr)).orElse
+    fun _ => nodeByActions ctx lr slot
+
+/-- The steps a context names: each `ruleAt`, in the context's order. -/
+def ruledSlots (ctx : Ctx Sig) : List (GLawfulProtocolRule Sig × TimeMetaId) :=
+  ctx.filterMap fun c => match c with
+    | .ruleAt lr s => some (lr, s)
+    | _ => none
+
+/-- The classes of the slots a context places something at (`constraintSlots`), each as the
+least slot of the class in the table `cls` (`slotClasses`), in order. -/
+def classReps (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List Nat :=
+  ((ctx.flatMap constraintSlots).map (classRep cls)).eraseDups.mergeSort
+
 /-- The first of `xs` that `f` fails on, or the list of its results. -/
 def mapExcept {α β : Type} (f : α → Except String β) : List α → Except String (List β)
   | [] => .ok []
@@ -574,31 +599,31 @@ def mapExcept {α β : Type} (f : α → Except String β) : List α → Except 
       | .ok b, .ok bs => .ok (b :: bs)
       | .error e, _ | _, .error e => .error e
 
+/-- Two steps of one rule have one instance: the values of the rule's parameters agree. -/
+def sameStep (lr : GLawfulProtocolRule Sig) (a b : StepD Sig) : Bool :=
+  lr.rule.params.all fun m => decide (a.valuation m = b.valuation m)
+
 /-- **The classes of a leaf, instantiated** by `tv`, in the order of their least slots.  A step
 is its rule's index in the registry with its parameters' values; the steps of a class that are
-one rule instance are one step. -/
+one rule instance (`sameStep`) are one step. -/
 def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
     (tv : Sig.TermValuation) : Except String (List (Group Sig)) :=
   let T := registry.theory
   let cls := slotClasses ctx
-  let reps := ((ctx.flatMap constraintSlots).map (classRep cls)).eraseDups.mergeSort
-  let ruled := ctx.filterMap fun c => match c with
-    | .ruleAt lr s => some (lr, s)
-    | _ => none
+  let reps := classReps ctx cls
   let nodes := mapExcept (fun ((lr, s) : GLawfulProtocolRule Sig × TimeMetaId) =>
-    match (cert.nodes.find? fun n => n.slot == s && decide (n.rule = lr)).orElse
-        (fun _ => nodeByActions ctx lr s) with
+    match nodeAt ctx cert lr s with
     | none => .error s!"the step at #{s.val} ({lr.name}) has no recorded instance"
     | some n =>
         match registry.rules.findIdx? (decide <| · = lr) with
         | none => .error s!"the rule {lr.name} of the step at #{s.val} is not in the registry"
-        | some i => .ok (s.val, lr, (⟨i, n.params.map (·.eval tv)⟩ : StepD Sig))) ruled
+        | some i => .ok (s.val, lr, (⟨i, n.params.map (·.eval tv)⟩ : StepD Sig))) (ruledSlots ctx)
   nodes.map fun nodes =>
     reps.map fun r =>
       let mine := nodes.filter (classRep cls ·.1 == r)
       -- the steps of a class that are one rule instance are one step
       let distinct := mine.foldl (fun acc x =>
-        if acc.any (fun y => decide (y.2.1 = x.2.1) && decide (y.2.2.vals = x.2.2.vals)) then acc
+        if acc.any (fun y => decide (y.2.1 = x.2.1) && sameStep x.2.1 y.2.2 x.2.2) then acc
         else acc ++ [x]) []
       { rep := r
         nodes := distinct
@@ -897,13 +922,12 @@ def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
               assemble env g
               schedule env edges fuel (left.filter (·.rep != g.rep))
 
-/-- **A trace from an open leaf**: the witness the construction above gives, or the first
-constraint of the leaf it cannot meet.  Untrusted: the witness check decides whether the trace is
-one, and whether it violates the lemma. -/
-def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
-  let cert ← certificate registry refs leaf
-  let ctx := instanceEquations leaf.ctx cert ++ leaf.ctx
+/-- **The trace of a context with its certificate**: the witness the construction above gives,
+or the first constraint of the context it cannot meet.  The context is read with the equations
+that make the instances of one step agree (`instanceEquations`). -/
+def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (List (StepD Sig)) := do
+  let ctx := instanceEquations ctx cert ++ ctx
   let T := registry.theory
   let tv := valuation registry ctx
   let gs ← groups registry ctx cert tv
@@ -923,142 +947,13 @@ def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry
   let ((), s) ← (schedule env edges (sorted.length + 1) sorted).run {}
   pure s.steps.reverse
 
+/-- **A trace from an open leaf**: the witness the construction gives for its context, with the
+certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
+meet.  Untrusted: the witness check decides whether the trace is one, and whether it violates
+the lemma. -/
+def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
+  let cert ← certificate registry refs leaf
+  buildFrom registry D leaf.ctx cert
+
 end Tamalean.Core.Refutation.SolvedForm
-
-namespace Tamalean.Core.Refutation.Search
-
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Witness
-
-variable {Sig : GProtocolSignature}
-
-/-! ## What `certify` asks
-
-`certify` asks the search for a plan.  When the search fails and the goal says what a trace must
-satisfy (`Wanted`: the lemma's negation, for an attack; an exists-trace lemma's formula, for its
-witness), the open leaves are tried in the order of their dead ends' ranks (`DeadEnd.priority`,
-the order in which a failure is reported): a trace is built from the leaf (`SolvedForm.build`),
-and checked, here by the compiled witness check.  The first trace that passes is returned,
-encoded; the tactic rebuilds it as a literal term and has the kernel run the same check.  When no
-leaf gives one, the failure's report says why the leaf it reports gives none. -/
-
-/-- A witness, encoded for transport out of the elaborator: the rule of each step, and the values
-of its parameters. -/
-abbrev WitnessD := List (Nat × List Checker.TermD)
-
-/-- Encode a witness. -/
-def encodeWitness (w : List (StepD Sig)) : Option WitnessD :=
-  w.mapM fun st => (Checker.encTermList Sig st.vals).map (st.rule, ·)
-
-/-- **A trace, one step a line**: each step's position, its rule, and its instance as Tamarin
-writes a rule instance, `[premises] --[actions]-> [conclusions]`. -/
-def renderTrace (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List String :=
-  let T := registry.theory
-  w.zipIdx.map fun (st, k) =>
-    let num := if k < 10 && w.length > 10 then s!" {k}" else toString k
-    match registry.rules[st.rule]? with
-    | some r =>
-        let ρ := st.valuation
-        let facts := fun (l : List (GFact Sig)) => String.intercalate ", " (l.map toString)
-        let acts := String.intercalate ", " ((r.rule.actions.map (·.evalT T ρ)).map toString)
-        s!"  {num}. {r.name}: [{facts (premisesOf T r ρ)}] --[{acts}]-> \
-          [{facts (conclusionsOf T r ρ)}]"
-    | none => s!"  {num}. (no rule {st.rule})"
-
-/-- What a trace built from a leaf must be. -/
-structure Wanted (Sig : GProtocolSignature) where
-  /-- The formula it must satisfy: the lemma's negation, or an exists-trace lemma's formula. -/
-  formula : TraceFormula Sig
-  /-- It must pass the redundancy criteria (`Witness.nonRedundantB`): the statement is over
-  non-redundant traces. -/
-  nonRedundant : Bool
-  /-- What it is called: an `attack`, or a `witness`. -/
-  noun : String
-
-/-- **The trace of a leaf**, built and checked: the witness `SolvedForm.build` gives, if the
-compiled witness check passes it (and the criteria, when the statement is over non-redundant
-traces); or why the leaf gives none: the first constraint the construction cannot meet, the step
-of the trace that cannot fire, the part of the formula that fails, or the redundant step. -/
-def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
-    Except String (List (StepD Sig)) :=
-  match SolvedForm.build registry refs D l with
-  | .error e => .error s!"no trace could be built from this leaf: {e}"
-  | .ok w =>
-      let why := diagnose registry want.formula w
-      if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
-      else
-        match if want.nonRedundant then redundancy? registry D w else none with
-        | some why => .error s!"the trace built from this leaf is redundant: {why}"
-        | none => .ok w
-
-/-- The open leaves in the order of their dead ends' ranks, highest first: nothing left to do,
-then a missing source, a bound, and the fuel last. -/
-def leavesByPriority (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=
-  let judged := leaves.map fun l => (l, (leafDeadEnd registry refs D l).1.priority)
-  (List.range 6).reverse.flatMap fun p => (judged.filter (·.2 == p)).map (·.1)
-
-/-- The trace of the first leaf that gives one (`leafTrace`), or why the first leaf gives
-none. -/
-def firstTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (want : Wanted Sig) :
-    List (OpenLeaf Sig) → Except String (List (StepD Sig))
-  | [] => .error "the search left no open leaf"
-  | l :: ls =>
-      match leafTrace registry refs D want l with
-      | .ok w => .ok w
-      | .error e =>
-          match firstTrace registry refs D want ls with
-          | .ok w => .ok w
-          | .error _ => .error e
-
-/-- What the search answers `certify`, encoded. -/
-inductive CertifyD where
-  /-- A plan. -/
-  | plan (d : Checker.PlanD)
-  /-- The search failed, and this trace, built from one of its open leaves, passes the compiled
-  witness check; `text` is the trace, a step a line. -/
-  | trace (w : WitnessD) (text : String)
-  /-- The search failed, with this report, and no trace was asked for or none was found. -/
-  | failure (report : String)
-  deriving Inhabited
-
-/-- **`synthPlanE` over the traces the criteria keep, for `certify`**: its plan, encoded; or,
-when it fails and `want` says what a trace must be, the trace of the first open leaf that gives
-one (`firstTrace`); or the report of its failure (`pickFailure`), which says after its dead end's
-details why the reported leaf gives no trace.  `raise` says how to run the search again with more
-fuel.  `probablyFalse` is what a report adds when the leaf it reports has nothing left to do, so
-that the lemma is probably false: the note of a tactic that builds no trace (`noTraceNote`). -/
-def certifyData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
-    (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
-  match synthPlanE registry refs D fuel ctx with
-  | .ok plan =>
-      match Checker.encodePlan registry plan with
-      | some d => .plan d
-      | none => .failure "the synthesized plan could not be encoded"
-  | .error leaves =>
-      let extraction := want.map fun want =>
-        (want, firstTrace registry refs D want (leavesByPriority registry refs D leaves))
-      match extraction with
-      | some (_, .ok w) =>
-          match encodeWitness w with
-          | some d => .trace d (String.intercalate "\n" (renderTrace registry w))
-          | none => .failure "the trace built from a leaf could not be encoded"
-      | _ =>
-          let others := if leaves.length ≤ 1 then ""
-            else s!" (and none of the other {plural (leaves.length - 1) "open leaf" "open leaves"} \
-              gives one)"
-          let extra := match extraction with
-            | some (want, .error e) => [s!"{want.noun} extraction: {e}{others}"]
-            | _ => []
-          match pickFailure registry refs D leaves with
-          | some f =>
-              let solved := match f.deadEnd with
-                | .solved => probablyFalse
-                | _ => []
-              .failure (f.render registry (some (fuel, raise)) (extra ++ solved))
-          | none => .failure "the search failed without an open leaf"
-
-end Tamalean.Core.Refutation.Search
