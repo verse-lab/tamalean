@@ -26,6 +26,12 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
+* **eager collisions of fresh values**: two steps that consume one fresh name are identified as
+  soon as both are there, before any other move (`collisionMoves`), with the equations between
+  their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
+  `enforceNodeUniqueness` and `enforceEdgeUniqueness`); a fact that is another under the two
+  names a merged step's parameter then has, a premise of the younger step say, gets no chase of
+  its own;
 * **eager merging, ordering and splitting** over non-redundant traces: two slots logging one `KU`,
   or recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
   simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
@@ -932,10 +938,10 @@ def freshUniqueMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
     | s :: rest => if rest.any (· ≠ s) then some (.freshUnique n) else none
     | [] => none
 
-/-- `conclusionEq F G s t` for two distinct recorded conclusions of one shape at steps the
-context identifies (the same slot, or `#s = #t`), one orientation per unordered pair.  The
-single-conclusion gate is the checker's. -/
-def conclusionEqMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+/-- The pairs of distinct recorded conclusions of one shape at steps the context identifies
+(the same slot, or `#s = #t`), one orientation per unordered pair, the newer conclusion first. -/
+def identifiedConclusions (ctx : Ctx Sig) :
+    List ((GFactPattern Sig × TimeMetaId) × (GFactPattern Sig × TimeMetaId)) :=
   let concls := ctx.filterMap fun c => match c with
     | .conclusionAt F s => some (F, s)
     | _ => none
@@ -947,8 +953,59 @@ def conclusionEqMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
   (concls.zipIdx).flatMap fun ((F, s), i) =>
     (concls.zipIdx).filterMap fun ((G, t), j) =>
       if i < j && slotEq s t && F ≠ G && (sourceFactEquations F G).isSome then
-        some (.conclusionEq F G s t)
+        some ((F, s), (G, t))
       else none
+
+/-- `conclusionEq F G s t` for two distinct recorded conclusions of one shape at steps the
+context identifies (`identifiedConclusions`).  The single-conclusion gate is the checker's. -/
+def conclusionEqMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  (identifiedConclusions ctx).map fun ((F, s), (G, t)) => .conclusionEq F G s t
+
+/-- **The renaming the merges of a context give**: once `conclusionEq` has equated two recorded
+conclusions of steps the context identifies (`identifiedConclusions`; the context then has the
+equations of their arguments), the metavariables at one position of the two, also under the
+heads at which the carrier normalizes argument-wise, are two names of one parameter of one rule
+instance.  The renaming sends each such metavariable to the oldest of its names, and lists only
+those it moves. -/
+def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (TermMetaId × TermMetaId) :=
+  let pairs := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
+    ((sourceFactEquations F G).getD []).flatMap fun (a, b) =>
+      if !ctx.contains (Constraint.eqTerm a b) then [] else
+      (alignArgwise registry.theory.argwise alignDepth a b).filterMap fun (p, q) =>
+        match p, q with
+        | .metaVar x, .metaVar y => if x != y then some (x, y) else none
+        | _, _ => none
+  -- the classes of the pairs, each metavariable with the oldest of its class
+  let classes := pairs.foldl (fun (cls : List (TermMetaId × TermMetaId)) (x, y) =>
+    let rx := (cls.lookup x).getD x
+    let ry := (cls.lookup y).getD y
+    if rx == ry then cls
+    else
+      let (lo, hi) := if rx.val < ry.val then (rx, ry) else (ry, rx)
+      let cls := if cls.any (·.1 == x) then cls else (x, rx) :: cls
+      let cls := if cls.any (·.1 == y) then cls else (y, ry) :: cls
+      cls.map fun (m, r) => if r == hi then (m, lo) else (m, r)) []
+  classes.filter fun (m, r) => m != r
+
+/-- `F` with each metavariable under the name the renaming `ρ` gives it (`mergeRenaming`). -/
+def renameFact (ρ : List (TermMetaId × TermMetaId)) (F : GFactPattern Sig) : GFactPattern Sig :=
+  if ρ.isEmpty then F else F.subst fun m => .metaVar ((ρ.lookup m).getD m)
+
+/-- **The reachable facts the search tracks as premises to chase**: one per fact pattern, at its
+frontmost occurrence, without the copies the merges of the context leave.  A fact that is another
+fact of the context under a younger name of a merged step's parameter (`mergeRenaming`) is that
+fact: a premise of the younger step, which the older step has, or a fact of a step it feeds.  It
+gets no chase of its own, as the node Tamarin keeps of two it merges has one set of premises, and
+as a logged `KU` merged into an older one gets no origin of its own (`kuMergedAway`). -/
+def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (GFactPattern Sig × TimeMetaId) :=
+  let facts := dedupFirst (factInStateList ctx)
+  match mergeRenaming registry ctx with
+  | [] => facts
+  | ρ => facts.filter fun (F, _) =>
+      let F' := renameFact ρ F
+      F' == F || !facts.any (·.1 == F')
 
 /-- `freshUniqueMoves`, with the nonce patterns compared as the checker's `sameNonce` does:
 after substituting the context's definitions, under a carrier whose constructors are not
@@ -1014,16 +1071,23 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
 /-- `rewriteFact F src dst`, oriented from an open metavariable toward a
 structured term (or toward the lower id for two metavariables).  This is the
 bridge from a theory-aware origin equation such as `?m = exp(g,x)` to the
-canonical fact query `KU(exp(g,x))`, on which source refinements operate. -/
-def rewriteFactMoves (ctx : Ctx Sig) (renames : Bool := true) : List (Reduction Sig) :=
+canonical fact query `KU(exp(g,x))`, on which source refinements operate.
+
+A fact is not renamed along an equation between two names the renaming `ρ` of the context's
+merges identifies (`mergeRenaming`): the copy would be the premise the fact already is, of the
+same step, and would be chased again.  (Tamarin substitutes such an equation, and the premise
+keeps the edge that solved it.) -/
+def rewriteFactMoves (ctx : Ctx Sig) (renames : Bool := true)
+    (ρ : List (TermMetaId × TermMetaId) := []) : List (Reduction Sig) :=
   let facts := factInStateList ctx
   let eqs := eqTermList ctx
+  let name := fun (m : TermMetaId) => (ρ.lookup m).getD m
   facts.flatMap fun (F, _) =>
     eqs.filterMap fun (a, b) =>
       let oriented : Option (Sig.GTermPattern × Sig.GTermPattern) :=
         match a, b with
         | .metaVar i, .metaVar j =>
-            if i.val = j.val || !renames then none
+            if i.val = j.val || !renames || name i == name j then none
             else if j.val < i.val then some (a, b) else some (b, a)
         | .metaVar _, _ => some (a, b)
         | _, .metaVar _ => some (b, a)
@@ -1155,12 +1219,13 @@ def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
       else .chase
   | g => g
 
-/-- `producer F` frontmost-first over the reachable facts `premiseGate` chases; `.Fr` facts are
-demoted last (their producer is the attacker's `fr`, which logs only the built-in `Fresh`). -/
+/-- `producer F` frontmost-first over the reachable facts `premiseGate` chases, of those the
+search tracks (`openPremises`); `.Fr` facts are demoted last (their producer is the attacker's
+`fr`, which logs only the built-in `Fresh`). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig) :=
-  let facts := dedupFirst (factInStateList ctx)
+  let facts := openPremises registry ctx
   let allowed := facts.filter fun (F, _) => premiseGate registry refs D ctx memo F matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
@@ -1212,7 +1277,7 @@ def lastResortMoves (registry : GRuleRegistry Sig)
     (memo : Memo Sig) : List (Reduction Sig) :=
   if lastResortBound ≤ memo.lastResortChases then [] else
   let worth := lastResortWorth registry ctx
-  ((dedupFirst (factInStateList ctx)).filter fun (F, _) =>
+  ((openPremises registry ctx).filter fun (F, _) =>
     chasedLast refs F && lastResortGate registry refs D ctx memo worth F matches .chase).map
       fun (F, _) => .producer F
 
@@ -1313,8 +1378,9 @@ concatenation** — reorder the lines to experiment.  The saturation families
 (`freshUnique`/`chainUnique`/`stepActionEq`/`decomposeTermEq`/
 `rewriteObserved`) are NOT chase moves: applied blindly they feed each other
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
-exclusively in the closing-suffix pipeline below, mirroring the hand plans'
-discipline.  The chases of last-resort schemas are not among them (`lastResortMoves`).
+in the closing-suffix pipeline below, mirroring the hand plans'
+discipline; the collisions among them are also taken before any chase move, where they end
+(`collisionMoves`).  The chases of last-resort schemas are not among them (`lastResortMoves`).
 
 The order:
 * formula moves first: Tamarin's simplifier splits conjunctions and opens existentials at once,
@@ -1386,8 +1452,10 @@ def chaseMoves (registry : GRuleRegistry Sig)
     ++ origins
     ++ freshKU
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
-    -- renaming copy of a fact would only be chased again
+    -- renaming copy of a fact would only be chased again; so would one along the two names of a
+    -- merged step's parameter
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
+      (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
     ++ producerMoves registry refs D ctx memo
   let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own
@@ -1427,6 +1495,122 @@ def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reducti
       | none => none
   decomposeTermEqMoves ctx ++ rewrites
 
+/-! ## Eager collisions of fresh values
+
+A fresh name is generated once, and its `Fr` fact is linear, so two steps that consume `Fr(~n)`
+are one step.  Tamarin enforces that in its simplifier, before every proof step
+(`Theory/Constraint/Solver/Simplify.hs`): a rule instance with a premise `Fr(~n)` gets a `Fresh`
+node for it when it is added (`exploitPrem`, `Reduction.hs`); the simplifier merges the `Fresh`
+nodes that conclude one `Fr(~n)` (`enforceNodeUniqueness`, the constraint rule DG4), then the
+nodes at the ends of the edges that leave that linear conclusion (`enforceEdgeUniqueness`, DG3),
+and unifies the rule instances of two nodes so merged (`setNodes`, `Reduction.hs`).  It
+substitutes the equations it has solved first (`substSystem`), so it compares the names after
+them, and it keeps one node of the two: the merged node has one set of premises.
+
+The search does the same at every node, before any other move (`collisionMoves`).  A collision
+is pending when two fresh premises of the context have one nonce, compared after the context's
+definitions are substituted, at steps the context does not identify (`pendingFresh`).  It is
+taken with the checker's reductions: `freshUnique` identifies the steps; `chainUnique` and
+`consumerCollide` identify two steps that consume one linear fact whose lineage ends at a fresh
+name; and `conclusionEq` equates the recorded conclusions of two steps so identified, which
+gives the equations between their instances.  Under a constructor-structural carrier the
+checker's `freshUnique` compares the recorded patterns as they stand, so a fresh premise whose
+metavariable those equations define as another is restated under that one first (`splitEq`,
+whose other case the context's equations close).
+
+So an open leaf does not keep apart two steps that take one fresh name, unless the checker
+refuses their collision there (a report lists those, `SearchGoals.pendingCollisions`): no trace
+has both, and no trace can be built from a leaf that does (`SolvedForm.build`).
+
+The moves cost no fuel (`Memo.freeStep`) and end: none of them adds a slot, a metavariable or a
+recorded conclusion, each is taken only when it adds a constraint the context does not hold, and
+what they can add is a finite set — the equations between the slots of the context, the
+equations between the arguments of its recorded conclusions, and the copies of its consumption
+constraints under renamings of its metavariables by one another.
+
+**After a merge.**  The checker keeps equations and does not substitute them, so the younger of
+two merged steps stays in the context, with the facts that mention its parameters, under its own
+names.  The search reads facts up to the renaming the merges give (`mergeRenaming`: the two
+names of a parameter of a merged step are one).  A fact that is another fact of the context
+under a younger name is that fact, and gets no chase of its own (`openPremises`): so the
+premises of the younger step are the older step's, as in Tamarin.  And no fact is renamed along
+the renaming (`rewriteFactMoves`): the copy would be the same premise of the same step.
+
+**Where this departs from Tamarin.**  Tamarin unifies the whole of two merged rule instances,
+premises and actions included; here the recorded conclusions give the equations (`conclusionEq`,
+for a rule with one conclusion of the fact's shape), and the actions' are left to the closing
+suffix (`stepActionEq`), so two instances that differ in a parameter no such conclusion fixes
+stay two.  Tamarin also closes a branch in which one `Fr` fact is consumed at two different
+premise positions (`enforceEdgeUniqueness` wants the premise indices of two merged edges equal);
+here `freshUnique` identifies the two steps, and no closer sees that contradiction. -/
+
+/-- **The collisions of fresh values pending at `ctx`**: its fresh premises `Fr n` at `#s`,
+grouped by nonce, the nonces compared after substituting the context's definitions (`ctxDefs`);
+a group is pending when two of its steps are at slots the context does not identify (the same
+slot, or `#s = #t`).  Each comes as the nonce its patterns resolve to, with its premises as the
+context records them.  The eager collision moves (`collisionMoves`) and the report of a dead end
+(`SearchGoals.pendingCollisions`) both read this. -/
+def pendingFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (Sig.GTermPattern × List (Sig.GTermPattern × TimeMetaId)) :=
+  let frs := frPremiseList ctx
+  if frs.length < 2 then [] else
+  let defs := ctxDefs registry.theory ctx
+  let k := defs.length + 1
+  let resolved := frs.map fun (n, s) => (resolveN defs k n, n, s)
+  let teqs := ctx.filterMap fun c => match c with
+    | .formula (.atom true (.tEq s t)) => some (s, t)
+    | _ => none
+  let apart : TimeMetaId → TimeMetaId → Bool := fun s t =>
+    s ≠ t && !teqs.contains (s, t) && !teqs.contains (t, s)
+  ((resolved.map (·.1)).eraseDups).filterMap fun r =>
+    let members := (resolved.filter (·.1 == r)).map (·.2)
+    if members.any fun (_, s) => members.any fun (_, t) => apart s t then some (r, members)
+    else none
+
+/-- **The eager collision moves**, in the order they are tried.  For each pending collision of
+fresh values (`pendingFresh`): `freshUnique` on its nonce; before it, under a
+constructor-structural carrier, where the checker compares the recorded patterns as they stand,
+`splitEq a b` for a premise recorded under `?a` that the context's definitions define as `?b`,
+and that is not yet restated under `?b` (one definition at a time, so that the equation the
+split adds is one the context has).  Then the collisions through a linear lineage
+(`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
+steps the context identifies (`identifiedConclusions`), unless its definitions already equate
+their arguments. -/
+def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let fresh := (pendingFresh registry ctx).flatMap fun (r, members) =>
+    if registry.theory.constructorStructural then
+      let defs := ctxDefs registry.theory ctx
+      let renamed := (members.filterMap fun (n, s) => match n with
+        | .metaVar a =>
+            match defsSubst defs a with
+            | .metaVar b =>
+                if a != b && !ctx.contains (Constraint.frPremise (.metaVar b) s) then some (a, b)
+                else none
+            | _ => none
+        | _ => none).eraseDups
+      renamed.map (fun (a, b) => Reduction.splitEq a b) ++ [.freshUnique r]
+    else match members with
+      | (n, _) :: _ => [.freshUnique n]
+      | [] => []
+  -- the conclusions of two identified steps that the context's definitions do not equate yet
+  let merged := match identifiedConclusions ctx with
+    | [] => []
+    | pairs =>
+        let defs := ctxDefs registry.theory ctx
+        let k := defs.length + 1
+        pairs.filterMap fun ((F, s), (G, t)) =>
+          if ((sourceFactEquations F G).getD []).any fun (a, b) =>
+              resolveN defs k a != resolveN defs k b
+          then some (Reduction.conclusionEq F G s t) else none
+  fresh ++ chainUniqueMoves registry ctx ++ consumerCollideMoves registry ctx ++ merged
+
+/-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
+case `?a ≠ ?b` is contradictory. -/
+def restates (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : TermMetaId) : Bool :=
+  let defs := ctxDefs registry.theory ctx
+  let k := defs.length + 1
+  resolveN defs k (.metaVar a) == resolveN defs k (.metaVar b)
+
 /-! ## Driver -/
 
 /-- Progress guard: at least one successor contributes a constraint not
@@ -1434,6 +1618,23 @@ already in the context.  Sound because every checker branch has the shape
 `newStuff ++ ctx`. -/
 def progresses (ctx : Ctx Sig) (ctxs : List (Ctx Sig)) : Bool :=
   ctxs.any fun c => (c.take (c.length - ctx.length)).any (· ∉ ctx)
+
+/-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
+accepts it, and it adds a constraint the context does not hold.  A restating `splitEq` is taken
+only when its case `?a ≠ ?b` closes at once. -/
+def collisionCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  let closes := match r with
+    | .splitEq _ _ =>
+        match checkReduction registry refs ctx r with
+        | some [_, distinct] => leafCloses registry distinct
+        | _ => false
+    | _ => true
+  if !closes then none else
+  match checkReductionPrunedR registry refs D ctx r with
+  | some [] => some []
+  | some ctxs => if progresses ctx ctxs then some ctxs else none
+  | none => none
 
 /-- Apply each (single-case) move once, in order, keeping those the checker
 accepts with progress.  Returns the final context and the applied moves. -/
@@ -1529,8 +1730,9 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
-progress, paired with their successor contexts, in ranking order.  A merge or an eager split the
-criteria's data `D` enables (`mergeMoves`, `eagerSplitMoves`) is returned first and alone; then,
+progress, paired with their successor contexts, in ranking order.  A collision of fresh values
+(`collisionMoves`) is returned first and alone; then a merge or an eager split the
+criteria's data `D` enables (`mergeMoves`, `eagerSplitMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
@@ -1538,7 +1740,14 @@ accepted. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
-  -- merges, orderings and eager splits first, and alone: Tamarin merges repeated knowledge and
+  -- collisions of fresh values first, and alone: Tamarin's simplifier merges the steps that
+  -- take one fresh name before every proof step
+  let collided := (collisionMoves registry ctx).findSome? fun r =>
+    (collisionCases registry refs D ctx r).map fun ctxs => [(r, ctxs)]
+  match collided with
+  | some m => m
+  | none =>
+  -- then merges, orderings and eager splits, and alone: Tamarin merges repeated knowledge and
   -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
   -- soon as it appears
   let eager := (mergeMoves D ctx ++ mergeLogMoves D ctx ++ kdBeforeKuMoves registry D ctx ++
@@ -1604,14 +1813,24 @@ def combineBranches (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
 `freeSaturation` on the path.  Instantiating a universal and solving an equation are
 simplification, as in Tamarin's simplifier, not proof steps.  (A search takes `decomposeTermEq`
-and `rewriteObserved` only from `equationMoves`; the closing suffix builds its own.) -/
-def Memo.freeStep (memo : Memo Sig) : Reduction Sig → Bool
+and `rewriteObserved` only from `equationMoves`; the closing suffix builds its own.)  The eager
+splits, merges and orderings cost none either, nor do the collisions of fresh values, at the
+context `ctx` where the step is taken. -/
+def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   -- eager splitting, merging and ordering are simplification too, and end: every split is of a
   -- smaller term, every merge equates two slots the context has, and every ordering gives a slot
   -- without a step its `coerce`
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
+  -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
+  -- search takes, and they end too: each equates two slots, or two arguments of recorded
+  -- conclusions, that the context has
+  | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ | .conclusionEq _ _ _ _ => true
+  -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
+  -- (`splitEqMoves`, on metavariables the context does not equate)
+  | .splitEq a b => restates registry ctx a b
   | _ => false
 
 /-! ## Debug aids (test-file only) -/
@@ -1785,7 +2004,7 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
         | (r, ctxs) :: _ =>
           -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
           -- taken without any left too
-          let free := memo.freeStep r
+          let free := memo.freeStep registry ctx r
           if fuel == 0 && !free then .error [{ ctx, memo, fuelOut := true }] else
           let memo' := Memo.update registry refs ctx memo r
           let fuel' := if free then fuel else fuel - 1
@@ -1880,7 +2099,7 @@ partial def outline (registry : GRuleRegistry Sig)
       match acceptedMoves registry refs D ctx memo with
       | [] => .stuck { ctx, memo, fuelOut := fuel == 0 }
       | (r, ctxs) :: _ =>
-        let free := memo.freeStep r
+        let free := memo.freeStep registry ctx r
         if fuel == 0 && !free then .stuck { ctx, memo, fuelOut := true } else
         let memo' := Memo.update registry refs ctx memo r
         let fuel' := if free then fuel else fuel - 1

@@ -19,14 +19,12 @@ down, on MinimalPSK:
   the kernel also evaluates the redundancy criteria on the trace;
 * **what `certify` says when there is no trace**: the lemma holds, or holds over non-redundant
   traces, which for a formula with `KU` says nothing about every trace, or no leaf gives a trace;
-* **the leaves that need a collision of fresh values first**.  The search does not identify two
-  steps that take the same fresh name at an open leaf: it tries such collisions in its closing
-  suffix, and keeps them only when the leaf closes.  The leaf of nonce secrecy without its
-  escape (`DeadEnds.lean`) has two `registerPsk` steps for one key, and so has every leaf of
-  `minimal.spthy`'s `executable`: the initiator and the responder each chase their `!Psk`.  From
-  such a leaf no trace can be built, and `certify` says so.  Here the collisions are taken by
-  hand, with the checker's own reductions (`collide`), and then the traces come out: the attack on
-  nonce secrecy, and the 17-step happy path;
+* **the leaves in which two steps take one fresh name**.  The search identifies two such steps as
+  soon as both are there (`Search.collisionMoves`), so an open leaf has one step for them, and a
+  trace can be built from it.  Nonce secrecy without its escape (`DeadEnds.lean`) has the key
+  registered for the responder and for the reveal, and in `minimal.spthy`'s `executable` the
+  initiator and the responder each chase their `!Psk`: bare `certify` prints the attack on the
+  first, and proves the second by the 17-step happy path.
 
 The redundancy criteria on a witness (`Witness.nonRedundantB`), which the kernel evaluates for an
 attack on a lemma over non-redundant traces, are tested in
@@ -274,151 +272,43 @@ example : ModuloTheory.Sat registry
       (.neg (.action (.ProtoAction .Finish []) ⟨0⟩)))) := by
   certify
 
-/-! ## Leaves that need a collision of fresh values first
+/-! ## A witness the search does not reach
 
-`minimal.spthy`'s `executable`: the reported leaf has two `registerPsk` steps that take the key
-`~?3`, which the leaf does not identify, so no trace is built from it, and none from the other
-leaves. -/
+When no leaf gives a trace, the report of the failed search says why the leaf it reports gives
+none.  Here the fuel bound of 3 stops the search for `minimal.spthy`'s `executable` before the
+initiator's setup is found. -/
 
 /--
 error: certify: no witness trace: the search for a proof of the formula's negation failed, and none of its open leaves gives a trace.  Its report:
-the chase bound withholds Psk($?8, $?10, ~?3) at #14: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  consumed by initA at #14
-witness extraction: no trace could be built from this leaf: the step at #10 (registerPsk): the fresh name ~3 is consumed a second time: two steps of the leaf take Fr(~3), and the leaf does not identify them (a pending collision of fresh values) (and none of the other 4 open leaves gives one)
-path from the goal (17 steps):
+out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
+  raise it (`certify 6`) or continue by hand
+witness extraction: no trace could be built from this leaf: Setup_I(~0, ~1, ~2, ~3), needed at #2, is not in the state: no step of the leaf supplies it
+path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
   2. `origin Finish` — the step that emitted Finish() → a2Receive at #1
-  3. `chase St_I_1` — case-split the sources of St_I_1($?0, ~?1, $?2, ~?3, ~?4) → i1Send at #2
-  4. `chase Setup_I` — case-split the sources of Setup_I($?0, ~?1, $?2, ~?3) → initA at #3
-  5. `chase Psk` — case-split the sources of Psk($?0, $?2, ~?3) → registerPsk at #4
-  6. `chase In` — case-split the sources of In(senc(pair($2, h(~?4)), ~?3)) → isend at #5
-  7. `chase KU` — case-split the sources of KU(senc(pair($2, h(~?4)), ~?3)) → case 1 of 2: Out(senc(pair($2, h(~?4)), ~?3)) at #6
-  8. `chase Out` — case-split the sources of Out(senc(pair($2, h(~?4)), ~?3)) → case 2 of 2: b2Send at #7
-  9. `chase St_R_1` — case-split the sources of St_R_1($?5, ~?6, $?7, ~?3, ~?4) → r1Receive at #8
-  10. `chase Setup_R` — case-split the sources of Setup_R($?5, ~?6, $?7, ~?3) → initB at #9
-  11. `chase Psk 1` — case-split the sources of Psk($?7, $?5, ~?3) → registerPsk at #10
-  12. `chase In 1` — case-split the sources of In(senc(pair($1, ~?4), ~?3)) → isend at #11
-  13. `chase KU 1` — case-split the sources of KU(senc(pair($1, ~?4), ~?3)) → case 1 of 2: Out(senc(pair($1, ~?4), ~?3)) at #12
-  14. `chase Out 1` — case-split the sources of Out(senc(pair($1, ~?4), ~?3)) → case 2 of 2: i1Send at #13
-  15. `chase Setup_I 1` — case-split the sources of Setup_I($?8, ~?9, $?10, ~?3) → initA at #14
-  16. `chase Fr 1` — case-split the sources of Fr(~?9) → fr at #15
-  17. `chase Fr 2` — case-split the sources of Fr(~?4) → fr at #16
+  3. `chase St_I_1` — case-split the sources of St_I_1(?0, ?1, ?2, ?3, ~?4) → i1Send at #2
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #4  registerPsk
-    consumes: Fr(~?3)
-    actions:  Register($?0, $?2, ~?3)
-    ⤷ before #3  [Psk($?0, $?2, ~?3)]
-■ #10  registerPsk
-    consumes: Fr(~?3)
-    actions:  Register($?7, $?5, ~?3)
-    ⤷ before #9  [Psk($?7, $?5, ~?3)]
-■ #15  fr
-    actions:  FreshBuiltin(~?9)
-    ⤷ before #14  [Fr(~?9)]
-■ #16  fr
-    actions:  FreshBuiltin(~?4)
-    ⤷ before #13  [Fr(~?4)]
-■ #3  initA
-    consumes: Fr(~?1), Psk($?0, $?2, ~?3)
-    ⤷ before #2  [Setup_I($?0, ~?1, $?2, ~?3)]
-■ #9  initB
-    consumes: Fr(~?6), Psk($?7, $?5, ~?3)
-    ⤷ before #8  [Setup_R($?5, ~?6, $?7, ~?3)]
-■ #14  initA
-    consumes: Fr(~?9), Psk($?8, $?10, ~?3)
-    ⤷ before #13  [Setup_I($?8, ~?9, $?10, ~?3)]
 ■ #2  i1Send
-    consumes: Setup_I($?0, ~?1, $?2, ~?3), Fr(~?4)
-    actions:  Running($R, $I, pair(pair($?0, $?2), ~?4)), Fresh(~?4)
-    ⤷ before #1  [St_I_1($?0, ~?1, $?2, ~?3, ~?4)]
-■ #13  i1Send
-    consumes: Setup_I($?8, ~?9, $?10, ~?3), Fr(~?4)
-    actions:  Running($R, $I, pair(pair($?8, $?10), ~?4)), Fresh(~?4)
-    ⤷ before #12  [Out(senc(pair($1, ~?4), ~?3))]
-■ #12  ?
-    in state: Out(senc(pair($1, ~?4), ~?3))
-    ⤷ before #11  [KU(senc(pair($1, ~?4), ~?3))]
-■ #11  isend
-    consumes: KU(senc(pair($1, ~?4), ~?3))
-    actions:  K(senc(pair($1, ~?4), ~?3))
-    ⤷ before #8  [In(senc(pair($1, ~?4), ~?3))]
-■ #8  r1Receive
-    consumes: Setup_R($?5, ~?6, $?7, ~?3), In(senc(pair($1, ~?4), ~?3))
-    ⤷ before #7  [St_R_1($?5, ~?6, $?7, ~?3, ~?4)]
-■ #7  b2Send
-    consumes: St_R_1($?5, ~?6, $?7, ~?3, ~?4)
-    actions:  Secret($?5, $?7, ~?4), Running($I, $R, pair(pair($?7, $?5), ~?4)), Commit($R, $I, pair(pair($?7, $?5), ~?4)), Honest($?5), Honest($?7)
-    ⤷ before #6  [Out(senc(pair($2, h(~?4)), ~?3))]
-■ #6  ?
-    in state: Out(senc(pair($2, h(~?4)), ~?3))
-    ⤷ before #5  [KU(senc(pair($2, h(~?4)), ~?3))]
-■ #5  isend
-    consumes: KU(senc(pair($2, h(~?4)), ~?3))
-    actions:  K(senc(pair($2, h(~?4)), ~?3))
-    ⤷ before #1  [In(senc(pair($2, h(~?4)), ~?3))]
+    consumes: Setup_I(?0, ?1, ?2, ?3), Fr(~?4)
+    actions:  Running($R, $I, pair(pair(?0, ?2), ~?4)), Fresh(~?4)
+    ⤷ before #1  [St_I_1(?0, ?1, ?2, ?3, ~?4)]
 ■ #1  a2Receive
-    consumes: St_I_1($?0, ~?1, $?2, ~?3, ~?4), In(senc(pair($2, h(~?4)), ~?3))
-    actions:  Finish(), Secret($?0, $?2, ~?4), Commit($I, $R, pair(pair($?0, $?2), ~?4)), Honest($?0), Honest($?2)
+    consumes: St_I_1(?0, ?1, ?2, ?3, ~?4), In(senc(pair($2, h(~?4)), ?3))
+    actions:  Finish(), Secret(?0, ?2, ~?4), Commit($I, $R, pair(pair(?0, ?2), ~?4)), Honest(?0), Honest(?2)
 constraints: (∃#0. Finish() @ #0); ⊤
-other goals of this leaf that are not solved:
-  Fr(~?3) at #10: chaseBound reached
-  Fr(~?6) at #9: chaseBound reached
-  Fr(~?1) at #3: chaseBound reached
-4 other open leaves, in the search's order:
-  - the chase bound withholds Psk(?11, ?12, ~?3) at #24: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Fr(~?8) at #22: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Fr(~?15) at #26: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Fr(~?15) at #34: facts of its shape were chased 2 times on this path already (chaseBound = 2)
 (supply the trace by hand with `witness w`.)
 -/
 #guard_msgs in
 example : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  certify
+  certify 3
 
-/-- One round of the collisions of fresh values pending at a leaf, taken by hand with the
-checker's reductions: two steps that take one fresh name are one step (`freshUnique`), their
-recorded conclusions are one fact (`conclusionEq`), and a `Fr` premise whose name the equations
-so obtained rename is restated under the new name (`splitEq`, whose other case the checker
-closes), so that the next round sees it. -/
-def collideOnce {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
-    OpenLeaf Sig :=
-  let apply := fun (l : OpenLeaf Sig) (gen : Ctx Sig → List (Reduction Sig)) =>
-    (gen l.ctx).foldl (fun l r =>
-      match SolvedForm.stepLeaf registry refs D l r with
-      | some l' => if progresses l.ctx [l'.ctx] then l' else l
-      | none => l) l
-  let renames := fun (ctx : Ctx Sig) =>
-    let defs := ctxDefs registry.theory ctx
-    (frPremiseList ctx).filterMap fun (p, _) =>
-      match p, resolveN defs (defs.length + 1) p with
-      | .metaVar m, .metaVar m' => if m == m' then none else some (Reduction.splitEq m m')
-      | _, _ => none
-  apply (apply (apply leaf (freshUniqueMovesE registry)) conclusionEqMoves) renames
+/-! ## Two steps that take one fresh name
 
-/-- The rounds, until one takes no move. -/
-def collideRounds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    Nat → OpenLeaf Sig → OpenLeaf Sig
-  | 0, l => l
-  | n + 1, l =>
-      let l' := collideOnce registry refs D l
-      if l'.path.length == l.path.length then l else collideRounds registry refs D n l'
-
-/-- **The collisions of fresh values pending at a leaf, taken by hand.** -/
-def collide {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
-    OpenLeaf Sig :=
-  collideRounds registry refs D 12 l
-
-/-- `certify`, with `collide` taken at each open leaf before a trace is built from it. -/
-elab "certify_colliding" : tactic =>
-  Tamalean.Core.Refutation.Interactive.certifyCore none 26 none (prepare? := some ``collide)
-
-/-! Nonce secrecy without its escape (`DeadEnds.lean`): with the two `registerPsk` steps
-identified, the leaf gives the attack.  The attacker has the key revealed, encrypts a name of his
-own for the responder, who claims it secret, and sends it. -/
+Nonce secrecy without its escape (`DeadEnds.lean`): the key is registered once for the responder
+and once for the reveal, and the search identifies the two `registerPsk` steps when the second
+appears.  The leaf then gives the attack: the attacker has the key revealed, encrypts a name of
+his own for the responder, who claims it secret, and sends it. -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -442,17 +332,18 @@ attack trace (16 steps; ~n is a fresh name, $c a public name):
 -/
 #guard_msgs in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
-  certify_colliding
+  certify
 
 theorem nonce_not_secret_without_escape :
     ¬ (tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
-  certify_colliding
+  certify
 
-/-- `minimal.spthy`'s `executable`: with the collisions taken, the first leaf gives the happy
-path. -/
+/-- `minimal.spthy`'s `executable`.  The initiator and the responder each chase their `!Psk`, and
+the responder's input leads back to the initiator's send: the two `registerPsk` steps, and then
+the two `i1Send` steps, are identified, and the leaf gives the happy path. -/
 theorem executable :
     ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  certify_colliding
+  certify
 
 /--
 info: 'Tamalean.Test.Search.AttackExtraction.nonce_not_secret_without_escape' depends on axioms: [propext,
