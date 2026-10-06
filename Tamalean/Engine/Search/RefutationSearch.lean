@@ -2487,7 +2487,7 @@ Each asks the search, compiled, what to do at its leaf, and puts only the answer
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionPrunedR_step`, or a plan, which it checks with `checkPlanR_sound`.  The answers are
 encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
-`SearchGoals` (`nodeStep`, `outlineData`) and `SolvedForm` (`certifyData`). -/
+`SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
 else the closing suffix. -/

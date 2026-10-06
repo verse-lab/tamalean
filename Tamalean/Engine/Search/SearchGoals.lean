@@ -1,5 +1,6 @@
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.RefutationGraph
+import Tamalean.Engine.Search.SolvedForm
 
 /-!
 # Why a search fails: the goal table and its dead ends
@@ -618,8 +619,8 @@ def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 
 The step tactics ask the search, compiled, for a step or an outline, and a failure comes back as
 its report (`Failure.render`), rendered here, in compiled code: only the string leaves the
-search.  What `certify` asks, a plan or else a trace built from an open leaf, is in
-`SolvedForm.lean` (`certifyData`). -/
+search.  What `certify` asks, a plan or else a trace built from an open leaf, is at the end
+(`certifyData`). -/
 
 /-- **The note of `certify_all_traces` on a leaf with nothing left to do**, where the lemma is
 probably false: that tactic proves a lemma over every trace and builds no trace, and `certify`
@@ -714,5 +715,143 @@ def outlineData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
     (ctx : Ctx Sig) : Option OutlineD :=
   encodeOutline registry refs D (outline registry refs D fuel ctx {})
+
+end Tamalean.Core.Refutation.Search
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Witness
+
+variable {Sig : GProtocolSignature}
+
+/-! ## What `certify` asks
+
+`certify` asks the search for a plan.  When the search fails and the goal says what a trace must
+satisfy (`Wanted`: the lemma's negation, for an attack; an exists-trace lemma's formula, for its
+witness), the open leaves are tried in the order of their dead ends' ranks (`DeadEnd.priority`,
+the order in which a failure is reported): a trace is built from the leaf (`SolvedForm.build`),
+and checked, here by the compiled witness check.  The first trace that passes is returned,
+encoded; the tactic rebuilds it as a literal term and has the kernel run the same check.  When no
+leaf gives one, the failure's report says why the leaf it reports gives none. -/
+
+/-- A witness, encoded for transport out of the elaborator: the rule of each step, and the values
+of its parameters. -/
+abbrev WitnessD := List (Nat × List Checker.TermD)
+
+/-- Encode a witness. -/
+def encodeWitness (w : List (StepD Sig)) : Option WitnessD :=
+  w.mapM fun st => (Checker.encTermList Sig st.vals).map (st.rule, ·)
+
+/-- **A trace, one step a line**: each step's position, its rule, and its instance as Tamarin
+writes a rule instance, `[premises] --[actions]-> [conclusions]`. -/
+def renderTrace (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List String :=
+  let T := registry.theory
+  w.zipIdx.map fun (st, k) =>
+    let num := if k < 10 && w.length > 10 then s!" {k}" else toString k
+    match registry.rules[st.rule]? with
+    | some r =>
+        let ρ := st.valuation
+        let facts := fun (l : List (GFact Sig)) => String.intercalate ", " (l.map toString)
+        let acts := String.intercalate ", " ((r.rule.actions.map (·.evalT T ρ)).map toString)
+        s!"  {num}. {r.name}: [{facts (premisesOf T r ρ)}] --[{acts}]-> \
+          [{facts (conclusionsOf T r ρ)}]"
+    | none => s!"  {num}. (no rule {st.rule})"
+
+/-- What a trace built from a leaf must be. -/
+structure Wanted (Sig : GProtocolSignature) where
+  /-- The formula it must satisfy: the lemma's negation, or an exists-trace lemma's formula. -/
+  formula : TraceFormula Sig
+  /-- It must pass the redundancy criteria (`Witness.nonRedundantB`): the statement is over
+  non-redundant traces. -/
+  nonRedundant : Bool
+  /-- What it is called: an `attack`, or a `witness`. -/
+  noun : String
+
+/-- **The trace of a leaf**, built and checked: the witness `SolvedForm.build` gives, if the
+compiled witness check passes it (and the criteria, when the statement is over non-redundant
+traces); or why the leaf gives none: the first constraint the construction cannot meet, the step
+of the trace that cannot fire, the part of the formula that fails, or the redundant step. -/
+def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
+    Except String (List (StepD Sig)) :=
+  match SolvedForm.build registry refs D l with
+  | .error e => .error s!"no trace could be built from this leaf: {e}"
+  | .ok w =>
+      let why := diagnose registry want.formula w
+      if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
+      else
+        match if want.nonRedundant then redundancy? registry D w else none with
+        | some why => .error s!"the trace built from this leaf is redundant: {why}"
+        | none => .ok w
+
+/-- The open leaves in the order of their dead ends' ranks, highest first: nothing left to do,
+then a missing source, a bound, and the fuel last. -/
+def leavesByPriority (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=
+  let judged := leaves.map fun l => (l, (leafDeadEnd registry refs D l).1.priority)
+  (List.range 6).reverse.flatMap fun p => (judged.filter (·.2 == p)).map (·.1)
+
+/-- The trace of the first leaf that gives one (`leafTrace`), or why the first leaf gives
+none. -/
+def firstTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) :
+    List (OpenLeaf Sig) → Except String (List (StepD Sig))
+  | [] => .error "the search left no open leaf"
+  | l :: ls =>
+      match leafTrace registry refs D want l with
+      | .ok w => .ok w
+      | .error e =>
+          match firstTrace registry refs D want ls with
+          | .ok w => .ok w
+          | .error _ => .error e
+
+/-- What the search answers `certify`, encoded. -/
+inductive CertifyD where
+  /-- A plan. -/
+  | plan (d : Checker.PlanD)
+  /-- The search failed, and this trace, built from one of its open leaves, passes the compiled
+  witness check; `text` is the trace, a step a line. -/
+  | trace (w : WitnessD) (text : String)
+  /-- The search failed, with this report, and no trace was asked for or none was found. -/
+  | failure (report : String)
+  deriving Inhabited
+
+/-- **`synthPlanE` over the traces the criteria keep, for `certify`**: its plan, encoded; or,
+when it fails and `want` says what a trace must be, the trace of the first open leaf that gives
+one (`firstTrace`); or the report of its failure (`pickFailure`), which says after its dead end's
+details why the reported leaf gives no trace.  `raise` says how to run the search again with more
+fuel.  `probablyFalse` is what a report adds when the leaf it reports has nothing left to do, so
+that the lemma is probably false: the note of a tactic that builds no trace (`noTraceNote`). -/
+def certifyData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
+    (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
+  match synthPlanE registry refs D fuel ctx with
+  | .ok plan =>
+      match Checker.encodePlan registry plan with
+      | some d => .plan d
+      | none => .failure "the synthesized plan could not be encoded"
+  | .error leaves =>
+      let extraction := want.map fun want =>
+        (want, firstTrace registry refs D want (leavesByPriority registry refs D leaves))
+      match extraction with
+      | some (_, .ok w) =>
+          match encodeWitness w with
+          | some d => .trace d (String.intercalate "\n" (renderTrace registry w))
+          | none => .failure "the trace built from a leaf could not be encoded"
+      | _ =>
+          let others := if leaves.length ≤ 1 then ""
+            else s!" (and none of the other {plural (leaves.length - 1) "open leaf" "open leaves"} \
+              gives one)"
+          let extra := match extraction with
+            | some (want, .error e) => [s!"{want.noun} extraction: {e}{others}"]
+            | _ => []
+          match pickFailure registry refs D leaves with
+          | some f =>
+              let solved := match f.deadEnd with
+                | .solved => probablyFalse
+                | _ => []
+              .failure (f.render registry (some (fuel, raise)) (extra ++ solved))
+          | none => .failure "the search failed without an open leaf"
 
 end Tamalean.Core.Refutation.Search
