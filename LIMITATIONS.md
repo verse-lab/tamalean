@@ -438,7 +438,9 @@ and what it does not say:
   because the fresh-names criterion keeps such a `KD` out of a trace;
 - **nothing reads the certificate yet.** No tactic and no theorem takes
   `ExactSources`: that a trace built from an open leaf is a valid non-redundant
-  trace is still decided by the kernel on each trace (§6), not proved once;
+  trace is still decided by the kernel on each trace (§6), not proved once. The
+  solved check (§6) reads whether the case that solved a fact records a
+  derivation, not the certificate;
 - the cases that record no derivation (above) have no certificate, so the
   sources of the Diffie–Hellman and xor case studies are not exact;
 - **the shapes modulo the equations have no certificate.** `run_sound`,
@@ -743,26 +745,83 @@ Limitations:
 - the search is one greedy pass (`goGreedyMin`), run once, with no backtracking
   or retry; a goal it does not close fails. The failure names one dead end among
   the leaves it could not close (`SearchGoals.lean`), with the path of moves to
-  that leaf and the leaf drawn as `visualize` draws it: a missing source (the
-  fact, resolved through the leaf's definitions, the step that consumes it, and
-  the refinement that declined it), a bound of the search (`chaseBound`,
-  `protoChaseBound`, `lastResortBound`, `reuseChainBound`), the fuel (with the
-  move the search would take next), or nothing left to do; it also lists the
-  headlines of the other leaves that fail. The step tactics report on their
-  leaf the same way;
-- "nothing left to do" means that no goal the search tracks is open or blocked:
-  each is solved in the search's sense (an action whose slot has a rule, a fact
-  pattern chased on the path, a formula opened) or one of Tamarin's trivial
-  goals (`KU` of a message variable nothing constrains, or of a public name).
-  The lemma is then probably false. This is a statement about the search's
-  goals, not a check of the leaf, and no solved-form theorem makes such a leaf
-  an attack. The goal table has one entry per fact pattern, not per occurrence,
-  and leaves out what no goal of the search stands for: the moves `consumes`
-  and `rewriteFact`, which work on actions and facts the table has, collisions
-  of fresh values, which the search takes before any other move (below; a
-  report lists one the checker did not accept at its leaf), and the moves for a
-  leaf that is not yet a trace (below), which the search takes where it has no
-  other: a leaf of a report is one where none of them is accepted either;
+  that leaf and the leaf drawn as `visualize` draws it. A leaf is *solved*
+  (below), or the report names the first condition of the solved check it
+  fails, and what the search has for that condition: the fuel ran out (with the
+  move the search would take next); a gate of the search withholds the move,
+  which is a missing source (the fact, resolved through the leaf's definitions,
+  the step that consumes it, and the refinement that declined it) or a bound
+  (`chaseBound`, `protoChaseBound`, `lastResortBound`, `reuseChainBound`); the
+  fact was solved by a source case that records no derivation, and the leaf is
+  unverifiable; the checker accepts a move that the search does not propose
+  there; or the checker accepts no move, and the search is *stuck*, which the
+  report says in that word, with the reason where it is a gap listed below or
+  the leaf is outside the fragment the check is designed for. The report also
+  lists the headlines of the other leaves that fail. Which reductions answer
+  a failing condition is a table for the reports alone: nothing is proved about
+  it;
+- **the solved check.** A leaf is solved when it passes
+  `SolvedForm.solvedB` (`Tamalean/Engine/Search/SolvedCheck.lean`), a Boolean,
+  total and structural test of its context and of its certificate (the instance
+  of each step and the source case that solved each attacker fact, recovered
+  from the leaf's path and validated against the context). It is meant to say
+  that the leaf describes a non-redundant trace that the trace's construction
+  builds. **That is not proved**: the check is the definition on which a
+  solved-form theorem (a solved leaf has a valid non-redundant trace that
+  realizes it) and progress (a leaf that is neither solved nor closed has a
+  move the checker accepts) are to be stated, and
+  `Tamalean/Test/Search/SolvedCheck.lean` tests the first on every open leaf of
+  the corpus: every leaf the check accepts builds a trace, which the kernel
+  accepts as a violation of the lemma, which the built-in criteria keep, and
+  which realizes the leaf (its valuation and some time points satisfy every
+  constraint of its context, decided by an evaluator that is test code). A
+  report's "solved" therefore still means "probably false, a candidate attack":
+  what makes an attack is the kernel's check of the trace `certify` builds.
+  The conditions, in the order they are tested, with Tamarin's counterpart:
+  equations and sorts (a solved equation store, sorted unification); classes
+  and instances (one rule instance per node); the layout (no cycle, every
+  negated ordering decided, no slot between two adjacent ones); the steps'
+  instances (a node is a rule instance, whose premises and actions are goals);
+  supplies (every premise has an edge: here, every occurrence of a protocol
+  fact or an output has a step that concludes it, a linear fact as many as
+  consume it, and a fresh name is taken once); observed actions; attacker facts
+  (no open `KU` goal: each is concluded by a step, solved by a source case that
+  records a derivation, or trivial); formulas (connectives and existentials
+  opened, no guarded universal with a new instance, the seeded lemmas exempt);
+  pairing; fresh names; the merges; deconstruction before construction; and
+  that the construction of the trace runs. Where it differs from Tamarin's
+  notion of a solved constraint system:
+  - it is laxer on `KU` of a constructor application other than a pair, which
+    is an open goal in Tamarin until a rule solves it: here it is trivial when
+    its arguments' `KU` are settled, since its construction rule then derives
+    it; and on `Fr` and `In` premises without a step, which the construction
+    supplies with an `fr` or `isend` step of its own;
+  - it has no edges: which step supplies which premise is found by the
+    construction's layout, and the last condition fails where there is none;
+  - it rejects a universal guarded by `KU` (or the built-in `Fresh`), which it
+    does not decide: the steps the construction adds log such actions, and the
+    leaf does not record them. Such a leaf is reported as stuck, outside the
+    fragment;
+  - a leaf of a step tactic (`chase`, `steps?`, `visualize`, `refute`) has no
+    recorded path, and so no certificate: the check runs with an empty one,
+    and where it fails, the report is the goal table's, as before the check
+    (its most telling blocked goal, or "nothing left to do", with a note that
+    the leaf is not checked);
+  - the fragment it is designed for is a model without an equational builtin,
+    with the four built-in criteria, sources that record derivations, and a
+    lemma without a `KU` guard. Outside it the check runs as it is, and a
+    report says which of these the leaf is outside of. `certify_all_traces`
+    runs its search without criteria, so its leaves are outside: of the four
+    criteria's conditions only one is left there (two time points that log one
+    `KU` are not solved, since the construction derives a message once).
+
+  The goal table (`openGoals`), which says which gate withholds a move, has
+  one entry per fact pattern, not per occurrence, and leaves out what no goal
+  of the search stands for: the moves `consumes` and `rewriteFact`, collisions
+  of fresh values, and the moves for a leaf that is not yet a trace (below).
+  It still orders the leaves `certify` builds a trace from (a leaf with no
+  goal open or blocked first): the check is not asked there, and every leaf
+  is tried;
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
   any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
@@ -835,8 +894,8 @@ Limitations:
   attacker's steps are the derivations the source cases record (§3), each
   message derived once. When a leaf gives no trace, the report names the first
   constraint the construction could not meet, and the leaf stays a candidate.
-  `certify_all_traces` builds no trace (§8): at a leaf with nothing left to do
-  its report points to `certify`.
+  `certify_all_traces` builds no trace (§8): at a solved leaf, or one its
+  search is stuck at, its report points to `certify`.
   A leaf in which a persistent fact is used through two patterns has two steps
   that take one fresh name, which the search identifies (above): nonce secrecy
   without its escape (the key is registered once for the responder and once
@@ -844,8 +903,8 @@ Limitations:
   (the initiator and the responder each chase their `!Psk`) its 17-step happy
   path (`Tamalean/Test/Search/AttackExtraction.lean`).
   Its limits:
-  - a fact that a source case without a recorded derivation solved (§3) is
-    reported as unverifiable;
+  - a fact that a source case without a recorded derivation solved (§3) fails
+    the solved check, and the leaf is reported as unverifiable;
   - **over an equational builtin, one attack so far.** A model with a builtin
     has no derived sources. `certify` finds Tamarin's attack on the xor
     pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
@@ -874,7 +933,8 @@ Limitations:
 - **a contradiction no closer recognizes.** A branch is closed where the
   checker's closer finds a contradiction (§4), and a leaf with one that it does
   not find, and that no move leads away from, is neither closed nor a trace:
-  no trace is built from it. The closer finds a cycle among the orderings and
+  the solved check rejects it, no trace is built from it, and the report says
+  that the search is stuck there. The closer finds a cycle among the orderings and
   equalities of time points, a negated equality of two time points the context
   identifies, a slot between two with no step between them, and an equation
   that fails the occurs check. Three contradictions it does not find are now
@@ -883,17 +943,33 @@ Limitations:
   closes); two equations that define one metavariable as two terms, one
   strictly inside the other (the second is decomposed on its substituted
   sides, and the occurs check closes the result); and an action a step cannot
-  have logged. What still has neither a closer nor a move that ends:
+  have logged. What still has neither a closer nor a move that ends (the
+  solved check's failing condition in brackets):
   - two instances of one rule at one step that differ in a parameter which
     occurs only in premises, actions or conclusions the rule has two patterns
     for that no clash tells apart: the leaf keeps them two, and a trace is
     built from it only if they agree position by position (attack extraction,
-    above);
+    above); otherwise the leaf is not solved (classes and instances; stuck);
+  - one step that takes one fresh name at two of its premises, as when two
+    steps of a rule with two `Fr` premises are identified crosswise: Tamarin
+    closes it, and here it is stuck (supplies). A search can end there instead
+    of at the attack: `Tamalean/Test/Search/SolvedCheck.lean` has a lemma whose
+    attack needs the attacker's knowledge of three fresh names, which the chase
+    bound withholds on one branch, while another branch ends in such a step;
   - a linear fact that two steps consume and one step concludes, with no fresh
-    name to identify the two: the move there does not converge, and the search
-    runs out of fuel;
+    name to identify the two: the leaf is not solved (supplies), the move there
+    (`producerAt`) does not converge, and the search runs out of fuel. There is
+    no counting argument and there are no edges;
   - two rules at two slots that the context's equalities identify through a
-    third slot only: the rule-mismatch closer reads one equality;
+    third slot only: the rule-mismatch closer reads one equality (classes and
+    instances; stuck);
+  - a `KD` of a message variable that nothing constrains, a name of the
+    attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
+    forbids the chain from a message variable, and here it waits for chain
+    goals (deconstruction before construction; stuck);
+  - an output that a source case extracts from although the attacker built its
+    message himself: the leaf records the output, not the `KD` the extraction
+    starts with, so only the last condition, the construction itself, fails;
   - an equation between two applications of a symbol at which the theory does
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
     neither the open comparison nor a split on fresh names settles;
@@ -1056,9 +1132,9 @@ and names the reason and two ways forward:
   redundancy criteria, and the kernel checking its plan with `checkPlan`.
   Tamarin has no counterpart: it proves a lemma over its normal dependency
   graphs alone. The tactic only proves. It builds no trace, so the sources it
-  runs with need only cover every case, and when its search ends in a leaf with
-  nothing left to do, its report points back to `certify`, on the negated goal
-  or on the lemma stated over non-redundant traces.
+  runs with need only cover every case, and when its search ends in a solved
+  leaf, or one it is stuck at, its report points back to `certify`, on the
+  negated goal or on the lemma stated over non-redundant traces.
 
 Limits of this split:
 
