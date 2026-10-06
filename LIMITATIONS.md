@@ -842,7 +842,8 @@ Limits of this split:
   (`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j`), which the property DSL accepts
   as Tamarin's guardedness does, is not bridgeable: `certify` refuses that lemma,
   which it proved before it worked over non-redundant traces alone, and
-  `certify_all_traces` proves it;
+  `certify_all_traces` proves it. The side condition stays as it is on purpose:
+  it is to be widened only when a lemma of a practical model needs it;
 - there are no step tactics over every trace: a proof by hand is over
   non-redundant traces;
 - a goal that a trace proves is `certify`'s, over every trace and over
