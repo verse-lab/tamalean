@@ -1,6 +1,5 @@
 import Tamalean.Engine.Tactics.RefutationTactic
-import Tamalean.Engine.Normalized.Witness
-import Tamalean.Engine.Search.RefutationGraph
+import Tamalean.Engine.Search.WitnessDiagnosis
 
 /-!
 # `witness w`: an exists-trace lemma or an attack, by a witness trace
@@ -27,170 +26,9 @@ that cannot fire and the premise it misses, the fresh name generated twice, the 
 false, or the quantifier the evaluator does not decide.  Steps are numbered from 0, as the
 positions of the trace.  The diagnosis is untrusted: it words the error message and nothing else.
 
-`certify` proves all-traces lemmas; on a goal `witness` proves it says so (`witnessGoal?`).
+`certify` proves the same goals (`witnessGoal?`) by a trace it builds itself, from an open leaf
+of its search (`SolvedForm.lean`), and closes them as `witness` does (`closeWithWitness`).
 -/
-
-namespace Tamalean.Core.Witness
-
-open Tamalean.Core TraceEval
-
-variable {Sig : GProtocolSignature}
-
-/-! ## Diagnosis (untrusted: it only words the error messages) -/
-
-/-- A step, for a message: its position and its rule. -/
-def stepLabel (registry : GRuleRegistry Sig) (k : Nat) (st : StepD Sig) : String :=
-  match registry.rules[st.rule]? with
-  | some r => s!"step {k} ({r.name})"
-  | none => s!"step {k}"
-
-/-- Why rule `r` cannot fire under `ρ` in `s`. -/
-def whyNot (T : GTheory Sig) (s : StateD Sig) (r : GLawfulProtocolRule Sig)
-    (ρ : Sig.TermValuation) : String :=
-  let prem := premisesOf T r ρ
-  match r.rule.sideConditions.find? (fun c => !condB T ρ c) with
-  | some (.isFresh t) => s!"its parameter {T.normTerm (t.eval ρ)} is not a fresh name"
-  | some (.isConst t) => s!"its parameter {T.normTerm (t.eval ρ)} is not a public name"
-  | none =>
-      match (persistentOf prem).find? (fun f => !s.persistent.contains f) with
-      | some f => s!"its premise {f} is not in the state"
-      | none =>
-          let lin := linearOf prem
-          match lin.find? (fun f => s.linear.count f < lin.count f) with
-          | some f =>
-              if s.linear.count f = 0 then s!"its premise {f} is not in the state"
-              else s!"it consumes {f} {lin.count f} times, and the state has it \
-                {s.linear.count f} times"
-          | none => "it cannot fire"
-
-/-- The first step of a witness that cannot fire, from `s`, with the reason. -/
-def diagnoseReplay (registry : GRuleRegistry Sig) :
-    StateD Sig → Nat → List (StepD Sig) → Option String
-  | _, _, [] => none
-  | s, k, st :: sts =>
-      match registry.rules[st.rule]? with
-      | none => some s!"step {k} names rule {st.rule}, and the registry has \
-          {registry.rules.length} rules"
-      | some r =>
-          match fireD registry.theory s r st.valuation with
-          | some s' => diagnoseReplay registry s' (k + 1) sts
-          | none =>
-              let arity := if st.vals.length < r.rule.params.length then
-                  s!" ({r.name} has {r.rule.params.length} parameters, and the step gives \
-                    {st.vals.length} values)"
-                else ""
-              some s!"{stepLabel registry k st} cannot fire: \
-                {whyNot registry.theory s r st.valuation}{arity}"
-
-/-- A fresh name the labels generate twice, with the two steps. -/
-def diagnoseFresh (L : Labels Sig) : Option String :=
-  let occ := freshOccs L
-  occ.findSome? fun a => (occ.find? fun b => decide (a.1 = b.1) && decide (a.2 ≠ b.2)).map
-    fun b => s!"the fresh name {a.1} is generated twice, at steps {a.2} and {b.2}"
-
-/-- A formula, for a message. -/
-def showF (φ : NNFFormula Sig) : String := Refutation.Graph.renderFormula φ
-
-/-- Where the evaluator leaves `φ` undecided: the first quantifier it cannot decide. -/
-partial def undecided (T : GTheory Sig) (L : Labels Sig) :
-    NNFFormula Sig → Sig.TermValuation → TimeValuation → Option String
-  | .and a b, tv, iv | .or a b, tv, iv =>
-      if evalG T L a tv iv = none then undecided T L a tv iv else undecided T L b tv iv
-  | φ@(.exM s x body), tv, iv =>
-      match posGuards T x [] body with
-      | none => some s!"the quantifier ∃?{x.val} of {showF φ} is not decided: ?{x.val} has no \
-          guard, an action of its body in which it occurs where normalization keeps it (not \
-          under a theory symbol), or an equation with a fixed side"
-      | some gs => (cands T L tv gs).findSome? fun c =>
-          let tv' := tv.set x (T.normTerm c)
-          if s.okB (T.normTerm c) && evalG T L body tv' iv = none then
-            undecided T L body tv' iv else none
-  | φ@(.allM s x body), tv, iv =>
-      match negGuards T x [] body with
-      | none => some s!"the quantifier ∀?{x.val} of {showF φ} is not decided: ?{x.val} has no \
-          guard, an action of its premise in which it occurs where normalization keeps it (not \
-          under a theory symbol), or an equation with a fixed side"
-      | some gs => (cands T L tv gs).findSome? fun c =>
-          let tv' := tv.set x (T.normTerm c)
-          if s.okB (T.normTerm c) && evalG T L body tv' iv = none then
-            undecided T L body tv' iv else none
-  | φ@(.exT i body), tv, iv =>
-      if inTraceIfTrue i body then
-        (List.range L.length).findSome? fun k =>
-          if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
-          else none
-      else some s!"the quantifier ∃#{i.val} of {showF φ} is not decided: its body has no \
-        action at #{i.val} that bounds it to the trace"
-  | φ@(.allT i body), tv, iv =>
-      if trueBeyond i body then
-        (List.range L.length).findSome? fun k =>
-          if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
-          else none
-      else some s!"the quantifier ∀#{i.val} of {showF φ} is not decided: its premise has no \
-        action at #{i.val} that bounds it to the trace"
-  | _, _, _ => none
-
-/-- Why `φ`, which the evaluator finds false, is false: the subformula that fails, with the
-values of the quantifiers above it. -/
-partial def whyFalse (T : GTheory Sig) (L : Labels Sig) :
-    NNFFormula Sig → Sig.TermValuation → TimeValuation → String
-  | .ff, _, _ => "⊥ is false"
-  | .atom pos (.action A i), tv, iv =>
-      if pos then s!"{A.evalT T tv} does not occur at step {iv i} (#{i.val})"
-      else s!"{A.evalT T tv} occurs at step {iv i} (#{i.val})"
-  | .atom pos (.mEq a b), tv, _ =>
-      if pos then s!"{T.normTerm (a.eval tv)} ≠ {T.normTerm (b.eval tv)}"
-      else s!"{T.normTerm (a.eval tv)} = {T.normTerm (b.eval tv)}"
-  | .atom pos (.tLt i j), _, iv =>
-      s!"#{i.val} = {iv i} is {if pos then "not " else ""}before #{j.val} = {iv j}"
-  | .atom pos (.tEq i j), _, iv =>
-      s!"#{i.val} = {iv i} and #{j.val} = {iv j} are {if pos then "not " else ""}equal"
-  | .and a b, tv, iv =>
-      if evalG T L a tv iv = some false then whyFalse T L a tv iv else whyFalse T L b tv iv
-  | φ@(.or a b), tv, iv =>
-      s!"neither side of {showF φ} holds: {whyFalse T L a tv iv}; and {whyFalse T L b tv iv}"
-  | φ@(.exM _ x body), tv, _ =>
-      let cs := match posGuards T x [] body with
-        | some gs => (cands T L tv gs).map T.normTerm
-        | none => []
-      s!"no value of ?{x.val} satisfies {showF φ} (its candidates: {cs.take 6}\
-        {if cs.length > 6 then ", …" else ""})"
-  | φ@(.allM s x body), tv, iv =>
-      let cs := match negGuards T x [] body with
-        | some gs => (cands T L tv gs).map T.normTerm
-        | none => []
-      match cs.find? (fun c => s.okB c && evalG T L body (tv.set x c) iv = some false) with
-      | some c => s!"at ?{x.val} = {c}: {whyFalse T L body (tv.set x c) iv}"
-      | none => s!"{showF φ} is false"
-  | φ@(.exT _ _), _, _ => s!"no step satisfies {showF φ}"
-  | φ@(.allT i body), tv, iv =>
-      match (List.range L.length).find? (fun k => evalG T L body tv (iv.set i k) = some false) with
-      | some k => s!"at #{i.val} = {k}: {whyFalse T L body tv (iv.set i k)}"
-      | none => s!"{showF φ} is false"
-  | φ, _, _ => s!"{showF φ} is false"
-
-/-- **Why a witness fails the check**, or `""` when it passes: the first step that cannot fire, a
-fresh name generated twice, or why the evaluator does not find the formula true on the labels. -/
-def diagnose (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) (w : List (StepD Sig)) :
-    String :=
-  match diagnoseReplay registry ⟨[], []⟩ 0 w with
-  | some msg => msg
-  | none =>
-      let L := labelsD registry w
-      match diagnoseFresh L with
-      | some msg => msg
-      | none =>
-          let ψ := φ.toNNF true
-          let tv := TraceFormula.dummyTV Sig
-          let iv := TraceFormula.dummyIV
-          match evalG registry.theory L ψ tv iv with
-          | some true => ""
-          | some false => s!"the trace does not satisfy the formula: \
-              {whyFalse registry.theory L ψ tv iv}"
-          | none => s!"the formula is outside the fragment the evaluator decides: \
-              {(undecided registry.theory L ψ tv iv).getD (showF ψ)}"
-
-end Tamalean.Core.Witness
 
 namespace Tamalean.Core.Witness.Tactic
 
@@ -262,6 +100,22 @@ private unsafe def evalStringImpl (e : Expr) : MetaM String :=
 private def evalString (_e : Expr) : MetaM String :=
   return ""
 
+/-- **Close the goal `g`, which `goal` reads, by the witness `w`**, a closed term: the proof is
+the soundness of the witness check applied to `Eq.refl true`, whose type
+`check registry φ w = true` makes the kernel, and only the kernel, evaluate the check. -/
+def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let pf := match goal.inst?, goal.attack with
+    | some inst, false => mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
+        #[sig, goal.registry, inst, goal.formula, w, hchk]
+    | some inst, true => mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
+        #[sig, goal.registry, inst, goal.formula.appArg!, w, hchk]
+    | none, false => mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
+        #[sig, goal.registry, goal.formula, w, hchk]
+    | none, true => mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
+        #[sig, goal.registry, goal.formula.appArg!, w, hchk]
+  g.assign pf
+
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
   let g ← getMainGoal
@@ -285,18 +139,7 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
     unless report.isEmpty do
       throwError "witness: {if goal.attack then "the trace is no attack" else
         "the trace is no witness"}: {report}"
-    -- `check registry φ w = true`, by `rfl`: the kernel evaluates the check
-    let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-    let pf := match goal.inst?, goal.attack with
-      | some inst, false => mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
-          #[sig, goal.registry, inst, goal.formula, w, hchk]
-      | some inst, true => mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
-          #[sig, goal.registry, inst, goal.formula.appArg!, w, hchk]
-      | none, false => mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
-          #[sig, goal.registry, goal.formula, w, hchk]
-      | none, true => mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
-          #[sig, goal.registry, goal.formula.appArg!, w, hchk]
-    g.assign pf
+    closeWithWitness g goal sig w
     replaceMainGoal []
 
 /-- `witness w` — prove an exists-trace lemma (`Sat`) by a trace that satisfies it, or refute an

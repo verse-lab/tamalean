@@ -314,16 +314,14 @@ depend on the instance and on what the attacker knows there: a ciphertext or a
 name is coerced, a pair is projected and rebuilt, a term without a fresh name
 is built from public names, a known fact is not derived again, and an
 extraction that would conclude a `KD` after the `KU` of the same term gives no
-steps. This is data. What is missing:
+steps. Where the criteria include the fresh-names criterion
+(`CriteriaData.freshNames`), an extraction to `KD` of a term without a fresh
+name becomes the construction of its `KU` from public names. This is data,
+which attack extraction assembles (§6). What is missing:
 
 - no theorem yet says that the steps run and meet the redundancy criteria; the
   function checks each deconstruction step at the instance, and the replay
   checks a concrete result;
-- `certify` does not yet build an attack from the derivations of a failing
-  search;
-- the checker's data has no flag for the fresh-names criterion, so an
-  extraction whose target `KD` has no fresh name is still emitted (the `KU` of
-  such a term is built from public names);
 - the theory-deconstruction rules of an equational builtin are no step of a
   path.
 
@@ -575,28 +573,66 @@ Limitations:
   each is solved in the search's sense (an action whose slot has a rule, a fact
   pattern chased on the path, a formula opened) or one of Tamarin's trivial
   goals (`KU` of a message variable nothing constrains, or of a public name).
-  The lemma is then probably false, but no attack trace is extracted or checked
-  from such a leaf yet, and no solved-form theorem makes it an attack. The goal
-  table has one entry per fact pattern, not per occurrence, and leaves out what
-  no goal of the search stands for: pending collisions of fresh values (the
-  closing suffix tries them at every node; a report lists those left),
-  equations no split or decomposition addresses, and the moves `consumes` and
-  `rewriteFact`, which work on actions and facts the table has;
+  The lemma is then probably false. This is a statement about the search's
+  goals, not a check of the leaf, and no solved-form theorem makes such a leaf
+  an attack. The goal table has one entry per fact pattern, not per occurrence,
+  and leaves out what no goal of the search stands for: pending collisions of
+  fresh values (the closing suffix tries them at every node; a report lists
+  those left), equations no split or decomposition addresses, and the moves
+  `consumes` and `rewriteFact`, which work on actions and facts the table has;
+- **attack extraction.** When its search fails, `certify` builds a trace from
+  each open leaf in turn, in the order in which a failure is reported
+  (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
+  the first as an attack once the kernel has run the witness check on it
+  (`Witness.check`, as `witness` does; for a lemma stated over non-redundant
+  traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
+  on the witness and proved sound for them). Only a trace the kernel accepts is
+  called an attack. The construction is untrusted, and nothing is proved about
+  it: the instance of each step and the source case that solved each attacker
+  fact are recovered from the leaf's path; a variable the leaf leaves open
+  becomes a fresh name of the attacker's own, or a public name; and the
+  attacker's steps are the derivations the source cases record (§3), each
+  message derived once. When a leaf gives no trace, the report names the first
+  constraint the construction could not meet, and the leaf stays a candidate.
+  Its limits:
+  - *pending collisions of fresh values.* The search identifies two steps that
+    take one fresh name only in its closing suffix, and only when that closes
+    the leaf. An open leaf keeps them apart, and no trace has both. Every leaf
+    in which a persistent fact is used through two patterns is of this kind:
+    nonce secrecy without its escape (the key is registered once for the
+    responder and once for the reveal), and `minimal.spthy`'s `executable`
+    (the initiator and the responder each chase their `!Psk`). With the
+    collisions taken by hand, by the checker's own reductions, both traces
+    come out and the kernel accepts them
+    (`Tamalean/Test/Search/AttackExtraction.lean`); `certify` does not take
+    them;
+  - a fact that a source case without a recorded derivation solved (§3) is
+    reported as unverifiable. A model with an equational builtin has no
+    derived sources, so its leaves give no trace: the attacks on the xor
+    models remain witnesses written out by hand;
+  - a leaf at a bound or out of fuel is tried like any other, and usually has
+    a premise that no step supplies;
+  - the trace is checked against the lemma by the witness evaluator, in the
+    fragment described below;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
-- `certify` proves all-traces goals only (`tamarinProperty`, and statements over
-  non-redundant traces, §8). An exists-trace lemma (`Sat`), or an attack on an
-  all-traces lemma (`¬ Holds`), is proved by a witness trace that the user writes
-  out and `witness` checks in the kernel: the replay of its steps, the uniqueness
-  of its fresh names, and the formula on its labels, by an evaluator proved sound
-  (`TraceEval`, `Witness`). The evaluator decides guarded formulas: a message
-  quantifier needs a guard (an action, or an equation whose other side is fixed)
-  in which its variable occurs at a position that normalization keeps, so not
-  under a theory symbol such as `⊕` or `^`, and a time quantifier needs an action
-  at its timepoint. Outside that fragment `witness` names the quantifier it does
-  not decide. Nothing searches for witnesses yet. Sources lemmas and invariant
-  proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are proved
-  by hand;
+- an exists-trace lemma (`Sat`), and the negation of an all-traces lemma
+  (`¬ Holds`), are proved by a witness trace, which the kernel checks: the
+  replay of its steps, the uniqueness of its fresh names, and the formula on its
+  labels, by an evaluator proved sound (`TraceEval`, `Witness`). `certify` builds
+  the trace: it searches for a proof of the opposite all-traces lemma, and
+  closes the goal with the trace of the first open leaf that gives one, with the
+  limits of attack extraction above. It proves the exists-trace lemmas whose
+  leaves need no collision (an initiator starts a run), and not yet
+  `minimal.spthy`'s `executable`, whose witness stays written out by hand.
+  `witness w` checks a trace the user writes out. The evaluator decides guarded
+  formulas: a message quantifier needs a guard (an action, or an equation whose
+  other side is fixed) in which its variable occurs at a position that
+  normalization keeps, so not under a theory symbol such as `⊕` or `^`, and a
+  time quantifier needs an action at its timepoint. Outside that fragment
+  `witness` names the quantifier it does not decide. Sources lemmas and
+  invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
+  proved by hand;
 - there is no completeness theorem saying every valid property in a fragment
   has an accepted plan;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection

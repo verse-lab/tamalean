@@ -19,7 +19,9 @@ leaf's dead end:
   `lastResortBound`, `reuseChainBound`);
 * **the fuel** — the path used up its proof steps, with the move the search would take next;
 * **nothing left to do** — no goal the search tracks is open or blocked: the lemma is probably
-  false, and the branch a candidate attack, which nothing checks yet.
+  false, and the branch a candidate attack.  The table checks nothing of that: `certify` builds
+  a trace from the leaf and has the kernel check it (`SolvedForm.lean`), and says why when the
+  leaf gives none.
 
 **One source of truth.**  The goal table (`openGoals`) is not a second implementation of the
 search: it runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
@@ -465,8 +467,7 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx S
         | _ => none
       let pending := pendingCollisions registry pr ctx
       ("nothing left to do on this branch: no goal the search tracks is open or blocked, so the \
-lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no \
-attack trace)",
+lemma is probably false (a candidate attack)",
         (if trivial.isEmpty then []
           else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"])
         ++ (if pending.isEmpty then []
@@ -604,9 +605,10 @@ def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 
 /-! ## What the tactics ask
 
-`certify` and the step tactics ask the search, compiled, for a plan, a step or an outline, and a
-failure comes back as its report (`Failure.render`), rendered here, in compiled code: only the
-string leaves the search. -/
+The step tactics ask the search, compiled, for a step or an outline, and a failure comes back as
+its report (`Failure.render`), rendered here, in compiled code: only the string leaves the
+search.  What `certify` asks, a plan or else a trace built from an open leaf, is in
+`SolvedForm.lean` (`certifyData`). -/
 
 /-- **The note on a failure of a lemma the bridge to non-redundant traces does not apply to**, for
 a model whose criteria have hooks: the search ran over every trace, `why` says why the bridge does
@@ -636,24 +638,6 @@ def checksOverEveryTrace (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
     (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
   !plan.needsNonRedundant && (D.patterns.isEmpty || checkPlan registry refs ctx plan)
-
-/-- `synthPlanE` over the traces the criteria keep, with their data `D`, encoded for transport
-out of the elaborator, with whether it checks over every trace (`checksOverEveryTrace`; otherwise
-only over the traces the criteria keep, with `checkPlanR`), or the report of its failure
-(`pickFailure`), with the `notes` after its dead end's details; `raise` says how to run it again
-with more fuel. -/
-def synthPlanReport (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig)
-    (raise : String) (notes : List String := []) : Except String (Checker.PlanD × Bool) :=
-  match synthPlanE registry refs D fuel ctx with
-  | .ok plan =>
-      match Checker.encodePlan registry plan with
-      | some d => .ok (d, checksOverEveryTrace registry refs D ctx plan)
-      | none => .error "the synthesized plan could not be encoded"
-  | .error leaves =>
-      match pickFailure registry refs D leaves with
-      | some f => .error (f.render registry (some (fuel, raise)) notes)
-      | none => .error "the search failed without an open leaf"
 
 /-- One node action of the greedy search, encoded. -/
 inductive NodeStep where

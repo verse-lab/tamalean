@@ -93,9 +93,10 @@ variable {Sig : GProtocolSignature}
 
 /-- **The data the checker over non-redundant traces reads from a model's criteria**: the checks of
 their forbidden patterns (`ForbiddenPattern.check`), the transparent heads, with their arity,
-that their evidence names (`ReductionEvidence.transparent`), and the merges and the ordering their
+that their evidence names (`ReductionEvidence.transparent`), the merges and the ordering their
 evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
-`ReductionEvidence.kdBeforeKu`).  The checker and the search take
+`ReductionEvidence.kdBeforeKu`), and whether they include the fresh-names criterion
+(`ReductionEvidence.freshNames`).  The checker and the search take
 this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
 the criteria and their evidence, and the soundness of the checker takes the criteria. -/
 structure CriteriaData (Sig : GProtocolSignature) where
@@ -109,6 +110,10 @@ structure CriteriaData (Sig : GProtocolSignature) where
   kdUnique : Bool := false
   /-- The checker orders a deconstruction before a construction of one term. -/
   kdBeforeKu : Bool := false
+  /-- The criteria keep no step that concludes `KD` of a term without a fresh name (the fresh-names
+  criterion).  No reduction reads it: what builds or checks a concrete trace does (a derivation
+  run on an instance, `DerivationShape.run`). -/
+  freshNames : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/

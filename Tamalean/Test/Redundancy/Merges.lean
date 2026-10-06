@@ -231,14 +231,17 @@ example :
 /-!
 Over every trace the lemma is false: the attacker may build a term twice, a public name with two
 `pub` steps say.  `certify` fails there: with the merge out of reach, the two `KU` are trivial
-goals, as in Tamarin, and nothing is left to do on the branch, a candidate attack.  The failure
-says why the bridge does not apply (the lemma mentions `KU`) and how to state Tamarin's reading.
+goals, as in Tamarin, and nothing is left to do on the branch, a candidate attack.  The trace
+`certify` builds from the leaf is no attack: it derives each message once, and the counterexample
+is a repeated derivation, which the construction never makes.  The failure says so, and why the
+bridge does not apply (the lemma mentions `KU`) and how to state Tamarin's reading.
 -/
 
 /--
-error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack, which nothing checks yet: the search extracts no attack trace)
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
   trivial goals left, as in Tamarin: KU(?0) at #0, KU(?0) at #1
 note: the search ran over all traces, because the bridge to non-redundant traces does not apply: the lemma mentions `KU`.  Tamarin reads such a lemma over its normal dependency graphs, where it may hold although it fails over all traces.  To prove that reading, state the theorem as `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`; or restate the lemma without `KU`, e.g. with `K`, the action logged when the attacker sends a message.
+attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃#0. (∃#1. ((KU(?0) @ #0 ∧ KU(?0) @ #1) ∧ #0 ≠ #1)))) (its candidates: [~0])
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  KU(?0)
