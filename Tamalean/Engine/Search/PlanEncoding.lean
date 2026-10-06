@@ -26,6 +26,10 @@ a plan into one (`encodePlan`, compiled).  The tactics rebuild it there as a lit
 same tables, and the kernel checks that term with the verified checker.  The transport
 is untrusted: a wrong table, a bad index or a mangled tree yields no term, or a plan the
 checker rejects, and never a theorem.
+
+A context is transported the same way (`ConstraintD`, `encodeCtx`), the rule of a step as its
+index in the registry's rule list: the context of a leaf, rebuilt as a literal term
+(`ctxLiteral`), is what the kernel evaluates `Witness.realizesB` on.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -277,5 +281,34 @@ def encodePlanList (registry : GRuleRegistry Sig) : List (Plan Sig) → Option (
   | p :: ps => do
       let d ← encodePlan registry p; let ds ← encodePlanList registry ps; some (d :: ds)
 end
+
+/-! ## A context -/
+
+/-- A constraint, with every signature-specific leaf replaced by an index; the rule of a
+`ruleAt` is its index in the registry's rule list. -/
+inductive ConstraintD where
+  | formula (φ : FmlD)
+  | frPremise (n : PatD) (slot : Nat)
+  | factInState (F : FactD) (slot : Nat)
+  | premiseAt (F : FactD) (slot : Nat)
+  | isFresh (t : PatD)
+  | isConst (t : PatD)
+  | ruleAt (rule : Nat) (slot : Nat)
+  | conclusionAt (F : FactD) (slot : Nat)
+  deriving Inhabited, Repr
+
+def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
+  | .formula φ => (encFml registry φ).map .formula
+  | .frPremise n s => (encPat Sig n).map (.frPremise · s.val)
+  | .factInState F s => (encFact registry F).map (.factInState · s.val)
+  | .premiseAt F s => (encFact registry F).map (.premiseAt · s.val)
+  | .termCondition (.isFresh t) => (encPat Sig t).map .isFresh
+  | .termCondition (.isConst t) => (encPat Sig t).map .isConst
+  | .ruleAt rule s => (registry.rules.findIdx? fun r => decide (r = rule)).map (.ruleAt · s.val)
+  | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
+
+/-- Encode a context. -/
+def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=
+  ctx.mapM (encConstraint registry)
 
 end Tamalean.Core.Refutation.Checker
