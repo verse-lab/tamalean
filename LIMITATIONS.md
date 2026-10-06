@@ -563,11 +563,14 @@ Known limitations include:
 - only `GTerm` and `Nat` quantified domains are reflected;
 - an unused Lean universal binder is treated as implication rather than as an
   `allM`/`allT` quantifier;
-- the tactic expects `ModuloTheory.Holds registry φ` (what `tamarinProperty`
-  states), a statement over non-redundant traces
+- the tactics expect a lemma stated by its formula: `ModuloTheory.Holds registry φ`
+  (what `tamarinProperty` states), `TraceFormula.Holds registry φ` over
+  normalized traces, or a statement over non-redundant traces
   (`ModuloTheory.HoldsNonRedundant registry φ` or `TraceFormula.HoldsNonRedundant`,
-  §8), or the `GRuleRegistry.forallTraces` shape of `tamarinCheckerProperty`,
-  and is not a general `Prop` reflection procedure.
+  §8). They are not a general `Prop` reflection procedure, and none enters the
+  `GRuleRegistry.forallTraces` shape of `tamarinCheckerProperty`, the checker's
+  shallow reading, which names no formula: such a statement is proved in Lean,
+  or stated with `tamarinProperty`.
 
 Additional DSL restrictions:
 
@@ -599,8 +602,10 @@ only proof path.
 
 `Refutation.Plan` is finite proof data and `checkPlan` has a generic soundness
 theorem. A plan is either supplied (`check`, `check_open`) or synthesized by the
-untrusted search (`RefutationSearch.lean`), which `certify` and the step
-tactics run (`RefutationInteractive.lean`); `checkPlan` checks it either way.
+untrusted search (`RefutationSearch.lean`), which `certify`, `certify_all_traces`
+and the step tactics run (`RefutationInteractive.lean`); the kernel checks it
+either way: with `checkPlanR`, over non-redundant traces, for every tactic but
+`certify_all_traces`, whose plans `checkPlan` checks over every trace (§8).
 
 Limitations:
 
@@ -639,6 +644,8 @@ Limitations:
   attacker's steps are the derivations the source cases record (§3), each
   message derived once. When a leaf gives no trace, the report names the first
   constraint the construction could not meet, and the leaf stays a candidate.
+  `certify_all_traces` builds no trace (§8): at a leaf with nothing left to do
+  its report points to `certify`.
   Its limits:
   - *pending collisions of fresh values.* The search identifies two steps that
     take one fresh name only in its closing suffix, and only when that closes
@@ -665,11 +672,23 @@ Limitations:
   (`¬ Holds`), are proved by a witness trace, which the kernel checks: the
   replay of its steps, the uniqueness of its fresh names, and the formula on its
   labels, by an evaluator proved sound (`TraceEval`, `Witness`). `certify` builds
-  the trace: it searches for a proof of the opposite all-traces lemma, and
-  closes the goal with the trace of the first open leaf that gives one, with the
-  limits of attack extraction above. It proves the exists-trace lemmas whose
-  leaves need no collision (an initiator starts a run), and not yet
-  `minimal.spthy`'s `executable`, whose witness stays written out by hand.
+  the trace: it searches for a proof of the opposite all-traces lemma over
+  non-redundant traces, and closes the goal with the trace of the first open
+  leaf that gives one, with the limits of attack extraction above. A
+  non-redundant trace is a trace, so that search needs no bridge and the goal
+  may mention `KU`. When the search proves the opposite lemma, no non-redundant
+  trace proves the goal; for a formula the bridge of §8 does not apply to, that
+  says nothing about every trace, the report says so, and the trace is written
+  out by hand (`KU(x) @ i & KU(x) @ j ⇒ i = j` fails on the trace with two `pub`
+  steps for one name, which no search over non-redundant traces finds). It
+  proves the exists-trace lemmas whose leaves need no collision (an initiator
+  starts a run), and not yet `minimal.spthy`'s `executable`, whose witness stays
+  written out by hand. `certify` proves the same goals stated over non-redundant
+  traces (`SatNonRedundant`, `¬ HoldsNonRedundant`), where the kernel also
+  evaluates the built-in criteria on the trace (`Witness.nonRedundantB`). That
+  covers the built-in criteria without normal construction: for a model over
+  Diffie-Hellman or xor, and for criteria of a model's own, `certify` refuses
+  such a goal, and `witness` takes none of them.
   `witness w` checks a trace the user writes out. The evaluator decides guarded
   formulas: a message quantifier needs a guard (an action, or an equation whose
   other side is fixed) in which its variable occurs at a position that
@@ -765,9 +784,9 @@ criteria keep are its *non-redundant* traces: Tamarin's normal-form conditions
 (CSF'12, §V-C, N1–N7) are redundancy criteria in this sense, and its normal
 dependency graphs are the non-redundant traces.
 
-Tamalean states every lemma over every trace (`ModuloTheory.Holds`), whether it
-is written with `tamarinProperty`, read from a `.spthy` file, or written by
-hand. For a formula that mentions no `KU` action, whose time quantifiers are all
+A lemma written with `tamarinProperty` or read from a `.spthy` file is stated
+over every trace (`ModuloTheory.Holds`). For a formula that mentions no `KU`
+action, whose time quantifiers are all
 guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
 Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
 silent steps, which such a formula cannot see (Tamarin's Lemma 19; the bridge is
@@ -776,21 +795,58 @@ readings may differ:
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
-  (`certify` must fail on it, and does), which `certify` proves over
-  the model's non-redundant traces (both in `Tamalean/Test/Redundancy/Pairing.lean`), as is
+  (`certify_all_traces`, which proves over every trace, fails on it), which
+  `certify` proves over the model's non-redundant traces (both in `Tamalean/Test/Redundancy/Pairing.lean`), as is
   `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` in a model that sends `h('c')`
   (`Tamalean/Test/Redundancy/FreshNames.lean`), and so is `KU(x) @ i & KU(x) @ j ⇒ i = j` (`Tamalean/Test/Redundancy/Merges.lean`);
   the first one also over the non-redundant traces of a Diffie-Hellman model and of
   an xor model whose constructions can cancel to a pair (`Tamalean/Test/Redundancy/NormalConstruction.lean`);
 - an exists-trace lemma with `KU` is at most as strong as Tamarin's.
 
-A lemma can be stated by hand over the model's non-redundant traces, as a
-fallback for Tamarin's exact reading:
-`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
-`Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples). There is no DSL or `.spthy` syntax for
-it. It refers to the criteria of the `HasRedundancyCriteria` instance in scope,
-so what such a theorem means depends on the criteria the model declares; a
-lemma stated over every trace never does.
+**Which tactic proves which statement.** `certify` and the tactics that work by
+hand (`check`, `check_open`, `check_open_partial`, `refute_enter` and the step
+tactics) search and check over non-redundant traces only. A statement over
+non-redundant traces is entered as it is, and a lemma over every trace is taken
+there through the bridge. Where the bridge does not apply (the formula mentions
+`KU`, has a time point no action guards, or is not closed; or the model
+declares no criteria), the tactic refuses the goal at once, before any search,
+and names the reason and two ways forward:
+
+- state the lemma over the model's non-redundant traces,
+  `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
+  `Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples), which is
+  Tamarin's reading of it. There is no DSL or `.spthy` syntax for it: a lemma
+  with `KU` read from a file stays a statement over every trace, and its
+  statement over non-redundant traces is written by hand. It refers to the
+  criteria of the `HasRedundancyCriteria` instance in scope, so what such a
+  theorem means depends on the criteria the model declares; a lemma stated over
+  every trace never does;
+- prove it over every trace with `certify_all_traces`: the same search without
+  redundancy criteria, and the kernel checking its plan with `checkPlan`.
+  Tamarin has no counterpart: it proves a lemma over its normal dependency
+  graphs alone. The tactic only proves. It builds no trace, so the sources it
+  runs with need only cover every case, and when its search ends in a leaf with
+  nothing left to do, its report points back to `certify`, on the negated goal
+  or on the lemma stated over non-redundant traces.
+
+Limits of this split:
+
+- a lemma stated over non-redundant traces cannot yet be reused by another
+  search (`with [...]`): a reusable lemma has to hold on every valid trace
+  (`ReusableLemma.Holds`). A lemma proved over every trace can, whether `certify`
+  proved it through the bridge or `certify_all_traces` proved it there. So the
+  lemmas on `KU` that are reused (`secrecy_KU`, `first_message_KU`, …) keep their
+  statements over every trace and are proved by `certify_all_traces`;
+- the bridge's side condition asks for an action at every time point. A time
+  point that an equality alone fixes
+  (`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j`), which the property DSL accepts
+  as Tamarin's guardedness does, is not bridgeable: `certify` refuses that lemma,
+  which it proved before it worked over non-redundant traces alone, and
+  `certify_all_traces` proves it;
+- there are no step tactics over every trace: a proof by hand is over
+  non-redundant traces;
+- a goal that a trace proves is `certify`'s, over every trace and over
+  non-redundant traces (§6); `certify_all_traces` refuses it.
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
 `RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
@@ -1011,13 +1067,13 @@ which describe traces; the checker's soundness takes the criteria. The proof sea
 the evidence (it merges and splits eagerly, below), and `certify` closes a leaf by a
 pattern (below).
 
-The tactics decide once per goal which traces to refute it over. A bridgeable
-lemma of a model with a `HasRedundancyCriteria` instance, and a statement over
-non-redundant traces, are entered over non-redundant traces by `refute_enter`
-(which has no plan) and `check_open_partial` (whose open leaves the user
-proves), with the hypothesis `hnonredundant : R.NonRedundant dt` in scope; their
-proofs then go through `leavesClosedR_sound` and, for a lemma over every trace,
-the bridge. `certify` searches such a goal over its non-redundant traces. Before any
+`certify` and the tactics that work by hand enter every goal over non-redundant
+traces, with the hypothesis `hnonredundant : R.NonRedundant dt` in scope of the
+step tactics and of the leaves `check_open_partial` leaves to the user; their
+proofs go through `checkPlanR_sound` (`leavesClosedR_sound`,
+`checkReductionPrunedR_step`) and, for a lemma over every trace, the bridge,
+whatever the plan uses. Which traces a goal is refuted over follows from the
+tactic and is never read off a plan. `certify` searches over those traces. Before any
 other move it merges two slots that log one `KU` (a younger one into the oldest), as
 Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
 by the older one's; to that end it logs a reachable `KU(t)` of a term the context
@@ -1038,27 +1094,14 @@ that sends `h('c')`, as Tamarin does (`Tamalean/Test/Redundancy/FreshNames.lean`
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge
-never fires in a search today (a hand-written plan can use it). `certify`, `check`
-and `check_open` prove a goal over every trace
-unless the plan uses a reduction that needs non-redundant traces
-(`Plan.needsNonRedundant`: it splits a pair or merges two slots) or, for `certify`,
-closes a leaf by a pattern (the compiled checker decides it after the search,
-`Search.checksOverEveryTrace`): only such a plan is checked with `checkPlanR`, over
-the non-redundant traces, and any
-other plan's proof does not go through them (a statement over
-non-redundant traces is then proved through `holdsNonRedundant_of_holds`). Every
-other goal, a lemma that mentions `KU` among them, is refuted over every trace;
-when `certify` fails on a lemma over every trace that the bridge does not apply to,
-of a model whose criteria have hooks, its report says why the bridge does not
-apply and how to state the lemma over non-redundant traces
-(`ModuloTheory.HoldsNonRedundant`), Tamarin's reading of a lemma on `KU`. The note
-is decided from the statement: no second search runs for it, so it does not say
-whether that statement holds. `set_option
-tamalean.redundancyBridge false` switches the bridge off, for debugging and
-regression comparison only; `set_option tamalean.certifyStats true`, off by default,
-has `certify` and `certify_leaf` log the size of the plans they check, their eager
-splits and merges, and the traces they are checked over, for measurements only (the
-proof is the same).
+never fires in a search today (a hand-written plan can use it).
+`certify_all_traces` runs the same search with the data of no criteria, where it
+neither splits eagerly, merges nor orders and closes no leaf by a pattern, and
+its plan is one `checkPlan` accepts over every trace. `set_option
+tamalean.certifyStats true`, off by default,
+has `certify`, `certify_all_traces` and `certify_leaf` log the size of the plans
+they check, their eager splits and merges, and the traces they are checked over,
+for measurements only (the proof is the same).
 
 ## 9. Trace reasoning not currently automated
 
@@ -1098,6 +1141,10 @@ In `Tamalean.Examples.Minimal`:
 - the weaker first target
   `Secret(A,B,s) -> not (Ex #j. K(s)@#j) | (Ex X #r. Reveal(X)@#r)`
   (`nonceSecrecyWoHonestyProperty`) is proved by `certify` too;
+- three lemmas on the attacker's knowledge of the messages' payloads
+  (`first_message_payload`, `first_payload_pair`, `reply_payload_pair`) mention
+  `KU`, which the bridge of §8 does not take to non-redundant traces: they are
+  proved over every trace, as stated, by `certify_all_traces`;
 - MinimalPSK has no hand-written sources and no stored plans: no proof in
   `CertifiedProofs.lean` has a `using` clause, so that file is the regression of
   the derived sources. The plan-taking tactics (`check`, `check_open`,
