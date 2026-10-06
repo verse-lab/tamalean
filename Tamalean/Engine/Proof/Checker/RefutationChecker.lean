@@ -514,21 +514,45 @@ def checkRewriteFactReduction (ctx : Ctx Sig) (F : GFactPattern Sig)
         some [Constraint.factInState (F.replaceP src dst) slot :: ctx]
       else none
 
+/-- The equation `lhs = rhs` of the context, read after the context's definitions are
+substituted into its sides (`ctxDefs`): two applications of one symbol, at which the gate
+allows a decomposition, give the equations of their arguments; and when one of the substituted
+sides is a metavariable, the equation of the two is added.  That one needs no gate: it holds
+as the context's equation does, and the context's definitions then read it as the definition
+of that metavariable, which the equation as recorded could not be, its own metavariable having
+a definition already. -/
+def decomposeResolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (lhs rhs : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+  if ctx.contains (Constraint.eqTerm lhs rhs) || ctx.contains (Constraint.eqTerm rhs lhs) then
+    let defs := ctxDefs registry.theory ctx
+    match resolveN defs (defs.length + 1) lhs, resolveN defs (defs.length + 1) rhs with
+    | .func f as, .func g bs =>
+        if sharpTermGate registry (.func f as) && decide (f = g ∧ as.length = bs.length) then
+          some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+        else none
+    | .metaVar a, r => some [Constraint.eqTerm (.metaVar a) r :: ctx]
+    | l, .metaVar b => some [Constraint.eqTerm l (.metaVar b) :: ctx]
+    | _, _ => none
+  else none
+
 /-- The `decomposeTermEq lhs rhs` reduction: a context equation between two
-same-headed function applications yields the per-argument equations. -/
+same-headed function applications yields the per-argument equations.  An equation one side of
+which the context records as no application is read after the context's definitions are
+substituted (`decomposeResolved`): Tamarin keeps its equations solved, so every equation it
+decomposes is one between substituted sides. -/
 def checkDecomposeTermEqReduction (registry : GRuleRegistry Sig)
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) :
     Option (List (Ctx Sig)) :=
-  if sharpTermGate registry lhs &&
-      (ctx.contains (Constraint.eqTerm lhs rhs)
-      || ctx.contains (Constraint.eqTerm rhs lhs)) then
-    match lhs, rhs with
-    | .func f as, .func g bs =>
+  match lhs, rhs with
+  | .func f as, .func g bs =>
+      if sharpTermGate registry (.func f as) &&
+          (ctx.contains (Constraint.eqTerm (.func f as) (.func g bs))
+          || ctx.contains (Constraint.eqTerm (.func g bs) (.func f as))) then
         if f = g ∧ as.length = bs.length then
           some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
         else none
-    | _, _ => none
-  else none
+      else none
+  | _, _ => decomposeResolved registry ctx lhs rhs
 
 /-- The body of an openable time existential: a conjunction of signed atoms. -/
 def conjSignedAtoms : NNFFormula Sig → Option (List (Bool × FormulaAtom Sig))

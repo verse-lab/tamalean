@@ -2580,6 +2580,129 @@ theorem producer_sound (registry : GRuleRegistry Sig)
             refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
             exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
 
+/-- A positive equation of the context, in either orientation, holds modulo the theory. -/
+theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {lhs rhs : Sig.GTermPattern}
+    (h : (ctx.contains (Constraint.eqTerm lhs rhs)
+      || ctx.contains (Constraint.eqTerm rhs lhs)) = true) :
+    registry.theory.TermEq (lhs.eval tv) (rhs.eval tv) := by
+  simp only [Bool.or_eq_true] at h
+  rcases h with h | h
+  · have hmem := henv _ (List.contains_iff_mem.mp h)
+    simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hmem
+  · have hmem := henv _ (List.contains_iff_mem.mp h)
+    exact (by simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
+      FormulaAtom.evalT] using hmem :
+        registry.theory.TermEq (rhs.eval tv) (lhs.eval tv)).symm
+
+/-- **`decomposeResolved` soundness**: substituting the context's definitions keeps both sides
+of its equation as they are modulo the theory (`resolveN_sound`); two applications of one
+symbol under the gate have equal arguments (`sharpTermGate_decompose`), and the equation of
+the substituted sides holds as the equation does. -/
+theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
+    (hred : decomposeResolved registry ctx lhs rhs = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [decomposeResolved] at hred
+  split_ifs at hred with hcontains
+  have hdefs := ctxDefs_sound registry henv
+  -- the substituted sides are equal modulo the theory
+  have heq : registry.theory.TermEq
+      ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+        lhs).eval tv)
+      ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+        rhs).eval tv) := by
+    have h := eqTerm_mem_sound registry henv hcontains
+    unfold GTheory.TermEq at h ⊢
+    rw [resolveN_sound registry.theory tv hdefs, resolveN_sound registry.theory tv hdefs]
+    exact h
+  have hone : ∀ l r : Sig.GTermPattern, registry.theory.TermEq (l.eval tv) (r.eval tv) →
+      ∃ ctx' ∈ [Constraint.eqTerm l r :: ctx], CtxRealized registry dt ctx' := by
+    intro l r hlr
+    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlr
+    · exact henv c hc
+  generalize resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+    lhs = l at hred heq
+  generalize resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+    rhs = r at hred heq
+  have hdecompose : ∀ (f g : Sig.FunSym) (as bs : List Sig.GTermPattern),
+      registry.theory.TermEq ((GTermPattern.func f as).eval tv)
+        ((GTermPattern.func g bs).eval tv) →
+      (if (sharpTermGate registry (.func f as) && decide (f = g ∧ as.length = bs.length)) = true
+        then some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+        else none) = some ctxs →
+      ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    intro f g as bs heq hred
+    split_ifs at hred with hgate
+    simp only [Option.some.injEq] at hred
+    subst hred
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
+    obtain ⟨hgate, rfl, _hlen⟩ := hgate
+    have hargs := sharpTermGate_decompose hgate tv heq
+    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
+      simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+      exact zip_apply_eq_of_map_eq _ _ as bs hargs e.1 e.2 hemem
+    · exact henv c hc
+  cases l with
+  | metaVar a =>
+      simp only [Option.some.injEq] at hred
+      subst hred
+      exact hone _ _ heq
+  | func f as =>
+      cases r with
+      | func g bs => exact hdecompose f g as bs heq hred
+      | metaVar b =>
+          simp only [Option.some.injEq] at hred
+          subst hred
+          exact hone _ _ heq
+      | concrete _ => simp at hred
+  | concrete t =>
+      cases r with
+      | metaVar b =>
+          simp only [Option.some.injEq] at hred
+          subst hred
+          exact hone _ _ heq
+      | func _ _ | concrete _ => simp at hred
+
+/-- **`decomposeTermEq` soundness**: an equation the context records between two applications
+of one symbol under the gate has equal arguments modulo the theory
+(`sharpTermGate_decompose`); any other is read after the context's definitions are substituted
+(`decomposeResolved_sound`). -/
+theorem decomposeTermEq_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.decomposeTermEq lhs rhs) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkReduction, checkDecomposeTermEqReduction] at hred
+  split at hred
+  · rename_i f as g bs
+    split_ifs at hred with hcond hfg
+    simp only [Option.some.injEq] at hred
+    subst hred
+    simp only [Bool.and_eq_true] at hcond
+    obtain ⟨hgate, hcontains⟩ := hcond
+    obtain ⟨rfl, _hlen⟩ := hfg
+    have hargs := sharpTermGate_decompose hgate tv (eqTerm_mem_sound registry henv hcontains)
+    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    intro c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
+      simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+      exact zip_apply_eq_of_map_eq _ _ as bs hargs e.1 e.2 hemem
+    · exact henv c hc
+  · exact decomposeResolved_sound registry ctx lhs rhs ctxs hred tv iv henv
+
 /-- **`producerAt` soundness**: `producer_sound`, for the occurrence of the fact at the named
 slot. -/
 theorem producerAt_sound (registry : GRuleRegistry Sig)
@@ -3204,55 +3327,7 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
       · simp only [ite_eq_right hcond] at hred
         exact absurd hred (by simp)
   | decomposeTermEq lhs rhs =>
-    simp only [checkReduction, checkDecomposeTermEqReduction] at hred
-    by_cases hcond : (sharpTermGate registry lhs &&
-        (ctx.contains (Constraint.eqTerm lhs rhs)
-          || ctx.contains (Constraint.eqTerm rhs lhs))) = true
-    · simp only [ite_eq_left hcond] at hred
-      simp only [Bool.and_eq_true] at hcond
-      obtain ⟨hgate, hcontains⟩ := hcond
-      have heq : registry.theory.TermEq (lhs.eval tv) (rhs.eval tv) := by
-        simp only [Bool.or_eq_true] at hcontains
-        rcases hcontains with h | h
-        · have hmem := henv _ (by
-            simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
-          have hterm : registry.theory.TermEq (lhs.eval tv) (rhs.eval tv) := by
-            simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
-              FormulaAtom.evalT] using hmem
-          exact hterm
-        · have hmem := henv _ (by
-            simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
-          have hterm : registry.theory.TermEq (rhs.eval tv) (lhs.eval tv) := by
-            simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
-              FormulaAtom.evalT] using hmem
-          unfold GTheory.TermEq at hterm ⊢
-          exact hterm.symm
-      cases lhs with
-      | metaVar _ => simp at hred
-      | concrete _ => simp at hred
-      | func f as =>
-        cases rhs with
-        | metaVar _ => simp at hred
-        | concrete _ => simp at hred
-        | func g bs =>
-          by_cases hfg : f = g ∧ as.length = bs.length
-          · simp only [ite_eq_left hfg, Option.some.injEq] at hred
-            subst hred
-            obtain ⟨rfl, _hlen⟩ := hfg
-            have hargs := sharpTermGate_decompose hgate tv heq
-            refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
-            intro c hc
-            rcases List.mem_append.mp hc with hc | hc
-            · rw [List.mem_map] at hc
-              obtain ⟨e, hemem, rfl⟩ := hc
-              simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
-                FormulaAtom.evalT]
-              exact zip_apply_eq_of_map_eq _ _ as bs hargs e.1 e.2 hemem
-            · exact henv _ hc
-          · simp only [ite_eq_right hfg] at hred
-            exact absurd hred (by simp)
-    · simp only [ite_eq_right hcond] at hred
-      exact absurd hred (by simp)
+      exact decomposeTermEq_sound registry refs ctx lhs rhs ctxs hred tv iv henv
   | openExistsFormula phi =>
     simp only [checkReduction, checkOpenExistsFormula] at hred
     by_cases hm : Constraint.formula phi ∈ ctx

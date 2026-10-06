@@ -164,7 +164,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   replaced by `dst`, at the same state slot. -/
   | rewriteFact (F : GFactPattern Sig) (src dst : Sig.GTermPattern)
   /-- Decompose one context equation between two same-headed function
-  applications into their per-argument equations. -/
+  applications into their per-argument equations.  When a side of the equation is no
+  application as the context records it, the sides are read after the context's definitions are
+  substituted (`ctxDefs`): two applications of one symbol are decomposed, and when one of the
+  two is then a metavariable, the equation of the substituted sides is added, which defines
+  it. -/
   | decomposeTermEq (lhs rhs : Sig.GTermPattern)
   /-- Open a positive time existential whose body is a conjunction of signed
   atoms, introducing every atom at a fresh witness slot. -/

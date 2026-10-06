@@ -15,6 +15,8 @@ where it must refuse.
 * `instanceEq`: two instances of one rule at one step, equated fact by fact, where the rule has
   one pattern for the two facts, and not where it has two;
 * `splitNotBefore`: the case split of a negated ordering;
+* `decomposeTermEq` on an equation one side of which is no application as recorded: it is read
+  after the context's definitions are substituted.
 -/
 
 namespace Tamalean.Test.Checker.LeafReductions
@@ -110,6 +112,82 @@ example : checkPlan freeReg [] [nlt 0 1, nlt 1 0, ne 1 0]
 
 end NotBefore
 
+/-! ## An equation on its substituted sides -/
+
+section Resolved
+
+open Tamalean.Test.Checker.OpenEquality (sig freeReg acReg)
+
+private abbrev P := sig.GTermPattern
+private def mv (i : Nat) : P := .metaVar ⟨i⟩
+private def g : P := .concrete (.const "g")
+private def pr (s t : P) : P := .func .pair [s, t]
+private def un (s t : P) : P := .func .mun [s, t]
+
+/-- `?1 = <?0, g>`, and then `?1 = <<?0, g>, g>`.  The first defines `?1`, so the second is no
+definition, and as it is recorded it has nothing to decompose.  With the definition
+substituted it is `<?0, g> = <<?0, g>, g>`, an equation between two pairs. -/
+def twiceDefined : Ctx sig :=
+  [Constraint.eqTerm (mv 1) (pr (pr (mv 0) g) g), Constraint.eqTerm (mv 1) (pr (mv 0) g)]
+
+example : checkReduction freeReg [] twiceDefined (.decomposeTermEq (mv 1) (pr (pr (mv 0) g) g)) =
+    some [[Constraint.eqTerm (mv 0) (pr (mv 0) g), Constraint.eqTerm g g] ++ twiceDefined] := by
+  decide
+
+/-- Neither side of the first component's equation, `?0 = <?0, g>`, has a solution: the occurs
+check closes the branch, which no closer does before the decomposition. -/
+example : checkCloserT freeReg twiceDefined .contra = false := by decide
+
+example : checkPlan freeReg [] twiceDefined
+    (.reduce (.decomposeTermEq (mv 1) (pr (pr (mv 0) g) g)) [.close .contra]) = true := by decide
+
+/-- The equation may be named in either orientation. -/
+example : (checkReduction freeReg [] twiceDefined
+    (.decomposeTermEq (pr (pr (mv 0) g) g) (mv 1))).isSome = true := by decide
+
+/-- `?2 = ?1`, and then `?2 = <g, g>`: the second is no definition of `?2`, which has one, nor
+of `?1`, which it does not mention.  With the definition substituted it is `?1 = <g, g>`, which
+is added, and which the definitions then read: `?2` is `<g, g>`. -/
+def aliased : Ctx sig := [Constraint.eqTerm (mv 2) (pr g g), Constraint.eqTerm (mv 2) (mv 1)]
+
+example : resolveN (ctxDefs freeReg.theory aliased) 3 (mv 2) = mv 1 := by decide
+
+example : checkReduction freeReg [] aliased (.decomposeTermEq (mv 2) (pr g g)) =
+    some [Constraint.eqTerm (mv 1) (pr g g) :: aliased] := by decide
+
+example : resolveN (ctxDefs freeReg.theory (Constraint.eqTerm (mv 1) (pr g g) :: aliased)) 3
+    (mv 2) = pr g g := by decide
+
+/-- An equation the context records between two applications is decomposed as it stands, as
+before. -/
+example : checkReduction freeReg []
+      [Constraint.eqTerm (pr (mv 0) g) (pr g (mv 1)), Constraint.eqTerm (mv 0) (mv 1)]
+      (.decomposeTermEq (pr (mv 0) g) (pr g (mv 1))) =
+    some [[Constraint.eqTerm (mv 0) g, Constraint.eqTerm g (mv 1),
+      Constraint.eqTerm (pr (mv 0) g) (pr g (mv 1)), Constraint.eqTerm (mv 0) (mv 1)]] := by
+  decide
+
+/-- It is refused for an equation the context does not have; for substituted sides with two
+symbols; and for two applications of a symbol at which the theory does not normalize
+argument-wise: `g ∪ ?0 = ?0 ∪ g` holds for every `?0` under the AC carrier. -/
+example : checkReduction freeReg [] twiceDefined (.decomposeTermEq (mv 1) (pr g g)) = none := by
+  decide
+
+example : checkReduction freeReg []
+    [Constraint.eqTerm (mv 1) (un g g), Constraint.eqTerm (mv 1) (pr g g)]
+    (.decomposeTermEq (mv 1) (un g g)) = none := by decide
+
+example : checkReduction acReg []
+    [Constraint.eqTerm (mv 1) (un (mv 0) g), Constraint.eqTerm (mv 1) (un g (mv 0))]
+    (.decomposeTermEq (mv 1) (un (mv 0) g)) = none := by decide
+
+/-- Under the free theory the same equation is decomposed. -/
+example : (checkReduction freeReg []
+    [Constraint.eqTerm (mv 1) (un (mv 0) g), Constraint.eqTerm (mv 1) (un g (mv 0))]
+    (.decomposeTermEq (mv 1) (un (mv 0) g))).isSome = true := by decide
+
+end Resolved
+
 /-! ## Two instances of one rule at one step -/
 
 section InstanceEq
@@ -204,6 +282,12 @@ info: 'Tamalean.Core.Refutation.Checker.splitNotBefore_sound' depends on axioms:
 -/
 #guard_msgs in
 #print axioms splitNotBefore_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.decomposeTermEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms decomposeTermEq_sound
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.checkPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
