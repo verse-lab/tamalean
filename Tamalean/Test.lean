@@ -35,6 +35,7 @@ import Tamalean.Test.Search.RefutationSearch
 import Tamalean.Test.Search.SolvedCheck
 import Tamalean.Test.Search.SolvedCheckHarness
 import Tamalean.Test.Semantics.CollapseCounterexample
+import Tamalean.Test.Semantics.ConstraintEval
 import Tamalean.Test.Semantics.DHNormalization
 import Tamalean.Test.Semantics.FrStep
 import Tamalean.Test.Semantics.FreshLabel
