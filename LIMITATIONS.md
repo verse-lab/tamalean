@@ -358,9 +358,11 @@ model, none of them in a lemma stated over every trace that does not mention
   solver extends a deconstruction chain from the `KD` of a union by one
   element at a time (`solveChain`); Tamalean's `d_mun` concludes every
   sub-multiset, as the rule does modulo AC. No lemma's verdict depends on it
-  (the rule logs nothing, and a `KD` fact is in no lemma), and nothing chases
-  a `KD` through a union yet: a multiset model's sources are the exposure
-  analysis's, which name outputs and no deconstruction chain (below).
+  (the rule logs nothing, and a `KD` fact is in no lemma), and no search
+  chases a `KD` through a union: a multiset model's sources are the exposure
+  analysis's, which name outputs and no deconstruction chain (below), and the
+  checker's chain reductions, whose case for `d_mun` covers every split of the
+  union, are steps of plans written by hand (§3.2).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -733,8 +735,13 @@ What exists:
   (`GRuleRegistry.kdFromOutputsB`). The kernel decides that once per model: the
   frontend registers it in the evidence of the model's criteria
   (`ReductionEvidence.kdChains`), and the flag enables both reductions. Every registry
-  of the examples and the tests passes, by evaluation (54 of 54, among them the models
-  over Diffie-Hellman, xor and multisets and those with ground equations);
+  of the examples and the tests passes, by evaluation (66 of 66, among them the models
+  over Diffie-Hellman, xor and multisets and those with ground equations), and the
+  evidence of each of the 59 models the frontend generates records it. That includes
+  the nine over multiset union, whose evidence is the union criteria's
+  (`Builtin.unionEvidence`): the fact is about the registry, the reductions read no
+  criterion, and the union deconstruction `d_mun` has the shape of a deconstruction
+  rule;
 - `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand, the secrecy
   lemma of two models on which `certify` stops at "no source", as Tamarin 1.10.0
   verifies them: one that sends a received message on under a key, whose decryption
@@ -778,7 +785,10 @@ Where the cases of `chainStep` differ from Tamarin's:
 - Tamarin excludes some pairs of consecutive rules (two exponentiations, two steps of
   an xor rule), and computes the rules of a chain that starts at a multiset union
   from the term. Neither is done: over an equational builtin the reduction has one
-  case per rule of the shape, which is sound, and more than Tamarin has.
+  case per rule of the shape, which is sound, and more than Tamarin has. At a union
+  that is one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the chain's
+  start as a whole (the union is not argument-wise), so that it stands for every split
+  of the union modulo AC; no plan of the tests takes it.
 
 ## 4. Formula reductions and contradiction checking
 
