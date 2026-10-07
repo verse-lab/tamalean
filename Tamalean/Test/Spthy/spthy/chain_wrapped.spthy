@@ -1,0 +1,26 @@
+/*
+  A received message, wrapped under a key the attacker has and sent on: a test model for the
+  chain reductions (Tamalean/Test/Checker/KdChains.lean).  The output of `Wrap` has a message
+  variable below a constructor, so a chain that starts at it takes one deconstruction step and
+  then starts at `KD(x)`.  Tamarin 1.10.0 verifies `secret`; with `--open-chains=0`, which keeps
+  the chains in the proof, the branch of `Wrap` reads
+  `solve( (#vl, 0) ~~> (#vk, 0) ) case d_0_sdec by contradiction /* cyclic */`.
+*/
+theory ChainWrapped
+begin
+
+builtins: symmetric-encryption
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k), Out(~k) ]
+
+rule Wrap:
+  [ In(x), !Key(k) ] --[ Wrapped(x) ]-> [ Out(senc(x, k)) ]
+
+rule Sec:
+  [ Fr(~s) ] --[ Secret(~s) ]-> [ ]
+
+lemma secret:
+  "All s #i. Secret(s) @ i ==> not (Ex #j. K(s) @ j)"
+
+end

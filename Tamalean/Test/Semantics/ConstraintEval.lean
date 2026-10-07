@@ -7,9 +7,9 @@ Unit tests of the evaluator of constraints on a witness (`Constraint.holdsB`,
 `Witness.realizesB`, `Tamalean/Engine/Normalized/ConstraintEval.lean`), on MinimalPSK's 17-step
 happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
 
-* a context with a constraint of every kind, which the happy path realizes under valuations
-  written by hand, as data (`Witness.Realization`);
-* for every kind, a constraint the happy path does not satisfy under them;
+* a context with a constraint of every kind but a chain, which the happy path realizes under
+  valuations written by hand, as data (`Witness.Realization`);
+* for every one of those kinds, a constraint the happy path does not satisfy under them;
 * the statement that no step lies between two slots, which the formula evaluator does not
   decide, and which is decided by what it says;
 * a state beyond the trace, which is the state after its last step, and a step beyond it, which
@@ -19,7 +19,9 @@ happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
   (`Witness.realized_of_realizesB`), by four kernel evaluations.
 
 The evaluator on the traces the construction builds from the open leaves of a search is in
-`Tamalean/Test/Search/SolvedCheck.lean`.
+`Tamalean/Test/Search/SolvedCheck.lean`.  A chain of deconstruction steps (`Constraint.kdChain`)
+is decided on a trace that has one, in `Tamalean/Test/Checker/KdChains.lean`: the happy path
+has no deconstruction step.
 -/
 
 namespace Tamalean.Test.Semantics.ConstraintEval
@@ -48,10 +50,11 @@ private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 
 
 /-! ## A context the happy path realizes -/
 
-/-- A constraint of every kind: the step that registers the key, with its rule, its premise,
-its conclusion and its action; the key's sort; the persistent key and the output of the first
-message in a state; the attacker's knowledge of that message, logged at a step and in the state
-right after it; an ordering; a universal; and the initiator's last state, beyond the trace. -/
+/-- A constraint of every kind but a chain: the step that registers the key, with its rule, its
+premise, its conclusion and its action; the key's sort; the persistent key and the output of the
+first message in a state; the attacker's knowledge of that message, logged at a step and in the
+state right after it; an ordering; a universal; and the initiator's last state, beyond the
+trace. -/
 private def ctx : Ctx S :=
   [.ruleAt registerPsk ⟨0⟩,
    .frPremise (mv 0) ⟨0⟩,
