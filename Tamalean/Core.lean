@@ -16,8 +16,6 @@ import Tamalean.Core.Proof.Sources.CyclicCover
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.FullAttacker.Registry
-import Tamalean.Core.FullAttacker.Inclusion
 import Tamalean.Core.Theory.DestructorConservativeSound
 import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Proof.Sources.ConstructorSourcesSound
@@ -60,6 +58,9 @@ import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
+import Tamalean.Core.FullAttacker.Registry
+import Tamalean.Core.FullAttacker.Inclusion
+import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
