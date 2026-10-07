@@ -230,7 +230,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   (`openGoals`, `Goals.hs`).  It is sound only on the traces a model's redundancy criteria keep,
   where no pair is coerced from deconstruction knowledge (Tamarin's normal-form condition N2):
   the checker over every trace rejects it, and the checker over non-redundant traces accepts it
-  for the heads the criteria's evidence names (`ReductionEvidence.transparent`). -/
+  for the heads the criteria's evidence names (`ReductionEvidence.transparent`).  At a union
+  symbol the evidence names (`ReductionEvidence.unions`) the same reduction adds the `KU` of
+  the union's elements, as `insertAction` does for a union (`checkKuUnionReduction`). -/
   | kuImplicit (t : Sig.GTermPattern) (j : TimeMetaId)
   /-- **The merge of two logged `KU` of one term**: the context's `KU t` logged at `#i` and at
   `#j` was logged by one step, so `#i = #j`.  Tamarin's simplifier merges the two nodes

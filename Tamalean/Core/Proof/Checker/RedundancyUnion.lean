@@ -1,0 +1,1117 @@
+import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+import Tamalean.Core.Normalized.UnionDeconstruction
+
+/-!
+# Union elements: the redundancy criterion of a union
+
+In Tamarin's constraint solving the attacker's knowledge of a multiset union is knowledge of its
+elements.  A `KU` action of a union is never solved by a rule instance in trace mode (`openGoals`,
+`Theory/Constraint/Solver/Goals.hs`: "handled by `insertAction`"; the construction rule `c_union`
+"is never applied in trace mode", `Theory/Tools/IntruderRules.hs`).  Instead `insertAction`
+(`Theory/Constraint/Solver/Reduction.hs`) adds, for a `KU` action of `m₁ ++ … ++ mₙ` at a node,
+the `KU` action of every argument `mₖ` of the flattened union at an earlier node (`requiresKU`),
+and does so again when a substitution changes the term (`substGoals`).  Nothing else is asked of
+a union: `illegalCoerce` (`solveChain`, `Goals.hs`) rules out a `coerce` of a pair, an inverse or
+a product, and has no clause for a union.
+
+So Tamarin's condition is, on a ground trace: **a step that logs `KU` of a union comes after
+steps that log the `KU` of each of its elements**, the arguments of the flattened union, none of
+them a union.  `tamarin-prover` 1.10.0 confirms it (`Tamalean/Test/Redundancy/UnionElements.lean`
+has the verdicts): the elements of a known union are known before it, a known union of three
+elements needs no known union of two, and no trace coerces a received union before its elements
+are known.
+
+This file states it as a redundancy criterion for a union symbol `u` of the model's carrier
+(`GTheory.UnionCarrier`), on top of pairing and the merges (`Builtin.criteria registry heads`):
+
+* **The criterion** (`ElementsFirst u`): every step that logs `KU t` for an application `t` of
+  `u` comes after steps that log `KU e` for each element `e` of `t` (`unionElements`: `AC.bag`,
+  the flattened arguments of a normal form).
+* **The redundancy elimination** (`unionEliminate`).  The attacker's construction rule at `u`
+  reads `KU` of two terms whose elements are the union's, and those were logged with their own
+  elements before them; so only a `coerce` of a union can log it before its elements
+  (`elementsFirst_of_coerce`).  The first pass (`unionInsert`) replaces each `coerce` of a union
+  `u(b, e)` by a derivation that makes its elements known first (`unionDeriveKU`): the union
+  deconstruction takes `b` out and `b` is derived the same way, then `e`, and then the union is
+  coerced.  A transparent application met on the way (a pair) is projected, derived from its
+  components and rebuilt, as pairing's elimination does, so no pair is coerced.  The derivation
+  concludes what the `coerce` concluded from facts it had, and logs only `KU` actions.  It may
+  derive a fact the trace also derives elsewhere, so the merges' eliminations run again after it;
+  they drop a step only when an earlier step concluded what it derives, which that step also
+  logged, so they keep the criterion (`elementsFirst_mergeEliminate`).
+* **The checker's evidence** (`Builtin.unionEvidence`): eager splitting of a logged `KU` of a
+  union into the `KU` of its elements (`checkKuUnionReduction`), with the criterion itself as its
+  certificate, next to the eager splitting of pairs and the merges.  There is no forbidden
+  pattern: Tamarin has none for a union.
+
+What the criterion asks of a model is `UnionElements.Requirements`, decided once per model: the
+default attacker's shape with the union deconstruction and `coerce`, and the carrier's law for
+`u`.
+
+The attacker's construction rule at a union is binary, as Tamarin's `c_union` is.  A union of
+three elements is therefore built from a union of two, whose `KU` is logged on the way, where
+Tamarin's solver, which never applies `c_union`, sees none (`LIMITATIONS.md`, §3).
+
+The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
+-/
+
+namespace Tamalean.Core
+
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+  Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Logged before -/
+
+/-- Every step `st` of `l` has, for each term `e` it needs (`need st e`), the action `KU e` logged
+by a step before it. -/
+def KUBefore (need : GStep Sig → Sig.GTerm → Prop) (l : GDetailedTrace Sig) : Prop :=
+  ∀ pre st post, l = pre ++ st :: post → ∀ e, need st e → ∃ a ∈ pre, GAction.KU e ∈ a.label
+
+namespace KUBefore
+
+variable {need : GStep Sig → Sig.GTerm → Prop} {l l' : GDetailedTrace Sig}
+
+theorem nil : KUBefore need [] := by
+  intro pre st post h
+  simp at h
+
+theorem of_append_left (h : KUBefore need (l ++ l')) : KUBefore need l :=
+  fun pre st post heq e he => h pre st (post ++ l') (by rw [heq]; simp) e he
+
+theorem append (h : KUBefore need l) (h' : KUBefore need l') : KUBefore need (l ++ l') := by
+  intro pre st post heq e he
+  rcases List.append_eq_append_iff.mp heq with ⟨m, hpre, hm⟩ | ⟨m, hl, hm⟩
+  · obtain ⟨a, ha, hlab⟩ := h' m st post hm e he
+    exact ⟨a, by rw [hpre]; exact List.mem_append_right _ ha, hlab⟩
+  · cases m with
+    | nil =>
+        obtain ⟨a, ha, -⟩ := h' [] st post (by simpa using hm.symm) e he
+        cases ha
+    | cons st' m =>
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hm
+        exact h pre st m hl e he
+
+/-- A step is added at the end, when what it needs is logged before it. -/
+theorem snoc (h : KUBefore need l) {st : GStep Sig}
+    (hst : ∀ e, need st e → ∃ a ∈ l, GAction.KU e ∈ a.label) : KUBefore need (l ++ [st]) := by
+  intro pre st' post heq e he
+  rcases List.eq_nil_or_concat' post with rfl | ⟨post', x, rfl⟩
+  · obtain ⟨rfl, hst'⟩ := List.append_inj' heq rfl
+    obtain rfl : st = st' := by simpa using hst'
+    exact hst e he
+  · have heq' : l ++ [st] = (pre ++ st' :: post') ++ [x] := by simpa using heq
+    exact h pre st' post' (List.append_inj' heq' rfl).1 e he
+
+/-- A step that needs nothing. -/
+theorem singleton {st : GStep Sig} (h : ∀ e, ¬ need st e) : KUBefore need [st] := by
+  simpa using (nil (need := need)).snoc (st := st) fun e he => absurd he (h e)
+
+/-- The same with positions: what the step at `j` needs is logged at a position before `j`. -/
+theorem iff_index : KUBefore need l ↔ ∀ (j : Nat) (hj : j < l.length) (e : Sig.GTerm),
+    need (l[j]'hj) e → ∃ k, ∃ hk : k < l.length, k < j ∧ GAction.KU e ∈ (l[k]'hk).label := by
+  constructor
+  · intro h j hj e he
+    have heq : l = l.take j ++ l[j] :: l.drop (j + 1) := by simp
+    obtain ⟨a, ha, hlab⟩ := h _ _ _ heq e he
+    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
+    have hkj : k < j := by simp at hk; omega
+    exact ⟨k, by omega, hkj, by rwa [List.getElem_take] at hlab⟩
+  · intro h pre st post heq e he
+    subst heq
+    have hj : pre.length < (pre ++ st :: post).length := by simp
+    obtain ⟨k, hk, hkj, hlab⟩ := h pre.length hj e (by simpa using he)
+    rw [List.getElem_append_left hkj] at hlab
+    exact ⟨_, List.getElem_mem hkj, hlab⟩
+
+end KUBefore
+
+/-- What a step that logs `KU` of a union needs: the union's elements. -/
+def unionNeed (u : Sig.FunSym) (st : GStep Sig) (e : Sig.GTerm) : Prop :=
+  ∃ t, GAction.KU t ∈ st.label ∧ e ∈ unionElements u t
+
+/-- What a `coerce` of a union needs: the union's elements. -/
+def coerceNeed (u : Sig.FunSym) (st : GStep Sig) (e : Sig.GTerm) : Prop :=
+  st.lawfulRule = AttackerRules.coerce Sig ∧ e ∈ unionElements u (coerceTerm st)
+
+/-- The criterion, read from the front of the trace. -/
+theorem elementsFirst_iff {u : Sig.FunSym} {l : GDetailedTrace Sig} :
+    ElementsFirst u l ↔ KUBefore (unionNeed u) l := by
+  rw [KUBefore.iff_index]
+  exact ⟨fun h j hj e ⟨t, hlab, he⟩ => h j hj t hlab e he,
+    fun h j hj t hlab e he => h j hj e ⟨t, hlab, he⟩⟩
+
+/-- The elements a step that logs `a` needs: those of the union, for the `KU` of a union. -/
+def actionElements (u : Sig.FunSym) : GAction Sig → List Sig.GTerm
+  | .KU t => unionElements u t
+  | _ => []
+
+/-- **The criterion, in a form decided by evaluation**: at every position, each element of a
+union the step logs is logged by one of the steps before it. -/
+theorem elementsFirst_iff_take {u : Sig.FunSym} {dt : GDetailedTrace Sig} :
+    ElementsFirst u dt ↔ ∀ (j : Nat) (hj : j < dt.length), ∀ a ∈ (dt[j]'hj).label,
+      ∀ e ∈ actionElements u a, ∃ b ∈ dt.take j, GAction.KU e ∈ b.label := by
+  constructor
+  · intro h j hj a ha e he
+    cases a with
+    | KU t =>
+        obtain ⟨k, hk, hkj, hlab⟩ := h j hj t ha e he
+        refine ⟨dt[k], List.mem_iff_getElem.mpr ⟨k, ?_, ?_⟩, hlab⟩
+        · rw [List.length_take]; omega
+        · rw [List.getElem_take]
+    | Fresh _ => cases he
+    | K _ => cases he
+    | ProtoAction _ _ => cases he
+  · intro h j hj t hlab e he
+    obtain ⟨b, hb, hlab'⟩ := h j hj (.KU t) hlab e he
+    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hb
+    have hkj : k < j := by simp at hk; omega
+    exact ⟨k, by omega, hkj, by rwa [List.getElem_take] at hlab'⟩
+
+instance (u : Sig.FunSym) (dt : GDetailedTrace Sig) : Decidable (ElementsFirst u dt) :=
+  decidable_of_iff _ elementsFirst_iff_take.symm
+
+/-! ## What the criterion asks of a registry -/
+
+/-- **What the union criterion asks of a registry**, for the transparent heads `heads` and the
+union symbol `u`, decided once per model: what eager splitting of the heads asks (`SplitFacts`:
+the default attacker followed by protocol rules, `Fr` facts that hold fresh names, a normalizer
+that brings no argument-wise head to the root), `u` a binary constructor with its union
+deconstruction, `coerce`, no transparent head at `u`, and the carrier's law for `u`
+(`GTheory.UnionCarrier`).  The frontend declares it for a model over multiset union. -/
+structure UnionElements.Requirements (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym) : Prop where
+  facts : SplitFacts registry
+  isConstructor : Sig.isDestructor u = false
+  binary : Sig.funArity u = 2
+  coerce : AttackerRules.coerce Sig ∈ registry.rules
+  deconstruct : AttackerRules.kdUnion Sig u isConstructor binary ∈ registry.rules
+  heads_ne : ∀ h ∈ heads, h.f ≠ u
+  carrier : registry.theory.UnionCarrier u
+
+/-! ## The derivation of a `KU` from its `KD`, elements first -/
+
+section Derive
+
+variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+  (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
+
+/-- The union deconstruction that takes the `i`-th of the two parts `parts` of a union out of it,
+as a step. -/
+def unionPartStep (parts : List Sig.GTerm) (i : Nat) : GStep Sig :=
+  AttackerRules.kdUnionStep registry u hu har (parts.getD i (.const ""))
+    (parts.getD (1 - i) (.const ""))
+
+mutual
+/-- **The derivation of `KU t` from `KD t` that makes the elements of a union known before it**
+and coerces no transparent application: a transparent application is projected, its components
+are derived, and it is rebuilt (as `deriveKU` does); the two parts of a union are taken out and
+derived, and then the union is coerced; any other term is coerced.  The last step logs `KU t`. -/
+def unionDeriveKU : Sig.GTerm → GDetailedTrace Sig
+  | .func f args =>
+      match headFor registry heads f args.length with
+      | some h => unionDeriveArgs h args 0 args ++ [constructStep registry h args]
+      | none =>
+          (if isUnion u (.func f args) then unionDeriveParts args 0 args else []) ++
+            [coerceStep registry (.func f args)]
+  | t => [coerceStep registry t]
+
+/-- For the components `as` of `f(whole)`, the first of them the `i`-th: project it, and derive
+its `KU`. -/
+def unionDeriveArgs (h : TransparentHead registry) (whole : List Sig.GTerm) :
+    Nat → List Sig.GTerm → GDetailedTrace Sig
+  | _, [] => []
+  | i, a :: as =>
+      projStep registry h i whole :: (unionDeriveKU a ++ unionDeriveArgs h whole (i + 1) as)
+
+/-- For the parts `as` of the union `u(whole)`, the first of them the `i`-th: take it out, and
+derive its `KU`. -/
+def unionDeriveParts (whole : List Sig.GTerm) : Nat → List Sig.GTerm → GDetailedTrace Sig
+  | _, [] => []
+  | i, a :: as =>
+      unionPartStep registry u hu har whole i ::
+        (unionDeriveKU a ++ unionDeriveParts whole (i + 1) as)
+end
+
+/-- The kinds of steps a derivation emits: those of a pairing derivation (`DerivedStep`: a
+`coerce` of a normalized term that is no transparent application, a projection and a construction
+of a transparent head), and a union deconstruction. -/
+def UnionDerivedStep (st : GStep Sig) : Prop :=
+  DerivedStep registry heads st ∨ ∃ x y, st = AttackerRules.kdUnionStep registry u hu har x y
+
+namespace UnionDerivedStep
+
+variable {registry heads u hu har}
+
+theorem label_isKU {st : GStep Sig} (hd : UnionDerivedStep registry heads u hu har st) :
+    ∀ a ∈ st.label, a.isKU = true := by
+  rcases hd with hd | ⟨x, y, rfl⟩
+  · exact hd.label_isKU
+  · intro a ha
+    rw [AttackerRules.kdUnionStep_label] at ha
+    simp at ha
+
+theorem noLinearPremise {st : GStep Sig} (hd : UnionDerivedStep registry heads u hu har st) :
+    filterLinear st.premise = 0 := by
+  rcases hd with hd | ⟨x, y, rfl⟩
+  · exact hd.noLinearPremise
+  · rw [AttackerRules.kdUnionStep_premise]
+    simp [filterLinear, Multiset.filter_singleton]
+
+/-- A union deconstruction is no `coerce`: it concludes a `KD` fact. -/
+theorem kdUnionStep_ne_coerce (x y : Sig.GTerm) :
+    (AttackerRules.kdUnionStep registry u hu har x y).lawfulRule ≠ AttackerRules.coerce Sig := by
+  intro heq
+  have := congrArg (·.rule.conclusions) heq
+  simp [AttackerRules.kdUnionStep, AttackerRules.kdUnion, AttackerRules.kdUnionRule,
+    AttackerRules.coerce] at this
+
+/-- A derived step coerces no transparent application. -/
+theorem good {st : GStep Sig} (hd : UnionDerivedStep registry heads u hu har st) :
+    NoTransparentCoerce registry heads st := by
+  rcases hd with hd | ⟨x, y, rfl⟩
+  · exact hd.good
+  · exact fun hc => absurd hc (kdUnionStep_ne_coerce x y)
+
+/-- A derived step that is a `coerce` is the `coerce` of a normalized term. -/
+theorem coerce_cases {st : GStep Sig} (hd : UnionDerivedStep registry heads u hu har st)
+    (hc : st.lawfulRule = AttackerRules.coerce Sig) :
+    ∃ v, registry.theory.normTerm v = v ∧ st = coerceStep registry v := by
+  rcases hd with hd | ⟨x, y, rfl⟩
+  · cases hd with
+    | coerce v hv _ => exact ⟨v, hv, rfl⟩
+    | proj h _ i hi whole =>
+        simp only [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+          Option.getD_some] at hc
+        exact absurd hc (h.proj_ne_coerce hi)
+    | construct h _ whole => exact absurd hc h.construct_ne_coerce
+  · exact absurd hc (kdUnionStep_ne_coerce x y)
+
+end UnionDerivedStep
+
+/-! ### The derivation, case by case -/
+
+/-- At an application of a transparent head: project and derive each component, and rebuild. -/
+theorem unionDeriveKU_head {f : Sig.FunSym} {args : List Sig.GTerm} {h : TransparentHead registry}
+    (hs : headFor registry heads f args.length = some h) :
+    unionDeriveKU registry heads u hu har (.func f args) =
+      unionDeriveArgs registry heads u hu har h args 0 args ++ [constructStep registry h args] := by
+  simp [unionDeriveKU, hs]
+
+/-- At a union: take each part out and derive it, then coerce the union. -/
+theorem unionDeriveKU_union {b e : Sig.GTerm} (hs : headFor registry heads u 2 = none) :
+    unionDeriveKU registry heads u hu har (.func u [b, e]) =
+      AttackerRules.kdUnionStep registry u hu har b e ::
+        (unionDeriveKU registry heads u hu har b ++
+          AttackerRules.kdUnionStep registry u hu har e b ::
+            (unionDeriveKU registry heads u hu har e ++
+              [coerceStep registry (.func u [b, e])])) := by
+  simp [unionDeriveKU, hs, isUnion, unionDeriveParts, unionPartStep]
+
+/-- At any other application: coerce it. -/
+theorem unionDeriveKU_other {f : Sig.FunSym} {args : List Sig.GTerm}
+    (hs : headFor registry heads f args.length = none)
+    (hun : isUnion u (.func f args) = false) :
+    unionDeriveKU registry heads u hu har (.func f args) =
+      [coerceStep registry (.func f args)] := by
+  simp [unionDeriveKU, hs, hun]
+
+end Derive
+
+/-! ## What a derivation does -/
+
+section Derivation
+
+variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+  (req : UnionElements.Requirements registry heads u)
+
+/-- An application of the union symbol to two arguments, read off `isUnion`. -/
+theorem eq_union_of_isUnion {f : Sig.FunSym} {args : List Sig.GTerm}
+    (h : isUnion u (.func f args) = true) : ∃ b e, u = f ∧ args = [b, e] := by
+  obtain ⟨b, e, heq⟩ := isUnion_iff.mp h
+  injection heq with hf hargs
+  exact ⟨b, e, hf.symm, hargs⟩
+
+/-- A `coerce` has no linear premise. -/
+theorem coerceStep_noLinearPremise (v : Sig.GTerm) :
+    filterLinear (coerceStep registry v).premise = 0 := by
+  apply Multiset.filter_eq_nil.mpr
+  intro f hf
+  rw [GStep.premise] at hf
+  simp only [coerceStep, AttackerRules.coerce, List.map_cons, List.map_nil,
+    Multiset.mem_coe, List.mem_singleton] at hf
+  subst hf
+  simp [evalT_KD]
+
+/-- The term a `coerce` step of the registry's theory coerces is the term it was built from,
+normalized. -/
+theorem coerceTerm_coerceStep (v : Sig.GTerm) :
+    coerceTerm (coerceStep registry v) = registry.theory.normTerm v := rfl
+
+/-- `coerce v` logs `KU v`, for a normalized `v`. -/
+theorem coerceStep_label {v : Sig.GTerm} (hv : registry.theory.normTerm v = v) :
+    GAction.KU v ∈ (coerceStep registry v).label := by
+  rw [GStep.label]
+  simp [coerceStep, AttackerRules.coerce, AttackerRules.x, evalT_actKU, hv]
+
+/-- `ku_f(args)` logs `KU f(args)`, for normalized arguments of the head's arity. -/
+theorem constructStep_label (h : TransparentHead registry) {args : List Sig.GTerm}
+    (hlen : args.length = h.arity)
+    (hn : registry.theory.normTerm (.func h.f args) = .func h.f args) :
+    GAction.KU (.func h.f args) ∈ (constructStep registry h args).label := by
+  obtain ⟨harity, -, -, -, hcr, -⟩ := h.ok'
+  have hcr' : (constructStep registry h args).lawfulRule.rule =
+      AttackerRules.kuApplyRule Sig h.f := hcr
+  rw [GStep.label, hcr']
+  simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton, evalT_actKU, GTermPattern.eval_func, GAction.KU.injEq]
+  have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
+      (GTermPattern.eval · (argVal args)) = args := by
+    rw [harity, ← hlen]
+    exact argPats_eval args
+  simp only [constructStep] at this ⊢
+  rw [this, hn]
+
+/-- **Every step of a derivation is of one of the four kinds.** -/
+theorem unionDerivedStep_of_mem :
+    ∀ (t : Sig.GTerm), registry.theory.normTerm t = t →
+      ∀ st ∈ unionDeriveKU registry heads u req.isConstructor req.binary t,
+        UnionDerivedStep registry heads u req.isConstructor req.binary st := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n =>
+      intro hn st hst
+      simp only [unionDeriveKU, List.mem_singleton] at hst
+      subst hst
+      exact .inl (.coerce _ hn rfl)
+  | const c =>
+      intro hn st hst
+      simp only [unionDeriveKU, List.mem_singleton] at hst
+      subst hst
+      exact .inl (.coerce _ hn rfl)
+  | func f args ih =>
+      intro hn st hst
+      cases hs : headFor registry heads f args.length with
+      | some h =>
+        rw [unionDeriveKU_head _ _ _ _ _ hs] at hst
+        obtain ⟨hh, hf, hlen⟩ := headFor_spec registry heads hs
+        subst hf
+        have hargs := args_normalized registry h.ok'.2.1 hn
+        -- the components' derivations, one by one
+        have key : ∀ (as : List Sig.GTerm) (i : Nat), i + as.length = args.length →
+            (∀ a ∈ as, a ∈ args) →
+            ∀ st ∈ unionDeriveArgs registry heads u req.isConstructor req.binary h args i as,
+              UnionDerivedStep registry heads u req.isConstructor req.binary st := by
+          intro as
+          induction as with
+          | nil => intro _ _ _ st hst; simp [unionDeriveArgs] at hst
+          | cons a as iha =>
+              intro i hi hsub st hst
+              simp only [unionDeriveArgs, List.mem_cons, List.mem_append] at hst
+              rcases hst with rfl | hst | hst
+              · exact .inl (.proj h hh i (by simp at hi; omega) args)
+              · have ha := hsub a (List.mem_cons_self ..)
+                exact ih a ha (hargs a ha) st hst
+              · exact iha (i + 1) (by simp at hi; omega)
+                  (fun b hb => hsub b (List.mem_cons_of_mem _ hb)) st hst
+        rcases List.mem_append.mp hst with hst | hst
+        · exact key args 0 (by simp) (fun _ h => h) st hst
+        · simp only [List.mem_singleton] at hst
+          subst hst
+          exact .inl (.construct h hh args)
+      | none =>
+        by_cases hun : isUnion u (.func f args) = true
+        · -- a union: the two deconstructions, the parts' derivations, and the `coerce`
+          obtain ⟨b, e, rfl, rfl⟩ := eq_union_of_isUnion hun
+          obtain ⟨hb, he⟩ := req.carrier.args_normal b e hn
+          rw [unionDeriveKU_union _ _ _ _ _ hs] at hst
+          simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hst
+          rcases hst with rfl | hst | rfl | hst | rfl
+          · exact .inr ⟨_, _, rfl⟩
+          · exact ih b (by simp) hb st hst
+          · exact .inr ⟨_, _, rfl⟩
+          · exact ih e (by simp) he st hst
+          · exact .inl (.coerce _ hn (by simpa [transparentTerm] using hs))
+        · rw [unionDeriveKU_other _ _ _ _ _ hs (by simpa using hun), List.mem_singleton] at hst
+          subst hst
+          exact .inl (.coerce _ hn (by simp [transparentTerm, hs]))
+
+/-- A derivation logs only `KU` actions: it adds nothing to `kuFreeLabels`. -/
+theorem kuFreeLabels_unionDeriveKU {t : Sig.GTerm} (hn : registry.theory.normTerm t = t) :
+    (unionDeriveKU registry heads u req.isConstructor req.binary t).kuFreeLabels = [] := by
+  have key : ∀ dt : GDetailedTrace Sig, (∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) →
+      dt.kuFreeLabels = [] := by
+    intro dt h
+    induction dt with
+    | nil => rfl
+    | cons st dt ih =>
+        rw [show st :: dt = [st] ++ dt from rfl, GDetailedTrace.kuFreeLabels_append,
+          GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
+          ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
+  exact key _ fun st hst => (unionDerivedStep_of_mem req t hn st hst).label_isKU
+
+/-! ### The derivation runs -/
+
+/-- `coerce v` runs from a state with `KD v`, for a normalized `v`, and ends with `KU v`. -/
+theorem coerceStep_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) {v : Sig.GTerm}
+    (hv : registry.theory.normTerm v = v) {s : GState Sig} (hKD : GFact.KD v ∈ s.persistent) :
+    ∃ s', GSteps registry s [coerceStep registry v] s' ∧ s.Le s' ∧
+      GFact.KU v ∈ s'.persistent := by
+  have hcs : (coerceStep registry v).lawfulRule = AttackerRules.coerce Sig := rfl
+  obtain ⟨s', htr, hle, hconc⟩ := fire_available registry (st := coerceStep registry v)
+    hco rfl rfl (coerceStep_noLinearPremise v)
+    (by
+      intro f hf
+      rw [GStep.premise] at hf
+      simp only [coerceStep, AttackerRules.coerce, List.map_cons, List.map_nil,
+        Multiset.mem_coe, List.mem_singleton] at hf
+      subst hf
+      simpa [evalT_KD, AttackerRules.x, hv] using hKD)
+  refine ⟨s', GSteps.single htr, hle, hconc _ ?_ (by simp)⟩
+  rw [coerce_mem_conclusion hcs]
+  simp [coerceTerm, coerceStep, hv]
+
+/-- The union deconstruction runs from a state with `KD` of the union's normal form, and ends
+with `KD` of the normal form of the part it takes out. -/
+theorem kdUnionStep_runs {x y : Sig.GTerm} {s : GState Sig}
+    (hKD : GFact.KD (registry.theory.normTerm (.func u [x, y])) ∈ s.persistent) :
+    ∃ s', GSteps registry s
+        [AttackerRules.kdUnionStep registry u req.isConstructor req.binary x y] s' ∧
+      s.Le s' ∧ GFact.KD (registry.theory.normTerm x) ∈ s'.persistent :=
+  ⟨_, GSteps.single (AttackerRules.kdUnionStep_transition req.deconstruct hKD),
+    ⟨le_rfl, fun _ h => Finset.mem_union_left _ h⟩,
+    Finset.mem_union_right _ (Finset.mem_singleton_self _)⟩
+
+/-- **The derivation runs** from any state with `KD t`, for a normalized `t`, and ends with
+`KU t`. -/
+theorem unionDeriveKU_runs :
+    ∀ (t : Sig.GTerm), registry.theory.normTerm t = t → ∀ s : GState Sig,
+      GFact.KD t ∈ s.persistent →
+      ∃ s', GSteps registry s (unionDeriveKU registry heads u req.isConstructor req.binary t) s' ∧
+        s.Le s' ∧ GFact.KU t ∈ s'.persistent := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n =>
+      intro hn s hKD
+      simpa only [unionDeriveKU] using coerceStep_runs req.coerce hn hKD
+  | const c =>
+      intro hn s hKD
+      simpa only [unionDeriveKU] using coerceStep_runs req.coerce hn hKD
+  | func f args ih =>
+      intro hn s hKD
+      cases hs : headFor registry heads f args.length with
+      | some h =>
+        rw [unionDeriveKU_head _ _ _ _ _ hs]
+        obtain ⟨hh, hf, hlen⟩ := headFor_spec registry heads hs
+        subst hf
+        obtain ⟨harity, harg, -, hcm, hcr, hps⟩ := h.ok'
+        have hargs := args_normalized registry harg hn
+        -- the components' projections and derivations
+        have key : ∀ (as : List Sig.GTerm) (i : Nat), as = args.drop i →
+            ∀ s : GState Sig, GFact.KD (.func h.f args) ∈ s.persistent →
+              ∃ s', GSteps registry s
+                  (unionDeriveArgs registry heads u req.isConstructor req.binary h args i as) s' ∧
+                s.Le s' ∧ ∀ a ∈ as, GFact.KU a ∈ s'.persistent := by
+          intro as
+          induction as with
+          | nil =>
+              intro i _ s _
+              exact ⟨s, by simpa [unionDeriveArgs] using GSteps.refl s, GState.Le.refl s,
+                by simp⟩
+          | cons a as iha =>
+              intro i hdrop s hKDs
+              have hi : i < args.length := by
+                by_contra hge
+                rw [List.drop_eq_nil_of_le (by omega)] at hdrop
+                cases hdrop
+              rw [List.drop_eq_getElem_cons hi, List.cons.injEq] at hdrop
+              obtain ⟨rfl, hrest⟩ := hdrop
+              have hi' : i < h.arity := hlen ▸ hi
+              obtain ⟨hpm, hpp, hpc, _, hpsc⟩ := hps i hi'
+              have hpr : (projStep registry h i args).lawfulRule = h.projs[i] := by
+                simp [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
+              -- project the `i`-th component
+              obtain ⟨s₁, g₁, le₁, hc₁⟩ := fire_available registry
+                (st := projStep registry h i args) (hpr ▸ hpm) rfl (by rw [hpr]; exact hpsc)
+                (DerivedStep.proj h hh i hi' args).noLinearPremise
+                (by
+                  intro F hF
+                  rw [GStep.premise, hpr, hpp] at hF
+                  simp only [List.map_cons, List.map_nil, Multiset.mem_coe,
+                    List.mem_singleton] at hF
+                  subst hF
+                  simp only [projStep]
+                  rw [evalT_KD, GTermPattern.eval_func, hlen, argPats_eval args, hn]
+                  exact hKDs)
+              have hKDa : GFact.KD args[i] ∈ s₁.persistent := by
+                refine hc₁ _ ?_ (by simp)
+                rw [GStep.conclusion, hpr, hpc]
+                simp [evalT_KD, projStep, argVal, GTermPattern.eval_metaVar,
+                  List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, hargs _
+                    (List.getElem_mem hi)]
+              -- derive its `KU`
+              obtain ⟨s₂, g₂, le₂, hKUa⟩ :=
+                ih _ (List.getElem_mem hi) (hargs _ (List.getElem_mem hi)) s₁ hKDa
+              -- and the others
+              obtain ⟨s₃, g₃, le₃, hKUs⟩ := iha (i + 1) hrest s₂
+                ((le₁.trans le₂).2 hKDs)
+              refine ⟨s₃, ?_, le₁.trans (le₂.trans le₃), ?_⟩
+              · have := (GSteps.single g₁).append (g₂.append g₃)
+                simpa [unionDeriveArgs] using this
+              · intro b hb
+                rcases List.mem_cons.mp hb with rfl | hb
+                · exact le₃.2 hKUa
+                · exact hKUs b hb
+        obtain ⟨s₃, g₃, le₃, hKUs⟩ := key args 0 (by simp) s hKD
+        -- rebuild the application
+        have hcr' : (constructStep registry h args).lawfulRule.rule =
+            AttackerRules.kuApplyRule Sig h.f := hcr
+        obtain ⟨s₄, g₄, le₄, hc₄⟩ := fire_available registry
+          (st := constructStep registry h args) hcm rfl
+          (by rw [hcr']; rfl)
+          (DerivedStep.construct h hh args).noLinearPremise
+          (by
+            intro F hF
+            rw [GStep.premise, hcr'] at hF
+            simp only [AttackerRules.kuApplyRule, Multiset.mem_coe, List.map_map,
+              List.mem_map, List.mem_range] at hF
+            obtain ⟨k, hk, rfl⟩ := hF
+            have hk' : k < args.length := by omega
+            simp only [Function.comp_def, evalT_KU, GTermPattern.eval_metaVar, constructStep,
+              argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk', Option.getD_some]
+            rw [hargs _ (List.getElem_mem hk')]
+            exact hKUs _ (List.getElem_mem hk'))
+        refine ⟨s₄, g₃.append (GSteps.single g₄), le₃.trans le₄, hc₄ _ ?_ (by simp)⟩
+        rw [GStep.conclusion, hcr']
+        simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+          List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
+        have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
+            (GTermPattern.eval · (argVal args)) = args := by
+          rw [harity, hlen]
+          exact argPats_eval args
+        simp only [constructStep] at this ⊢
+        rw [this, hn]
+      | none =>
+        by_cases hun : isUnion u (.func f args) = true
+        · -- a union: take each part out and derive it, then coerce the union
+          obtain ⟨b, e, rfl, rfl⟩ := eq_union_of_isUnion hun
+          obtain ⟨hb, he⟩ := req.carrier.args_normal b e hn
+          rw [unionDeriveKU_union _ _ _ _ _ hs]
+          obtain ⟨s₁, g₁, le₁, hKDb⟩ := kdUnionStep_runs req (x := b) (y := e)
+            (by rw [hn]; exact hKD)
+          rw [hb] at hKDb
+          obtain ⟨s₂, g₂, le₂, -⟩ := ih b (by simp) hb s₁ hKDb
+          obtain ⟨s₃, g₃, le₃, hKDe⟩ := kdUnionStep_runs req (x := e) (y := b)
+            (by rw [← req.carrier.comm, hn]; exact (le₁.trans le₂).2 hKD)
+          rw [he] at hKDe
+          obtain ⟨s₄, g₄, le₄, -⟩ := ih e (by simp) he s₃ hKDe
+          have le₁₄ := (le₁.trans le₂).trans (le₃.trans le₄)
+          obtain ⟨s₅, g₅, le₅, hKU⟩ := coerceStep_runs req.coerce hn (le₁₄.2 hKD)
+          exact ⟨s₅, g₁.append (g₂.append (g₃.append (g₄.append g₅))), le₁₄.trans le₅, hKU⟩
+        · rw [unionDeriveKU_other _ _ _ _ _ hs (by simpa using hun)]
+          exact coerceStep_runs req.coerce hn hKD
+
+
+/-! ### The derivation makes the elements known first -/
+
+/-- The elements of a union `u(b, e)` are the elements of `b`, and `e`. -/
+theorem bag_union (b e : Sig.GTerm) : AC.bag u (.func u [b, e]) = AC.bag u b ++ [e] := by
+  simp [AC.bag, Spine.spineOf_exp]
+
+/-- **A derivation makes the elements of every union it coerces known first**, logs `KU t`, and
+logs the `KU` of each element of `t`. -/
+theorem unionDeriveKU_spec :
+    ∀ (t : Sig.GTerm), registry.theory.normTerm t = t →
+      KUBefore (coerceNeed u) (unionDeriveKU registry heads u req.isConstructor req.binary t) ∧
+      (∃ a ∈ unionDeriveKU registry heads u req.isConstructor req.binary t,
+        GAction.KU t ∈ a.label) ∧
+      ∀ x ∈ unionElements u t, ∃ a ∈ unionDeriveKU registry heads u req.isConstructor req.binary t,
+        GAction.KU x ∈ a.label := by
+  -- the `coerce` of a term that is no union needs nothing
+  have hleaf : ∀ v : Sig.GTerm, registry.theory.normTerm v = v → isUnion u v = false →
+      KUBefore (coerceNeed u) [coerceStep registry v] ∧
+        (∃ a ∈ [coerceStep registry v], GAction.KU v ∈ a.label) ∧
+        ∀ x ∈ unionElements u v, ∃ a ∈ [coerceStep registry v], GAction.KU x ∈ a.label := by
+    intro v hv hun
+    have hel : unionElements u v = [] := by simp [unionElements, hun]
+    refine ⟨KUBefore.singleton fun e he => ?_, ⟨_, by simp, coerceStep_label hv⟩, ?_⟩
+    · have := he.2
+      rw [coerceTerm_coerceStep, hv, hel] at this
+      cases this
+    · intro x hx
+      rw [hel] at hx
+      cases hx
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n =>
+      intro hn
+      simpa only [unionDeriveKU] using hleaf _ hn rfl
+  | const c =>
+      intro hn
+      simpa only [unionDeriveKU] using hleaf _ hn rfl
+  | func f args ih =>
+      intro hn
+      cases hs : headFor registry heads f args.length with
+      | some h =>
+        rw [unionDeriveKU_head _ _ _ _ _ hs]
+        obtain ⟨hh, hf, hlen⟩ := headFor_spec registry heads hs
+        subst hf
+        have hargs := args_normalized registry h.ok'.2.1 hn
+        -- a projection is no `coerce`, and the components' derivations are as claimed
+        have key : ∀ (as : List Sig.GTerm) (i : Nat), i + as.length = args.length →
+            (∀ a ∈ as, a ∈ args) → KUBefore (coerceNeed u)
+              (unionDeriveArgs registry heads u req.isConstructor req.binary h args i as) := by
+          intro as
+          induction as with
+          | nil => intro _ _ _; simpa [unionDeriveArgs] using KUBefore.nil
+          | cons a as iha =>
+              intro i hi hsub
+              have hi' : i < h.arity := by simp at hi; omega
+              have hproj : KUBefore (coerceNeed u) [projStep registry h i args] :=
+                KUBefore.singleton fun e he => by
+                  have hc := he.1
+                  simp only [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi',
+                    Option.getD_some] at hc
+                  exact h.proj_ne_coerce hi' hc
+              have ha := hsub a (List.mem_cons_self ..)
+              have := hproj.append ((ih a ha (hargs a ha)).1.append
+                (iha (i + 1) (by simp at hi; omega) fun b hb => hsub b (List.mem_cons_of_mem _ hb)))
+              simpa [unionDeriveArgs] using this
+        have hne : isUnion u (.func h.f args) = false := by
+          cases hb : isUnion u (.func h.f args) with
+          | false => rfl
+          | true =>
+              obtain ⟨b, e, hfu, -⟩ := eq_union_of_isUnion hb
+              exact absurd hfu.symm (req.heads_ne h hh)
+        refine ⟨(key args 0 (by simp) fun _ h => h).snoc fun e he =>
+            absurd he.1 h.construct_ne_coerce,
+          ⟨_, by simp, constructStep_label h hlen.symm hn⟩, ?_⟩
+        intro x hx
+        simp [unionElements, hne] at hx
+      | none =>
+        by_cases hun : isUnion u (.func f args) = true
+        · -- a union: its parts' derivations log its elements, before the `coerce`
+          obtain ⟨b, e, rfl, rfl⟩ := eq_union_of_isUnion hun
+          obtain ⟨hb, he⟩ := req.carrier.args_normal b e hn
+          obtain ⟨hb₁, hb₂, hb₃⟩ := ih b (by simp) hb
+          obtain ⟨he₁, he₂, -⟩ := ih e (by simp) he
+          have hpart : ∀ x y : Sig.GTerm, KUBefore (coerceNeed u)
+              [AttackerRules.kdUnionStep registry u req.isConstructor req.binary x y] :=
+            fun x y => KUBefore.singleton fun _ hc =>
+              UnionDerivedStep.kdUnionStep_ne_coerce x y hc.1
+          -- the derivation before its last step, the `coerce` of the union
+          have hpeq : unionDeriveKU registry heads u req.isConstructor req.binary (.func u [b, e]) =
+              ([AttackerRules.kdUnionStep registry u req.isConstructor req.binary b e] ++
+                (unionDeriveKU registry heads u req.isConstructor req.binary b ++
+                  ([AttackerRules.kdUnionStep registry u req.isConstructor req.binary e b] ++
+                    unionDeriveKU registry heads u req.isConstructor req.binary e))) ++
+                [coerceStep registry (.func u [b, e])] := by
+            rw [unionDeriveKU_union _ _ _ _ _ hs]
+            simp
+          rw [hpeq]
+          have hbefore := (hpart b e).append (hb₁.append ((hpart e b).append he₁))
+          -- every element of the union is logged by a part's derivation
+          have helems : ∀ x ∈ unionElements u (.func u [b, e]),
+              ∃ a ∈ [AttackerRules.kdUnionStep registry u req.isConstructor req.binary b e] ++
+                (unionDeriveKU registry heads u req.isConstructor req.binary b ++
+                  ([AttackerRules.kdUnionStep registry u req.isConstructor req.binary e b] ++
+                    unionDeriveKU registry heads u req.isConstructor req.binary e)),
+                GAction.KU x ∈ a.label := by
+            intro x hx
+            rw [unionElements_of_isApp ⟨b, e, rfl⟩, bag_union, List.mem_append,
+              List.mem_singleton] at hx
+            rcases hx with hx | rfl
+            · by_cases happ : Spine.IsApp u b
+              · obtain ⟨a, ha, hlab⟩ := hb₃ x (by rwa [unionElements_of_isApp happ])
+                exact ⟨a, by simp [ha], hlab⟩
+              · rw [AC.bag_of_not_app u happ, List.mem_singleton] at hx
+                obtain ⟨a, ha, hlab⟩ := hb₂
+                exact ⟨a, by simp [ha], hx ▸ hlab⟩
+            · obtain ⟨a, ha, hlab⟩ := he₂
+              exact ⟨a, by simp [ha], hlab⟩
+          refine ⟨hbefore.snoc fun x hx => helems x ?_, ⟨_, by simp, coerceStep_label hn⟩, ?_⟩
+          · have := hx.2
+            rwa [coerceTerm_coerceStep, hn] at this
+          · intro x hx
+            obtain ⟨a, ha, hlab⟩ := helems x hx
+            exact ⟨a, List.mem_append_left _ ha, hlab⟩
+        · rw [unionDeriveKU_other _ _ _ _ _ hs (by simpa using hun)]
+          exact hleaf _ hn (by simpa using hun)
+
+end Derivation
+
+/-! ## The insertion pass -/
+
+section Insert
+
+variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+  (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
+
+/-- The step is a `coerce` of a union. -/
+def unionCoerce (st : GStep Sig) : Bool :=
+  decide (st.lawfulRule = AttackerRules.coerce Sig) && isUnion u (coerceTerm st)
+
+/-- What the insertion pass puts in the place of a step: the derivation of a coerced union that
+makes its elements known first, and any other step itself. -/
+def unionBlock (st : GStep Sig) : GDetailedTrace Sig :=
+  if unionCoerce u st then unionDeriveKU registry heads u hu har (coerceTerm st) else [st]
+
+/-- **The insertion pass**: every `coerce` of a union is replaced by the derivation that makes the
+union's elements known first and then coerces it (`unionDeriveKU`). -/
+def unionInsert (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  dt.rewrite fun _ st => unionBlock registry heads u hu har st
+
+/-- **The elimination of the union criterion**: the insertion pass, then the merges of `KU` facts
+and of `KD` facts again, which drop what the pass derives a second time. -/
+def unionEliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (unionInsert registry heads u hu har dt))
+
+end Insert
+
+section InsertSound
+
+variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+  (req : UnionElements.Requirements registry heads u)
+
+/-- On a coerced union of a valid run, the derivation replaces the step: it runs from any state
+offering what the step starts from, to one offering what the step leads to. -/
+theorem unionBlock_spec {s s' t : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (hle : s.Le t) :
+    ∃ t', GSteps registry t (unionBlock registry heads u req.isConstructor req.binary st) t' ∧
+      s'.Le t' := by
+  by_cases hk : unionCoerce u st = true
+  · simp only [unionBlock, hk, ↓reduceIte]
+    simp only [unionCoerce, Bool.and_eq_true, decide_eq_true_eq] at hk
+    obtain ⟨hc, -⟩ := hk
+    have hth := hst.theory_eq
+    have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+      simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
+    have hKD : GFact.KD (coerceTerm st) ∈ t.persistent := by
+      have := hst.premise_avail _ (coerce_mem_premise hc)
+      rcases this with h | h
+      · -- `KD` is persistent: it is never linear
+        cases hst with
+        | mk _ frame _ _ _ hpers =>
+          exact hle.2 (hpers (by
+            simp [filterPersistent, coerce_mem_premise hc]))
+      · exact hle.2 h
+    obtain ⟨t', g, -, hKU⟩ := unionDeriveKU_runs req _ hnorm t hKD
+    refine ⟨t', g, hst.le_of_replacement hle g
+      (fun st' hst' => (unionDerivedStep_of_mem req _ hnorm st' hst').noLinearPremise) ?_⟩
+    intro f hf
+    rw [coerce_mem_conclusion hc] at hf
+    subst hf
+    exact ⟨rfl, hKU⟩
+  · simp only [unionBlock, Bool.not_eq_true] at hk ⊢
+    simp only [hk, Bool.false_eq_true, ↓reduceIte]
+    obtain ⟨t', g, le⟩ := hst.mono hle
+    exact ⟨t', GSteps.single g, le⟩
+
+/-- The block of a step has the step's `kuFreeLabels`. -/
+theorem kuFreeLabels_unionBlock {st : GStep Sig} (hth : st.theory = registry.theory) :
+    (unionBlock registry heads u req.isConstructor req.binary st).kuFreeLabels =
+      GDetailedTrace.kuFreeLabels [st] := by
+  by_cases hk : unionCoerce u st = true
+  · simp only [unionBlock, hk, ↓reduceIte]
+    simp only [unionCoerce, Bool.and_eq_true, decide_eq_true_eq] at hk
+    have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+      simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
+    rw [kuFreeLabels_unionDeriveKU req hnorm,
+      GDetailedTrace.kuFreeLabels_singleton_eq_nil (coerce_label_isKU hk.1)]
+  · simp [unionBlock, hk]
+
+/-- The insertion pass keeps the trace's `kuFreeLabels`. -/
+theorem kuFreeLabels_unionInsert {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    (unionInsert registry heads u req.isConstructor req.binary dt).kuFreeLabels =
+      dt.kuFreeLabels := by
+  refine GDetailedTrace.kuFreeLabels_rewrite fun pre st hp => ?_
+  have hth : st.theory = registry.theory := by
+    obtain ⟨_, hs⟩ := htr
+    exact hs.step_theory st (hp.subset (by simp))
+  exact kuFreeLabels_unionBlock req hth
+
+/-- The insertion pass keeps a trace a trace of the registry. -/
+theorem unionInsert_traces {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    registry.DetailedTraces (unionInsert registry heads u req.isConstructor req.binary dt) :=
+  htr.rewrite fun _ _ _ _ _ _ _ hst hle => unionBlock_spec req hst hle
+
+/-- The insertion pass keeps a trace valid. -/
+theorem unionInsert_valid {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) :
+    registry.ValidTrace (unionInsert registry heads u req.isConstructor req.binary dt) :=
+  hv.of_kuFreeLabels (unionInsert_traces req hv.1) (kuFreeLabels_unionInsert req hv.1)
+
+/-- **The insertion pass keeps the pairing criterion**: a derivation coerces no transparent
+application. -/
+theorem pairingCriterion_unionInsert {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (hp : pairingCriterion registry heads dt) :
+    pairingCriterion registry heads
+      (unionInsert registry heads u req.isConstructor req.binary dt) := by
+  refine StepLocal.rewrite hp fun pre st hpre st' hst' => ?_
+  by_cases hk : unionCoerce u st = true
+  · simp only [unionBlock, hk, ↓reduceIte] at hst'
+    have hth : st.theory = registry.theory := by
+      obtain ⟨_, hs⟩ := htr
+      exact hs.step_theory st (hpre.subset (by simp))
+    have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+      simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
+    exact .inr (unionDerivedStep_of_mem req _ hnorm st' hst').good
+  · simp only [unionBlock, Bool.not_eq_true] at hk hst'
+    simp only [hk, Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hst'
+    exact .inl hst'
+
+/-- **After the insertion pass every `coerce` of a union comes after its elements.** -/
+theorem coerceFirst_unionInsert {dt : GDetailedTrace Sig}
+    (hth : ∀ st ∈ dt, st.theory = registry.theory) :
+    KUBefore (coerceNeed u) (unionInsert registry heads u req.isConstructor req.binary dt) := by
+  induction dt using List.reverseRecOn with
+  | nil => exact KUBefore.nil
+  | append_singleton dt st ih =>
+      rw [unionInsert, GDetailedTrace.rewrite_append_singleton]
+      refine (ih fun st' hst' => hth st' (List.mem_append_left _ hst')).append ?_
+      by_cases hk : unionCoerce u st = true
+      · simp only [unionBlock, hk, ↓reduceIte]
+        have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+          simp only [coerceTerm, hth st (by simp), registry.theory.normTerm_idempotent]
+        exact (unionDeriveKU_spec req _ hnorm).1
+      · simp only [unionBlock, Bool.not_eq_true] at hk ⊢
+        simp only [hk, Bool.false_eq_true, ↓reduceIte]
+        refine KUBefore.singleton fun e he => ?_
+        obtain ⟨hc, hel⟩ := he
+        simp only [unionCoerce, hc, decide_true, Bool.true_and] at hk
+        simp [unionElements, hk] at hel
+
+end InsertSound
+
+/-! ## Only a `coerce` logs a union before its elements -/
+
+section Classification
+
+variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+  (req : UnionElements.Requirements registry heads u)
+
+include req
+
+/-- **A trace whose coerced unions come after their elements meets the criterion.**  A step that
+logs `KU` of a union is a `coerce`, or the construction at `u`: `pub` logs a public name,
+`gen_fresh` a fresh one, and no other construction concludes a union.  The construction read
+`KU` of two terms whose elements are the union's; each was logged before, with its elements
+before it if it is a union itself. -/
+theorem elementsFirst_of_coerce {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (hco : ∀ (j : Nat) (hj : j < dt.length), (dt[j]'hj).lawfulRule = AttackerRules.coerce Sig →
+      ∀ e ∈ unionElements u (coerceTerm (dt[j]'hj)),
+        ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU e ∈ (dt[k]'hk).label) :
+    ElementsFirst u dt := by
+  intro j
+  induction j using Nat.strong_induction_on with
+  | _ j ih =>
+  intro hj t hlab e he
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := req.facts.split
+  obtain ⟨_final, hsteps⟩ := htr
+  obtain ⟨s0, _s1, hpre0, htrans⟩ := hsteps.decompose hj
+  have hrule := htrans.rule_mem
+  have hconcl := ku_label_conclusion hs hrule hlab
+  have hth : (dt[j]'hj).theory = registry.theory := htrans.theory_eq
+  have happ : Spine.IsApp u t := by
+    by_contra hna
+    rw [unionElements_of_not_isApp hna] at he
+    cases he
+  rcases ku_producer hs hrule hconcl with hc | hp | hg | ⟨g, hnd, hku⟩
+  · -- `coerce`: the hypothesis
+    have ht : t = coerceTerm (dt[j]'hj) := by
+      rwa [coerce_mem_conclusion hc, GFact.KU.injEq] at hconcl
+    exact hco j hj hc e (ht ▸ he)
+  · -- `pub`: a public name
+    have := AttackerRules.pub_concludes_const hj hp hconcl htrans.side
+    obtain ⟨a, b, rfl⟩ := happ
+    simp [GTerm.IsConst] at this
+  · -- `gen_fresh`: a fresh name
+    have hFr := AttackerRules.genFresh_consumes_fresh hj hg hconcl
+    have hFrs : GFact.Fr t ∈ s0 := htrans.premise_avail _ (Multiset.mem_of_mem_filter hFr)
+    have := reachable_Fr_isFresh registry req.facts.payload hpre0 hFrs
+    obtain ⟨a, b, rfl⟩ := happ
+    simp [GTerm.IsFresh] at this
+  · -- a construction: at `u`, of two terms whose elements are the union's
+    set vs : List Sig.GTerm :=
+      (List.range (Sig.funArity g)).map fun n => (dt[j]'hj).valuation ⟨n⟩ with hvs
+    have hT : t = registry.theory.normTerm (.func g vs) := by
+      rw [GStep.conclusion, hku] at hconcl
+      simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+        List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func,
+        List.map_map, Function.comp_def, GTermPattern.eval_metaVar] at hconcl
+      rw [hconcl, hth]
+    obtain rfl : g = u := req.carrier.roots g hnd vs (hT ▸ happ)
+    have hvs2 : vs = [(dt[j]'hj).valuation ⟨0⟩, (dt[j]'hj).valuation ⟨1⟩] := by
+      rw [hvs, req.binary]
+      rfl
+    rw [unionElements_of_isApp happ, hT, hvs2] at he
+    -- the premise `KU` of a part was concluded, hence logged, earlier
+    have hpart : ∀ n < 2, e ∈ AC.bag g
+        (registry.theory.normTerm ((dt[j]'hj).valuation ⟨n⟩)) →
+        ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU e ∈ (dt[k]'hk).label := by
+      intro n hn hmem
+      have hprem : GFact.KU (registry.theory.normTerm ((dt[j]'hj).valuation ⟨n⟩)) ∈ s0 := by
+        refine htrans.premise_avail _ ?_
+        rw [GStep.mem_premise, hku]
+        refine ⟨.KU (.metaVar ⟨n⟩), ?_, by simp [hth]⟩
+        simp only [AttackerRules.kuApplyRule, List.mem_map, List.mem_range]
+        exact ⟨.metaVar ⟨n⟩, ⟨n, by rw [req.binary]; exact hn, rfl⟩, rfl⟩
+      obtain ⟨k, hk, hkj, hconc', hrule', -⟩ := fact_origin hpre0 hprem
+      have hlog := ku_logged_of_concluded hs hrule' hconc'
+      by_cases hx : Spine.IsApp g (registry.theory.normTerm ((dt[j]'hj).valuation ⟨n⟩))
+      · obtain ⟨k', hk', hlt, hlab'⟩ := ih k hkj hk _ hlog e
+          (by rwa [unionElements_of_isApp hx])
+        exact ⟨k', hk', by omega, hlab'⟩
+      · rw [AC.bag_of_not_app g hx, List.mem_singleton] at hmem
+        exact ⟨k, hk, hkj, hmem ▸ hlog⟩
+    rcases (req.carrier.mem_bag _ _ e).mp he with he | he
+    · exact hpart 0 (by omega) he
+    · exact hpart 1 (by omega) he
+
+/-- **The insertion pass establishes the criterion.** -/
+theorem elementsFirst_unionInsert {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ElementsFirst u (unionInsert registry heads u req.isConstructor req.binary dt) := by
+  refine elementsFirst_of_coerce req (unionInsert_traces req htr) fun j hj hc e he => ?_
+  have hth : ∀ st ∈ dt, st.theory = registry.theory := by
+    obtain ⟨_, hs⟩ := htr
+    exact hs.step_theory
+  exact KUBefore.iff_index.mp (coerceFirst_unionInsert req hth) j hj e ⟨hc, he⟩
+
+/-- **A merge keeps the criterion.**  A step it drops derives a fact an earlier step concluded.
+If the dropped step logged `KU e`, that fact is `KU e`, and the earlier step logged it too. -/
+theorem elementsFirst_mergeEliminate (P : GFact Sig → Bool) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (h : ElementsFirst u dt) :
+    ElementsFirst u (mergeEliminate P dt) := by
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := req.facts.split
+  have hmem : ∀ st ∈ dt, st.lawfulRule ∈ registry.rules :=
+    fun st hst => registry.rule_mem_of_mem htr hst
+  rw [elementsFirst_iff] at h ⊢
+  -- with the invariant that every `KU` the trace logs, its elimination logs
+  suffices key : KUBefore (unionNeed u) (mergeEliminate P dt) ∧ ∀ a ∈ dt, ∀ e,
+      GAction.KU e ∈ a.label → ∃ a' ∈ mergeEliminate P dt, GAction.KU e ∈ a'.label from key.1
+  clear htr
+  induction dt using List.reverseRecOn with
+  | nil => exact ⟨KUBefore.nil, fun a ha => by cases ha⟩
+  | append_singleton dt st ih =>
+      obtain ⟨ih₁, ih₂⟩ :=
+        ih h.of_append_left fun st' hst' => hmem st' (List.mem_append_left _ hst')
+      rw [mergeEliminate_append_singleton]
+      by_cases hr : mergeRedundant P dt st = true
+      · -- dropped: what it logged, an earlier step logged
+        simp only [hr, Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.append_nil]
+        refine ⟨ih₁, fun a ha e hlab => ?_⟩
+        rcases List.mem_append.mp ha with ha | ha
+        · exact ih₂ a ha e hlab
+        · rw [List.mem_singleton] at ha
+          subst ha
+          obtain ⟨f, -, ⟨-, hall, -⟩, b, hb, hfb⟩ := of_mergeRedundant P hr
+          have hc := ku_label_conclusion hs (hmem a (by simp)) hlab
+          obtain rfl : GFact.KU e = f := hall _ hc
+          exact ih₂ b hb e
+            (ku_logged_of_concluded hs (hmem b (List.mem_append_left _ hb)) hfb)
+      · -- kept: what it needs was logged before, hence is logged by the elimination
+        have hr' : mergeRedundant P dt st = false := by simpa using hr
+        simp only [hr', Bool.not_false, ↓reduceIte]
+        refine ⟨ih₁.snoc fun e he => ?_, fun a ha e hlab => ?_⟩
+        · obtain ⟨a, ha, hlab⟩ := h dt st [] rfl e he
+          exact ih₂ a ha e hlab
+        · rcases List.mem_append.mp ha with ha | ha
+          · obtain ⟨a', ha', hlab'⟩ := ih₂ a ha e hlab
+            exact ⟨a', List.mem_append_left _ ha', hlab'⟩
+          · exact ⟨a, List.mem_append_right _ ha, hlab⟩
+
+end Classification
+
+/-! ## The package -/
+
+section Package
+
+variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+  (req : UnionElements.Requirements registry heads u)
+
+/-- **Union elements as a redundancy criterion**, on top of pairing and the merges: Tamarin's
+condition on the `KU` of a union (`insertAction`), with its redundancy elimination.  Its
+elimination keeps pairing (a derivation coerces no transparent application) and re-establishes
+the merges, which it runs last.  It has no forbidden pattern.  (The evidence for eager splitting
+is the checker's, `Builtin.unionEvidence`.) -/
+def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads).NonRedundant where
+  criterion := ElementsFirst u
+  eliminate := unionEliminate registry heads u req.isConstructor req.binary
+  valid _ hv _ :=
+    mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
+      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (unionInsert_valid req hv))
+  establishes _ hv _ :=
+    have hv₁ := unionInsert_valid req hv
+    elementsFirst_mergeEliminate req _
+      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) hv₁).1
+      (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_unionInsert req hv.1))
+  preserves _ hv hn :=
+    Builtin.nonRedundant_iff.mpr
+      ⟨StepLocal.sublist
+          (pairingCriterion_unionInsert req hv.1 (Builtin.nonRedundant_iff.mp hn).1)
+          ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)),
+        (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
+        mergeEliminate_mergedBy GFact.isKD _⟩
+  labels _ hv _ :=
+    (kuFreeLabels_mergeEliminate _ _).trans
+      ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_unionInsert req hv.1))
+
+/-- **The built-in redundancy criteria of a model over a union**: pairing for the transparent
+heads `heads`, the merges of `KU` facts and of `KD` facts (`Builtin.criteria registry heads`),
+then union elements for the union symbol `u`.  The frontend declares them for a model over
+multiset union, which has neither fresh names nor deconstruction before construction (both need
+a structural normalizer). -/
+def Builtin.unionCriteria : RedundancyCriteria registry :=
+  (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
+
+variable {registry heads u req}
+
+/-- The traces the criteria of a model over a union keep: those without a coerced transparent
+application, in which no step derives a `KU` or a `KD` fact an earlier step concluded, and in
+which the elements of a union are known before it. -/
+theorem Builtin.nonRedundant_iff_union {dt : GDetailedTrace Sig} :
+    (Builtin.unionCriteria registry heads u req).NonRedundant dt ↔
+      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        ElementsFirst u dt :=
+  ⟨fun h => ⟨(Builtin.nonRedundant_iff.mp h.1).1, (Builtin.nonRedundant_iff.mp h.1).2.1,
+      (Builtin.nonRedundant_iff.mp h.1).2.2, h.2⟩,
+    fun h => ⟨Builtin.nonRedundant_iff.mpr ⟨h.1, h.2.1, h.2.2.1⟩, h.2.2.2⟩⟩
+
+variable (registry heads u req)
+
+/-- **The checker's evidence for the criteria of a model over a union**, with `MergeFacts`: eager
+splitting of every transparent head and of the union into its elements
+(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`).  Its
+certificate is `Builtin.unionEvidence_sound`. -/
+@[instance_reducible]
+def Builtin.unionEvidence (_hm : MergeFacts registry) :
+    Refutation.Checker.ReductionEvidence (Builtin.unionCriteria registry heads u req) where
+  transparent := heads.map fun h => (h.f, h.arity)
+  kuUnique := true
+  kdUnique := true
+  unions := [u]
+
+/-- **The certificate of `Builtin.unionEvidence`**: on the traces the criteria keep, eager
+splitting of a transparent head is sound (`transparentSplit`), the merges hold
+(`Builtin.kuUnique`, `Builtin.kdUnique`), and the elements of a union are logged before it: that
+is the criterion (`ElementsFirst`), with the carrier's law for the union. -/
+theorem Builtin.unionEvidence_sound (hm : MergeFacts registry) :
+    @Refutation.Checker.ReductionEvidenceSound Sig registry
+      (Builtin.unionCriteria registry heads u req)
+      (Builtin.unionEvidence registry heads u req hm) := by
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+    (Builtin.unionEvidence registry heads u req hm) (fun p hp => ?_)
+    (fun _ => (Builtin.kuUnique (heads := heads) (fresh := none) (order := none)
+      (normal := none) hm).weaken fun _ h => h.1)
+    (fun _ => (Builtin.kdUnique (heads := heads) (fresh := none) (order := none)
+      (normal := none) hm).weaken fun _ h => h.1)
+    (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_)
+  · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
+    exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
+      ⟨trivial, Builtin.criteria_pairing h.1⟩
+  · obtain rfl : v = u := List.mem_singleton.mp hv
+    exact ⟨req.carrier, fun _ _ hn => hn.2⟩
+
+end Package
+
+end Tamalean.Core

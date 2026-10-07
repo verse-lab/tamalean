@@ -48,7 +48,11 @@ case explains, a case that records no derivation, a fresh name two steps consume
 on a witness: pairing, fresh names, the merges, and deconstruction before construction, each
 when the criteria's data (`CriteriaData`) says the criteria include it.  Its soundness is
 `Builtin.nonRedundant_of_nonRedundantB` (`SolvedFormSound.lean`).  A statement over every trace
-needs none of it; a statement over non-redundant traces does.
+needs none of it; a statement over non-redundant traces does.  It decides no criterion that
+belongs to an equational builtin, normal construction or union elements (it does not read the
+data's union symbols), so `certify` proves no statement by a trace over the non-redundant traces
+of a model with such a criterion, and calls no trace an attack on one stated over those of a
+model over multiset union.
 
 **What `certify` asks** is at the end: the search's plan, or an attack built from one of its
 open leaves, or the report of its failure (`certifyData`).

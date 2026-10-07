@@ -1,0 +1,550 @@
+import Tamalean.Core
+import Tamalean.Theories.Multiset
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Union elements end to end
+
+A model under `builtins: multiset` declares, on top of pairing and the merges, the redundancy
+criterion of its builtin: **union elements** (`Builtin.unionCriteria`, `RedundancyUnion.lean`).
+It is Tamarin's reading of the attacker's knowledge of a union.  Tamarin's solver never solves
+the `KU` action of a union by a rule instance; `insertAction` adds the `KU` action of every
+argument of the flattened union at an earlier node, and nothing else is asked of a union
+(`illegalCoerce` has no clause for one).  So on a ground trace: a step that logs `KU` of a union
+comes after steps that log the `KU` of each of its elements (`ElementsFirst`).
+
+The model is `spthy/union_elements.spthy`, read as written: one rule that sends
+`~a ++ ~b ++ 'c'` and logs `Sent(~a, ~b)`.  `tamarin-prover` 1.10.0 on that file:
+
+    element_before_union (all-traces): verified (2 steps)
+    public_element_before_union (all-traces): verified (2 steps)
+    union_before_element (exists-trace): falsified - no trace found (2 steps)
+    no_two_element_union (exists-trace): verified (4 steps)
+    no_two_element_union_public (exists-trace): verified (2 steps)
+    part_before_union (all-traces): verified (2 steps)
+    part_before_union_instance (all-traces): falsified - found trace (2 steps)
+
+What is checked here:
+
+* the model's criteria, the requirements the kernel decided for them, and the checker's evidence;
+* the elements of a normal form;
+* the branch of eager splitting, by evaluation: the checker over non-redundant traces adds the
+  `KU` of the parts of a union that denote elements (a name with its sort, a public name), and
+  not of a message variable without a sort; it reads the logging after the context's
+  definitions, as it reads a pair's; the checker over every trace rejects the reduction;
+* `element_before_union` and `public_element_before_union`, which Tamarin verifies: false over
+  every trace (the attacker coerces the union he received), and proved over the model's
+  non-redundant traces, by the split.  `certify` does not prove them: the search has no move
+  for the split of a union yet;
+* `no_two_element_union`, which Tamarin verifies: its trace is a non-redundant trace here, the
+  union coerced after its three elements.  So over the non-redundant traces a known union needs
+  no known union of two of its elements, as in Tamarin;
+* `part_before_union`, which Tamarin verifies although it falsifies its instance: false here,
+  over every trace and over the non-redundant ones, as its instance is;
+* the elimination on the trace that coerces the union first, and the criterion decided on
+  concrete traces;
+* what `certify` does with a trace on this model: it refuses a statement over the non-redundant
+  traces that a trace would prove, since its check of a trace's criteria does not decide union
+  elements;
+* the proofs' axioms.
+
+`no_two_element_union_public` is where Tamalean still differs (`LIMITATIONS.md`, §3): the
+attacker's construction rule at a union is binary, so a union of three public names is built
+from a union of two.
+-/
+
+namespace Tamalean.Test.Redundancy
+
+tamarin_theory_file "../Spthy/spthy/union_elements.spthy"
+
+namespace UnionElements
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.Interactive
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+private abbrev N : Term → Term := registry.theory.normTerm
+
+/-! ## The model's criteria -/
+
+/-- The model's criteria, as the frontend declares them. -/
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+example : criteria = Builtin.unionCriteria registry [registryPairingHead] Fun.mun
+    registryUnionElements := rfl
+
+/-- The traces they keep: those without a coerced pair, with the merges, and in which the
+elements of a union are known before it. -/
+example (dt : GDetailedTrace S) :
+    criteria.NonRedundant dt ↔
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧ ElementsFirst Fun.mun dt := Builtin.nonRedundant_iff_union
+
+/-- The requirements, decided once by the kernel when the model was read: the default attacker
+with `coerce` and the union deconstruction, and the carrier's law for the union. -/
+example : UnionElements.Requirements registry [registryPairingHead] Fun.mun :=
+  registryUnionElements
+
+example : registry.theory.UnionCarrier Fun.mun := registryUnionElements.carrier
+
+/-- The one forbidden pattern is pairing's: Tamarin has none for a union. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce"] := rfl
+
+/-- The checker's evidence: eager splitting of pairs and of unions, and the merges. -/
+example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
+example : ReductionEvidence.unions (R := criteria) = [.mun] := by decide
+example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
+example : ReductionEvidence.kdUnique (R := criteria) = true := by decide
+
+/-! ## The elements of a normal form -/
+
+private def a : Term := .fresh 0
+private def b : Term := .fresh 1
+private def c : Term := .const "c"
+private def un (x y : Term) : Term := .func .mun [x, y]
+private def pr (x y : Term) : Term := .func .pair [x, y]
+
+/-- The union the rule sends, as the registry normalizes it. -/
+private def U : Term := N (un (un a b) c)
+
+/-- Its elements are its three flattened arguments, however the union is written… -/
+example : (unionElements Fun.mun U).Perm [a, b, c] := by decide +kernel
+example : unionElements Fun.mun (N (un c (un b a))) = unionElements Fun.mun U := by decide +kernel
+
+/-- …an element can be a pair, whose components are no elements of the union… -/
+example : (unionElements Fun.mun (N (un (pr a b) c))).Perm [pr a b, c] := by decide +kernel
+
+/-- …and a term that is no union has none. -/
+example : unionElements Fun.mun a = [] := rfl
+example : unionElements Fun.mun (pr a (un b c)) = [] := rfl
+
+/-! ## The branch of eager splitting -/
+
+/-- `?0 ++ ?1 ++ 'c'`, as the lemmas below write the union. -/
+private def unionPat : S.GTermPattern :=
+  .func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .concrete c]
+
+/-- A logged `KU(?0 ++ ?1 ++ 'c')` at `#0`, where `?0` is a fresh name. -/
+private def splitCtx : Ctx S :=
+  [Constraint.observed (.KU unionPat) ⟨0⟩, .termCondition (.isFresh (.metaVar ⟨0⟩))]
+
+/-- The parts of the pattern, under its nested unions. -/
+example : unionPatternParts Fun.mun unionPat = [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .concrete c] := rfl
+
+/-- **Over non-redundant traces the union splits** into the `KU` of the parts that denote
+elements, logged at fresh slots before it: the name `?0`, which has a sort, and the public name
+`'c'`.  The message variable `?1` has no sort and may stand for a union, whose own `KU` need not
+be logged: it is not split on. -/
+example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit unionPat ⟨0⟩) =
+    some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] := by
+  decide +kernel
+
+/-- The checker over every trace rejects the reduction… -/
+example : checkReduction registry [] splitCtx (.kuImplicit unionPat ⟨0⟩) = none := rfl
+
+/-- …and so does the checker over the traces of criteria without the evidence. -/
+example : checkReductionR registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+    splitCtx (.kuImplicit unionPat ⟨0⟩) = none := by decide +kernel
+
+/-- `<?0, ?1>`, and `<?0, ?1> ++ ?2`: a pair and a message variable. -/
+private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def pairUnionPat : S.GTermPattern := .func .mun [pairPat, .metaVar ⟨2⟩]
+
+/-- Without a union symbol in the evidence the union arm never fires: for every model without
+the multiset builtin the reduction is what it was. -/
+example (ctx : Ctx S) (t : S.GTermPattern) (j : TimeMetaId) :
+    checkKuUnionReduction registry [] ctx t j = none := by
+  unfold checkKuUnionReduction
+  split <;> simp
+
+/-- A pair under a union is an element: the union splits on it, and not on the message variable
+next to it. -/
+example : checkReductionR registry [] criteria.checkerData
+    [Constraint.observed (.KU pairUnionPat) ⟨0⟩] (.kuImplicit pairUnionPat ⟨0⟩) =
+    some [[Constraint.observed (.KU pairPat) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU pairUnionPat) ⟨0⟩]] := by
+  decide +kernel
+
+/-- `?0 ++ 'c'`, and a logged `KU(?2)` at `#0` with `?2 = ?0 ++ 'c'` among the equations, `?0` a
+fresh name. -/
+private def definedPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .concrete c]
+
+private def definedCtx : Ctx S :=
+  [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat, Constraint.observed (.KU (.metaVar ⟨2⟩)) ⟨0⟩,
+    .termCondition (.isFresh (.metaVar ⟨0⟩))]
+
+/-- **A logging that is the union after the context's definitions splits as the union**, as a
+pair behind a variable does: Tamarin substitutes the equation before it splits. -/
+example : checkReductionR registry [] criteria.checkerData definedCtx (.kuImplicit definedPat ⟨0⟩) =
+    some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ definedCtx] := by
+  decide +kernel
+
+/-- Without the equation `KU(?2)` is no union's, and the reduction is rejected; a variable is
+never split as it stands. -/
+example : checkReductionR registry [] criteria.checkerData definedCtx.tail
+    (.kuImplicit definedPat ⟨0⟩) = none := by
+  decide +kernel
+
+example : checkReductionR registry [] criteria.checkerData definedCtx
+    (.kuImplicit (.metaVar ⟨2⟩) ⟨0⟩) = none := by
+  decide +kernel
+
+/-- `?0 ++ ?1`, two message variables: the split adds nothing. -/
+private def partPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+
+example : checkReductionR registry [] criteria.checkerData
+    [Constraint.observed (.KU partPat) ⟨0⟩] (.kuImplicit partPat ⟨0⟩) =
+    some [[Constraint.observed (.KU partPat) ⟨0⟩]] := by
+  decide +kernel
+
+/-! ## The traces -/
+
+namespace Traces
+
+/-- **The attacker coerces the union he received**: `KU(~a ++ ~b ++ 'c')` is logged, and no
+`KU` of an element before it.  A trace of the model, and no non-redundant one. -/
+def coerced : List (Witness.StepD S) := Witness.ofNamed registry
+  [("fr", [a]), ("fr", [b]), ("R", [a, b]),
+   ("irecv", [U]),
+   ("coerce", [U])]
+
+/-- **The elements first**: the attacker takes each element out of the union and coerces it,
+then coerces the union.  Tamarin's trace for `no_two_element_union`: no union of two of the
+three elements is known. -/
+def elementsFirst : List (Witness.StepD S) := Witness.ofNamed registry
+  [("fr", [a]), ("fr", [b]), ("R", [a, b]),
+   ("irecv", [U]),
+   ("d_mun", [a, un b c]), ("coerce", [a]),
+   ("d_mun", [b, un a c]), ("coerce", [b]),
+   ("d_mun", [c, un a b]), ("coerce", [c]),
+   ("coerce", [U])]
+
+/-- **A union of three public names**, built from a union of two of them. -/
+def built : List (Witness.StepD S) := Witness.ofNamed registry
+  [("pub", [.const "x"]), ("pub", [.const "y"]), ("pub", [.const "z"]),
+   ("ku_mun", [.const "y", .const "z"]),
+   ("ku_mun", [.const "x", un (.const "y") (.const "z")])]
+
+end Traces
+
+/-! ## The elements of a known union are known before it -/
+
+/-- The formula of `element_before_union`. -/
+private def elementFormula : TraceFormula S :=
+  tamarinFormula All a b #k #i.
+    Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i
+
+/-- The file's lemma, as the reader states it: over every trace. -/
+example : Lemmas.element_before_union = ModuloTheory.Holds registry elementFormula := rfl
+
+/-- **Over every trace the lemma is false**, although Tamarin verifies it: the attacker coerces
+the union he received. -/
+theorem element_before_union_every_trace : ¬ Lemmas.element_before_union := by
+  witness Traces.coerced
+
+set_option maxRecDepth 8000 in
+/-- **Over the model's non-redundant traces it holds**: Tamarin's reading.  The step that logged
+`Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged union adds the logged
+`KU(a)` before it, which contradicts the negated consequent. -/
+theorem element_before_union :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
+  refute_enter
+  origin Sent
+  rstep (.kuImplicit unionPat ⟨1⟩)
+  certify_leaf
+
+/-- The formula of `public_element_before_union`. -/
+private def publicFormula : TraceFormula S :=
+  tamarinFormula All a b #k #i.
+    Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i
+
+example : Lemmas.public_element_before_union = ModuloTheory.Holds registry publicFormula := rfl
+
+set_option maxRecDepth 8000 in
+/-- The public element too, which needs no sort from the rule. -/
+theorem public_element_before_union :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i) := by
+  refute_enter
+  rstep (.kuImplicit unionPat ⟨1⟩)
+  certify_leaf
+
+/-- Tamarin finds no trace for the negation; over every trace it has one. -/
+theorem union_before_element : Lemmas.union_before_element := by
+  witness Traces.coerced
+
+/-!
+`certify` does not prove the lemma over the non-redundant traces yet: its search has no move for
+the split of a union, and a multiset model has no sources for the attacker's knowledge.
+-/
+
+/--
+error: certify: no source for the attacker fact KU(mun(mun(~?0, ~?1), $c)) at #5
+-/
+#guard_msgs (substring := true) in
+set_option maxRecDepth 8000 in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
+  certify
+
+/-! ## A known union needs no known union of two of its elements -/
+
+/-- A trace none of whose steps coerces a pair meets the pairing criterion. -/
+private theorem pairing_of_all {dt : GDetailedTrace S}
+    (h : dt.all (fun st => !transparentCoerce registry [registryPairingHead] st) = true) :
+    pairingCriterion registry [registryPairingHead] dt :=
+  fun st hst => noTransparentCoerce_of_kept registry _
+    (by simpa using List.all_eq_true.mp h st hst)
+
+/-- The trace that takes the elements out first is a trace of the model… -/
+private def dtFirst : GDetailedTrace S := Witness.traceOfD registry Traces.elementsFirst
+
+example : dtFirst.map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "d_mun", "coerce",
+      "coerce"] := by decide +kernel
+
+/-- …which the criteria keep: it coerces no pair, derives every fact once, and logs the three
+elements before the union.  The union is coerced: the criterion asks for its elements, not for
+its construction, as Tamarin does. -/
+theorem elementsFirst_nonRedundant : criteria.NonRedundant dtFirst :=
+  Builtin.nonRedundant_iff_union.mpr
+    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+/-- **Tamarin's exists-trace lemma, as the reader states it**: the union is known, and no union
+of two of its elements is. -/
+theorem no_two_element_union : Lemmas.no_two_element_union := by
+  witness Traces.elementsFirst
+
+/-- A known union of the three sent elements needs a known union of two of them. -/
+private def twoFormula : TraceFormula S :=
+  tamarinFormula All a b #k #i.
+    Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==>
+      (Ex #j. KU(mun(a, b)) @ #j) | (Ex #j. KU(mun(a, "c")) @ #j) |
+        (Ex #j. KU(mun(b, "c")) @ #j)
+
+/-- **Over the non-redundant traces too** a known union of the three sent elements needs no
+known union of two of them: the trace above is one of them. -/
+theorem no_two_element_union_nonRedundant :
+    ¬ ModuloTheory.HoldsNonRedundant registry twoFormula :=
+  Witness.not_holdsNonRedundant_of_check (by decide +kernel) elementsFirst_nonRedundant
+
+/-- The trace that coerces the union first is none of them. -/
+theorem coerced_redundant :
+    ¬ criteria.NonRedundant (Witness.traceOfD registry Traces.coerced) := fun h =>
+  (by decide +kernel : ¬ ElementsFirst Fun.mun (Witness.traceOfD registry Traces.coerced))
+    (Builtin.nonRedundant_iff_union.mp h).2.2.2
+
+/-! ## What `certify` does with a trace
+
+`certify` proves a statement over non-redundant traces by a trace it builds only with a proof
+that the criteria keep the trace, which it has for the built-in criteria without normal
+construction (`Witness.nonRedundantB`, `Builtin.nonRedundant_of_nonRedundantB`).  That check does
+not decide union elements: it passes the trace that coerces the union first, which the model's
+criteria do not keep.  So on a model over multiset union `certify` refuses such a goal, before
+any search, and reports no trace as an attack on a lemma stated over the non-redundant traces.
+The proofs above are written in Lean instead (`Witness.not_holdsNonRedundant_of_check`), with
+the criteria decided on the trace by evaluation.
+-/
+
+/-- The check of the built-in criteria passes the trace that coerces the union first, which the
+model's criteria do not keep (`coerced_redundant`). -/
+example : Witness.nonRedundantB registry criteria.checkerData Traces.coerced = true := by
+  decide +kernel
+
+/--
+error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria without normal construction alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.
+-/
+#guard_msgs (substring := true) in
+set_option maxRecDepth 8000 in
+example :
+    ¬ ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==>
+          (Ex #j. KU(mun(a, b)) @ #j) | (Ex #j. KU(mun(a, "c")) @ #j) |
+            (Ex #j. KU(mun(b, "c")) @ #j)) := by
+  certify
+
+/-! ## A message variable for a part of a union
+
+Tamarin verifies `part_before_union`, `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j & j < i`, and in the same
+file falsifies its instance at `x = 'x' ++ 'y'`, `y = 'z'`: its solver splits the union on the
+variables as on elements.  Here both are false, over every trace and over the non-redundant
+ones, by one trace: the attacker builds `'y' ++ 'z'` and then `'x' ++ 'y' ++ 'z'`, and never
+`'x' ++ 'y'`.
+-/
+
+/-- The formula of `part_before_union_instance`. -/
+private def instanceFormula : TraceFormula S :=
+  .allT ⟨0⟩ (.imp
+    (.action (.KU (.func .mun [.func .mun [.concrete (.const "x"), .concrete (.const "y")],
+      .concrete (.const "z")])) ⟨0⟩)
+    (.exT ⟨1⟩ (.and
+      (.action (.KU (.func .mun [.concrete (.const "x"), .concrete (.const "y")])) ⟨1⟩)
+      (.tLt ⟨1⟩ ⟨0⟩))))
+
+example : Lemmas.part_before_union_instance = ModuloTheory.Holds registry instanceFormula := rfl
+
+/-- The formula of `part_before_union`. -/
+private def partFormula : TraceFormula S :=
+  tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i
+
+example : Lemmas.part_before_union = ModuloTheory.Holds registry partFormula := rfl
+
+/-- The instance is false over every trace, as Tamarin finds. -/
+theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance := by
+  witness Traces.built
+
+private def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
+
+/-- The trace is non-redundant: a union built from its parts has its elements before it. -/
+theorem built_nonRedundant : criteria.NonRedundant dtBuilt :=
+  Builtin.nonRedundant_iff_union.mpr
+    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+/-- So the instance is false over the non-redundant traces too. -/
+theorem part_before_union_instance_nonRedundant :
+    ¬ ModuloTheory.HoldsNonRedundant registry instanceFormula :=
+  Witness.not_holdsNonRedundant_of_check (by decide +kernel) built_nonRedundant
+
+/-- The lemma has its instance, on every trace. -/
+private theorem instance_of_part {dt : GDetailedTrace S}
+    (h : partFormula.evalT registry.theory dt (TraceFormula.dummyTV S) TraceFormula.dummyIV) :
+    instanceFormula.evalT registry.theory dt (TraceFormula.dummyTV S) TraceFormula.dummyIV := by
+  simp only [partFormula, instanceFormula, TraceFormula.evalT] at h ⊢
+  intro k hk
+  obtain ⟨k₁, h₁, h₂⟩ := h (un (.const "x") (.const "y")) trivial (.const "z") trivial k
+    (by convert hk using 1; decide +kernel)
+  exact ⟨k₁, by convert h₁ using 1; decide +kernel, h₂⟩
+
+/-- **The lemma Tamarin verifies is false**, over every trace… -/
+theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
+  part_before_union_instance ((ModuloTheory.holds_iff registry _).mpr fun dt htr hfu =>
+    instance_of_part ((ModuloTheory.holds_iff registry _).mp h dt htr hfu))
+
+/-- …and over the non-redundant ones. -/
+theorem part_before_union_nonRedundant :
+    ¬ ModuloTheory.HoldsNonRedundant registry partFormula := fun h =>
+  part_before_union_instance_nonRedundant fun dt hv hn => instance_of_part (h dt hv hn)
+
+/-! ## The elimination on a concrete trace -/
+
+private def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
+
+example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"] := by
+  decide +kernel
+
+/-- **The elimination makes the elements known before the union is coerced**: it takes the
+union's two parts out, derives each (the first is a union itself), and then coerces the
+union… -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "d_mun", "coerce", "coerce", "d_mun",
+      "coerce", "coerce"] := by
+  decide +kernel
+
+/-- …the result replays… -/
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+  decide +kernel
+
+/-- …with the same labels once `KU` actions and silent steps are dropped… -/
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+
+/-- …and meets the criterion, which the input does not. -/
+example : ElementsFirst Fun.mun (criteria.eliminate dt) := by decide +kernel
+
+private theorem dt_valid : registry.ValidTrace dt :=
+  have hc : Witness.check registry elementFormula.neg Traces.coerced = true := by decide +kernel
+  ⟨Witness.traces_of_check hc, Witness.freshUnique_of_check hc⟩
+
+/-- The same from the elimination's specification: a valid, non-redundant trace. -/
+theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
+    criteria.NonRedundant (criteria.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
+  ⟨hv, hn⟩
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Test.Redundancy.UnionElements.element_before_union' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms element_before_union
+
+/--
+info: 'Tamalean.Test.Redundancy.UnionElements.no_two_element_union_nonRedundant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms no_two_element_union_nonRedundant
+
+/--
+info: 'Tamalean.Test.Redundancy.UnionElements.part_before_union_nonRedundant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms part_before_union_nonRedundant
+
+/--
+info: 'Tamalean.Core.unionElementsStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms unionElementsStep
+
+/--
+info: 'Tamalean.Core.elementsFirst_of_coerce' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms elementsFirst_of_coerce
+
+/--
+info: 'Tamalean.Core.elementsFirst_mergeEliminate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms elementsFirst_mergeEliminate
+
+/--
+info: 'Tamalean.Core.Builtin.unionEvidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Builtin.unionEvidence_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkKuUnionReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkKuUnionReduction_sound
+
+/--
+info: 'Tamalean.Core.RTheory.UnionAt.carrier' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms RTheory.UnionAt.carrier
+
+/--
+info: 'Tamalean.Theories.Multiset.unionCarrier' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.Multiset.unionCarrier
+
+/--
+info: 'Tamalean.Test.Redundancy.UnionElements.registryUnionElements' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms registryUnionElements
+
+end UnionElements
+
+end Tamalean.Test.Redundancy

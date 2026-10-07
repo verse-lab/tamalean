@@ -1,0 +1,49 @@
+/* The attacker's knowledge of a multiset union, for `tamarin_theory_file`
+   (Tamalean/Test/Redundancy/UnionElements.lean).  Tamarin 1.10 reads a lemma on `KU` over its
+   normal dependency graphs, where the `KU` of a union is the `KU` of its elements: its solver
+   adds the `KU` of every argument of the flattened union at an earlier node (`insertAction`),
+   and never applies `c_union`.  The verdicts of `tamarin-prover --prove` are in the comments. */
+theory UnionElements
+begin
+
+builtins: multiset
+
+rule R:
+  [ Fr(~a), Fr(~b) ]
+--[ Sent(~a, ~b) ]->
+  [ Out(~a ++ ~b ++ 'c') ]
+
+/* verified: the elements of a known union are known before it.  Over every trace of the rules
+   it is false: the attacker coerces the union he received. */
+lemma element_before_union:
+  "All a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i ==> Ex #j. KU(a)@j & j < i"
+
+/* verified: a public element too. */
+lemma public_element_before_union:
+  "All a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i ==> Ex #j. KU('c')@j & j < i"
+
+/* falsified - no trace found: the negation of the first, as an exists-trace lemma. */
+lemma union_before_element: exists-trace
+  "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i & not (Ex #j. KU(a)@j & j < i)"
+
+/* verified: the union is known, and no union of two of its elements is. */
+lemma no_two_element_union: exists-trace
+  "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i
+     & not (Ex #j. KU(a ++ b)@j) & not (Ex #j. KU(a ++ 'c')@j) & not (Ex #j. KU(b ++ 'c')@j)"
+
+/* verified: the same for a union of public names, which no rule sends. */
+lemma no_two_element_union_public: exists-trace
+  "Ex #i. KU('x' ++ 'y' ++ 'z')@i
+     & not (Ex #j. KU('x' ++ 'y')@j) & not (Ex #j. KU('x' ++ 'z')@j)
+     & not (Ex #j. KU('y' ++ 'z')@j)"
+
+/* verified, although its instance below is falsified: Tamarin splits a union on a message
+   variable as on an element. */
+lemma part_before_union:
+  "All x y #i. KU(x ++ y)@i ==> Ex #j. KU(x)@j & j < i"
+
+/* falsified - found trace: the instance of the lemma above at x = 'x' ++ 'y', y = 'z'. */
+lemma part_before_union_instance:
+  "All #i. KU('x' ++ 'y' ++ 'z')@i ==> Ex #j. KU('x' ++ 'y')@j & j < i"
+
+end

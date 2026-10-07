@@ -53,6 +53,7 @@ import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 import Tamalean.Core.Proof.Checker.RedundancyNormal
 import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
+import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
@@ -75,6 +76,7 @@ import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 import Tamalean.Core.Proof.Invariants.FreshOrigin
 import Tamalean.Core.Theory.GroundLayerSound
 import Tamalean.Core.Theory.RootHeads
+import Tamalean.Core.Theory.UnionNormalForm
 import Tamalean.Core.Normalized.GroundConservativeSound
 import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 import Tamalean.Core.Proof.Invariants.InvariantCoverSound

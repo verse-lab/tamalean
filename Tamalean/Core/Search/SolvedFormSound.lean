@@ -10,6 +10,8 @@ This file proves it sound: a witness that passes it, with the data the built-in 
 (`Builtin.criteria` without normal construction, that is, for a model without Diffie-Hellman or
 xor), has a trace those criteria keep (`Builtin.nonRedundant_of_nonRedundantB`, and
 `Builtin.nonRedundant_of_checkerData` for the data read off the criteria with their evidence).
+The criteria of a model over multiset union are not among them: they have union elements on top
+(`Builtin.unionCriteria`), which `nonRedundantB` does not decide.
 
 So a checked witness that passes it proves an exists-trace statement over non-redundant traces
 (`satNonRedundant_of_check`) and refutes an all-traces one (`not_holdsNonRedundant_of_check`).

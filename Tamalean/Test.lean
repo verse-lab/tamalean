@@ -25,6 +25,7 @@ import Tamalean.Test.Redundancy.NoIEquality
 import Tamalean.Test.Redundancy.NonRedundantTraces
 import Tamalean.Test.Redundancy.NormalConstruction
 import Tamalean.Test.Redundancy.Pairing
+import Tamalean.Test.Redundancy.UnionElements
 import Tamalean.Test.Reuse.Checker
 import Tamalean.Test.Reuse.CheckerDH
 import Tamalean.Test.Reuse.Lemmas

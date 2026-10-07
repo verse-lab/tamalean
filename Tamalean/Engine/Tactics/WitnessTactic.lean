@@ -144,7 +144,9 @@ premise `Witness.nonRedundantB registry D w = true`, for the data `D` the search
 data of those criteria; they hold by `rfl`, and are checked here, before any search.
 
 For other criteria this is an error, which says so: a model over Diffie-Hellman or xor, whose
-criteria include normal construction, and criteria of a model's own. -/
+criteria include normal construction, a model over multiset union, whose criteria include union
+elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
+criteria of a model's own. -/
 def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
   let uncovered : String → MetaM Unit := fun why => throwError "certify: a trace proves a \
     statement over non-redundant traces only with a proof that the criteria keep it, and \
@@ -155,6 +157,9 @@ def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
     (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`)."
   -- the model's criteria are its instance's: unfold instances, and not `Builtin.criteria`
   let R' ← whnfI R
+  if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
+    uncovered "these criteria include union elements (a model over multiset union), which \
+      that check does not decide"
   unless R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 do
     uncovered "these criteria are not the built-in ones"
   let args := R'.getAppArgs

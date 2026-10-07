@@ -30,7 +30,11 @@ reductions, and the checker over every trace rejects them:
 * eager splitting of a transparent constructor application (`Reduction.kuImplicit`,
   `checkKuImplicitReduction`), Tamarin's `insertAction`, for the heads the evidence names
   (`ReductionEvidence.transparent`); its soundness is the evidence's certificate,
-  `TransparentSplit` for each head (`ReductionEvidenceSound`, `checkKuImplicitReduction_sound`);
+  `TransparentSplit` for each head (`ReductionEvidenceSound`, `checkKuImplicitReduction_sound`).
+  The same reduction splits a logged `KU` of a union into the `KU` of its elements
+  (`checkKuUnionReduction`), as `insertAction` does, for the union symbols the evidence names
+  (`ReductionEvidence.unions`), sound by the certificate's `UnionSplit`
+  (`checkKuUnionReduction_sound`);
 * the merges of two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD`
   (`Reduction.kdUnique`), Tamarin's constraint rules N5↑ and N5↓, when the evidence enables them
   (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`); their soundness is the
@@ -79,7 +83,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **The data the checker over non-redundant traces reads from a model's criteria**: the checks of
 their forbidden patterns (`ForbiddenPattern.check`), the transparent heads, with their arity,
-that their evidence names (`ReductionEvidence.transparent`), the merges and the ordering their
+and the union symbols that their evidence names (`ReductionEvidence.transparent`,
+`ReductionEvidence.unions`), the merges and the ordering their
 evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
 `ReductionEvidence.kdBeforeKu`), and whether they include the fresh-names criterion
 (`ReductionEvidence.freshNames`).  The checker and the search take
@@ -100,6 +105,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   criterion).  No reduction reads it: what builds or checks a concrete trace does (a derivation
   run on an instance, `DerivationShape.run`). -/
   freshNames : Bool := false
+  /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
+  unions : List Sig.FunSym := []
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -165,6 +172,74 @@ def checkKuImplicitReduction (registry : GRuleRegistry Sig)
               let res := resolveN defs (defs.length + 1)
               logsKUAfter res ctx (res (.func f as)) j)) then
         some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
+      else none
+  | _ => none
+
+/-! ## Eager splitting of a union
+
+Tamarin's `insertAction` splits the `KU` action of a union as it splits a pair's: the `KU` of
+every argument of the flattened union is logged at an earlier node (`requiresKU`), and the
+union's own `KU` is never solved as a goal (`openGoals`).  On the traces where the elements of a
+union are known before it (`ElementsFirst`, the redundancy criterion for unions) that is sound
+for every argument that is an *element*, a term that is no union itself.
+
+A union is associative and commutative, so the elements of an instance are not the two arguments
+of the pattern: they are the elements of the normal forms of the pattern's parts under nested
+unions (`unionPatternParts`).  The reduction adds the `KU` of each part that denotes an element
+under every valuation (`elementPattern`).  A message variable without a sort may stand for a
+union, whose own `KU` need not be logged, so it is no such part.  Tamarin splits on it all the
+same, and so verifies `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j` while it falsifies the instance at
+`x = 'a' ++ 'b'`, `y = 'c'` (`Tamalean/Test/Redundancy/UnionElements.lean` has both verdicts). -/
+
+/-- `t` is an application of the union symbol `u` to two arguments. -/
+def isUnion (u : Sig.FunSym) : Sig.GTerm → Bool
+  | .func f [_, _] => decide (f = u)
+  | _ => false
+
+/-- **The elements of the union `t`**: its flattened arguments at `u` (`AC.bag`), when `t` is an
+application of `u`; none for any other term.  For a normal form these are the elements of the
+multiset, none of them a union. -/
+def unionElements (u : Sig.FunSym) (t : Sig.GTerm) : List Sig.GTerm :=
+  if isUnion u t then AC.bag u t else []
+
+/-- The parts of a pattern under nested applications of the union symbol `u`, on both sides: the
+elements of an instance's normal form are the elements of the normal forms of its parts. -/
+def unionPatternParts (u : Sig.FunSym) : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f [a, b] =>
+      if f = u then unionPatternParts u a ++ unionPatternParts u b else [.func f [a, b]]
+  | p => [p]
+
+/-- **The pattern denotes an element**: under every valuation that realizes the context `ctx`
+its normal form is no application of `u`.  That holds of a term the context gives a sort (a
+fresh name or a public name), of an application of another symbol at which the normalizer is
+argument-wise, and of a closed term whose normal form is none.  A metavariable without a sort
+may stand for a union. -/
+def elementPattern (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : Bool :=
+  ctx.contains (.termCondition (.isFresh p)) || ctx.contains (.termCondition (.isConst p)) ||
+    match p with
+    | .func f _ => decide (f ≠ u) && registry.theory.argwise f
+    | .concrete t => !isUnion u (registry.theory.normTerm t)
+    | .metaVar _ => false
+
+/-- **The `kuImplicit t j` reduction at a union**: the context's logged `KU (u(a, b))` at `#j`,
+for a union symbol `u` the evidence `unions` names, had the `KU` of each of its parts that
+denotes an element logged at a fresh slot before `#j`: one branch, which adds
+`[KU pₖ @ #(c+k), #(c+k) < #j]ₖ`.  The logging is of `u(a, b)` as recorded, or of a pattern that
+is it after the context's definitions (`KU(?x)` with `?x = u(a, b)` among the equations, or
+`KU(u(?x, b))` with `?x = a`), as for a transparent application.  Tamarin's `insertAction` at a
+union. -/
+def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+  match t with
+  | .func u [a, b] =>
+      if unions.contains u &&
+          (ctx.contains (Constraint.observed (.KU (.func u [a, b])) j) ||
+            (let defs := ctxDefs registry.theory ctx
+              let res := resolveN defs (defs.length + 1)
+              logsKUAfter res ctx (res (.func u [a, b])) j)) then
+        some [kuImplicitAdded (ctxSlotCeil ctx) j 0
+          ((unionPatternParts u (.func u [a, b])).filter (elementPattern registry u ctx)) ++ ctx]
       else none
   | _ => none
 
@@ -262,8 +337,8 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads it names, the merges and the ordering it enables, every other reduction by
-`checkReduction`.
+the heads and the union symbols it names, the merges and the ordering it enables, every other
+reduction by `checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -273,7 +348,8 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Ctx Sig))
   | .kuImplicit t j =>
-      checkKuImplicitReduction registry D.transparent ctx t j
+      (checkKuImplicitReduction registry D.transparent ctx t j).orElse fun _ =>
+        checkKuUnionReduction registry D.unions ctx t j
   | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique ctx t i j
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j

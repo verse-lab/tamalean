@@ -257,9 +257,9 @@ The registry already materializes generic attacker rules, including public
 knowledge, attacker-generated fresh values, KU/KD coercion, constructor
 application, network input/output, destructor rules derived from declared
 subterm-convergent rewrite axioms, for the symbols of an equational
-builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
-`Attacker.lean`), and, for multiset union, Tamarin's union deconstruction
-(`kdUnionRule`).
+builtin with cancellation (Diffie-Hellman, xor), Tamarin's
+theory-deconstruction rules (`kdTheoryRule`, `Attacker.lean`), and, for
+multiset union, Tamarin's union deconstruction (`kdUnionRule`).
 
 The destructor rules are the ones Tamarin's `destructionRules` derives
 (`AttackerRules.kdApplyRules`): a rule for every function application between
@@ -295,9 +295,17 @@ those messages or actions:
 Under `builtins: multiset` Tamarin's attacker has two rules for the union,
 taken modulo AC (`multisetIntruderRules`): `d_union: [KD(x ++ y)] --> [KD(x)]`
 and `c_union: [KU(x), KU(y)] --[KU(x ++ y)]-> [KU(x ++ y)]`. Tamalean's has
-both. `c_union` is the union symbol's construction rule (`ku_mun`), and
-`d_union` is its union deconstruction (`d_mun`, `AttackerRules.kdUnionRule`),
-which the frontend adds for the union symbol alone. A step's premise is the
+these two, and no other rule at the union. `c_union` is the union symbol's
+construction rule (`ku_mun`), and `d_union` is its union deconstruction
+(`d_mun`, `AttackerRules.kdUnionRule`), which the frontend adds for the union
+symbol alone; the union symbol gets no theory-deconstruction rule (the
+`[KD(x), KU(y)] --> [KD(x ++ y)]` that the symbols of Diffie-Hellman and xor
+get), since Tamarin has none for it. So the attacker rules of a multiset
+model are Tamarin's, rule for rule, apart from the differences every model
+has (no construction rule for a destructor, below; `fr`'s action, §3.1; the
+equality check `iequality`, which concludes and logs nothing): the test
+`Tamalean/Test/Attacker/UnionGap.lean` pins the generated list against the
+message theory Tamarin shows. A step's premise is the
 normal form of `x ++ y` at its valuation, so the one rule concludes every
 non-empty proper sub-multiset of a deconstructed union, as Tamarin's rule
 does modulo AC (`kdUnionStep_instance`, `UnionDeconstruction.lean`;
@@ -306,25 +314,54 @@ Without the rule the attacker who receives `~s ++ 'a'` never learns `~s`, and a
 secrecy lemma that Tamarin falsifies is true of the model
 (`Tamalean/Test/Attacker/UnionGap.lean` checks Tamarin's attack as a witness, and
 `UnionGapBefore.lean` proves the lemma over the rules without it).
-Three differences from Tamarin remain for a multiset model:
+Tamarin's solver does not apply `c_union` in trace mode: it reads the `KU` of
+a union as the `KU` of its elements, which it adds at earlier nodes
+(`insertAction`). Tamalean states that as a redundancy criterion of a multiset
+model, *union elements* (§8): on its non-redundant traces the elements of a
+known union are known before it, and the checker splits a logged `KU` of a
+union into its elements'. Four differences from Tamarin remain for a multiset
+model, none of them in a lemma stated over every trace that does not mention
+`KU`:
 
-- the union symbol also has the theory-deconstruction rules that every symbol
-  of a builtin gets, `d_mun_0: [KD(x), KU(y)] --> [KD(x ++ y)]` and `d_mun_1`
-  for the other argument, which Tamarin does not have. They conclude `KD` of a
-  union the attacker also constructs (`ku_mun`) and log nothing, so they
-  change neither the messages the attacker derives nor the actions of a
-  trace;
-- Tamarin's solver does not apply `c_union` in trace mode. It replaces the
-  `KU` of a union at once by the `KU` of its elements (`insertAction`), and it
-  extends a deconstruction chain from the `KD` of a union by one element at a
-  time (`solveChain`): a normal-form argument like the one for pairs. Tamalean
-  has no redundancy criterion for the union (only `pair` is a transparent
-  head, §8), so `certify` does not split a logged `KU(x ++ y)`, and a lemma on
-  the `KU` of a union read over a multiset model's non-redundant traces is not
-  yet Tamarin's reading. This restricts proof search, and no lemma stated over
-  every trace;
-- the analyses that give a model over a builtin its sources do not follow a
-  union deconstruction yet (below).
+- **The construction of a union is binary.** `ku_mun` is the `c_union` of
+  Tamarin's message theory, a rule with two premises, so a union of three
+  elements is built from a union of two, whose `KU` is logged. Tamarin's
+  solver never places a `c_union` node, so for it a known union needs its
+  elements and nothing else: it verifies an exists-trace lemma with
+  `KU('x' ++ 'y' ++ 'z') @ i` and no `KU` of a union of two of the three names
+  (`no_two_element_union_public` in
+  `Tamalean/Test/Spthy/spthy/union_elements.spthy`). In Tamalean that lemma has
+  no witness in a model that sends no such union: the step that logs the `KU`
+  of the three-element union is then a construction from a known union of
+  two (an argument on the rules, not a theorem in Lean). Where the model
+  sends the union the two agree: the attacker coerces it after its elements,
+  which is Tamarin's trace and a non-redundant one
+  (`no_two_element_union`, `Tamalean/Test/Redundancy/UnionElements.lean`). So
+  a lemma that mentions the `KU` of a proper sub-union of a known union can
+  have another verdict than in Tamarin, over every trace and over the
+  non-redundant ones; a lemma on the `KU` of a union and of its elements is
+  read as Tamarin reads it over the non-redundant traces.
+- **A message variable for a part of a union.** Tamarin splits `KU(x ++ y)`
+  into `KU(x)` and `KU(y)` for message variables `x` and `y`, as if each stood
+  for an element. In one file it verifies
+  `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j & j < i` and falsifies its instance at
+  `x = 'x' ++ 'y'`, `y = 'z'` (`part_before_union`,
+  `part_before_union_instance`, same file). Tamalean's checker splits on a
+  part of a union only when it denotes an element under every valuation (a
+  term with a sort, an application of another symbol, a closed term that is
+  no union), and the lemma with the variables is false over the model's
+  non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
+  `UnionElements.lean`).
+- **Proof search does not split a union yet.** The checker over non-redundant
+  traces accepts the split (`Reduction.kuImplicit` at a union), but the plan
+  search has no move for it, so `certify` does not use it; a proof that needs
+  it applies the reduction by hand (`rstep`, as in
+  `Tamalean/Test/Redundancy/UnionElements.lean`).
+- **No sources through a union.** The analyses that give a model over a
+  builtin its sources do not follow a union deconstruction yet (below).
+  Tamarin's solver extends a deconstruction chain from the `KD` of a union by
+  one element at a time (`solveChain`); Tamalean's `d_mun` concludes every
+  sub-multiset, and nothing yet restricts which.
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -377,9 +414,10 @@ registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
 want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK (`MinimalPSK.lean`)
 and the model read from `minimal.spthy` (`Tamalean/Test/Spthy/MinimalSpthy.lean`)
 use it, and neither has a hand-written refinement
-(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (their
-theory-deconstruction rules build `KD` facts the derivation reads as extracted
-from outputs); they get their sources from analyses checked over every rule
+(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (the
+theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
+derivation reads as extracted from outputs, and a union deconstruction is no
+destructor equation's rule); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
 A model over multiset union gets none of these yet, because of its union
@@ -978,8 +1016,14 @@ Limitations:
   kernel also
   evaluates the built-in criteria on the trace (`Witness.nonRedundantB`). That
   covers the built-in criteria without normal construction: for a model over
-  Diffie-Hellman or xor, and for criteria of a model's own, `certify` refuses
-  such a goal, and `witness` takes none of them.
+  Diffie-Hellman or xor, for a model over multiset union, whose criteria
+  include union elements (§8), which that check does not decide, and for
+  criteria of a model's own, `certify` refuses such a goal, and `witness`
+  takes none of them. For a lemma stated over the non-redundant traces of a
+  multiset model `certify` also builds no attack when its search fails. There
+  such a statement is proved in Lean, with the criterion decided on the trace
+  by evaluation (`Witness.not_holdsNonRedundant_of_check`, as in
+  `Tamalean/Test/Redundancy/UnionElements.lean`).
   `witness w` checks a trace the user writes out. The evaluator decides guarded
   formulas: a message quantifier needs a guard (an action, or an equation whose
   other side is fixed) in which its variable occurs at a position that
@@ -1143,16 +1187,20 @@ Limits of this split:
 
 **Every model declares the built-in criteria** (`Builtin.criteria`,
 `RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
-*pairing*, *fresh names*, the *merges* and *deconstruction before construction*.
+*pairing*, *fresh names*, the *merges* and *deconstruction before construction*;
+a model over multiset union declares a sixth on top of them, *union elements*
+(`Builtin.unionCriteria`, `RedundancyUnion.lean`). A package belongs to what it
+is about: pairing to implicit pairing, which every model has, normal construction
+to Diffie-Hellman and xor, union elements to multiset union.
 Which models get which, as the frontend decides them once per model in the kernel,
 and whether the checker's evidence lets them split a logged pair eagerly (below):
 
-| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction |
-|---|---|---|---|---|---|---|
-| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ |
-| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – |
-| multiset union, with or without ground equations | – | ✓ | ✓ | – | ✓ | – |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – |
+| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements |
+|---|---|---|---|---|---|---|---|
+| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – | – |
+| multiset union, with or without ground equations | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – | – |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -1229,6 +1277,53 @@ splitting for it too, with that proof as its certificate
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
 (`Tamalean/Test/Redundancy/NormalConstruction.lean`).
+
+Union elements are Tamarin's condition on the `KU` of a multiset union
+(`RedundancyUnion.lean`). It is no numbered normal-form condition of the paper;
+it is what the solver does. A `KU` action of a union is never solved by a rule
+instance in trace mode (`openGoals`, `Goals.hs`; the construction rule `c_union`
+"is never applied in trace mode", `IntruderRules.hs`). Instead `insertAction`
+(`Reduction.hs`) adds, for a `KU` action of `m₁ ++ … ++ mₙ` at a node, the `KU`
+action of every argument `mₖ` of the flattened union at an earlier node, and
+again when a substitution changes the term (`substGoals`). Nothing else is asked:
+`illegalCoerce` (`solveChain`) rules out a `coerce` of a pair, an inverse or a
+product and has no clause for a union, and no contradiction check mentions one.
+`tamarin-prover` 1.10.0 confirms the reading on a model that sends
+`~a ++ ~b ++ 'c'` (`Tamalean/Test/Spthy/spthy/union_elements.spthy`): it verifies
+that `KU(a)`, and `KU('c')`, come before `KU(a ++ b ++ 'c')`, finds no trace in
+which the union is known before `a`, and finds a trace in which the union is
+known and no union of two of its elements is. So the criterion is *elements
+first* (`ElementsFirst`): every step that logs `KU` of a union comes after steps
+that log the `KU` of each of its elements, where the elements of a normal form
+`u(b, e)` are its flattened arguments (`unionElements`, `AC.bag`), none of them
+a union. It does not forbid the `coerce` of a union whose elements are known;
+Tamarin has no such condition, and with it a known union of three sent elements
+would need a known union of two, which Tamarin's trace above does not have.
+The criterion sits on top of pairing and the merges, which is what a multiset
+model has (fresh names and deconstruction before construction need a structural
+normalizer). The construction rule at the union reads the `KU` of two terms whose
+elements are the union's, each logged before with its own elements before it, so
+only a `coerce` of a union can log it before its elements
+(`elementsFirst_of_coerce`). The redundancy elimination (`unionEliminate`)
+replaces each `coerce` of a union `u(b, e)` by a derivation that makes the
+elements known first (`unionDeriveKU`): the union deconstruction takes `b` out,
+`b` is derived the same way, then `e`, and then the union is coerced; a pair met
+on the way is projected, derived from its components and rebuilt, as pairing's
+elimination does, so the result still coerces no pair. The derivation concludes
+what the `coerce` concluded from facts it had and logs only `KU` actions, so the
+trace stays valid with the same labels. It can derive a fact the trace derives
+elsewhere, so the eliminations of the two merges run again after it; a merge
+drops a step only when an earlier step concluded what it derives, and that step
+logged it, so the merges keep the criterion (`elementsFirst_mergeEliminate`).
+The frontend decides the package's requirements once per model, in the kernel
+(`UnionElements.Requirements`: what eager splitting of pairs asks, the union
+symbol a binary constructor with its union deconstruction, `coerce`, and the
+carrier's law for the union, `GTheory.UnionCarrier`, proved once for the multiset
+theory and kept by a layer of destructor equations and by a layer of ground
+equations, `Tamalean/Core/Theory/UnionNormalForm.lean`), and declares it for
+every model over multiset union, with or without ground equations. The package
+has no forbidden pattern. Its evidence for the checker is eager splitting of a
+union (below), whose certificate is the criterion itself.
 
 Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
@@ -1359,7 +1454,11 @@ for the others, each with its certificate, `Builtin.evidence_sound`,
 `Builtin.mergeEvidence_sound`). There are four such reductions, and the checker over
 every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
 `insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
-slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`;
+slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`,
+and which adds to a logged `KU` of a union the logged `KU` of each part of the pattern, under
+nested unions, that denotes an element under every valuation, for a union symbol the
+evidence names, sound by the certificate's `UnionSplit` (a message variable without a sort
+is no such part: it may stand for a union, whose own `KU` need not be logged);
 the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), Tamarin's constraint rules N5↑
 and N5↓, which add the equality of two slots that log one `KU` or record one conclusion
 `KD`, sound by the certificate's `KUUnique` and `KDUnique`; and the ordering of
@@ -1409,6 +1508,8 @@ In all of this it compares terms after the context's definitions, read once per
 node (`eagerMoves`), as Tamarin compares them after its substitution
 (`substSystem`): two loggings recorded under two patterns that the equations make
 one message are merged, and a logged `KU(?x)` that they make a pair's is split.
+It does not split a logged `KU` of a union yet: the search has no move for that reduction,
+which a proof applies by hand (`rstep`).
 Over them `certify` also closes a leaf that a forbidden pattern of the criteria
 matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
 rules that log it, as Tamarin solves such a goal by its construction rules alone
