@@ -24,6 +24,7 @@ A module whose definitions the search, the checker or the tactics run is in the 
 - **`Tamalean/Engine/Proof/Checker/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
 - **`Tamalean/Engine/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that enters a goal over non-redundant traces (through the bridge to them, for a lemma over every trace, or refusing it where the bridge does not apply), reflects it, seeds a context (`reflectSeed`), and applies `checkPlanR_sound`; and the entry over every trace of `certify_all_traces`, for `checkPlan_sound`.
 - **`Tamalean/Core/NonRedundant/Redundancy.lean`, `Tamalean/Engine/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`), whose reductions for the criteria (the eager split, the merges, the ordering) take the `KU` and the `KD` they are about under the reduction's pattern, or under patterns that are it after the context's definitions (`logsKUAfter`, `resolveN`).
+- **`Tamalean/Core/FullAttacker/`** — the full attacker, the attacker that also applies destructors: a registry's rules followed by the construction rule of every destructor symbol (`GRuleRegistry.withDestructorConstructions`, Tamarin's `c_sdec`, `c_fst`, …), over the registry's theory and equations (its `ModuloTheory` instance), and the inclusion of the registry's traces in its traces (`Inclusion.lean`: lemmas transfer from it, witnesses and attacks to it, for every formula). No tactic reads it yet.
 - **`Tamalean/Engine/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
 - **`Tamalean/Core/NonRedundant/Merges.lean`** — the merges, Tamarin's normal-form conditions N5↑ and N5↓ (`MergedBy`: no step derives a `KU` or a `KD` fact an earlier step concluded), their redundancy elimination (`mergeEliminate`, which drops the repeated derivations), and what they give on a trace (`kuLogged_unique`, `kdConcluded_unique`: on a non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one step).
 - **`Tamalean/Core/NonRedundant/DeconstructionFirst.lean`** — deconstruction before construction, Tamarin's normal-form condition N6 (`DeconstructionFirst`: no step concludes `KD t` after a step concluding `KU t`, and a `KU t` after a `KD t` is a `coerce` unless `t` is transparent), its redundancy elimination (`dropKDAfterKU`, which drops deconstruction after construction and rebases the destructions that read it onto the deconstruction rule further down their equation, `rebaseWalk`; `coerceKnown`, which turns construction after deconstruction into `coerce`), what it needs of a registry (`DeconstructionFirst.Requirements`, decided by the kernel per model, with the closed walks down every equation, `walkClosed`), and what it gives on a trace (`kdBeforeKu_of_deconstructionFirst`).
@@ -141,10 +142,20 @@ reductions and the leaf closer the criteria add, and apply `checkPlanR_sound`;
 where Tamarin's DG4 states it on rule instances. Refinement proofs need both on the
 observable trace. On every registry that passes the check `frFromFreshB` the two readings
 coincide (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`). Every registry the frontend
-builds passes it (`GRuleRegistry.frFromFresh_of_default`), so no case-study statement means
-anything other than what it means in Tamarin, and the reasoning about `Fr` facts
+builds passes it (`GRuleRegistry.frFromFresh_of_default`), so, as far as fresh names go, no
+case-study statement means anything other than what it means in Tamarin, and the reasoning about `Fr` facts
 (`Freshness.lean`) uses DG4 as a theorem. In a refutation context the action shows up as
 the observation that every `fr` step the chase adds carries, printed `FreshBuiltin(…)`.
+
+**The attacker lacks one kind of Tamarin's rules**: a construction rule for a destructor
+symbol (Tamarin's `c_sdec`, `c_fst`, …), with which Tamarin's attacker builds stuck terms such
+as `sdec(m, k)` for an `m` that is no encryption under `k`. The attacker that has them is a
+model's full registry (`GRuleRegistry.withDestructorConstructions`,
+`Tamalean/Core/FullAttacker/`): every trace of the model is one of its traces, so a lemma that
+holds against it holds against the model's attacker, and a witness or an attack on the model is
+one on it, for every formula (`Inclusion.lean`). That a lemma of a class of formulas holds
+against it once it holds against the model's attacker, which would make those statements
+Tamarin's in this respect too, is not proved yet (`LIMITATIONS.md` §3).
 
 Why the statement is modulo `E` and the proof deep: the statement is what the
 theorem means, so no normalizer may occur in it; the proof steps are deep so

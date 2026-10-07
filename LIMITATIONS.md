@@ -378,8 +378,25 @@ attacker and constructor-only protocol rules pass
 traces rests on. A registry records it in a flag with its proof
 (`GRuleRegistry.constructorOnly`, `constructorOnly_sound`), which the frontend sets
 once where it defines the model and the checker's gates read, so no proof checks
-the rules' patterns again (the flag defaults to the check itself). No registry
-has such a rule yet.
+the rules' patterns again (the flag defaults to the check itself).
+
+The attacker with those rules exists as a registry: the *full registry* of a
+registry, `GRuleRegistry.withDestructorConstructions`
+(`Tamalean/Core/FullAttacker/`), is its rules followed by the construction rule of
+every destructor symbol (`AttackerRules.destructorConstructions`), over the same
+theory, so that a model built the standard way has a construction rule for every
+function symbol, as in Tamarin. Its statements are about the registry's equations
+(its `ModuloTheory` instance), its flag says that it is not constructor-only, and
+its traces include stuck terms: `Tamalean/Test/FullAttacker/FullRegistry.lean`
+checks a trace in which the attacker builds `sdec('a', 'b')` and sends it. What is
+proved is the easy direction, for every formula: the full registry has every trace
+of the registry, so a lemma that holds against the full attacker holds against the
+registry's, and a witness or an attack on the registry is one on the full registry
+(`Inclusion.lean`). The other direction, that a lemma of a class of formulas holds
+against the full attacker once it holds against the registry's, is the part that
+is not proved; until it is, nothing is stated or proved over the full registry but
+these transfers, and no tactic reads it: lemmas, those read from a `.spthy` file
+included, are stated over the registry.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
