@@ -964,8 +964,9 @@ partial def appendParts (e : Expr) : Array Expr :=
 over the traces the criteria of their registry keep: sources that only the criteria make
 sound. -/
 def sourcesUnderCriteriaOnly (refsExpr : Expr) : MetaM (Array Expr) := do
-  let refTy ← whnf (← inferType refsExpr)
-  let registry := (← whnf refTy.appArg!).appArg!
+  -- the registry of the list's type, `List (SourceRefinement registry)`
+  let .app _ refTy ← whnf (← inferType refsExpr) | return #[]
+  let .app _ registry ← whnf refTy | return #[]
   let some R ← modelCriteria? registry | return #[]
   let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
   (appendParts refsExpr).filterM fun part => do
