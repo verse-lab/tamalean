@@ -124,6 +124,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Leaf.RuleAt, .definition),
     (`Tamalean.Core.Refutation.Leaf.adjacent_le, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ctxRealized_elim, .theorem),
+    (`Tamalean.Core.Refutation.Leaf.ctxRealized_sublist, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),

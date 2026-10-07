@@ -16,7 +16,8 @@ closer the leaves whose contradiction the closers find only **modulo the theory*
   the branch (`openContra`, where its contradiction is not one of syntactic equality after the
   context's definitions are substituted, `Search.openContraSyn`).
 
-The harness tries the leaf tactics on those too, with the DH group's lemma set, which the model's
+The harness tries the leaf tactics on those too, on the part of the leaf a proof in Lean's
+context reads (`Search.leafKeep`), with the DH group's lemma set, which the model's
 `Leaf.LeafTheory` instance gives `grind` (the frontend emits it for a model over
 `diffie-hellman`, `DHGroup.leafTheory`): the shape of an `exp` node over an atom
 (`DHGroup.dh_exp_atom`) refutes the first kind, and the tower law, with `mult`'s normal form in
