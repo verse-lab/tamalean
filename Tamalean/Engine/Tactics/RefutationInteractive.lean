@@ -703,7 +703,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
             pfs := pfs.push pf
     | .failed realized _ =>
         throwError m!"{tactic}: the search judged leaf {k + 1} of the {leaves.size} it closes in \
-          Lean's context closed (`{reason.name}` closes it), and `omega` and `grind` (with the \
+          Lean's context closed (by {reason.name}), and `omega` and `grind` (with the \
           translation lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's \
           automation disagree here, so the goal is not proved.  The leaf's constraints, \
           realized:\n{MessageData.ofGoal realized}"
@@ -1146,10 +1146,10 @@ private partial def leafPlanDStats : Checker.LeafPlanD → Nat × Nat × Nat
       (n + 1, k + (match r with | .kuImplicit _ _ => 1 | _ => 0),
         m + match r with | .kuUnique _ _ _ | .kdUnique _ _ _ => 1 | _ => 0)
 
-/-- `n` occurrences of each closer of `cs`, as text: `atomDistinctClash 11, openContra 4`. -/
+/-- How often each closer of `cs` occurs, as text: `atomDistinctClash ×11, openContra ×4`. -/
 private def closerCounts (cs : List NamedCloser) : String :=
   let names := cs.map NamedCloser.name
-  ", ".intercalate (names.eraseDups.map fun n => s!"{n} {(names.filter (· == n)).length}")
+  ", ".intercalate (names.eraseDups.map fun n => s!"{n} ×{(names.filter (· == n)).length}")
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`. -/
