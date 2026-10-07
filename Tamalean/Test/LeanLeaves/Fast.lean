@@ -320,6 +320,8 @@ structure Extras where
   hypotheses: `registry.frFromFresh`, and `KUUnique`, `KDUnique`, `KDBeforeKU` where the
   criteria's evidence has them. -/
   traceFacts : Bool := false
+  /-- The facts about the carrier the theory lemmas read (`addTheoryFacts`). -/
+  theoryFacts : Bool := false
 
 /-- Assert `name : ty := pf` and introduce it. -/
 def assertIntro (g : MVarId) (name : Name) (ty pf : Expr) : MetaM MVarId := do
@@ -367,6 +369,27 @@ def addTraceFacts (g : MVarId) (sig registry : Expr) : MetaM MVarId := g.withCon
       g ← assertIntro g name (← inferType pf) pf
   return g
 
+/-- Add the facts about the carrier the theory lemmas read: `T.openSubst = b`, and
+`T.alienOpaque f = b` for every symbol of the signature (each by `rfl`, evaluated by the
+kernel). -/
+def addTheoryFacts (g : MVarId) (sig registry : Expr) : MetaM MVarId := g.withContext do
+  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let mut g := g
+  let boolFact (e : Expr) : MetaM (Option (Expr × Expr)) := do
+    let v ← kernelWhnf e
+    unless v.isConstOf ``Bool.true || v.isConstOf ``Bool.false do return none
+    let ty ← mkEq e v
+    return some (ty, ← mkExpectedTypeHint (← mkEqRefl v) ty)
+  if let some (ty, pf) ← boolFact (mkApp2 (mkConst ``GTheory.openSubst) sig theory) then
+    g ← assertIntro g `hopen ty pf
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let funs ← listElems (← kernelNormal (mkApp (mkConst ``GTermSignature.funSymbols) tsig))
+  for f in funs, k in [0:funs.size] do
+    if let some (ty, pf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f) then
+      g ← g.withContext <| assertIntro g (Name.mkSimple s!"halien{k}") ty pf
+  return g
+
 /-- **The fast prelude**, on a goal `CtxRealized registry dt lit → False` with a literal
 context.  With `keep ≠ .all`, the constraints it does not keep are cleared: they stay in the
 statement the kernel checks and cost the automation nothing. -/
@@ -398,14 +421,16 @@ def realizeFast (keep : Keep := .all) (extras : Extras := {}) : TacticM Unit := 
       let mut kept : Array Bool := #[]
       for c in cons do
         if keep.keeps c then
-          props := props.push (← bConstraint r c)
+          props := props.push (← try bConstraint r c catch e =>
+            throwError "realize: constraint {props.size}{indentExpr c}\nfails: {e.toMessageData}")
           kept := kept.push true
         else
           props := props.push
             (mkAppN (mkConst ``realC) #[sig, registry, dt, r.nv, r.iv, c])
           kept := kept.push false
       let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
-      let g2 ← g1.replaceTargetDefEq target
+      let g2 ← try g1.replaceTargetDefEq target catch e =>
+        throwError "realize: the target{indentExpr target}\nfails: {e.toMessageData}" 
       let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
       let (hs, g3) ← g2.introN props.size names
       -- drop what is not kept
@@ -419,7 +444,7 @@ def realizeFast (keep : Keep := .all) (extras : Extras := {}) : TacticM Unit := 
         if let .lit (.strVal _) := v then
           let ty ← mkEq nameE v
           let pf ← mkExpectedTypeHint (← mkEqRefl v) ty
-          g4 ← assertIntro g4 (Name.mkSimple s!"hrule{k}") ty pf
+          g4 ← g4.withContext <| assertIntro g4 (Name.mkSimple s!"hrule{k}") ty pf
       -- adjacencies, as arithmetic
       for c in cons, h in hs, k in [0:cons.size] do
         if kept[k]! then
@@ -427,11 +452,14 @@ def realizeFast (keep : Keep := .all) (extras : Extras := {}) : TacticM Unit := 
             let ia := mkApp r.iv a
             let ib := mkApp r.iv b
             let ty ← mkAppM ``LE.le #[ib, ← mkAppM ``HAdd.hAdd #[ia, mkNatLit 1]]
-            let pf ← mkAppOptM ``adjacent_le #[some ia, some ib, some (.fvar h)]
-            g4 ← assertIntro g4 (Name.mkSimple s!"hadj{k}") ty pf
+            let pf ← g4.withContext <|
+              mkAppOptM ``adjacent_le #[some ia, some ib, some (.fvar h)]
+            g4 ← g4.withContext <| assertIntro g4 (Name.mkSimple s!"hadj{k}") ty pf
       -- the trace facts
       if extras.traceFacts then
-        g4 ← addTraceFacts g4 sig registry
+        g4 ← g4.withContext <| addTraceFacts g4 sig registry
+      if extras.theoryFacts then
+        g4 ← g4.withContext <| addTheoryFacts g4 sig registry
       -- every placed rule's step is an instance of the rule
       if extras.instances then
         let some (htr, _) ← g4.withContext (findHyp? `Tamalean.Core.GRuleRegistry.DetailedTraces)
@@ -445,7 +473,7 @@ def realizeFast (keep : Keep := .all) (extras : Extras := {}) : TacticM Unit := 
           let some (rule, slot) := rule? | continue
           let i := mkApp r.iv slot
           -- `∃ ρ, StepInst registry dt rule i ρ`, opened
-          let ex ← mkAppOptM ``ruleAt_stepInst
+          let ex ← g4.withContext <| mkAppOptM ``ruleAt_stepInst
             #[some sig, some registry, some dt, some (.fvar htr), some rule, some i, some (.fvar h)]
           let rhoName := Name.mkSimple s!"ρ{n}"
           let gAll ← g4.withContext do

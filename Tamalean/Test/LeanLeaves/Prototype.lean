@@ -64,6 +64,12 @@ register_option tamalean.leanLeaves.dump : String := {
   descr := "experiment: print the realized goals of the named leaves"
 }
 
+/-- Log the full message of every failure of a prelude or closer. -/
+register_option tamalean.leanLeaves.verbose : Bool := {
+  defValue := false
+  descr := "experiment: log every failure of a prelude or closer in full"
+}
+
 /-- The heartbeat budget of one closer on one leaf, in the unit of `maxHeartbeats`. -/
 register_option tamalean.leanLeaves.heartbeats : Nat := {
   defValue := 400000
@@ -213,6 +219,7 @@ def timed (k : Nat) (act : TacticM Unit) : TacticM (Bool × Nat × Nat × String
   let t₀ ← IO.monoMsNow
   let h₀ ← IO.getNumHeartbeats
   let msgs₀ ← Core.getMessageLog
+  let failures ← IO.mkRef (#[] : Array MessageData)
   let errors (l : MessageLog) : Nat := (l.toList.filter (·.severity == .error)).length
   let (ok, note) ← tryCatchRuntimeEx
     (do
@@ -229,6 +236,8 @@ def timed (k : Nat) (act : TacticM Unit) : TacticM (Bool × Nat × Nat × String
       pure (true, ""))
     (fun e => do
       let msg ← e.toMessageData.toString
+      if tamalean.leanLeaves.verbose.get (← getOptions) then
+        failures.modify (·.push m!"FAILURE {e.toMessageData}")
       let note := if (msg.splitOn "heartbeat").length > 1 then ":timeout"
         else if (msg.splitOn "recursion").length > 1 then ":recdepth"
         else
@@ -239,6 +248,7 @@ def timed (k : Nat) (act : TacticM Unit) : TacticM (Bool × Nat × Nat × String
       pure (false, note))
   -- a closer leaves no message behind, whatever its outcome
   Core.setMessageLog msgs₀
+  for m in ← failures.get do logInfo m
   let h₁ ← IO.getNumHeartbeats
   let t₁ ← IO.monoMsNow
   return (ok, t₁ - t₀, (h₁ - h₀) / 1000, note)

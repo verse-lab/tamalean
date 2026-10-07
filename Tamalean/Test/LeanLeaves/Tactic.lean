@@ -81,10 +81,15 @@ def tools : Tools := Tools.basic.orElse {
     | "fastNoFacts" => some (realizeFast .noFacts)
     | "fastFacts" => some (realizeFast .all { traceFacts := true })
     | "fastInst" => some (realizeFast .all { traceFacts := true, instances := true })
+    | "fastTheory" => some (realizeFast .all { traceFacts := true, theoryFacts := true })
+    | "fastAll" => some (realizeFast .all { traceFacts := true, instances := true, theoryFacts := true })
     | _ => none
   closer
     | "grindR" => some do
         evalTactic (← `(tactic| grind -abstractProof only [$(mkIdent `tamaleaf):ident]))
+    | "grindRsmall" => some do
+        evalTactic (← `(tactic| grind -abstractProof (splits := 2) (ematch := 2) (gen := 4)
+          (instances := 200) only [$(mkIdent `tamaleaf):ident]))
     | "grindRall" => some do
         evalTactic (← `(tactic| grind -abstractProof [$(mkIdent `tamaleaf):ident]))
     | _ => none }

@@ -174,3 +174,79 @@ grind_pattern [tamaleaf] kd_before_ku =>
     dt.actionAtIdx (GAction.KU u) j
 
 end Tamalean.Test.LeanLeaves
+
+namespace Tamalean.Test.LeanLeaves
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The carrier's alien-head law, for terms over atoms -/
+
+/-- A fresh name or a public constant. -/
+def AtomT {TSig : GTermSignature} (t : GTerm TSig) : Prop := t.IsFresh ∨ t.IsConst
+
+theorem atomT_of_fresh {TSig : GTermSignature} {t : GTerm TSig} (h : t.IsFresh) : AtomT t :=
+  .inl h
+
+theorem atomT_const {TSig : GTermSignature} (c : String) : AtomT (GTerm.const (TSig := TSig) c) :=
+  .inr trivial
+
+grind_pattern [tamaleaf] atomT_of_fresh => AtomT t
+grind_pattern [tamaleaf] atomT_const => AtomT (GTerm.const (TSig := TSig) c)
+
+/-- **The alien-head law over atoms**: a symbol of the theory applied to two atoms does not
+normalize to an application of a symbol foreign to the theory (`GTheory.alienOpaque_sound`, with
+the atoms fixed by the open-comparison law).  `sortedClash`'s argument, as a lemma. -/
+theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs : List Sig.GTerm}
+    (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (hg : T.alienOpaque g = true)
+    (ha : AtomT a) (hb : AtomT b) (h : T.normTerm (.func f [a, b]) = .func g bs) : False := by
+  obtain ⟨x, hx, hsub⟩ := T.alienOpaque_sound f [a, b] (by simp [hf]) g bs h (by simp [hg])
+  have hatoms := T.openAtoms_sound hop
+  have key : ∀ x : Sig.GTerm, AtomT x → ¬ (GTerm.func g bs).IsSubterm (T.normTerm x) := by
+    intro x hx hs
+    rcases x with n | c | _
+    · rw [hatoms.1] at hs; cases hs
+    · rw [hatoms.2] at hs; cases hs
+    · rcases hx with hx | hx <;> exact hx.elim
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  exacts [key _ ha hsub, key _ hb hsub]
+
+grind_pattern [tamaleaf] alien_head2 => T.normTerm (GTerm.func f [a, b]), GTerm.func g bs
+
+end Tamalean.Test.LeanLeaves
+
+namespace Tamalean.Test.LeanLeaves
+
+open Tamalean.Core
+
+/-! ## The occurs check, as arithmetic on sizes
+
+A term is larger than each of its arguments (`sizeOf`); `grind` then refutes `x = f(…x…)` by
+congruence on `sizeOf` and linear arithmetic, at any depth.  For the free part of the theory
+only: a realized term is a constructor tree exactly at the symbols the carrier normalizes
+argument-wise, and the lemmas are about `GTerm.func`, not about `normTerm`. -/
+
+section Sizes
+
+variable {TSig : GTermSignature}
+
+theorem size_arg1 (f : TSig.FunSym) (a : GTerm TSig) : sizeOf a < sizeOf (GTerm.func f [a]) := by
+  simp; omega
+
+theorem size_arg2_1 (f : TSig.FunSym) (a b : GTerm TSig) :
+    sizeOf a < sizeOf (GTerm.func f [a, b]) := by
+  simp; omega
+
+theorem size_arg2_2 (f : TSig.FunSym) (a b : GTerm TSig) :
+    sizeOf b < sizeOf (GTerm.func f [a, b]) := by
+  simp; omega
+
+grind_pattern [tamaleaf] size_arg1 => GTerm.func f [a]
+grind_pattern [tamaleaf] size_arg2_1 => GTerm.func f [a, b]
+grind_pattern [tamaleaf] size_arg2_2 => GTerm.func f [a, b]
+
+end Sizes
+
+end Tamalean.Test.LeanLeaves
