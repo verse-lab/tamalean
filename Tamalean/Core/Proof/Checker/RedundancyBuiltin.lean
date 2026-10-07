@@ -56,6 +56,11 @@ keeps the criteria before it.
 The proofs of eager splitting and of the ordering are the evidence's certificate
 (`Builtin.evidence_sound` from `SplitFacts`, `Builtin.normalEvidence_sound` from normal
 construction).
+
+A criterion that belongs to one equational builtin is added on top of these, with its own
+evidence: **union elements** for a model over multiset union (`Builtin.unionCriteria`,
+`Builtin.unionEvidence`, in `RedundancyUnion.lean`), Tamarin's condition that the elements of a
+known union are known before it.
 -/
 
 namespace Tamalean.Core
@@ -433,6 +438,7 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.evidence registry heads hm fresh order normal) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
+    (fun _ hu => nomatch hu)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact (transparentSplit registry heads hf hh).weaken fun _ h =>
     ⟨trivial, Builtin.criteria_pairing h⟩
@@ -452,6 +458,7 @@ theorem Builtin.normalEvidence_sound (registry : GRuleRegistry Sig)
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.evidence registry heads hm fresh order (some hn)) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
+    (fun _ hu => nomatch hu)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact transparentSplit_normal hn (fun _ h => Builtin.criteria_pairing h)
     (fun _ h => Builtin.inserting_normal (Builtin.withMerges_of_criteria h).1.1) hh
@@ -484,6 +491,6 @@ theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
   @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.mergeEvidence registry heads hm fresh order normal) (fun _ hp => nomatch hp)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
-    (fun hk => absurd hk Bool.false_ne_true)
+    (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu)
 
 end Tamalean.Core

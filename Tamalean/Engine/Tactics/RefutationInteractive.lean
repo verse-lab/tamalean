@@ -1186,7 +1186,9 @@ checked there with `checkPlanR`.
 
 When the search fails, a trace is built from its open leaves, and one the kernel accepts as an
 attack is reported (`certifyCurrentLeafCore`).  An exists-trace goal, and the negation of a
-lemma, are proved by such a trace (`certifyWitnessCore`). -/
+lemma, are proved by such a trace (`certifyWitnessCore`).  For a statement over the
+non-redundant traces of a model over multiset union no trace is built or reported: the check of
+a trace's criteria does not decide union elements (`Witness.Tactic.nonRedundantProof`). -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let t ← (← getMainGoal).getType
@@ -1206,7 +1208,12 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   let attack? : Option (Expr × Bool) ← match ← readStatement t with
     | .holds (some registry) φ | .holdsNormalized registry φ =>
         pure ((← negE registry φ).map fun ψ => (ψ, false))
-    | .holdsNonRedundant registry _ φ => pure ((← negE registry φ).map fun ψ => (ψ, true))
+    | .holdsNonRedundant registry R φ =>
+        -- an attack over non-redundant traces is a trace that passes `Witness.nonRedundantB`,
+        -- which does not decide union elements: for criteria that include them (a model over
+        -- multiset union) no trace is built, and the search's own report is given
+        if (← whnfI R).isAppOf `Tamalean.Core.Builtin.unionCriteria then pure none
+        else pure ((← negE registry φ).map fun ψ => (ψ, true))
     | _ => pure none
   -- a lemma the bridge does not take to non-redundant traces is refused here
   refuteEnterCore refsStx? "certify"

@@ -938,6 +938,30 @@ def normalProofs (theory : Option String) (ground : Bool := false) :
       (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) destructors _ _ ({law})",
         "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
 
+/-- What the criterion of union elements is built from, for a model over `multiset`: its union
+symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
+whose rewrite theory `rtheory` is the multiset theory with the model's destructor equations
+layered on it (`RTheory.withDestructors_unionAt`) and normalizes no other constructor's
+application to a union (`RTheory.unionRoots`).  `ground` is the full registry of a model with
+ground equations, whose carrier is a ground layer over `baseRtheory`
+(`RTheory.withGround_unionAt`, `RTheory.withGround_unionRoots`). -/
+def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := false) :
+    Option (String × String) :=
+  match theory with
+  | some "multiset" =>
+      let layered := "Tamalean.Core.RTheory.withDestructors_unionAt _ destructors _ _ \
+        (Tamalean.Theories.Multiset.unionAt _)"
+      some ("Fun.mun",
+        if ground then
+          s!"(Tamalean.Core.RTheory.withGround_unionAt baseRtheory groundRules _ _\n      \
+            ({layered})).carrier\n      \
+            (Tamalean.Core.RTheory.withGround_unionRoots baseRtheory groundRules _ _ \
+            (by decide +kernel) _)"
+        else
+          s!"({layered}).carrier\n      \
+            (Tamalean.Core.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
+  | _ => none
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
 
@@ -957,6 +981,10 @@ def normalProofs (theory : Option String) (ground : Bool := false) :
 * For every model that passes its requirements, deconstruction before construction, Tamarin's
   N6 (`{registry}DeconstructionFirst`): the kernel decides them here, and a model that fails them
   (one with an equational builtin or ground equations) is declared without the package.
+* For every model over multiset union that passes its requirements, union elements, Tamarin's
+  condition on the `KU` of a union (`{registry}UnionElements`, from `union?`: the union symbol
+  and the carrier's law for it, `unionProofs`): the elements of a union are known before it.  The
+  criteria are then `Builtin.unionCriteria`, the built-in ones with it on top.
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -969,9 +997,11 @@ non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
 has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
 construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A model with
-neither has the merges alone (`Builtin.mergeEvidence`). -/
+neither has the merges alone (`Builtin.mergeEvidence`).  With union elements the evidence also
+splits a logged `KU` of a union into its elements' (`Builtin.unionEvidence`). -/
 def emitRedundancyCriteria (registry : String) (split : String × String × String × String)
-    (normal? : Option (String × String × String) := none) : CommandElabM Unit := do
+    (normal? : Option (String × String × String) := none)
+    (union? : Option (String × String) := none) : CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
@@ -996,8 +1026,6 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let baseOpts := (if fresh then s!" (fresh := some {freshName})" else "") ++
     (if order then s!" (order := some {orderName})" else "")
   let opts := baseOpts ++ (if normal then s!" (normal := some {normalName})" else "")
-  emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
-    s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}")
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
@@ -1008,8 +1036,27 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     s!"theorem {facts} : Tamalean.Core.SplitFacts {registry} :=\n" ++
     s!"  ⟨⟨axioms, [{ps}], {thys}, {unions}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n" ++
     s!"    {roots}⟩")
+  -- Union elements sit on pairing and the merges alone, which is what a model over a union has.
+  let unionName := s!"{registry}UnionElements"
+  let union ← match union? with
+    | some (u, carrier) =>
+        if splits && !fresh && !order then
+          tryEmitCmd (s!"set_option Elab.async false in\n" ++
+            s!"theorem {unionName} :\n" ++
+            s!"    Tamalean.Core.UnionElements.Requirements {registry} [{head}] {u} :=\n" ++
+            s!"  ⟨{facts}, by decide, by decide, by decide +kernel, by decide +kernel, " ++
+            s!"by decide,\n    {carrier}⟩")
+        else pure false
+    | none => pure false
+  let unionArgs := s!"{registry} [{head}] {(union?.map (·.1)).getD ""} {unionName}"
+  emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
+    (if union then s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}"
+      else s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}"))
   let (evidence, sound) :=
-    if splits then
+    if union then
+      (s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}",
+        s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}")
+    else if splits then
       (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
         s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
     else if normal then
@@ -1176,9 +1223,11 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   let unions := unionSymbolsName tables
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
+    (unionProofs tables.theory "baseRtheory")
   emitRedundancyCriteria "registry" (ruleNames, thys, unions,
     "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
+    (unionProofs tables.theory "rtheory" (ground := true))
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern
@@ -1363,6 +1412,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,
       unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
+    (unionProofs tables.theory "rtheory")
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
   else noDerivedSources "registry" (builtinWhy tables)

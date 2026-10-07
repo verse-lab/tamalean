@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # The plan checker over non-redundant traces: the proofs
@@ -43,6 +44,28 @@ theorem TransparentSplit.weaken {registry : GRuleRegistry Sig}
     (h : TransparentSplit registry NR f n) (hw : ∀ dt, NR' dt → NR dt) :
     TransparentSplit registry NR' f n :=
   fun dt hv hn => h dt hv (hw dt hn)
+
+/-- **Elements first**: every step that logs `KU t` for a union `t` at `u` comes after steps that
+log the `KU` of each element of `t` (`unionElements`: the arguments of the flattened union).  It
+is what Tamarin's `insertAction` reads of a `KU` action of a union, the redundancy criterion for
+unions (`RedundancyUnion.lean`), and what eager splitting of a union needs (`UnionSplit`). -/
+def ElementsFirst (u : Sig.FunSym) (dt : GDetailedTrace Sig) : Prop :=
+  ∀ (j : Nat) (hj : j < dt.length) (t : Sig.GTerm), GAction.KU t ∈ (dt[j]'hj).label →
+    ∀ e ∈ unionElements u t, ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU e ∈ (dt[k]'hk).label
+
+/-- **What eager splitting of a union at `u` needs**: `u` is a union of the registry's carrier
+(`GTheory.UnionCarrier`: the elements of an instance are those of its parts' normal forms), and
+on every valid trace meeting `NR` the elements of a union are known before it
+(`ElementsFirst`). -/
+structure UnionSplit (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (u : Sig.FunSym) : Prop where
+  carrier : registry.theory.UnionCarrier u
+  elementsFirst : ∀ dt, registry.ValidTrace dt → NR dt → ElementsFirst u dt
+
+theorem UnionSplit.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+    {u : Sig.FunSym} (h : UnionSplit registry NR u) (hw : ∀ dt, NR' dt → NR dt) :
+    UnionSplit registry NR' u :=
+  ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn)⟩
 
 /-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
 the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
@@ -90,8 +113,10 @@ kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSou
 checker splits eagerly (`Reduction.kuImplicit`); `kuUnique` and `kdUnique` enable the merges of
 two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`);
 `kdBeforeKu` enables the ordering of a deconstruction before a construction
-(`Reduction.kdBeforeKu`).  Every criteria have evidence (`ReductionEvidence.none`); a model registers its own for its
-criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`). -/
+(`Reduction.kdBeforeKu`); `unions` names the union symbols whose logged `KU` the checker splits
+into the elements' (`Reduction.kuImplicit` at a union).  Every criteria have evidence
+(`ReductionEvidence.none`); a model registers its own for its criteria (the frontend does,
+`Builtin.evidence`, `Builtin.mergeEvidence`, `Builtin.unionEvidence`). -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
@@ -105,19 +130,23 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   fresh name.  It enables no reduction, and has no certificate: only what builds or checks a
   concrete trace reads it (`CriteriaData.freshNames`). -/
   freshNames : Bool := false
+  /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
+  unions : List Sig.FunSym := []
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
-splits (`TransparentSplit`), and the merges and the ordering it enables hold (`KUUnique`,
-`KDUnique`, and `KDBeforeKU` with the evidence's transparent heads).  The
+splits (`TransparentSplit`), the merges and the ordering it enables hold (`KUUnique`,
+`KDUnique`, and `KDBeforeKU` with the evidence's transparent heads), and every union symbol it
+names splits into its elements (`UnionSplit`).  The
 soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
 model registers one for its own (the frontend does, `Builtin.evidence_sound`,
-`Builtin.mergeEvidence_sound`). -/
+`Builtin.mergeEvidence_sound`, `Builtin.unionEvidence_sound`). -/
 class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry)
     [e : ReductionEvidence R] : Prop where
   transparent_sound : ∀ p ∈ e.transparent, TransparentSplit registry R.NonRedundant p.1 p.2
   kuUnique_sound : e.kuUnique = true → KUUnique registry R.NonRedundant
   kdUnique_sound : e.kdUnique = true → KDUnique registry R.NonRedundant
   kdBeforeKu_sound : e.kdBeforeKu = true → KDBeforeKU registry R.NonRedundant e.transparent
+  unions_sound : ∀ u ∈ e.unions, UnionSplit registry R.NonRedundant u
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
@@ -126,7 +155,8 @@ instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
 instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
-  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h)⟩
+  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h),
+    fun _ hu => (nomatch hu)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -137,6 +167,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  unions := e.unions
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
@@ -145,7 +176,8 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
   ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
     fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
     fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1⟩
+    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1,
+    fun u hu => (h.unions_sound u hu).weaken fun _ h => h.1⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
@@ -156,22 +188,25 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  unions := e.unions
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
     @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
-  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound⟩
+  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound, h.unions_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
 def _root_.Tamalean.Core.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
-  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu
+  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu ||
+    !e.unions.isEmpty
 
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
-forbidden patterns, the heads the evidence names, and the merges and the ordering it enables. -/
+forbidden patterns, the heads and the union symbols the evidence names, and the merges and the
+ordering it enables. -/
 def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   patterns := R.patterns.map (·.check)
@@ -180,6 +215,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  unions := e.unions
 
 /-! ## Reading a context after its definitions -/
 
@@ -284,6 +320,55 @@ theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} :
         have hcm : c + (k + 1) + m = c + k + (m + 1) := by omega
         simpa [hcm] using hx
 
+/-- **The context with the logged `KU` of `as` at fresh slots before `#j` is realized**, when each
+was logged before the step of `#j`: the fresh slots take the positions of those steps. -/
+theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {j : TimeMetaId} {x : Constraint Sig}
+    (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
+    (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
+      GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
+    CtxRealized registry dt (kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx) := by
+  let w : Nat → Nat := fun m => if h : m < as.length then Classical.choose (hw m h) else 0
+  have hwspec : ∀ m (hm : m < as.length), ∃ hk : w m < dt.length, w m < iv j ∧
+      GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[w m]'hk).label := by
+    intro m hm
+    simp only [w, hm, ↓reduceDIte]
+    exact Classical.choose_spec (hw m hm)
+  let c := ctxSlotCeil ctx
+  let iv' : TimeValuation := fun s => if c ≤ s.val then w (s.val - c) else iv s
+  have hold : ∀ x ∈ ctx, ∀ u ∈ x.timeMetas, iv' u = iv u := by
+    intro x hx u hu
+    have := slot_lt_ctxSlotCeil hx hu
+    simp only [iv', c]
+    rw [ite_eq_right (by omega)]
+  have hjv : iv' j = iv j := hold _ hx j hjx
+  refine ⟨tv, iv', ?_⟩
+  intro x hx
+  rcases List.mem_append.mp hx with hx | hx
+  · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
+    have hiv' : iv' ⟨c + 0 + m⟩ = w m := by
+      simp only [iv']
+      rw [ite_eq_left (by simp)]
+      congr 1
+      omega
+    obtain ⟨hk, hlt, hl⟩ := hwspec m hm
+    rcases hx with rfl | rfl
+    · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        evalT_actKU]
+      rw [hiv']
+      exact ⟨hk, hl⟩
+    · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+      rw [hiv', hjv]
+      exact hlt
+  · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
+
+/-- The slot of an observation occurs in it. -/
+theorem mem_timeMetas_observed (A : GActionPattern Sig) (j : TimeMetaId) :
+    j ∈ (Constraint.observed A j).timeMetas := by
+  simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+    FormulaAtom.toTrace, TraceFormula.timeMetas]
+
 /-- **Eager splitting is sound on the traces the evidence covers**: a context realized on a valid
 trace meeting `NR` stays realized with the arguments' logged `KU`, when every head of
 `transparent` splits on those traces (`TransparentSplit`). -/
@@ -335,44 +420,155 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     rw [← hpf] at hlab
     have hsplit := hev p hp dt hv hn (iv j) hj _ (by simp [hpn]) hlab
     -- a slot for every argument
-    have hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
-        GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label :=
-      fun m hm => hsplit _ (List.mem_map.mpr ⟨as[m], List.getElem_mem hm, rfl⟩)
-    let w : Nat → Nat := fun m => if h : m < as.length then Classical.choose (hw m h) else 0
-    have hwspec : ∀ m (hm : m < as.length), ∃ hk : w m < dt.length, w m < iv j ∧
-        GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[w m]'hk).label := by
-      intro m hm
-      simp only [w, hm, ↓reduceDIte]
-      exact Classical.choose_spec (hw m hm)
-    let c := ctxSlotCeil ctx
-    let iv' : TimeValuation := fun s => if c ≤ s.val then w (s.val - c) else iv s
-    have hold : ∀ x ∈ ctx, ∀ u ∈ x.timeMetas, iv' u = iv u := by
-      intro x hx u hu
-      have := slot_lt_ctxSlotCeil hx hu
-      simp only [iv', c]
-      rw [ite_eq_right (by omega)]
-    have hjv : iv' j = iv j := by
-      obtain ⟨x, hx, hjx⟩ := hslot
-      exact hold x hx j hjx
-    refine ⟨_, List.mem_singleton_self _, tv, iv', ?_⟩
-    intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
-      have hiv' : iv' ⟨c + 0 + m⟩ = w m := by
-        simp only [iv']
-        rw [ite_eq_left (by simp)]
-        congr 1
-        omega
-      obtain ⟨hk, hlt, hl⟩ := hwspec m hm
-      rcases hx with rfl | rfl
-      · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-          evalT_actKU]
-        rw [hiv']
-        exact ⟨hk, hl⟩
-      · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
-        rw [hiv', hjv]
-        exact hlt
-    · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
+    obtain ⟨x, hx, hjx⟩ := hslot
+    exact ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded henv hx hjx as fun m hm =>
+      hsplit _ (List.mem_map.mpr ⟨as[m], List.getElem_mem hm, rfl⟩)⟩
+
+/-! ## Eager splitting of a union -/
+
+theorem isUnion_iff {u : Sig.FunSym} {t : Sig.GTerm} : isUnion u t = true ↔ Spine.IsApp u t := by
+  constructor
+  · intro h
+    unfold isUnion at h
+    split at h
+    · rename_i f a b
+      exact ⟨a, b, by rw [of_decide_eq_true h]⟩
+    · cases h
+  · rintro ⟨a, b, rfl⟩
+    simp [isUnion]
+
+/-- The elements of a union are its flattened arguments. -/
+theorem unionElements_of_isApp {u : Sig.FunSym} {t : Sig.GTerm} (h : Spine.IsApp u t) :
+    unionElements u t = AC.bag u t := by
+  simp [unionElements, isUnion_iff.mpr h]
+
+/-- A term that is no union has no elements. -/
+theorem unionElements_of_not_isApp {u : Sig.FunSym} {t : Sig.GTerm} (h : ¬ Spine.IsApp u t) :
+    unionElements u t = [] := by
+  have hu : isUnion u t = false := by
+    cases hb : isUnion u t with
+    | false => rfl
+    | true => exact absurd (isUnion_iff.mp hb) h
+  simp [unionElements, hu]
+
+/-- **The elements of a part are elements of the whole**: under a carrier with the union `u`, the
+elements of the normal form of a part of a pattern (`unionPatternParts`) are elements of the
+normal form of the pattern, at every valuation. -/
+theorem mem_bag_of_unionPatternParts {T : GTheory Sig} {u : Sig.FunSym} (hc : T.UnionCarrier u)
+    (tv : Sig.TermValuation) :
+    ∀ (q p : Sig.GTermPattern), p ∈ unionPatternParts u q →
+      ∀ e ∈ AC.bag u (T.normTerm (p.eval tv)), e ∈ AC.bag u (T.normTerm (q.eval tv)) := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro p hp e he
+      simp only [unionPatternParts, List.mem_singleton] at hp
+      exact hp ▸ he
+  | concrete c =>
+      intro p hp e he
+      simp only [unionPatternParts, List.mem_singleton] at hp
+      exact hp ▸ he
+  | func f args ih =>
+      intro p hp e he
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · simp only [unionPatternParts, List.mem_singleton] at hp
+        exact hp ▸ he
+      · simp only [unionPatternParts, List.mem_singleton] at hp
+        exact hp ▸ he
+      · by_cases hf : f = u
+        · subst hf
+          simp only [unionPatternParts, ↓reduceIte, List.mem_append] at hp
+          rw [GTermPattern.eval_func]
+          refine (hc.mem_bag _ _ e).mpr ?_
+          rcases hp with hp | hp
+          · exact .inl (ih a (by simp) p hp e he)
+          · exact .inr (ih b (by simp) p hp e he)
+        · simp only [unionPatternParts, hf, ↓reduceIte, List.mem_singleton] at hp
+          exact hp ▸ he
+      · simp only [unionPatternParts, List.mem_singleton] at hp
+        exact hp ▸ he
+
+/-- **A pattern that denotes an element is no union** at a valuation that realizes the
+context. -/
+theorem not_isApp_of_elementPattern {registry : GRuleRegistry Sig} {u : Sig.FunSym}
+    {ctx : Ctx Sig} {p : Sig.GTermPattern} (h : elementPattern registry u ctx p = true)
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ¬ Spine.IsApp u (registry.theory.normTerm (p.eval tv)) := by
+  rintro ⟨a, b, heq⟩
+  simp only [elementPattern, Bool.or_eq_true, List.contains_iff_mem] at h
+  rcases h with (h | h) | h
+  · have := henv _ h
+    simp only [Constraint.holds, GTermCondition.evalT, heq] at this
+    exact this
+  · have := henv _ h
+    simp only [Constraint.holds, GTermCondition.evalT, heq] at this
+    exact this
+  · cases p with
+    | metaVar _ => simp at h
+    | concrete t =>
+        simp only [Bool.not_eq_true'] at h
+        rw [GTermPattern.eval_concrete] at heq
+        rw [heq] at h
+        simp [isUnion] at h
+    | func f ps =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        rw [GTermPattern.eval_func, registry.theory.argwise_sound f h.2] at heq
+        injection heq with hf _
+        exact h.1 hf
+
+/-- **Eager splitting of a union is sound on the traces the evidence covers**: a context realized
+on a valid trace meeting `NR` stays realized with the logged `KU` of the parts of the union that
+denote elements, when every symbol of `unions` splits on those traces (`UnionSplit`). -/
+theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
+    {NR : GDetailedTrace Sig → Prop} (hev : ∀ u ∈ unions, UnionSplit registry NR u)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKuUnionReduction registry unions ctx t j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  unfold checkKuUnionReduction at hred
+  split at hred
+  case h_2 => simp at hred
+  case h_1 u a b =>
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hg
+  obtain ⟨hu, hobs⟩ := hg
+  simp only [Option.some.injEq] at hred
+  subst hred
+  obtain ⟨hcar, hsplit⟩ := hev u hu
+  -- the logged `KU` of the union's normal form at `#j`, as recorded or after the definitions, a
+  -- union whose elements were logged before
+  have hobs' : ∃ hj : iv j < dt.length,
+      GAction.KU (registry.theory.normTerm ((GTermPattern.func u [a, b]).eval tv)) ∈
+        (dt[iv j]'hj).label := by
+    rcases hobs with hobs | hobs
+    · have ho := henv _ hobs
+      simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        evalT_actKU] at ho
+      exact ho
+    · exact logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hobs
+  have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
+    rcases hobs with hobs | hobs
+    · exact ⟨_, hobs, mem_timeMetas_observed _ j⟩
+    · exact logsKUAfter_slot hobs
+  obtain ⟨hj, hlab⟩ := hobs'
+  have happ : Spine.IsApp u (registry.theory.normTerm ((GTermPattern.func u [a, b]).eval tv)) := by
+    rw [GTermPattern.eval_func]
+    exact hcar.isApp _ _
+  have hfirst := hsplit dt hv hn (iv j) hj _ hlab
+  rw [unionElements_of_isApp happ] at hfirst
+  obtain ⟨x, hx, hjx⟩ := hslot
+  refine ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded henv hx hjx _ fun m hm =>
+    hfirst _ ?_⟩
+  -- a part that denotes an element is its own one element, and an element of the union
+  obtain ⟨hpart, hel⟩ := List.mem_filter.mp (List.getElem_mem hm)
+  refine mem_bag_of_unionPatternParts hcar tv _ _ hpart _ ?_
+  rw [AC.bag_of_not_app u (not_isApp_of_elementPattern hel henv)]
+  exact List.mem_singleton_self _
 
 /-! ## The merges of repeated knowledge -/
 
@@ -677,8 +873,20 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
   by_cases hk : r.needsNonRedundant = true
   · cases r with
     | kuImplicit t j =>
-        exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
-          ReductionEvidenceSound.transparent_sound hv hn ctx t j ctxs hred hreal
+        -- a transparent head first, a union otherwise
+        cases hk : checkKuImplicitReduction registry (ReductionEvidence.transparent (R := R)) ctx
+            t j with
+        | some cs =>
+            have hred' : (some cs : Option (List (Ctx Sig))) = some ctxs := by
+              simpa [checkReductionR, RedundancyCriteria.checkerData, hk] using hred
+            exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
+              ReductionEvidenceSound.transparent_sound hv hn ctx t j ctxs (hk.trans hred') hreal
+        | none =>
+            have hred' : checkKuUnionReduction registry (ReductionEvidence.unions (R := R)) ctx
+                t j = some ctxs := by
+              simpa [checkReductionR, RedundancyCriteria.checkerData, hk] using hred
+            exact checkKuUnionReduction_sound registry (ReductionEvidence.unions (R := R))
+              ReductionEvidenceSound.unions_sound hv hn ctx t j ctxs hred' hreal
     | kuUnique t i j =>
         exact checkKuUniqueReduction_sound registry ReductionEvidenceSound.kuUnique_sound hv hn
           ctx t i j ctxs hred hreal

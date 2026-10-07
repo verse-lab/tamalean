@@ -50,10 +50,10 @@ What is checked here:
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
 * the attack, and that `certify` does not prove the lemma;
-* what a multiset model declares besides: its redundancy criteria and the checker's evidence
-  for them are what they were (with a ground equation too), its registry has the shape the
-  producer classifications and the induction over attacker knowledge are stated for, and the
-  exposure analysis rejects it;
+* what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
+  elements, and the checker's evidence for them (with a ground equation too), its registry has
+  the shape the producer classifications and the induction over attacker knowledge are stated
+  for, and the exposure analysis rejects it;
 * the proofs' axioms.
 -/
 
@@ -302,22 +302,27 @@ example : Lemmas.secret_s := by
 
 /-! ## What else a multiset model declares -/
 
-/-- The model's redundancy criteria are what they were: pairing and the merges (no fresh names
-and no deconstruction before construction: the normalizer is not structural), with the forbidden
-pattern `illegalCoerce`… -/
+/-- The model's redundancy criteria: pairing and the merges (no fresh names and no
+deconstruction before construction: the normalizer is not structural), then union elements,
+Tamarin's condition on the `KU` of a union (`Tamalean.Test.Redundancy.UnionElements`).  The one
+forbidden pattern is pairing's `illegalCoerce`: Tamarin has none for a union… -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce"] := rfl
 
 example (dt : GDetailedTrace protocolSig) :
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt := Builtin.nonRedundant_iff
+        MergedBy GFact.isKD dt ∧ Refutation.Checker.ElementsFirst Fun.mun dt :=
+  Builtin.nonRedundant_iff_union
 
-/-- …and the checker's evidence still splits a logged pair eagerly: the union deconstruction
-concludes `KD` and logs nothing, so the steps that log `KU` are the ones they were
-(`registry_splitFacts`). -/
+/-- …and the checker's evidence splits a logged pair eagerly, as before (the union
+deconstruction concludes `KD` and logs nothing, so the steps that log `KU` are the ones they
+were, `registry_splitFacts`), and a logged union into its elements. -/
 example : Refutation.Checker.ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
+
+example : Refutation.Checker.ReductionEvidence.unions
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
 
 /-- The merges' requirement holds of the new rule: it concludes one `KD` and logs nothing. -/
 example : registry.kdDerivesB = true := by decide
@@ -401,7 +406,7 @@ end UnionGap
 
 A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k)) = true`) has
 two registries with the same rules, the model and the model without its ground equations.  Both
-have the union deconstruction, and both still split a logged pair eagerly. -/
+have the union deconstruction, and both split a logged pair, and a logged union, eagerly. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory UnionGround
@@ -427,6 +432,12 @@ example : Refutation.Checker.ReductionEvidence.transparent
 
 example : Refutation.Checker.ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := baseRegistry)) = [(.pair, 2)] := by decide
+
+example : Refutation.Checker.ReductionEvidence.unions
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
+
+example : Refutation.Checker.ReductionEvidence.unions
+    (R := HasRedundancyCriteria.criteria (registry := baseRegistry)) = [.mun] := by decide
 
 end UnionGround
 
