@@ -1,0 +1,648 @@
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Closing a leaf in Lean's context
+
+A leaf of a refutation is a goal `CtxRealized registry dt ctx → False`: no valuation makes every
+constraint of `ctx` hold on the trace `dt`.  The tactics here close it with Lean's own automation,
+on the leaf's constraints as hypotheses, instead of with a reflected closer: the constraint store
+is the hypothesis context, and the solvers are `omega` and `grind`.
+
+* **The prelude** (`realizeLeaf`, the tactic `realize`) applies the realization lemma
+  `Leaf.ctxRealized_elim` of the proof library and *states* the leaf's constraints as hypotheses
+  `h₀ … hₙ`, each the unfolding of `Leaf.realC` on its literal constraint over a valuation `nv` of
+  normal forms (`hnv`) and a valuation `iv` of time points.  It computes the statements here, as
+  terms; nothing checks them in the elaborator, and the kernel checks that they are the unfolding
+  when it checks the proof (a definitional equality it decides by computing `Leaf.realC` on the
+  literal).  No `simp` runs.  It then adds what the automation cannot compute by itself, each
+  fact proved by the kernel's evaluation or by a lemma of the proof library: the name of every
+  rule the leaf places (`r.name = "…"`), every adjacency as arithmetic (`Leaf.adjacent_le`),
+  `registry.frFromFresh` when the registry passes the decidable check, the certificates of the
+  merges and the ordering the criteria's evidence enables (on a leaf over non-redundant
+  traces), and the carrier's flags its alien-head law reads.
+* **The closer** (`closeRealized`) runs `omega`, then `grind` restricted to the translation
+  lemmas of the proof library (the attribute `tamalean_leaf`) under a pinned configuration
+  (`leafGrind`).  It is deterministic, has no fallback, and either closes the goal or fails.
+* **`grind_leaf`** is both, by hand, on a goal `CtxRealized registry dt ctx → False` (the goal the
+  step tactics leave): one auxiliary theorem per leaf.  On failure it shows the realized
+  hypotheses.
+* **`check_open plan`** and **`check_open_partial plan`** have the kernel check the plan's spine
+  (`openLeavesCore`) and close every open leaf so; `check_open` fails on a leaf it does not close,
+  `check_open_partial` leaves it to the user, realized.
+
+Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
+closable that is not a theorem.
+-/
+
+namespace Tamalean.Core.Refutation.Leaf
+
+open Lean Lean.Meta Lean.Elab Lean.Elab.Tactic
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Interactive
+
+/-! ## What the prelude evaluates once
+
+The prelude asks the kernel about the registry: whether the carrier normalizes argument-wise at a
+symbol, the normal forms of the concrete terms a leaf mentions, the names of the rules it places,
+and the facts every leaf of the registry gets.  A `Cache` keeps the answers across the leaves of
+one tactic call, which are all of one registry and one criteria. -/
+
+/-- The answers of the kernel about one registry, kept across the leaves of one tactic call. -/
+structure Cache where
+  /-- `T.argwise f`, per symbol. -/
+  argwise : IO.Ref (Std.HashMap Expr Bool)
+  /-- The normal form of each concrete term. -/
+  concrete : IO.Ref (Std.HashMap Expr Expr)
+  /-- The name of each rule, as a string literal (`none`: it does not evaluate to one). -/
+  ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
+  /-- The facts every leaf gets (`registryFacts`), once computed: name, statement, proof. -/
+  facts : IO.Ref (Option (Array (Name × Expr × Expr)))
+
+/-- An empty cache. -/
+def Cache.new : IO Cache := do
+  return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
+           facts := ← IO.mkRef none }
+
+/-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
+the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
+private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
+  let v ← kernelWhnf e
+  let b ← if v.isConstOf ``Bool.true then pure true
+    else if v.isConstOf ``Bool.false then pure false
+    else return none
+  let ty ← mkEq e v
+  return some (b, ty, ← mkExpectedTypeHint (← mkEqRefl v) ty)
+
+/-- **The facts every leaf of the registry gets**, as name, statement and proof:
+
+* `hff : registry.frFromFresh`, when the registry passes the decidable check
+  (`GRuleRegistry.frFromFreshB`), for the uniqueness of consumed fresh names;
+* on a leaf over the traces criteria `R` keep (`hnonredundant` in scope), the certificates of
+  the merges and the ordering their evidence enables (`KUUnique`, `KDUnique`, `KDBeforeKU`);
+* when the carrier has the open-comparison law and some symbol it does not treat as foreign,
+  `T.openSubst = true` and `T.alienOpaque f = b` for every symbol of the signature, which the
+  alien-head law (`Leaf.alien_head2`) reads.  Otherwise that law cannot fire, and the leaf gets
+  none of them. -/
+def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
+    MetaM (Array (Name × Expr × Expr)) := do
+  let mut facts := #[]
+  -- the fresh names
+  let chk := mkApp2 (mkConst ``GRuleRegistry.frFromFreshB) sig registry
+  if let some (true, _, pf) ← boolFact chk then
+    facts := facts.push (`hff, mkApp2 (mkConst ``GRuleRegistry.frFromFresh) sig registry,
+      ← mkAppOptM `Tamalean.Core.GRuleRegistry.frFromFresh_of_B #[none, none, some pf])
+  -- the criteria's evidence
+  if let some R := criteria? then
+    let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
+    let evs ← synthInstance
+      (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+        #[none, none, some R, some ev])
+    for (flag, sound, name) in
+        [(`Tamalean.Core.Refutation.Checker.ReductionEvidence.kuUnique,
+            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, `hkuUnique),
+          (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique,
+            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, `hkdUnique),
+          (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu,
+            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound,
+            `hkdBeforeKu)] do
+      let flagE ← mkAppOptM flag #[none, none, some R, some ev]
+      if let some (true, _, hflag) ← boolFact flagE then
+        let pf ← mkAppOptM sound #[none, none, some R, some ev, some evs, some hflag]
+        facts := facts.push (name, ← inferType pf, pf)
+  -- the carrier's flags
+  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  if let some (true, tyOpen, pfOpen) ← boolFact (mkApp2 (mkConst ``GTheory.openSubst) sig theory)
+  then
+    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+      (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+    let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
+    let mut alien := #[]
+    let mut owned := false
+    for f in funs, k in [0:funs.size] do
+      let f ← kernelNormalize f
+      if let some (b, ty, pf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f) then
+        owned := owned || !b
+        alien := alien.push (Name.mkSimple s!"halien{k}", ty, pf)
+    if owned then
+      facts := (facts.push (`hopen, tyOpen, pfOpen)) ++ alien
+  return facts
+
+/-! ## The prelude -/
+
+/-- What building the statements needs to know about one leaf. -/
+private structure Builder where
+  cache : Cache
+  sig : Expr
+  registry : Expr
+  theory : Expr
+  dt : Expr
+  /-- The valuation of normal forms. -/
+  nv : Expr
+  /-- The valuation of time points. -/
+  iv : Expr
+  /-- The rules the leaf places, for their names. -/
+  rules : IO.Ref (Array Expr)
+
+/-- The message and time variables bound by the quantifiers above the term being built. -/
+private structure Env where
+  terms : List (Nat × Expr) := []
+  times : List (Nat × Expr) := []
+
+/-- A natural number written as a literal or with `Nat.succ`/`Nat.zero`/`OfNat`. -/
+private partial def natOf? (e : Expr) : Option Nat :=
+  match e with
+  | .lit (.natVal n) => some n
+  | _ =>
+    match_expr e with
+    | Nat.zero => some 0
+    | Nat.succ n => (natOf? n).map (· + 1)
+    | OfNat.ofNat _ n _ => natOf? n
+    | _ => none
+
+/-- `e`, or its weak-head normal form by the kernel if `e` is not already an application of a
+constructor: the prelude reads literal terms, and evaluates what is not one. -/
+private def literal (e : Expr) : MetaM Expr := do
+  if let .const n _ := e.getAppFn then
+    if let some (.ctorInfo _) := (← getEnv).find? n then return e
+  kernelWhnf e
+
+/-- The index of a `TermMetaId.mk n` / `TimeMetaId.mk n`. -/
+private def idOf (e : Expr) : MetaM Nat := do
+  let e ← literal e
+  let n := e.appArg!
+  match natOf? n with
+  | some k => pure k
+  | none =>
+    match natOf? (← kernelWhnf n) with
+    | some k => pure k
+    | none => throwError "realize: the variable{indentExpr e}\nis not numbered by a literal"
+
+private def Builder.isArgwise (b : Builder) (f : Expr) : MetaM Bool := do
+  if let some v := (← b.cache.argwise.get)[f]? then return v
+  let v ← kernelWhnf (mkApp3 (mkConst ``GTheory.argwise) b.sig b.theory f)
+  let v ← if v.isConstOf ``Bool.true then pure true
+    else if v.isConstOf ``Bool.false then pure false
+    else throwError "realize: `argwise` does not evaluate at{indentExpr f}"
+  b.cache.argwise.modify (·.insert f v)
+  return v
+
+private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
+  mkApp3 (mkConst ``GTheory.normTerm) b.sig b.theory t
+
+private def Builder.normConcrete (b : Builder) (t : Expr) : MetaM Expr := do
+  if let some v := (← b.cache.concrete.get)[t]? then return v
+  let v ← kernelNormalize (b.normTerm t)
+  b.cache.concrete.modify (·.insert t v)
+  return v
+
+mutual
+/-- `Leaf.realTerm T nv p` on the literal pattern `p`, unfolded. -/
+private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := do
+  let p ← literal p
+  match_expr p with
+  | GTermPattern.metaVar _ id =>
+      match env.terms.lookup (← idOf id) with
+      | some t => pure t
+      | none => pure (mkApp b.nv id)
+  | GTermPattern.concrete _ t => b.normConcrete t
+  | GTermPattern.func tsig f args =>
+      let app := mkApp3 (mkConst ``GTerm.func) tsig f (← bTerms b env tsig args)
+      if ← b.isArgwise f then pure app else pure (b.normTerm app)
+  | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
+
+/-- `Leaf.realTerms T nv args`, unfolded. -/
+private partial def bTerms (b : Builder) (env : Env) (tsig args : Expr) : MetaM Expr := do
+  let as ← (← peelList args).mapM (bTerm b env)
+  mkListLit (mkApp (mkConst ``GTerm) tsig) as.toList
+end
+
+/-- The term signature of a protocol signature. -/
+private def tsigOf (sig : Expr) : Expr :=
+  mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+
+/-- `Leaf.realFact T nv F`, unfolded. -/
+private def bFact (b : Builder) (env : Env) (F : Expr) : MetaM Expr := do
+  let F ← literal F
+  match_expr F with
+  | GFactPattern.In sig t => return mkApp2 (mkConst ``GFact.In) sig (← bTerm b env t)
+  | GFactPattern.Out sig t => return mkApp2 (mkConst ``GFact.Out) sig (← bTerm b env t)
+  | GFactPattern.Fr sig t => return mkApp2 (mkConst ``GFact.Fr) sig (← bTerm b env t)
+  | GFactPattern.KD sig t => return mkApp2 (mkConst ``GFact.KD) sig (← bTerm b env t)
+  | GFactPattern.KU sig t => return mkApp2 (mkConst ``GFact.KU) sig (← bTerm b env t)
+  | GFactPattern.ProtoFact sig s args =>
+      return mkApp3 (mkConst ``GFact.ProtoFact) sig s (← bTerms b env (tsigOf sig) args)
+  | _ => throwError "realize: expected a literal fact pattern{indentExpr F}"
+
+/-- `Leaf.realAction T nv A`, unfolded. -/
+private def bAction (b : Builder) (env : Env) (A : Expr) : MetaM Expr := do
+  let A ← literal A
+  match_expr A with
+  | GActionPattern.Fresh asig t =>
+      return mkApp2 (mkConst ``GAction.Fresh) asig (← bTerm b env t)
+  | GActionPattern.K asig t => return mkApp2 (mkConst ``GAction.K) asig (← bTerm b env t)
+  | GActionPattern.KU asig t => return mkApp2 (mkConst ``GAction.KU) asig (← bTerm b env t)
+  | GActionPattern.ProtoAction asig a args =>
+      let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) asig
+      return mkApp3 (mkConst ``GAction.ProtoAction) asig a (← bTerms b env tsig args)
+  | _ => throwError "realize: expected a literal action pattern{indentExpr A}"
+
+/-- `iv slot`, or the time variable a quantifier above binds. -/
+private def bTime (b : Builder) (env : Env) (slot : Expr) : MetaM Expr := do
+  match env.times.lookup (← idOf slot) with
+  | some k => pure k
+  | none => pure (mkApp b.iv slot)
+
+/-- `Leaf.realAtom registry dt nv iv a`, unfolded. -/
+private def bAtom (b : Builder) (env : Env) (a : Expr) : MetaM Expr := do
+  let a ← literal a
+  match_expr a with
+  | FormulaAtom.action _ A i =>
+      return mkApp4 (mkConst `Tamalean.Core.GDetailedTrace.actionAtIdx) b.sig b.dt
+        (← bAction b env A) (← bTime b env i)
+  | FormulaAtom.tLt _ i j => mkAppM ``LT.lt #[← bTime b env i, ← bTime b env j]
+  | FormulaAtom.tEq _ i j => mkEq (← bTime b env i) (← bTime b env j)
+  | FormulaAtom.mEq _ x y => mkEq (← bTerm b env x) (← bTerm b env y)
+  | _ => throwError "realize: expected a literal atom{indentExpr a}"
+
+/-- `Leaf.realF registry dt φ nv iv`, unfolded. -/
+private partial def bFormula (b : Builder) (env : Env) (φ : Expr) : MetaM Expr := do
+  let termTy := mkApp (mkConst ``GProtocolSignature.GTerm) b.sig
+  -- the hypotheses of a message quantifier of sort `s` about its variable `t`
+  let sortHyps (s t : Expr) : MetaM (Array Expr) := do
+    let s ← literal s
+    let norm ← mkEq (b.normTerm t) t
+    if s.isConstOf ``VarSort.msg then return #[norm]
+    else if s.isConstOf ``VarSort.fresh then return #[norm, ← mkAppM ``GTerm.IsFresh #[t]]
+    else if s.isConstOf ``VarSort.pub then return #[norm, ← mkAppM ``GTerm.IsConst #[t]]
+    else throwError "realize: expected a literal sort{indentExpr s}"
+  let φ ← literal φ
+  match_expr φ with
+  | NNFFormula.tt _ => return mkConst ``True
+  | NNFFormula.ff _ => return mkConst ``False
+  | NNFFormula.atom _ pol a =>
+      let p ← bAtom b env a
+      let pol ← literal pol
+      if pol.isConstOf ``Bool.true then return p
+      else if pol.isConstOf ``Bool.false then return mkNot p
+      else throwError "realize: expected a literal polarity{indentExpr pol}"
+  | NNFFormula.and _ l r => return mkAnd (← bFormula b env l) (← bFormula b env r)
+  | NNFFormula.or _ l r => return mkOr (← bFormula b env l) (← bFormula b env r)
+  | NNFFormula.allM _ s x body =>
+      let n ← idOf x
+      withLocalDeclD `t termTy fun t => do
+        let body' ← bFormula b { env with terms := (n, t) :: env.terms } body
+        let body' ← (← sortHyps s t).foldrM (fun h acc => mkArrow h acc) body'
+        mkForallFVars #[t] body'
+  | NNFFormula.exM _ s x body =>
+      let n ← idOf x
+      withLocalDeclD `t termTy fun t => do
+        let body' ← bFormula b { env with terms := (n, t) :: env.terms } body
+        let body' := (← sortHyps s t).foldr (fun h acc => mkAnd h acc) body'
+        mkAppM ``Exists #[← mkLambdaFVars #[t] body']
+  | NNFFormula.allT _ i body =>
+      let n ← idOf i
+      withLocalDeclD `k (mkConst ``Nat) fun k => do
+        mkForallFVars #[k] (← bFormula b { env with times := (n, k) :: env.times } body)
+  | NNFFormula.exT _ i body =>
+      let n ← idOf i
+      withLocalDeclD `k (mkConst ``Nat) fun k => do
+        mkAppM ``Exists
+          #[← mkLambdaFVars #[k] (← bFormula b { env with times := (n, k) :: env.times } body)]
+  | _ => throwError "realize: expected a literal formula{indentExpr φ}"
+
+/-- `Leaf.realC registry dt nv iv c`, unfolded. -/
+private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
+  let env : Env := {}
+  let c ← literal c
+  match_expr c with
+  | Constraint.formula _ φ => bFormula b env φ
+  | Constraint.frPremise sig n slot =>
+      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LinPremAt) b.sig b.dt
+        (mkApp2 (mkConst ``GFact.Fr) sig (← bTerm b env n)) (← bTime b env slot)
+  | Constraint.factInState _ F slot =>
+      return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.registry b.dt
+        (← bFact b env F) (← bTime b env slot)
+  | Constraint.premiseAt _ F slot =>
+      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.PremAt) b.sig b.dt
+        (← bFact b env F) (← bTime b env slot)
+  | Constraint.conclusionAt _ F slot =>
+      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.dt
+        (← bFact b env F) (← bTime b env slot)
+  | Constraint.termCondition _ cond =>
+      let cond ← literal cond
+      match_expr cond with
+      | GTermCondition.isFresh _ p => mkAppM ``GTerm.IsFresh #[← bTerm b env p]
+      | GTermCondition.isConst _ p => mkAppM ``GTerm.IsConst #[← bTerm b env p]
+      | _ => throwError "realize: expected a literal side condition{indentExpr cond}"
+  | Constraint.ruleAt _ rule slot =>
+      unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
+      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule
+        (← bTime b env slot)
+  | _ => throwError "realize: expected a literal constraint{indentExpr c}"
+
+/-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/
+private def adjacency? (c : Expr) : MetaM (Option (Expr × Expr)) := do
+  let some (k, a, k', k'', b') ← (do
+      match_expr c with
+      | Constraint.formula _ φ =>
+        match_expr φ with
+        | NNFFormula.allT _ k body =>
+          match_expr body with
+          | NNFFormula.or _ l r =>
+            match_expr l with
+            | NNFFormula.atom _ pl al =>
+              match_expr r with
+              | NNFFormula.atom _ pr ar =>
+                unless pl.isConstOf ``Bool.false && pr.isConstOf ``Bool.false do return none
+                match_expr al with
+                | FormulaAtom.tLt _ a k' =>
+                  match_expr ar with
+                  | FormulaAtom.tLt _ k'' b' => return some (k, a, k', k'', b')
+                  | _ => return none
+                | _ => return none
+              | _ => return none
+            | _ => return none
+          | _ => return none
+        | _ => return none
+      | _ => return none : MetaM (Option (Expr × Expr × Expr × Expr × Expr)))
+    | return none
+  let n ← idOf k
+  if (← idOf k') == n && (← idOf k'') == n && (← idOf a) != n && (← idOf b') != n then
+    return some (a, b')
+  return none
+
+/-- Assert `name : ty := pf` in `g` and introduce it. -/
+private def assertIntro (g : MVarId) (name : Name) (ty pf : Expr) : MetaM MVarId := do
+  return (← (← g.assert name ty pf).intro1P).2
+
+/-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
+`ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
+`iv`, the constraints as hypotheses `h₀ … hₙ` (`hₖ : Leaf.realC registry dt nv iv cₖ`, unfolded)
+and the facts the automation needs besides (`hrule…`, `hadj…`, `registryFacts`).
+
+It applies `Leaf.ctxRealized_elim` and states the unfolded hypotheses as the new target; the
+kernel checks, when it checks the proof, that they are the unfolding.  The criteria whose
+certificates the leaf gets are those of its `hnonredundant`, if it has one; `cache` keeps what
+the kernel evaluated across the leaves of one registry. -/
+def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
+  let (sig, registry, dt, lit) ← parseInteractiveGoal g
+  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let cons ← peelList lit
+  -- `ctxRealized_elim`, with its hypothesis as the new goal
+  let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
+  let mTy ← withLocalDeclD `nv valTy fun nv =>
+    withLocalDeclD `iv (mkConst ``TimeValuation) fun iv => do
+      let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
+        let nx := mkApp nv x
+        mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
+      let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
+        #[sig, registry, dt, nv, iv, mkConst ``False, lit]
+      mkForallFVars #[nv, iv] (← mkArrow hnvTy imp)
+  let m ← mkFreshExprSyntheticOpaqueMVar mTy
+  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
+    #[sig, registry, dt, lit, m])
+  let (fvs, g1) ← m.mvarId!.introN 3 [`nv, `iv, `hnv]
+  g1.withContext do
+    let b : Builder := {
+      cache, sig, registry, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!
+      rules := ← IO.mkRef #[] }
+    -- the constraints, unfolded
+    let mut props : Array Expr := #[]
+    for c in cons do
+      props := props.push (← try bConstraint b c catch e =>
+        throwError "realize: constraint {props.size} of the leaf{indentExpr c}\n\
+          cannot be realized: {e.toMessageData}")
+    let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
+    let g2 ← g1.replaceTargetDefEq target
+    let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
+    let (hs, g3) ← g2.introN props.size names
+    let mut g := g3
+    -- the names of the rules the leaf places
+    let rules ← b.rules.get
+    for rule in rules, k in [0:rules.size] do
+      let nameE := mkApp2 (mkConst ``GLawfulProtocolRule.name) sig rule
+      let lit? ← match (← cache.ruleNames.get)[rule]? with
+        | some v => pure v
+        | none => do
+            let v ← kernelWhnf nameE
+            let v := if let .lit (.strVal _) := v then some v else none
+            cache.ruleNames.modify (·.insert rule v)
+            pure v
+      if let some v := lit? then
+        let ty ← mkEq nameE v
+        g ← g.withContext <| assertIntro g (Name.mkSimple s!"hrule{k}") ty
+          (← mkExpectedTypeHint (← mkEqRefl v) ty)
+    -- every adjacency, as arithmetic
+    for c in cons, h in hs, k in [0:cons.size] do
+      if let some (a, b') ← adjacency? c then
+        let ia := mkApp b.iv a
+        let ib := mkApp b.iv b'
+        let ty ← mkAppM ``LE.le #[ib, ← mkAppM ``HAdd.hAdd #[ia, mkNatLit 1]]
+        let pf ← g.withContext <| mkAppOptM `Tamalean.Core.Refutation.Leaf.adjacent_le
+          #[some ia, some ib, some (.fvar h)]
+        g ← g.withContext <| assertIntro g (Name.mkSimple s!"hadj{k}") ty pf
+    -- the facts every leaf of the registry gets
+    let facts ← match ← cache.facts.get with
+      | some facts => pure facts
+      | none => do
+          let criteria? ← try pure (some (← recoverNonRedundantHyp).1) catch _ => pure none
+          let facts ← registryFacts sig registry criteria?
+          cache.facts.set (some facts)
+          pure facts
+    for (name, ty, pf) in facts do
+      g ← g.withContext <| assertIntro g name ty pf
+    return g
+
+/-! ## The closer -/
+
+/-- The heartbeats each of `omega` and `grind` may spend on one leaf, in the unit of
+`maxHeartbeats`.  Pinned, so that what closes a leaf does not depend on the option of the file it
+is in.  The most a leaf of the benchmark files takes is under a twentieth of it. -/
+def leafHeartbeats : Nat := 400000
+
+/-- **`grind` as the leaf tactics run it**: restricted to the translation lemmas
+(`only [tamalean_leaf]`), with its search limits pinned at the values the lemma set was measured
+with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
+a change of `grind`'s defaults does not change which leaves close.  The limits matter where the
+theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every MinimalPSK leaf still
+closes, but 7 of the 72 Diffie–Hellman leaves that close here do not (the alien-head law needs a
+two-pattern instance at a higher generation).  `-abstractProof`: the leaf tactics make the whole
+leaf one auxiliary theorem. -/
+def leafGrind : MetaM (TSyntax `tactic) :=
+  `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
+      only [$(mkIdent `tamalean_leaf):ident])
+
+/-- Run `tac` on `g` alone, with the leaf budget (`leafHeartbeats`).  `none` if it closes `g`;
+otherwise the failure, with the state restored.  An error the tactic logs instead of throwing is
+a failure too, and a tactic leaves no message behind. -/
+private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option MessageData) := do
+  let s ← saveState
+  let msgs ← Core.getMessageLog
+  let errors (l : MessageLog) : Nat := (l.toList.filter (·.severity == .error)).length
+  let r ← tryCatchRuntimeEx
+    (do
+      setGoals [g]
+      withCurrHeartbeats <| withTheReader Core.Context
+        (fun c => { c with maxHeartbeats := leafHeartbeats * 1000 }) tac
+      if errors (← Core.getMessageLog) > errors msgs then
+        throwError "the tactic logged an error"
+      unless (← getGoals).isEmpty do throwError "goals are left"
+      pure none)
+    (fun e => pure (some e.toMessageData))
+  if r.isSome then s.restore
+  Core.setMessageLog msgs
+  return r
+
+/-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`).  The name
+of the one that closes it, else the failure of `grind`. -/
+def closeRealized (g : MVarId) : TacticM (Except MessageData String) := do
+  if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
+  match ← tryClose g (evalTactic (← leafGrind)) with
+  | none => return .ok "grind"
+  | some failure => return .error failure
+
+/-- The trace's hypotheses of a leaf goal, by the head of their type: `DetailedTraces`,
+`FreshUnique`, and `NonRedundant` on a leaf over non-redundant traces. -/
+private def traceHypNames : List (Name × Name) :=
+  [(`Tamalean.Core.GRuleRegistry.DetailedTraces, `htr),
+    (`Tamalean.Core.GDetailedTrace.FreshUnique, `hfu),
+    (`Tamalean.Core.RedundancyCriteria.NonRedundant, `hnonredundant)]
+
+/-- The trace's hypotheses of a leaf goal (`traceHypNames`). -/
+private def traceHyps (g : MVarId) : MetaM (Array (FVarId × Name)) := g.withContext do
+  let mut hs := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if let some (_, n) := traceHypNames.find? (ty.isAppOf ·.1) then
+      hs := hs.push (d.fvarId, n)
+  return hs
+
+/-- Give the trace of a leaf goal and its hypotheses accessible names (`dt`, `htr`, `hfu`,
+`hnonredundant`), for a leaf finished by hand: the entry of a lemma introduces them
+inaccessible. -/
+private def nameTraceHyps (g : MVarId) : MetaM MVarId := do
+  let mut g := g
+  -- the trace is the argument of `CtxRealized` in the target
+  if let .forallE _ dom _ _ ← instantiateMVars (← g.getType) then
+    if let .fvar dt := dom.getAppArgs.getD 2 (mkConst ``False) then
+      g ← g.rename dt `dt
+  for (h, n) in ← traceHyps g do
+    g ← g.rename h n
+  return g
+
+/-- Clear the hypotheses a leaf's proof does not use, keeping those its target depends on (the
+trace, the registry) and the trace's (`traceHypNames`); the others (the lemma's variables and
+antecedent, which the leaf's context already holds) go, and the rest is named
+(`nameTraceHyps`). -/
+private def clearForLeaf (g : MVarId) : MetaM MVarId := g.withContext do
+  let tgt ← instantiateMVars (← g.getType)
+  let keep := (← traceHyps g).map (·.1)
+  let mut drop : Array FVarId := #[]
+  for d in ← getLCtx do
+    unless d.isImplementationDetail || keep.contains d.fvarId || tgt.containsFVar d.fvarId do
+      drop := drop.push d.fvarId
+  -- from the last: what a kept hypothesis mentions (the trace) stays, as `tryClear` fails on it
+  nameTraceHyps (← g.tryClearMany drop)
+
+/-- The outcome of closing one leaf. -/
+inductive Outcome where
+  /-- The leaf is proved, by one auxiliary theorem. -/
+  | closed
+  /-- `omega` and `grind` did not close it: the realized goal, which is still open, and the
+  failure of `grind`. -/
+  | failed (realized : MVarId) (failure : MessageData)
+
+/-- **Close one leaf** `g : CtxRealized registry dt ctx → False`: clear what a leaf does not use,
+realize it (`realizeLeaf`), and run the closer (`closeRealized`).  A closed leaf's proof is one
+auxiliary theorem.  A leaf the closer does not close is left realized, as a goal. -/
+def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome := do
+  let g ← clearForLeaf g
+  g.withContext do
+    let ty ← g.getType
+    let m ← mkFreshExprSyntheticOpaqueMVar ty
+    let realized ← realizeLeaf cache m.mvarId!
+    match ← closeRealized realized with
+    | .ok _ =>
+        let pf ← instantiateMVars m
+        g.assign (← mkAuxTheorem ty pf)
+        return .closed
+    | .error failure =>
+        g.assign m
+        return .failed realized failure
+
+/-- The error of a leaf `omega` and `grind` do not close, showing its realized hypotheses. -/
+def openLeafError (tactic : String) (what : MessageData) (realized : MVarId) : MessageData :=
+  m!"{tactic}: `omega` and `grind` (with the translation lemmas `tamalean_leaf`) do not close \
+    {what}.  Its constraints, realized:\n{MessageData.ofGoal realized}\n\
+    (`realize` states them so; `grind only [tamalean_leaf]` after it shows `grind`'s own report)"
+
+/-! ## The tactics -/
+
+/-- `realize` — turn the current leaf `CtxRealized registry dt ctx → False` into the goal `False`
+with its constraints as hypotheses `h0 …` over a valuation `nv` of normal forms and a valuation
+`iv` of time points (`realizeLeaf`), and the trace's hypotheses named (`dt`, `htr`, `hfu`,
+`hnonredundant`), for a proof by hand. -/
+syntax (name := realizeStx) "realize" : tactic
+
+/-- `grind_leaf` — close the current leaf `CtxRealized registry dt ctx → False` in Lean's context:
+realize it, then `omega`, then `grind` with the translation lemmas `tamalean_leaf` under a pinned
+configuration.  The proof is one auxiliary theorem, which the kernel checks.  On a goal `False`
+that `realize` left, it runs `omega` and `grind` on it.  When neither closes the leaf, it fails
+and shows the realized hypotheses. -/
+syntax (name := grindLeafStx) "grind_leaf" : tactic
+
+elab_rules : tactic
+  | `(tactic| realize) => do
+      let g ← getMainGoal
+      replaceMainGoal [← realizeLeaf (← Cache.new) (← nameTraceHyps g)]
+  | `(tactic| grind_leaf) => do
+      let g ← getMainGoal
+      if (← whnfR (← g.getType)).isConstOf ``False then
+        if let .error _ ← closeRealized g then
+          throwError openLeafError "grind_leaf" "this goal" g
+        replaceMainGoal []
+        return
+      match ← closeLeaf (← Cache.new) g with
+      | .closed => replaceMainGoal []
+      | .failed realized _ => throwError openLeafError "grind_leaf" "this leaf" realized
+
+/-! ## `check_open`: the kernel checks the spine, the leaves are closed in Lean's context -/
+
+/-- `check_open` and `check_open_partial`: the kernel checks the plan's spine (`openLeavesCore`),
+and every leaf it leaves open is closed by `closeLeaf`.  With `partialLeaves := false` every leaf
+must close; with `true` a leaf that does not is left to the user, realized (`realize`'s goal, with
+`hnonredundant` and the trace's hypotheses in scope). -/
+def checkOpenCore (partialLeaves : Bool) (tactic : String) (refsStx? : Option Syntax)
+    (planStx : Syntax) : TacticM Unit := do
+  let leaves ← openLeavesCore tactic refsStx? (some planStx)
+  let cache ← Cache.new
+  let mut left : Array MVarId := #[]
+  for g in leaves, k in [0:leaves.size] do
+    match ← closeLeaf cache g with
+    | .closed => pure ()
+    | .failed realized _ =>
+        unless partialLeaves do
+          throwError openLeafError tactic m!"open leaf {k} of {leaves.size} of the plan \
+            (`check_open_partial` leaves such a leaf to you)" realized
+        left := left.push realized
+  setGoals left.toList
+
+/-- `check_open plan [using refs]` — the kernel checks the plan's spine, and every leaf the plan
+leaves open (one its closer does not close) is closed in Lean's context, as by `grind_leaf`.  A
+leaf `omega` and `grind` do not close is an error.  Sources as for `check`. -/
+syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
+
+/-- `check_open_partial plan [using refs]` — `check_open`, but a leaf `omega` and `grind` do not
+close is left to the user's own tactics, realized: the goal `False`, with the leaf's constraints
+as hypotheses (as `realize` states them) and `hnonredundant` in scope. -/
+syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
+
+elab_rules : tactic
+  | `(tactic| check_open $plan $[using $refs]?) =>
+      checkOpenCore false "check_open" (refs.map (·.raw)) plan.raw
+  | `(tactic| check_open_partial $plan $[using $refs]?) =>
+      checkOpenCore true "check_open_partial" (refs.map (·.raw)) plan.raw
+
+end Tamalean.Core.Refutation.Leaf

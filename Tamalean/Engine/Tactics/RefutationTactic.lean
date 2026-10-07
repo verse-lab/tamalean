@@ -1260,12 +1260,13 @@ elab_rules : tactic
   | `(tactic| check $plan $[using $refs]?) => checkCore plan (refs.map (·.raw))
 
 /-!
-## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
+## The spine of a plan, with its open leaves as goals (`check_open`, `refute_enter`)
 
 The reduction spine is checked exactly as in `check` (kernel evaluation of
-`checkPlanLeavesR`), but leaves the plan checker's closer (`checkCloserR`) cannot discharge
-become ordinary Lean goals: the leaf's constraints are realized as hypotheses and a
-fixed tactic cocktail (`omega`/`grind`/`simp_all`) derives the contradiction.
+`checkPlanLeavesR`), but a leaf the plan checker's closer (`checkCloserR`) does not discharge
+becomes a goal `CtxRealized registry dt leaf → False` (`openLeavesCore`).  `refute_enter` hands
+its seed so to the step tactics; `check_open` and `check_open_partial` close such goals in Lean's
+context (`LeafAutomation.lean`).
 -/
 
 /-- Peel a `List` literal spine, whnf-ing each cons cell. -/
@@ -1280,7 +1281,7 @@ partial def peelList (e : Expr) (acc : Array Expr := #[]) :
 /-- Normalize a constructor tree through the kernel: whnf the head, then
 recurse into the constructor's *fields* (parameters — e.g. the signature —
 and proof fields stay untouched). -/
-private partial def kernelNormalize (e : Expr) : MetaM Expr := do
+partial def kernelNormalize (e : Expr) : MetaM Expr := do
   let e ← kernelWhnf e
   let fn := e.getAppFn
   let .const n _ := fn | return e
@@ -1292,9 +1293,9 @@ private partial def kernelNormalize (e : Expr) : MetaM Expr := do
       newArgs := newArgs.set! i (← kernelNormalize args[i]!)
   return mkAppN fn newArgs
 
-/-- Reduce one leaf constraint to the constructor form the cocktail's
-`simp only` unfolding needs.  `ruleAt`'s embedded rule is exempt: it is an
-opaque atom to the leaf automation, and normalizing it would inflate every
+/-- Reduce one leaf constraint to the constructor form the step tactics and the leaf
+tactics read (`Leaf.realizeLeaf` states its meaning from it).  `ruleAt`'s embedded rule is
+exempt: it is an opaque atom to the leaf automation, and normalizing it would inflate every
 occurrence into a full rule literal. -/
 private def literalConstraint (c : Expr) : MetaM Expr := do
   let c ← kernelWhnf c
@@ -1328,89 +1329,20 @@ def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
     pure leaf.mvarId!
   Lean.Elab.Tactic.setGoals [leaf]
 
-/-- Leaf realization prelude: introduce the leaf's valuations and unfold the
-realized constraints into first-order hypotheses over `actionAtIdx` atoms,
-`Nat` orderings, and term equalities.  The names `tv`/`iv`/`henv` are exposed
-unhygienically so a user finishing a leaf by hand can reference them. -/
-def leafPreludeStx : Lean.Elab.Tactic.TacticM Unit := do
-  let tv := mkIdent `tv
-  let iv := mkIdent `iv
-  let henv := mkIdent `henv
-  Lean.Elab.Tactic.evalTactic (← `(tactic| (
-    rintro ⟨$tv:ident, $iv:ident, $henv:ident⟩
-    simp [List.forall_mem_cons,
-      $(mkCIdent `Tamalean.Core.Refutation.Checker.Constraint.holds):term, Constraint.observed,
-      Constraint.eqIdx, Constraint.neIdx,
-      Constraint.ltIdx, Constraint.eqTerm, Constraint.noAction,
-      $(mkCIdent `Tamalean.Core.NNFFormula.evalT):term,
-      $(mkCIdent `Tamalean.Core.NNFFormula.eval):term,
-      $(mkCIdent `Tamalean.Core.FormulaAtom.evalT):term,
-      $(mkCIdent `Tamalean.Core.FormulaAtom.eval):term,
-      FormulaAtom.renameSlot,
-      GFactPattern.evalT, GFactPattern.eval, GActionPattern.evalT,
-      GActionPattern.eval, GTermPattern.eval,
-      $(mkCIdent `Tamalean.Core.GTermCondition.evalT):term, GTermCondition.eval,
-      VarSort.ok,
-      TimeValuation.set, TermValuation.set,
-      -- `TermEq` is *definitionally* `normTerm a = normTerm b`.  Left folded it is an
-      -- opaque predicate, so the `stepActionEq` agent equations cannot transport the
-      -- surfaced observations; unfolded, they are ordinary equations between the very
-      -- `normTerm` terms the rest of the leaf is phrased in.
-      $(mkCIdent `Tamalean.Core.GTheory.TermEq):term,
-      -- The modulo-`E` statement normalizes a quantified message variable on the way in,
-      -- and `evalT` normalizes it again, so a negated universal arrives quantified over
-      -- `normTerm (normTerm t)` while the surfaced observations carry a single `normTerm`.
-      -- Instantiating one from the other is then a semantic step no leaf tactic will take.
-      -- Idempotence collapses the two and the shapes line up again.
-      GTheory.normTerm_idempotent,
-      List.getD] at $henv:ident
-    -- `enterPropertyGoal` *folds* the property's own action atoms into
-    -- `registry.actionAtIdx dt a i`, while leaf realization produces the raw
-    -- `dt.actionAtIdx (normAction a) i`.  The two are definitionally equal --
-    -- `GRuleRegistry.actionAtIdx_eq` is `rfl` -- so the kernel never sees a
-    -- difference, but `grind` compares syntactically and does not unfold a
-    -- semireducible `def`.  Unroll the folded form so both halves of the leaf
-    -- agree; without this, a leaf whose contradiction needs the antecedent
-    -- cannot see it.
-    --
-    -- The antecedent also still carries the slot renaming as `if {val := i} = {val := j}`
-    -- chains: `henv` goes through a full `simp`, whose literal simprocs decide them, but
-    -- the antecedent is only ever touched by `simp only`, which runs no simprocs it is not
-    -- given.  `TermMetaId.mk.injEq` + `Nat.reduceEqDiff` + `reduceIte` decide them.
-    try simp only [← $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx_eq):term,
-      GTheory.normAction_eq, GAction.mapTerms, List.map_cons, List.map_nil,
-      TermMetaId.mk.injEq, Nat.reduceEqDiff, reduceIte,
-      GTheory.normTerm_idempotent] at *)))
-
-/-- The fixed leaf-discharge closer, run after the prelude. -/
-def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
-  Lean.Elab.Tactic.evalTactic (← `(tactic| first
-      | omega
-      | grind
-      | simp_all))
-
-/-- Hybrid elaborator core: identical to `checkCore` up to seed
-realization, then applies `leavesClosedR_sound` and realizes each open leaf as
-a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
-every leaf; with `true` the realized leaves are left as ordinary goals for
-the user's own tactics.
-
-`deReflect := false` short-circuits leaf handling entirely: the raw reflected
-leaf obligations `CtxRealized registry dt leafᵢ → False` are left as goals, which
-is what the interactive per-step tactics (`refute_enter`) build on.  `planStx? =
-none` seeds the trivial plan `.close .contra`, so with `deReflect := false` the
-single exposed goal is `CtxRealized registry dt seed → False` (or none, if the
-seed is already contradictory).
+/-- **The spine of a plan, with its open leaves as goals**: enter the goal as `check` does,
+have the kernel check the plan's spine (`checkPlanLeavesR`, through `leavesClosedR_sound`), and
+return one goal `CtxRealized registry dt leafᵢ → False` per leaf the plan leaves open, which the
+caller closes or hands on.  `planStx? = none` takes the trivial plan `.close .contra`, whose only
+leaf is the seed (or none, if the closer already refutes it): `refute_enter`'s goal.
 
 The goal is entered over non-redundant traces, as `tactic`'s (see "The traces a goal is entered
-over"), and the hypothesis `hnonredundant` is in scope of the leaves that are left as goals.
-`check_open`'s leaf cocktail does not see it. -/
-def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
-    (refsStx? : Option Syntax) (planStx? : Option Syntax) : Lean.Elab.Tactic.TacticM Unit := do
+over"), and the leaf goals have the hypothesis `hnonredundant` in scope. -/
+def openLeavesCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Option Syntax) :
+    Lean.Elab.Tactic.TacticM (Array MVarId) := do
   let g ← getMainGoal
   let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
   let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
-  let (leafGoals, hnonredundant) ← g2.withContext do
+  g2.withContext do
     -- Resolve the plan: an explicit plan term, or the trivial `.close .contra` used by
     -- `refute_enter` to expose the raw seed (it has no observation patterns).
     let obsPats ← match plan? with
@@ -1476,44 +1408,6 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
       mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
         #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
           seed, planExpr, hclosed, real]
-    pure (leafMVars, hn)
-  -- interactive mode: leave the raw reflected leaf obligations as goals
-  if !deReflect then
-    Lean.Elab.Tactic.setGoals leafGoals.toList
-    return
-  -- realize each open leaf; close with the cocktail or hand over to the user
-  let mut leftover : Array MVarId := #[]
-  for m in leafGoals, k in [0:leafGoals.size] do
-    -- the cocktail works without `hnonredundant`; the user's own leaf proofs keep it
-    let m ← if partialLeaves then pure m else m.clear hnonredundant
-    Lean.Elab.Tactic.setGoals [m]
-    leafPreludeStx
-    let realized ← Lean.Elab.Tactic.getGoals
-    if realized.isEmpty then
-      continue
-    if partialLeaves then
-      leftover := leftover ++ realized.toArray
-    else
-      leafCloserStx
-      let remaining ← Lean.Elab.Tactic.getGoals
-      unless remaining.isEmpty do
-        throwError "check_open: the leaf cocktail did not close open leaf {k}:\n{
-          ← remaining.mapM fun g => g.withContext do addMessageContext m!"{g}"}"
-  Lean.Elab.Tactic.setGoals leftover.toList
-
-/-- `check_open plan [using refs]` — hybrid check: the kernel checks the plan's spine, and the
-fixed leaf cocktail closes the leaves it leaves open.  Sources as for `check`. -/
-syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
-
-/-- `check_open_partial plan [using refs]` — escape-hatch mode: verify the spine, realize every open
-leaf, and leave the realized goals (`tv`, `iv`, `henv` and `hnonredundant` in scope) to the user's
-own tactics. -/
-syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
-
-elab_rules : tactic
-  | `(tactic| check_open $plan $[using $refs]?) =>
-      checkOpenCore false true "check_open" (refs.map (·.raw)) (some plan.raw)
-  | `(tactic| check_open_partial $plan $[using $refs]?) =>
-      checkOpenCore true true "check_open_partial" (refs.map (·.raw)) (some plan.raw)
+    pure leafMVars
 
 end Tamalean.Core.Refutation.Checker

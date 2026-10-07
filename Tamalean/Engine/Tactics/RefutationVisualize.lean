@@ -327,7 +327,8 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     if steps.isEmpty then
       let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
       logInfo m!"no applicable steps — the search is stuck here; inspect the context \
-        with `visualize`, or realize the leaf (`realize!`) and close it by hand\
+        with `visualize`, or close the leaf in Lean's context (`grind_leaf`, or `realize` \
+        and by hand)\
         {match deadEnd with | some d => s!"\ndead end: {d}" | none => ""}"
       return
     let openGoals := (← getGoals).length

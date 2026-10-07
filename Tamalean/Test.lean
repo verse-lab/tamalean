@@ -56,6 +56,9 @@ import Tamalean.Test.Sources.SourcesUnderCriteria
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Spthy.SpthyReader
+import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Test.Tactics.GrindLeavesDH
+import Tamalean.Test.Tactics.GrindLeavesMinimal
 import Tamalean.Test.Tactics.InteractiveRefutation
 import Tamalean.Test.Tactics.NativeCheck
 import Tamalean.Test.Tactics.Priority.AesopFirst
