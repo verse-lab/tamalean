@@ -180,11 +180,15 @@ def evalLeaves (_e : Expr) : MetaM LeavesD := return default
 
 /-- `Leaf.closeRealized` with `grind` under the smaller limits of
 `tamalean.test.grindLeaves.small`. -/
-def closeSmall (g : MVarId) : TacticM (Except MessageData String) := do
+def closeSmall (g : MVarId) (extra : Array String := #[]) : TacticM (Except MessageData String) := do
   let s ← saveState
-  for (name, tac) in [("omega", ← `(tactic| omega)),
-      ("grind", ← `(tactic| grind -abstractProof (splits := 2) (ematch := 2) (gen := 4)
-        (instances := 200) only [$(mkIdent `tamalean_leaf):ident]))] do
+  let names := ", ".intercalate (#["tamalean_leaf"] ++ extra).toList
+  let src := s!"grind -abstractProof (splits := 2) (ematch := 2) (gen := 4) (instances := 200) \
+    only [{names}]"
+  let grindStx ← match Parser.runParserCategory (← getEnv) `tactic src with
+    | .ok stx => pure (⟨stx⟩ : TSyntax `tactic)
+    | .error e => throwError "closeSmall: {e}"
+  for (name, tac) in [("omega", ← `(tactic| omega)), ("grind", grindStx)] do
     let ok ← tryCatchRuntimeEx
       (do setGoals [g]; evalTactic tac; pure (← getGoals).isEmpty) (fun _ => pure false)
     if ok then return .ok name
@@ -285,7 +289,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let extra := ((tamalean.test.grindLeaves.attrs.get (← getOptions)).splitOn ",").filterMap
         fun a => if a.trimAscii.isEmpty then none else some a.trimAscii.toString
       let outcome ← if tamalean.test.grindLeaves.small.get (← getOptions) then
-          closeSmall realized
+          closeSmall realized ((← cache.attrs.get) ++ extra.toArray)
         else closeRealized realized ((← cache.attrs.get) ++ extra.toArray)
       let hb := (← IO.getNumHeartbeats) - h₀
       let t₂ ← IO.monoNanosNow

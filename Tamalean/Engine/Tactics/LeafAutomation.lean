@@ -84,7 +84,7 @@ private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
   the merges and the ordering their evidence enables (`KUUnique`, `KDUnique`, `KDBeforeKU`);
 * when the carrier has the open-comparison law and some symbol it does not treat as foreign,
   `T.openSubst = true` and `T.alienOpaque f = b` for every symbol of the signature, which the
-  alien-head law (`Leaf.alien_head2`) reads.  Otherwise that law cannot fire, and the leaf gets
+  alien-head law (`Leaf.alien_head2_lin`) reads.  Otherwise that law cannot fire, and the leaf gets
   none of them. -/
 def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     MetaM (Array (Name × Expr × Expr)) := do
