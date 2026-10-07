@@ -303,6 +303,14 @@ private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern 
     | .factInState F _ => if headOfStr (toString F) == head then some F else none
     | _ => none
 
+/-- Candidate occurrences of facts for `chase <head> <n>`, in context order: `factCandidates`
+with the slots. -/
+private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
+    List (GFactPattern Sig × TimeMetaId) :=
+  ctx.filterMap fun
+    | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
+    | _ => none
+
 /-- Candidate observed actions for `origin <head>`, in context order. -/
 private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
   ctx.filterMap fun
@@ -379,6 +387,19 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .kuUnique t i j => ("", s!"KU({pr.pat t}) logged at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
   | .kdUnique t i j => ("", s!"KD({pr.pat t}) concluded at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
   | .kdBeforeKu t i j => ("", s!"KD({pr.pat t}) known at #{i.val} comes before KU({pr.pat t}) at #{j.val}")
+  | .producerAt F slot =>
+      let head := headOfStr (toString F)
+      (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, slot)}",
+       s!"case-split the sources of {pr.fact F} at #{slot.val}")
+  | .instanceEq s t =>
+      if s == t then
+        ("", s!"the step at #{s.val} has one instance: equate the premises, actions and \
+          conclusions recorded there")
+      else
+        ("", s!"#{s.val} and #{t.val} are one step: equate their premises, actions and \
+          conclusions")
+  | .splitNotBefore i j =>
+      ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

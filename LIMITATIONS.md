@@ -486,7 +486,13 @@ Currently supported:
 - equating the arguments of two observed actions of one step
   (`stepActionEq`), rewriting an observation or a reachable fact along a context
   equation (`rewriteObserved`, `rewriteFact`), and decomposing a function-headed
-  equation into per-argument equations (`decomposeTermEq`);
+  equation into per-argument equations (`decomposeTermEq`). An equation one
+  side of which the context records as no application is read after the
+  context's own equations are substituted as definitions: `?y = h(h(?x))` next
+  to the definition `?y = h(?x)` is `h(?x) = h(h(?x))`, and is decomposed; and
+  when a substituted side is a metavariable, the equation of the substituted
+  sides is added, which then defines it. The decomposition is refused below a
+  symbol at which the theory does not normalize argument-wise, as before;
 - opening a positive time existential `∃ #i. ψ`, whatever its body, at a
   fresh slot (`openExistsFormula`), and a message existential `∃ x. ψ` at a
   fresh metavariable (`openExistsMsg`), as Tamarin's `S_∃` does;
@@ -503,8 +509,19 @@ Currently supported:
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
 - the origin of an older observation identical to a newer one
-  (`actionOriginAt`), and merging two instances of a rule the context
-  identifies as one step (`conclusionEq`);
+  (`actionOriginAt`), and the producer of a fact at a slot the plan names
+  (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
+- merging two instances of a rule the context identifies as one step: two
+  recorded conclusions (`conclusionEq`), and, fact by fact, the premises, the
+  actions and the conclusions recorded at two slots of one step
+  (`instanceEq`). A context records that a fact is a premise, an action or a
+  conclusion of a step, not which one, so `instanceEq` equates two of them only
+  when the rule has a single pattern that either can be an instance of. For a
+  rule with two premises that no clash tells apart (two `Fr`, or `In(x)` and
+  `In(y)`) it adds no equation between those; Tamarin, which keeps the
+  instance of each node, unifies two instances position by position;
+- the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
+  `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
   theory (`splitEq`) and on the ways of identifying the fresh names of an
   equation (`splitAtoms`);
@@ -546,14 +563,17 @@ Currently missing:
 - arithmetic closure for inequalities in the Boolean structural checker,
   beyond chaining the context's `<`, `=` and adjacency atoms (`before`,
   `TimeGuard.lean`) and finding a cycle among its `<` and `=` atoms
-  (`cyclicOrder`, `SlotClasses.lean`): a negated ordering `¬(#a < #b)` that
-  the context does not decide is not split into `#a = #b` and `#b < #a`;
+  (`cyclicOrder`, `SlotClasses.lean`): no closer reads a negated ordering
+  `¬(#a < #b)` that the context does not decide. A plan splits it
+  (`splitNotBefore`). A negated equality `¬(#a = #b)` of two slots the context
+  does not order is not split into the two orders, as Tamarin splits it: the
+  trace built from a leaf gives two such slots two positions, in either order;
 - congruence closure for message equalities: an equation is used one at a time
   (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
   definition of a metavariable (`openContra`). So the occurs check reads an
   equation one side of which resolves to a metavariable: `?y = h(?x)` next to
-  `?y = h(h(?x))` is not closed, since no reduction decomposes an equation on
-  its resolved sides, `h(?x) = h(h(?x))`;
+  `?y = h(h(?x))` is closed only once a plan has decomposed the second on its
+  substituted sides (`decomposeTermEq`), which gives `?x = h(?x)`;
 - the time points of a disjunct that `instantiate` weighs: a negated `#a = #b`
   is refuted there by one `=` atom of the context, in either orientation, not
   through two, and an ordering between two slots of one class is not refuted.
@@ -658,11 +678,12 @@ Limitations:
   The lemma is then probably false. This is a statement about the search's
   goals, not a check of the leaf, and no solved-form theorem makes such a leaf
   an attack. The goal table has one entry per fact pattern, not per occurrence,
-  and leaves out what no goal of the search stands for: equations no split or
-  decomposition addresses, the moves `consumes` and `rewriteFact`, which work
-  on actions and facts the table has, and collisions of fresh values, which the
-  search takes before any other move (below; a report lists one the checker did
-  not accept at its leaf);
+  and leaves out what no goal of the search stands for: the moves `consumes`
+  and `rewriteFact`, which work on actions and facts the table has, collisions
+  of fresh values, which the search takes before any other move (below; a
+  report lists one the checker did not accept at its leaf), and the moves for a
+  leaf that is not yet a trace (below), which the search takes where it has no
+  other: a leaf of a report is one where none of them is accepted either;
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
   any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
@@ -670,16 +691,52 @@ Limitations:
   instances), the names compared after the context's definitions are
   substituted. This is what Tamarin's simplifier does for `Fr` facts
   (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
-  and DG3). The moves cost no fuel. What differs from Tamarin: it unifies the
-  whole of two merged rule instances, and here only the recorded conclusions
-  give equations, for a rule with one conclusion of the fact's shape, so two
-  instances that differ in a parameter no such conclusion fixes stay two (and
-  no trace is built from a leaf that has them); the equations are kept, not
-  substituted, so the younger step's facts stay in the context under their own
-  names, where a fact that is another fact under such a name gets no chase of
-  its own; and a branch in which one `Fr` fact is consumed at two different
-  premise positions is not closed. Two steps that consume one linear fact with
-  no fresh name to identify them are not merged;
+  and DG3). Two steps so identified each came with a rule instance, and the
+  step has one: after `conclusionEq`, the search equates what is left apart of
+  the two, their premises and their actions included (`instanceEq`), as part
+  of the same eager moves. The moves cost no fuel. What differs from Tamarin:
+  it unifies two merged rule instances position by position, and here two
+  recorded facts are equated only when the rule has a single pattern that
+  either can be an instance of (§4), so two instances that differ in a
+  parameter which occurs only in facts the rule has two such patterns for stay
+  two (and no trace is built from a leaf that has them); the equations are
+  kept, not substituted, so the younger step's facts stay in the context under
+  their own names, where a fact that is another fact under such a name gets no
+  chase of its own; and a branch in which one `Fr` fact is consumed at two
+  different premise positions is not closed. Two steps that consume one linear
+  fact with no fresh name to identify them are not merged;
+- **moves for a leaf that is not yet a trace.** A leaf without a move is tried
+  as an attack (below). A leaf that lacks what a trace needs and has no move is
+  neither closed nor a trace. For four such things the search has a move,
+  tried only at a node where no other move is accepted, so a search that
+  succeeds without them takes the steps it would take without them:
+  - an equation whose sides differ once the context's definitions are
+    substituted is decomposed on its substituted sides (`decomposeTermEq`, §4).
+    Tamarin solves an equation when it is added; this search does so before
+    its first step only, and otherwise here, last, so a contradiction between
+    two equations is found late: a lemma whose antecedent has `s = h(x)` and
+    `s = h(h(x))` on MinimalPSK is not proved within the default fuel, and the
+    same lemma on a one-rule model is;
+  - an action observed at a step that is none of the actions its rule instance
+    brought: it is equated with the one action of the instance it can be
+    (`instanceEq`), or its origin is taken at the step (`actionOriginAt`),
+    where the other rules close at once and the same rule gives the step a
+    second instance, which is then merged with the first. Tamarin unifies such
+    an action with an action of the node's instance (`solveAction`);
+  - a negated ordering `¬(#i < #j)` the context leaves open is split
+    (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
+    is inserted;
+  - an occurrence of a protocol fact or an output that no step supplies gets
+    its producer (`producerAt`): a second premise of a fact pattern the search
+    has chased once, at another step. The attacker's knowledge is not treated
+    so: a message is derived once, by the source case that solved its first
+    occurrence.
+
+  The last of them need not converge. Where two steps consume one linear fact
+  that a single step concludes, and no fresh name identifies the two (Tamarin
+  identifies them: a linear conclusion has one outgoing edge), each
+  `producerAt` adds a producer, which the context then identifies with the
+  first, and the search runs out of fuel;
 - **attack extraction.** When its search fails, `certify` builds a trace from
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
@@ -713,17 +770,28 @@ Limitations:
     fragment described below;
 - **a contradiction no closer recognizes.** A branch is closed where the
   checker's closer finds a contradiction (§4), and a leaf with one that it does
-  not find is neither closed nor a trace: the search has no move there, and no
-  trace is built from it. The closer finds a cycle among the orderings and
+  not find, and that no move leads away from, is neither closed nor a trace:
+  no trace is built from it. The closer finds a cycle among the orderings and
   equalities of time points, a negated equality of two time points the context
   identifies, a slot between two with no step between them, and an equation
-  that fails the occurs check. It does not find: negated orderings and
-  equalities that together leave two time points no order (a negated ordering
-  the context does not decide is not split); two equations that define one
-  metavariable as two terms, one strictly inside the other (no reduction
-  decomposes an equation on its resolved sides); two instances of one rule at
-  one step that differ in a parameter no recorded conclusion fixes; a linear
-  fact that two steps consume and no fresh name identifies;
+  that fails the occurs check. Three contradictions it does not find are now
+  reached by a move (above): negated orderings and equalities that together
+  leave two time points no order (the negated ordering is split, and each case
+  closes); two equations that define one metavariable as two terms, one
+  strictly inside the other (the second is decomposed on its substituted
+  sides, and the occurs check closes the result); and an action a step cannot
+  have logged. What still has neither a closer nor a move that ends:
+  - two instances of one rule at one step that differ in a parameter which
+    occurs only in premises, actions or conclusions the rule has two patterns
+    for that no clash tells apart;
+  - a linear fact that two steps consume and one step concludes, with no fresh
+    name to identify the two: the move there does not converge, and the search
+    runs out of fuel;
+  - two rules at two slots that the context's equalities identify through a
+    third slot only: the rule-mismatch closer reads one equality;
+  - an equation between two applications of a symbol at which the theory does
+    not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
+    neither the open comparison nor a split on fresh names settles;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
 - an exists-trace lemma (`Sat`), and the negation of an all-traces lemma
@@ -1172,8 +1240,10 @@ The active checker does not provide general automation for:
 - general guarded universal uniqueness conditions;
 - joint reasoning where one observed action supplies facts needed while chasing
   another observation;
-- action-at-a-known-time obligations such as `Honest(X)@i` unless they reduce to
-  the currently recognized contradiction shapes (§4).
+- action-at-a-known-time obligations such as `Honest(X)@i`, beyond what the
+  recognized contradiction shapes (§4) and the origin of an action at a step
+  that has a rule give (§6): the search takes that origin only where it has no
+  other move.
 
 Some supporting results exist for linear/fresh collisions and hidden-parameter
 renaming, but they are not a general trace constraint solver.

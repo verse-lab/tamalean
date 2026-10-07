@@ -1,0 +1,388 @@
+import Tamalean.Examples.Minimal.Properties
+import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Test.Reuse.Lemmas
+
+/-!
+# Moves for a leaf that is not yet a trace
+
+A leaf of a failed search is a candidate attack, and `certify` builds a trace from it.  A leaf
+can lack what a trace needs: then it is neither closed nor a trace.  The search equates two
+rule instances of one step eagerly (`Search.instanceEqMoves`), and has four moves that it
+tries only where no other move is accepted (`Search.completionMoves`).  This file has, for
+each, a lemma on a small model whose search needs it, and the move on a small context:
+
+* **two instances of one rule at one step** (`instanceEq`): `Quiet`'s rule has no conclusion,
+  so no conclusion equates two instances of it;
+* **an occurrence of a fact that no step supplies** (`producerAt`): two steps consume one
+  linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and
+  its attack has two producers;
+* **a negated ordering the context leaves open** (`splitNotBefore`): the trace's layout reads
+  the orderings, and no negated one.  On `Apart` one lemma is false, with an attack in the
+  order the split gives, and one holds, by the split;
+* **an action observed at a step that is none of its instance's** (`actionOriginAt` at a slot
+  that has a rule, which gives the step a second instance, merged with the first):
+  MinimalPSK's `b2Send` logs `Honest` twice, and an `Honest(C)` observed there is one of the
+  two;
+* **an equation whose sides differ once the definitions are substituted** (`decomposeTermEq`
+  on the substituted sides): `Echo`'s lemma has `y = h(x)` and `y = h(h(x))`.
+
+And what is as it was: a negated equality of two time points needs no order, and two steps
+that consume one linear fact which a single step concludes, with no fresh name to identify
+them, run out of fuel.
+
+The reductions themselves are tested in `Tamalean/Test/Checker/LeafReductions.lean`.
+-/
+
+namespace Tamalean.Test.Search.LeafMoves
+
+open Tamalean.Core.Frontend
+
+/-! A linear fact with a public name only: any number of `Start` steps conclude the same
+`St($A)`. -/
+tamarin_theory Twice
+rule Start:
+  [ Fr(~n) ]
+  --[ Started(~n) ]->
+  [ St($A) ]
+rule Use:
+  [ St(x) ]
+  --[ Used(x) ]->
+  [ ]
+end
+
+/-! Two rules that have nothing to do with each other. -/
+tamarin_theory Apart
+rule RA:
+  [ Fr(~a) ]
+  --[ A(~a) ]->
+  [ ]
+rule RB:
+  [ Fr(~b) ]
+  --[ B(~b) ]->
+  [ ]
+end
+
+/-! A rule without a conclusion, whose premise `In(x)` has a parameter its action has not. -/
+tamarin_theory Quiet
+rule R:
+  [ Fr(~n), In(x) ]
+  --[ Act(~n) ]->
+  [ ]
+end
+
+/-! A rule that logs what it receives. -/
+tamarin_theory Echo
+functions: h/1
+rule R:
+  [ In(x) ]
+  --[ Got(x) ]->
+  [ ]
+end
+
+end Tamalean.Test.Search.LeafMoves
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.Interactive
+open Tamalean.Test.Reuse.Lemmas
+
+namespace Tamalean.Test.Search.LeafMoves
+
+/-- How the search with `fuel` ends at a leaf, in a line: that it finds a plan; or how many
+leaves it leaves open, how many of them out of fuel, and how often each reduction is taken on
+the paths to them. -/
+def searchOutcome {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
+    (ctx : Ctx Sig) : String :=
+  match synthPlanE registry refs D fuel ctx with
+  | .ok _ => "the search finds a plan"
+  | .error leaves =>
+      let tags := leaves.flatMap fun l => l.path.map fun st => reductionTag st.move
+      let counts := tags.eraseDups.map fun t => s!"{t} × {tags.count t}"
+      s!"{leaves.length} open, {(leaves.filter (·.fuelOut)).length} of them out of fuel; on the \
+        paths: {", ".intercalate counts}"
+
+open Lean Meta in
+private unsafe def evalStringImpl (e : Expr) : MetaM String := evalExpr String (mkConst ``String) e
+
+open Lean Meta in
+@[implemented_by evalStringImpl]
+private def evalString (_e : Expr) : MetaM String := return ""
+
+open Lean Meta Elab Tactic in
+/-- `search_outcome fuel` reports, as an error, how the search with `fuel` ends at the current
+refutation leaf (`searchOutcome`), against the registry's default sources. -/
+elab "search_outcome " fuel:num : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
+    let refs ← elabRefs registry none
+    throwError (← evalString (← mkAppM ``searchOutcome
+      #[registry, refs, ← searchCriteria, mkNatLit fuel.getNat, ctx]))
+
+end Tamalean.Test.Search.LeafMoves
+
+/-! ## An occurrence of a fact that no step supplies -/
+
+namespace Tamalean.Test.Search.LeafMoves.Twice
+
+/-! Two `Use` steps consume `St(x)`, one pattern at two slots.  `producer` supplies the
+frontmost, and `producerAt` the other: the attack has a `Start` for each. -/
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (6 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. Start: [Fr(~2)] --[Started(~2)]-> [St($A)]
+  2. Use: [St($A)] --[Used($A)]-> []
+  3. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
+  4. Start: [Fr(~1)] --[Started(~1)]-> [St($A)]
+  5. Use: [St($A)] --[Used($A)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by
+  certify
+
+theorem used_twice :
+    ¬ (tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j) := by
+  certify
+
+/-! **Two consumers of one linear fact that one step concludes.**  With a single `Start`, two
+`Use` steps would consume the one `St` it concludes, so the lemma below holds.  No fresh name
+identifies the two steps, so no reduction does (a linear fact has no edge here).  Each
+`producerAt` adds a `Start`, which the lemma's own restriction identifies with the first, and
+the search runs out of fuel: no leaf is left with nothing to do. -/
+
+/--
+error: 1 open, 1 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 5, conclusionEq × 1, instanceEq × 5, rewriteFact × 13, producerAt × 4, splitEq × 14, freshUnique × 4
+-/
+#guard_msgs in
+example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  refute_enter
+  search_outcome 26
+
+/-! By hand: after the origins of the two `Used`, the context has `St(?0)` in the state at two
+steps.  `chase St 1` asks for the producer of the frontmost (`producer`), and `chase St 2` for
+that of the other, which `producer` does not reach (`producerAt`). -/
+example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
+    ==> Ex n #k. Started(n) @ #k := by
+  refute_enter
+  origin Used 1
+  rstep (.actionOriginAt (.ProtoAction .Used [.metaVar ⟨0⟩]) ⟨1⟩)
+  chase St 2
+
+/-! On a small context: two `Use` steps consume `St(?0)`, and one `Start`, ordered before
+`#1`, concludes it.  More steps consume the fact than conclude it, so its occurrences have no
+supplier, the one without a producer before it first.  `producerAt` is proposed for a pattern
+the path has chased (the frontmost occurrence of one it has not is `producer`'s), and a second
+`Start` supplies both. -/
+
+private abbrev S := protocolSig
+private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
+
+private def twoUses : Ctx S :=
+  [Constraint.ltIdx ⟨2⟩ ⟨1⟩, .ruleAt Start ⟨2⟩, .conclusionAt (st 0) ⟨2⟩,
+   .ruleAt Use ⟨1⟩, .factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
+   .ruleAt Use ⟨0⟩, .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
+
+#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩), (st 0, ⟨1⟩)]
+#guard (producerAtMoves registry [] twoUses { chased := [st 0] }).map reductionTag ==
+  ["producerAt", "producerAt"]
+#guard (producerAtMoves registry [] twoUses {}).isEmpty
+#guard (unsuppliedOccurrences registry
+  (.conclusionAt (st 0) ⟨3⟩ :: .ruleAt Start ⟨3⟩ :: twoUses)).isEmpty
+
+/-! The move is a proof step: it costs fuel. -/
+#guard !({} : Memo S).freeStep registry twoUses (.producerAt (st 0) ⟨0⟩)
+
+end Tamalean.Test.Search.LeafMoves.Twice
+
+/-! ## A negated ordering the context leaves open -/
+
+namespace Tamalean.Test.Search.LeafMoves.Apart
+
+/-! Nothing orders an `RA` step and an `RB` step.  The negated lemma has `¬(#i < #j)`, which
+the split decides: `#i = #j` closes (one step has one rule), and `#j < #i` is the attack's
+order. -/
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (4 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
+  1. RB: [Fr(~1)] --[B(~1)]-> []
+  2. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  3. RA: [Fr(~0)] --[A(~0)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j := by
+  certify
+
+theorem not_ordered :
+    ¬ (tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j) := by
+  certify
+
+/-- The two steps are in one order or the other: the negated lemma has `¬(#i < #j)` and
+`¬(#j < #i)`, which no closer refutes together, and both cases of the split close. -/
+theorem ordered_either_way :
+    tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> (#i < #j) | (#j < #i) := by
+  refute_enter
+  guard_plan_steps "splitNotBefore"
+  certify_leaf
+
+/-! **A negated equality needs no split.**  The negated lemma has `¬(#i = #j)` between two `RA`
+steps, and nothing orders them.  The trace's layout gives two steps two positions, whatever
+their order, so the leaf is a trace as it is. -/
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (4 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. RA: [Fr(~0)] --[A(~0)]-> []
+  2. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
+  3. RA: [Fr(~1)] --[A(~1)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
+  certify
+
+/-! On a small context: `¬(#0 < #1)` between an `RA` step and an `RB` step is undecided, and the
+split is the one move; its case `#0 = #1` closes at once (two rules at one step), so one case
+is left.  With `#1 < #0` the negated ordering is decided, and there is no move.  The split is
+a proof step: it costs fuel. -/
+
+private abbrev S := protocolSig
+
+/-- The tags of the moves the search accepts at `ctx`, with the number of cases each leaves. -/
+private def accepted (ctx : Ctx S) : List (String × Nat) :=
+  (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+
+private def unordered : Ctx S :=
+  [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .ruleAt RB ⟨1⟩, .ruleAt RA ⟨0⟩]
+
+#guard accepted unordered == [("splitNotBefore", 1)]
+#guard accepted (Constraint.ltIdx ⟨1⟩ ⟨0⟩ :: unordered) == []
+#guard !({} : Memo S).freeStep registry unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)
+
+end Tamalean.Test.Search.LeafMoves.Apart
+
+/-! ## Two instances of one rule at one step -/
+
+namespace Tamalean.Test.Search.LeafMoves.Quiet
+
+/-! The negated lemma has `Act(n)` at two time points and their equality: two instances of `R`
+at one step.  `R` concludes nothing, so no conclusion equates them; `instanceEq` equates their
+`In` premises, and the leaf is the trace with one `R` step. -/
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (6 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+  2. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  3. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  4. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  5. R: [Fr(~0), In(~2)] --[Act(~0)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  certify
+
+theorem one_step :
+    ¬ (tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
+  certify
+
+/-! On a small context: two instances of `R`, as the reductions that introduce a step record
+them (`matchedRuleBody`), with one fresh name `?0` and the premises `In(?1)` and `In(?2)`.  The
+collision of the fresh name identifies the two steps; then `instanceEq` is the one move, taken
+as the collision is, before any other and at no cost in fuel.  After it the two are one
+instance. -/
+
+private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+
+private def accepted (ctx : Ctx S) : List (String × Nat) :=
+  (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+
+private def step (ctx : Ctx S) : Ctx S :=
+  match acceptedMoves registry [] {} ctx {} with
+  | (_, [c]) :: _ => c
+  | _ => ctx
+
+private def twoInstances : Ctx S :=
+  matchedRuleBody R [(⟨0⟩, mv 0)] 1 ⟨1⟩ ++ matchedRuleBody R [] 0 ⟨0⟩
+
+#guard twoInstances.contains (.premiseAt (.In (mv 2)) ⟨1⟩)
+#guard twoInstances.contains (.premiseAt (.In (mv 1)) ⟨0⟩)
+#guard (identifiedInstances twoInstances).isEmpty
+#guard accepted twoInstances == [("freshUnique", 1)]
+#guard identifiedInstances (step twoInstances) == [(⟨0⟩, ⟨1⟩)]
+#guard accepted (step twoInstances) == [("instanceEq", 1)]
+#guard (step (step twoInstances)).contains (Constraint.eqTerm (mv 1) (mv 2))
+#guard (instanceEqMoves registry (step (step twoInstances))).isEmpty
+#guard ({} : Memo S).freeStep registry (step twoInstances) (.instanceEq ⟨0⟩ ⟨1⟩)
+
+end Tamalean.Test.Search.LeafMoves.Quiet
+
+/-! ## An action observed at a step that is none of its instance's -/
+
+namespace Tamalean.Test.Search.LeafMoves.Minimal
+
+open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+
+set_option maxRecDepth 8000 in
+/-- `Honest(C)` is observed at the step that logs `Secret(A, B, s)`.  That step is a `b2Send`
+or an `a2Receive`, which log `Honest` of both agents: `C` is `A` or `B`.  The origin of
+`Honest(C)` at the step gives it a second instance for each of the two, which the eager merge
+of the instances of one step identifies with the first (`conclusionEq` here, since the rule's
+conclusions have every parameter), and each case closes on one of the two negated equations.
+Without that origin the search ends with nothing left to do, at a leaf that leaves `C` open
+and whose trace is no attack. -/
+theorem honest_one_of_two :
+    tamarinProperty All A B s C #i. Secret(A, B, s) @ #i & Honest(C) @ #i
+      ==> (C = A) | (C = B) := by
+  refute_enter
+  guard_plan_steps "actionOriginAt"
+  certify_leaf
+
+/-! On a small context.  **Tripwire**: the actions an instance brought are read back from the
+block a reduction that introduces a step puts in front of the context (`ownActions`); if the
+layout of that block (`matchedRuleBody`) changes, this fails. -/
+
+private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+
+/-- An instance of `b2Send` at `#0`, its parameters the metavariables from `?100`. -/
+private def responder : Ctx S := matchedRuleBody b2Send [] 100 ⟨0⟩
+
+#guard ownActions responder ==
+  b2Send.rule.actions.map fun ap => (ap.subst (Bindings.toSubstOffset [] 100), ⟨0⟩)
+
+/-- The tags of the two lists of `stepActionMoves`: the equations, and the origins. -/
+private def stepTags (ctx : Ctx S) : List String × List String :=
+  let (equations, origins) := stepActionMoves registry ctx
+  (equations.map reductionTag, origins.map reductionTag)
+
+/-! An action of the instance has no move.  `Honest(?9)`, observed at the step, is none of its
+actions: the rule logs `Honest` twice, so its origin is taken at the step.  `Secret(?7, ?8, ?9)`
+can only be the one `Secret` the instance logs, and is equated with it. -/
+#guard stepTags responder == ([], [])
+#guard stepTags (.observed (.ProtoAction .Honest [mv 9]) ⟨0⟩ :: responder) ==
+  ([], ["actionOriginAt"])
+#guard stepTags (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ :: responder) ==
+  (["instanceEq"], ["actionOriginAt"])
+
+end Tamalean.Test.Search.LeafMoves.Minimal
+
+/-! ## An equation whose sides differ once the definitions are substituted -/
+
+namespace Tamalean.Test.Search.LeafMoves.Echo
+
+/-- `y = h(x)` defines `y`, so `y = h(h(x))` is no definition; on its substituted sides it is
+`h(x) = h(h(x))`, whose decomposition `x = h(x)` fails the occurs check. -/
+theorem no_fixed_point :
+    tamarinProperty All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x)) := by
+  refute_enter
+  guard_plan_steps "decomposeTermEq"
+  certify_leaf
+
+end Tamalean.Test.Search.LeafMoves.Echo

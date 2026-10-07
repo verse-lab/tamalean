@@ -134,15 +134,19 @@ same object the kernel will check.
 ## 3. The deep proof steps (refutation plans)
 
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
-`producer` (source case-split), `consumes`, `actionOrigin`/`actionOriginAt`,
+`producer`/`producerAt` (source case-split, of the frontmost occurrence of a
+fact or of the one at a named slot), `consumes`, `actionOrigin`/`actionOriginAt`,
 `freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
 (linear-lineage collision), `splitEq`/`splitAtoms` (case splits on equality
-modulo the theory), `conclusionEq` (two rule instances that are one step),
+modulo the theory), `conclusionEq`/`instanceEq` (two rule instances that are
+one step: their conclusions, and fact by fact their premises, actions and
+conclusions), `splitNotBefore` (the case split of a negated ordering),
 `instantiate` (a seeded lemma's, or any context universal's, leading
 universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
 knowledge between facts and actions), `stepActionEq`,
-`rewriteObserved`/`rewriteFact`, `decomposeTermEq`, `decompose/openExists…`
-(logical bookkeeping). For each, `checkReduction registry refs ctx r :
+`rewriteObserved`/`rewriteFact`, `decomposeTermEq` (also on the sides of an
+equation after the context's definitions are substituted),
+`decompose/openExists…` (logical bookkeeping). For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
@@ -199,13 +203,19 @@ Three distinct shallow roles, none of which is the "real" proof search:
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
    it identifies two steps that consume one fresh name (`freshUnique`, then
-   `conclusionEq` for the equations between the two rule instances), as
-   Tamarin's simplifier enforces the uniqueness of `Fr` facts (DG4, DG3);
+   `conclusionEq` and `instanceEq` for the equations between the two rule
+   instances), as Tamarin's simplifier enforces the uniqueness of `Fr` facts
+   (DG4, DG3) and unifies the instances of the nodes it merges;
    it merges two slots logging one `KU` and splits a logged `KU` of a pair over
    non-redundant traces, as Tamarin's simplifier and its `insertAction` do, and
    instantiates the context's guarded universals — the
    negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
-   model's `DefaultLemmas`) — as Tamarin's simplifier does. This is the "shallow proof
+   model's `DefaultLemmas`) — as Tamarin's simplifier does. Where no other move
+   is accepted, it takes the moves a leaf still needs to be a trace: an
+   equation solved on its substituted sides, the origin of an action observed
+   at a step that is none of its instance's, the split of a negated ordering
+   left open, and the producer of an occurrence of a fact that no step
+   supplies. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 

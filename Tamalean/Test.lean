@@ -2,6 +2,7 @@ import Tamalean.Test.Attacker.XorGap
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
+import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
 import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality
@@ -29,6 +30,7 @@ import Tamalean.Test.Reuse.LemmasDH
 import Tamalean.Test.Reuse.LemmasXor
 import Tamalean.Test.Search.DeadEnds
 import Tamalean.Test.Search.DeadEndsXor
+import Tamalean.Test.Search.LeafMoves
 import Tamalean.Test.Search.RefutationSearch
 import Tamalean.Test.Semantics.CollapseCounterexample
 import Tamalean.Test.Semantics.DHNormalization

@@ -164,7 +164,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   replaced by `dst`, at the same state slot. -/
   | rewriteFact (F : GFactPattern Sig) (src dst : Sig.GTermPattern)
   /-- Decompose one context equation between two same-headed function
-  applications into their per-argument equations. -/
+  applications into their per-argument equations.  When a side of the equation is no
+  application as the context records it, the sides are read after the context's definitions are
+  substituted (`ctxDefs`): two applications of one symbol are decomposed, and when one of the
+  two is then a metavariable, the equation of the substituted sides is added, which defines
+  it. -/
   | decomposeTermEq (lhs rhs : Sig.GTermPattern)
   /-- Open a positive time existential whose body is a conjunction of signed
   atoms, introducing every atom at a fresh witness slot. -/
@@ -252,6 +256,25 @@ inductive Reduction (Sig : GProtocolSignature) where
   checker over every trace rejects it, and the checker over non-redundant traces accepts it when
   the criteria's evidence enables it (`ReductionEvidence.kdBeforeKu`). -/
   | kdBeforeKu (t : Sig.GTermPattern) (i j : TimeMetaId)
+  /-- `Sources.producer` on the fact `F` in the state at `slot`: like `producer`, for the
+  occurrence `factInState F slot` of the context.  `producer F` always takes the frontmost
+  occurrence of `F`; this reaches any other, a second premise of one pattern at another step,
+  say.  Tamarin solves every premise of every node as a goal of its own (`PremiseG`,
+  `solvePremise` in `Theory/Constraint/Solver/Goals.hs`). -/
+  | producerAt (F : GFactPattern Sig) (slot : TimeMetaId)
+  /-- **Two instances of one rule at one step**: the slots `s` and `t` are one time point of the
+  context (`s = t`, or its `#a = #b` atoms identify them), and the step there fires the rule the
+  context records at one of them.  A step fires one instance of its rule, so a premise recorded
+  at `s` and one recorded at `t` that can only be instances of one and the same premise pattern
+  of the rule are one fact, and likewise two actions and two conclusions: adds the equations of
+  their arguments.  Tamarin unifies the rule instances of two nodes it merges (`setNodes`,
+  `solveRuleEqs` in `Theory/Constraint/Solver/Reduction.hs`): their premises, their actions and
+  their conclusions, position by position. -/
+  | instanceEq (s t : TimeMetaId)
+  /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
+  Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
+  negated atom by the disjunction of the two. -/
+  | splitNotBefore (i j : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the
