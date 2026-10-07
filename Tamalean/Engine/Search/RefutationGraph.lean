@@ -404,6 +404,9 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
           conclusions")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
+  | .kdSource u s =>
+      ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
+        of deconstruction steps")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

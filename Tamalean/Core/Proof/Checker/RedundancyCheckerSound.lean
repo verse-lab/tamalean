@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.NonRedundant.TraceSurgery
 import Tamalean.Core.Theory.UnionNormalForm
 
@@ -136,7 +137,8 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []
   /-- In the registry only `irecv` and the deconstruction rules conclude `KD`, so that a `KD` is
-  the end of a chain of deconstruction steps from a received output. -/
+  the end of a chain of deconstruction steps from a received output: the checker takes a `KD`
+  back to an output (`Reduction.kdSource`). -/
   kdChains : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
@@ -211,7 +213,7 @@ evidence for a reduction. -/
 def _root_.Tamalean.Core.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
   !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu ||
-    !e.unions.isEmpty
+    !e.unions.isEmpty || e.kdChains
 
 /-! ## What the checker reads from the criteria -/
 
@@ -908,6 +910,9 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     | kdBeforeKu t i j =>
         exact checkKdBeforeKuReduction_sound registry ReductionEvidenceSound.kdBeforeKu_sound hv
           hn ctx t i j ctxs hred hreal
+    | kdSource u s =>
+        exact checkKdSourceReduction_sound registry
+          (ReductionEvidenceSound.kdChains_sound (R := R)) hv.1 ctx u s ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
     exact checkReduction_soundOn registry refs hrefs hv.1 hv.2 hn ctx r ctxs hred hreal

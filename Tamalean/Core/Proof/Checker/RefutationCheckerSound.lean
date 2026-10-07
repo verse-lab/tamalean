@@ -3010,6 +3010,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
   | kuUnique t i j => simp [checkReduction] at hred
   | kdUnique t i j => simp [checkReduction] at hred
   | kdBeforeKu t i j => simp [checkReduction] at hred
+  | kdSource u s => simp [checkReduction] at hred
   | openExistsMsg φ =>
       simp only [checkReduction, checkOpenExistsMsg] at hred
       split_ifs at hred with hm
