@@ -57,11 +57,14 @@ structure Cache where
   ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
   /-- The facts every leaf gets (`registryFacts`), once computed: name, statement, proof. -/
   facts : IO.Ref (Option (Array (Name × Expr × Expr)))
+  /-- The `grind` attributes of the registry's theory lemma sets (`LeafTheory.attrs`), once the
+  facts are computed (experiment). -/
+  attrs : IO.Ref (Array Name)
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
   return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
-           facts := ← IO.mkRef none }
+           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[] }
 
 /-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
 the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
@@ -126,6 +129,31 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     if owned then
       facts := (facts.push (`hopen, tyOpen, pfOpen)) ++ alien
   return facts
+
+/-- The conjuncts of `ty` (proved by `pf`), with their proofs, `∧` split all the way. -/
+private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
+  match_expr ty with
+  | And a b =>
+      return (← splitAnd a (mkApp3 (mkConst ``And.left) a b pf))
+        ++ (← splitAnd b (mkApp3 (mkConst ``And.right) a b pf))
+  | _ => return #[(ty, pf)]
+
+/-- **A theory's facts** (experiment): when the registry has a `Leaf.LeafTheory` instance, its
+`fact`, split into its conjuncts (`htheory0 …`), and the `grind` attributes of its lemma sets. -/
+def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × Array Name) := do
+  let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
+  unless (← getEnv).contains cls do return (#[], #[])
+  let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[])
+  let fact ← kernelWhnf (mkApp3 (mkConst (cls ++ `fact)) sig registry inst)
+  let proof := mkApp3 (mkConst (cls ++ `proof)) sig registry inst
+  let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
+  let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
+  let mut attrs := #[]
+  for a in ← peelList (← kernelWhnf (mkApp3 (mkConst (cls ++ `attrs)) sig registry inst)) do
+    match ← kernelWhnf a with
+    | .lit (.strVal n) => attrs := attrs.push (Name.mkSimple n)
+    | _ => throwError "theoryFacts: an attribute of `LeafTheory` is no string literal{indentExpr a}"
+  return (facts, attrs)
 
 /-! ## The prelude -/
 
@@ -448,7 +476,10 @@ def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
       | none => do
           let criteria? ← try pure (some (← recoverNonRedundantHyp).1) catch _ => pure none
           let facts ← registryFacts sig registry criteria?
+          let (tfacts, attrs) ← theoryFacts sig registry
+          let facts := facts ++ tfacts
           cache.facts.set (some facts)
+          cache.attrs.set attrs
           pure facts
     for (name, ty, pf) in facts do
       g ← g.withContext <| assertIntro g name ty pf
@@ -470,9 +501,14 @@ theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of 
 plans still closes, but 14 of the 72 leaves of the Diffie–Hellman plans that close here do not,
 10 of them clashes of heads through the alien-head law.  `-abstractProof`: the leaf tactics make
 the whole leaf one auxiliary theorem. -/
-def leafGrind : MetaM (TSyntax `tactic) :=
-  `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
-      only [$(mkIdent `tamalean_leaf):ident])
+def leafGrind (extra : Array Name := #[]) : MetaM (TSyntax `tactic) := do
+  let names := ", ".intercalate ((#[`tamalean_leaf] ++ extra).toList.map toString)
+  let src := s!"grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000) \
+    only [{names}]"
+  match Parser.runParserCategory (← getEnv) `tactic src with
+  | .ok stx => pure ⟨stx⟩
+  | .error e => throwError "leafGrind: {e}"
+
 
 /-- Run `tac` on `g` alone, with the leaf budget (`leafHeartbeats`).  `none` if it closes `g`;
 otherwise the failure, with the state restored.  An error the tactic logs instead of throwing is
@@ -499,9 +535,10 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
 
 /-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`).  The name
 of the one that closes it, else the failure of `grind`. -/
-def closeRealized (g : MVarId) : TacticM (Except MessageData String) := do
+def closeRealized (g : MVarId) (extra : Array Name := #[]) :
+    TacticM (Except MessageData String) := do
   if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
-  match ← tryClose g (evalTactic (← leafGrind)) with
+  match ← tryClose g (evalTactic (← leafGrind extra)) with
   | none => return .ok "grind"
   | some failure => return .error failure
 
@@ -566,7 +603,7 @@ def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome := do
     let ty ← g.getType
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     let realized ← realizeLeaf cache m.mvarId!
-    match ← closeRealized realized with
+    match ← closeRealized realized (← cache.attrs.get) with
     | .ok _ =>
         let pf ← instantiateMVars m
         g.assign (← mkAuxTheorem ty pf)

@@ -54,6 +54,24 @@ register_option tamalean.test.grindLeaves.fuel : Nat := {
   descr := "the fuel of the search `#grind_leaves` runs"
 }
 
+/-- Log the realized goal of every leaf the tactics do not close (experiment). -/
+register_option tamalean.test.grindLeaves.show : Bool := {
+  defValue := false
+  descr := "`#grind_leaves` logs the realized goal of every leaf it does not close"
+}
+
+/-- Only the leaves with these indices (comma-separated; empty: all), for experiments. -/
+register_option tamalean.test.grindLeaves.select : String := {
+  defValue := ""
+  descr := "`#grind_leaves` proves only the leaves with these indices (comma-separated)"
+}
+
+/-- More `grind` attributes for the closer (comma-separated), for experiments. -/
+register_option tamalean.test.grindLeaves.attrs : String := {
+  defValue := ""
+  descr := "`#grind_leaves` adds these `grind` attributes to the closer (comma-separated)"
+}
+
 namespace Tamalean.Test.Tactics.GrindLeaves
 
 open Lean Meta Elab Tactic Command
@@ -236,7 +254,11 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let saved ← getGoals
     let mut res : Result := { leaves := data.ctxs.length, closed := 0 }
     let mut axioms : Std.HashSet Name := {}
+    let select := ((tamalean.test.grindLeaves.select.get (← getOptions)).splitOn ",").filterMap
+      (·.trimAscii.toString.toNat?)
+    let showFailed := tamalean.test.grindLeaves.show.get (← getOptions)
     for leaf in data.ctxs, k in [0:data.ctxs.length] do
+      unless select.isEmpty || select.contains k do continue
       let lit ← mkListLit cTy (← (leaf.mapM conE : MetaM (List Expr)))
       let stmt ← withLocalDeclD `dt (← inferType dt) fun dt' => do
         withLocalDeclD `htr (← mkAppM `Tamalean.Core.GRuleRegistry.DetailedTraces #[registry, dt'])
@@ -260,13 +282,19 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let realized ← realizeLeaf cache lg
       let t₁ ← IO.monoNanosNow
       let h₀ ← IO.getNumHeartbeats
+      let extra := ((tamalean.test.grindLeaves.attrs.get (← getOptions)).splitOn ",").filterMap
+        fun a => if a.trimAscii.isEmpty then none else some (Name.mkSimple a.trimAscii.toString)
       let outcome ← if tamalean.test.grindLeaves.small.get (← getOptions) then
           closeSmall realized
-        else closeRealized realized
+        else closeRealized realized ((← cache.attrs.get) ++ extra.toArray)
       let hb := (← IO.getNumHeartbeats) - h₀
       let t₂ ← IO.monoNanosNow
       let .ok by_ := outcome | do
         res := { res with failed := res.failed.push (k, data.closers.getD k "?") }
+        if showFailed then
+          logInfo m!"FAILED {thm} {k} ({data.closers.getD k "?"}):\n{MessageData.ofGoal realized}"
+          if let .error failure := outcome then
+            logInfo m!"FAILURE {thm} {k}:\n{failure}"
         if timing then
           logInfo m!"LEAF {thm} {k} size={leaf.length} prelude={(t₁ - t₀) / 1000}us \
             closer=failed {(t₂ - t₁) / 1000}us heartbeats={hb / 1000}"

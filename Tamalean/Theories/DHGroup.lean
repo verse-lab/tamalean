@@ -10,3 +10,4 @@ import Tamalean.Theories.DHGroup.Atoms
 import Tamalean.Theories.DHGroup.Possible
 import Tamalean.Theories.DHGroup.PossCover
 import Tamalean.Theories.DHGroup.Exposure
+import Tamalean.Theories.DHGroup.Leaves

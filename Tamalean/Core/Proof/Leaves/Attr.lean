@@ -15,4 +15,11 @@ namespace Tamalean.Core.Refutation.Leaf
 a realized leaf's hypotheses use (`Leaf.realC`). -/
 register_grind_attr tamalean_leaf
 
+/-- Experiment: generic translation lemmas under trial, kept apart from `tamalean_leaf` so that
+the measurements can switch them on and off. -/
+register_grind_attr tamalean_leaf_x
+
+/-- Experiment: an AC symbol's normal form as an operation for `grind`'s AC module (`ACOp.lean`). -/
+register_grind_attr tamalean_ac
+
 end Tamalean.Core.Refutation.Leaf

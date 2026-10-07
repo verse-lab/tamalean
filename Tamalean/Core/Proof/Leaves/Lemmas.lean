@@ -1,5 +1,7 @@
 import Tamalean.Core.Proof.Leaves.Realize
 import Tamalean.Core.Proof.Leaves.Attr
+import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Core.Proof.Leaves.ACOp
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 
 /-!
@@ -254,6 +256,41 @@ theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs :
   exacts [key _ ha hsub, key _ hb hsub]
 
 grind_pattern [tamalean_leaf] alien_head2 => T.normTerm (GTerm.func f [a, b]), GTerm.func g bs
+
+/-- **The weak freshness law over atoms** (experiment): an application of any symbol to two
+atoms normalizes to a fresh name only if it is one of the two atoms (`GTheory.normFreshOccurs`,
+every carrier's law, with the atoms fixed by the open-comparison law).  So `'g'^~y` is no fresh
+name, in every theory: the argument of the closer `openSortClash`, as a lemma. -/
+theorem norm2_fresh {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
+    (hop : T.openSubst = true) (ha : AtomT a) (hb : AtomT b)
+    (h : (T.normTerm (.func f [a, b])).IsFresh) :
+    T.normTerm (.func f [a, b]) = a ∨ T.normTerm (.func f [a, b]) = b := by
+  have hatoms := T.openAtoms_sound hop
+  have key : ∀ (n : Nat) (x : Sig.GTerm), AtomT x →
+      (GTerm.fresh n).IsSubterm (T.normTerm x) → GTerm.fresh n = x := by
+    intro n x hx hs
+    rcases x with m | c | _
+    · rw [hatoms.1] at hs; cases hs; rfl
+    · rw [hatoms.2] at hs; cases hs
+    · rcases hx with hx | hx <;> exact hx.elim
+  generalize ht : T.normTerm (.func f [a, b]) = t at h ⊢
+  rcases t with n | c | _
+  · obtain ⟨x, hx, hsub⟩ := T.normFreshOccurs f [a, b] n ht
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact .inl (key n _ ha hsub)
+    · exact .inr (key n _ hb hsub)
+  · exact h.elim
+  · exact h.elim
+
+grind_pattern [tamalean_leaf_x] norm2_fresh => (T.normTerm (GTerm.func f [a, b])).IsFresh
+
+/-- Normalization is idempotent (experiment: for the theories' lemma sets, whose instances nest
+normal forms). -/
+theorem norm_idem {T : GTheory Sig} (t : Sig.GTerm) : T.normTerm (T.normTerm t) = T.normTerm t :=
+  T.normTerm_idempotent t
+
+grind_pattern [tamalean_leaf_x] norm_idem => T.normTerm (T.normTerm t)
 
 /-! ## The occurs check, as arithmetic on sizes -/
 
