@@ -26,9 +26,12 @@ here:
   `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
   (`GTheory.destructorNormal_withGround`), and two of its lemmas, proved by `certify`, hold
   against the full attacker;
-* **what the bridge does not cover**: Diffie-Hellman models fail the requirements, with or without
-  a ground equation, and the formula "some message received is `sdec('a', 'b')`", which the full
-  attacker satisfies and the registry's cannot, fails the side condition.
+* **models over a theory whose constructions cancel**: xor and Diffie-Hellman models pass the
+  decided check, with or without a ground equation; over xor the carrier meets the swap's law and
+  the attacker's knowledge comes from the normal-construction evidence the frontend emits
+  (`DestructorConstructions.KUOrigin.of_normalConstruction`);
+* **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`",
+  which the full attacker satisfies and the registry's cannot, fails the side condition.
 -/
 
 namespace Tamalean.Test.FullAttacker.Bridge
@@ -48,6 +51,9 @@ def requirements : DestructorConstructions.Requirements registry where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_ofRTheoryCS _ _ _
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
 /-- **Nonce secrecy holds against the full attacker**, from its proof against the registry's. -/
 theorem nonce_secrecy_full :
@@ -105,6 +111,9 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_ofRTheoryCS _ _ _
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the full attacker. -/
 theorem spthy_nonce_secrecy_full :
@@ -152,6 +161,8 @@ def sigRequirements : DestructorConstructions.Requirements registry where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
     (fun _ => rfl)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
 
 /-- Each key is generated once, over the registry's attacker. -/
 theorem key_unique :
@@ -180,6 +191,8 @@ example : DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEqua
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
     (fun _ => rfl)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
 
 end Ground
 
@@ -203,6 +216,10 @@ def msRequirements : DestructorConstructions.Requirements registry where
   normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
     (RTheory.ofAC_unionAt_of_not_opaque _)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+      (RTheory.ofAC_unionAt_of_not_opaque _))
 
 /-- The key is secret against the full attacker, through the bridge. -/
 theorem ms_key_secret_full :
@@ -223,33 +240,45 @@ example : DestructorConstructions.Requirements Tamalean.Test.Sources.GroundUnion
   normal := GTheory.destructorNormal_withGround_theory _ _ _ _ _ _ _ (by decide) (by decide)
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
     (RTheory.ofAC_unionAt_of_not_opaque _)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withGround_theory _ _ _ _ _ _ _ (by decide) (by decide)
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+      (RTheory.ofAC_unionAt_of_not_opaque _))
 
 end Multiset
 
-/-! ## What the bridge does not cover -/
+/-! ## Models over a theory whose constructions cancel
 
-/-- A Diffie-Hellman model fails the requirements: its theory's deconstruction rules (`d_exp`)
-conclude no subterm of their `KD` premise, so no walk is closed. -/
+The check reads only the rules that conclude `KU`, so the theory deconstruction rules of xor and
+Diffie-Hellman (`d_xor`, `d_exp`), which read `KD`, do not fail it: models over either theory pass
+it, with or without a ground equation. -/
+
 example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry
-    Tamalean.Test.Frontend.Builtins.FbDHG.destructors = false := by decide +kernel
+    Tamalean.Test.Frontend.Builtins.FbDHG.destructors = true := by decide +kernel
 
-/-- **xor: the renaming's half.**  The frontend's carrier for a model over xor meets the swap's
-law, with xor's two symbols as its theory (`Tamalean.Theories.Xor.Swap.swapLaw`): the swap followed
-by normalization is a renaming of its normal forms.  The walk's half is missing: xor cancels, so
-the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`, without knowing `m` and `k` or
-having received the encryption, and the model fails the requirements (its theory's
-deconstruction rules `d_xor` are no destruction the walk reads). -/
+example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbXor.registry
+    Tamalean.Test.Frontend.Builtins.FbXor.destructors = true := by decide +kernel
+
+example : DestructorConstructions.okB Tamalean.Test.Frontend.GroundEquations.GrDH.registry
+    Tamalean.Test.Frontend.GroundEquations.GrDH.destructors = true := by decide +kernel
+
+/-- **xor: the swap's law.**  The frontend's carrier for a model over xor meets it, with xor's two
+symbols as its theory (`Tamalean.Theories.Xor.Swap.swapLaw`): the swap followed by normalization
+is a renaming of its normal forms. -/
 example : Tamalean.Test.Frontend.Builtins.FbXor.registry.theory.SwapLaw
     (fun f => !(Tamalean.Theories.Xor.xorTheory Tamalean.Test.Frontend.Builtins.FbXor.Fun.xor
       Tamalean.Test.Frontend.Builtins.FbXor.Fun.zero).isOpaque f) [] :=
   Tamalean.Theories.Xor.Swap.swapLaw _ _ _ _ rfl rfl (by decide)
 
-example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbXor.registry
-    Tamalean.Test.Frontend.Builtins.FbXor.destructors = false := by decide +kernel
+/-- **Where the attacker's knowledge comes from, over xor**: from the frontend's evidence for the
+normal-construction criterion (`DestructorConstructions.KUOrigin.of_normalConstruction`).  xor
+cancels, so the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`, without knowing `m`
+and `k` or having received the encryption; then `d_xor` gives him its `KD`. -/
+example : DestructorConstructions.KUOrigin Tamalean.Test.Frontend.Builtins.FbXor.registry :=
+  DestructorConstructions.KUOrigin.of_normalConstruction
+    Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
 
-/-- So does a Diffie-Hellman model with a ground equation. -/
-example : DestructorConstructions.okB Tamalean.Test.Frontend.GroundEquations.GrDH.registry
-    Tamalean.Test.Frontend.GroundEquations.GrDH.destructors = false := by decide +kernel
+/-! ## What the bridge does not cover -/
 
 /-- The model with one rule that logs what it receives meets the requirements… -/
 example : DestructorConstructions.okB StuckTerm.registry StuckTerm.destructors = true := by

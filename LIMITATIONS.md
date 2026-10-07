@@ -399,13 +399,22 @@ The converse is proved for the *stuck-invariant* formulas
 (`TraceFormula.stuckInvariantB`: no `KU` action, time quantifiers guarded by
 actions, closed, every term pattern constructor-only, no message quantifier over
 public names; Tamarin's wellformedness check asks the last two of every lemma), on
-a model that meets `DestructorConstructions.Requirements`, decided per model by the
-kernel: a normalizer that reads the model's destructor equations and has, at
-constructors, no equation but its ground ones and those of a builtin theory whose
-normalization commutes with the swap below (`GTheory.DestructorNormal`,
-`GTheory.SwapLaw`); the attacker's rules the only ones concluding knowledge, with
-`coerce` and `pub`; fresh names from `fr` only; constructor-only rules and side
-conditions; and a closed walk from the top of every destructor equation. Such a
+a model that meets `DestructorConstructions.Requirements`: a normalizer that reads
+the model's destructor equations and has, at constructors, no equation but its
+ground ones and those of a builtin theory whose normalization commutes with the
+swap below (`GTheory.DestructorNormal`, `GTheory.SwapLaw`); a check the kernel
+decides per model (`DestructorConstructions.okB`: the attacker's knowledge rules
+the only ones concluding `KU`, with `coerce` and `pub`; fresh names from `fr` only;
+constructor-only rules and side conditions; and a closed walk from the top of every
+destructor equation, whose argument patterns apply argument-wise symbols only); and
+where the attacker's knowledge comes from (`DestructorConstructions.KUOrigin`):
+when he knows an argument-wise application he has not received, he knows its
+arguments, or deconstruction steps give him its `KD`. Without cancellation the
+first case always holds, the knowledge coming from the construction at the head
+(`KUOrigin.of_roots`); under a theory whose constructions cancel, the second
+comes from the normal-construction evidence the frontend emits for the model
+(`KUOrigin.of_normalConstruction`, `Origin.lean`): the theory's deconstruction
+rules replay the cancelling constructions back to a received term. Such a
 lemma holds against the full attacker exactly when it holds against the
 registry's, and has a witness against the one exactly when it has one against the
 other, over normalized traces and modulo the equations
@@ -431,11 +440,12 @@ and their lemmas hold against the full attacker
 
 What is not covered: models over xor or Diffie-Hellman, whose constructions
 cancel (`x ⊕ x = 0`, `(g^a)^(a⁻¹) = g`), so the attacker can know a term without
-knowing its arguments or having received it, and the walk would have to follow
-the cancellations back; they fail the requirements, with or without ground
-equations. For xor the renaming's half is proved: its carrier meets the swap's
-law (`Tamalean.Theories.Xor.Swap.swapLaw`), so the swap followed by normalization
-is a renaming of its normal forms; the walk's half is not. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
+knowing its arguments or having received it. They pass the check, with or without
+ground equations, and the knowledge's origin follows the cancellations back
+(`KUOrigin.of_normalConstruction`); for xor the swap's law is proved too
+(`Tamalean.Theories.Xor.Swap.swapLaw`), so the swap followed by normalization is a
+renaming of its normal forms, but the requirements are not yet assembled for a
+model, and for Diffie-Hellman the group's law is not proved. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
 `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.
