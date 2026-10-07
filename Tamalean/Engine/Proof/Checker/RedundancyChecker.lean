@@ -46,11 +46,14 @@ So `checkPlanR` accepts every plan `checkPlan` accepts, and more: on a reduction
 non-redundant traces it is `checkReduction` (`checkReductionR_eq`), and its closer has
 `checkCloserT` as a disjunct.
 
-**A reduction that this checker alone accepts although it is sound on every valid trace**:
-where a `KD` comes from (`Reduction.kdSource`, `checkKdSourceReduction` in `KdChains.lean`),
-Tamarin's solving of a `KD` premise by a chain.  It needs no criterion, only a fact about the
-registry, which the evidence records (`ReductionEvidence.kdChains`) so that the kernel decides it
-once per model and not at every use; that is why it is an arm of this checker.
+**Two reductions that this checker alone accepts although they are sound on every valid
+trace**: where a `KD` comes from (`Reduction.kdSource`, `checkKdSourceReduction`) and one step of
+a chain of deconstruction steps (`Reduction.chainStep`, `checkChainStepReduction`), both in
+`KdChains.lean`: Tamarin's solving of a `KD` premise by a chain goal.  They need no criterion,
+only a fact about the registry, which the evidence records (`ReductionEvidence.kdChains`) so
+that the kernel decides it once per model and not at every use; that is why they are arms of this
+checker.  What closes the branches of a chain is the criteria: the merges and the ordering read
+the steps a chain adds.
 
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
 `check_open_partial`, `refute_enter` and the step tactics) enter every goal over non-redundant
@@ -70,11 +73,12 @@ variable {Sig : GProtocolSignature}
 /-- The reduction is one the plain checker rejects and the checker over non-redundant traces
 (`checkPlanR`) handles.  Eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`) and
 deconstruction before construction (`kdBeforeKu`) are sound only on non-redundant traces.  Where
-a `KD` comes from (`kdSource`) is sound on every valid trace, and is checked there because the
-fact about the registry it needs is carried by the criteria's evidence. -/
+a `KD` comes from (`kdSource`) and one step of a chain (`chainStep`) are sound on every valid
+trace, and are checked there because the fact about the registry they are enabled by is carried
+by the criteria's evidence. -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
-  | .kdSource _ _ => true
+  | .kdSource _ _ | .chainStep _ _ _ _ => true
   | _ => false
 
 end Tamalean.Core.Refutation
@@ -114,7 +118,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- In the registry only the rule that receives an output and the deconstruction rules conclude
   `KD` (`GRuleRegistry.kdFromOutputsB`), so that a `KD` is the end of a chain of deconstruction
   steps from a received output (`Constraint.kdChain`): the checker takes a `KD` back to an
-  output (`Reduction.kdSource`). -/
+  output (`Reduction.kdSource`) and unfolds the chain (`Reduction.chainStep`). -/
   kdChains : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
@@ -278,8 +282,9 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads it names, the merges and the ordering it enables, where a `KD` comes from when the
-data records the registry fact for it, every other reduction by `checkReduction`.
+the heads it names, the merges and the ordering it enables, where a `KD` comes from and one
+step of a chain when the data records the registry fact for them, every other reduction by
+`checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -294,6 +299,7 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
   | .kdSource u s => checkKdSourceReduction D.kdChains ctx u s
+  | .chainStep t c u s => checkChainStepReduction registry D.kdChains ctx t c u s
   | r => checkReduction registry refs ctx r
 
 /-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly

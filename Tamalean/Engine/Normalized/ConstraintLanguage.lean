@@ -42,7 +42,8 @@ inductive Constraint (Sig : GProtocolSignature) where
   is obtained from it by deconstruction steps, each of which reads the `KD` that the step before
   it concluded, the last of them before `stop` (`DeconChain`); with no such step, `goal` is
   `start` and `src` is before `stop`.  Tamarin's chain goal (`ChainG`), which relates a `KD`
-  conclusion to a `KD` premise. -/
+  conclusion to a `KD` premise.  The reduction `Reduction.kdSource` introduces one for a `KD` in
+  a state, and `Reduction.chainStep` unfolds its first step. -/
   | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
       (stop : TimeMetaId)
   deriving DecidableEq

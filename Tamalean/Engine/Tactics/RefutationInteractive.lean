@@ -533,6 +533,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .kdSource u s => do
       return mkAppN (mkConst ``Reduction.kdSource) #[sc.sig, ← patE sc u, timeE s]
+  | .chainStep t c u s => do
+      return mkAppN (mkConst ``Reduction.chainStep)
+        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]

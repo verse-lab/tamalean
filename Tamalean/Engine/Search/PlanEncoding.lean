@@ -130,6 +130,7 @@ inductive RedD where
   | instanceEq (s t : Nat)
   | splitNotBefore (i j : Nat)
   | kdSource (u : PatD) (s : Nat)
+  | chainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -252,6 +253,8 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .instanceEq s t => some (.instanceEq s.val t.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .kdSource u s => (encPat Sig u).map (.kdSource · s.val)
+  | .chainStep t c u s => do
+      let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
