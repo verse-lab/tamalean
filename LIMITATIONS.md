@@ -727,7 +727,10 @@ What exists:
   does not tell apart from the chain's start. A chain's step is a step of the
   context, with its rule, its `KD` premise, its `KU` premises, its `KD` conclusion and
   its place in the order, so the merge of two `KD` conclusions, the ordering of a
-  deconstruction before a construction and the cycle closer read it;
+  deconstruction before a construction, the fresh-names pattern and the cycle closer
+  read it, each on the term the conclusion has after the context's definitions (a
+  step concludes `KD` of a parameter of its rule, a metavariable that its equations
+  define);
 - both are sound on every valid trace, proved in the form that extends the context's
   valuation (`kdSource_extends`, `chainStepBranches_extends`,
   `Tamalean/Core/Proof/Checker/KdChainsSound.lean`). `kdSource` needs that only
@@ -747,13 +750,23 @@ What exists:
   verifies them: one that sends a received message on under a key, whose decryption
   of the wrapped message closes as in Tamarin (the ordering of the chain's step
   before the logging of the message, then a cycle), and one with asymmetric
-  decryption.
+  decryption;
+- once a step of the context concludes a `KD`, the search has the moves of the
+  criteria for it, among its eager moves: it merges the step with another that
+  concludes the same `KD`, orders it before a logging of the term's `KU`, whatever
+  the term is, a message variable too, and first logs that `KU` where the context
+  has it in a state, or adds the step that sent the message where the context has
+  it as an `In` premise (`Search.orderLogMoves`). On the first model, from the
+  context the hand plan has after the chain's step, the search's first three moves
+  are the plan's (`inLog`, `kuLog`, `kdBeforeKu`), and the leaf closes.
 
 What does not exist:
 
 - the search proposes neither reduction. `certify`, `refute` and `chase` are what
   they were, and a model without derived sources still stops at "no source". The two
-  reductions are steps for `rstep` and nodes of a plan for `check`;
+  reductions are steps for `rstep` and nodes of a plan for `check`. So no search
+  reaches a context with a chain's step, and the moves above are taken on contexts
+  entered by hand only;
 - no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
   chain of `n` steps is `n` nodes of a plan;
 - `certify_all_traces` and the checker over every trace (`checkPlan`) reject both
@@ -771,7 +784,15 @@ What does not exist:
 - the cost in the kernel is measured, and not yet reduced: a context holds about
   eighteen constraints for a chain of one step, every reduction scans the context,
   and the plan of the first model (16 nodes) takes six times as many instructions on
-  a context that already holds the steps of ten chains.
+  a context that already holds the steps of ten chains;
+- the chain constraint costs every proof, with or without a chain: the certified
+  proofs of MinimalPSK and of Diffie-Hellman take 2.6% and 2.4% more instructions
+  than before it, with the same plans. The kernel makes 264 and 432 thousand case
+  analyses of a constraint on the two files, and each unfolds a term with one minor
+  premise per constructor of the constraint type (505 nodes with seven
+  constructors, 589 with eight). The position of the constructor in the type does
+  not matter. What would remove the cost is fewer case analyses per scan of a
+  context, or a constraint type whose rarely read constructors sit under one.
 
 Where the cases of `chainStep` differ from Tamarin's:
 
@@ -1256,10 +1277,13 @@ Limitations:
     instances; stuck);
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
-    forbids the chain from a message variable, and here it waits for the search
-    to use chains (deconstruction before construction; stuck). The checker has
-    them (§3.2): by hand, the ordering on the `KD` that a chain's step concludes
-    and the cycle closer close such a leaf;
+    forbids the chain from a message variable. Where a step of the leaf
+    concludes the `KD`, and the leaf has the variable's `KU` in a state or as an
+    `In` premise, the search logs that `KU`, orders the step before the logging,
+    and the cycle closer closes the leaf, as Tamarin's N6 does. Only a step of a
+    chain records such a conclusion, and the search does not unfold chains
+    (§3.2): in a search the `KD` is in a state, and the leaf is stuck there
+    (deconstruction before construction; stuck);
   - an output that a source case extracts from although the attacker built its
     message himself: the leaf records the output, not the `KD` the extraction
     starts with, so only the last condition, the construction itself, fails;
@@ -1617,13 +1641,15 @@ theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fres
 name from a `KD` without one, and a ground equation (`verify(sign(m, k), m, pk(k)) =
 true`) makes the normalizer non-structural; the versions of the package for them
 are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
-in a state, for a `t` no instance of which has a fresh name: a ground `t` without
-one, or a `t` that, after the context's definitions, has no fresh name and no
-variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among the
-equations). This is Tamarin's test (`neverContainsFreshPriv`: no variable of sort
-message or fresh), which it applies after its substitution. `KD` of a term with a
-fresh-sorted or an unsorted variable is not forbidden: the first stands for a fresh
-name, and the second may stand for a term with one.
+in a state, or records it as the conclusion of a step (as a step of a chain of
+deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
+name: a ground `t` without one, or a `t` that, after the context's definitions, has
+no fresh name and no variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with
+`?x = h('c')` among the equations). This is Tamarin's test
+(`neverContainsFreshPriv`: no variable of sort message or fresh), which it applies
+after its substitution. `KD` of a term with a fresh-sorted or an unsorted variable
+is not forbidden: the first stands for a fresh name, and the second may stand for a
+term with one.
 
 The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Tamalean/Test/Redundancy/Merges.lean`): no step
 derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step
@@ -1674,7 +1700,8 @@ rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, a
 versions of the package for Diffie-Hellman and xor are still to come, with Tamarin's
 chain condition N6′ (`hasForbiddenChain`), which needs chain goals in the search (the
 checker has them, §3.2: on the model of its test, the ordering on a chain's step and
-the cycle closer close the branch that the condition closes). For a model
+the cycle closer close the branch that the condition closes, and the search takes
+those moves once the step is there). For a model
 without an equational builtin, the four packages are Tamarin's attacker-general
 normal-form conditions N2, forbidden-`KD`, N5 and N6 (N1 holds by construction:
 traces consist of normal forms). Unlike the other three, deconstruction before
@@ -1717,7 +1744,9 @@ state and on ordered pairs of steps, and for a step or a fact whose shape is rea
 after the context's definitions (`ofStepResolved`, `ofFactResolved`: the shape is
 given the substitution of the definitions, and the test of the context's
 public-sorted metavariables, and its author proves it sound for every substitution
-that keeps the value of every pattern). The checker also keeps, for criteria, the
+that keeps the value of every pattern; a fact is read where the context places it
+in a state and where it records it as a conclusion of a step, and its author's
+statement is that no step concludes it). The checker also keeps, for criteria, the
 *evidence* of the reductions that are sound only on their non-redundant traces
 (`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
 the criteria themselves know no checker), as data, with its certificate apart
@@ -1774,7 +1803,11 @@ rule DG2_{2,u}, `exploitPrem`); it orders a logged `KU(t)`, for an application `
 that is no transparent head, after every `KD(t)` the context has in a state or as a
 recorded conclusion at another slot, so that its step is a `coerce`, as Tamarin's
 simplifier orders them (`exploitUniqueMsgOrder`), also at a slot whose step is
-known: a step there that is no `coerce` closes the branch; and it splits
+known: a step there that is no `coerce` closes the branch; where a step concludes
+the `KD(t)` it orders the two for every `t`, a message variable too, and first logs
+the `KU(t)` that the context has in a state, or adds the step that sent `t` where
+the context has `In(t)`, as Tamarin has those `KU` actions from the start
+(`orderLogMoves`); and it splits
 a logged `KU` of a pair (and a reachable one, once logged) into its components'
 `KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
@@ -1808,18 +1841,20 @@ criteria that has the construction alone (§1.3,
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge
-never fires in a search today (a hand-written plan can use it).
+never fires in a search today (a hand-written plan can use it), and neither do the
+ordering of a concluded `KD` of a variable and the loggings for it: they are taken
+on a context that has a step of a chain, which only a plan written by hand builds
+(§3.2).
 What these tests still do not read, so that an open leaf can have it:
 - terms are compared as patterns after substitution, not modulo the equations: two
   loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
   (Tamarin compares normal forms modulo AC);
 - a term the context holds as one concrete term rather than as a pattern
   application is not looked into: no test sees a pair there;
-- the ordering is proposed for an application of a symbol that is no transparent
-  head; a `KD` and a logged `KU` of one fresh name, of one variable or of one pair
-  are not ordered by the search (the reduction accepts them);
-- `kdFresh` reads the `KD` facts a context places in a state, which is where a
-  search records one, and not a recorded conclusion `KD`;
+- for a `KD` in a state, the ordering is proposed for an application of a symbol
+  that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
+  one variable or of one pair are not ordered by the search (the reduction accepts
+  them). For a `KD` that a step concludes it is proposed for every term;
 - which logged `KU(t)` the search solves by the rules that log it is still decided
   on the term as recorded (`kdForbidden`), so a `KU(h($A))` is solved through its
   sources, whose `KD` cases the pattern then closes;
