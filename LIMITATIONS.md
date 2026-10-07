@@ -436,8 +436,10 @@ after the swap gives the same result (`RTheory.UnionAt.swap_theory`), and the
 union never cancels, so the walk is unchanged. Over xor the swapped normal form is
 renormalized too, and normalizing before or after the swap gives the same result
 because a sum's normal form depends only on the parities of its summands' counts
-(`Tamalean.Theories.Xor.Swap.swap_theory`); xor cancels, and the walk takes the
-deconstruction steps of `KUOrigin.of_normalConstruction` before the covering rule.
+(`Tamalean.Theories.Xor.Swap.swap_theory`, for every normalizer that is xor's at
+`⊕` and `0`, so for the ground layer over it too); xor cancels, and the walk takes
+the deconstruction steps of `KUOrigin.of_normalConstruction` before the covering
+rule.
 Over Diffie-Hellman likewise: a canonical group expression is determined by the
 coefficients of its atoms, the normalized image of a product has the sums of the
 factors' coefficients, and the exponent layer follows by the tower rule
@@ -445,15 +447,15 @@ factors' coefficients, and the exponent layer follows by the tower rule
 group's at its symbols, so for the ground layer over it too); the group cancels,
 and the walk takes the deconstruction steps of `KUOrigin.of_normalConstruction`.
 MinimalPSK, `minimal.spthy`, a model with `builtins: signing`, one with
-`builtins: multiset`, the LAK06 case study and two other models over xor, and the
-Diffie-Hellman case study (with its signature check as a ground equation) and two
-other models over Diffie-Hellman meet the requirements, and their lemmas hold
-against the full attacker (`Tamalean/Test/FullAttacker/Bridge.lean`; for LAK06,
-`noninjectiveagreementTAG`; for `dh.spthy`, `ni_agreement_init`).
+`builtins: multiset`, the LAK06 case study and three other models over xor (one
+with `builtins: xor, signing`), and the Diffie-Hellman case study (with its
+signature check as a ground equation) and two other models over Diffie-Hellman
+meet the requirements, and their lemmas hold against the full attacker
+(`Tamalean/Test/FullAttacker/Bridge.lean`; for LAK06, `noninjectiveagreementTAG`;
+for `dh.spthy`, `ni_agreement_init`). So the requirements' carrier part is proved
+for every carrier the frontend builds (it accepts at most one equational builtin).
 
-What is not covered: models over xor with ground equations (xor's law is proved
-for the destructor layer over xor, `Tamalean.Theories.Xor.Swap.destructorNormal`,
-not yet for a ground layer over it; no model in the repository has both). A lemma that mentions `KU` is not stuck-invariant (the simulation logs
+What is not covered: a lemma that mentions `KU` is not stuck-invariant (the simulation logs
 `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.

@@ -35,7 +35,9 @@ here:
   (`Tamalean.Theories.Xor.Swap.destructorNormal`), and the attacker's knowledge comes from the
   normal-construction evidence the frontend emits
   (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The LAK06 case study meets the
-  requirements, and its `noninjectiveagreementTAG` holds against the full attacker;
+  requirements, and its `noninjectiveagreementTAG` holds against the full attacker; so does a
+  model with `builtins: xor, signing` (`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`),
+  and one of its lemmas holds against the full attacker;
 * **and models over Diffie-Hellman**, with or without a ground equation: the carrier meets the
   swap's law (`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…_withGround`), and the
   knowledge's origin is the normal-construction evidence again.  The Diffie-Hellman case study
@@ -331,6 +333,48 @@ example : ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructor
 
 end Xor
 
+/-! ## A model over xor with a ground equation
+
+`builtins: xor, signing`: the carrier is the ground layer over the destructor layer over xor, and
+xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
+(`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`).  The model signs a sum, and accepts a
+message with the outcome of its signature check. -/
+
+tamarin_theory XorSig
+builtins: xor, signing
+rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
+rule Sign: [ !Ltk(k), Fr(~m), Fr(~r) ] --[ Signed(~m, k) ]->
+  [ Out(<~m ⊕ ~r, sign(~m ⊕ ~r, k)>), Out(~r) ]
+rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ ]
+end
+
+section XorGround
+
+open XorSig
+
+/-- **The model over xor with a ground equation meets the requirements**: the ground layer over
+xor reads the destructor equations and has only the ground equation and xor's at constructors,
+and the knowledge's origin is the model's normal-construction evidence. -/
+def xorSigRequirements : DestructorConstructions.Requirements registry where
+  destructors := destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.Xor.Swap.destructorNormal_withGround _ _ _ _ rfl rfl (by decide)
+    _ _ _ (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
+
+/-- Each key is generated once, over the registry's attacker. -/
+theorem xs_key_unique :
+    tamarinProperty All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j := by
+  certify
+
+/-- **Against the full attacker**, through the bridge. -/
+theorem xs_key_unique_full :
+    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% xs_key_unique) :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds xorSigRequirements (by decide)
+    xs_key_unique
+
+end XorGround
+
 /-! ## Models over Diffie-Hellman
 
 The group cancels (`(g^a)^(a⁻¹) = g`), as xor does, and where the attacker's knowledge comes from
@@ -431,6 +475,12 @@ info: 'Tamalean.Test.FullAttacker.Bridge.lak_noninjectiveagreementTAG_full' depe
 -/
 #guard_msgs in
 #print axioms lak_noninjectiveagreementTAG_full
+
+/--
+info: 'Tamalean.Test.FullAttacker.Bridge.xs_key_unique_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms xs_key_unique_full
 
 /--
 info: 'Tamalean.Test.FullAttacker.Bridge.dh_ni_agreement_init_full' depends on axioms: [propext, Classical.choice, Quot.sound]
