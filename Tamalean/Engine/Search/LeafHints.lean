@@ -23,10 +23,17 @@ compiled (`leafCloses`, `patternCloses`), as before.  Which of them closes it de
   over a free base, whose normal forms of the terms the checker sees are constructor trees), the
   three that compare terms modulo the theory;
 * any other leaf by the first closer that closes it: under an equational theory such as
-  Diffie–Hellman, xor or multiset union, a contradiction modulo the theory (`clashEquation`,
-  `openContra`, `atomDistinctClash`), which only the normalizer decides and `grind` sees through
-  `T.normTerm` as an uninterpreted function; and a criterion's forbidden pattern, which no lemma
-  states as a fact about steps.
+  Diffie–Hellman, xor or multiset union, a closer that compares terms modulo the theory
+  (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is mostly the
+  normalizer's, which `grind` sees through `T.normTerm` as an uninterpreted function; and a
+  criterion's forbidden pattern, which no lemma states as a fact about steps.
+
+A leaf that only a closer specific to an equational theory closes stays with that closer until
+the theory has its own lemma set for Lean's context; the generic leaves go to Lean's context.  It
+stays even where a generic lemma lets `grind` close it: the weak freshness law
+(`Leaf.norm2_fresh`) closes the Diffie–Hellman leaves `atomDistinctClash` closes, on the whole
+leaf, and sending them to Lean's context cost the benchmark file about a tenth more instructions
+at the same kernel time.
 
 So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
 that `omega` and `grind` do not close is an error of the tactic, which names the closer that
@@ -102,7 +109,8 @@ that compare terms modulo the theory (`clashEquation`, `openContra`, `atomDistin
 * and `openContra` where its contradiction is one of syntactic equality after the definitions
   (`openContraSyn`).
 
-Under an equational theory the others' contradictions are the normalizer's. -/
+Under an equational theory the others stay with their closer until the theory has its own lemma
+set for Lean's context. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.inLean (registry : GRuleRegistry Sig)
     (ctx : Ctx Sig) : NamedCloser → Bool
   | .clashEquation | .atomDistinct => registry.theory.constructorStructural

@@ -21,7 +21,9 @@ context reads (`Search.leafKeep`), and none closes.  The first kind closes on th
 through the carrier's weak freshness law (`Leaf.norm2_fresh`: `'g'^~y` is a fresh name only if
 it is `~y`), the uniqueness of fresh names and a clash of rules, which read the facts of steps
 the part drops; the second needs the theory's equations: `grind` sees `T.normTerm` as an
-uninterpreted function.  `certify` closes them with the reflected closers, which stay.
+uninterpreted function.  `certify` closes both kinds with the reflected closers, which a leaf
+only a closer specific to the theory closes keeps until the DH group has its own lemma set for
+Lean's context.
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH
