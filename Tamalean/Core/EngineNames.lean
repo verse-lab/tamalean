@@ -16,6 +16,7 @@ import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.FullAttacker.Instance
 
 /-!
 # The proof library's constants that the tactics name
@@ -67,12 +68,17 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.CertifiedSourcesOn.sound, .theorem),
     (`Tamalean.Core.FormulaAtom.eval, .definition),
     (`Tamalean.Core.FormulaAtom.evalT, .definition),
+    (`Tamalean.Core.FullAttackerDiagnostic, .inductive),
+    (`Tamalean.Core.FullAttackerDiagnostic.why, .definition),
+    (`Tamalean.Core.FullAttackerRequirements, .inductive),
+    (`Tamalean.Core.FullAttackerRequirements.requirements, .definition),
     (`Tamalean.Core.GDetailedTrace.FreshUnique, .definition),
     (`Tamalean.Core.GDetailedTrace.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.DetailedTraces, .definition),
     (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
+    (`Tamalean.Core.GRuleRegistry.withDestructorConstructions, .definition),
     (`Tamalean.Core.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
@@ -83,8 +89,11 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.ModuloTheory.SatNonRedundant, .definition),
     (`Tamalean.Core.ModuloTheory.holds_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
+    (`Tamalean.Core.ModuloTheory.holds_withDestructorConstructions_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.not_holds_of_witness, .theorem),
+    (`Tamalean.Core.ModuloTheory.not_holds_withDestructorConstructions_of_not_holds, .theorem),
     (`Tamalean.Core.ModuloTheory.sat_of_witness, .theorem),
+    (`Tamalean.Core.ModuloTheory.sat_withDestructorConstructions_of_sat, .theorem),
     (`Tamalean.Core.NNFFormula.eval, .definition),
     (`Tamalean.Core.NNFFormula.evalT, .definition),
     (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
@@ -115,7 +124,11 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TraceFormula.Sat, .definition),
     (`Tamalean.Core.TraceFormula.SatE, .definition),
     (`Tamalean.Core.TraceFormula.SatNonRedundant, .definition),
+    (`Tamalean.Core.TraceFormula.destructorNames, .definition),
     (`Tamalean.Core.TraceFormula.evalT, .definition),
+    (`Tamalean.Core.TraceFormula.holds_withDestructorConstructions_iff, .theorem),
+    (`Tamalean.Core.TraceFormula.not_holds_withDestructorConstructions_of_not_holds, .theorem),
+    (`Tamalean.Core.TraceFormula.sat_withDestructorConstructions_of_sat, .theorem),
     (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
