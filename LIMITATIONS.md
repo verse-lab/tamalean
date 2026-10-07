@@ -416,16 +416,20 @@ derivation reads as extracted from outputs, and a union deconstruction is no
 destructor equation's rule); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
 
-A model over multiset union gets none of these yet, because of its union
-deconstruction, which concludes `KD` of a part of its premise:
+A model over multiset union gets none of these registered yet. Its union
+deconstruction concludes `KD` of a part of its premise, and each analysis
+needs its own argument there:
 
-- the exposure analysis is checked over every rule, and its check fails at the
-  union deconstruction: it follows a name from a rule's conclusion back into a
-  premise only through argument-wise heads (`Exposure.strictSites`), and the
-  union is none. It rejects the model, so it stays sound; following a name
-  into a union needs the converse of the carrier's exposure law for the union
-  (what a sub-multiset exposes, the multiset exposes), which is not stated
-  (`Tamalean/Test/Attacker/UnionGap.lean` pins the failing check down);
+- the exposure analysis is checked over every rule, and follows a name from a
+  rule's conclusion back into a premise through argument-wise heads and, for
+  the union symbols it is given, through a union (`Exposure.strictSites`). The
+  second rests on the converse of the carrier's exposure law at a union, what
+  a sub-multiset exposes, the multiset exposes (`Exposure.UnionExposure`),
+  which the multiset theory's package proves from the elements of a normal
+  form (`Tamalean/Theories/Multiset/Exposure.lean`). So the analysis accepts
+  a multiset model with its union symbol, and rejects it without
+  (`Tamalean/Test/Attacker/UnionGap.lean` pins both); the frontend does not
+  register its sources for such a model yet;
 - the invariant analysis has no domain for unions;
 - the keyed-origin and fresh-origin analyses, the atomic `KU` sources and the
   other source theorems over a builtin's rules are stated for a registry

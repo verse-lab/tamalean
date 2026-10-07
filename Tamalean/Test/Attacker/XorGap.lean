@@ -124,6 +124,9 @@ theorem payload : registry.freshPayloadCheck = true := by decide
 
 theorem frFromFresh : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
 
+/-- The model has no union symbol: no rule takes a union apart. -/
+theorem noUnion : UnionExposure registry.theory xorOpen [] := unionExposure_nil _ _
+
 /-- **The analysis for this model**: each of the three names of `R` is exposed in the first
 output, at its own place, and `~m` is the second. -/
 def table : List (ExposureEntry protocolSig) :=
@@ -132,18 +135,19 @@ def table : List (ExposureEntry protocolSig) :=
   [⟨R, [(R, sum, ⟨0⟩), (R, sum, ⟨1⟩), (R, sum, ⟨2⟩), (R, mv 2, ⟨2⟩)]⟩]
 
 theorem table_valid :
-    table.all (entryValid registry.theory.argwise xorOpen registry.rules) = true := by
+    table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
   decide
 
 /-- **The model's source**: every `KU` query, refined when its term is an honest fresh name, by
 the cases extracted from its step's outputs and then the exposure analysis's. -/
 def source : SourceRefinement registry :=
-  (tableSources registry xorOpen law consts payload frFromFresh table table_valid).withCases
+  (tableSources registry xorOpen law noUnion consts payload frFromFresh table
+    table_valid).withCases
     (ownOutputCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))
 
 theorem source_sound : source.Sound :=
-  (tableSources_sound registry xorOpen law consts payload frFromFresh table table_valid).withCases
-    _
+  (tableSources_sound registry xorOpen law noUnion consts payload frFromFresh table
+    table_valid).withCases _
 
 instance : DefaultSources registry := ⟨[source]⟩
 

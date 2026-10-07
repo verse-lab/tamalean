@@ -193,6 +193,11 @@ theorem exposureLaw_withDestructors
               exact ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp,
                 exposes_eval_of_pathTo _ hxp hpath h⟩
 
+/-- `theoryOpen R D` opens every position of a symbol of `R`. -/
+theorem theoryOpen_of_inTheory {f : Sig.FunSym} (hf : R.isOpaque f = false) (i k : Nat) :
+    theoryOpen R D f i k = true := by
+  simp [theoryOpen, hf]
+
 /-- **The exposure law for `theoryOpen R D`**, from `R`'s layer-atom law alone. -/
 theorem exposureLaw_theoryOpen (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
     ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) (theoryOpen R D) :=

@@ -39,16 +39,20 @@ facts that never carry an exposing value (`cleanPositions`, a greatest fixpoint)
 state-carried public names and other rules' nonces do not become terminal.  The check that
 every site is classified (`coverCheck`) is decided when the source is used.
 
-## Union deconstruction is not followed
+## Through a union
 
-A site is a back-edge when a followed premise certainly inherits its exposure, which the
-analysis knows along argument-wise heads only (`strictSites`).  The attacker's union
-deconstruction, `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`, in every model over
-multiset union), concludes a part of a premise under a head that is not argument-wise.  Its site
-`x` is therefore no back-edge, and no terminal site either (the rule is no output), so the check
-fails on every such model: the analysis rejects it, and gives it no source.  Following the name
-into the union needs the converse of `ExposureLaw` at the union, that the multiset exposes what
-a sub-multiset exposes, with a gate saying at which heads it holds.
+A site is a back-edge when a followed premise certainly inherits its exposure.  The analysis
+knows that along argument-wise heads, at their open positions, and along a union symbol of the
+model applied to two arguments, at both (`strictSites`, which takes the model's union symbols).
+The second is what follows the attacker's union deconstruction, `[KD (x ++ y)] --> [KD x]`
+(`AttackerRules.kdUnionRule`, in every model over multiset union): its conclusion's site `x` is
+a site of its premise.  It rests on a second law of the carrier, the converse of `ExposureLaw`
+at a union (`UnionExposure`): the normal form of `x ++ y` exposes what the normal form of `x` or
+of `y` exposes.  A union cancels nothing, so its carrier has the law
+(`GTheory.UnionCarrier.unionExposure`, from the elements of the normal form); xor and the
+Diffie-Hellman symbols do not, and are no union symbols.  Without union symbols the analysis is
+what it was, and its check fails at a union deconstruction, whose site is then neither a
+back-edge nor an output's.
 
 The proofs about these definitions are in `ExposureCoverSound.lean`.
 -/
@@ -86,6 +90,14 @@ def ExposureLaw (T : GTheory Sig) (opn : OpenTable Sig) : Prop :=
   ∀ n f ts, exposes opn n (T.normTerm (.func f ts)) = true →
     ∃ t ∈ ts, exposes opn n (T.normTerm t) = true
 
+/-- **The converse of the exposure law at a union**: the normal form of an application of a union
+symbol to two arguments exposes what the normal form of either argument exposes.  A model without
+union symbols has it trivially (`unionExposure_nil`). -/
+def UnionExposure (T : GTheory Sig) (opn : OpenTable Sig) (unions : List Sig.FunSym) : Prop :=
+  ∀ u ∈ unions, ∀ (n : Nat) (x y : Sig.GTerm),
+    exposes opn n (T.normTerm x) = true ∨ exposes opn n (T.normTerm y) = true →
+      exposes opn n (T.normTerm (.func u [x, y])) = true
+
 /-- The carrier fixes constants. -/
 def ConstsFixed (T : GTheory Sig) : Prop := ∀ c, T.normTerm (.const c) = .const c
 
@@ -114,15 +126,23 @@ end
 mutual
 
 /-- The metavariables whose exposure `p`'s normalized value certainly inherits: along
-argument-wise heads, at open positions. -/
-def strictSites : Sig.GTermPattern → List TermMetaId
+argument-wise heads, at open positions, and along a union symbol (`unions`) applied to two
+arguments, at both (`UnionExposure`). -/
+def strictSites (unions : List Sig.FunSym) : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
   | .concrete _ => []
-  | .func f ps => if argw f then strictArgs f ps.length 0 ps else []
+  | .func f ps =>
+      if argw f then strictArgs unions f false ps.length 0 ps
+      else if unions.contains f && ps.length == 2 then strictArgs unions f true 2 0 ps
+      else []
 
-def strictArgs (f : Sig.FunSym) (k : Nat) : Nat → List Sig.GTermPattern → List TermMetaId
+/-- The strict sites of the arguments at the open positions, or at every position (`all`). -/
+def strictArgs (unions : List Sig.FunSym) (f : Sig.FunSym) (all : Bool) (k : Nat) :
+    Nat → List Sig.GTermPattern → List TermMetaId
   | _, [] => []
-  | i, p :: ps => (if opn f i k then strictSites p else []) ++ strictArgs f k (i + 1) ps
+  | i, p :: ps =>
+      (if all || opn f i k then strictSites unions p else []) ++
+        strictArgs unions f all k (i + 1) ps
 
 end
 
@@ -177,15 +197,15 @@ inductive SiteKind
 
 section Check
 
-variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (P : List (Sig.FactSym × Nat))
-  (Rs : GLawfulProtocolRule Sig)
+variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+  (P : List (Sig.FactSym × Nat)) (Rs : GLawfulProtocolRule Sig)
 
 /-- The kind of the site `m` of a conclusion of `R`, with `Rs` the rule that consumed the
 name. -/
 def classify (R : GLawfulProtocolRule Sig) (m : TermMetaId) : SiteKind :=
   if GTermCondition.isConst (.metaVar m) ∈ R.rule.sideConditions then .pub
   else if R.rule.premises.any (fun G =>
-      (focusArgs P G).any fun q => decide (m ∈ strictSites argw opn q)) then .backEdge
+      (focusArgs P G).any fun q => decide (m ∈ strictSites argw opn unions q)) then .backEdge
   else if GFactPattern.Fr (.metaVar m) ∈ R.rule.premises ∧ R ≠ Rs then .freshOther
   else .terminal
 
@@ -206,18 +226,18 @@ def ruleCheck (R : GLawfulProtocolRule Sig) : Bool :=
   R.rule.conclusions.all fun F =>
     (focusArgs P F).all fun q => concretesConst q &&
       (sites argw opn q).all fun m =>
-        classify argw opn P Rs R m != .terminal || (isOut F && noKnowledge R)
+        classify argw opn unions P Rs R m != .terminal || (isOut F && noKnowledge R)
 
 /-- **The cover check**, over every rule of the registry. -/
 def coverCheck (rules : List (GLawfulProtocolRule Sig)) : Bool :=
-  rules.all (ruleCheck argw opn P Rs)
+  rules.all (ruleCheck argw opn unions P Rs)
 
 /-- The terminal sites: an output pattern of a rule and its site. -/
 def terminalSites (rules : List (GLawfulProtocolRule Sig)) :
     List (GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) :=
   rules.flatMap fun R => R.rule.conclusions.flatMap fun F => match F with
     | .Out q => (sites argw opn q).filterMap fun m =>
-        if classify argw opn P Rs R m = .terminal then some (R, q, m) else none
+        if classify argw opn unions P Rs R m = .terminal then some (R, q, m) else none
     | _ => []
 
 end Check
@@ -226,8 +246,8 @@ end Check
 
 section Clean
 
-variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (Rs : GLawfulProtocolRule Sig)
-  (rules : List (GLawfulProtocolRule Sig))
+variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+  (Rs : GLawfulProtocolRule Sig) (rules : List (GLawfulProtocolRule Sig))
 
 /-- Every protocol fact position some rule concludes. -/
 def protoPositions : List (Sig.FactSym × Nat) :=
@@ -243,7 +263,7 @@ def positionClean (P : List (Sig.FactSym × Nat)) (sj : Sig.FactSym × Nat) : Bo
         if s = sj.1 then
           match args[sj.2]? with
           | some q => concretesConst q &&
-              (sites argw opn q).all fun m => classify argw opn P Rs R m != .terminal
+              (sites argw opn q).all fun m => classify argw opn unions P Rs R m != .terminal
           | none => true
         else true
     | _ => true
@@ -252,7 +272,7 @@ def positionClean (P : List (Sig.FactSym × Nat)) (sj : Sig.FactSym × Nat) : Bo
 def cleanIter : Nat → List (Sig.FactSym × Nat) → List (Sig.FactSym × Nat)
   | 0, P => P
   | k + 1, P =>
-      let P' := P.filter (positionClean argw opn Rs rules P)
+      let P' := P.filter (positionClean argw opn unions Rs rules P)
       if P'.length = P.length then P else cleanIter k P'
 
 /-- **The clean positions**: the greatest set of protocol fact positions that only ever
@@ -260,7 +280,7 @@ receive values exposing no name of `Rs`'s class, as far as the site analysis can
 (Untrusted: `coverCheck` re-checks the result.) -/
 def cleanPositions : List (Sig.FactSym × Nat) :=
   let all := protoPositions rules
-  cleanIter argw opn Rs rules (all.length + 1) all
+  cleanIter argw opn unions Rs rules (all.length + 1) all
 
 end Clean
 
@@ -288,7 +308,8 @@ def siteCase (t : Sig.GTermPattern) (off : Nat)
 /-- **The alternatives for `KU(t)`**, when the context pins `t` as a name an honest rule
 `Rs` consumed: one case per terminal site of the exposure analysis for `Rs`'s names. -/
 def exposureAlternatives (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (t : Sig.GTermPattern) (ctx : Ctx Sig) : Option (List (FactSourceCase Sig)) :=
+    (unions : List Sig.FunSym) (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+    Option (List (FactSourceCase Sig)) :=
   match AtomicSources.honestFreshSlot? t ctx with
   | none => none
   | some s =>
@@ -296,9 +317,9 @@ def exposureAlternatives (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     | none => none
     | some Rs =>
       let argw := registry.theory.argwise
-      let P := cleanPositions argw opn Rs registry.rules
-      if coverCheck argw opn P Rs registry.rules then
-        some ((terminalSites argw opn P Rs registry.rules).map
+      let P := cleanPositions argw opn unions Rs registry.rules
+      if coverCheck argw opn unions P Rs registry.rules then
+        some ((terminalSites argw opn unions P Rs registry.rules).map
           (siteCase t (ctxTermCeil ctx)))
       else none
 
@@ -314,20 +335,22 @@ structure ExposureEntry (Sig : GProtocolSignature) where
   sites : List (GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId)
 
 /-- An entry is the analysis': its check passes, and its sites are the terminal ones. -/
-def entryValid (argw : Sig.FunSym → Bool) (opn : OpenTable Sig)
+def entryValid (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
     (rules : List (GLawfulProtocolRule Sig)) (e : ExposureEntry Sig) : Bool :=
-  let P := cleanPositions argw opn e.rule rules
-  coverCheck argw opn P e.rule rules && decide (e.sites = terminalSites argw opn P e.rule rules)
+  let P := cleanPositions argw opn unions e.rule rules
+  coverCheck argw opn unions P e.rule rules &&
+    decide (e.sites = terminalSites argw opn unions P e.rule rules)
 
 /-- Compute the table: an entry for every non-attacker rule consuming an `Fr` fact whose
 analysis checks. -/
-def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig)
+def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
     (rules : List (GLawfulProtocolRule Sig)) : List (ExposureEntry Sig) :=
   (rules.filter fun R => R.rule.premises.any fun F => match F with
     | .Fr _ => true
     | _ => false).filterMap fun R =>
-      let P := cleanPositions argw opn R rules
-      if coverCheck argw opn P R rules then some ⟨R, terminalSites argw opn P R rules⟩
+      let P := cleanPositions argw opn unions R rules
+      if coverCheck argw opn unions P R rules then
+        some ⟨R, terminalSites argw opn unions P R rules⟩
       else none
 
 /-- The alternatives for `KU(t)` read off a precomputed table. -/
@@ -346,19 +369,21 @@ def tableAlternatives (table : List (ExposureEntry Sig)) (t : Sig.GTermPattern)
 
 /-- **The exposure refinement** for `KU(t)`, from a precomputed table. -/
 def tableRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (_hlaw : ExposureLaw registry.theory opn) (_hconst : ConstsFixed registry.theory)
+    {unions : List Sig.FunSym} (_hlaw : ExposureLaw registry.theory opn)
+    (_hunion : UnionExposure registry.theory opn unions) (_hconst : ConstsFixed registry.theory)
     (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
     (table : List (ExposureEntry Sig))
-    (_htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true)
+    (_htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
   alternatives := tableAlternatives table t
 
 /-- **The exposure refinement** for `KU(t)`. -/
 def exposureRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (_hlaw : ExposureLaw registry.theory opn) (_hconst : ConstsFixed registry.theory)
+    {unions : List Sig.FunSym} (_hlaw : ExposureLaw registry.theory opn)
+    (_hunion : UnionExposure registry.theory opn unions) (_hconst : ConstsFixed registry.theory)
     (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := exposureAlternatives registry opn t
+  alternatives := exposureAlternatives registry opn unions t
 
 /-- Two refinements of one query, the second consulted when the first declines. -/
 def _root_.Tamalean.Core.RefinedSources.orElse {registry : GRuleRegistry Sig}
@@ -379,26 +404,31 @@ def kuSources (registry : GRuleRegistry Sig)
 /-- **The exposure source**: every `KU` query, refined when the context pins its term as a
 name an honest rule consumed and the analysis succeeds; otherwise the raw sources. -/
 def exposureSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh) :
     SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
   sourcesFor := fun σ =>
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with refined := some (exposureRefined registry opn hlaw hconst hpayload hwf t) }
+    { raw with
+      refined := some (exposureRefined registry opn hlaw hunion hconst hpayload hwf t) }
 
 /-- **The exposure source** from a precomputed table. -/
 def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     (table : List (ExposureEntry Sig))
-    (htable : table.all (entryValid registry.theory.argwise opn registry.rules) = true) :
+    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true) :
     SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
   sourcesFor := fun σ =>
     let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
     let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with refined := some (tableRefined registry opn hlaw hconst hpayload hwf table htable t) }
+    { raw with
+      refined :=
+        some (tableRefined registry opn hlaw hunion hconst hpayload hwf table htable t) }
 
 end Tamalean.Core.Exposure

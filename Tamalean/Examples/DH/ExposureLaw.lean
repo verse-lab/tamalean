@@ -37,6 +37,9 @@ theorem consts : ConstsFixed registry.theory :=
 
 theorem payload : registry.freshPayloadCheck = true := by decide
 
+/-- The model has no union symbol: no rule takes a union apart. -/
+theorem noUnion : UnionExposure registry.theory dhOpen [] := unionExposure_nil _ _
+
 /-- The registry produces `Fr` facts only through `fr`. -/
 theorem frFromFresh : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
 
@@ -57,23 +60,23 @@ def table : List (ExposureEntry protocolSig) :=
    ⟨Bob_recvAndSend, [(Bob_recvAndSend, signed "0", ⟨5⟩)]⟩]
 
 theorem table_valid :
-    table.all (entryValid registry.theory.argwise dhOpen registry.rules) = true := by
+    table.all (entryValid registry.theory.argwise dhOpen [] registry.rules) = true := by
   decide
 
 /-- **The exposure refinement** for this model. -/
 def refined (t : protocolSig.GTermPattern) : RefinedSources registry (.KU t) :=
-  tableRefined registry dhOpen law consts payload frFromFresh table table_valid t
+  tableRefined registry dhOpen law noUnion consts payload frFromFresh table table_valid t
 
 theorem refined_sound (t : protocolSig.GTermPattern) : (refined t).Sound :=
-  tableRefined_sound registry dhOpen law consts payload frFromFresh table table_valid t
+  tableRefined_sound registry dhOpen law noUnion consts payload frFromFresh table table_valid t
 
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
 honest fresh name.  (The model's default sources combine this refinement with the DH-key
 one, in `PossibilityLaw.lean`.) -/
 def source : SourceRefinement registry :=
-  tableSources registry dhOpen law consts payload frFromFresh table table_valid
+  tableSources registry dhOpen law noUnion consts payload frFromFresh table table_valid
 
 theorem source_sound : source.Sound :=
-  tableSources_sound registry dhOpen law consts payload frFromFresh table table_valid
+  tableSources_sound registry dhOpen law noUnion consts payload frFromFresh table table_valid
 
 end Tamalean.Examples.DH.ExposureLaw
