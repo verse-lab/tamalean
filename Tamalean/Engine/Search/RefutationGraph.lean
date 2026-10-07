@@ -407,6 +407,9 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .kdSource u s =>
       ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
         of deconstruction steps")
+  | .chainStep t c u s =>
+      ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
+        at its start, or takes a deconstruction step")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

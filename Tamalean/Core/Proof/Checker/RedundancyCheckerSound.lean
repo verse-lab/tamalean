@@ -138,7 +138,7 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   unions : List Sig.FunSym := []
   /-- In the registry only `irecv` and the deconstruction rules conclude `KD`, so that a `KD` is
   the end of a chain of deconstruction steps from a received output: the checker takes a `KD`
-  back to an output (`Reduction.kdSource`). -/
+  back to an output (`Reduction.kdSource`) and unfolds the chain (`Reduction.chainStep`). -/
   kdChains : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
@@ -913,6 +913,8 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     | kdSource u s =>
         exact checkKdSourceReduction_sound registry
           (ReductionEvidenceSound.kdChains_sound (R := R)) hv.1 ctx u s ctxs hred hreal
+    | chainStep t c u s =>
+        exact checkChainStepReduction_sound registry hv.1 ctx t c u s ctxs hred hreal
     | _ => simp [Reduction.needsNonRedundant] at hk
   · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
     exact checkReduction_soundOn registry refs hrefs hv.1 hv.2 hn ctx r ctxs hred hreal

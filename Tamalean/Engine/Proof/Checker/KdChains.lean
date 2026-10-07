@@ -11,19 +11,22 @@ deconstruction rule has a `KD` premise of a larger term.  It solves it from the 
 premise is the end of a *chain* that starts at the `KD` a received output gives, and the chain
 is unfolded forward, one deconstruction rule at a time, each step reading a smaller term.
 
-The reduction here is the first of the two, on the chain constraint `Constraint.kdChain`:
+The two reductions here are those two steps, on the chain constraint `Constraint.kdChain`:
 
 * `checkKdSourceReduction` (`Reduction.kdSource`): a `KD` in a state comes from a received
-  output through a chain.
+  output through a chain;
+* `checkChainStepReduction` (`Reduction.chainStep`): a chain ends at its start, or its first
+  step is an instance of one of the registry's deconstruction rules.
 
-The step it adds is a step of the context: its rule, its premises, its conclusion and its
+Each step they add is a step of the context: its rule, its premises, its conclusion and its
 place in the order are recorded as any step's are (`stepRecord`, from the rule's instance), so
-the reductions and closers that read steps read it.
+the reductions and closers that read steps (the merges, the ordering of a deconstruction before
+a construction, the cycle closer) read a chain's steps.
 
-It is sound on every trace of a registry in which only `irecv` and deconstruction rules conclude
-`KD` (`GRuleRegistry.kdFromOutputsB`).  It is an arm of the checker over non-redundant traces
-(`checkReductionR`), which accepts it when the criteria's evidence records that fact
-(`CriteriaData.kdChains`); the checker over every trace rejects it.
+Both are sound on every trace of the registry; `kdSource` needs that only `irecv` and
+deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputsB`).  They are arms of the
+checker over non-redundant traces (`checkReductionR`), which accepts them when the criteria's
+evidence records that fact (`CriteriaData.kdChains`); the checker over every trace rejects them.
 
 The proofs about these definitions are in `KdChainsSound.lean`.
 -/
@@ -89,6 +92,97 @@ output's pattern. -/
 def checkKdSourceReduction (enabled : Bool) (ctx : Ctx Sig) (u : Sig.GTermPattern)
     (s : TimeMetaId) : Option (List (Ctx Sig)) :=
   if enabled && ctx.contains (.factInState (.KD u) s) then some [kdSourceBranch ctx u s]
+  else none
+
+/-! ## One step of a chain -/
+
+/-- The positions of the `KD` premises among `Ps`, the first of which is at position `i`. -/
+def kdPositions : Nat → List (GFactPattern Sig) → List Nat
+  | _, [] => []
+  | i, .KD _ :: Ps => i :: kdPositions (i + 1) Ps
+  | i, _ :: Ps => kdPositions (i + 1) Ps
+
+/-- **The record of a chain's step**: the instance of the deconstruction rule `lr`, whose
+parameters `σ` gives, at `#d`, after the step at `#prev` that concludes the `KD` it reads and
+before `#stop`.  Its `KD` premise is linked: it is recorded as a premise of the step and not
+placed in the state, since the step at `#prev` supplies it, as Tamarin marks that premise goal
+solved (`extendAndMark`, `Goals.hs`).  Each `KU` premise, a key, is a premise of the step and a
+fact in the state there. -/
+def chainNode (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
+    (prev d stop : TimeMetaId) : Ctx Sig :=
+  [Constraint.ltIdx prev d, Constraint.ltIdx d stop] ++
+    stepRecord lr σ (kdPositions 0 lr.rule.premises) d
+
+/-- The equations between parts that `l = r` comes to below the symbols at which the carrier
+normalizes argument-wise, to depth `n`: two applications of one such symbol are equal exactly
+when their arguments are, an equation of a term with itself is dropped, and any other equation
+is kept whole. -/
+def unifyPartsN (argwise : Sig.FunSym → Bool) :
+    Nat → Sig.GTermPattern → Sig.GTermPattern → List (Sig.GTermPattern × Sig.GTermPattern)
+  | 0, l, r => if l = r then [] else [(l, r)]
+  | n + 1, l, r =>
+      if l = r then [] else
+      match l, r with
+      | .func f as, .func g bs =>
+          if f = g ∧ argwise f = true ∧ as.length = bs.length then
+            (as.zip bs).flatMap fun p => unifyPartsN argwise n p.1 p.2
+          else [(l, r)]
+      | _, _ => [(l, r)]
+
+/-- **What the equation of two patterns comes to**: `none` when the theory tells the two apart
+(`GTheory.clashTerm`), so that no valuation makes them equal; otherwise the equations between
+their parts (`unifyPartsN`), which a context's definitions read as the values of the
+metavariables on either side.  Tamarin unifies the two facts of an edge (`insertEdges`,
+`Theory/Constraint/Solver/Reduction.hs`); this is the part of that unification the checker does
+without a substitution: it keeps the equations, as every reduction does. -/
+def unifyParts (T : GTheory Sig) (l r : Sig.GTermPattern) :
+    Option (List (Sig.GTermPattern × Sig.GTermPattern)) :=
+  if T.clashTerm l r then none else some (unifyPartsN T.argwise alignDepth l r)
+
+/-- **The cases of one step of the chain** from `KD t` at `#c` to `KD u` before `#s`, read after
+the context's definitions:
+
+* the chain ends at its start: `t` is `u`, as the equations between their parts (`unifyParts`;
+  no case when the theory tells them apart);
+* or its first step is an instance of a deconstruction rule of the registry
+  (`DeconstructionFirst.destruction?`), one case per rule whose `KD` premise the theory does not
+  tell apart from `t`: the rule's instance at a fresh slot `#d` with `#c < #d < #s`
+  (`chainNode`), the equations of its `KD` premise with `t`, and the chain from its conclusion
+  to `KD u` before `#s`.
+
+Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's start to its end,
+and, for each deconstruction rule, a new node whose first premise the start is linked to, with
+the chain from its conclusion.  The rule's other premises are `KU` facts in the state at `#d`
+here; Tamarin turns each into a `KU` action before the node at once, which `kuLog` does. -/
+def chainStepBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) : List (Ctx Sig) :=
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  let σ := Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx)
+  (match unifyParts registry.theory (res t) (res u) with
+    | some eqs => [eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+    | none => []) ++
+  registry.rules.filterMap fun lr =>
+    match DeconstructionFirst.destruction? lr.rule with
+    | some (carrier, _, ρ) =>
+        match unifyParts registry.theory (carrier.subst σ) (res t) with
+        | some eqs =>
+            some (chainNode lr σ c d s ++ eqs.map (fun e => Constraint.eqTerm e.1 e.2)
+              ++ [.kdChain (ρ.subst σ) d u s] ++ ctx)
+        | none => none
+    | none => none
+
+/-- **The `chainStep t c u s` reduction**, when `enabled`: the context has the chain from `KD t`
+at `#c` to `KD u` before `#s`; its cases are `chainStepBranches`.  It is accepted whatever `t`
+is after the definitions.  Tamarin does not extend a chain that starts at a message variable
+(`solveChain`, and `openGoals`): there every rule is a case, and the chain waits until the
+variable has a value. -/
+def checkChainStepReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
+    Option (List (Ctx Sig)) :=
+  if enabled && ctx.contains (.kdChain t c u s) then
+    some (chainStepBranches registry ctx t c u s)
   else none
 
 end Tamalean.Core.Refutation.Checker

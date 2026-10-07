@@ -860,6 +860,7 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .kdBeforeKu _ _ _ => none
   -- sound on every valid trace, and checked over non-redundant traces only (`checkReductionR`)
   | .kdSource _ _ => none
+  | .chainStep _ _ _ _ => none
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and

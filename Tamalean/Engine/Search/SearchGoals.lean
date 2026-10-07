@@ -334,6 +334,7 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
       | .exM _ _ _ => [.openExistsMsg φ]
       | _ => []
   | .uninstantiated r | .unsplit r | .unmerged r | .unordered r => [r]
+  | .openChain t c u s => [.chainStep t c u s]
   | _ => []
 
 /-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, with progress:
