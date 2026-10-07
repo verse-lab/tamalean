@@ -458,17 +458,18 @@ def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
 
 /-- The heartbeats each of `omega` and `grind` may spend on one leaf, in the unit of
 `maxHeartbeats`.  Pinned, so that what closes a leaf does not depend on the option of the file it
-is in.  The most a leaf of the benchmark files takes is under a twentieth of it. -/
+is in.  The most a leaf of the benchmark files' plans takes, closed or not, is under a twentieth
+of it. -/
 def leafHeartbeats : Nat := 400000
 
 /-- **`grind` as the leaf tactics run it**: restricted to the translation lemmas
 (`only [tamalean_leaf]`), with its search limits pinned at the values the lemma set was measured
 with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
 a change of `grind`'s defaults does not change which leaves close.  The limits matter where the
-theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every MinimalPSK leaf still
-closes, but 7 of the 72 Diffie–Hellman leaves that close here do not (the alien-head law needs a
-two-pattern instance at a higher generation).  `-abstractProof`: the leaf tactics make the whole
-leaf one auxiliary theorem. -/
+theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of MinimalPSK's
+plans still closes, but 14 of the 72 leaves of the Diffie–Hellman plans that close here do not,
+10 of them clashes of heads through the alien-head law.  `-abstractProof`: the leaf tactics make
+the whole leaf one auxiliary theorem. -/
 def leafGrind : MetaM (TSyntax `tactic) :=
   `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
       only [$(mkIdent `tamalean_leaf):ident])

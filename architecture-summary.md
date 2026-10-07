@@ -22,7 +22,7 @@ A module whose definitions the search, the checker or the tactics run is in the 
 
 - **`Tamalean/Engine/Proof/Checker/Refutation.lean`** — the datatypes: `Reduction`, `Closer`, `Plan`.
 - **`Tamalean/Engine/Proof/Checker/RefutationChecker.lean`** — `checkReduction`/`checkCloser`/`checkPlan` (Bool) + `checkPlan_sound`.
-- **`Tamalean/Engine/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, `check_open`) that enters a goal over non-redundant traces (through the bridge to them, for a lemma over every trace, or refusing it where the bridge does not apply), reflects it, seeds a context (`reflectSeed`), and applies `checkPlanR_sound`; and the entry over every trace of `certify_all_traces`, for `checkPlan_sound`.
+- **`Tamalean/Engine/Tactics/RefutationTactic.lean`** — the tactic bridge (`check`, and the spine of `check_open`) that enters a goal over non-redundant traces (through the bridge to them, for a lemma over every trace, or refusing it where the bridge does not apply), reflects it, seeds a context (`reflectSeed`), and applies `checkPlanR_sound`; and the entry over every trace of `certify_all_traces`, for `checkPlan_sound`.
 - **`Tamalean/Core/NonRedundant/Redundancy.lean`, `Tamalean/Engine/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the plan checker over non-redundant traces (`checkPlanR`, `checkPlanR_sound`), whose reductions for the criteria (the eager split, the merges, the ordering) take the `KU` and the `KD` they are about under the reduction's pattern, or under patterns that are it after the context's definitions (`logsKUAfter`, `resolveN`).
 - **`Tamalean/Engine/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
 - **`Tamalean/Core/NonRedundant/Merges.lean`** — the merges, Tamarin's normal-form conditions N5↑ and N5↓ (`MergedBy`: no step derives a `KU` or a `KD` fact an earlier step concluded), their redundancy elimination (`mergeEliminate`, which drops the repeated derivations), and what they give on a trace (`kuLogged_unique`, `kdConcluded_unique`: on a non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one step).
@@ -37,6 +37,7 @@ A module whose definitions the search, the checker or the tactics run is in the 
 - **`Tamalean/Engine/Search/RefutationSearch.lean`** — the untrusted synthesizer that *constructs* a `Plan`; a search that fails returns the leaves it could not close, with their paths.
 - **`Tamalean/Engine/Search/SearchGoals.lean`** — why a search fails: the goal table of a leaf, computed by running the move generators' own gates (Tamarin's `openGoals`), and the report naming its dead end (a missing source, a bound, the fuel, or nothing left to do), with the path to the leaf and the leaf drawn by `RefutationGraph.lean`, the visualizer's graph model.
 - **`Tamalean/Engine/Tactics/RefutationInteractive.lean`** — `certify` (and `certify_leaf` for one leaf), the search tactic: it runs the synthesizer compiled, over non-redundant traces, and hands the kernel only the plan it found; `certify_all_traces`, the same over every trace, which only proves; also the step tactics (`chase`, `refute`, `rstep`, …), which work over non-redundant traces.
+- **`Tamalean/Engine/Tactics/LeafAutomation.lean`, `Tamalean/Core/Proof/Leaves/`** — a leaf in Lean's context: `Leaf.ctxRealized_elim` turns a leaf `CtxRealized registry dt ctx → False` into its constraints as hypotheses over a valuation of normal forms, in one step for every context; the prelude (`realize`) states them as terms, unfolded, and the kernel checks the unfolding; `grind_leaf` then runs `omega` and `grind` restricted to the translation lemmas (the attribute `tamalean_leaf`), with pinned limits; `check_open` and `check_open_partial` close a supplied plan's open leaves so.
 
 ## 2. Embedding: property modulo E, deep proof
 
@@ -188,13 +189,18 @@ Each new reasoning primitive is: one verified lemma + one `checkReduction`
 arm + one soundness arm. Adding a primitive never enlarges the closer or the
 trust story.
 
-A **design-3 hybrid** variant (`checkPlanLeavesR`/`check_open`) keeps the
-decidable *spine* but lets leaves the closer (`checkCloserR`) cannot discharge
-become ordinary Lean goals closed by `omega`/`grind` — i.e. a deliberate,
-locally-scoped drop back to shallow reasoning where deep bookkeeping would
-otherwise multiply. This is how timepoint ordering was first added, without new
-closer vocabulary; `certify` has no Lean leaves, so the ordering closers above
-came later.
+A **hybrid** variant (`checkPlanLeavesR`/`check_open`) keeps the decidable
+*spine* but lets leaves the closer (`checkCloserR`) cannot discharge become
+ordinary Lean goals, closed in Lean's context: the leaf's constraints become
+hypotheses (`Leaf.ctxRealized_elim`) and `omega`, then `grind` with the
+translation lemmas, close them — i.e. a deliberate, locally-scoped drop back to
+shallow reasoning where deep bookkeeping would otherwise multiply. This is how
+timepoint ordering was first added, without new closer vocabulary; `certify` has
+no Lean leaves yet, so the ordering closers above came later. Made Lean goals,
+every leaf of the plans `certify` finds for MinimalPSK's lemmas closes so
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); a contradiction modulo an
+equational theory still needs the closers that run its normalizer
+(`LIMITATIONS.md` §4.1).
 
 ## 4. What is left to tactics (the shallow parts)
 
@@ -207,9 +213,12 @@ Three distinct shallow roles, none of which is the "real" proof search:
    the `checkPlanR … = true` equation, apply `checkPlanR_sound`, wrap in
    `Classical.byContradiction`. This is glue, not search — it is linear in the
    goal, and it is the same for every property.
-2. **Hybrid leaf discharge** (`check_open`): per open leaf, realise the
-   constraints as hypotheses and run a fixed cocktail (`simp … ; omega/grind`).
-   Shallow Lean-context reasoning, deliberately confined to the leaves.
+2. **Leaf discharge in Lean's context** (`check_open`, `grind_leaf`): per open
+   leaf, state the constraints as hypotheses over a valuation of normal forms
+   (one lemma, `Leaf.ctxRealized_elim`; the kernel checks the unfolding, no
+   `simp` runs) and run `omega`, then `grind` restricted to the translation
+   lemmas, under pinned limits. Shallow Lean-context reasoning, deliberately
+   confined to the leaves.
 3. **The synthesizer** (`RefutationSearch.lean`): the *untrusted* backward
    search that constructs a `Plan`. It searches **in the checker's own state
    space** — `checkReduction` is the transition (`checkReductionR` over
@@ -247,7 +256,7 @@ Correctness rests only on `checkPlanR_sound` (`checkPlan_sound`, for
 `certify_all_traces`) + the reduction lemmas (+ for a `tamarinProperty`, the
 faithfulness proof `holds_iff` spends, and, except for `certify_all_traces`, the
 bridge to non-redundant traces) + the Lean kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
-leaf cocktail (emits kernel proofs) add nothing to the TCB: every tactic puts
+leaf tactics (emit kernel proofs) add nothing to the TCB: every tactic puts
 only the search's answer, a literal plan or reduction, into the proof, so no
 search code appears in any proof term. All shipped theorems are axiom-clean:
 `propext`, `Classical.choice`, `Quot.sound`. The one exception is opt-in: with
@@ -275,7 +284,11 @@ native code (the library `Tamalean.Engine`, with `precompileModules`): under `la
 and the checker run natively rather than interpreted (plain `lake env lean`
 still interprets them). On the heaviest DH file the search went from about 35 s
 to about 4 s; kernel checking is unchanged, and loading the native library adds
-about 1.5 s of import time per file.
+about 1.5 s of import time per file. `check_open`'s leaves no longer run `simp`: on
+the hand plan of `Tamalean/Test/Checker/CheckVsCheckOpen.lean` a leaf took 0.40 s of
+`simp`, and its realization, `omega` and the kernel's check of its theorem now take
+about 20 ms; on a leaf of `certify`'s MinimalPSK plans, `grind` takes about 24 ms
+(`Tamalean/Test/Tactics/GrindLeaves.lean` times them).
 
 **So the search is not the bottleneck — it is sub-millisecond.** The
 multi-second cost is entirely in *turning a found plan into a kernel-checked

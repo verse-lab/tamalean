@@ -23,11 +23,14 @@ import Batteries.Tactic.OpenPrivate
 It logs, per lemma, how many leaves there are and how many the tactics close, and the total; a
 leaf they do not close is named with the disjunct of the reflected closer that closes it in
 `certify` (`closedBy`).  The files that use it pin that log.  The lemmas themselves are not
-proved again: their files prove them by `certify`.  The leaves come out of the search as data (`ConD`) and are
-rebuilt as literal terms here, as `certify` rebuilds its plans.
+proved again: their files prove them by `certify`.  The leaves come out of the search as data
+(`ConD`) and are rebuilt as literal terms here, as `certify` rebuilds its plans.
 
-With `set_option tamalean.test.grindLeaves.timing true`, each leaf also logs its size and what its
-realization, its closer and the kernel's check of its theorem took (for measurements).
+Three options are for measurements: `tamalean.test.grindLeaves.timing` logs, for each leaf, its
+size and what its realization, its closer (with the heartbeats it spent) and the kernel's check
+of its theorem took; `tamalean.test.grindLeaves.small` runs `grind` under smaller limits than the
+leaf tactics pin; `tamalean.test.grindLeaves.fuel` sets the search's fuel, for a lemma
+`certify n` proves.
 -/
 
 /-- Log, for every leaf `#grind_leaves` proves, what its realization, its closer and the kernel's
@@ -42,6 +45,13 @@ register_option tamalean.test.grindLeaves.timing : Bool := {
 register_option tamalean.test.grindLeaves.small : Bool := {
   defValue := false
   descr := "`#grind_leaves` closes the leaves with `grind` under smaller limits (measurements)"
+}
+
+/-- The fuel of the search `#grind_leaves` runs (`certify`'s default, 26, unless set): a lemma
+that `certify n` proves needs `n`. -/
+register_option tamalean.test.grindLeaves.fuel : Nat := {
+  defValue := 26
+  descr := "the fuel of the search `#grind_leaves` runs"
 }
 
 namespace Tamalean.Test.Tactics.GrindLeaves
@@ -188,7 +198,8 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
     let D ← criteriaData (R?.getD noCriteria)
-    let data ← evalLeaves (← mkAppM ``leavesData #[registry, refs, D, mkNatLit 26, ctx])
+    let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
+    let data ← evalLeaves (← mkAppM ``leavesData #[registry, refs, D, mkNatLit fuel, ctx])
     unless data.report.isEmpty do throwError "#grind_leaves: {thm}: {data.report}"
     -- the leaves, rebuilt
     let sc ← mkSymCtx "#grind_leaves" sig registry

@@ -817,8 +817,48 @@ allocation.
 
 The `contra` closer is deliberately small: it recognizes the contradiction
 shapes listed above and nothing else. It is not a general Lean contradiction
-tactic. The hybrid `check_open` leaves are closed in Lean by `omega`, `grind` or
-`simp_all`, but that does not extend the acceptance power of `checkPlan`.
+tactic. The leaves `check_open` leaves open are closed in Lean's context (§4.1),
+which does not extend the acceptance power of `checkPlan`.
+
+### 4.1 Leaves closed in Lean's context
+
+A leaf can also be closed by Lean's own automation instead of a closer: by
+`grind_leaf` on a leaf by hand, and by `check_open` and `check_open_partial` on
+every leaf a supplied plan leaves open
+(`Tamalean/Engine/Tactics/LeafAutomation.lean`). The leaf's constraints become
+hypotheses in one step (`Leaf.ctxRealized_elim`,
+`Tamalean/Core/Proof/Leaves/Realize.lean`), over a valuation of normal forms:
+a term is a constructor tree at the symbols the carrier normalizes
+argument-wise and `T.normTerm` of the application at the others, a time point
+is a `Nat`. The prelude states them as terms and the kernel checks that they
+are the constraints' meaning; no `simp` runs. `omega` runs first, then `grind`
+with the translation lemmas of the attribute `tamalean_leaf` only
+(`Leaves/Lemmas.lean`: one rule per step, a step's premises and conclusions in
+the states around it, sorts, the uniqueness of fresh names, the criteria's
+merges and ordering, the carrier's alien-head law, sizes) and its limits
+pinned. The tactics may fail; what they produce, the kernel checks.
+
+`certify` does not use them yet: the closers above close its leaves. Made
+Lean goals, all 80 leaves of the plans `certify` finds for MinimalPSK's lemmas,
+the branches its reductions prune included, are closed by the leaf tactics alone
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`). What they do not close:
+
+- a contradiction that needs the normalizer of an equational theory: two
+  Diffie–Hellman terms over nonces known distinct whose normal forms differ (the
+  closer `atomDistinctClash`), two open terms equal by the algebra, such as
+  `(g^x)^y` and `(g^y)^x` (`openContra` under DH). `grind` sees `T.normTerm` as
+  an uninterpreted function and no lemma states a theory's equations for it.
+  4 of the 22 leaves of two DH lemmas are of this kind
+  (`Tamalean/Test/Tactics/GrindLeavesDH.lean`);
+- a criterion's forbidden pattern: no lemma states a criterion as a fact about
+  steps. The fresh-names criterion's (`kdFresh`) is the one `certify` relies on;
+- what a plan's reductions add: where a fact or an action comes from is a case
+  analysis over the registry's rules, its sources, which no lemma gives (the
+  seed of the register collision, `Tamalean/Test/Checker/CheckVsCheckOpen.lean`,
+  which `check_open_partial` hands back);
+- shapes the lemmas do not state: the alien-head law is for a binary symbol over
+  atoms, the sizes for unary and binary applications, and two rules are told
+  apart by their names only (two distinct rules with one name are not).
 
 ## 5. Property DSL and shallow reflection
 
@@ -1627,7 +1667,9 @@ The active checker does not provide general automation for:
 
 - trace induction;
 - arbitrary temporal arithmetic (a cycle among the orderings and equalities
-  of time points that a context records is closed, §4);
+  of time points that a context records is closed, §4; a leaf closed in Lean's
+  context gets `omega`, which decides the linear arithmetic of its time
+  points, §4.1);
 - general guarded universal uniqueness conditions;
 - joint reasoning where one observed action supplies facts needed while chasing
   another observation;
@@ -1714,7 +1756,9 @@ stage.
 The other root Markdown files are partly historical records. In particular:
 
 - `timepoint-constraints-design.md` describes increments of the deleted
-  certificate path, as its own status line says;
+  certificate path, as its own status line says; its principle, the constraint
+  store as the hypothesis context and `omega` as the solver, is what the leaf
+  tactics of §4.1 do;
 - guarded negation and quantifiers are representable, but the structural
   checker reduces them only in the shapes of §4 (`instantiate`,
   `openExistsFormula`, `openExistsMsg`, the closers).
@@ -1723,5 +1767,6 @@ Use this file and executable definitions/tests in `Tamalean.Engine`, `Tamalean.C
 example libraries for current status.
 
 Some prose in older design documents is aspirational about general
-`simp_all`/`omega`/`grind` closure. The verified Boolean checker instead has the
-narrower behavior documented in Sections 3 and 4.
+`simp_all`/`omega`/`grind` closure. The leaf tactics (§4.1) close a leaf with
+`omega` and `grind` where the leaf is a Lean goal; the verified Boolean checker,
+and with it `certify`, has the narrower behavior documented in Sections 3 and 4.
