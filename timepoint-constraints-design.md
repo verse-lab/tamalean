@@ -8,6 +8,22 @@ Increment 5 (trichotomy + antecedent edges → joint conjunction) is **retracted
 the sibling mechanism it was meant to enable is unsound regardless of ordering
 (`j < i` does not give `j < tp` for the consumption point `tp`).
 
+Status, 2026-10-07: the principle below, "the constraint store is the hypothesis
+context, the solver is `omega`", is implemented for every leaf that is a Lean
+goal.  `grind_leaf`, `check_open` and `check_open_partial`
+(`Tamalean/Engine/Tactics/LeafAutomation.lean`) state a leaf's constraints as
+hypotheses (`Leaf.ctxRealized_elim`): its time points are `Nat`s, an ordering is
+`<`, an equation `=`, a negated one `¬ … = …`, an adjacency (no step strictly
+between two slots) the arithmetic `b ≤ a + 1`, and a time-guarded universal a
+`∀ k : Nat`.  Then `omega` runs, and `grind` after it.  On a prototype that made
+every leaf of every plan `certify` finds a Lean goal (578 leaves), all 22 leaves
+that the five closers on time points close first (`timeGuardClash` 18,
+`orderClash` 3, `cyclicOrder` 1; `slotEqClash` and `adjacentClash` none) closed
+so: `omega` the orderings and the cycle, `grind` the time-guarded universals,
+with no lemma beyond the adjacency's arithmetic.  `certify` itself still closes
+its leaves with those closers (decision 2 below); its leaves becoming Lean goals
+is the next step.
+
 Two decisions supersede the remaining roadmap:
 
 1. **The refutation-plan path is the sole prover.**
@@ -22,7 +38,8 @@ Two decisions supersede the remaining roadmap:
    interleaves `ltIdx ⟨nextSlot⟩ querySlot`).  No new closers and, at the time,
    no ordering vocabulary in the checker: the edges realize as `Nat` hypotheses at
    the hybrid (`check_open`) leaves and `omega`/`grind` close them — exactly the
-   "constraint store = hypothesis context, solver = omega" principle below.
+   "constraint store = hypothesis context, solver = omega" principle below
+   (since 2026-10-07 without `simp`, see the status above).
    Demos: `commit_implies_running_before`, `running_before_commit`,
    `commit_implies_fresh_before`, and the headline
    `noninjective_agreement_A_ordered`
