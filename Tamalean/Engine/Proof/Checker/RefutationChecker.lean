@@ -1191,7 +1191,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
 theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
@@ -1209,7 +1209,7 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ => simp at hc0eq
+  | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=

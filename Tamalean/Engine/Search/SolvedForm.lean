@@ -497,6 +497,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .ruleAt _ _ => []
+  | .kdChain t _ u _ => [t, u]
 
 /-- The term patterns of a rule. -/
 def ruleArgs (lr : GLawfulProtocolRule Sig) : List Sig.GTermPattern :=
@@ -550,6 +551,7 @@ def constraintSlots : Constraint Sig → List Nat
   | .frPremise _ s | .factInState _ s | .premiseAt _ s | .ruleAt _ s | .conclusionAt _ s =>
       [s.val]
   | .termCondition _ => []
+  | .kdChain _ c _ s => [c.val, s.val]
 
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
 with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes

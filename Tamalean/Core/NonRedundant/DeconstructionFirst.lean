@@ -1,3 +1,4 @@
+import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.NonRedundant.Merges
 import Tamalean.Core.Normalized.WellFormed
 import Tamalean.Core.Normalized.FreshnessSound
@@ -145,44 +146,11 @@ instance (transparent : Sig.GTerm → Bool) (dt : GDetailedTrace Sig) :
 
 namespace DeconstructionFirst
 
-/-- The term of a `KD` fact pattern. -/
-def kdArg? : GFactPattern Sig → Option Sig.GTermPattern
-  | .KD p => some p
-  | _ => none
-
-/-- The term of a `KU` fact pattern. -/
-def kuArg? : GFactPattern Sig → Option Sig.GTermPattern
-  | .KU p => some p
-  | _ => none
-
-theorem kdArg?_eq_some {P : GFactPattern Sig} {p : Sig.GTermPattern} :
-    kdArg? P = some p ↔ P = .KD p := by
-  cases P <;> simp [kdArg?]
-
-theorem kuArg?_eq_some {P : GFactPattern Sig} {p : Sig.GTermPattern} :
-    kuArg? P = some p ↔ P = .KU p := by
-  cases P <;> simp [kuArg?]
-
 /-- The rule concludes a `KU` fact. -/
 def concludesKU (r : GProtocolRule Sig) : Bool := r.conclusions.any fun C => (kuArg? C).isSome
 
-/-- The rule concludes a `KD` fact. -/
-def concludesKD (r : GProtocolRule Sig) : Bool := r.conclusions.any fun C => (kdArg? C).isSome
-
 /-- The rule reads a `KD` fact. -/
 def readsKD (r : GProtocolRule Sig) : Bool := r.premises.any fun P => (kdArg? P).isSome
-
-/-- **The destruction shape of a rule**: no action, no side condition, the one conclusion `KD ρ`,
-one `KD` premise `c`, and every other premise a `KU`, of the terms `keys`.  Every deconstruction
-rule of the attacker (`AttackerRules.kdRulesOf`) has it. -/
-def destruction? (r : GProtocolRule Sig) :
-    Option (Sig.GTermPattern × List Sig.GTermPattern × Sig.GTermPattern) :=
-  if r.actions.isEmpty && r.sideConditions.isEmpty &&
-      r.premises.all (fun P => (kdArg? P).isSome || (kuArg? P).isSome) then
-    match r.conclusions, r.premises.filterMap kdArg? with
-    | [.KD ρ], [c] => some (c, r.premises.filterMap kuArg?, ρ)
-    | _, _ => none
-  else none
 
 /-- **The rule `r` covers the destruction** with `KD` premise `q`, `KU` premises `keys` and
 conclusion `KD ρ`: it concludes `KD ρ` from some of those premises, with no action and no side
@@ -352,39 +320,6 @@ theorem kd_reader (hok : ruleOkB rules lr = true) (hrd : readsKD lr.rule = true)
     · cases h
 
 end RuleFacts
-
-/-- **What the destruction shape gives**: no action, no side condition, the one conclusion
-`KD ρ`, the `KD` premise `c`, and every other premise a `KU` of one of `keys`. -/
-theorem destruction?_spec {r : GProtocolRule Sig} {c ρ : Sig.GTermPattern}
-    {keys : List Sig.GTermPattern} (h : destruction? r = some (c, keys, ρ)) :
-    r.actions = [] ∧ r.sideConditions = [] ∧ r.conclusions = [.KD ρ] ∧
-      GFactPattern.KD c ∈ r.premises ∧
-      (∀ P ∈ r.premises, P = .KD c ∨ ∃ k ∈ keys, P = .KU k) ∧
-      ∀ k ∈ keys, GFactPattern.KU k ∈ r.premises := by
-  unfold destruction? at h
-  split at h
-  · rename_i hif
-    simp only [Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true, Bool.or_eq_true] at hif
-    obtain ⟨⟨ha, hs⟩, hp⟩ := hif
-    split at h
-    · rename_i ρ' c' hc hk
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      have hcm : c' ∈ r.premises.filterMap kdArg? := by rw [hk]; exact List.mem_singleton_self _
-      obtain ⟨P₀, hP₀, hPc⟩ := List.mem_filterMap.mp hcm
-      refine ⟨ha, hs, hc, kdArg?_eq_some.mp hPc ▸ hP₀, fun P hP => ?_, fun k hk' => ?_⟩
-      · rcases hp P hP with hd | hu
-        · obtain ⟨p, hpP⟩ := Option.isSome_iff_exists.mp hd
-          have : p ∈ r.premises.filterMap kdArg? := List.mem_filterMap.mpr ⟨P, hP, hpP⟩
-          rw [hk, List.mem_singleton] at this
-          subst this
-          exact .inl (kdArg?_eq_some.mp hpP)
-        · obtain ⟨k, hkP⟩ := Option.isSome_iff_exists.mp hu
-          exact .inr ⟨k, List.mem_filterMap.mpr ⟨P, hP, hkP⟩, kuArg?_eq_some.mp hkP⟩
-      · obtain ⟨P, hP, hkP⟩ := List.mem_filterMap.mp hk'
-        exact kuArg?_eq_some.mp hkP ▸ hP
-    · cases h
-  · cases h
 
 /-- **What covering gives**: no action, no side condition, the one conclusion `KD ρ`, and every
 premise the `KD q` or a `KU` of one of `keys`. -/
