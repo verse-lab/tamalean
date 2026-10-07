@@ -372,7 +372,13 @@ destructor (`kuApplyRules` skips them), and every term of a trace is
 destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). This is
 plausibly harmless, since no protocol pattern contains a destructor, so such a
 term could be replaced by a public name that occurs nowhere else. It is not
-proved.
+proved. Such a construction rule would be a lawful rule: rule validity
+(`GProtocolRule.valid`) asks constructor-only patterns of protocol rules only,
+and that every rule of a registry is constructor-only is the registry's check
+(`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
+attacker and constructor-only protocol rules pass
+(`GRuleRegistry.constructorOnly_of_default`) and which the destructor-freeness of
+traces rests on. No registry has such a rule yet.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
@@ -1363,7 +1369,8 @@ valuation-level gap.
 
 Consequences:
 
-- rule patterns cannot explicitly contain stuck destructor applications;
+- protocol rule patterns cannot explicitly contain stuck destructor applications,
+  and neither can the default attacker's;
 - protocol rules must encode successful destructor use through constructor
   patterns;
 - equality is equality of normal forms, but matching is syntactic (§1.2);
@@ -1377,14 +1384,18 @@ modulo `E`, a faithfulness proof (for example from a `NormalizerCert`).
 
 ### 7.1 Ground valuation well-formedness is not yet enforced
 
-The rule validator checks that pattern syntax has correct arities and contains
-no destructor symbols. However, `GStep.valuation` is currently an arbitrary total
-term valuation. A metavariable in a valid pattern can therefore be instantiated
-with a ground function application of the wrong arity or with a
-destructor-containing ground term.
+The rule validator checks that pattern syntax has correct arities and, for a
+protocol rule, contains no destructor symbols (`GProtocolRule.valid`). An
+attacker rule may apply a destructor symbol; that no rule of a registry does is
+the registry's check (`GRuleRegistry.constructorOnlyB`), which every registry the
+frontend generates passes (`GRuleRegistry.constructorOnly_of_default`). However,
+`GStep.valuation` is currently an arbitrary total term valuation. A metavariable
+in a valid pattern can therefore be instantiated with a ground function
+application of the wrong arity or with a destructor-containing ground term.
 
-What a trace records is the normalized instance. For a variable-originating
-registry (`Grounded`) whose carrier preserves destructor-freeness and reflects it
+What a trace records is the normalized instance. For a registry whose rules are
+variable-originating and constructor-only (`Grounded`) and whose carrier
+preserves destructor-freeness and reflects it
 at metavariables, every term of every reachable state and action label is proved
 destructor-free (`reachable_destructorFree`, `trace_destructorFree`,
 `DestructorFree.lean`). If its normalizer is moreover structural (a model without
@@ -1401,8 +1412,9 @@ needs either:
 - a proof that every parameter value is constrained by well-formed premises or
   side conditions, together with a rule-validity check enforcing that discipline.
 
-Until then, the no-stuck-terms restriction is guaranteed syntactically for rule
-patterns, and for trace terms only under the hypotheses above.
+Until then, the no-stuck-terms restriction is guaranteed syntactically for the
+patterns of protocol rules and of a registry that passes its check, and for
+trace terms only under the hypotheses above.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
