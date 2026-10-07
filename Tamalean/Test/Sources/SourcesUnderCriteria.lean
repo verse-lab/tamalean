@@ -59,11 +59,16 @@ The model's derived sources are sound over every trace, so `KU(h('c'))` has two 
 attacker received `h('c')` from the protocol, or built it.  The first is what the fresh-names
 criterion rules out, and the search over non-redundant traces has nothing to close it by: the
 case names no `KD(h('c'))`, which the forbidden pattern `kdFresh` reads.  The trace built from
-the leaf, a non-redundant one, builds `h('c')` from `'c'` and is no attack. -/
+the leaf, a non-redundant one, builds `h('c')` from `'c'` and is no attack.  The report says
+that the search is stuck: the negated lemma's universal is guarded by `KU`, which the solved
+check does not decide, and the search has no move for it. -/
 
 /--
-error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so
-the lemma is probably false (a candidate attack)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
+(formulas: (∀#1. ¬KU($c) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's
+construction adds log such actions, and the leaf does not record them)
+  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU`
+(or the built-in `Fresh`)
 attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the
 formula: no step satisfies (∃#0. (K(h($c)) @ #0 ∧ (∀#1. ¬KU($c) @ #1)))
 path from the goal (4 steps):
