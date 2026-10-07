@@ -257,6 +257,34 @@ theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs :
 
 grind_pattern [tamalean_leaf] alien_head2 => T.normTerm (GTerm.func f [a, b]), GTerm.func g bs
 
+/-- Whether a term is an application of a symbol foreign to the theory (`GTheory.alienOpaque`)
+(experiment). -/
+def alienHead (T : GTheory Sig) : Sig.GTerm → Bool
+  | .func g _ => T.alienOpaque g
+  | _ => false
+
+theorem alienHead_func (T : GTheory Sig) (g : Sig.FunSym) (bs : List Sig.GTerm) :
+    alienHead T (.func g bs) = T.alienOpaque g := rfl
+
+/-- **The alien-head law over atoms, with one pattern** (experiment): `alien_head2` as a fact
+about the one term `T.normTerm (.func f [a, b])`.  `alien_head2`'s two patterns match every pair
+of a realized application and a constructor application, equal or not, which is quadratic in a
+leaf's terms; here `alienHead_func` fires on the class of the normal form only. -/
+theorem alien_head2_lin {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
+    (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (ha : AtomT a) (hb : AtomT b) :
+    alienHead T (T.normTerm (.func f [a, b])) = false := by
+  generalize ht : T.normTerm (.func f [a, b]) = t
+  match t, ht with
+  | .func g bs, ht =>
+      cases hg : T.alienOpaque g
+      · simp [alienHead, hg]
+      · exact (alien_head2 hop hf hg ha hb ht).elim
+  | .fresh _, _ => rfl
+  | .const _, _ => rfl
+
+grind_pattern [tamalean_leaf_alien_lin] alienHead_func => alienHead T (GTerm.func g bs)
+grind_pattern [tamalean_leaf_alien_lin] alien_head2_lin => T.normTerm (GTerm.func f [a, b])
+
 /-- **The weak freshness law over atoms** (experiment): an application of any symbol to two
 atoms normalizes to a fresh name only if it is one of the two atoms (`GTheory.normFreshOccurs`,
 every carrier's law, with the atoms fixed by the open-comparison law).  So `'g'^~y` is no fresh

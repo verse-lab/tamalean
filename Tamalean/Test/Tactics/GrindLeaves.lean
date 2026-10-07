@@ -283,7 +283,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let t₁ ← IO.monoNanosNow
       let h₀ ← IO.getNumHeartbeats
       let extra := ((tamalean.test.grindLeaves.attrs.get (← getOptions)).splitOn ",").filterMap
-        fun a => if a.trimAscii.isEmpty then none else some (Name.mkSimple a.trimAscii.toString)
+        fun a => if a.trimAscii.isEmpty then none else some a.trimAscii.toString
       let outcome ← if tamalean.test.grindLeaves.small.get (← getOptions) then
           closeSmall realized
         else closeRealized realized ((← cache.attrs.get) ++ extra.toArray)

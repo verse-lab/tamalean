@@ -59,7 +59,7 @@ structure Cache where
   facts : IO.Ref (Option (Array (Name × Expr × Expr)))
   /-- The `grind` attributes of the registry's theory lemma sets (`LeafTheory.attrs`), once the
   facts are computed (experiment). -/
-  attrs : IO.Ref (Array Name)
+  attrs : IO.Ref (Array String)
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
@@ -140,7 +140,7 @@ private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
 
 /-- **A theory's facts** (experiment): when the registry has a `Leaf.LeafTheory` instance, its
 `fact`, split into its conjuncts (`htheory0 …`), and the `grind` attributes of its lemma sets. -/
-def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × Array Name) := do
+def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × Array String) := do
   let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
   unless (← getEnv).contains cls do return (#[], #[])
   let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[])
@@ -151,7 +151,7 @@ def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × A
   let mut attrs := #[]
   for a in ← peelList (← kernelWhnf (mkApp3 (mkConst (cls ++ `attrs)) sig registry inst)) do
     match ← kernelWhnf a with
-    | .lit (.strVal n) => attrs := attrs.push (Name.mkSimple n)
+    | .lit (.strVal n) => attrs := attrs.push n
     | _ => throwError "theoryFacts: an attribute of `LeafTheory` is no string literal{indentExpr a}"
   return (facts, attrs)
 
@@ -501,8 +501,8 @@ theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of 
 plans still closes, but 14 of the 72 leaves of the Diffie–Hellman plans that close here do not,
 10 of them clashes of heads through the alien-head law.  `-abstractProof`: the leaf tactics make
 the whole leaf one auxiliary theorem. -/
-def leafGrind (extra : Array Name := #[]) : MetaM (TSyntax `tactic) := do
-  let names := ", ".intercalate ((#[`tamalean_leaf] ++ extra).toList.map toString)
+def leafGrind (extra : Array String := #[]) : MetaM (TSyntax `tactic) := do
+  let names := ", ".intercalate (#["tamalean_leaf"] ++ extra).toList
   let src := s!"grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000) \
     only [{names}]"
   match Parser.runParserCategory (← getEnv) `tactic src with
@@ -535,7 +535,7 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
 
 /-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`).  The name
 of the one that closes it, else the failure of `grind`. -/
-def closeRealized (g : MVarId) (extra : Array Name := #[]) :
+def closeRealized (g : MVarId) (extra : Array String := #[]) :
     TacticM (Except MessageData String) := do
   if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
   match ← tryClose g (evalTactic (← leafGrind extra)) with

@@ -19,6 +19,9 @@ register_grind_attr tamalean_leaf
 the measurements can switch them on and off. -/
 register_grind_attr tamalean_leaf_x
 
+/-- Experiment: the alien-head law with one pattern (`alien_head2_lin`), to replace `alien_head2`. -/
+register_grind_attr tamalean_leaf_alien_lin
+
 /-- Experiment: an AC symbol's normal form as an operation for `grind`'s AC module (`ACOp.lean`). -/
 register_grind_attr tamalean_ac
 
