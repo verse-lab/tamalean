@@ -124,8 +124,11 @@ theory (`checkCloserT`, §4).
 
 List ordering therefore determines which valid refinement is used. This affects
 performance and plan shape, but not soundness because every refinement a proof
-uses is certified (`SourceRefinement.Sound`, which the checker's soundness
-theorems take as the hypothesis `∀ r ∈ refs, r.Sound`).
+uses is certified for the traces the proof is about: over every trace
+(`SourceRefinement.Sound`, the hypothesis `∀ r ∈ refs, r.Sound` of
+`checkPlan_sound`), or over the traces the model's redundancy criteria keep
+(`SourceRefinement.SoundOn R.NonRedundant`, the hypothesis of `checkPlanR_sound`;
+below).
 
 The `sourcesFor` certificate is quantified over every `Bindings` value, rather
 than only substitutions actually returned by the matcher. This keeps the first
@@ -143,6 +146,42 @@ the case's ingredients. A case may also state term equations
 checker materialises the facts and the equations itself, so a refinement cannot
 inject property-specific actions or contradictions. If a refinement declines a
 context with `none`, the checker falls back to the immediate covering rules.
+
+**A certificate is over every trace, or over the traces the criteria keep.**
+`Sources.Sound`, `RefinedSources.Sound` and `SourceRefinement.Sound` are about
+every valid trace. `…SoundOn NR` is the same statement with one more hypothesis,
+`NR dt`, for a predicate `NR` on traces (`SourceSetsSound.lean`); for the traces
+a model's criteria `R` keep, `NR` is `R.NonRedundant` (§8). A source certified so
+may leave out the cases the criteria rule out. `…Sound` is the case of the
+predicate that keeps every trace (`…soundOn_true`), it gives `…SoundOn NR` for
+every `NR` (`….Sound.soundOn`), and a certificate over more traces gives one
+over fewer (`….SoundOn.weaken`). Which tactic takes which:
+
+- `certify` and the tactics that take a plan or a step by hand work over
+  non-redundant traces, and take either certificate: their proofs go through
+  `checkPlanR_sound`, which takes `∀ r ∈ refs, r.SoundOn R.NonRedundant`;
+- `certify_all_traces` proves a lemma over every trace and takes the
+  certificate over every trace only: its proof goes through `checkPlan_sound`.
+  Sources that have a certificate under the model's criteria alone are refused
+  before the search, by name.
+
+The plan check reads the sources as data and no certificate, so with a source
+that is sound under the criteria only, `checkPlan` can accept a refutation of a
+context that a redundant trace realizes; the hypothesis of `checkPlan_sound` is
+what keeps that out (`Tamalean/Test/Sources/SourcesUnderCriteria.lean` has the
+source, the context and the trace). Limits:
+
+- no source of the library is certified under criteria only: the derived
+  sources (§3) are sound over every trace, and the frontend registers no other.
+  The test's source is for one fact of one model, with a proof by hand;
+- the certificate is for the criteria it names. A statement over explicit
+  criteria `R'` (`TraceFormula.HoldsNonRedundant registry R' φ`) takes sources
+  certified over the traces `R'` keeps, and a model's sources, certified under
+  the model's criteria, have no certificate for it unless `R'` keeps fewer
+  traces and someone states that (`SoundOn.weaken`); the tactic then reports
+  the missing certificate;
+- reusable lemmas have no counterpart yet: a lemma another search may seed has
+  to hold on every valid trace (§8).
 
 A case may name the derivation it stands for (`FactSourceCase.derivation`, a
 `DerivationShape`): how the attacker gets the queried fact from the ingredient
@@ -179,6 +218,16 @@ pass (`RegistrySources.lean`, §3), else `[]` — conservative raw-source behavi
 needs their certificate, an instance of `CertifiedSources` for the list (the
 frontend registers one for the sources it derives; a model registers one for
 each list it names).
+
+A model may also register sources that only its criteria make sound, as its
+`DefaultSourcesUnderCriteria`, with an instance of
+`CertifiedSourcesOn criteria.NonRedundant` for the list (§1.3). The tactics over
+non-redundant traces then take both lists without `using`, these first:
+`DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources`; and for a list
+of a `using` clause they accept either instance, also part by part of an
+appended list. `certify_all_traces` takes the `DefaultSources` alone. There is
+no default `DefaultSourcesUnderCriteria` instance, and the frontend registers
+none: for every existing model the tactics run with the list they ran with.
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -1018,7 +1067,8 @@ Limits of this split:
   (`ReusableLemma.Holds`). A lemma proved over every trace can, whether `certify`
   proved it through the bridge or `certify_all_traces` proved it there. So the
   lemmas on `KU` that are reused (`secrecy_KU`, `first_message_KU`, …) keep their
-  statements over every trace and are proved by `certify_all_traces`;
+  statements over every trace and are proved by `certify_all_traces`. A source
+  can be certified over non-redundant traces alone (§1.3); a lemma cannot yet;
 - the bridge's side condition asks for an action at every time point. A time
   point that an equality alone fixes
   (`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j`), which the property DSL accepts
@@ -1301,7 +1351,13 @@ matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by t
 rules that log it, as Tamarin solves such a goal by its construction rules alone
 (the forbidden `KD` kills its `coerce` case): so it proves
 `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
-that sends `h('c')`, as Tamarin does (`Tamalean/Test/Redundancy/FreshNames.lean`). The search of the step
+that sends `h('c')`, as Tamarin does (`Tamalean/Test/Redundancy/FreshNames.lean`). A
+reachable `KU(h('c'))`, the premise of the step that sends it, is solved by its sources
+instead, and the derived sources, which are sound over every trace, keep the case that the
+attacker received it, which no pattern closes: `certify` fails on
+`K(h('c')) @ i ⇒ ∃ j. KU('c') @ j` there, and proves it with a source certified under the
+criteria that has the construction alone (§1.3,
+`Tamalean/Test/Sources/SourcesUnderCriteria.lean`). The search of the step
 tactics (`chase`, `refute`) closes leaves by the checker's closer only; `certify_leaf`
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge

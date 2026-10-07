@@ -95,6 +95,19 @@ proves (`Sat`, `¬ Holds`, and their counterparts over non-redundant traces) is
 `certify`'s: the trace is searched for over non-redundant traces, and a
 non-redundant trace is a trace, so such a goal may mention `KU`.
 
+**So do the sources a tactic may use.** A source says where a fact can come
+from, and its certificate says that its cases cover every producer: on every
+valid trace (`SourceRefinement.Sound`), or on the valid traces a model's criteria
+keep (`SourceRefinement.SoundOn R.NonRedundant`, `SourceSetsSound.lean`), where a
+source may leave out the cases the criteria rule out. `checkPlanR_sound` takes
+the second, which the first gives, so `certify` and the tactics that work by
+hand use sources of either kind, and a model's `DefaultSourcesUnderCriteria` in
+front of its `DefaultSources`. `checkPlan_sound` takes the first, so
+`certify_all_traces` uses the `DefaultSources` alone and refuses a source
+certified under the criteria only. The one soundness arm that reads the
+certificate, `producer`, is proved once, over the traces a predicate keeps
+(`producer_soundOn`).
+
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
 tactic the negated consequent of the unfolded `Prop` is *reflected once* into a
 deep `TraceFormula` (`reflectFormula`), normalised to NNF, and seeded — together
