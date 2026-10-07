@@ -338,4 +338,14 @@ theorem ctxRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   exact (h (nvOf registry.theory tv) iv (nvOf_normal _ tv)).elim
     fun c hc => (realC_iff registry dt tv iv c).mpr (henv c hc)
 
+/-- **A leaf from a part of it.**  A context realized on a trace realizes every sublist of it: a
+leaf is refuted by refuting the constraints of it that its contradiction is among.  `certify`
+closes a leaf in Lean's context so, from its constraints without the facts in states and the
+premises and conclusions of steps, which no closer reads, when the closer that judged the leaf
+closed closes them too. -/
+theorem ctxRealized_sublist {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {sub ctx : Ctx Sig} (h : sub.Sublist ctx) :
+    CtxRealized registry dt ctx → CtxRealized registry dt sub :=
+  fun ⟨tv, iv, hc⟩ => ⟨tv, iv, fun c hm => hc c (h.subset hm)⟩
+
 end Tamalean.Core.Refutation.Leaf

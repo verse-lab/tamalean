@@ -208,13 +208,32 @@ def leafPlanSizeList : List (LeafPlan Sig) → Nat
   | p :: ps => leafPlanSize p + leafPlanSizeList ps
 end
 
+/-- A constraint about a step's facts: a fact in a state, a premise or a conclusion of a step, a
+consumed fresh name, or a node (the step's rule instance, `Constraint.node`).  No closer reads
+one. -/
+def stateConstraint : Constraint Sig → Bool
+  | .factInState .. | .premiseAt .. | .conclusionAt .. | .frPremise .. | .node .. => true
+  | _ => false
+
+/-- **The constraints of a leaf its proof in Lean's context reads**: all but those about a
+step's facts (`stateConstraint`), when the closer `c` that judged the leaf closed closes them
+too, as a mask over the leaf; else all of them.  The contradiction is among them, and `grind`
+works on fewer hypotheses (`Leaf.ctxRealized_sublist`). -/
+def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
+    (ctx : Ctx Sig) : List Bool :=
+  let keep := ctx.map (!stateConstraint ·)
+  if keep.any (!·) && c.check registry D (ctx.filter (!stateConstraint ·)) then keep
+  else ctx.map fun _ => true
+
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the closer that judged it
-closed; the closers of the other leaves; and the plan's nodes. -/
+closed and the mask of the constraints its proof reads (`leafKeep`); the closers of the other
+leaves; and the plan's nodes. -/
 structure LeafPlanData where
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
   reasons : List NamedCloser
+  keep : List (List Bool)
   closers : List NamedCloser
   nodes : Nat
   deriving Inhabited
@@ -232,6 +251,7 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
       with
       | some d, some ls =>
           .ok { plan := d, leaves := ls, reasons := lean.map (·.2),
+                keep := lean.map fun (c, r) => leafKeep registry D r c,
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
                   | .closer c => some c
                   | .lean => none
@@ -249,9 +269,9 @@ def closingPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       | .ok d => .ok (some d)
       | .error e => .error s!"the closing plan: {e}"
 
-/-- Every leaf of `leafPlanOf`'s plan, in its order, encoded, with its hint and the closer that
-judged it closed; or why there are none.  For the tests of the oracle
-(`Test/Tactics/GrindLeaves.lean`). -/
+/-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the closer that judged it
+closed: the part of it a proof in Lean's context reads (`leafKeep`), encoded; or why there are
+none.  For the tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
 def leafPlanLeaves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) :
     Except String (List (List Checker.ConstraintD × LeafHint × NamedCloser)) :=
@@ -262,7 +282,9 @@ def leafPlanLeaves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
       | none => .error "the plan could not be given an explicit leaf for every case"
       | some (_, acc) =>
           match acc.leaves.toList.mapM fun (c, h, r) =>
-              (Checker.encodeCtx registry c).map fun d => (d, h, r) with
+              let part := (c.zip (leafKeep registry D r c)).filterMap fun (x, k) =>
+                if k then some x else none
+              (Checker.encodeCtx registry part).map fun d => (d, h, r) with
           | some ls => .ok ls
           | none => .error "a leaf could not be encoded"
 

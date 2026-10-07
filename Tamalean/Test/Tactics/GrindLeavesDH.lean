@@ -16,10 +16,11 @@ closer the leaves whose contradiction the closers find only **modulo the theory*
   the branch (`openContra`, where its contradiction is not one of syntactic equality after the
   context's definitions are substituted, `Search.openContraSyn`).
 
-The harness tries the leaf tactics on those too.  They close the first kind, through the
-carrier's weak freshness law (`Leaf.norm2_fresh`: `'g'^~y` is a fresh name only if it is `~y`),
-the uniqueness of fresh names and a clash of rules, which the oracle does not take into account;
-not the second, which needs the theory's equations: `grind` sees `T.normTerm` as an
+The harness tries the leaf tactics on those too, on the part of the leaf a proof in Lean's
+context reads (`Search.leafKeep`), and none closes.  The first kind closes on the whole leaf,
+through the carrier's weak freshness law (`Leaf.norm2_fresh`: `'g'^~y` is a fresh name only if
+it is `~y`), the uniqueness of fresh names and a clash of rules, which read the facts of steps
+the part drops; the second needs the theory's equations: `grind` sees `T.normTerm` as an
 uninterpreted function.  `certify` closes them with the reflected closers, which stay.
 -/
 
@@ -30,9 +31,9 @@ open Tamalean.Examples.DH.Certified
 set_option maxRecDepth 8000
 
 /--
-info: niAgreementInit_base: 8 leaves; 6 in Lean's context, all closed; 2 by a reflected closer: 2 (openContra), 5 (atomDistinctClash, closed)
-forwardSecrecy_base: 14 leaves; 12 in Lean's context, all closed; 2 by a reflected closer: 4 (atomDistinctClash, closed), 11 (atomDistinctClash, closed)
-total: 22 leaves; 18 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
+info: niAgreementInit_base: 8 leaves; 6 in Lean's context, all closed; 2 by a reflected closer: 2 (openContra), 5 (atomDistinctClash)
+forwardSecrecy_base: 14 leaves; 12 in Lean's context, all closed; 2 by a reflected closer: 4 (atomDistinctClash), 11 (atomDistinctClash)
+total: 22 leaves; 18 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [niAgreementInit_base, forwardSecrecy_base]
