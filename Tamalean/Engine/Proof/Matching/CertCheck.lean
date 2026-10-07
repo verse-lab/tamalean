@@ -82,7 +82,7 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
           | .isFresh (.metaVar m') => some m'
           | .isConst (.metaVar m') => some m'
           | _ => none))
-    && registry.constructorOnlyB
+    && registry.constructorOnly
 
 /-! #### The pattern-local class
 

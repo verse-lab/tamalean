@@ -40,7 +40,7 @@ theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
     (h : registry.groundedB = true) : registry.Grounded := by
   rw [GRuleRegistry.groundedB, Bool.and_eq_true] at h
   exact ⟨fun lr hlr => (List.all_eq_true.mp h.1) lr hlr,
-    GRuleRegistry.constructorOnly_of_constructorOnlyB h.2⟩
+    GRuleRegistry.constructorOnly_of_flag h.2⟩
 
 /-! ### Evaluation transfers along a change of valuation the normalizer cannot see -/
 

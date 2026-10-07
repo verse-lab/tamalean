@@ -378,7 +378,11 @@ and that every rule of a registry is constructor-only is the registry's check
 (`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
 attacker and constructor-only protocol rules pass
 (`GRuleRegistry.constructorOnly_of_default`) and which the destructor-freeness of
-traces rests on. No registry has such a rule yet.
+traces rests on. A registry records it in a flag with its proof
+(`GRuleRegistry.constructorOnly`, `constructorOnly_sound`), which the frontend sets
+once where it defines the model and the checker's gates read, so no proof checks
+the rules' patterns again (the flag defaults to the check itself). No registry
+has such a rule yet.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh

@@ -73,6 +73,11 @@ theorem constructorOnly_of_constructorOnlyB {registry : GRuleRegistry Sig}
 instance (registry : GRuleRegistry Sig) : Decidable registry.ConstructorOnly :=
   decidable_of_iff _ (constructorOnly_iff registry)
 
+/-- **The registry's flag is sound** (`GRuleRegistry.constructorOnly_sound`). -/
+theorem constructorOnly_of_flag {registry : GRuleRegistry Sig}
+    (h : registry.constructorOnly = true) : registry.ConstructorOnly :=
+  registry.constructorOnly_sound h
+
 /-- A protocol rule is constructor-only by its validity, so a registry whose rules are all
 protocol rules is constructor-only.  (An attacker rule need not be; `GProtocolRule.valid`.) -/
 theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig)}
@@ -99,6 +104,23 @@ theorem GRuleRegistry.constructorOnly_of_default {registry : GRuleRegistry Sig}
   rcases hlr with h | h
   · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
   · exact hproto lr h
+
+/-- The rule list of a registry built the standard way, with protocol rules after the default
+attacker, is constructor-only: the proof of the flag the `tamarin_theory` frontend sets
+(`GRuleRegistry.constructorOnly_sound`), whose one obligation, that the rules after the attacker
+are protocol rules, it discharges by `decide`. -/
+theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrole : (protoRules.all fun lr => decide (lr.role = .protocol)) = true) :
+    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions ++ protoRules,
+      lr.rule.constructorOnly = true := by
+  intro lr hlr
+  rw [List.mem_append] at hlr
+  rcases hlr with h | h
+  · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
+  · exact GRuleRegistry.rules_constructorOnly_of_protocol
+      (fun r hr => of_decide_eq_true (List.all_eq_true.mp hrole r hr)) lr h
 
 /-- …in particular when they are protocol rules, which rule validity makes constructor-only:
 every registry the `tamarin_theory` frontend generates. -/

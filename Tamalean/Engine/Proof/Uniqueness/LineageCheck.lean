@@ -20,9 +20,10 @@ variable {Sig : GProtocolSignature}
 -- ============================================================================
 
 /-- `GRuleRegistry.Grounded` as a `Bool` the gates can test: every rule variable-originating, and
-the registry constructor-only (`constructorOnlyB`). -/
+the registry constructor-only, as its flag records (`GRuleRegistry.constructorOnly`; a generated
+model sets it once, so a gate reads a constant). -/
 def GRuleRegistry.groundedB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all (fun lr => lr.rule.grounded) && registry.constructorOnlyB
+  registry.rules.all (fun lr => lr.rule.grounded) && registry.constructorOnly
 
 /-! The fact gate (`CertCheck.certFactGate`) is the triple (carrier structural at
 constructors ∧ registry variable-originating ∧ query constructor-built) **or** the
