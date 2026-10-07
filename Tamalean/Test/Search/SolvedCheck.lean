@@ -665,14 +665,15 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
 
 /-! A part of a union known before it, over non-redundant traces: the negated lemma's universal
 is guarded by `KU`, which the check does not decide.  The trace built from the leaf constructs
-the union from its parts, so it logs `KU(x)` first and is no violation. -/
+the union from its parts, so it logs `KU(x)` first and is no violation; under the recorded time
+points it does not realize the leaf either, at that universal. -/
 
 /--
 error: 1 open leaf
   1. not solved (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in
 `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record
-them): builds yes, checks no, non-redundant yes, realizes no (no time points satisfy the
-orderings)
+them): builds yes, checks no, non-redundant yes, realizes no ((∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0))
+does not hold: #0 at 4)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
 although the check rejects them: 0
 -/
