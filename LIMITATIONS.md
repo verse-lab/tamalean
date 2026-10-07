@@ -941,8 +941,10 @@ Limitations:
   (no open `KU` goal: each is concluded by a step, solved by a source case that
   records a derivation, or trivial); formulas (connectives and existentials
   opened, no guarded universal with a new instance, the seeded lemmas exempt);
-  pairing; fresh names; the merges; deconstruction before construction; and
-  that the construction of the trace runs. Where it differs from Tamarin's
+  pairing (with the split of a logged `KU` of a union on its elements, for a
+  model over multiset union, as Tamarin's `insertAction` splits it); fresh
+  names; the merges; deconstruction before construction; and that the
+  construction of the trace runs. Where it differs from Tamarin's
   notion of a solved constraint system:
   - it is laxer on `KU` of a constructor application other than a pair, which
     is an open goal in Tamarin until a rule solves it: here it is trivial when
@@ -963,10 +965,13 @@ Limitations:
   - the fragment it is designed for is a model without an equational builtin,
     with the four built-in criteria, sources that record derivations, and a
     lemma without a `KU` guard. Outside it the check runs as it is, and a
-    report says which of these the leaf is outside of. `certify_all_traces`
-    runs its search without criteria, so its leaves are outside: of the four
-    criteria's conditions only one is left there (two time points that log one
-    `KU` are not solved, since the construction derives a message once).
+    report says which of these the leaf is outside of. A model over multiset
+    union is outside it: union elements, its criterion that the elements of a
+    union are known before it, is no condition of the check.
+    `certify_all_traces` runs its search without criteria, so its leaves are
+    outside: of the four criteria's conditions only one is left there (two time
+    points that log one `KU` are not solved, since the construction derives a
+    message once).
 
   The goal table (`openGoals`), which says which gate withholds a move, has
   one entry per fact pattern, not per occurrence, and leaves out what no goal

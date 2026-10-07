@@ -84,7 +84,9 @@ Tamarin's counterpart:
    record them.  Such a leaf fails here.
 9. **Pairing.**  No recorded `coerce` of an application of a transparent constructor, and every
    `KU` of one is logged and split (`Search.eagerSplitMoves`).  Tamarin: `N2` (`illegalCoerce`,
-   `insertAction`).
+   `insertAction`).  For criteria with union elements, the same moves split every logged `KU` of
+   a union on its elements, as Tamarin's `insertAction` does; the criterion itself, that the
+   elements of a union are known before it, is not tested here.
 10. **Fresh names.**  No `KD` in a state of a term no instance of which has a fresh name
     (`kdFreshShape`).  Tamarin: `hasForbiddenKD`.
 11. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
@@ -192,8 +194,8 @@ inductive Failure (Sig : GProtocolSignature) where
   | unguarded (φ : NNFFormula Sig)
   /-- Pairing: the `coerce` at `#s` is of `t`, an application of a transparent constructor. -/
   | coerceOfTransparent (t : Sig.GTermPattern) (s : TimeMetaId)
-  /-- Pairing: a `KU` of an application of a transparent constructor is not logged, or not
-  split: the move `r` is pending. -/
+  /-- Pairing: a `KU` of an application of a transparent constructor, or of a union the criteria
+  split, is not logged, or not split: the move `r` is pending. -/
   | unsplit (r : Reduction Sig)
   /-- Fresh names: `KD t` is in the state at `#s`, and no instance of `t` has a fresh name. -/
   | kdWithoutFreshName (t : Sig.GTermPattern) (s : TimeMetaId)
@@ -635,10 +637,11 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
 
 /-! ## The redundancy criteria -/
 
-/-- **Pairing.**  Tamarin: `N2`. -/
+/-- **Pairing.**  Tamarin: `N2`.  And the split of a union, for criteria with union elements
+(`insertAction`). -/
 def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
-  if D.transparent.isEmpty then none else
+  if D.transparent.isEmpty && D.unions.isEmpty then none else
   (ctx.findSome? fun c => match c with
     | .ruleAt R j =>
         if R ≠ AttackerRules.coerce Sig then none else

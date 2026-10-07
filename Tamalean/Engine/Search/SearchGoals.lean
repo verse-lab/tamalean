@@ -684,8 +684,8 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
     | .unguarded φ => s!"the universal {pr.formula φ} has no guard"
     | .coerceOfTransparent t s => s!"the coerce at #{s.val} is of {pr.pat t}, an application of \
         a transparent constructor"
-    | .unsplit r => s!"a `KU` of an application of a transparent constructor is not split \
-        ({(stepText pr ctx r).2})"
+    | .unsplit r => s!"a `KU` of an application of a transparent constructor, or of a union, is \
+        not split ({(stepText pr ctx r).2})"
     | .kdWithoutFreshName t s => s!"KD({pr.pat t}) is in the state at #{s.val}, and no instance \
         of the term has a fresh name"
     | .unmerged r => s!"one message is derived at two slots ({(stepText pr ctx r).2})"
