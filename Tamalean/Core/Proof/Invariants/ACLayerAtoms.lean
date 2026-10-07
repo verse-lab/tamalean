@@ -12,7 +12,9 @@ drops a layer atom, so every layer atom of the result is one of an argument.
 
 This is the one fact about a theory that `TheoryExposure.exposureLaw_theoryOpen` needs, so every
 builtin the AC engine provides gets its exposure law here (`ofAC_exposureLaw`): multiset
-union, with or without a model's destructor equations.
+union, with or without a model's destructor equations.  The law is about the carrier.  The
+exposure analysis itself (`ExposureCover`) does not cover a multiset model yet: its check fails
+at the attacker's union deconstruction, which it does not follow.
 -/
 
 namespace Tamalean.Core.AC

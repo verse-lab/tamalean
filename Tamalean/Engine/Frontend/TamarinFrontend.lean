@@ -106,7 +106,9 @@ model's theory, and the destructor equations (implicit pairing's and the model's
 layered on it (`RTheory.withDestructors`); the framework then normalizes rule projections and
 query boundaries without protocol-specific calls to the normalizer.  The builtin's symbols are
 also emitted as `builtinSymbols` and passed to `defaultAttackerRules`, which gives the
-attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); a
+attacker Tamarin's theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); under
+`multiset` the union symbol is emitted as `unionSymbols` too, and gives the attacker Tamarin's
+union deconstruction `d_union` (`AttackerRules.kdUnionRule`); a
 model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
 frontend only generates that text, so core does not import the theory library: a module using
 a builtin must itself import the theory module (`Tamalean.Theories.DHGroup`, `.DH`, `.Xor` or
@@ -809,6 +811,19 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
   | "multiset" => some ([("mun", 2)], [])
   | _ => none
 
+/-- The *union* symbols of an equational builtin: associative and commutative, with no further
+equation.  The attacker takes such a symbol's applications apart by Tamarin's `d_union`
+(`AttackerRules.kdUnionRule`), which the builtins with cancellation (`diffie-hellman`, `xor`)
+do not have. -/
+def unionBuiltin : String → List String
+  | "multiset" => ["mun"]
+  | _ => []
+
+/-- The model's union symbols, as the generated code names them: `unionSymbols` under a builtin
+that has one (`multiset`), the empty list otherwise. -/
+def unionSymbolsName (tables : Tables) : String :=
+  if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
+
 /-- Tamarin 1.10's subterm-convergent builtins: the symbols each declares (in `Fun` order)
 and its equations, spelled exactly as Tamarin's `Term.Builtin` modules state them (the
 theory `tamarin-prover` prints for a model with these builtins). -/
@@ -928,12 +943,11 @@ def normalProofs (theory : Option String) (ground : Bool := false) :
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
 merges of two slots that log one `KU` or conclude one `KD` (`{registry}_mergeFacts`).  `split`
-names the model's protocol rules, its theory symbols, its union symbols (none so far) and the
-proof that the registry's normalizer brings no argument-wise head to the root
-(`GTheory.KeepsArgwiseRoots`): where the kernel accepts that proof (a model without an
-equational builtin, one over multiset union, and a ground layer over one of them), the evidence
-also has the checker over its non-redundant traces split a logged `KU` of a pair eagerly
-(`Builtin.evidence`,
+names the model's protocol rules, its theory symbols, its union symbols and the proof that the
+registry's normalizer brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`):
+where the kernel accepts that proof (a model without an equational builtin, one over multiset
+union, and a ground layer over one of them), the evidence also has the checker over its
+non-redundant traces split a logged `KU` of a pair eagerly (`Builtin.evidence`,
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
 has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
 construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A model with
@@ -1031,8 +1045,9 @@ def noDerivedSources (registry why : String) : CommandElabM Unit := do
       instance."
 
 /-- Why a model over an equational builtin gets no derived sources: the derivation reads every
-`KD` fact as a deconstruction of an output, which the builtin's theory-deconstruction rules
-(`d_exp`, `d_xor`) break.  Such a model registers sources of its own. -/
+`KD` fact as a deconstruction of an output by a destructor equation, which the builtin's
+theory-deconstruction rules (`d_exp`, `d_xor`) and union deconstruction (`d_union`) break.
+Such a model registers sources of its own. -/
 def builtinWhy (tables : Tables) : String :=
   s!"the derivation is for models without an equational builtin, and this one has \
     `{tables.theory.getD ""}`"
@@ -1140,9 +1155,10 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
   let thys := if tables.theory.isNone then "[]" else "builtinSymbols"
+  let unions := unionSymbolsName tables
   emitRedundancyCriteria "baseRegistry"
-    (ruleNames, thys, "[]", rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
-  emitRedundancyCriteria "registry" (ruleNames, thys, "[]",
+    (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
+  emitRedundancyCriteria "registry" (ruleNames, thys, unions,
     "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
@@ -1269,17 +1285,24 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- attacker also gets the theory-deconstruction rules `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]`
   -- for its symbols (`AttackerRules.kdTheoryRule`: Tamarin's `d_exp`/`d_xor`), so the
   -- registry passes them to `defaultAttackerRules`.  A model without a builtin passes
-  -- nothing, and gets no theory-deconstruction rule.
+  -- nothing, and gets no theory-deconstruction rule.  Under `multiset` the registry also
+  -- passes the union symbol, for the union deconstruction `[KD (x ++ y)] --> [KD x]`
+  -- (`AttackerRules.kdUnionRule`: Tamarin's `d_union`).
   let builtinSyms : List String :=
     match tables.theory.bind equationalBuiltin with
     | some (syms, _) => syms.map (·.1)
     | none => []
+  let unionSyms : List String := (tables.theory.map unionBuiltin).getD []
   let attackerRules ←
     if builtinSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms"
     else do
       emitCmd ("def builtinSymbols : List Fun := [" ++
         String.intercalate ", " (builtinSyms.map (fun c => s!".{ctorId c}")) ++ "]")
-      pure "defaultAttackerRules protocolSig axioms builtinSymbols"
+      if unionSyms.isEmpty then pure "defaultAttackerRules protocolSig axioms builtinSymbols"
+      else do
+        emitCmd ("def unionSymbols : List Fun := [" ++
+          String.intercalate ", " (unionSyms.map (fun c => s!".{ctorId c}")) ++ "]")
+        pure "defaultAttackerRules protocolSig axioms builtinSymbols unionSymbols"
   if tables.theory == some "diffie-hellman" then
     emitCmd "def theorySymbols : Tamalean.Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
@@ -1322,7 +1345,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, if tables.theory.isNone then "[]" else "builtinSymbols",
-      "[]", rootsProof tables.theory "rtheory") (normalProofs tables.theory)
+      unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
   -- Its default sources, derived from the registry, for a model without an equational builtin.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
   else noDerivedSources "registry" (builtinWhy tables)

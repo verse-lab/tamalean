@@ -39,6 +39,17 @@ facts that never carry an exposing value (`cleanPositions`, a greatest fixpoint)
 state-carried public names and other rules' nonces do not become terminal.  The check that
 every site is classified (`coverCheck`) is decided when the source is used.
 
+## Union deconstruction is not followed
+
+A site is a back-edge when a followed premise certainly inherits its exposure, which the
+analysis knows along argument-wise heads only (`strictSites`).  The attacker's union
+deconstruction, `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`, in every model over
+multiset union), concludes a part of a premise under a head that is not argument-wise.  Its site
+`x` is therefore no back-edge, and no terminal site either (the rule is no output), so the check
+fails on every such model: the analysis rejects it, and gives it no source.  Following the name
+into the union needs the converse of `ExposureLaw` at the union, that the multiset exposes what
+a sub-multiset exposes, with a gate saying at which heads it holds.
+
 The proofs about these definitions are in `ExposureCoverSound.lean`.
 -/
 

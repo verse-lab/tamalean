@@ -1,3 +1,5 @@
+import Tamalean.Test.Attacker.UnionGap
+import Tamalean.Test.Attacker.UnionGapBefore
 import Tamalean.Test.Attacker.XorGap
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser

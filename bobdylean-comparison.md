@@ -80,7 +80,9 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from analyses checked over every rule
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
-  `KeyedOrigin.lean`).
+  `KeyedOrigin.lean`). A model over multiset union gets none of them yet: its attacker
+  takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and these
+  analyses do not follow that rule (`LIMITATIONS.md` §3).
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".
