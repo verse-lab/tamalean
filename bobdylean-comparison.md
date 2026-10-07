@@ -80,12 +80,14 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from analyses checked over every rule
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
-  `KeyedOrigin.lean`). A model over multiset union gets none of them yet: its attacker
-  takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and these
-  analyses do not follow that rule (`LIMITATIONS.md` §3). Its attacker rules are
-  Tamarin's, and its redundancy criteria state Tamarin's reading of the `KU` of a union
-  (the elements of a known union are known before it, `RedundancyUnion.lean`), so what
-  it lacks is the sources, not the model.
+  `KeyedOrigin.lean`). A model over multiset union gets the first from the frontend: its
+  attacker takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and the
+  exposure analysis follows that rule by the converse of the carrier's exposure law at a
+  union (`Exposure.UnionExposure`). Its attacker rules are Tamarin's, and its redundancy
+  criteria state Tamarin's reading of the `KU` of a union (the elements of a known union
+  are known before it, `RedundancyUnion.lean`), which the plan search applies. What it
+  lacks is the other sources: none follows a deconstruction under a key, and none covers
+  the `KU` of an application other than a pair or a union (`LIMITATIONS.md` §3).
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".

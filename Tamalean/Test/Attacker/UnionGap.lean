@@ -49,14 +49,15 @@ What is checked here:
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
-* the attack, and that `certify` does not prove the lemma;
+* the attack, and that `certify` does not prove the lemma: its search ends with nothing left to
+  do, at a leaf from which it builds no trace;
 * what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
   elements, and the checker's evidence for them (with a ground equation too), and its registry
   has the shape the producer classifications and the induction over attacker knowledge are
   stated for;
 * the exposure analysis, which follows the union deconstruction with the model's union symbol
   and names `R`'s output as the place where `~s` reaches the attacker, and rejects the model
-  without it;
+  without it; its sources are the model's default sources, which the frontend registers;
 * the proofs' axioms.
 -/
 
@@ -290,13 +291,17 @@ example : ¬ Lemmas.secret_s := by
 example (h : Lemmas.secret_s) : False := secret_s_attack h
 
 /-!
-`certify` does not prove it either.  It builds no attack: it stops for want of a source for the
-attacker's `KU(~s)`, since the frontend derives no sources for a model over an equational
-builtin.
+`certify` does not prove it either.  The model's default sources are the exposure analysis's
+(below), whose one case for the attacker's `KU(~s)` is that `R` sent `~s ++ 'a'`.  That is what
+happens in the attack, and nothing contradicts it: the search ends with nothing left to do, a
+candidate attack.  It reports no attack: a trace is built from the derivations the source cases
+record, and this case records none (the derivation is the union deconstruction and a `coerce`).
+The attack above is supplied by hand.
 -/
 
 /--
-error: certify: no source for the attacker fact KU(~?0) at #2
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+attack extraction: no trace could be built from this leaf: the step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
 set_option maxRecDepth 8000 in
@@ -406,6 +411,17 @@ example : (registry.rules.filter fun r => !Exposure.ruleCheck registry.theory.ar
 example : (Exposure.exposureTable registry.theory.argwise unionOpen [] registry.rules).length =
     0 := by
   decide
+
+/-- **The frontend registers the analysis's sources as the model's default sources**, with the
+table as data: `~s` reaches the attacker through `R`'s output `~s ++ 'a'`. -/
+example : DefaultSources.sources (registry := registry) = [registry_exposureSource] := rfl
+
+example : registry_exposureOpen = unionOpen := rfl
+
+example : registry_exposureTable =
+    [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .concrete (.const "a")], ⟨0⟩)]⟩] := rfl
+
+example : CertifiedSources [registry_exposureSource] := inferInstance
 
 /-! ## Axioms -/
 

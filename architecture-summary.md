@@ -76,7 +76,11 @@ model without an equational
 builtin or ground equations, the merges, for every model, and deconstruction before
 construction, for a model without an equational builtin or ground equations. A model
 over multiset union registers them with union elements on top (`Builtin.unionCriteria`):
-the elements of a known union are known before it. The
+the elements of a known union are known before it, and `certify`'s search splits a logged
+`KU` of a union into its elements' as soon as it appears. Such a model's default sources
+are the exposure analysis's (`ExposureCover.lean`), which the frontend registers: the
+analysis follows a name through the attacker's union deconstruction by the converse of the
+carrier's exposure law at a union (`Exposure.UnionExposure`). The
 soundness of
 a lemma over every trace never depends on the criteria.
 
@@ -341,8 +345,9 @@ finds one attack so far, Tamarin's on the xor pair-gap model
 and projects), from source cases that record a derivation through the theory's
 deconstruction rule. The other traces over Diffie-Hellman and xor are still
 written out by hand and checked in the kernel by `witness`: those models have
-no derived sources, and their leaves stop at `KU` of a hash or a signature
-(`LIMITATIONS.md` §6). Proved by hand:
+no derived sources, and their leaves stop at `KU` of a hash or a signature;
+so are those over multiset union, whose sources, the exposure analysis's,
+record no derivation (`LIMITATIONS.md` §6). Proved by hand:
 `dh.spthy`'s sources lemma `types` (induction
 over the trace) and LAK06's `noninjectiveagreementTAG` (an invariant proof). Termination
 itself is solved the Tamarin way: by *source precision*
