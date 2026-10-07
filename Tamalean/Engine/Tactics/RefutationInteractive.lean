@@ -1326,7 +1326,9 @@ reports one the kernel accepts as an attack.  An exists-trace goal, or the negat
 is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
 goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
 `¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
-the trace. -/
+the trace.  The sources need a certificate over every trace (`CertifiedSources`) or over the
+traces the criteria keep (`CertifiedSourcesOn`); without `using` they are the registry's
+`DefaultSourcesUnderCriteria`, if it has any, then its `DefaultSources`. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
@@ -1339,7 +1341,9 @@ trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the 
 redundancy criteria, and the kernel checks its plan with `checkPlan`.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
 builds no trace, and a failure whose leaf has nothing left to do points to `certify`, which
-does. -/
+does.  The sources need a certificate over every trace (`CertifiedSources`): without `using` they
+are the registry's `DefaultSources` alone, and sources certified only under the model's criteria
+are refused. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
