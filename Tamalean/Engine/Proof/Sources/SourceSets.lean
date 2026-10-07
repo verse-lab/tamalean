@@ -266,7 +266,8 @@ when it closes a goal.  These are the sources certified over every trace; a mode
 those that only its redundancy criteria make sound as `DefaultSourcesUnderCriteria`, which the
 tactics over non-redundant traces put in front of these.  The `tamarin_theory` frontend registers
 the sources it derives from the registry (`RegistrySources.derivedDefaultSources`) for every
-model without an equational builtin whose registry checks pass, at priority `mid`, so an
+model without an equational builtin whose registry checks pass, and the sources of the exposure
+analysis (`Exposure.tableSources`) for every model over multiset union, at priority `mid`, so an
 instance a model declares at the default priority overrides them.  An explicit
 `using refs` *replaces* the default (the user's refinements take priority; to
 *extend* the default instead, write `using myRefs ++ DefaultSources.sources`).
@@ -311,10 +312,11 @@ use its `DefaultSources` as they are.  The frontend registers none. -/
 class DefaultSourcesUnderCriteria (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 
-/-- **Why a model has no derived sources**: the `tamarin_theory` frontend registers this for
-every registry it derives no `DefaultSources` for, with the reason (an equational builtin, or
-the registry checks that fail).  `certify` adds it to a report that stops for want of a source
-when it ran on the raw sources alone.  It is diagnostic text: nothing reads it for a proof. -/
+/-- **Why a model has no default sources**: the `tamarin_theory` frontend registers this for
+every registry it gives no `DefaultSources`, with the reason (an equational builtin with
+cancellation, a layer of ground equations, or the registry checks that fail).  `certify` adds it
+to a report that stops for want of a source when it ran on the raw sources alone.  It is
+diagnostic text: nothing reads it for a proof. -/
 class SourcesDiagnostic (registry : GRuleRegistry Sig) where
   why : String
 

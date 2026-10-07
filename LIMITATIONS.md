@@ -468,7 +468,11 @@ What a multiset model's sources do not do, each of which stops `certify`:
   used one: `certify` reports no attack on a false secrecy lemma of a
   multiset model, and proves no exists-trace lemma there
   (`Tamalean/Test/Attacker/UnionGap.lean` has the report, and the attack by
-  `witness`).
+  `witness`). The cases that do record one over a builtin, those extracted
+  from the outputs of a name's own step through a symbol of the theory
+  (`TheoryExtraction`, which the xor models put in front of their exposure
+  source's), are not registered for a multiset model: no move through a union
+  is stated (`TheoryMove`), and the frontend adds none.
 
 The analyses and source theorems that are still stated for a registry without
 union deconstruction (`StandardWith thys`, whose union symbols default to
