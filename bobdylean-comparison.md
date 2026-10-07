@@ -82,7 +82,10 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
   `KeyedOrigin.lean`). A model over multiset union gets none of them yet: its attacker
   takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and these
-  analyses do not follow that rule (`LIMITATIONS.md` §3).
+  analyses do not follow that rule (`LIMITATIONS.md` §3). Its attacker rules are
+  Tamarin's, and its redundancy criteria state Tamarin's reading of the `KU` of a union
+  (the elements of a known union are known before it, `RedundancyUnion.lean`), so what
+  it lacks is the sources, not the model.
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".
