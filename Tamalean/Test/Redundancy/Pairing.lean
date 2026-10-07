@@ -232,7 +232,7 @@ example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra)
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) coerceCtx
     (by decide)
 
 /-! ## A pair behind a variable
@@ -285,7 +285,7 @@ example : checkPlanR registry [] criteria.checkerData
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra)
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra)
     coercePairCtx (by decide)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/

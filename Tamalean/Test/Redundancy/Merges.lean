@@ -205,7 +205,7 @@ private def distinctCtx : Ctx S := Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuCtx
 
 theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt distinctCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
     (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) distinctCtx (by decide)
 
 /-- Over every trace no plan of this shape checks. -/
@@ -275,7 +275,7 @@ message at two steps. -/
 theorem kuDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) :
     ¬ CtxRealized registry dt (Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
     (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) _ (by decide)
 
 /-- Two steps that conclude `KD(?0)` and `KD(h(?1))`, with `?0 = h(?1)`. -/

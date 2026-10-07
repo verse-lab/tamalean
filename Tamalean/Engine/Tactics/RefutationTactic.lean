@@ -941,24 +941,53 @@ def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) :=
 certificate instance names the data it certifies (a model's list of sources, a lemma's
 constructor), while the tactics may hold the data under another name (`DefaultSources.sources`
 names its instance's list, a constant names its value).  Each round unfolds the head of `e` once
-(a class projection of an instance, else a definition), at most `fuel` times. -/
-partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
-  let inst? ← synthInstance? (← mkAppM cls #[e])
+(a class projection of an instance, else a definition), at most `fuel` times.  `pre` are the
+arguments the class takes before `e` (the traces a certificate over a set of traces is
+about). -/
+partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) (pre : Array Expr := #[]) :
+    MetaM (Option Expr) := do
+  let inst? ← synthInstance? (← mkAppM cls (pre.push e))
   if inst?.isSome || fuel == 0 then return inst?
   let proj? ← unfoldProjInst? e
   let next? ← if proj?.isSome then pure (proj?.map (·.headBeta)) else unfoldDefinition? e
-  next?.elim (pure none) fun e' => findCertificate cls e' (fuel - 1)
+  next?.elim (pure none) fun e' => findCertificate cls e' (fuel - 1) pre
 
-/-- **The certificate of the source refinements `refs`**, a proof of `∀ r ∈ refs, r.Sound`: the
-hypothesis the checker's soundness theorems take.  It is found as an instance of
-`CertifiedSources` (`findCertificate`); a list without one is an error, which says how to
-register it. -/
+/-- **The certificate of the source refinements `refs` over every trace**, a proof of
+`∀ r ∈ refs, r.Sound`: the hypothesis the soundness theorems of the checker over every trace
+take.  It is found as an instance of `CertifiedSources` (`findCertificate`); a list without one
+is an error, which says how to register it. -/
 def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
   let inst ← (← findCertificate `Tamalean.Core.CertifiedSources refsExpr).getDM <| throwError
     "no certificate for the source refinements{indentExpr refsExpr}\n\
       A proof needs one: register `instance : CertifiedSources <list> := ⟨<its soundness>⟩` \
       for the list (or for the list a `DefaultSources` instance names)."
   mkAppOptM `Tamalean.Core.CertifiedSources.sound #[none, none, some refsExpr, some inst]
+
+/-- **The certificate of the source refinements `refs` over the traces the criteria `R` keep**, a
+proof of `∀ r ∈ refs, r.SoundOn R.NonRedundant`: the hypothesis the soundness theorems of the
+checker over non-redundant traces take.  Either certificate gives it: one over every trace (an
+instance of `CertifiedSources`, through `CertifiedSources.soundOn`), or one over the traces `R`
+keeps (an instance of `CertifiedSourcesOn R.NonRedundant`), each found as `findCertificate` finds
+it; and so does an append of lists that have it (`SourceRefinement.soundOn_append`).  A list
+without one is an error, which says how to register either. -/
+partial def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
+  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+  if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
+    return ← mkAppOptM `Tamalean.Core.CertifiedSources.soundOn
+      #[none, none, some NR, some refsExpr, some inst]
+  if let some inst ← findCertificate `Tamalean.Core.CertifiedSourcesOn refsExpr (pre := #[NR]) then
+    return ← mkAppOptM `Tamalean.Core.CertifiedSourcesOn.sound
+      #[none, none, some NR, some refsExpr, some inst]
+  if refsExpr.isAppOfArity ``HAppend.hAppend 6 then
+    let args := refsExpr.getAppArgs
+    return ← mkAppM `Tamalean.Core.SourceRefinement.soundOn_append
+      #[← sourcesCertificateOn R args[4]!, ← sourcesCertificateOn R args[5]!]
+  throwError "no certificate for the source refinements{indentExpr refsExpr}\n\
+    A proof over non-redundant traces needs one: register \
+    `instance : CertifiedSources <list> := ⟨<its soundness>⟩` for a list that is sound over every \
+    trace, or `instance : CertifiedSourcesOn <criteria>.NonRedundant <list> := ⟨<its soundness>⟩` \
+    for a list that is sound over the traces the criteria keep (or for the list a \
+    `DefaultSources` instance names)."
 
 /-- An entered goal, reflected into its seed context. -/
 structure ReflectedSeed where
@@ -1149,9 +1178,9 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
           (`check_open_partial` exposes the leaves the plan leaves open)"
       else
         throwError "check: plan evaluation got stuck at{indentExpr v}"
-    let hrefs ← sourcesCertificate refsExpr
+    let hrefs ← sourcesCertificateOn R refsExpr
     s.close fun real => do
-      mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, hrefs, R,
+      mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, R, hrefs,
         ← mkValidTrace registry s.dt s.htr s.hfu, .fvar hn, planExpr, seed, hchk, real]
 
 /-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over
@@ -1160,7 +1189,8 @@ non-redundant traces, by the plan `plan`, which the kernel checks over non-redun
 the bridge does not apply.  Without `using`, with the registry's registered `DefaultSources` (the
 raw auto-computed sources if the protocol registered none); with it, with the certified source
 refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either list needs
-its certificate (`CertifiedSources`). -/
+a certificate: over every trace (`CertifiedSources`), or over the traces the criteria keep
+(`CertifiedSourcesOn`). -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
 macro_rules
@@ -1379,12 +1409,12 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
     -- kernel when the declaration is accepted (the hint below); checking here
     -- too would run the full spine evaluation one extra time
     let hclosed ← mkExpectedTypeHint acc closedTy
-    let hrefs ← sourcesCertificate refsExpr
+    let hrefs ← sourcesCertificateOn R refsExpr
     -- by_contra wrapper, as in `check`: the leaf goals are made outside it, so they do not
     -- capture the negated goal
     s.close fun real => do
       mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
-        #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
+        #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
           seed, planExpr, hclosed, real]
     pure (leafMVars, hn)
   -- interactive mode: leave the raw reflected leaf obligations as goals

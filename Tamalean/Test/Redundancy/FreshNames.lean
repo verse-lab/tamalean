@@ -187,7 +187,7 @@ example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = 
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) coerceCtx
     (by decide)
 
 /-! ## Terms that are not ground
@@ -251,12 +251,12 @@ example : checkPlanR registry [] criteria.checkerData
 
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) kdPublicCtx
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) kdPublicCtx
     (by decide)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) kdDefCtx
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) kdDefCtx
     (by decide)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/

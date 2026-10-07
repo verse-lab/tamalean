@@ -288,21 +288,24 @@ allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certif
 through it.  Under `tamalean.nativeCheck` compiled code proves the premise instead
 (`nativeCheckPlan`).
 
-The leaf is one entered over non-redundant traces, with `hnonredundant` in scope.  With
-`overEveryTrace`, which `certify_all_traces` alone passes, it is one entered over every trace,
-and the plan is checked with `checkPlan`, through `checkPlan_sound`. -/
+The leaf is one entered over non-redundant traces, with `hnonredundant` in scope: the sources
+need a certificate over every trace or over the traces its criteria keep
+(`sourcesCertificateOn`).  With `overEveryTrace`, which `certify_all_traces` alone passes, it is
+one entered over every trace, the plan is checked with `checkPlan`, through `checkPlan_sound`, and
+the sources need a certificate over every trace (`sourcesCertificate`). -/
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr planExpr : Expr) (overEveryTrace : Bool := false) : MetaM Unit := do
   let prove := fun (chk : Expr) => do
     if tamalean.nativeCheck.get (← getOptions) then nativeCheckPlan chk
     else pure (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-  let hrefs ← sourcesCertificate refsExpr
   if overEveryTrace then
+    let hrefs ← sourcesCertificate refsExpr
     let hchk ← prove (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
     g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlan_sound)
       #[sig, registry, refsExpr, hrefs, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
     return
   let (R, hn) ← recoverNonRedundantHyp
+  let hrefs ← sourcesCertificateOn R refsExpr
   -- the checker's evidence for the criteria (`ReductionEvidence`), and its certificate
   let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
   let evs ← synthInstance
@@ -311,7 +314,7 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   let hchk ← prove (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, D, ctx, planExpr])
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlanR_sound)
-    #[sig, registry, refsExpr, hrefs, R, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
+    #[sig, registry, refsExpr, R, hrefs, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
       .fvar hn, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
@@ -342,9 +345,9 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     mvars := mvars.push m.mvarId!
     pfs := pfs.push m
   let hcases ← mkMemForall registry dt sig litCtxs pfs
-  let hrefs ← sourcesCertificate refsExpr
+  let hrefs ← sourcesCertificateOn R refsExpr
   g.assign (← mkAppM `Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step
-    #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
+    #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
       litList, hred, hcases])
   return mvars.toList
 

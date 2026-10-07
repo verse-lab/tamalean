@@ -237,7 +237,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequal
 /-- So no trace without equality checks realizes the context. -/
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) checkCtx
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) checkCtx
     (by decide)
 
 /-! ## Which proofs go through the bridge -/
