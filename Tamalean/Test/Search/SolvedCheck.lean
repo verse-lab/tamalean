@@ -29,10 +29,12 @@ This file has
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
   the same tables, and a leaf the search is stuck at, in which one step takes a fresh name
   twice;
-* **two leaves that are not solved for a gap the search is known to have**, with the report of
+* **a leaf that is not solved for a gap the search is known to have**, with the report of
   `certify`: two consumers of one linear fact that a single step concludes, where the search's
-  move does not converge; and two instances of one rule at one step that no reduction equates,
-  where the search is stuck.
+  move does not converge;
+* **two instances of one rule at one step** that no reduction of the search equates, and the
+  construction does: the check reads the leaf as the construction does, the leaf is solved, and
+  `certify` prints the attack.
 -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
@@ -97,12 +99,22 @@ private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk 
 #guard failure twoRules matches some (.twoRules ..)
 #guard !leafCloses registry twoRules
 
-/-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for two agents. -/
+/-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
+and `b`: the two instances cannot agree in their second parameter. -/
 private def twoInstances : Certificate S :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, constP "a", mv 2]⟩,
+      ⟨⟨0⟩, registerPsk, [mv 0, constP "b", mv 2]⟩] }
 
 #guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] twoInstances matches
   some (.twoInstances ..)
+
+/-- The same for two agents the leaf leaves open: the construction equates them, parameter by
+parameter (`instanceEquations`), and the check reads the context as the construction does. -/
+private def oneInstance : Certificate S :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
+
+#guard !(failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
+  some (.twoInstances ..))
 
 /-! ### The layout -/
 
@@ -469,14 +481,21 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
 end Tamalean.Test.Search.LeafMoves.Quiet
 
 /-! `Tamalean/Test/Search/DeadEnds.lean` and `DeadEndsXor.lean`: two models over xor, outside
-the fragment the check is designed for: they have no derived sources, and no source case solves
-the attacker's knowledge. -/
+the fragment the check is designed for.  The frontend derives no sources for them, and each
+registers its own. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Xor
 
 open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
 
 set_option maxRecDepth 8000
+
+/-! The pair gap on the raw sources, which a model has when it registers none: no source case
+solves the attacker's knowledge of the secret. -/
+
+section Raw
+
+local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]⟩
 
 /--
 error: 1 open leaf
@@ -490,6 +509,30 @@ although the check rejects them: 0
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   solved_table
+
+end Raw
+
+/-! The pair gap with the sources its model registers (`Tamalean/Test/Attacker/XorGap.lean`),
+whose cases record derivations through xor: `certify` finds the attack there.  The rule has
+three `Fr` premises and two outputs, so two steps of it that the search identifies keep two
+instances, which the construction equates parameter by parameter
+(`SolvedForm.instanceEquations`); the check reads a leaf as the construction does.  The search
+leaves 407 leaves open, so the table is the summary of the sweep at the default fuel: one leaf
+is solved, the one with the attack. -/
+
+/--
+error:   fuel 26: 407 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 407 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  solved_sweep 26 26
+
+/-! LAK06, whose source refines the attacker's knowledge of an honest fresh name only: nothing
+explains his knowledge of a hash. -/
 
 /--
 error: 1 open leaf
@@ -845,9 +888,10 @@ end Tamalean.Test.Search.SolvedCheck.Vault
 A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
 their equality: two instances of `R` at one step.  A context records that a fact is a premise of
 a step, not which one, so `instanceEq` equates neither `In` of one instance with an `In` of the
-other (the rule has two patterns either can be an instance of), and the two instances stay two.
-Tamarin unifies them position by position.  The leaf is not solved, the search has no move for
-it, and the report says that it is stuck there, and why. -/
+other (the rule has two patterns either can be an instance of), and the leaf keeps two
+instances.  Tamarin unifies them position by position, and so does the trace's construction,
+parameter by parameter (`SolvedForm.instanceEquations`).  The check reads the leaf as the
+construction does: the leaf is solved, and `certify` prints the attack. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 
@@ -868,8 +912,7 @@ open Tamalean.Core
 
 /--
 error: 1 open leaf
-  1. not solved (classes and instances: #1 and #0 are one step, with two instances of R): builds no
-(the leaf identifies the steps at #1 (R) and #0 (R), and gives them two instances)
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
 although the check rejects them: 0
 -/
@@ -878,41 +921,17 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
   solved_table
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
-(classes and instances: #1 and #0 are one step, with two instances of R)
-  a known gap: `instanceEq` equates two recorded facts of one step only when its rule has a single
-pattern that either can be an instance of, and here the rule has two of one shape, and the context
-does not record which of them a fact is
-attack extraction: no trace could be built from this leaf: the leaf identifies the steps at #1 (R)
-and #0 (R), and gives them two instances
-path from the goal (6 steps):
-  1. Act(~?0) consumes Fr(~?0) from the state
-  2. `origin Act 1` — the step that emitted Act(~?0) → R at #0
-  3. the step that emitted Act(~?0) at #1 → R at #1
-  4. `chase In 1` — case-split the sources of In(?5) → isend at #2
-  5. `chase In 2` — case-split the sources of In(?6) → isend at #3
-  6. `chase Fr 1` — case-split the sources of Fr(~?0) → fr at #4
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #2  isend
-    consumes: KU(?5)
-    actions:  K(?5)
-    ⤷ before #0  [In(?5) ?, In(?6) ?, In(?2) ?, In(?3) ?]
-■ #3  isend
-    consumes: KU(?6)
-    actions:  K(?6)
-    ⤷ before #0  [In(?5) ?, In(?6) ?, In(?2) ?, In(?3) ?]
-■ #4  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0)]
-■ #0 = #1  R
-    consumes: Fr(~?0), In(?5), In(?6), In(?2), In(?3)
-    actions:  Act(~?0)
-other goals of this leaf that are not solved:
-  In(?2) at #0: chaseBound reached
-  In(?3) at #0: chaseBound reached
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
-<n>`/`close_suffix`, or `refute`.)
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a
+trace of the model that violates the lemma
+attack trace (8 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+  2. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  3. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
+  4. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
+  5. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  6. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
 -/
 #guard_msgs in
 example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by

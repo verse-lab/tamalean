@@ -764,7 +764,9 @@ Limitations:
   `SolvedForm.solvedB` (`Tamalean/Engine/Search/SolvedCheck.lean`), a Boolean,
   total and structural test of its context and of its certificate (the instance
   of each step and the source case that solved each attacker fact, recovered
-  from the leaf's path and validated against the context). It is meant to say
+  from the leaf's path and validated against the context). The context is read
+  as the construction reads it: with the equations that make two instances of
+  one rule at one step agree (attack extraction, below). It is meant to say
   that the leaf describes a non-redundant trace that the trace's construction
   builds. **That is not proved**: the check is the definition on which a
   solved-form theorem (a solved leaf has a valid non-redundant trace that
@@ -947,9 +949,13 @@ Limitations:
   solved check's failing condition in brackets):
   - two instances of one rule at one step that differ in a parameter which
     occurs only in premises, actions or conclusions the rule has two patterns
-    for that no clash tells apart: the leaf keeps them two, and a trace is
-    built from it only if they agree position by position (attack extraction,
-    above); otherwise the leaf is not solved (classes and instances; stuck);
+    for that no clash tells apart: the leaf keeps them two. The trace's
+    construction equates them position by position (attack extraction, above),
+    and the solved check reads the leaf with those equations: where the two
+    agree so, they are one instance, and the leaf can be solved
+    (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
+    whose attack `certify` prints, and the xor pair-gap model); where they do
+    not, the leaf is not solved (classes and instances; stuck);
   - one step that takes one fresh name at two of its premises, as when two
     steps of a rule with two `Fr` premises are identified crosswise: Tamarin
     closes it, and here it is stuck (supplies). A search can end there instead

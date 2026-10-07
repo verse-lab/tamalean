@@ -23,6 +23,14 @@ case that solved a fact.  So the conditions read the context **after its definit
 instances and the source cases from the leaf's **certificate** (`SolvedForm.Certificate`), which
 they validate against the context: a wrong certificate fails a condition.
 
+**The instances of one step.**  Two steps a leaf identifies are one step of a trace, and Tamarin
+equates their rule instances, fact by fact in the rule's order (`solveRuleEqs`).  The search
+equates what the two record where the rule has a single pattern for a fact
+(`Reduction.conclusionEq`, `Reduction.instanceEq`), and the construction equates the rest,
+parameter by parameter (`instanceEquations`).  The conditions read the context as the
+construction does, with these equations: two instances they make one are one, and a condition
+that fails only once they are one fails.  The search has no move that adds them.
+
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
 
@@ -31,8 +39,9 @@ Tamarin's counterpart:
    term resolves to.  Tamarin: the equation store is solved (`S_≈`), no negated equation is
    false (`S_{¬,≈}`), and unification is sorted.
 2. **Classes and instances.**  No negated equality of two slots of one class; the steps of a
-   class have one rule, and one instance of it.  Tamarin: time-point equalities are substituted
-   (`S_≐`, `S_{¬,≐}`), and a node has one rule instance (`U_lbl`: `solveRuleEqs`).
+   class have one rule, and one instance of it, once their instances are equated parameter by
+   parameter.  Tamarin: time-point equalities are substituted (`S_≐`, `S_{¬,≐}`), and a node
+   has one rule instance (`U_lbl`: `solveRuleEqs`).
 3. **The layout.**  The order the construction lays the classes out in (`layoutOrder`) follows
    every ordering of the context; every negated ordering is decided, by its slots being one
    class or by the context's orderings (`before`); and no slot lies between two the context says
@@ -133,7 +142,8 @@ inductive Failure (Sig : GProtocolSignature) where
   | sameSlot (a b : TimeMetaId)
   /-- Classes and instances: `#s` and `#t` are one step, with the rules `R` and `R'`. -/
   | twoRules (R R' : GLawfulProtocolRule Sig) (s t : TimeMetaId)
-  /-- Classes and instances: `#s` and `#t` are one step, with two instances of `R`. -/
+  /-- Classes and instances: `#s` and `#t` are one step, with two instances of `R`, which the
+  equations between the instances of one step (`instanceEquations`) do not make one. -/
   | twoInstances (R : GLawfulProtocolRule Sig) (s t : TimeMetaId)
   /-- The layout: the context orders the class of slot `a` before that of slot `b`, and the
   layout does not: its orderings have a cycle. -/
@@ -686,27 +696,31 @@ def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
 /-- **The first condition of the solved check that the context `ctx` fails**, with its
 certificate `cert`, the criteria's data `D` and the seeded lemmas `lemmas` (as the context has
 them); `none` when it is solved.  The conditions are tested in the order of the module's
-description. -/
+description, on the context as the construction reads it: with the equations that make the
+instances of one step agree (`instanceEquations`).  Those equations are not the leaf's, and
+the first condition does not test them: two instances they leave two fail the second. -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig) :
     Option (Failure Sig) :=
-  let v := View.of registry ctx cert
+  -- the context as the construction reads it: the instances of one step are one
+  let read := instanceEquations ctx cert ++ ctx
+  let v := View.of registry read cert
   firstOf
     [fun _ => equationFailure registry v ctx,
-     fun _ => classFailure v ctx,
-     fun _ => layoutFailure v ctx,
-     fun _ => instanceFailure registry v ctx,
-     fun _ => supplyFailure registry v ctx,
-     fun _ => actionFailure v ctx,
-     fun _ => explainedFailure registry v ctx cert,
-     fun _ => formulaFailure registry lemmas ctx,
+     fun _ => classFailure v read,
+     fun _ => layoutFailure v read,
+     fun _ => instanceFailure registry v read,
+     fun _ => supplyFailure registry v read,
+     fun _ => actionFailure v read,
+     fun _ => explainedFailure registry v read cert,
+     fun _ => formulaFailure registry lemmas read,
      fun _ =>
-       let r := Resolved.of registry ctx
+       let r := Resolved.of registry read
        firstOf
-         [fun _ => pairingFailure registry D v ctx r,
-          fun _ => freshNamesFailure D v ctx,
-          fun _ => mergeFailure registry D v ctx r,
-          fun _ => orderFailure registry D v ctx r],
+         [fun _ => pairingFailure registry D v read r,
+          fun _ => freshNamesFailure D v read,
+          fun _ => mergeFailure registry D v read r,
+          fun _ => orderFailure registry D v read r],
      fun _ => match buildFrom registry D ctx cert with
        | .ok _ => none
        | .error why => some (.blocked why)]

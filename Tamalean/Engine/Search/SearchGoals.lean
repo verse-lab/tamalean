@@ -66,9 +66,11 @@ recognizes.  Among those: a cycle among its orderings through its slot equalitie
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
 that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
 still be contradictory in a way no closer recognizes and no move leads away from: two instances
-of one rule at one step that differ in a parameter of two premises no clash tells apart
+of one rule at one step that cannot agree in a parameter of two premises no clash tells apart
 (`instanceEq` equates neither), or one step that takes one fresh name at two premises.  The
-check rejects such a leaf, and the report says that the search is stuck there.
+check rejects such a leaf, and the report says that the search is stuck there.  Two such
+instances that can agree are one to the check, as they are to the trace's construction
+(`SolvedForm.instanceEquations`).
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, (a chain from a
@@ -696,9 +698,10 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
 
 /-- **Why the search is stuck** at a failure it has no move for, where that is a known gap. -/
 def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig → Option String
-  | .twoInstances .. => some "a known gap: `instanceEq` equates two recorded facts of one step \
-      only when its rule has a single pattern that either can be an instance of, and here the \
-      rule has two of one shape, and the context does not record which of them a fact is"
+  | .twoInstances .. => some "a known gap: the two instances do not agree parameter by \
+      parameter, and `instanceEq` equates two recorded facts of one step only when its rule has \
+      a single pattern that either can be an instance of: the context does not record which of \
+      a rule's patterns a fact is"
   | .twoRules _ _ s t =>
       if ctx.contains (Constraint.eqIdx s t) then none
       else some "a known gap: the closer for two rules at one step reads a single equality of \

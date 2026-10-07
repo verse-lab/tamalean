@@ -18,9 +18,10 @@ open,
   as `certify` has it evaluated before it reports an attack);
 * **non-redundant**: whether the built-in redundancy criteria keep the trace
   (`Witness.nonRedundantB`, with the data of the model's criteria);
-* **realizes**: whether the trace realizes the leaf: the leaf's valuation (`SolvedForm.valuation`)
-  and some time points satisfy every constraint of its context, as `Constraint.holds` reads them
-  (`realizes`).
+* **realizes**: whether the trace realizes the leaf: the construction's valuation
+  (`SolvedForm.valuation`, of the leaf's context with the equations that make the instances of
+  one step agree, `SolvedForm.instanceEquations`) and some time points satisfy every constraint
+  of the leaf's context, as `Constraint.holds` reads them (`realizes`).
 
 A leaf the check accepts must have all four: the table's last line says whether that holds, and
 a pinned table fails when it does not.  The converse does not hold, and the table marks the
@@ -168,11 +169,12 @@ def timePoints (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD S
   ((assign cls binary final cands []).run 20000).1
 
 /-- **Whether a witness realizes a leaf**, in a word: `yes` when time points are found at which
-every constraint of the context holds under the leaf's valuation; else `no`, with the first
-constraint that fails wherever its class is placed, or that fails at the points the orderings
-alone give. -/
-def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig)) : String :=
-  let tv := SolvedForm.valuation registry ctx
+every constraint of the context `ctx` holds under the construction's valuation, that of `read`,
+the context as the construction reads it; else `no`, with the first constraint that fails
+wherever its class is placed, or that fails at the points the orderings alone give. -/
+def realizes (registry : GRuleRegistry Sig) (ctx read : Ctx Sig) (w : List (StepD Sig)) :
+    String :=
+  let tv := SolvedForm.valuation registry read
   match timePoints registry ctx w tv with
   | some _ => "yes"
   | none =>
@@ -227,13 +229,17 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
         let (pr, raw) := leafPrinters registry l.ctx
         let failure := (SolvedForm.leafFailure registry refs D seeded l).map
           (failureText pr raw l.ctx)
+        -- the context as the construction reads it
+        let read := match SolvedForm.certificate registry refs l with
+          | .ok cert => SolvedForm.instanceEquations l.ctx cert ++ l.ctx
+          | .error _ => l.ctx
         match SolvedForm.build registry refs D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
         | .ok w =>
             { fuelOut := l.fuelOut, failure, unbuilt := none
               checks := Witness.check registry ψ w
               nonRedundant := nonRedundantB registry D w
-              realizes := realizes registry l.ctx w
+              realizes := realizes registry l.ctx read w
               witness := encodeWitness w }
 
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
