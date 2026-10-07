@@ -127,15 +127,19 @@ right-hand side.
 
 ## 3. Trust, kernel and axioms
 
-* **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of
-  `checkPlanR … = true`, the checker over non-redundant traces (`checkPlan … = true` for
-  `certify_all_traces`, which proves over every trace): a `decide` proof in `check`
-  (`RefutationTactic.lean:1161-1163`, first evaluated via `Kernel.whnf`, `kernelWhnf` at
-  `:161`), and `Eq.refl true` in the tactics that close a leaf with a plan — `certify`,
-  `certify_all_traces`, `certify_leaf`, `refute`, `close_suffix`, `rclose`, bare `chase`
-  when it closes the leaf (`closeWithPlan`, `RefutationInteractive.lean:294-315`). A single
+* **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of a
+  checker: of `checkLeafPlan … = some leaves` for a plan of the search, with an explicit leaf
+  for every case, in the tactics that close a leaf with one — `certify`, `certify_leaf`,
+  `refute`, `close_suffix`, bare `chase` when it closes the leaf (`Eq.refl`, in
+  `closeWithLeafPlan`, `RefutationInteractive.lean:629-688`), whose leaves hinted to Lean's
+  context are then closed by `omega` and `grind`, one auxiliary theorem each, which the kernel
+  checks too; of `checkPlanR … = true`, the checker over non-redundant traces, for a supplied plan
+  and `rclose` (`checkPlan … = true` for `certify_all_traces`, which proves over every trace): a
+  `decide` proof in `check` (`RefutationTactic.lean:1235-1237`, first evaluated via
+  `Kernel.whnf`, `kernelWhnf` at `:162`), and `Eq.refl true` in `rclose` and
+  `certify_all_traces` (`closeWithPlan`, `RefutationInteractive.lean:275-298`). A single
   step (`rstep`, `chase`, `origin`, `collide`) proves its `checkReductionPrunedR` equation
-  by `mkDecideProof` after `kernelWhnf` (`applyReductionCore`, `:323-349`). So any
+  by `mkDecideProof` after `kernelWhnf` (`applyReductionCore`, `:305-331`). So any
   normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.

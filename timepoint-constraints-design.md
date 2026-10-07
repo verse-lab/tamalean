@@ -20,9 +20,11 @@ every leaf of every plan `certify` finds a Lean goal (578 leaves), all 22 leaves
 that the five closers on time points close first (`timeGuardClash` 18,
 `orderClash` 3, `cyclicOrder` 1; `slotEqClash` and `adjacentClash` none) closed
 so: `omega` the orderings and the cycle, `grind` the time-guarded universals,
-with no lemma beyond the adjacency's arithmetic.  `certify` itself still closes
-its leaves with those closers (decision 2 below); its leaves becoming Lean goals
-is the next step.
+with no lemma beyond the adjacency's arithmetic.  `certify` now closes the
+leaves of its plans so too, wherever its search hints a leaf to Lean's context,
+which it does for every leaf a closer on time points closes (`LIMITATIONS.md`
+§4.1); those closers stay, as part of the search's judgement that a leaf is
+closed and for `certify_all_traces`.
 
 Two decisions supersede the remaining roadmap:
 
