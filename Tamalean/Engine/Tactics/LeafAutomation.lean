@@ -19,7 +19,7 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
   rule the leaf places (`r.name = "…"`), every adjacency as arithmetic (`Leaf.adjacent_le`),
   `registry.frFromFresh` when the registry passes the decidable check, the certificates of the
   merges and the ordering the criteria's evidence enables (on a leaf over non-redundant
-  traces), and the carrier's flags its alien-head law reads.
+  traces), and the carrier's flags its laws over atoms read.
 * **The closer** (`closeRealized`) runs `omega`, then `grind` restricted to the translation
   lemmas of the proof library (the attribute `tamalean_leaf`) under a pinned configuration
   (`leafGrind`).  It is deterministic, has no fallback, and either closes the goal or fails.
@@ -81,8 +81,8 @@ private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
   the merges and the ordering their evidence enables (`KUUnique`, `KDUnique`, `KDBeforeKU`);
 * when the carrier has the open-comparison law and some symbol it does not treat as foreign,
   `T.openSubst = true` and `T.alienOpaque f = b` for every symbol of the signature, which the
-  alien-head law (`Leaf.alien_head2`) reads.  Otherwise that law cannot fire, and the leaf gets
-  none of them. -/
+  alien-head law (`Leaf.alien_head2_lin`) reads; the weak freshness law (`Leaf.norm2_fresh`)
+  reads the first.  Otherwise the alien-head law cannot fire, and the leaf gets none of them. -/
 def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     MetaM (Array (Name × Expr × Expr)) := do
   let mut facts := #[]
@@ -467,9 +467,9 @@ def leafHeartbeats : Nat := 400000
 with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
 a change of `grind`'s defaults does not change which leaves close.  The limits matter where the
 theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of MinimalPSK's
-plans still closes, but 14 of the 72 leaves of the Diffie–Hellman plans that close here do not,
-10 of them clashes of heads through the alien-head law.  `-abstractProof`: the leaf tactics make
-the whole leaf one auxiliary theorem. -/
+plans still closes, but 5 of the 83 leaves of the Diffie–Hellman plans that close here do not,
+2 clashes of heads through the alien-head law and 3 that the weak freshness law closes.
+`-abstractProof`: the leaf tactics make the whole leaf one auxiliary theorem. -/
 def leafGrind : MetaM (TSyntax `tactic) :=
   `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
       only [$(mkIdent `tamalean_leaf):ident])

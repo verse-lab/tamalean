@@ -952,30 +952,33 @@ are the constraints' meaning; no `simp` runs. `omega` runs first, then `grind`
 with the translation lemmas of the attribute `tamalean_leaf` only
 (`Leaves/Lemmas.lean`: one rule per step, a step's premises and conclusions in
 the states around it, sorts, the uniqueness of fresh names, the criteria's
-merges and ordering, the carrier's alien-head law, sizes) and its limits
-pinned. The tactics may fail; what they produce, the kernel checks.
+merges and ordering, the carrier's alien-head and weak freshness laws over
+atoms, sizes) and its limits pinned. The tactics may fail; what they produce,
+the kernel checks.
 
 `certify` does not use them yet: the closers above close its leaves. Made
 Lean goals, all 80 leaves of the plans `certify` finds for MinimalPSK's lemmas,
 the branches its reductions prune included, are closed by the leaf tactics alone
-(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`). What they do not close:
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`), and 83 of the 87 of the five
+Diffie–Hellman lemmas of `Tamalean/Examples/DH/Certified.lean`, among them the
+11 the closer `atomDistinctClash` closes (a DH term over a nonce said to be a
+fresh name, which the weak freshness law refutes). What they do not close:
 
-- a contradiction that needs the normalizer of an equational theory: two
-  Diffie–Hellman terms over nonces known distinct whose normal forms differ (the
-  closer `atomDistinctClash`), two open terms equal by the algebra, such as
-  `(g^x)^y` and `(g^y)^x` (`openContra` under DH). `grind` sees `T.normTerm` as
-  an uninterpreted function and no lemma states a theory's equations for it.
-  4 of the 22 leaves of two DH lemmas are of this kind
-  (`Tamalean/Test/Tactics/GrindLeavesDH.lean`);
+- a contradiction that needs the equations of a theory: two open terms equal by
+  the algebra, such as `(g^x)^y` and `(g^y)^x` (`openContra` under DH, the 4
+  Diffie–Hellman leaves left). `grind` sees `T.normTerm` as an uninterpreted
+  function and no lemma states a theory's equations for it. 1 of the 22 leaves
+  of two DH lemmas is of this kind (`Tamalean/Test/Tactics/GrindLeavesDH.lean`);
 - a criterion's forbidden pattern: no lemma states a criterion as a fact about
   steps. The fresh-names criterion's (`kdFresh`) is the one `certify` relies on;
 - what a plan's reductions add: where a fact or an action comes from is a case
   analysis over the registry's rules, its sources, which no lemma gives (the
   seed of the register collision, `Tamalean/Test/Checker/CheckVsCheckOpen.lean`,
   which `check_open_partial` hands back);
-- shapes the lemmas do not state: the alien-head law is for a binary symbol over
-  atoms, the sizes for unary and binary applications, and two rules are told
-  apart by their names only (two distinct rules with one name are not).
+- shapes the lemmas do not state: the alien-head and weak freshness laws are
+  for a binary symbol over atoms, the sizes for unary and binary applications,
+  and two rules are told apart by their names only (two distinct rules with one
+  name are not).
 
 ## 5. Property DSL and shallow reflection
 

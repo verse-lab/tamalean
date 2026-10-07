@@ -205,9 +205,10 @@ shallow reasoning where deep bookkeeping would otherwise multiply. This is how
 timepoint ordering was first added, without new closer vocabulary; `certify` has
 no Lean leaves yet, so the ordering closers above came later. Made Lean goals,
 every leaf of the plans `certify` finds for MinimalPSK's lemmas closes so
-(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); a contradiction modulo an
-equational theory still needs the closers that run its normalizer
-(`LIMITATIONS.md` §4.1).
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`), and 83 of the 87 of the
+Diffie–Hellman case study's; a contradiction that needs the equations of a
+theory, such as `(g^x)^y` against `(g^y)^x`, still needs the closers that run
+its normalizer (`LIMITATIONS.md` §4.1).
 
 ## 4. What is left to tactics (the shallow parts)
 

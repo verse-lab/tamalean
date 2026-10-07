@@ -31,18 +31,22 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   `kd_unique`, `kd_before_ku`), each from the certificate of the criteria's evidence, which the
   prelude states when the evidence enables it.
 * **The theory**: an application of a symbol of the theory to two atoms never normalizes to an
-  application of a symbol foreign to it (`alien_head2`, the carrier's alien-head law), with the
-  carrier's flags (`T.openSubst`, `T.alienOpaque f`) stated by the prelude.  Constructor
-  injectivity and distinctness need no lemma: the realization keeps constructor trees at the
-  symbols the carrier normalizes argument-wise, and `grind` knows `GTerm`'s constructors.
+  application of a symbol foreign to it (`alien_head2_lin`, the carrier's alien-head law, read
+  through `alienHead`), and an application of any symbol to two atoms normalizes to a fresh name
+  only if it is one of them (`norm2_fresh`, the carrier's weak freshness law), with the carrier's
+  flags (`T.openSubst`, `T.alienOpaque f`) stated by the prelude; normalization is idempotent
+  (`norm_idem`).  Constructor injectivity and distinctness need no lemma: the realization keeps
+  constructor trees at the symbols the carrier normalizes argument-wise, and `grind` knows
+  `GTerm`'s constructors.
 * **The occurs check**: a term is larger than its arguments (`size_arg1`, `size_arg2_1`,
   `size_arg2_2`), so `x = f(…x…)` is a contradiction in `grind`'s linear arithmetic on `sizeOf`.
   Stated on `GTerm.func`, so only where the realization keeps a constructor tree, which is
   where the occurs check is sound.
 
-Contradictions modulo an equational theory (two normal forms that differ by the algebra of
-Diffie–Hellman or xor) are not among them: `grind` sees `T.normTerm` as an uninterpreted
-function, and only the normalizer decides them.
+Contradictions that need the equations of a theory (two normal forms equal, or distinct, by the
+algebra of Diffie–Hellman or xor, such as `(g^x)^y` against `(g^y)^x`) are not among them:
+beyond these laws, `grind` sees `T.normTerm` as an uninterpreted function, and only the
+normalizer decides them.
 -/
 
 namespace Tamalean.Core.Refutation.Leaf
@@ -220,7 +224,7 @@ grind_pattern [tamalean_leaf] kd_before_ku =>
   KDBeforeKU registry NR heads, registry.DetailedTraces dt, ConcAt dt (GFact.KD u) i,
     dt.actionAtIdx (GAction.KU u) j
 
-/-! ## The carrier's alien-head law, for terms over atoms -/
+/-! ## The carrier's laws, for terms over atoms -/
 
 /-- A fresh name or a public constant. -/
 def AtomT {TSig : GTermSignature} (t : GTerm TSig) : Prop := t.IsFresh ∨ t.IsConst
@@ -237,7 +241,7 @@ grind_pattern [tamalean_leaf] atomT_const => AtomT (GTerm.const (TSig := TSig) c
 /-- **The alien-head law over atoms**: a symbol of the theory applied to two atoms does not
 normalize to an application of a symbol foreign to the theory (`GTheory.alienOpaque_sound`,
 with the atoms fixed by the open-comparison law).  The argument of the closer `sortedClash`, as
-a lemma. -/
+a lemma.  Not in the lemma set: `grind` gets it as `alien_head2_lin`, about one term. -/
 theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs : List Sig.GTerm}
     (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (hg : T.alienOpaque g = true)
     (ha : AtomT a) (hb : AtomT b) (h : T.normTerm (.func f [a, b]) = .func g bs) : False := by
@@ -253,7 +257,70 @@ theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs :
   rcases hx with rfl | rfl
   exacts [key _ ha hsub, key _ hb hsub]
 
-grind_pattern [tamalean_leaf] alien_head2 => T.normTerm (GTerm.func f [a, b]), GTerm.func g bs
+/-- Whether a term is an application of a symbol foreign to the theory (`GTheory.alienOpaque`). -/
+def alienHead (T : GTheory Sig) : Sig.GTerm → Bool
+  | .func g _ => T.alienOpaque g
+  | _ => false
+
+theorem alienHead_func (T : GTheory Sig) (g : Sig.FunSym) (bs : List Sig.GTerm) :
+    alienHead T (.func g bs) = T.alienOpaque g := rfl
+
+/-- **The alien-head law over atoms, about one term**: `alien_head2` as a fact about
+`T.normTerm (.func f [a, b])` alone, which `alienHead_func` reads off a constructor application
+in its class.  As a `grind` lemma, `alien_head2` needs two patterns, `T.normTerm (.func f [a, b])`
+and `.func g bs`, which match every pair of a realized application and a constructor
+application, equal or not: on the larger Diffie–Hellman leaves that made most of `grind`'s
+instances, a number quadratic in the leaf.  This one has one pattern. -/
+theorem alien_head2_lin {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
+    (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (ha : AtomT a) (hb : AtomT b) :
+    alienHead T (T.normTerm (.func f [a, b])) = false := by
+  generalize ht : T.normTerm (.func f [a, b]) = t
+  match t, ht with
+  | .func g bs, ht =>
+      cases hg : T.alienOpaque g
+      · simp [alienHead, hg]
+      · exact (alien_head2 hop hf hg ha hb ht).elim
+  | .fresh _, _ => rfl
+  | .const _, _ => rfl
+
+grind_pattern [tamalean_leaf] alienHead_func => alienHead T (GTerm.func g bs)
+grind_pattern [tamalean_leaf] alien_head2_lin => T.normTerm (GTerm.func f [a, b])
+
+/-- **The weak freshness law over atoms**: an application of any symbol to two atoms normalizes
+to a fresh name only if it is one of the two atoms (`GTheory.normFreshOccurs`, every carrier's
+law, with the atoms fixed by the open-comparison law).  So `'g'^~y` is no fresh name, in every
+theory: the argument of `openSortClash`, the half of the closer `atomDistinctClash` about sort
+conditions, as a lemma. -/
+theorem norm2_fresh {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
+    (hop : T.openSubst = true) (ha : AtomT a) (hb : AtomT b)
+    (h : (T.normTerm (.func f [a, b])).IsFresh) :
+    T.normTerm (.func f [a, b]) = a ∨ T.normTerm (.func f [a, b]) = b := by
+  have hatoms := T.openAtoms_sound hop
+  have key : ∀ (n : Nat) (x : Sig.GTerm), AtomT x →
+      (GTerm.fresh n).IsSubterm (T.normTerm x) → GTerm.fresh n = x := by
+    intro n x hx hs
+    rcases x with m | c | _
+    · rw [hatoms.1] at hs; cases hs; rfl
+    · rw [hatoms.2] at hs; cases hs
+    · rcases hx with hx | hx <;> exact hx.elim
+  generalize ht : T.normTerm (.func f [a, b]) = t at h ⊢
+  rcases t with n | c | _
+  · obtain ⟨x, hx, hsub⟩ := T.normFreshOccurs f [a, b] n ht
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact .inl (key n _ ha hsub)
+    · exact .inr (key n _ hb hsub)
+  · exact h.elim
+  · exact h.elim
+
+grind_pattern [tamalean_leaf] norm2_fresh => (T.normTerm (GTerm.func f [a, b])).IsFresh
+
+/-- Normalization is idempotent: a normal form that an equation of the leaf puts under
+`T.normTerm` is itself. -/
+theorem norm_idem {T : GTheory Sig} (t : Sig.GTerm) : T.normTerm (T.normTerm t) = T.normTerm t :=
+  T.normTerm_idempotent t
+
+grind_pattern [tamalean_leaf] norm_idem => T.normTerm (T.normTerm t)
 
 /-! ## The occurs check, as arithmetic on sizes -/
 
