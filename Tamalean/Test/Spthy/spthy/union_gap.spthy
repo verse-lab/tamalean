@@ -1,0 +1,17 @@
+/* An element of a multiset union, for `tamarin_theory_file` (Tamalean/Test/Attacker/UnionGap.lean).
+   Tamarin 1.10 gives the attacker `d_union: [ !KD( (x++y) ) ] --> [ !KD( x ) ]`, by which he
+   takes `~s` out of `~s ++ 'a'`: Tamarin falsifies `secret_s`. */
+theory UnionGap
+begin
+
+builtins: multiset
+
+rule R:
+  [ Fr(~s) ]
+--[ Secret(~s) ]->
+  [ Out(~s ++ 'a') ]
+
+lemma secret_s:
+  "All s #i. Secret(s)@i ==> not (Ex #j. K(s)@j)"
+
+end

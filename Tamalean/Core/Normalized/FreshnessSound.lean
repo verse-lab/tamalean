@@ -60,16 +60,16 @@ then rules of protocol role.  The `tamarin_theory` command emits its registries 
 has the shape; a protocol-role rule passes `valid`, so it concludes no `Fr`
 (`conclusionsProtocolOnly`) and logs no built-in action (`actionsProtocolOnly`). -/
 theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
-    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys : List Sig.FunSym}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
-    (hrules : registry.rules = defaultAttackerRules Sig axioms thys ++ protoRules)
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
     (hproto : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.frFromFresh := by
   intro lr hlr p hp
   rw [hrules, List.mem_append] at hlr
   rcases hlr with hlr | hlr
   · simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
       or_false] at hlr
-    rcases hlr with ((hlr | hlr) | hlr) | hlr
+    rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
     · rcases hlr with h | h | h | h | h | h | h <;> subst h
       · simp only [AttackerRules.fr, List.mem_singleton, GFactPattern.Fr.injEq,
           GActionPattern.Fresh.injEq, or_self] at hp
@@ -87,6 +87,9 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
     · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hlr
       rw [hr] at hp
       simp [AttackerRules.kdTheoryRule] at hp
+    · obtain ⟨f, -, -, -, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hlr
+      rw [hr] at hp
+      simp [AttackerRules.kdUnionRule] at hp
   · have hv := lr.valid
     rw [hproto lr hlr] at hv
     exfalso

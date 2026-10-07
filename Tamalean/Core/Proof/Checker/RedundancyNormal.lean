@@ -308,11 +308,12 @@ def okB : Bool :=
     Sig.funSymbols.all (symbolOkB registry inT)
 
 /-- **A registry's evidence that it passes the criterion's requirements**: the theory symbols
-`inT`, the registry's shape (the default attacker followed by protocol rules), the decidable
-part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps the other constructors'
-roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a ground layer over such a
-carrier).  A structure in `Type` (it holds the symbol predicate), so that the built-in criteria
-can take it as an option. -/
+`inT`, the registry's shape (the default attacker followed by protocol rules, without union
+deconstruction: the criterion is for theories whose constructions cancel, and a union's do
+not), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps the
+other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a
+ground layer over such a carrier).  A structure in `Type` (it holds the symbol predicate), so
+that the built-in criteria can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   /-- The symbols of the theory whose constructions may cancel. -/
   inT : Sig.FunSym → Bool
@@ -1030,7 +1031,8 @@ theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
     (hnc : ∀ dt, NR dt → normalConstructionCriterion hn.inT dt)
     {h : TransparentHead registry} (hh : h ∈ heads) :
     Refutation.Checker.TransparentSplit registry NR h.f h.arity := by
-  refine transparentSplit_of registry heads hn.split hn.payload hpair hh ?_
+  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+  refine transparentSplit_of registry heads ⟨axioms, ps, thys, [], hs⟩ hn.payload hpair hh ?_
   intro dt hv hN st hst g hg hr args _ hc
   have hth : st.theory = registry.theory := by
     obtain ⟨_, hs⟩ := hv.1

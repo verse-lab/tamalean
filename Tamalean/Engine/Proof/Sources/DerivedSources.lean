@@ -119,22 +119,32 @@ def axiomDeconWF (ax : GLawfulRewriteRule Sig.toGTermSignature) : Bool :=
   decide ((ax.rule.args.filter (ax.rule.rhs.occursIn ·)).length = 1) &&
     (match ax.rule.rhs with | .metaVar _ => true | _ => false)
 
-/-- A **standard registry over the theory symbols `thys`**: the default attacker rules for
-some rewrite axioms and the theory-deconstruction rules for `thys`
-(`AttackerRules.kdTheoryRules`), followed by protocol rules that conclude no `KU`/`KD` fact
+/-- A **standard registry over the theory symbols `thys` and the union symbols `unions`**: the
+default attacker rules for some rewrite axioms, the theory-deconstruction rules for `thys`
+(`AttackerRules.kdTheoryRules`) and the union-deconstruction rules for `unions`
+(`AttackerRules.kdUnionRules`), followed by protocol rules that conclude no `KU`/`KD` fact
 directly, with well-formed destructor axioms.  The `KU` producers are the same for every
-`thys` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`); the `KD`
-producers are `irecv`, the destruction rules of the axioms (`kd_producer_classification_with`)
-and, when `thys ≠ []`, the theory-deconstruction rules.
+`thys` and `unions` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`);
+the `KD` producers are `irecv`, the destruction rules of the axioms
+(`kd_producer_classification_with`), when `thys ≠ []` the theory-deconstruction rules, and
+when `unions ≠ []` the union-deconstruction rules.
+
+`unions` defaults to `[]`: only a model over multiset union has a union symbol.  A statement
+about a registry that is `StandardWith thys` is therefore about a registry **without union
+deconstruction**, and does not apply to a multiset model, whose registry is
+`StandardWith thys unions` for its union symbol.  The producer classifications and the
+induction over attacker knowledge (`KnowledgeInvariant.knowledge_induction`) are stated for
+every `unions`.  The source theorems built on them are not: each would need its own argument at
+a union deconstruction, which concludes `KD` of a part of its premise.
 
 Decidable for a concrete registry — `⟨by decide, _, _, _, rfl, by decide, by decide⟩`, or
 `by decide` outright. -/
 def _root_.Tamalean.Core.GRuleRegistry.StandardWith (registry : GRuleRegistry Sig)
-    (thys : List Sig.FunSym) : Prop :=
+    (thys : List Sig.FunSym) (unions : List Sig.FunSym := []) : Prop :=
   registry.freshPayloadCheck = true ∧
   ∃ (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig)),
-    registry.rules = defaultAttackerRules Sig axioms thys ++ ps ∧
+    registry.rules = defaultAttackerRules Sig axioms thys unions ++ ps ∧
     ps.all protoConcludesNoAttacker = true ∧
     axioms.all axiomDeconWF = true
 

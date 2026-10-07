@@ -33,6 +33,9 @@ arise:
 * **theory deconstruction** `kdTheory f i` at a symbol `f` of the equational builtin: `KD` of
   the normal form of `f(as)` from `KD` of the `i`-th argument and `KU` of the others, all
   known before (`hkdTheory`; vacuous for a free-algebra registry, whose `thys` is `[]`);
+* **union deconstruction** `kdUnion u` at a union symbol `u` of the equational builtin: `KD` of
+  the normal form of `a` from `KD` of the normal form of `u(a, b)`, known before (`hkdUnion`;
+  vacuous unless the builtin is multiset union, since `unions` is `[]` otherwise);
 * **public names** `pub` and **attacker-generated names** `gen_fresh`, whose conclusion is an
   atom (`hatom`).
 
@@ -84,11 +87,12 @@ namespace ProtocolSplit
 
 variable {registry : GRuleRegistry Sig}
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-  {thys : List Sig.FunSym}
+  {thys unions : List Sig.FunSym}
 
 /-- A conclusion of a protocol-role rule is an `Out` or a protocol fact. -/
-theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys) {R : GLawfulProtocolRule Sig}
-    (hR : R ∈ ps) {fp : GFactPattern Sig} (hfp : fp ∈ R.rule.conclusions) :
+theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys unions)
+    {R : GLawfulProtocolRule Sig} (hR : R ∈ ps) {fp : GFactPattern Sig}
+    (hfp : fp ∈ R.rule.conclusions) :
     (∃ t, fp = .Out t) ∨ (∃ s args, fp = .ProtoFact s args) := by
   have hv : R.rule.valid .protocol = true := by
     have := R.valid; rwa [hs.protocol_role R hR] at this
@@ -100,8 +104,9 @@ theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys) {R : GLawf
   | In _ | Fr _ | KD _ | KU _ => simp at hcheck
 
 /-- An action of a protocol-role rule is a protocol action. -/
-theorem action_shape (hs : ProtocolSplit registry axioms ps thys) {R : GLawfulProtocolRule Sig}
-    (hR : R ∈ ps) {ap : GActionPattern Sig} (hap : ap ∈ R.rule.actions) :
+theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
+    {R : GLawfulProtocolRule Sig} (hR : R ∈ ps) {ap : GActionPattern Sig}
+    (hap : ap ∈ R.rule.actions) :
     ∃ s args, ap = .ProtoAction s args := by
   have hv : R.rule.valid .protocol = true := by
     have := R.valid; rwa [hs.protocol_role R hR] at this
@@ -175,7 +180,7 @@ section Classification
 
 variable {registry : GRuleRegistry Sig}
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-  {thys : List Sig.FunSym}
+  {thys unions : List Sig.FunSym}
 
 /-- The seven fixed attacker rules. -/
 private theorem mem_base {lr : GLawfulProtocolRule Sig}
@@ -189,9 +194,10 @@ private theorem mem_base {lr : GLawfulProtocolRule Sig}
 
 /-- A registry rule of a split registry is a fixed attacker rule, a construction rule at a
 non-destructor, a destruction rule for one of the axioms (`AttackerRules.kdRulesOf`), a
-theory-deconstruction rule at one of the theory symbols, or a protocol rule. -/
-theorem rule_cases (hs : ProtocolSplit registry axioms ps thys) {lr : GLawfulProtocolRule Sig}
-    (hmem : lr ∈ registry.rules) :
+theory-deconstruction rule at one of the theory symbols, the union-deconstruction rule of one of
+the union symbols, or a protocol rule. -/
+theorem rule_cases (hs : ProtocolSplit registry axioms ps thys unions)
+    {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules) :
     (lr = AttackerRules.fr Sig ∨ lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.pub Sig ∨
       lr = AttackerRules.genFresh Sig ∨ lr = AttackerRules.isend Sig ∨
       lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.iequality Sig) ∨
@@ -199,10 +205,12 @@ theorem rule_cases (hs : ProtocolSplit registry axioms ps thys) {lr : GLawfulPro
     (∃ ax ∈ axioms, lr ∈ AttackerRules.kdRulesOf Sig ax) ∨
     (∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
       lr.rule = AttackerRules.kdTheoryRule Sig f i) ∨
+    (∃ u ∈ unions, Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧
+      lr.rule = AttackerRules.kdUnionRule Sig u) ∨
     lr ∈ ps := by
   rw [hs.rules_eq, List.mem_append, defaultAttackerRules, List.mem_append, List.mem_append,
-    List.mem_append] at hmem
-  rcases hmem with (((hBase | hKu) | hKd) | hKdT) | hPs
+    List.mem_append, List.mem_append] at hmem
+  rcases hmem with ((((hBase | hKu) | hKd) | hKdT) | hKdU) | hPs
   · exact .inl (mem_base hBase)
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hKu
     obtain ⟨⟨g, hg⟩, _, hgeq⟩ := hKu
@@ -211,7 +219,9 @@ theorem rule_cases (hs : ProtocolSplit registry axioms ps thys) {lr : GLawfulPro
   · exact .inr (.inr (.inl (AttackerRules.mem_kdApplyRules Sig hKd)))
   · obtain ⟨f, hf, hnd, i, hi, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hKdT
     exact .inr (.inr (.inr (.inl ⟨f, hf, hnd, i, hi, hr⟩)))
-  · exact .inr (.inr (.inr (.inr hPs)))
+  · obtain ⟨u, hu, hnd, har, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hKdU
+    exact .inr (.inr (.inr (.inr (.inl ⟨u, hu, hnd, har, hr⟩))))
+  · exact .inr (.inr (.inr (.inr (.inr hPs))))
 
 /-- The fact pattern a step's conclusion came from. -/
 private theorem conclusion_pattern {step : GStep Sig} {f : GFact Sig}
@@ -221,7 +231,7 @@ private theorem conclusion_pattern {step : GStep Sig} {f : GFact Sig}
 
 /-- **`KU` producers.**  A step concluding `KU t` fired `coerce`, `pub`, `gen_fresh`, or a
 construction rule at a non-destructor. -/
-theorem ku_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+theorem ku_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.coerce Sig ∨ step.lawfulRule = AttackerRules.pub Sig ∨
@@ -234,7 +244,8 @@ theorem ku_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep S
     | KU p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval] at hev
-  rcases rule_cases hs hmem with hb | ⟨f, hf, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | hps
+  rcases rule_cases hs hmem with
+    hb | ⟨f, hf, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hfp; simp [AttackerRules.fr] at hfp
     · exact .inl h
@@ -246,27 +257,31 @@ theorem ku_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep S
   · exact .inr (.inr (.inr ⟨f, hf, hku⟩))
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
+  · rw [hkdu] at hfp; simp [AttackerRules.kdUnionRule] at hfp
   · rcases hs.conclusion_shape hps hfp with ⟨_, h⟩ | ⟨_, _, h⟩ <;> cases h
 
 /-- **`KD` producers.**  A step concluding `KD t` fired `irecv`, a destruction rule of one of
-the axioms — the outermost, `kdApply`, or one further down, a `kdRule` — or the
-theory-deconstruction rule of a theory symbol at one position. -/
-theorem kd_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+the axioms — the outermost, `kdApply`, or one further down, a `kdRule` — the
+theory-deconstruction rule of a theory symbol at one position, or the union-deconstruction rule
+of a union symbol. -/
+theorem kd_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KD t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.irecv Sig ∨
       (∃ ax ∈ axioms, step.lawfulRule = AttackerRules.kdApply Sig ax) ∨
       (∃ ax ∈ axioms, ∃ d ∈ AttackerRules.pathDestructions Sig ax.rule,
         step.lawfulRule.rule = AttackerRules.kdRule Sig ax.rule.rhs d) ∨
-      ∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
-        step.lawfulRule.rule = AttackerRules.kdTheoryRule Sig f i := by
+      (∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
+        step.lawfulRule.rule = AttackerRules.kdTheoryRule Sig f i) ∨
+      ∃ u ∈ unions, Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧
+        step.lawfulRule.rule = AttackerRules.kdUnionRule Sig u := by
   obtain ⟨fp, hfp, hev⟩ := conclusion_pattern hC
   obtain ⟨p, rfl⟩ : ∃ p, fp = GFactPattern.KD p := by
     cases fp with
     | KD p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval] at hev
-  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, hax, hkd⟩ | hkdt | hps
+  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, hax, hkd⟩ | hkdt | hkdu | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hfp; simp [AttackerRules.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
@@ -279,11 +294,12 @@ theorem kd_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep S
   · rcases AttackerRules.mem_kdRulesOf Sig hkd with ⟨-, h⟩ | ⟨d, hd, h, -⟩
     · exact .inr (.inl ⟨ax, hax, h⟩)
     · exact .inr (.inr (.inl ⟨ax, hax, d, hd, h⟩))
-  · exact .inr (.inr (.inr hkdt))
+  · exact .inr (.inr (.inr (.inl hkdt)))
+  · exact .inr (.inr (.inr (.inr hkdu)))
   · rcases hs.conclusion_shape hps hfp with ⟨_, h⟩ | ⟨_, _, h⟩ <;> cases h
 
 /-- **`In` producers.**  Only `isend` concludes an `In` fact. -/
-theorem in_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+theorem in_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.In t ∈ step.conclusion) :
     step.lawfulRule = AttackerRules.isend Sig := by
@@ -293,7 +309,8 @@ theorem in_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep S
     | In p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval] at hev
-  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | hps
+  rcases rule_cases hs hmem with
+    hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hfp; simp [AttackerRules.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
@@ -305,10 +322,11 @@ theorem in_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep S
   · rw [hku] at hfp; simp [AttackerRules.kuApplyRule] at hfp
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
+  · rw [hkdu] at hfp; simp [AttackerRules.kdUnionRule] at hfp
   · rcases hs.conclusion_shape hps hfp with ⟨_, h⟩ | ⟨_, _, h⟩ <;> cases h
 
 /-- **`Out` producers.**  Only protocol rules conclude an `Out` fact. -/
-theorem out_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+theorem out_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.Out t ∈ step.conclusion) :
     step.lawfulRule ∈ ps := by
@@ -318,7 +336,8 @@ theorem out_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep 
     | Out p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval] at hev
-  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | hps
+  rcases rule_cases hs hmem with
+    hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hfp; simp [AttackerRules.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
@@ -330,10 +349,11 @@ theorem out_producer (hs : ProtocolSplit registry axioms ps thys) {step : GStep 
   · rw [hku] at hfp; simp [AttackerRules.kuApplyRule] at hfp
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
+  · rw [hkdu] at hfp; simp [AttackerRules.kdUnionRule] at hfp
   · exact hps
 
 /-- **Protocol-action emitters.**  Only protocol rules emit a protocol action. -/
-theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {a : Sig.ActionSym} {args : List Sig.GTerm}
     (hL : GAction.ProtoAction a args ∈ step.label) :
     step.lawfulRule ∈ ps := by
@@ -343,7 +363,8 @@ theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys) {step :
     | ProtoAction s pats => exact ⟨s, pats, rfl⟩
     | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
         GActionPattern.eval] at hev
-  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | hps
+  rcases rule_cases hs hmem with
+    hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hap; simp [AttackerRules.fr] at hap
     · rw [h] at hap; simp [AttackerRules.coerce] at hap
@@ -355,6 +376,7 @@ theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys) {step :
   · rw [hku] at hap; simp [AttackerRules.kuApplyRule] at hap
   · rw [AttackerRules.kdRulesOf_actions Sig hkd] at hap; simp at hap
   · rw [hkdt] at hap; simp [AttackerRules.kdTheoryRule] at hap
+  · rw [hkdu] at hap; simp [AttackerRules.kdUnionRule] at hap
   · exact hps
 
 end Classification
@@ -365,12 +387,12 @@ section Consequences
 
 variable {registry : GRuleRegistry Sig}
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-  {thys : List Sig.FunSym}
+  {thys unions : List Sig.FunSym}
 
 /-- **Every reachable `KU` fact was logged.**  The rules concluding `KU` — `coerce`, `pub`,
 `gen_fresh` and every construction rule — label their step with `KU` of the conclusion, as
 Tamarin's do, so a `KU t` available after `q` steps was a `KU t` action at an earlier step. -/
-theorem ku_logged (hs : ProtocolSplit registry axioms ps thys) {dt : GDetailedTrace Sig}
+theorem ku_logged (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDetailedTrace Sig}
     {q : Nat} {t : Sig.GTerm} (h : KUAt registry dt q t) :
     ∃ j, ∃ hj : j < dt.length, j < q ∧ GAction.KU t ∈ (dt[j]'hj).label := by
   obtain ⟨s, hpre, hKU⟩ := h
@@ -388,7 +410,7 @@ theorem ku_logged (hs : ProtocolSplit registry axioms ps thys) {dt : GDetailedTr
 /-- **Network input is attacker knowledge.**  `isend` is the only producer of `In t`, and it
 consumes `KU t`; so a reachable `In t` after `r` steps had a reachable `KU t` strictly
 earlier. -/
-theorem in_ku (hs : ProtocolSplit registry axioms ps thys) {dt : GDetailedTrace Sig}
+theorem in_ku (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {r : Nat} {s : GState Sig}
     (hpre : GSteps registry initialState (dt.take r) s) {t : Sig.GTerm}
     (hIn : GFact.In t ∈ s) :
@@ -416,10 +438,10 @@ def Below (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (P : Sig.GTer
   ∀ q, q < p → ∀ T, P T → KnownAt registry dt q T → G p
 
 /-- **Strong induction over attacker knowledge.**  For a standard registry split as the
-default attacker for `axioms` and theory symbols `thys` followed by protocol rules `ps`, a
-term predicate `P` and a goal `G` monotone in the position: if every way a `KU`/`KD` fact
-about a `P`-term can arise yields the goal — given that every `P`-term known *earlier* does —
-then every `P`-term known after `p` steps yields the goal at `p`.
+default attacker for `axioms`, theory symbols `thys` and union symbols `unions` followed by
+protocol rules `ps`, a term predicate `P` and a goal `G` monotone in the position: if every way
+a `KU`/`KD` fact about a `P`-term can arise yields the goal — given that every `P`-term known
+*earlier* does — then every `P`-term known after `p` steps yields the goal at `p`.
 
 The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p`):
 
@@ -444,13 +466,18 @@ The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p
   `pathDestructions` (Tamarin's `d_0_0_dec_enc`), concluded `KD (norm (rhs ρ))` from `KD` of
   its carrier, a subterm of an argument containing the rhs, and `KU` of its keys, all known
   after `q` steps.  For axioms with no such rule it is vacuous: pass
-  `(kdPath_vacuous (by decide))`.
+  `(kdPath_vacuous (by decide))`;
+* `hkdUnion` — the union-deconstruction rule of a union symbol `u ∈ unions` concluded
+  `KD (norm a)` (no label) from `KD (norm (u(a, b)))`, known after `q` steps.  The premise is a
+  normal form, so `a` ranges over every non-empty proper sub-multiset of the union: an instance
+  closes the case with `Below` once its `P` passes from `norm a` to `norm (u(a, b))`.  For
+  `unions = []` it is vacuous: pass `(by simp)`.
 
 `coerce` (`KD T` to `KU T`) is closed here: its premise is the same term, known earlier. -/
-theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
-    (hstd : registry.StandardWith thys)
+theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-    (hs : ProtocolSplit registry axioms ps thys)
+    (hs : ProtocolSplit registry axioms ps thys unions)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (P : Sig.GTerm → Prop) (G : Nat → Prop)
     (hmono : ∀ p p', p ≤ p' → G p → G p')
@@ -486,7 +513,11 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
       KDAt registry dt q (registry.theory.normTerm (d.carrier.eval (dt[q]'hq).valuation)) →
       (∀ k ∈ d.keys,
         KUAt registry dt q (registry.theory.normTerm (k.eval (dt[q]'hq).valuation))) →
-      P (registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation)) → G p) :
+      P (registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation)) → G p)
+    (hkdUnion : ∀ p, Below registry dt P G p → ∀ q, q < dt.length → q < p →
+      ∀ u ∈ unions, Sig.isDestructor u = false → ∀ a b : Sig.GTerm,
+      KDAt registry dt q (registry.theory.normTerm (.func u [a, b])) →
+      P (registry.theory.normTerm a) → G p) :
     ∀ p T, P T → KnownAt registry dt p T → G p := by
   intro p
   induction p using Nat.strongRecOn with
@@ -550,7 +581,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
     have hth : (dt[q]'hq).theory = registry.theory :=
       registry.step_theory ⟨_final, hsteps⟩ hq
     rcases kd_producer hs hrule hconcl with
-      h | ⟨ax, hax, h⟩ | ⟨ax, hax, d, hd, h⟩ | ⟨f, hf, hnd, i, hi, h⟩
+      h | ⟨ax, hax, h⟩ | ⟨ax, hax, d, hd, h⟩ | ⟨f, hf, hnd, i, hi, h⟩ | ⟨u, hu, hnd, -, h⟩
     · -- `irecv`: the protocol step that sent `Out T`
       have hT : T = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
@@ -640,6 +671,18 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys : List Sig.FunS
         · exact .inl (hKU j hj hji)
       rw [hT] at hP
       exact hkdTheory p below q hq hqp f hf hnd as i hi' hKD hKU hknown hP
+    · -- `kdUnion u`: the union was `KD` after `q` steps
+      have hT : T = registry.theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
+        rw [GStep.conclusion, h] at hconcl
+        simpa [AttackerRules.kdUnionRule, hth] using hconcl
+      have hKD : KDAt registry dt q (registry.theory.normTerm
+          (.func u [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) := by
+        refine ⟨s0, hpre0, htrans.premise_avail _ ?_⟩
+        rw [GStep.mem_premise, h]
+        exact ⟨.KD (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩]), by simp [AttackerRules.kdUnionRule],
+          by simp [hth]⟩
+      rw [hT] at hP
+      exact hkdUnion p below q hq hqp u hu hnd _ _ hKD hP
 
 /-- `knowledge_induction`'s case for destruction rules below the root holds vacuously when no
 axiom has such a rule: when the rhs of every axiom sits directly below the root of its one

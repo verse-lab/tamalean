@@ -117,7 +117,7 @@ include hstd hs htr hnfs hproj in
 theorem fresh_origin_logged (hout : FreshOriginOut registry ps dt n) :
     ∀ p T, (GTerm.fresh n).IsSubterm T → KnownAt registry dt p T → FreshOriginGoal dt n p := by
   refine knowledge_induction hstd hs htr _ (FreshOriginGoal dt n) FreshOriginGoal.mono
-    ?_ ?_ hout ?_ ?_ ?_
+    ?_ ?_ hout ?_ ?_ ?_ (by simp)
   · -- atoms: the atom is `~n`, and it was logged
     intro p q hq hqp T hsub hT hlab
     rw [← eq_of_isSubterm_atom hsub hT] at hlab

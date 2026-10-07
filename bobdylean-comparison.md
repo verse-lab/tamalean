@@ -73,14 +73,16 @@ data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
   `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 139 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on
-  `ExtractStep.isSubterm` (`DerivedSourcesSound.lean:463-467`), which has no theory-aware
+  `ExtractStep.isSubterm` (`DerivedSourcesSound.lean:472-476`), which has no theory-aware
   analogue when a right-hand side is *constructed* rather than contained. So anchoring,
   keyed extraction and the derived sources are stated for registries without
-  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:155-156`);
+  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:165-166`);
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from analyses checked over every rule
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
-  `KeyedOrigin.lean`).
+  `KeyedOrigin.lean`). A model over multiset union gets none of them yet: its attacker
+  takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and these
+  analyses do not follow that rule (`LIMITATIONS.md` §3).
 * **Automation level.** Our headline properties are proved by one tactic; theirs by a
   hand-written invariant. Different tools, and the comparison is not "who is better" but
   "who pays where".
@@ -195,7 +197,7 @@ Worth recording so it does not get re-litigated.
   functions and exposes destruction as an attacker-knowledge closure rule
   (`Concat.lean:133-138`); we ban destructor symbols from all patterns
   (`GProtocolRule.constructorOnly`, `Rule.lean:180-183`, required by `valid`) and turn
-  each axiom into Tamarin's KD deduction rules (`kdApplyRules`, `Attacker.lean:640-642`).
+  each axiom into Tamarin's KD deduction rules (`kdApplyRules`, `Attacker.lean:647-649`).
   Structurally the same move.
 * **Neither does E-unification, narrowing or variants.**
 * **Neither instantiates its own normalization metatheory for a shipped theory** — until

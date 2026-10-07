@@ -256,9 +256,10 @@ a coverage proof.
 The registry already materializes generic attacker rules, including public
 knowledge, attacker-generated fresh values, KU/KD coercion, constructor
 application, network input/output, destructor rules derived from declared
-subterm-convergent rewrite axioms, and, for the symbols of an equational
+subterm-convergent rewrite axioms, for the symbols of an equational
 builtin, Tamarin's theory-deconstruction rules (`kdTheoryRule`,
-`Attacker.lean`).
+`Attacker.lean`), and, for multiset union, Tamarin's union deconstruction
+(`kdUnionRule`).
 
 The destructor rules are the ones Tamarin's `destructionRules` derives
 (`AttackerRules.kdApplyRules`): a rule for every function application between
@@ -290,6 +291,40 @@ those messages or actions:
   `leak(senc(m, k)) = m`, Tamarin drops `f`'s rule, which `leak`'s makes
   redundant; Tamalean keeps `kd_f`, because it numbers `k` first in `f` and
   `m` first in `leak`.
+
+Under `builtins: multiset` Tamarin's attacker has two rules for the union,
+taken modulo AC (`multisetIntruderRules`): `d_union: [KD(x ++ y)] --> [KD(x)]`
+and `c_union: [KU(x), KU(y)] --[KU(x ++ y)]-> [KU(x ++ y)]`. Tamalean's has
+both. `c_union` is the union symbol's construction rule (`ku_mun`), and
+`d_union` is its union deconstruction (`d_mun`, `AttackerRules.kdUnionRule`),
+which the frontend adds for the union symbol alone. A step's premise is the
+normal form of `x ++ y` at its valuation, so the one rule concludes every
+non-empty proper sub-multiset of a deconstructed union, as Tamarin's rule
+does modulo AC (`kdUnionStep_instance`, `UnionDeconstruction.lean`;
+`Multiset.kdUnionStep_submultiset`, `Tamalean/Theories/Multiset/Attacker.lean`).
+Without the rule the attacker who receives `~s ++ 'a'` never learns `~s`, and a
+secrecy lemma that Tamarin falsifies is true of the model
+(`Tamalean/Test/Attacker/UnionGap.lean` checks Tamarin's attack as a witness, and
+`UnionGapBefore.lean` proves the lemma over the rules without it).
+Three differences from Tamarin remain for a multiset model:
+
+- the union symbol also has the theory-deconstruction rules that every symbol
+  of a builtin gets, `d_mun_0: [KD(x), KU(y)] --> [KD(x ++ y)]` and `d_mun_1`
+  for the other argument, which Tamarin does not have. They conclude `KD` of a
+  union the attacker also constructs (`ku_mun`) and log nothing, so they
+  change neither the messages the attacker derives nor the actions of a
+  trace;
+- Tamarin's solver does not apply `c_union` in trace mode. It replaces the
+  `KU` of a union at once by the `KU` of its elements (`insertAction`), and it
+  extends a deconstruction chain from the `KD` of a union by one element at a
+  time (`solveChain`): a normal-form argument like the one for pairs. Tamalean
+  has no redundancy criterion for the union (only `pair` is a transparent
+  head, §8), so `certify` does not split a logged `KU(x ++ y)`, and a lemma on
+  the `KU` of a union read over a multiset model's non-redundant traces is not
+  yet Tamarin's reading. This restricts proof search, and no lemma stated over
+  every trace;
+- the analyses that give a model over a builtin its sources do not follow a
+  union deconstruction yet (below).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -346,6 +381,31 @@ use it, and neither has a hand-written refinement
 theory-deconstruction rules build `KD` facts the derivation reads as extracted
 from outputs); they get their sources from analyses checked over every rule
 (`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
+
+A model over multiset union gets none of these yet, because of its union
+deconstruction, which concludes `KD` of a part of its premise:
+
+- the exposure analysis is checked over every rule, and its check fails at the
+  union deconstruction: it follows a name from a rule's conclusion back into a
+  premise only through argument-wise heads (`Exposure.strictSites`), and the
+  union is none. It rejects the model, so it stays sound; following a name
+  into a union needs the converse of the carrier's exposure law for the union
+  (what a sub-multiset exposes, the multiset exposes), which is not stated
+  (`Tamalean/Test/Attacker/UnionGap.lean` pins the failing check down);
+- the invariant analysis has no domain for unions;
+- the keyed-origin and fresh-origin analyses, the atomic `KU` sources and the
+  other source theorems over a builtin's rules are stated for a registry
+  without union deconstruction (`StandardWith thys`, whose union symbols
+  default to none), which a multiset model's registry is not. Each needs its
+  own argument at a union deconstruction.
+
+What does cover a multiset model's registry (`StandardWith thys unions`,
+`ProtocolSplit … thys unions`) is the classification of the rules that
+conclude `KU` and `KD` (`ku_producer`, `kd_producer`) and the induction over
+attacker knowledge (`knowledge_induction`), which has a case for the union
+deconstruction. So `certify`, which refuses raw sources for attacker facts,
+stops at the first `KU` or `KD` fact it has to solve in a multiset model, and a
+proof about what the attacker knows there is by hand.
 
 Every case of the derived sources names its derivation
 (`FactSourceCase.derivation`): a construction, the lift of a `KD` to a `KU`, or
@@ -1115,7 +1175,10 @@ pair, so a logged `KU(<a, b>)` always follows the logged `KU(a)` and `KU(b)`. Th
 kernel decides that law once per model: a structural normalizer has it (a model
 without an equational builtin), a rewrite theory has it when every constructor is
 argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union, whose AC
-normal forms keep the root), and a ground
+normal forms keep the root; the union deconstruction of such a model concludes
+`KD` and logs nothing, so it is none of the steps that log `KU`: it can conclude
+`KD(<a, b>)` from `KD(<a, b> ++ c)`, and the `coerce` of that pair is what the
+criterion rules out), and a ground
 layer keeps the law of the theory below it, since a ground equation's right-hand
 side is a constant (`RTheory.withGround_keepsArgwiseRoots`). Under Diffie-Hellman or
 xor it fails: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under

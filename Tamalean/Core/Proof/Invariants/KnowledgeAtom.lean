@@ -70,13 +70,14 @@ section Split
 
 variable {registry : GRuleRegistry Sig}
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-  {thys : List Sig.FunSym}
+  {thys unions : List Sig.FunSym}
 
 /-- Every rule of a split registry that logs a `KU` pattern also concludes it. -/
-theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys)
+theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules) {p : Sig.GTermPattern}
     (hp : GActionPattern.KU p ∈ lr.rule.actions) : GFactPattern.KU p ∈ lr.rule.conclusions := by
-  rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | hps
+  rcases rule_cases hs hmem with
+    hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h <;> subst h
     · simp [AttackerRules.fr] at hp
     · simpa [AttackerRules.coerce] using hp
@@ -91,11 +92,14 @@ theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys)
     simp at hp
   · rw [hkdt] at hp
     simp [AttackerRules.kdTheoryRule] at hp
+  · rw [hkdu] at hp
+    simp [AttackerRules.kdUnionRule] at hp
   · obtain ⟨s, args, h⟩ := hs.action_shape hps hp
     cases h
 
 /-- **A logged `KU t` is a concluded `KU t`.** -/
-theorem ku_label_conclusion (hs : ProtocolSplit registry axioms ps thys) {step : GStep Sig}
+theorem ku_label_conclusion (hs : ProtocolSplit registry axioms ps thys unions)
+    {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (h : GAction.KU t ∈ step.label) : GFact.KU t ∈ step.conclusion := by
   obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp h
@@ -120,7 +124,7 @@ Proof: strong induction on the step `q` that logged `KU t`.  It concluded `KU t`
 invariant), `pub` (impossible, `t` is not a constant), `gen_fresh` (`hgen`) or a construction
 `f(as)` normalizing to `t` (some argument is a `P`-term known after `q` steps: invariant).  Each
 invariant application yields `A q` or an earlier log. -/
-theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys)
+theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys unions)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (P : Sig.GTerm → Prop) (A : Nat → Prop) (hmono : ∀ p p', p ≤ p' → A p → A p')
     {t : Sig.GTerm} (hPt : P t) (hnc : ¬ t.IsConst)

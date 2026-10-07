@@ -37,9 +37,16 @@ The function-dependent capabilities are generic as well:
   *equational builtin* (`exp`, `mult`, `inv` for Diffie-Hellman, `xor`, multiset
   union) and every argument position `i`,
   `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁,…,xₙ)]`, conclusion normalized as usual.
-  This is Tamarin's `d_exp`/`d_xor` family; see `kdTheoryRule` for why it is
-  needed and why it is faithful.  A free-algebra model passes no theory symbols
-  and gets no such rule.
+  This is Tamarin's `d_exp`/`d_xor` family (at multiset union, where Tamarin has
+  no rule of this shape, it only builds a larger union, which the attacker
+  constructs anyway); see `kdTheoryRule` for why it is needed and why it is
+  faithful.  A free-algebra model passes no theory symbols and gets no such rule;
+* **union deconstruction** (`kdUnion`): for every *union* symbol `f` of the model's
+  equational builtin (multiset union, the one such symbol), `[KD f(x, y)] --> [KD x]`.
+  This is Tamarin's `d_union`: an associative-commutative symbol without a further
+  equation has no cancellation for the rules above to expose its arguments by, so
+  taking a union apart is a rule of its own; see `kdUnionRule`.  A model without the
+  multiset builtin passes no union symbol and gets no such rule.
 -/
 
 namespace Tamalean.Core
@@ -846,22 +853,110 @@ theorem mem_kdTheoryRules {thys : List Sig.FunSym} {lr : GLawfulProtocolRule Sig
   obtain ⟨hf1, hf2⟩ := List.mem_filter.mp hf
   exact ⟨f, hf1, by simpa using hf2, i, List.mem_range.mp hi, rfl, rfl⟩
 
+/-- **Union deconstruction** at a binary symbol `f` that the model's equational theory makes a
+*union*: associative and commutative, with no further equation, as multiset union is.
+`[KD f(x, y)] --> [KD x]`, no action label, premise and conclusion normalized as every fact is.
+
+**It is Tamarin's `d_union`** (`multisetIntruderRules` in
+`lib/theory/src/Theory/Tools/IntruderRules.hs`): `[KD(x ++ y)] --> [KD(x)]`, taken modulo AC.
+A step's premise is the normal form of `f(x, y)` at its valuation, and the normalizer of a union
+flattens and sorts, so `KD(a ++ b ++ c)` is the premise of the instance at `x := a ++ b`,
+`y := c` as much as of the one at `x := b`, `y := a ++ c`.  The one rule so concludes every
+non-empty proper sub-multiset of a deconstructed union, as Tamarin's does, and needs no twin for
+the second argument (`kdUnionStep_instance`, in
+`Tamalean/Core/Normalized/UnionDeconstruction.lean`: every instance of Tamarin's rule modulo the
+equations is a step of this one).
+
+**Why it is needed.**  The theory-deconstruction rules (`kdTheoryRule`) only *build*
+deconstruction knowledge at `f`: `[KD x, KU y] --> [KD f(x, y)]`.  Under xor or Diffie-Hellman the
+normal form of their conclusion can be smaller than a premise, and that is how those theories'
+deconstruction arises.  A union cancels nothing, so with those rules alone the attacker who
+receives `~s ++ 'a'` never learns `~s`.  Tamarin's attacker does (it falsifies `secret_s` of the
+four-line model in `Tamalean/Test/Attacker/UnionGap.lean`), so without this rule Tamalean proves
+lemmas Tamarin refutes (that one, in `Tamalean/Test/Attacker/UnionGapBefore.lean`).
+
+**It is for a union only.**  At a symbol with a further equation the rule is not Tamarin's: from
+`KD(a ⊕ b)` its attacker does not learn `a`.  The generator takes the union symbols as a list of
+their own, which the frontend fills for `builtins: multiset` alone. -/
+def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig :=
+  { name := s!"d_{Sig.funName f}"
+    params := [⟨0⟩, ⟨1⟩]
+    premises := [.KD (.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
+    actions := []
+    conclusions := [.KD (.metaVar ⟨0⟩)]
+    sideConditions := [] }
+
+theorem kdUnionRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false)
+    (har : Sig.funArity f = 2) : (kdUnionRule Sig f).valid .attacker = true := by
+  simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas, kdUnionRule,
+    GProtocolRule.wellFormed, GProtocolRule.constructorOnly, hf, har]
+
+/-- The lawful union-deconstruction rule of a binary constructor `f`. -/
+def kdUnion (f : Sig.FunSym) (hf : Sig.isDestructor f = false) (har : Sig.funArity f = 2) :
+    GLawfulProtocolRule Sig where
+  rule := kdUnionRule Sig f
+  role := .attacker
+  valid := kdUnionRule_valid Sig f hf har
+
+/-- A binary constructor: what `kdUnionRules` asks of a union symbol. -/
+def binaryConstructor (f : Sig.FunSym) : Bool :=
+  !Sig.isDestructor f && Sig.funArity f == 2
+
+theorem binaryConstructor_spec {f : Sig.FunSym} (h : binaryConstructor Sig f = true) :
+    Sig.isDestructor f = false ∧ Sig.funArity f = 2 := by
+  simpa [binaryConstructor] using h
+
+/-- The union-deconstruction rules for the union symbols `unions` of the model's equational
+theory: one per symbol.  A symbol that is a destructor or not binary is skipped: a union is
+neither. -/
+def kdUnionRules (unions : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
+  (unions.filter (binaryConstructor Sig)).attach.map fun ⟨f, hf⟩ =>
+    kdUnion Sig f (binaryConstructor_spec Sig (List.mem_filter.mp hf).2).1
+      (binaryConstructor_spec Sig (List.mem_filter.mp hf).2).2
+
+@[simp] theorem kdUnionRules_nil : kdUnionRules Sig [] = [] := rfl
+
+/-- A union-deconstruction rule is the rule of one listed binary constructor symbol. -/
+theorem mem_kdUnionRules {unions : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
+    (h : lr ∈ kdUnionRules Sig unions) :
+    ∃ f ∈ unions, Sig.isDestructor f = false ∧ Sig.funArity f = 2 ∧
+      lr.rule = kdUnionRule Sig f ∧ lr.role = .attacker := by
+  rw [kdUnionRules, List.mem_map] at h
+  obtain ⟨⟨f, hf⟩, -, rfl⟩ := h
+  obtain ⟨hf1, hf2⟩ := List.mem_filter.mp hf
+  obtain ⟨hnd, har⟩ := binaryConstructor_spec Sig hf2
+  exact ⟨f, hf1, hnd, har, rfl, rfl⟩
+
+/-- The union-deconstruction rule of every listed binary constructor is among the rules. -/
+theorem kdUnion_mem_kdUnionRules {unions : List Sig.FunSym} {f : Sig.FunSym} (h : f ∈ unions)
+    (hf : Sig.isDestructor f = false) (har : Sig.funArity f = 2) :
+    kdUnion Sig f hf har ∈ kdUnionRules Sig unions := by
+  have hmem : f ∈ unions.filter (binaryConstructor Sig) :=
+    List.mem_filter.mpr ⟨h, by simp [binaryConstructor, hf, har]⟩
+  rw [kdUnionRules, List.mem_map]
+  exact ⟨⟨f, hmem⟩, List.mem_attach _ _, rfl⟩
+
 end AttackerRules
 
 /-- The default attacker: the signature-independent Dolev-Yao steps, the
 construction rules for every declared constructor symbol, the destruction
-steps derived from the protocol's rewrite rules, and the theory-deconstruction
-steps for the symbols `thys` of the model's equational builtin — every protocol
+steps derived from the protocol's rewrite rules, the theory-deconstruction
+steps for the symbols `thys` of the model's equational builtin, and the
+union-deconstruction steps for its union symbols `unions` — every protocol
 registry prepends these.
 
 `thys` defaults to `[]`: a free-algebra model (no equational builtin) gets no
 theory-deconstruction rule, and its list is *exactly* the one without the
 parameter (the trailing `kdTheoryRules Sig []` is `[]`).  Every lemma stated over
 `defaultAttackerRules Sig axioms` is therefore a lemma about registries *without*
-theory rules — that is the "no theory rules" hypothesis, carried by the default. -/
+theory rules — that is the "no theory rules" hypothesis, carried by the default.
+
+`unions` defaults to `[]` in the same way: only a model over multiset union passes a
+symbol, and a lemma stated over `defaultAttackerRules Sig axioms thys` is a lemma about
+registries *without* union deconstruction (`defaultAttackerRules_unions_nil`). -/
 def defaultAttackerRules (Sig : GProtocolSignature)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (thys : List Sig.FunSym := []) :
+    (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
     List (GLawfulProtocolRule Sig) :=
   [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
    AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
@@ -869,6 +964,7 @@ def defaultAttackerRules (Sig : GProtocolSignature)
     ++ AttackerRules.kuApplyRules Sig
     ++ AttackerRules.kdApplyRules Sig axioms
     ++ AttackerRules.kdTheoryRules Sig thys
+    ++ AttackerRules.kdUnionRules Sig unions
 
 /-- Without theory symbols the default attacker is the Dolev-Yao core, construction and
 axiom destruction — the list before theory deconstruction existed. -/
@@ -880,6 +976,19 @@ theorem defaultAttackerRules_nil (Sig : GProtocolSignature)
        AttackerRules.iequality Sig]
         ++ AttackerRules.kuApplyRules Sig
         ++ AttackerRules.kdApplyRules Sig axioms := by
+  simp [defaultAttackerRules]
+
+/-- Without union symbols the default attacker ends with the theory-deconstruction rules — the
+list before union deconstruction existed. -/
+theorem defaultAttackerRules_unions_nil (Sig : GProtocolSignature)
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (thys : List Sig.FunSym) :
+    defaultAttackerRules Sig axioms thys =
+      [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
+       AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
+       AttackerRules.iequality Sig]
+        ++ AttackerRules.kuApplyRules Sig
+        ++ AttackerRules.kdApplyRules Sig axioms
+        ++ AttackerRules.kdTheoryRules Sig thys := by
   simp [defaultAttackerRules]
 
 end Tamalean.Core

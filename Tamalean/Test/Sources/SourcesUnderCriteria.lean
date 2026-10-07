@@ -127,7 +127,7 @@ theorem ku_c_before {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
     (hn : criteria.NonRedundant dt) {i : Nat} {s : GState S}
     (hpre : GSteps registry initialState (dt.take i) s) (h : GFact.KU hc ∈ s) :
     ∃ p, p < i ∧ ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧ GFact.KU c ∈ s₀ := by
-  obtain ⟨axs, ps, thys, hs⟩ := registry_splitFacts.split
+  obtain ⟨axs, ps, thys, _unions, hs⟩ := registry_splitFacts.split
   have hfresh : freshNamesCriterion dt := (Builtin.nonRedundant_iff_order.mp hn).2.1
   obtain ⟨p, hp, hpi, hconcl, hrule, -⟩ := fact_origin hpre h
   obtain ⟨_final, hsteps⟩ := htr
