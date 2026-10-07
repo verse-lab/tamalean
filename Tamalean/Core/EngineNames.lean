@@ -11,6 +11,7 @@ import Tamalean.Core.NonRedundant.Redundancy
 import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.Proof.Checker.LemmaReuseSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyUnion
@@ -106,6 +107,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkPlanR_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkPlan_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step, .theorem),
