@@ -300,27 +300,35 @@ theorem RTheory.swapLaw_theory_of_unionAt (R : RTheory Sig.toGTermSignature)
       subst this
       exact hf⟩
 
-/-- **The laws of the carrier the frontend builds for a model with ground equations** (the ground
-layer `RTheory.withGround` over the destructor layer over a base): it reads its destructor
-equations, and its equations at constructors are its ground ones and the base's theory, every
-symbol of which is a union (as in the multiset theory, or none at all, as in the empty one); a
-union does not cancel, and is not argument-wise. -/
-theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
+/-- **The swap's law of the carrier the frontend builds for a model with ground equations** (the
+ground layer `RTheory.withGround` over the destructor layer over a base), given the base theory's
+law at the carrier (`htheory`): it reads its destructor equations, and its equations at
+constructors are its ground ones and the base's theory. -/
+theorem GTheory.swapLaw_withGround (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
     (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
     (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
-    (hU : ∀ f, R.isOpaque f = false → R.UnionAt f) :
+    (htheory : ∀ f, (!R.isOpaque f) = true → ∀ β : Sig.GTerm → Sig.GTerm,
+      (∀ g, (!R.isOpaque g) = true → ∀ args, β (.func g args) = .func g (args.map β)) →
+      ∀ args : List Sig.GTerm, (∀ a ∈ args,
+        (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+          a = a) →
+        (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+            (β ((GTheory.ofRTheory
+              (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+                (.func f args))) =
+          (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+            (.func f (args.map β))) :
     let T := GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)
     (∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
       (∀ a ∈ args, T.normTerm a = a) →
         T.normTerm (.func d args) = .func d args ∨
           ∃ r ∈ D.rules, r.head = d ∧ ∃ σ : Sig.TermValuation,
             args = r.args.map (·.eval σ) ∧ T.normTerm (.func d args) = r.rhs.eval σ) ∧
-    T.SwapLaw (fun f => !R.isOpaque f) G.rules ∧ T.TheoryRoots (fun f => !R.isOpaque f) ∧
-      ∀ f, (!R.isOpaque f) = true → T.argwise f = false := by
+    T.SwapLaw (fun f => !R.isOpaque f) G.rules := by
   intro T
   set B := RTheory.withDestructors R D hc hd with hBdef
   set Rc := RTheory.withGround B G hB hG with hRc
@@ -362,11 +370,6 @@ theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
     show destrOpaque R D f = true
     have : R.isOpaque f = true := by simpa [hTh] using hth
     simp [destrOpaque, this, hDc f hf]
-  -- the theory's symbols are unions of the combined theory
-  have hUc : ∀ f, Th f = true → Rc.UnionAt f := fun f hf =>
-    RTheory.withGround_unionAt B G hB hG
-      (RTheory.withDestructors_unionAt R D hc hd (hU f (by simpa [hTh] using hf)))
-  obtain ⟨htheory, hroots⟩ := RTheory.swapLaw_theory_of_unionAt Rc hUc
   have hThG : ∀ r ∈ G.rules, Th r.head = false := by
     intro r hr
     have := hG.head_opaque r hr
@@ -374,7 +377,7 @@ theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
     have h2 : destrOpaque R D r.head = true := this
     simp only [destrOpaque, Bool.and_eq_true] at h2
     simp [h2.1]
-  refine ⟨fun d hdes args hargs => ?_, ?_, hroots, fun f hf => ?_⟩
+  refine ⟨fun d hdes args hargs => ?_, ?_⟩
   · rw [hnorm d args hargs, groundTop_of_none B G (hGd d hdes)]
     exact destrTop_cases R D (hRd d hdes) fun a ha => canon_c_to_r R D (hcanon args hargs a ha)
   · refine ⟨fun n => rfl, fun c => rfl,
@@ -423,10 +426,43 @@ theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
       obtain ⟨σ', hm, -, -⟩ := dmatchList_complete r.args σ [] (fun _ _ h => by cases h)
       rw [groundTop_of_match B G (G.ruleFor_of_mem hr) hm]
       exact GRewriteRule.publicGround_eval_indep (G.rhs_ground r hr) _ _
-  · -- a symbol of the theory is not argument-wise
-    have h1 : R.isOpaque f = false := by simpa [hTh] using hf
-    show groundOpaque B G f = false
-    simp [groundOpaque, hBdef, RTheory.withDestructors, destrOpaque, h1]
+
+/-- **The laws of the carrier the frontend builds for a model with ground equations** (the ground
+layer `RTheory.withGround` over the destructor layer over a base): it reads its destructor
+equations, and its equations at constructors are its ground ones and the base's theory, every
+symbol of which is a union (as in the multiset theory, or none at all, as in the empty one); a
+union does not cancel, and is not argument-wise. -/
+theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
+    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
+    (hshape : G.rules.all GRewriteRule.groundShapeB = true)
+    (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
+    (hU : ∀ f, R.isOpaque f = false → R.UnionAt f) :
+    let T := GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)
+    (∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
+      (∀ a ∈ args, T.normTerm a = a) →
+        T.normTerm (.func d args) = .func d args ∨
+          ∃ r ∈ D.rules, r.head = d ∧ ∃ σ : Sig.TermValuation,
+            args = r.args.map (·.eval σ) ∧ T.normTerm (.func d args) = r.rhs.eval σ) ∧
+    T.SwapLaw (fun f => !R.isOpaque f) G.rules ∧ T.TheoryRoots (fun f => !R.isOpaque f) ∧
+      ∀ f, (!R.isOpaque f) = true → T.argwise f = false := by
+  intro T
+  set B := RTheory.withDestructors R D hc hd with hBdef
+  set Rc := RTheory.withGround B G hB hG with hRc
+  -- the theory's symbols are unions of the combined theory
+  have hUc : ∀ f, (!R.isOpaque f) = true → Rc.UnionAt f := fun f hf =>
+    RTheory.withGround_unionAt B G hB hG
+      (RTheory.withDestructors_unionAt R D hc hd (hU f (by simpa using hf)))
+  obtain ⟨htheory, hroots⟩ := RTheory.swapLaw_theory_of_unionAt Rc hUc
+  obtain ⟨hdest, hlaw⟩ :=
+    GTheory.swapLaw_withGround R D hc hd G hB hG hDd hshape hRd htheory
+  refine ⟨hdest, hlaw, hroots, fun f hf => ?_⟩
+  -- a symbol of the theory is not argument-wise
+  have h1 : R.isOpaque f = false := by simpa using hf
+  show groundOpaque B G f = false
+  simp [groundOpaque, hBdef, RTheory.withDestructors, destrOpaque, h1]
 
 /-- **The carrier the frontend builds for a model with ground equations** reads its destructor
 equations, and its equations at constructors are its ground ones and the base's theory, every
