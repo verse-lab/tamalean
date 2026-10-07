@@ -285,4 +285,41 @@ inductive Plan (Sig : GProtocolSignature) : Type where
   | close (c : Closer)
   | reduce (r : Reduction Sig) (cases : List (Plan Sig))
 
+/-- **One disjunct of the leaf closer, by name**: a test the checker over non-redundant traces
+runs on a leaf a plan closes by it (`checkLeafPlan`), and nothing else.  Each is one disjunct of
+`checkCloserR`: `syntactic` the theory-blind ones (`checkCloserF`), the next ten those of
+`checkCloserT` that need the registry or read time points, `pattern k` the `k`-th forbidden
+pattern of the criteria. -/
+inductive NamedCloser where
+  | syntactic
+  | clashEquation
+  | openContra
+  | sortedClash
+  | atomDistinct
+  | timeGuard
+  | order
+  | cyclic
+  | slotEq
+  | adjacent
+  | occurs
+  | pattern (k : Nat)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
+obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
+on the leaf's constraints as hypotheses; or by **one named reflected closer**, which the kernel
+evaluates on the leaf (`closer`). -/
+inductive LeafHint where
+  | lean
+  | closer (c : NamedCloser)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- **A plan with an explicit leaf for every branch**, each with its hint.  Its reductions are
+checked unpruned (`checkReductionR`): every case a reduction yields has a sub-plan, and a case
+that is closed at once is a `leaf`.  Emitted by the search for `certify` (`Search.leafPlanOf`),
+checked by `checkLeafPlan`. -/
+inductive LeafPlan (Sig : GProtocolSignature) : Type where
+  | leaf (h : LeafHint)
+  | reduce (r : Reduction Sig) (cases : List (LeafPlan Sig))
+
 end Tamalean.Core.Refutation

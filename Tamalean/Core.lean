@@ -49,6 +49,7 @@ import Tamalean.Core.NonRedundant.Merges
 import Tamalean.Core.NonRedundant.DeconstructionFirst
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 import Tamalean.Core.Proof.Checker.RedundancyNormal
 import Tamalean.Core.Proof.Checker.RedundancyPairingSound

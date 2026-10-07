@@ -15,6 +15,7 @@ import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.TraceEval
 import Tamalean.Engine.Normalized.Witness
 import Tamalean.Engine.Proof.Checker.Instantiate
+import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Engine.Proof.Checker.LemmaReuse
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Checker.RedundancyFresh
