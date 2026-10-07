@@ -168,7 +168,8 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let t₂ ← IO.monoNanosNow
       let lean := hint == .lean
       let .ok by_ := outcome | do
-        res := { res with outcomes := res.outcomes.push { idx := k, lean, closer, closed := false } }
+        res := { res with
+          outcomes := res.outcomes.push { idx := k, lean, closer, closed := false } }
         if timing then
           logInfo m!"LEAF {thm} {k} size={leaf.length} prelude={(t₁ - t₀) / 1000}us \
             closer=failed {(t₂ - t₁) / 1000}us heartbeats={hb / 1000}"

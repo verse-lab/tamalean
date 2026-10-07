@@ -264,8 +264,8 @@ plan `planExpr`, through `checkPlanR_sound`, exactly as a stored plan would be: 
 `checkPlanR … = true` is `rfl`, whose type forces the kernel — and only the kernel — to evaluate
 `checkPlanR … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
 allocating an `Expr` per reduction step.)  `rclose` and `certify_all_traces` funnel through it;
-a plan of the search over non-redundant traces goes through `closeWithLeafPlan`.  Under `tamalean.nativeCheck` compiled code proves the premise instead
-(`nativeCheckPlan`).
+a plan of the search over non-redundant traces goes through `closeWithLeafPlan`.  Under
+`tamalean.nativeCheck` compiled code proves the premise instead (`nativeCheckPlan`).
 
 The leaf is one entered over non-redundant traces, with `hnonredundant` in scope: the sources
 need a certificate over every trace or over the traces its criteria keep
@@ -580,6 +580,23 @@ private def conE (sc : SymCtx) : Checker.ConD → MetaM Expr
 private def ctxE (sc : SymCtx) (cs : List Checker.ConD) : MetaM Expr := do
   return listE (mkApp (mkConst ``Constraint) sc.sig) (← cs.mapM (conE sc))
 
+/-- The constraints `cs` that `keep` keeps, as a literal list, with the proof that it is a
+sublist of the literal list of `cs` (`List.Sublist`, built constructor by constructor, so the
+kernel checks it by matching). -/
+private def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × Expr) := do
+  let mut sub := mkApp (mkConst ``List.nil [Level.zero]) cTy
+  let mut full := mkApp (mkConst ``List.nil [Level.zero]) cTy
+  let mut pf := mkApp (mkConst ``List.Sublist.slnil [Level.zero]) cTy
+  for (c, k) in (cs.zip keep).reverse do
+    let full' := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c full
+    if k then
+      pf := mkAppN (mkConst ``List.Sublist.cons_cons [Level.zero]) #[cTy, sub, full, c, pf]
+      sub := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c sub
+    else
+      pf := mkAppN (mkConst ``List.Sublist.cons [Level.zero]) #[cTy, sub, full, c, pf]
+    full := full'
+  return (sub, pf)
+
 /-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
 the tactic in errors. -/
 private def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
@@ -620,7 +637,9 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   let sc ← mkSymCtx tactic sig registry
   let planExpr ← leafPlanE sc data.plan
-  let leaves ← (data.leaves.toArray.mapM (ctxE sc) : MetaM (Array Expr))
+  let cTy := mkApp (mkConst ``Constraint) sig
+  let cons ← (data.leaves.toArray.mapM (·.mapM (conE sc)) : MetaM (Array (List Expr)))
+  let leaves := cons.map (listE cTy)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let leavesE := listE ctxTy leaves.toList
   -- the premise: the kernel evaluates the checker and compares its obligations with `leaves`
@@ -633,15 +652,36 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   -- the obligations, each closed in Lean's context
   let cache ← Leaf.Cache.new
   let mut pfs : Array Expr := #[]
-  for leaf in leaves, reason in data.reasons, k in [0:leaves.size] do
-    let m ← mkFreshExprSyntheticOpaqueMVar
-      (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, leaf])
-        (mkConst ``False))
+  let obligation := fun (l : Expr) => do
+    mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, l])
+      (mkConst ``False)
+  for leaf in leaves, cs in cons, keep in data.keep, reason in data.reasons,
+      k in [0:leaves.size] do
+    -- the part of the leaf its proof reads: all but the facts of steps, when that is less
+    let (part, hpart?) ← if keep.all id then pure (leaf, none) else do
+      let (sub, pf) ← sublistE cTy cs keep
+      pure (sub, some pf)
+    let m ← mkFreshExprSyntheticOpaqueMVar (← obligation part)
     match ← profileitM Exception "tamalean leaves" (← getOptions) (Leaf.closeLeaf cache m.mvarId!)
     with
-    | .closed => pfs := pfs.push m
+    | .closed =>
+        match hpart? with
+        | none => pfs := pfs.push m
+        | some hpart =>
+            -- the leaf from its part: `fun h => m (ctxRealized_sublist hpart h)`
+            let pf ← withLocalDeclD `h
+                (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, leaf])
+              fun h => do
+                mkLambdaFVars #[h] (mkApp m (mkAppN
+                  (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+                  #[sig, registry, dt, part, leaf, hpart, h]))
+            pfs := pfs.push pf
     | .failed realized _ =>
-        throwError m!"{tactic}: the search judged leaf {k + 1} of the {leaves.size} it closes in           Lean's context closed (`{reason.name}` closes it), and `omega` and `grind` (with the           translation lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's           automation disagree here, so the goal is not proved.  The leaf's constraints,           realized:\n{MessageData.ofGoal realized}"
+        throwError m!"{tactic}: the search judged leaf {k + 1} of the {leaves.size} it closes in \
+          Lean's context closed (`{reason.name}` closes it), and `omega` and `grind` (with the \
+          translation lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's \
+          automation disagree here, so the goal is not proved.  The leaf's constraints, \
+          realized:\n{MessageData.ofGoal realized}"
   let hclosed ← mkMemForall registry dt sig leaves pfs
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
     #[sig, registry, refsExpr, R, hrefs, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
@@ -1495,7 +1535,8 @@ syntax (name := refuteStx) "refute" (" using " term)? : tactic
 compiled, over the traces the model's redundancy criteria keep, and the kernel checks it there,
 with an explicit leaf for every case; the leaves `omega` and `grind` close (with the translation
 lemmas `tamalean_leaf`) are closed in Lean's context, the others (contradictions modulo an
-equational theory, forbidden patterns) by the reflected closer the search names.  A lemma stated over every trace (a `tamarinProperty`) is taken there through the bridge.  Where
+equational theory, forbidden patterns) by the reflected closer the search names.  A lemma
+stated over every trace (a `tamarinProperty`) is taken there through the bridge.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point no action guards, or is
 not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with
