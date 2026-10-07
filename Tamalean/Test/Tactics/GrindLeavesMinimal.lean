@@ -4,17 +4,19 @@ import Tamalean.Test.Tactics.GrindLeaves
 /-!
 # MinimalPSK: every leaf of `certify`'s plans, closed in Lean's context
 
-The regression test of the leaf tactics' lemma set.  For every lemma of
-`Examples/Minimal/CertifiedProofs.lean` that `certify` or `certify_all_traces` proves by a plan
-(all but the exists-trace lemma `executable`, which a trace proves), `#grind_leaves` takes the
-plan the search finds, states each of its leaves as a theorem of its own (the explicit leaves,
-which the reflected closer closes in `certify`, and every branch a reduction prunes) and proves
-it with the leaf tactics alone: the realization of its constraints as hypotheses, then `omega`,
-then `grind` with the translation lemmas `tamalean_leaf`.  The kernel checks every one, and none
-depends on an axiom but `propext`, `Classical.choice` and `Quot.sound`.
+The regression test of the leaf tactics' lemma set and of the search's oracle.  For every lemma
+of `Examples/Minimal/CertifiedProofs.lean` that `certify` or `certify_all_traces` proves by a
+plan (all but the exists-trace lemma `executable`, which a trace proves), `#grind_leaves` takes
+the plan the search finds, with an explicit leaf for every case as `certify` checks it, states
+each of its leaves as a theorem of its own and proves it with the leaf tactics alone: the
+realization of its constraints as hypotheses, then `omega`, then `grind` with the translation
+lemmas `tamalean_leaf`.  The kernel checks every one, and none depends on an axiom but `propext`,
+`Classical.choice` and `Quot.sound`.
 
-All 80 leaves close.  The count is pinned: a change of the lemma set, of the realization or of
-`grind` that loses a leaf fails here.
+The oracle sends all 80 leaves to Lean's context (MinimalPSK's carrier is a destructor layer
+over a free base, so no leaf needs the normalizer), and all 80 close.  The log is pinned: a
+change of the lemma set, of the realization, of `grind` or of the oracle that loses a leaf, or
+that sends one elsewhere, fails here.
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesMinimal
@@ -24,20 +26,20 @@ open Tamalean.Examples.Minimal.CertifiedProofs
 set_option maxRecDepth 8000
 
 /--
-info: running_implies_fresh: 1 of 1 leaves closed
-register_fresh_unique: 1 of 1 leaves closed
-injective_agreement_A: 6 of 6 leaves closed
-noninjective_agreement_A: 5 of 5 leaves closed
-noninjective_agreement_B: 5 of 5 leaves closed
-running_implies_fresh_full: 6 of 6 leaves closed
-commit_injective_forall: 1 of 1 leaves closed
-running_before_commit: 1 of 1 leaves closed
-nonce_secrecy: 24 of 24 leaves closed
-nonce_secrecy_wo_honesty: 23 of 23 leaves closed
-first_message_payload: 3 of 3 leaves closed
-first_payload_pair: 2 of 2 leaves closed
-reply_payload_pair: 2 of 2 leaves closed
-total: 80 leaves, 80 closed by the leaf tactics; axioms: propext, Classical.choice, Quot.sound
+info: running_implies_fresh: 1 leaf, in Lean's context and closed
+register_fresh_unique: 1 leaf, in Lean's context and closed
+injective_agreement_A: 6 leaves, all in Lean's context and closed
+noninjective_agreement_A: 5 leaves, all in Lean's context and closed
+noninjective_agreement_B: 5 leaves, all in Lean's context and closed
+running_implies_fresh_full: 6 leaves, all in Lean's context and closed
+commit_injective_forall: 1 leaf, in Lean's context and closed
+running_before_commit: 1 leaf, in Lean's context and closed
+nonce_secrecy: 24 leaves, all in Lean's context and closed
+nonce_secrecy_wo_honesty: 23 leaves, all in Lean's context and closed
+first_message_payload: 3 leaves, all in Lean's context and closed
+first_payload_pair: 2 leaves, all in Lean's context and closed
+reply_payload_pair: 2 leaves, all in Lean's context and closed
+total: 80 leaves; 80 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves

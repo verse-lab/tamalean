@@ -1,5 +1,4 @@
 import Tamalean.Core
-import Batteries.Tactic.OpenPrivate
 
 /-!
 # Every leaf of `certify`'s plans, closed in Lean's context: the harness
@@ -9,10 +8,9 @@ import Batteries.Tactic.OpenPrivate
 
 * enters its statement as `certify` does (`refute_enter`, or the entry over every trace) and seeds
   the registry's default lemmas;
-* runs `certify`'s search, compiled (`Search.synthPlanE`), and walks the plan it finds as the
-  checker does (`checkReductionR`), collecting **every leaf**: the explicit `.close` leaves, which
-  the reflected closer closes in `certify`, and every branch a reduction prunes, which the
-  syntactic closer closes there;
+* runs `certify`'s search, compiled, and gives its plan an explicit leaf for every case as
+  `certify` does (`Search.leafPlanLeaves`, `Search.leafPlanOf`): every leaf, those the search's
+  oracle sends to Lean's context and those it sends to a reflected closer (`Search.leafHint`);
 * states each leaf as a theorem of its own, `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
   [R.NonRedundant dt →] CtxRealized registry dt leaf → False`, and proves it with the leaf
   tactics alone (`Leaf.realizeLeaf`, then `Leaf.closeRealized`: `omega`, then `grind` with the
@@ -21,11 +19,13 @@ import Batteries.Tactic.OpenPrivate
   added, and the harness checks that it depends on no axiom but `propext`, `Classical.choice` and
   `Quot.sound`.
 
-It logs, per lemma, how many leaves there are and how many the tactics close, and the total; a
-leaf they do not close is named with the disjunct of the reflected closer that closes it in
-`certify` (`closedBy`).  The files that use it pin that log.  The lemmas themselves are not
-proved again: their files prove them by `certify`.  The leaves come out of the search as data
-(`ConD`) and are rebuilt as literal terms here, as `certify` rebuilds its plans.
+So it tests the lemma set and the oracle together: a leaf the oracle sends to Lean's context and
+the tactics do not close is what makes `certify` fail, and the harness names it (`NOT CLOSED`).  A
+leaf the oracle sends to a reflected closer is tried too, and named with that closer, and with
+`closed` when the tactics close it all the same (the oracle is conservative there).  The files
+that use it pin that log.  The lemmas themselves are not proved again: their files prove them by
+`certify`.  The leaves come out of the search as data (`Checker.ConstraintD`) and are rebuilt
+as literal terms here (`ctxLiteral`), as `certify` rebuilds them.
 
 Three options are for measurements: `tamalean.test.grindLeaves.timing` logs, for each leaf, its
 size and what its realization, its closer (with the heartbeats it spent) and the kernel's check
@@ -61,111 +61,22 @@ open Lean Meta Elab Tactic Command
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive Tamalean.Core.Refutation.Leaf
 
-open private mkSymCtx fmlE factE patE from Tamalean.Engine.Tactics.RefutationInteractive
-
 variable {Sig : GProtocolSignature}
 
 /-! ## The leaves of a plan, as data -/
 
-/-- A constraint with every signature-specific part replaced by an index, as `PlanD` has them; a
-rule is its index in the registry's rules. -/
-inductive ConD where
-  | formula (f : FmlD)
-  | frPremise (n : PatD) (slot : Nat)
-  | factInState (F : FactD) (slot : Nat)
-  | premiseAt (F : FactD) (slot : Nat)
-  | isFresh (p : PatD)
-  | isConst (p : PatD)
-  | ruleAt (rule : Nat) (slot : Nat)
-  | conclusionAt (F : FactD) (slot : Nat)
-  | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
-  | node (slot : Nat) (rule : Nat) (inst : List PatD)
-  deriving Inhabited
+private unsafe def evalLeavesImpl (e : Expr) :
+    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) := do
+  evalExpr (Except String (List (List ConstraintD × LeafHint × NamedCloser)))
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[← mkAppM ``Prod
+      #[← mkAppM ``List #[mkConst ``ConstraintD], ← mkAppM ``Prod #[mkConst ``LeafHint,
+        mkConst ``NamedCloser]]]]) e
 
-/-- A constraint, encoded. -/
-def encCon (registry : GRuleRegistry Sig) : Constraint Sig → Option ConD
-  | .formula φ => (encFml registry φ).map .formula
-  | .frPremise n s => (encPat Sig n).map (.frPremise · s.val)
-  | .factInState F s => (encFact registry F).map (.factInState · s.val)
-  | .premiseAt F s => (encFact registry F).map (.premiseAt · s.val)
-  | .termCondition (.isFresh p) => (encPat Sig p).map .isFresh
-  | .termCondition (.isConst p) => (encPat Sig p).map .isConst
-  | .ruleAt rule s => (registry.rules.findIdx? (decide <| · = rule)).map (.ruleAt · s.val)
-  | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
-  | .kdChain t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
-  | .node s n => do
-      let r ← registry.rules.findIdx? (decide <| · = n.rule)
-      let ps ← encPatList Sig n.inst
-      some (.node s.val r ps)
-
-/-- The checker prunes the branch inside its reduction: the syntactic closer closes it
-(`checkReductionPrunedR`, `checkReductionPruned`). -/
-def pruned (registry : GRuleRegistry Sig) (br : Ctx Sig) : Bool :=
-  checkCloserF registry.theory.freshSafe br .contra registry.theory.constructorStructural
-
-mutual
-/-- Every leaf of `plan` from `ctx`, in the checker's order: an explicit leaf, and every branch a
-reduction prunes. -/
-partial def leaves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) : Plan Sig → List (Ctx Sig)
-  | .close _ => [ctx]
-  | .reduce r cases =>
-      match checkReductionR registry refs D ctx r with
-      | none => []
-      | some ctxs =>
-          ctxs.filter (pruned registry) ++
-            leavesList registry refs D (ctxs.filter (!pruned registry ·)) cases
-/-- `leaves` of each sub-plan, from its branch. -/
-partial def leavesList (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) : List (Ctx Sig) → List (Plan Sig) → List (Ctx Sig)
-  | c :: cs, p :: ps => leaves registry refs D c p ++ leavesList registry refs D cs ps
-  | _, _ => []
-end
-
-/-- The first of the reflected closer's disjuncts that closes `ctx`, in its order (`checkCloserT`,
-then the criteria's forbidden patterns): what closes the leaf in `certify`. -/
-def closedBy (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) : String :=
-  let named : List (String × (Unit → Bool)) := [
-    ("syntactic", fun _ => pruned registry ctx),
-    ("clashEquation", fun _ => clashEquation registry ctx),
-    ("openContra", fun _ => openContra registry ctx),
-    ("sortedClash", fun _ => sortedClash registry ctx),
-    ("atomDistinctClash", fun _ => atomDistinctClash registry ctx),
-    ("timeGuardClash", fun _ => timeGuardClash registry ctx),
-    ("orderClash", fun _ => orderClash ctx),
-    ("cyclicOrder", fun _ => cyclicOrder ctx),
-    ("slotEqClash", fun _ => slotEqClash ctx),
-    ("adjacentClash", fun _ => adjacentClash ctx),
-    ("occursClash", fun _ => occursClash registry ctx),
-    ("a forbidden pattern", fun _ => D.patterns.any fun p => p ctx)]
-  ((named.find? fun (_, f) => f ()).map (·.1)).getD "nothing"
-
-/-- The leaves of the plan `certify`'s search finds, encoded, with the reflected closer's
-disjunct that closes each (`closedBy`), or why there are none. -/
-structure LeavesD where
-  ctxs : List (List ConD)
-  closers : List String := []
-  report : String := ""
-  deriving Inhabited
-
-/-- Run `certify`'s search from `ctx` and collect the leaves of its plan. -/
-def leavesData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : LeavesD :=
-  match Search.synthPlanE registry refs D fuel ctx with
-  | .error _ => { ctxs := [], report := "the search fails" }
-  | .ok plan =>
-      let ls := leaves registry refs D ctx plan
-      match ls.mapM (·.mapM (encCon registry)) with
-      | some ctxs => { ctxs, closers := ls.map (closedBy registry D) }
-      | none => { ctxs := [], report := "a leaf cannot be encoded" }
-
-private unsafe def evalLeavesImpl (e : Expr) : MetaM LeavesD :=
-  evalExpr LeavesD (mkConst ``LeavesD) e
-
-/-- Evaluate `leavesData …` with the engine's compiled code. -/
+/-- Evaluate `Search.leafPlanLeaves …` with the engine's compiled code. -/
 @[implemented_by evalLeavesImpl]
-def evalLeaves (_e : Expr) : MetaM LeavesD := return default
+def evalLeaves (_e : Expr) :
+    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) :=
+  return .error "not evaluated"
 
 /-! ## Proving the leaves -/
 
@@ -184,13 +95,17 @@ def closeSmall (g : MVarId) (extra : Array String := #[]) : TacticM (Except Mess
     s.restore
   return .error "not closed"
 
+/-- What happened to one leaf: its index, whether the oracle sends it to Lean's context, the
+closer that judged it closed, and whether the leaf tactics close it. -/
+structure LeafOutcome where
+  idx : Nat
+  lean : Bool
+  closer : NamedCloser
+  closed : Bool
+
 /-- What happened to the leaves of one lemma. -/
 structure Result where
-  leaves : Nat
-  closed : Nat
-  /-- The leaves the tactics do not close, by index, with the reflected closer's disjunct that
-  closes them. -/
-  failed : Array (Nat × String) := #[]
+  outcomes : Array LeafOutcome := #[]
   axioms : Array Name := #[]
 
 /-- The leaves of `thm` (over every trace when `overEveryTrace`), each proved as the theorem
@@ -198,7 +113,7 @@ structure Result where
 def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : TacticM Unit := do
   if overEveryTrace then enterSeedOverEveryTrace else refuteEnterCore none "certify"
   if (← getGoals).isEmpty then
-    out.set { leaves := 0, closed := 0 }
+    out.set {}
     return
   seedWithClause none
   let g ← getMainGoal
@@ -210,52 +125,18 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
     let D ← criteriaData (R?.getD noCriteria)
     let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
-    let data ← evalLeaves (← mkAppM ``leavesData #[registry, refs, D, mkNatLit fuel, ctx])
-    unless data.report.isEmpty do throwError "#grind_leaves: {thm}: {data.report}"
-    -- the leaves, rebuilt
-    let sc ← mkSymCtx "#grind_leaves" sig registry
-    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-      (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
-    let rules := mkApp2 (mkConst ``GRuleRegistry.rules) sig registry
-    let ruleE (i : Nat) : MetaM Expr := do
-      let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[mkNatLit i, rules]])
-      match_expr v with
-      | Option.some _ x => return x
-      | _ => throwError "#grind_leaves: rule {i} is not in the registry"
-    let timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (mkNatLit n)
-    let conE : ConD → MetaM Expr
-      | .formula f => return mkApp2 (mkConst ``Constraint.formula) sig (← fmlE sc f)
-      | .frPremise n s =>
-          return mkApp3 (mkConst ``Constraint.frPremise) sig (← patE sc n) (timeE s)
-      | .factInState F s =>
-          return mkApp3 (mkConst ``Constraint.factInState) sig (← factE sc F) (timeE s)
-      | .premiseAt F s =>
-          return mkApp3 (mkConst ``Constraint.premiseAt) sig (← factE sc F) (timeE s)
-      | .isFresh p =>
-          return mkApp2 (mkConst ``Constraint.termCondition) sig
-            (mkApp2 (mkConst ``GTermCondition.isFresh) tsig (← patE sc p))
-      | .isConst p =>
-          return mkApp2 (mkConst ``Constraint.termCondition) sig
-            (mkApp2 (mkConst ``GTermCondition.isConst) tsig (← patE sc p))
-      | .ruleAt i s => return mkApp3 (mkConst ``Constraint.ruleAt) sig (← ruleE i) (timeE s)
-      | .conclusionAt F s =>
-          return mkApp3 (mkConst ``Constraint.conclusionAt) sig (← factE sc F) (timeE s)
-      | .kdChain t c u s =>
-          return mkAppN (mkConst ``Constraint.kdChain)
-            #[sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
-      | .node s i inst => do
-          let ps ← mkListLit (mkApp (mkConst ``GTermPattern) tsig) (← inst.mapM (patE sc))
-          return mkApp3 (mkConst ``Constraint.node) sig (timeE s)
-            (mkApp3 (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk) sig (← ruleE i) ps)
-    let cTy ← mkAppM ``Constraint #[sig]
+    let data ← match ← evalLeaves
+        (← mkAppM ``Search.leafPlanLeaves #[registry, refs, D, mkNatLit fuel, ctx]) with
+      | .ok d => pure d
+      | .error e => throwError "#grind_leaves: {thm}: {e}"
     -- each leaf, a theorem of its own
     let base := (← getCurrNamespace) ++ Name.mkSimple (thm.componentsRev.headD .anonymous).toString
     let cache ← Leaf.Cache.new
     let saved ← getGoals
-    let mut res : Result := { leaves := data.ctxs.length, closed := 0 }
+    let mut res : Result := {}
     let mut axioms : Std.HashSet Name := {}
-    for leaf in data.ctxs, k in [0:data.ctxs.length] do
-      let lit ← mkListLit cTy (← (leaf.mapM conE : MetaM (List Expr)))
+    for (leaf, hint, closer) in data, k in [0:data.length] do
+      let lit ← ctxLiteral "#grind_leaves" sig registry leaf
       let stmt ← withLocalDeclD `dt (← inferType dt) fun dt' => do
         withLocalDeclD `htr (← mkAppM `Tamalean.Core.GRuleRegistry.DetailedTraces #[registry, dt'])
           fun htr => do
@@ -275,16 +156,20 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let m ← mkFreshExprMVarAt {} {} stmt .syntheticOpaque
       let (_, lg) ← m.mvarId!.introNP (if R?.isSome then 4 else 3)
       let t₀ ← IO.monoNanosNow
-      let realized ← realizeLeaf cache lg
+      let realized ← withTheReader Core.Context
+        (fun c => { c with maxRecDepth := Leaf.leafRecDepth }) (realizeLeaf cache lg)
       let t₁ ← IO.monoNanosNow
       let h₀ ← IO.getNumHeartbeats
-      let outcome ← if tamalean.test.grindLeaves.small.get (← getOptions) then
+      let outcome ← withTheReader Core.Context
+          (fun c => { c with maxRecDepth := Leaf.leafRecDepth }) do
+        if tamalean.test.grindLeaves.small.get (← getOptions) then
           closeSmall realized (← cache.attrs.get)
         else closeRealized realized (← cache.attrs.get)
       let hb := (← IO.getNumHeartbeats) - h₀
       let t₂ ← IO.monoNanosNow
+      let lean := hint == .lean
       let .ok by_ := outcome | do
-        res := { res with failed := res.failed.push (k, data.closers.getD k "?") }
+        res := { res with outcomes := res.outcomes.push { idx := k, lean, closer, closed := false } }
         if timing then
           logInfo m!"LEAF {thm} {k} size={leaf.length} prelude={(t₁ - t₀) / 1000}us \
             closer=failed {(t₂ - t₁) / 1000}us heartbeats={hb / 1000}"
@@ -296,7 +181,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       withOptions (fun o => Elab.async.set o false) <| addDecl decl
       let t₄ ← IO.monoNanosNow
       for a in ← collectAxioms name do axioms := axioms.insert a
-      res := { res with closed := res.closed + 1 }
+      res := { res with outcomes := res.outcomes.push { idx := k, lean, closer, closed := true } }
       if timing then
         logInfo m!"LEAF {thm} {k} size={leaf.length} prelude={(t₁ - t₀) / 1000}us \
           closer={by_} {(t₂ - t₁) / 1000}us heartbeats={hb / 1000} \
@@ -308,9 +193,31 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
         throwError "#grind_leaves: {thm}: a leaf's proof depends on the axiom {a}"
     out.set { res with axioms := (allowed.filter axioms.contains).toArray }
 
+/-- One lemma's line of the log: how many leaves, how many the oracle sends to Lean's context and
+whether the tactics close them (a leaf they do not close is named, with the closer that judged it
+closed, and `NOT CLOSED`), and the leaves it sends to a reflected closer, each with that closer
+(and `closed` when the tactics close it all the same). -/
+def Result.render (id : Name) (r : Result) : String :=
+  let n := r.outcomes.size
+  let lean := r.outcomes.filter (·.lean)
+  let failed := lean.filter (!·.closed) |>.toList.map fun o =>
+    s!"{o.idx} ({o.closer.name}) NOT CLOSED"
+  let refl := r.outcomes.filter (!·.lean) |>.toList.map fun o =>
+    s!"{o.idx} ({o.closer.name}{if o.closed then ", closed" else ""})"
+  if lean.size == n && failed.isEmpty then
+    s!"{id}: {Search.plural n "leaf" "leaves"}, {if n == 1 then "" else "all "}in Lean's context \
+      and closed"
+  else
+    let leanPart := if failed.isEmpty then s!"{lean.size} in Lean's context, all closed"
+      else s!"{lean.size} in Lean's context, {lean.size - failed.length} closed: \
+        {", ".intercalate failed}"
+    let reflPart := if refl.isEmpty then ""
+      else s!"; {refl.length} by a reflected closer: {", ".intercalate refl}"
+    s!"{id}: {Search.plural n "leaf" "leaves"}; {leanPart}{reflPart}"
+
 /-- `#grind_leaves certify [thm₁, …] certify_all_traces [thm₁', …]`: prove every leaf of the plans
-`certify` (and `certify_all_traces`) find for these lemmas with the leaf tactics, and log the
-counts. -/
+`certify` (and `certify_all_traces`) find for these lemmas with the leaf tactics, and log what
+the oracle sends where and what the tactics close. -/
 syntax (name := grindLeavesCmd) "#grind_leaves" (" certify " "[" ident,* "]")?
   (" certify_all_traces " "[" ident,* "]")? : command
 
@@ -321,26 +228,28 @@ def elabGrindLeaves : CommandElab := fun stx => do
         pure ((cs.map (·.getElems)).getD #[], (as.map (·.getElems)).getD #[])
     | _ => throwUnsupportedSyntax
   let mut lines : Array String := #[]
-  let mut total : Nat := 0
-  let mut closed : Nat := 0
+  let mut all : Array LeafOutcome := #[]
   let mut axioms : Std.HashSet Name := {}
   for (id, overEveryTrace) in cs.map (·, false) ++ as.map (·, true) do
     let thm ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
-    let out ← IO.mkRef ({ leaves := 0, closed := 0 } : Result)
+    let out ← IO.mkRef ({} : Result)
     liftTermElabM do
       let ty ← exposeStatement (← getConstInfo thm).type
       let goal ← mkFreshExprSyntheticOpaqueMVar ty
       discard <| Tactic.run goal.mvarId! (runLemma thm overEveryTrace out)
     let r ← out.get
-    total := total + r.leaves
-    closed := closed + r.closed
+    all := all ++ r.outcomes
     for a in r.axioms do axioms := axioms.insert a
-    let left := if r.failed.isEmpty then ""
-      else s!"; left: {", ".intercalate (r.failed.toList.map fun (k, c) => s!"{k} ({c})")}"
-    lines := lines.push s!"{id.getId}: {r.closed} of {r.leaves} leaves closed{left}"
+    lines := lines.push (r.render id.getId)
   let axs := ", ".intercalate
     ([``propext, ``Classical.choice, ``Quot.sound].filter axioms.contains |>.map toString)
+  let lean := all.filter (·.lean)
+  let refl := all.filter (!·.lean)
+  let leanClosed := (lean.filter (·.closed)).size
+  let leanPart := if leanClosed == lean.size then s!"{lean.size} in Lean's context, all closed"
+    else s!"{lean.size} in Lean's context, {leanClosed} closed"
   logInfo m!"{"\n".intercalate lines.toList}\n\
-    total: {total} leaves, {closed} closed by the leaf tactics; axioms: {axs}"
+    total: {all.size} leaves; {leanPart}; {refl.size} by a reflected closer, of which the leaf \
+    tactics close {(refl.filter (·.closed)).size}; axioms: {axs}"
 
 end Tamalean.Test.Tactics.GrindLeaves

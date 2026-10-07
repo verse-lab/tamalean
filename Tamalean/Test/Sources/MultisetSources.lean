@@ -114,7 +114,7 @@ theorem hashed_secret : Lemmas.hashed_secret := by
   certify
 
 /--
-info: certify: plan of 4 nodes, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 4 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in

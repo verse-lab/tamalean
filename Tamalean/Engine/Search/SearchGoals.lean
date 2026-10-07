@@ -1,4 +1,5 @@
 import Tamalean.Engine.Search.RefutationSearch
+import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.RefutationGraph
 import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Engine.Proof.Checker.LemmaReuse
@@ -1005,8 +1006,8 @@ trace."
 
 /-- One node action of the greedy search, encoded. -/
 inductive NodeStep where
-  /-- The leaf closes at once, by this plan (`closingPlan?`). -/
-  | closes (plan : Checker.PlanD)
+  /-- The leaf closes at once, by this plan (`closingPlan?`), with explicit leaves. -/
+  | closes (plan : LeafPlanData)
   /-- The first accepted move. -/
   | move (r : Checker.RedD)
   /-- No move is accepted; `report` says why (`nodeFailure`). -/
@@ -1020,9 +1021,9 @@ def nodeStep (registry : GRuleRegistry Sig)
     Except String NodeStep :=
   match closingPlan? registry refs ctx with
   | some p =>
-      match Checker.encodePlan registry p with
-      | some d => .ok (.closes d)
-      | none => .error "the closing plan could not be encoded"
+      match leafPlanData registry refs D .lean ctx p with
+      | .ok d => .ok (.closes d)
+      | .error e => .error s!"the closing plan: {e}"
   | none =>
       match acceptedMoves registry refs D ctx {} with
       | (r, _) :: _ =>
@@ -1053,9 +1054,10 @@ def nodeDeadEnd? (registry : GRuleRegistry Sig)
       let f := nodeFailure registry refs D ctx
       some (f.deadEnd.headline registry D ctx f.unsolved f.others)
 
-/-- `Outline`, encoded; a stuck leaf carries the headline of its dead end. -/
+/-- `Outline`, encoded; a closed subtree is its plan with explicit leaves, and a stuck leaf
+carries the headline of its dead end. -/
 inductive OutlineD where
-  | closed (plan : Checker.PlanD)
+  | closed (plan : LeafPlanData)
   | stuck (why : String)
   | step (r : Checker.RedD) (cases : List OutlineD)
   deriving Inhabited
@@ -1063,7 +1065,7 @@ inductive OutlineD where
 mutual
 def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) : Outline Sig → Option OutlineD
-  | .closed p => (Checker.encodePlan registry p).map .closed
+  | .closed ctx p => (leafPlanData registry refs D .lean ctx p).toOption.map .closed
   | .stuck l =>
       let v := leafDeadEnd registry refs D [] false l
       some (.stuck (v.deadEnd.headline registry D l.ctx v.unsolved v.goals))
@@ -1192,8 +1194,10 @@ def firstTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
 
 /-- What the search answers `certify`, encoded. -/
 inductive CertifyD where
-  /-- A plan. -/
+  /-- A plan, for `checkPlan` or `checkPlanR`. -/
   | plan (d : Checker.PlanD)
+  /-- A plan with explicit, hinted leaves, for `checkLeafPlan` (`leafPlanData`). -/
+  | leafPlan (d : LeafPlanData)
   /-- The search failed, and this trace, built from one of its open leaves, passes the compiled
   witness check; `text` is the trace, a step a line. -/
   | trace (w : WitnessD) (text : String)
@@ -1201,10 +1205,11 @@ inductive CertifyD where
   | failure (report : String)
   deriving Inhabited
 
-/-- **`synthPlanE` over the traces the criteria keep, for `certify`**: its plan, encoded; or,
-when it fails and `want` says what a trace must be, the trace of the first open leaf that gives
-one (`firstTrace`); or the report of its failure (`pickFailure`), which says after its dead end's
-details why the reported leaf gives no trace.  `raise` says how to run the search again with more
+/-- **`synthPlanE` over the traces the criteria keep, for `certify`**: its plan, with an explicit
+leaf for every case and the leaves hinted under `hints` (`leafPlanData`), or, without `hints`, as
+the search found it, encoded; or, when it fails and `want` says what a trace must be, the trace of
+the first open leaf that gives one (`firstTrace`); or the report of its failure (`pickFailure`),
+which says after its dead end's details why the reported leaf gives no trace.  `raise` says how to run the search again with more
 fuel.  `lemmas` are the lemmas the tactic seeded into `ctx`, which the solved check exempts
 (`ReusableLemma.seededFormulas`).  `probablyFalse` is what a report adds when the leaf it reports
 is solved, so that the lemma is probably false, or one the search is stuck at: the note of a
@@ -1212,12 +1217,19 @@ tactic that builds no trace (`noTraceNote`). -/
 def certifyData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
     (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
-    (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
+    (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String)
+    (hints : Option HintPolicy) : CertifyD :=
   match synthPlanE registry refs D fuel ctx with
   | .ok plan =>
-      match Checker.encodePlan registry plan with
-      | some d => .plan d
-      | none => .failure "the synthesized plan could not be encoded"
+      match hints with
+      | some policy =>
+          match leafPlanData registry refs D policy ctx plan with
+          | .ok d => .leafPlan d
+          | .error e => .failure s!"the synthesized plan: {e}"
+      | none =>
+          match Checker.encodePlan registry plan with
+          | some d => .plan d
+          | none => .failure "the synthesized plan could not be encoded"
   | .error leaves =>
       let extraction := want.map fun want =>
         (want, firstTrace registry refs D want (leavesByPriority registry refs D leaves))

@@ -2569,9 +2569,10 @@ def synthPlan? (registry : GRuleRegistry Sig)
 The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
-`checkReductionPrunedR_step`, or a plan, which it checks with `checkPlanR_sound`.  The answers are
-encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
-`SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
+`checkReductionPrunedR_step`, or a plan, which it checks, with an explicit leaf for every case,
+with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
+`Search.LeafPlanData`) in `LeafHints` (`closingPlanData`) and, with the reports of their dead ends,
+in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
 else the closing suffix. -/
@@ -2579,22 +2580,12 @@ def closingPlan? (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Option (Plan Sig) :=
   if leafCloses registry ctx then some (.close .contra) else tryCloseSuffixMin registry refs ctx
 
-/-- `closingPlan?`, encoded: what `close_suffix` and `saturate` ask. -/
-def closingPlanData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
-    Except String (Option Checker.PlanD) :=
-  match closingPlan? registry refs ctx with
-  | none => .ok none
-  | some p =>
-      match Checker.encodePlan registry p with
-      | some d => .ok (some d)
-      | none => .error "the closing plan could not be encoded"
-
 /-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
 closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
 by one. -/
 inductive Outline (Sig : GProtocolSignature) where
-  | closed (plan : Plan Sig)
+  /-- The context, and the plan that closes it. -/
+  | closed (ctx : Ctx Sig) (plan : Plan Sig)
   | stuck (leaf : OpenLeaf Sig)
   | step (r : Reduction Sig) (cases : List (Outline Sig))
 
@@ -2603,7 +2594,7 @@ instance : Inhabited (Outline Sig) := ⟨.stuck { ctx := [], memo := {}, fuelOut
 /-- The plans of `os`, if every one is closed. -/
 def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
   | [] => some []
-  | .closed p :: os => (allClosed os).map (p :: ·)
+  | .closed _ p :: os => (allClosed os).map (p :: ·)
   | _ :: _ => none
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
@@ -2619,7 +2610,7 @@ partial def outline (registry : GRuleRegistry Sig)
     Nat → Ctx Sig → Memo Sig → Outline Sig
   | fuel, ctx, memo =>
     match closingPlan? registry refs ctx with
-    | some p => .closed p
+    | some p => .closed ctx p
     | none =>
       match acceptedMoves registry refs D ctx memo with
       | [] => .stuck { ctx, memo, fuelOut := fuel == 0 }
@@ -2630,7 +2621,7 @@ partial def outline (registry : GRuleRegistry Sig)
         let fuel' := if free then fuel else fuel - 1
         let subs := ctxs.map fun c => outline registry refs D fuel' c memo'
         match Outline.allClosed subs with
-        | some ps => .closed (dropStep registry refs D.withoutPatterns ctx (.reduce r ps))
+        | some ps => .closed ctx (dropStep registry refs D.withoutPatterns ctx (.reduce r ps))
         | none => .step r subs
 
 end Tamalean.Core.Refutation.Search

@@ -1,4 +1,4 @@
-import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Engine.Tactics.RefutationTactic
 
 /-!
 # Closing a leaf in Lean's context
@@ -31,6 +31,9 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * **`check_open plan`** and **`check_open_partial plan`** have the kernel check the plan's spine
   (`openLeavesCore`) and close every open leaf so; `check_open` fails on a leaf it does not close,
   `check_open_partial` leaves it to the user, realized.
+* **`certify`**, `certify_leaf` and the combinators that close a leaf by a plan of the search close
+  so the leaves of that plan the search hints to Lean's context (`closeWithLeafPlan`, in
+  `RefutationInteractive.lean`).
 
 Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
 closable that is not a theorem.
@@ -529,6 +532,11 @@ is in.  The most a leaf of the benchmark files' plans takes, closed or not, is u
 of it. -/
 def leafHeartbeats : Nat := 400000
 
+/-- The recursion depth the leaf tactics run with (`maxRecDepth`), pinned as the heartbeats are:
+the realization and `grind` recurse along the leaf's terms, and the leaves of the
+Diffie–Hellman plans need more than Lean's default of 512. -/
+def leafRecDepth : Nat := 8000
+
 /-- **`grind` as the leaf tactics run it**: restricted to the translation lemmas and the lemma
 sets `extra` of the registry's theory (`only [tamalean_leaf, extra…]`), with its search limits pinned at the values the lemma set was measured
 with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
@@ -639,9 +647,11 @@ inductive Outcome where
   | failed (realized : MVarId) (failure : MessageData)
 
 /-- **Close one leaf** `g : CtxRealized registry dt ctx → False`: clear what a leaf does not use,
-realize it (`realizeLeaf`), and run the closer (`closeRealized`).  A closed leaf's proof is one
-auxiliary theorem.  A leaf the closer does not close is left realized, as a goal. -/
-def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome := do
+realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursion depth
+`leafRecDepth`.  A closed leaf's proof is one auxiliary theorem.  A leaf the closer does not close
+is left realized, as a goal. -/
+def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome :=
+  withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g
   g.withContext do
     let ty ← g.getType
