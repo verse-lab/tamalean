@@ -90,8 +90,11 @@ kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSou
 checker splits eagerly (`Reduction.kuImplicit`); `kuUnique` and `kdUnique` enable the merges of
 two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduction.kdUnique`);
 `kdBeforeKu` enables the ordering of a deconstruction before a construction
-(`Reduction.kdBeforeKu`).  Every criteria have evidence (`ReductionEvidence.none`); a model registers its own for its
-criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`). -/
+(`Reduction.kdBeforeKu`); `kdChains` records a fact about the registry, not about the criteria:
+only the rule that receives an output and the deconstruction rules conclude `KD`
+(`GRuleRegistry.kdFromOutputsB`), decided once per model and carried here so that no reduction
+evaluates it again.  Every criteria have evidence (`ReductionEvidence.none`); a model registers
+its own for its criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`). -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
@@ -105,10 +108,14 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   fresh name.  It enables no reduction, and has no certificate: only what builds or checks a
   concrete trace reads it (`CriteriaData.freshNames`). -/
   freshNames : Bool := false
+  /-- In the registry only `irecv` and the deconstruction rules conclude `KD`, so that a `KD` is
+  the end of a chain of deconstruction steps from a received output. -/
+  kdChains : Bool := false
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
 splits (`TransparentSplit`), and the merges and the ordering it enables hold (`KUUnique`,
-`KDUnique`, and `KDBeforeKU` with the evidence's transparent heads).  The
+`KDUnique`, and `KDBeforeKU` with the evidence's transparent heads); and the registry has the
+fact `kdChains` records (`GRuleRegistry.kdFromOutputsB`).  The
 soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
 model registers one for its own (the frontend does, `Builtin.evidence_sound`,
 `Builtin.mergeEvidence_sound`). -/
@@ -118,6 +125,7 @@ class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCrite
   kuUnique_sound : e.kuUnique = true → KUUnique registry R.NonRedundant
   kdUnique_sound : e.kdUnique = true → KDUnique registry R.NonRedundant
   kdBeforeKu_sound : e.kdBeforeKu = true → KDBeforeKU registry R.NonRedundant e.transparent
+  kdChains_sound : e.kdChains = true → registry.kdFromOutputsB = true
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
@@ -126,7 +134,8 @@ instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
 instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
-  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h)⟩
+  ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h),
+    fun h => (nomatch h)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -137,6 +146,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  kdChains := e.kdChains
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
@@ -145,7 +155,7 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
   ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
     fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
     fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1⟩
+    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1, h.kdChains_sound⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
@@ -156,11 +166,13 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  kdChains := e.kdChains
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
     @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
-  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound⟩
+  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound,
+    h.kdChains_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
@@ -171,7 +183,8 @@ def _root_.Tamalean.Core.RedundancyCriteria.hasHooks {registry : GRuleRegistry S
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
-forbidden patterns, the heads the evidence names, and the merges and the ordering it enables. -/
+forbidden patterns, the heads the evidence names, the merges and the ordering it enables, and
+the registry fact it records. -/
 def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   patterns := R.patterns.map (·.check)
@@ -180,6 +193,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
+  kdChains := e.kdChains
 
 /-! ## Reading a context after its definitions -/
 

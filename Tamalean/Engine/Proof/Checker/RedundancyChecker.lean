@@ -81,8 +81,9 @@ variable {Sig : GProtocolSignature}
 their forbidden patterns (`ForbiddenPattern.check`), the transparent heads, with their arity,
 that their evidence names (`ReductionEvidence.transparent`), the merges and the ordering their
 evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
-`ReductionEvidence.kdBeforeKu`), and whether they include the fresh-names criterion
-(`ReductionEvidence.freshNames`).  The checker and the search take
+`ReductionEvidence.kdBeforeKu`), whether they include the fresh-names criterion
+(`ReductionEvidence.freshNames`), and whether the registry's `KD` facts come from outputs through
+chains (`ReductionEvidence.kdChains`).  The checker and the search take
 this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
 the criteria and their evidence, and the soundness of the checker takes the criteria. -/
 structure CriteriaData (Sig : GProtocolSignature) where
@@ -100,6 +101,10 @@ structure CriteriaData (Sig : GProtocolSignature) where
   criterion).  No reduction reads it: what builds or checks a concrete trace does (a derivation
   run on an instance, `DerivationShape.run`). -/
   freshNames : Bool := false
+  /-- In the registry only the rule that receives an output and the deconstruction rules conclude
+  `KD` (`GRuleRegistry.kdFromOutputsB`), so that a `KD` is the end of a chain of deconstruction
+  steps from a received output (`Constraint.kdChain`). -/
+  kdChains : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/

@@ -936,7 +936,12 @@ over one of them), the evidence also has the checker over its non-redundant trac
 from `{registry}_splitFacts`), and order a deconstruction before a construction when the model
 has that package.  Under Diffie-Hellman or xor, where a construction can cancel to a pair, normal
 construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A model with
-neither has the merges alone (`Builtin.mergeEvidence`). -/
+neither has the merges alone (`Builtin.mergeEvidence`).
+
+The evidence also records, for a registry in which only the rule that receives an output and the
+deconstruction rules conclude `KD` (`{registry}KdFromOutputs`, which the kernel decides here), that
+fact: a `KD` of such a model is the end of a chain of deconstruction steps from a received
+output. -/
 def emitRedundancyCriteria (registry : String) (split : String × String × String)
     (normal? : Option (String × String × String) := none) : CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
@@ -968,6 +973,11 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
+  let chainsName := s!"{registry}KdFromOutputs"
+  let chains ← tryEmitCmd
+    (s!"def {chainsName} : Tamalean.Core.KdFromOutputs {registry} :=\n" ++
+      "  ⟨by decide +kernel⟩")
+  let chainsOpt := if chains then s!" (chains := some {chainsName})" else ""
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
   -- A model with normal construction fails it (its theory cancels), and does not try.
@@ -976,15 +986,17 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     s!"  ⟨⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n    {roots}⟩")
   let (evidence, sound) :=
     if splits then
-      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
-        s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
+      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}{chainsOpt}",
+        s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}" ++
+          chainsOpt)
     else if normal then
-      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
+      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}{chainsOpt}",
         s!"Tamalean.Core.Builtin.normalEvidence_sound {registry} [{head}] {normalName} " ++
-          s!"{merges}{baseOpts}")
+          s!"{merges}{baseOpts}{chainsOpt}")
     else
-      (s!"Tamalean.Core.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
-        s!"Tamalean.Core.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
+      (s!"Tamalean.Core.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}{chainsOpt}",
+        s!"Tamalean.Core.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}" ++
+          chainsOpt)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++
