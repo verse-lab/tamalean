@@ -63,8 +63,9 @@ the note that the leaf is not checked.
 closer does (`leafCloses`), so no report shows a leaf with a contradiction the closer
 recognizes.  Among those: a cycle among its orderings through its slot equalities
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
-two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
-that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
+two that no step lies between (`adjacentClash`), an equation of a metavariable with a term
+that has it strictly inside, below symbols the theory cannot remove (`occursClash`), and a term
+sorted both fresh and public (`sortConflict`).  A leaf can
 still be contradictory in a way no closer recognizes and no move leads away from: two instances
 of one rule at one step that cannot agree in a parameter of two premises no clash tells apart
 (`instanceEq` equates neither), or one step that takes one fresh name at two premises.  The

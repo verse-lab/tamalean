@@ -9,6 +9,7 @@ import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
 import Tamalean.Test.Checker.SlotClasses
+import Tamalean.Test.Checker.SortConflict
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
 import Tamalean.Test.Frontend.Builtins

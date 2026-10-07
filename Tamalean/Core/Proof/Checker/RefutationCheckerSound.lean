@@ -3734,15 +3734,16 @@ equations and comparing open terms modulo the theory exposes a contradiction
 (`orderClash_sound`), or its orderings contain a cycle (`cyclicOrder_sound`), or it negates
 the equality of two slots it identifies (`slotEqClash_sound`), or it orders a slot between two
 it says no step lies between (`adjacentClash_sound`), or it equates a metavariable with a term
-that has it strictly inside (`occursClash_sound`). -/
+that has it strictly inside (`occursClash_sound`), or it gives one term two sorts that exclude
+each other (`sortConflict_sound`). -/
 theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hchk : checkCloserT registry ctx .contra = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   simp only [checkCloserT, Bool.or_eq_true] at hchk
   rcases hchk with
-    (((((((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime) | horder) | hcycle) | hslot)
-      | hadj) | hoccurs
+    ((((((((((hsyn | hclash) | hopen) | hsorted) | hdist) | htime) | horder) | hcycle) | hslot)
+      | hadj) | hoccurs) | hsorts
   · exact checkCloserF_contra_sound registry ctx hsyn hreal
   · exact clashEquation_sound registry ctx hclash hreal
   · exact openContra_sound registry ctx hopen hreal
@@ -3754,6 +3755,7 @@ theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
   · exact slotEqClash_sound registry ctx hslot hreal
   · exact adjacentClash_sound registry ctx hadj hreal
   · exact occursClash_sound registry ctx hoccurs hreal
+  · exact sortConflict_sound registry ctx hsorts hreal
 
 /-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
 branches — the dropped ones are contra-closable, hence unrealizable
@@ -3791,9 +3793,9 @@ a plan in a *realised* context, that context is inconsistent (`False`).
   (`atomDistinctClash`), an action ordered before a time guard's bound
   (`timeGuardClash`), a negated ordering atom the context orders (`orderClash`), a cycle
   among its orderings (`cyclicOrder`), a negated equality of two slots it identifies
-  (`slotEqClash`), a slot ordered between two that no step lies between (`adjacentClash`), or
-  an equation of a metavariable with a term that has it strictly inside (`occursClash`); their
-  realisations clash.
+  (`slotEqClash`), a slot ordered between two that no step lies between (`adjacentClash`),
+  an equation of a metavariable with a term that has it strictly inside (`occursClash`), or two
+  sorts of one term that exclude each other (`sortConflict`); their realisations clash.
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/

@@ -246,4 +246,76 @@ theorem sortedClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
     · exact headClash_sound registry.theory hat h (by rw [ha, hb]; exact heq)
     · exact headClash_sound registry.theory hat h (by rw [ha, hb]; exact heq.symm)
 
+/-! ## Two sorts on one term -/
+
+/-- A sort condition of a realized context holds. -/
+theorem sortConds_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∀ c ∈ sortConds ctx, c.evalT registry.theory tv := by
+  intro c hc
+  simp only [sortConds, List.mem_filterMap] at hc
+  obtain ⟨d, hd, hdc⟩ := hc
+  split at hdc
+  · cases hdc
+    exact henv _ hd
+  · simp at hdc
+
+/-- A sort condition does not hold of a pattern that is a concrete term whose normal form is not
+a name of the sort, when the pattern has the value of the condition's own. -/
+theorem sortMissed_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {c : GTermCondition Sig.toGTermSignature} {r : Sig.GTermPattern}
+    (hr : T.normTerm (r.eval tv) = T.normTerm ((condPattern c).eval tv))
+    (h : sortMissed T c r = true) : ¬ c.evalT T tv := by
+  intro hc
+  cases c with
+  | isFresh p =>
+      cases r with
+      | concrete t =>
+          simp only [condPattern, GTermPattern.eval_concrete] at hr
+          simp only [GTermCondition.evalT] at hc
+          simp only [sortMissed, Bool.not_eq_true', decide_eq_false_iff_not] at h
+          exact h (by rw [hr]; exact hc)
+      | metaVar _ => simp [sortMissed] at h
+      | func _ _ => simp [sortMissed] at h
+  | isConst p =>
+      cases r with
+      | concrete t =>
+          simp only [condPattern, GTermPattern.eval_concrete] at hr
+          simp only [GTermCondition.evalT] at hc
+          simp only [sortMissed, Bool.not_eq_true', decide_eq_false_iff_not] at h
+          exact h (by rw [hr]; exact hc)
+      | metaVar _ => simp [sortMissed] at h
+      | func _ _ => simp [sortMissed] at h
+
+/-- **Soundness.**  A context the sort-conflict closer accepts has no realization: one term is
+not a fresh name and a public one, and a name is of one sort. -/
+theorem sortConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : sortConflict registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1)
+  have hconds := sortConds_sound registry henv
+  simp only [sortConflict, sortConflictWith, Bool.and_eq_true, List.any_eq_true,
+    Bool.or_eq_true] at hchk
+  obtain ⟨-, c, hc, hmiss | hboth⟩ := hchk
+  · -- a concrete term that is no name of the sort
+    exact sortMissed_sound registry.theory tv (hres _) hmiss (hconds c hc)
+  · -- one pattern sorted fresh and public
+    cases c with
+    | isConst _ => simp at hboth
+    | isFresh p =>
+        simp only [condPattern, List.contains_iff_mem, List.mem_filterMap] at hboth
+        obtain ⟨d, hd, hdq⟩ := hboth
+        cases d with
+        | isFresh _ => simp at hdq
+        | isConst q =>
+            simp only [Option.some.injEq] at hdq
+            have hp := hconds _ hc
+            have hq := hconds _ hd
+            simp only [GTermCondition.evalT] at hp hq
+            rw [← hres p, ← hdq, hres q] at hp
+            exact hp.not_const hq
+
 end Tamalean.Core.Refutation.Checker

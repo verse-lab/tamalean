@@ -52,10 +52,10 @@ What is checked here:
   construction (`kdBeforeKu`, on the `KD` that the chain's step concludes) and the cycle closer,
   and the three moves of that branch after the chain's step are the ones the search takes
   there;
-* **the one leaf no closer of the checker discharges**: the case of the rule `pub` for the
-  attacker's knowledge of a fresh name, where one name is sorted both fresh and public.
-  Tamarin's unification is sorted, so it has no such case.  The plans leave that leaf open
-  (`check_open_partial`), and it is closed in Lean;
+* **the leaf of the rule `pub`** for the attacker's knowledge of a fresh name, where one name
+  is sorted both fresh and public.  Tamarin's unification is sorted, so it has no such case;
+  here the closer of two sorts on one term (`sortConflict`) closes it, and the two plans are
+  complete: `check` takes them;
 * **the solved check**: a context with a chain is not solved;
 * the axioms.
 -/
@@ -87,12 +87,6 @@ example : Tamalean.Examples.DH.DH.registry.kdFromOutputsB = true := by decide +k
 example : Tamalean.Examples.Xor.LAK06.registry.kdFromOutputsB = true := by decide +kernel
 example : Tamalean.Test.Frontend.Builtins.FbMset.registry.kdFromOutputsB = true := by
   decide +kernel
-
-/-- No term is both a fresh name and a public one: what closes, in Lean, the leaf of a plan in
-which the context sorts one name both ways. -/
-private theorem not_fresh_and_public {TSig : GTermSignature} {t : GTerm TSig} (hf : t.IsFresh)
-    (hc : t.IsConst) : False := by
-  cases t <;> first | exact hc | exact hf
 
 namespace ChainWrapped
 
@@ -344,7 +338,7 @@ example : checkCloserR registry { D with patterns := [] } constStep = false := b
     before (`kuLog`); the step that concludes `KD(x)` comes before that logging (`kdBeforeKu`),
     and the orderings have a cycle.  Tamarin: `case d_0_sdec  by contradiction /* cyclic */`.
     These three are the moves the search takes there (below).
-* `pub`: `~s` would be a public name too.  No closer of the checker discharges that leaf.
+* `pub`: `~s` would be a public name too, which no name is (`sortConflict`).
 * his own fresh name: `Sec` takes it too (`freshUnique`). -/
 def secretPlan : Plan S :=
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))) [
@@ -370,20 +364,9 @@ def secretPlan : Plan S :=
     .reduce (.freshUnique (mv 0)) []]]]]
 
 set_option maxRecDepth 8000 in
-/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan and hands back the
-one leaf it does not close, the case of `pub`: the name is fresh, as `Sec` took it, and public,
-as `pub` says. -/
+/-- **`secret`**, which Tamarin 1.10.0 verifies, by the plan, which the kernel checks whole. -/
 theorem secret : Lemmas.secret := by
-  check_open_partial secretPlan
-  obtain ⟨-, -, hpub, -, -, hfresh, -⟩ := henv
-  exact not_fresh_and_public hfresh hpub
-
-/-- The plan with that leaf is not one the checker accepts whole. -/
-example : True := by
-  fail_if_success
-    have : Lemmas.secret := by
-      check secretPlan
-  trivial
+  check secretPlan
 
 /-- The plan's shape: sixteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
@@ -422,9 +405,8 @@ private def seed : Ctx S :=
   [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
    .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
 
-/-- The plan is one for that root: the kernel walks it and leaves the leaf of `pub` open. -/
-example : (checkPlanLeavesR registry refs D seed secretPlan).map (·.length) = some 1 := by
-  decide +kernel
+/-- The plan is one for that root: the kernel walks it and closes every leaf. -/
+example : checkPlanR registry refs D seed secretPlan = true := by decide +kernel
 
 /-- The case `k` of the reduction `r` at `ctx`. -/
 private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
@@ -468,9 +450,12 @@ private def ordered : Ctx S := caseOf logged (.kdBeforeKu (mv 2) ⟨6⟩ ⟨8⟩
 #guard Search.leafCloses registry ordered
 example : cyclicOrder ordered = true := by decide +kernel
 
-/-- **The leaf no closer discharges**, at its smallest: one name sorted fresh and public.  The
-solved check does not take it for a trace either. -/
-example : checkCloserR registry D
+/-- **The leaf of `pub`**, at its smallest: one name sorted fresh and public.  The closer of two
+sorts on one term closes it, and no other disjunct of the leaf closer does. -/
+example : sortConflict registry
+    [.termCondition (.isFresh (mv 0)), .termCondition (.isConst (mv 0))] = true := by
+  decide +kernel
+example : sortedClash registry
     [.termCondition (.isFresh (mv 0)), .termCondition (.isConst (mv 0))] = false := by
   decide +kernel
 
@@ -655,16 +640,11 @@ def secretPlan : Plan S :=
     .reduce (.freshUnique (mv 1)) []]]]]]]
 
 set_option maxRecDepth 8000 in
-/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan and hands back the
-two leaves it does not close, the cases of `pub` for the long-term key and for the secret: each
-is a fresh name that `pub` says is public. -/
+/-- **`secret`**, which Tamarin 1.10.0 verifies, by the plan, which the kernel checks whole: the
+cases of `pub` for the long-term key and for the secret are closed by the sorts (each is a fresh
+name that `pub` says is public). -/
 theorem secret : Lemmas.secret := by
-  check_open_partial secretPlan
-  all_goals
-    obtain ⟨-, -, hpub, hrest⟩ := henv
-    repeat first
-      | exact not_fresh_and_public hrest.1 hpub
-      | obtain ⟨-, hrest⟩ := hrest
+  check secretPlan
 
 set_option maxRecDepth 8000 in
 /-- **`certify` does not prove it** either: no derived sources (the key of `kd_adec` is no
@@ -697,8 +677,8 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
     let consts ← proofConstants thm
-    unless consts.contains ``leavesClosedR_sound do
-      throwError "the proof of {thm} does not mention leavesClosedR_sound"
+    unless consts.contains ``checkPlanR_sound do
+      throwError "the proof of {thm} does not mention checkPlanR_sound"
 
 -- Lean's axioms only.
 run_meta do
@@ -715,6 +695,7 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.checkChainStepReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkPlanLeavesR_sound,
+      ``Tamalean.Core.Refutation.Checker.sortConflict_sound,
       ``Tamalean.Core.Refutation.Checker.checkPlanR_sound,
       ``Tamalean.Core.Builtin.evidence_kdChains, ``Tamalean.Core.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm do

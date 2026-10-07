@@ -28,6 +28,10 @@ Two shapes close a branch:
 * a positive equation, after splitting along argument-wise heads, one of whose (resolved)
   sides has an argument-wise head that the other side can never have.
 
+A second closer here, `sortConflict`, closes the contexts that give one term two sorts that
+exclude each other: a pattern sorted fresh and public, and a concrete term sorted as a name it
+is not.
+
 The proofs about these definitions are in `SortedClashSound.lean`.
 -/
 
@@ -142,5 +146,63 @@ def sortedClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   sortedClashWith registry.theory defs (defs.length + 1)
     (closeUnderDefs defs (defs.length + 1) (atomMetas ctx)) (sortConds ctx)
     (ctxEqPairs registry.theory ctx)
+
+/-! ## Two sorts on one term
+
+Tamarin's unification is sorted.  It binds a variable only to a term whose sort is the
+variable's or one below it (`elim` in `unifyRaw`, `lib/term/src/Term/Unification.hs`, by
+`sortGeqLTerm`), and the sorts of fresh and of public names are incomparable, both below that
+of messages (`sortCompare`, `lib/term/src/Term/LTerm.hs`).  So a fresh variable is no public
+variable and no public name, a public variable is no fresh variable and no fresh name, and
+neither is an application: a constraint system that needs one of these has no unifier.
+
+Here a sort is a condition of the context on a pattern (`isFresh p`, `isConst p`), which says
+what the normal form of the pattern's value is; the constraint language has these two and no
+other.  `sortedClash` closes a condition on a pattern whose normal form is an application.
+`sortConflict` closes the two other ways in which one term has incompatible sorts, each read
+after the context's definitions:
+
+* the context sorts one pattern both fresh and public: `isFresh ?x` next to `isConst ?x`, or
+  next to `isConst ?y` with `?x = ?y` among the equations.  A case of the rule `pub` for the
+  attacker's knowledge of a fresh name is of this kind;
+* it sorts a concrete term whose normal form is not a name of that sort: `isFresh 'c'`, or
+  `isConst` of a fresh name.
+
+What it does not read is narrower than Tamarin's unification: a sort on an application of a
+symbol at which the theory does not normalize argument-wise (`isFresh (fst(?x))` can hold), and
+the sort that a fact gives its argument without a condition (the name of an `Fr` fact). -/
+
+/-- The sort condition `c` asks of the concrete term that `r` is a name its normal form is not:
+a fresh name for `isFresh`, a public one for `isConst`.  `r` is what the condition's own pattern
+resolves to; a pattern that is no concrete term is not judged. -/
+def sortMissed (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature)
+    (r : Sig.GTermPattern) : Bool :=
+  match c, r with
+  | .isFresh _, .concrete t => !decide (T.normTerm t).IsFresh
+  | .isConst _, .concrete t => !decide (T.normTerm t).IsConst
+  | _, _ => false
+
+/-- The two shapes, on the sort conditions `conds`, after substituting the definitions `defs`
+(`n` rounds). -/
+def sortConflictWith (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (conds : List (GTermCondition Sig.toGTermSignature)) : Bool :=
+  -- what the context sorts public
+  let pub := conds.filterMap fun c => match c with
+    | .isConst p => some (resolveN defs n p)
+    | .isFresh _ => none
+  conds.any fun c =>
+    let r := resolveN defs n (condPattern c)
+    sortMissed T c r ||
+      match c with
+      | .isFresh _ => pub.contains r
+      | .isConst _ => false
+
+/-- **The sort-conflict leaf closer.**  A context with no sort condition is not looked at
+further. -/
+def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let conds := sortConds ctx
+  !conds.isEmpty &&
+    let defs := ctxDefs registry.theory ctx
+    sortConflictWith registry.theory defs (defs.length + 1) conds
 
 end Tamalean.Core.Refutation.Checker
