@@ -1411,3 +1411,42 @@ def openLeavesCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Opti
     pure leafMVars
 
 end Tamalean.Core.Refutation.Checker
+
+/-! ## The goals the step tactics work on
+
+`openLeavesCore` leaves goals `CtxRealized registry dt ctx → False` with the hypothesis
+`hnonredundant : R.NonRedundant dt` in scope; the step tactics, the leaf tactics and `certify`
+read them so. -/
+
+namespace Tamalean.Core.Refutation.Interactive
+
+open Lean Lean.Meta Tamalean.Core.Refutation.Checker
+
+/-- The criteria `R` and the hypothesis `hnonredundant : R.NonRedundant dt` of an interactive
+goal: `refute_enter` enters every goal over non-redundant traces, and the step tactics check
+their reductions and plans over them.  A goal without the hypothesis is not one they work on. -/
+def recoverNonRedundantHyp : MetaM (Expr × FVarId) := do
+  let mut fvars := #[]
+  for ldecl in (← getLCtx) do
+    unless ldecl.isImplementationDetail do fvars := fvars.push ldecl.fvarId
+  let some found ← nonRedundantHyp? fvars
+    | throwError "no `NonRedundant` hypothesis in scope: the step tactics work over \
+        non-redundant traces, on a goal `refute_enter` produced"
+  return found
+
+/-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
+`⊢ CtxRealized registry dt ctx → False`. -/
+def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := do
+  let tgt ← whnfR (← g.getType)
+  let .forallE _ dom body _ := tgt
+    | throwError "expected a goal `CtxRealized … → False`, got{indentExpr tgt}"
+  unless body.isConstOf ``False do
+    throwError "expected the goal's codomain to be `False`, got{indentExpr tgt}"
+  -- `CtxRealized` is the proof library's, so it is named by its literal name
+  let dom := (← whnfR dom).cleanupAnnotations
+  if dom.isAppOfArity `Tamalean.Core.Refutation.Checker.CtxRealized 4 then
+    let args := dom.getAppArgs
+    return (args[0]!, args[1]!, args[2]!, args[3]!)
+  throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
+
+end Tamalean.Core.Refutation.Interactive

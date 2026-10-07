@@ -263,7 +263,7 @@ run_meta do
     unless consts.contains c do throwError "the proof of running_implies_fresh does not mention {c}"
   let consts ← proofConstants ``running_implies_fresh_certify
   for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``declared,
-      ``checkPlanR_sound] do
+      ``checkLeafPlan_sound] do
     unless consts.contains c do
       throwError "the proof of running_implies_fresh_certify does not mention {c}"
 

@@ -326,4 +326,34 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=
   ctx.mapM (encConstraint registry)
 
+/-! ## Plans with explicit leaves
+
+A `LeafPlan` goes to the elaborator as a plan does; its hints (`LeafHint`) are signature-free
+already.  Its leaves that are closed in Lean's context go along with it, as contexts
+(`ConstraintD`, `encodeCtx`): the tactic rebuilds them as literal contexts (`ctxLiteral`), states
+one obligation for each, and the kernel compares them with the obligations `checkLeafPlan`
+returns when it checks the proof.  So the tactic never reads a context back from the kernel's
+evaluation. -/
+
+/-- A plan with explicit, hinted leaves, with every signature-specific part replaced by an
+index. -/
+inductive LeafPlanD where
+  | leaf (h : LeafHint)
+  | reduce (r : RedD) (cases : List LeafPlanD)
+  deriving Inhabited, Repr
+
+mutual
+def encodeLeafPlan (registry : GRuleRegistry Sig) : LeafPlan Sig → Option LeafPlanD
+  | .leaf h => some (.leaf h)
+  | .reduce r cases => do
+      let rd ← encRed registry r
+      let cs ← encodeLeafPlanList registry cases
+      some (.reduce rd cs)
+def encodeLeafPlanList (registry : GRuleRegistry Sig) :
+    List (LeafPlan Sig) → Option (List LeafPlanD)
+  | [] => some []
+  | p :: ps => do
+      let d ← encodeLeafPlan registry p; let ds ← encodeLeafPlanList registry ps; some (d :: ds)
+end
+
 end Tamalean.Core.Refutation.Checker
