@@ -41,6 +41,10 @@ What is checked here:
   message variable; and that the checker over every trace rejects both;
 * **the cases against the trace**: the context `kdSource` and then `chainStep` leave is realized
   by the attack, under valuations written by hand (`Witness.realizesB`, by the kernel);
+* **the criteria on a chain's steps**: the merge of two steps that conclude one `KD`
+  (`kdUnique`), the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`)
+  and the fresh-names pattern (`kdFresh`) read the conclusion a chain's step records, of a term
+  that is a metavariable until the context's definitions are substituted;
 * **`secret` of both models**, by plans written by hand, with Tamarin's cases: the plan of
   `chain_wrapped.spthy` closes the branch of `Wrap` by the ordering of a deconstruction before a
   construction (`kdBeforeKu`, on the `KD` that the chain's step concludes) and the cycle closer;
@@ -207,6 +211,111 @@ example : unifyParts registry.theory (sencP (mv 3) (mv 1)) (sencP (mv 0) (mv 1))
 -- a ciphertext and a pair: told apart
 example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func .pair [mv 2, mv 3]) = none := by
   decide +kernel
+
+/-! ## The criteria on a chain's steps
+
+A step that `chainStep` adds is a step of the context, with its `KD` conclusion recorded.  What
+reads a `KD` conclusion reads it: the merge of two steps that conclude one `KD` (`kdUnique`,
+Tamarin's N5), the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`,
+N6), and the fresh-names pattern (`kdFresh`, Tamarin's forbidden `KD`).  A chain's step concludes
+`KD` of a parameter of its rule, a metavariable that the step's equations define, so each of
+the three reads the term after the context's definitions. -/
+
+/-- The case of `kd_sdec` of the reduction `chainStep t c u s` at `ctx`: the first after the
+case in which the chain ends. -/
+private def sdecCase (ctx : Ctx S) (t : S.GTermPattern) (c : TimeMetaId) (u : S.GTermPattern)
+    (s : TimeMetaId) : Ctx S :=
+  ((checkReductionR registry [] D ctx (.chainStep t c u s)).getD []).getD 1 []
+
+/-- **Two chains from one ciphertext** `senc(?0, ?1)`, which the steps at `#0` and at `#2`
+conclude, each unfolded by its case of `kd_sdec`: the steps at `#4` and at `#5` conclude
+`KD(?4)` and `KD(?6)`, and their equations make both `?0`. -/
+private def twoChains : Ctx S :=
+  sdecCase (sdecCase [.kdChain (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩,
+      .kdChain (sencP (mv 0) (mv 1)) ⟨2⟩ (mv 3) ⟨3⟩]
+    (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) (sencP (mv 0) (mv 1)) ⟨2⟩ (mv 3) ⟨3⟩
+
+example : [Constraint.conclusionAt (.KD (mv 4)) ⟨4⟩, Constraint.eqTerm (mv 4) (mv 0),
+    .conclusionAt (.KD (mv 6)) ⟨5⟩, Constraint.eqTerm (mv 6) (mv 0)].all twoChains.contains =
+    true := by decide +kernel
+
+/-- **The merge**: the two steps conclude one `KD`, of `?0`, so they are one step. -/
+example : checkReductionR registry [] D twoChains (.kdUnique (mv 0) ⟨4⟩ ⟨5⟩) =
+    some [Constraint.eqIdx ⟨4⟩ ⟨5⟩ :: twoChains] := by decide +kernel
+
+/-- Under the pattern one of the two records, `?4`, as well: the other's is `?4` after the
+definitions. -/
+example : checkReductionR registry [] D twoChains (.kdUnique (mv 4) ⟨4⟩ ⟨5⟩) =
+    some [Constraint.eqIdx ⟨4⟩ ⟨5⟩ :: twoChains] := by decide +kernel
+
+/-- Without the equation that defines `?6` they conclude two terms, and are not merged. -/
+example : checkReductionR registry [] D
+    (twoChains.filter (· != Constraint.eqTerm (mv 6) (mv 0))) (.kdUnique (mv 0) ⟨4⟩ ⟨5⟩) =
+    none := by decide +kernel
+
+-- **The search proposes the merge**, the younger step into the older.
+#guard (Search.mergeMoves registry D twoChains matches [.kdUnique _ ⟨4⟩ ⟨5⟩])
+
+/-- One chain from `senc(?0, ?1)`, unfolded by `kd_sdec`: the step at `#2` concludes `KD(?3)`,
+which is `KD(?0)`. -/
+private def oneStep : Ctx S := sdecCase chainCtx (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩
+
+/-- **The ordering, of a term that is a metavariable**: with `KU(?0)` logged at `#9`, the step
+that concludes its `KD` comes before the logging.  Nothing is said of the step at `#9`: the
+`KU` of a message variable is logged by any rule that logs one. -/
+example : checkReductionR registry [] D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep)
+    (.kdBeforeKu (mv 0) ⟨2⟩ ⟨9⟩) =
+    some [Constraint.ltIdx ⟨2⟩ ⟨9⟩ :: Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep] := by
+  decide +kernel
+
+/-- A chain from `senc(senc(?0, ?1), ?2)`, unfolded by `kd_sdec`: the step at `#2` concludes
+`KD(?4)`, which is `KD(senc(?0, ?1))`. -/
+private def nestedStep : Ctx S :=
+  sdecCase [.kdChain (sencP (sencP (mv 0) (mv 1)) (mv 2)) ⟨0⟩ (mv 3) ⟨1⟩]
+    (sencP (sencP (mv 0) (mv 1)) (mv 2)) ⟨0⟩ (mv 3) ⟨1⟩
+
+/-- **The ordering, of an application**: the step comes before the logging, and the step that
+logs the `KU` is a `coerce`. -/
+example : checkReductionR registry [] D
+    (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: nestedStep)
+    (.kdBeforeKu (sencP (mv 0) (mv 1)) ⟨2⟩ ⟨9⟩) =
+    some [[Constraint.ltIdx ⟨2⟩ ⟨9⟩, .ruleAt (AttackerRules.coerce S) ⟨9⟩] ++
+      (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: nestedStep)] := by
+  decide +kernel
+
+/-- A public constant. -/
+private def cP : S.GTermPattern := .concrete (.const "c")
+
+/-- A chain from `senc('c', ?0)`, a ciphertext of a public constant, unfolded by `kd_sdec`: the
+step at `#2` concludes `KD(?2)`, which is `KD('c')`. -/
+private def constStep : Ctx S :=
+  sdecCase [.kdChain (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩] (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩
+
+/-- **The fresh-names pattern reads the step's conclusion**: no trace the criteria keep has a
+step that concludes `KD` of a term without a fresh name, so the case is closed, by the pattern
+and by no other closer.  Tamarin closes it as it adds the node (`hasForbiddenKD`). -/
+example : constStep.contains (.conclusionAt (.KD (mv 2)) ⟨2⟩) = true := by decide +kernel
+example : checkCloserR registry D constStep = true := by decide +kernel
+example : checkCloserT registry constStep .contra = false := by decide +kernel
+
+/-- So does the plan that takes the step and stops there: the case in which the chain ends
+stays open, and the case of `kd_sdec` is closed. -/
+example : (checkPlanLeavesR registry [] D [.kdChain (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩]
+    (.reduce (.chainStep (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩) [.close .contra, .close .contra])).map
+      (·.length) = some 1 := by
+  decide +kernel
+
+/-- A `KD` conclusion as recorded, of a ground term without a fresh name. -/
+example : checkCloserR registry D [.conclusionAt (.KD cP) ⟨0⟩] = true := by decide +kernel
+
+/-- The step of the chain from `senc(?0, ?1)` concludes `KD(?0)`, and `?0` may stand for a term
+with a fresh name: not closed.  Once the context sorts `?0` public, it is. -/
+example : checkCloserR registry D oneStep = false := by decide +kernel
+example : checkCloserR registry D (.termCondition (.isConst (mv 0)) :: oneStep) = true := by
+  decide +kernel
+
+/-- Without the fresh-names criterion there is no such pattern. -/
+example : checkCloserR registry { D with patterns := [] } constStep = false := by decide +kernel
 
 /-! ## `secret` -/
 
