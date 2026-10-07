@@ -3,8 +3,10 @@ import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
 import Tamalean.Test.Checker.MinimalPSKChecks
+import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
+import Tamalean.Test.Checker.SlotClasses
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
 import Tamalean.Test.Frontend.Builtins

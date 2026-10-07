@@ -22,6 +22,11 @@ order `#j` before `#i` — through a producer edge and a slot equation, say — 
 keeps the negated atom as the guarded formula `∀. #j < #i ⇒ ⊥` (`gnotAtom` in
 `Theory.Constraint.System.Guarded`) and closes the branch once its ordering implies the guard.
 
+And it refutes an adjacency (`adjacentClash`): a context that says no step lies between `#a`
+and `#b`, and orders a slot strictly between them, orders `#a` or `#b` before itself.  Tamarin
+has no such statement: it solves a `KU` action at its own node, where `kuFact` here places the
+fact right after it.
+
 The proofs about these definitions are in `TimeGuardSound.lean`.
 -/
 
@@ -125,5 +130,13 @@ def orderClash (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
     | .formula (.atom false (.tLt a b)) => before ctx a b
     | _ => false
+
+/-- **The adjacency leaf closer.**  The context says that no step lies between `#a` and `#b`
+(`Constraint.adjacent`) and its ordering puts a slot strictly between them: then `#a` or `#b` is
+ordered before itself, through the `#x ≤ #a` and `#b ≤ #y` that the adjacency gives (`leEdges`).
+Those are read off the orderings that name `#a` or `#b` as they stand, so an adjacency whose
+slots the orderings reach only through an equality is not refuted. -/
+def adjacentClash (ctx : Ctx Sig) : Bool :=
+  (adjEdges ctx).any fun e => before ctx e.1 e.1 || before ctx e.2 e.2
 
 end Tamalean.Core.Refutation.Checker

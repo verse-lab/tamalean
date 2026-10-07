@@ -183,12 +183,24 @@ theorem running_before_commit :
           ==> #j < #i := by
   check runningBeforeCommitPlan
 
+/-- The weaker statement that the commit is not before the `Running`, on the same plan.  Its
+leaf holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle of orderings through the slot equation,
+which the checker's closer finds (`cyclicOrder`). -/
+theorem commit_not_before_running :
+    tamarinProperty
+      All A B t #i #j.
+        Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> not (#i < #j) := by
+  check runningBeforeCommitPlan
+
 /-!
 ## 2. `check_open_partial` — the decidable SPINE, with the leaves handed back
 
-The weaker statement that the commit is not before the `Running`, on the same plan.  Its leaf
-holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle, which the checker's closer does not look
-for, so `check` rejects the plan (the `example` below).  `check_open_partial` still has the
+The statement that the commit is neither before the `Running` nor at it, on the same plan.
+Negated, its consequent is the disjunction `#i < #j ∨ #i = #j`, which the plan does not split.
+Its leaf holds that disjunction next to `#j = #p` and `#p < #i`.  Each disjunct closes a cycle
+with them, but the checker's closer reads atoms, not the cases of a disjunction, so `check`
+rejects the plan (the `example` below).  `check_open_partial` still has the
 kernel check the spine exactly as `check` does, and realizes the open leaf as an ordinary Lean
 goal — the leaf's context turned into hypotheses (`tv`, `iv`, and `henv` : the conjunction of
 the leaf's constraints), reduced to `⊢ False`.
@@ -199,26 +211,26 @@ realized observations, the producer edge and the slot equation.  This is the con
 made visible: what the fixed cocktail (or a human) then has to discharge.
 -/
 set_option maxHeartbeats 2000000 in
-theorem commit_not_before_running_hatch :
+theorem commit_after_running_hatch :
     tamarinProperty
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) := by
+          ==> not (#i < #j) & not (#i = #j) := by
   check_open_partial runningBeforeCommitPlan
   -- ┌─ CURSOR HERE: the info view shows the open leaf, `tv iv henv ⊢ False`, with the
   -- │  realized constraints in `henv`.
-  -- └─ It is an ordinary goal now, and any tactic works: the three ordering facts are
-  --    linear arithmetic.
+  -- └─ It is an ordinary goal now, and any tactic works: the ordering facts and the
+  --    disjunction are linear arithmetic.
   omega
 
-/-- The syntactic closer does not close that leaf, so the fully-reified `check` rejects the
+/-- The checker's closer does not close that leaf, so the fully-reified `check` rejects the
 plan. -/
 example : True := by
   fail_if_success
     have : tamarinProperty
         All A B t #i #j.
           Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-            ==> not (#i < #j) := by
+            ==> not (#i < #j) & not (#i = #j) := by
       check runningBeforeCommitPlan
   trivial
 
@@ -234,11 +246,11 @@ residual goals — but the proof is now *spine `decide` + one kernel proof per
 leaf* rather than one monolithic `decide`.
 -/
 set_option maxHeartbeats 2000000 in
-theorem commit_not_before_running :
+theorem commit_after_running :
     tamarinProperty
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) := by
+          ==> not (#i < #j) & not (#i = #j) := by
   check_open runningBeforeCommitPlan
 
 /-!
@@ -305,6 +317,7 @@ the *only* difference, and it is visible above in the info view.
 #print axioms register_fresh_unique_check
 #print axioms running_before_commit
 #print axioms commit_not_before_running
-#print axioms commit_not_before_running_hatch
+#print axioms commit_after_running
+#print axioms commit_after_running_hatch
 
 end Tamalean.Test.Checker.CheckVsCheckOpen

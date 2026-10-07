@@ -30,7 +30,8 @@ Two decisions supersede the remaining roadmap:
    checker orders slots itself (below), `certify` proves all four
    (`Tamalean/Test/Tactics/InteractiveRefutation.lean`,
    `Tamalean/Examples/Minimal/CertifiedProofs.lean`); a leaf that only `omega`
-   closes, a cycle of orderings, is in `Tamalean/Test/Checker/CheckVsCheckOpen.lean`.
+   closes, a disjunction of orderings its plan does not split, is in
+   `Tamalean/Test/Checker/CheckVsCheckOpen.lean`.
    `certify` has no Lean leaves, so it later needed some ordering inside the
    checker after all: `before` (`TimeGuard.lean`) chains the context's `#a < #b`
    and `#a = #b` atoms, and the closer `timeGuardClash` uses it to refute a
@@ -39,7 +40,11 @@ Two decisions supersede the remaining roadmap:
    before `#i`. `before` also reads `Constraint.adjacent` (no step strictly
    between two slots), which `kuFact` records. The closer `orderClash` uses
    `before` too, to refute `¬(#a < #b)` when the context orders `#a` before
-   `#b`.
+   `#b`. The closer `cyclicOrder` (`SlotClasses.lean`) finds a cycle among the
+   `#a < #b` atoms, taken between the classes of the slots the `#a = #b` atoms
+   identify, and `slotEqClash` a negated `#a = #b` inside one class.
+   `adjacentClash` closes a branch that orders a slot strictly between two
+   slots of a `Constraint.adjacent`.
 
 ## Guiding decision: use Lean, don't build a solver
 

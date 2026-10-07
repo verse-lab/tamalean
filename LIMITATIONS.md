@@ -512,20 +512,53 @@ Currently supported:
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
   pairwise-distinct fresh names cannot satisfy (`atomDistinctClash`);
+- the occurs check (`occursClash`): an equation that, after substituting the
+  context's own equations, is `?x = t` with `?x` strictly inside `t`. It fires
+  only when every symbol on the way from the root of `t` to `?x` is one at
+  which the theory normalizes argument-wise (`GTheory.argwise`): every symbol
+  without equations, the constructors of a theory with destructor equations,
+  the symbols outside the AC, Diffie–Hellman or xor part. Below any other
+  symbol it declines, because the symbol may disappear:
+  `?x = sdec(senc(?x, k), k)` holds for every `?x`. Tamarin's unification
+  fails on such an equation below every symbol, on terms in normal form, so
+  this check is narrower: `?x = sdec(?x, k)` and `?x = ?x * y` under an AC
+  symbol without a unit have no solution either, and are not closed;
 - contradiction between a time-guarded universal such as
   `∀ #j. ¬A@j ∨ ¬(#j < #i)` and an observed `A` that the context's `<`/`=`
   atoms order before `#i` (`timeGuardClash`), and between `¬(#a < #b)` and
-  atoms that order `#a` before `#b` (`orderClash`).
+  atoms that order `#a` before `#b` (`orderClash`);
+- a cycle among the context's `<` atoms, taken between the classes of the slots
+  its `=` atoms identify, as `#i < #j`, `#j < #k`, `#k = #i` (`cyclicOrder`,
+  Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only;
+- a slot the context orders strictly between two slots it says no step lies
+  between (`Constraint.adjacent`, which `kuFact` records): one of the two is
+  then ordered before itself by `before` (`adjacentClash`). The orderings must
+  name the two slots as they stand: an adjacency whose slots the orderings
+  reach only through an `=` atom is not refuted;
+- a negated `#a = #b` whose slots the context's `=` atoms identify, in either
+  orientation and transitively (`slotEqClash`). The "exact complementary
+  signed atoms" above are compared as they stand, so they give `¬(#a = #b)`
+  next to `#a = #b` only.
 
 Currently missing:
 
 - direct closure of an explicit `ff` formula;
 - arithmetic closure for inequalities in the Boolean structural checker,
   beyond chaining the context's `<`, `=` and adjacency atoms (`before`,
-  `TimeGuard.lean`);
+  `TimeGuard.lean`) and finding a cycle among its `<` and `=` atoms
+  (`cyclicOrder`, `SlotClasses.lean`): a negated ordering `¬(#a < #b)` that
+  the context does not decide is not split into `#a = #b` and `#b < #a`;
 - congruence closure for message equalities: an equation is used one at a time
   (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
-  definition of a metavariable (`openContra`);
+  definition of a metavariable (`openContra`). So the occurs check reads an
+  equation one side of which resolves to a metavariable: `?y = h(?x)` next to
+  `?y = h(h(?x))` is not closed, since no reduction decomposes an equation on
+  its resolved sides, `h(?x) = h(h(?x))`;
+- the time points of a disjunct that `instantiate` weighs: a negated `#a = #b`
+  is refuted there by one `=` atom of the context, in either orientation, not
+  through two, and an ordering between two slots of one class is not refuted.
+  The disjunct stays in the instance, and the closers read it once it is an
+  atom of the context;
 - normalization or canonicalization of arbitrary symmetric equality atoms.
 
 Formula lookup is syntactic and bound identifiers are not alpha-normalized.
@@ -678,6 +711,19 @@ Limitations:
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the
     fragment described below;
+- **a contradiction no closer recognizes.** A branch is closed where the
+  checker's closer finds a contradiction (§4), and a leaf with one that it does
+  not find is neither closed nor a trace: the search has no move there, and no
+  trace is built from it. The closer finds a cycle among the orderings and
+  equalities of time points, a negated equality of two time points the context
+  identifies, a slot between two with no step between them, and an equation
+  that fails the occurs check. It does not find: negated orderings and
+  equalities that together leave two time points no order (a negated ordering
+  the context does not decide is not split); two equations that define one
+  metavariable as two terms, one strictly inside the other (no reduction
+  decomposes an equation on its resolved sides); two instances of one rule at
+  one step that differ in a parameter no recorded conclusion fixes; a linear
+  fact that two steps consume and no fresh name identifies;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
 - an exists-trace lemma (`Sat`), and the negation of an all-traces lemma
@@ -1121,7 +1167,8 @@ for measurements only (the proof is the same).
 The active checker does not provide general automation for:
 
 - trace induction;
-- arbitrary temporal arithmetic or ordering cycles;
+- arbitrary temporal arithmetic (a cycle among the orderings and equalities
+  of time points that a context records is closed, §4);
 - general guarded universal uniqueness conditions;
 - joint reasoning where one observed action supplies facts needed while chasing
   another observation;

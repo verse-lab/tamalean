@@ -1,5 +1,7 @@
 import Tamalean.Engine.Proof.Constraints.ClashCloser
 import Tamalean.Engine.Proof.Constraints.TimeGuard
+import Tamalean.Engine.Proof.Constraints.SlotClasses
+import Tamalean.Engine.Proof.Constraints.OccursCheck
 import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Instantiate
@@ -923,14 +925,17 @@ def checkCloserF (fs : Bool) (ctx : Ctx Sig) (closer : Closer) (cs : Bool := fal
         | _ => false)
 
 /-- The closer **the plan checker actually runs**: `checkCloser`'s theory-blind logical
-disjuncts, plus the five disjuncts that need the registry — a retained equation refuted
+disjuncts, plus the six disjuncts that need the registry — a retained equation refuted
 modulo the registry's equational theory (`clashEquation`), a contradiction that appears
 once the branch's equations are substituted and open terms are compared modulo the theory
 (`openContra`), a term that cannot have the shape its sort or an equation requires
 (`sortedClash`), an equation that pairwise-distinct fresh names cannot satisfy
-(`atomDistinctClash`), and an action the context orders before a time the property rules it
-out (`timeGuardClash`) — and a negated ordering atom the context's ordering refutes
-(`orderClash`).
+(`atomDistinctClash`), an action the context orders before a time the property rules it
+out (`timeGuardClash`), and an equation of a metavariable with a term that has it strictly
+inside (`occursClash`) — and the four on time points: a negated ordering atom the context's
+ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicOrder`), a
+negated equality of two slots the context's equalities identify (`slotEqClash`), and a slot
+the context orders strictly between two it says no step lies between (`adjacentClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -941,7 +946,17 @@ collection (`checkPlanLeavesR`) uses this closer too, so fewer leaves become `ch
 obligations.  Under the free theory `clashEquation` is `GTermPattern.clash` on
 equations that projection matching has already consumed, so nothing is paid there;
 `openContra` first checks for a same-headed action pair or a negated equation, and on the
-free theory's search contexts that check almost always fails after four linear scans. -/
+free theory's search contexts that check almost always fails after four linear scans.
+
+The disjuncts after `orderClash` come last, and none of them is part of branch pruning.  A
+disjunct is evaluated only when every one before it is false, so a leaf that an older closer
+closes pays nothing for them: the certified proofs of MinimalPSK and of Diffie–Hellman take
+the same number of instructions with them as without, to within half a percent (counted for
+the whole check of the file, the search included, which runs them at every node).  In the
+pruning filter each would run on every branch of every reduction, in the kernel.  Measured
+there on the same proofs, in the same count: the slot-equality test alone, one scan of the
+context, 4% and 15% more; the cycle test 16% and 19%; the occurs check 1% and 13%; the three
+together 20% and 31%. -/
 def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
@@ -951,6 +966,10 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || atomDistinctClash registry ctx
         || timeGuardClash registry ctx
         || orderClash ctx
+        || cyclicOrder ctx
+        || slotEqClash ctx
+        || adjacentClash ctx
+        || occursClash registry ctx
 
 /-! Focused computation checks for the two logical forms above. -/
 

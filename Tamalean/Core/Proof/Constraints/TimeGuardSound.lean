@@ -4,8 +4,8 @@ import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 /-!
 # Actions before a time the property rules out: the proofs
 
-The soundness of the time-guard and order closers, with their examples.  The code they are about is
-in `TimeGuard.lean`.
+The soundness of the time-guard, order and adjacency closers, with their examples.  The code they
+are about is in `TimeGuard.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -218,5 +218,15 @@ theorem orderClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hneg
     exact hneg (before_sound registry henv hcc)
   · simp at hcc
+
+/-- **Soundness.** -/
+theorem adjacentClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : adjacentClash ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, henv⟩ := hreal
+  simp only [adjacentClash, List.any_eq_true, Bool.or_eq_true] at hchk
+  obtain ⟨e, -, h | h⟩ := hchk
+  · exact Nat.lt_irrefl _ (before_sound registry henv h)
+  · exact Nat.lt_irrefl _ (before_sound registry henv h)
 
 end Tamalean.Core.Refutation.Checker

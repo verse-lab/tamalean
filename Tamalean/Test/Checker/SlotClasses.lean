@@ -1,0 +1,203 @@
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Test.Checker.OpenEquality
+
+/-!
+# The closers on time points: regression examples
+
+Regression examples for `Tamalean/Core/Proof/Constraints/SlotClassesSound.lean`, on the signature
+of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the slots a context's equalities
+identify, and the two closers that read them, alone and through the plan checker's closer.
+-/
+
+namespace Tamalean.Test.Checker.SlotClasses
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+open Tamalean.Test.Checker.OpenEquality (sig freeReg)
+
+private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
+
+private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
+
+/-! ## The classes -/
+
+/-- `#1 = #2`, `#3 = #4`, then `#2 = #3`: one class, whose least slot is `#1`. -/
+example :
+    (List.range 6).map (classRep (slotClasses [eq 2 3, eq 3 4, eq 1 2])) = [0, 1, 1, 1, 1, 5] := by
+  decide
+
+/-- The orderings are taken between classes. -/
+example : classOrderings [lt 4 0, eq 2 3, eq 3 4, eq 1 2, lt 5 3] = [(1, 0), (5, 1)] := by decide
+
+/-! ## A cycle of orderings -/
+
+/-- `#0 < #1`, `#1 < #2`, `#2 = #0`: a cycle through an equality. -/
+def cycleCtx : Ctx sig := [lt 0 1, lt 1 2, eq 2 0]
+
+example : cyclicOrder cycleCtx = true := by decide
+
+/-- The plan checker's closer closes it, and no other disjunct of it does. -/
+example : checkCloserT freeReg cycleCtx .contra = true := by decide
+
+example : orderClash cycleCtx = false := by decide
+
+/-- A chain, with an equality that closes no cycle. -/
+example : cyclicOrder [lt 0 1, lt 1 2, lt 0 2, eq 3 0] = false := by decide
+
+/-- A diamond. -/
+example : cyclicOrder [lt 0 1, lt 0 2, lt 1 3, lt 2 3] = false := by decide
+
+example : checkCloserT freeReg [lt 0 1, lt 0 2, lt 1 3, lt 2 3] .contra = false := by decide
+
+/-- A slot before itself, as it stands and through an equality. -/
+example : cyclicOrder [lt 0 0] = true := by decide
+
+example : cyclicOrder [lt 0 1, eq 1 0] = true := by decide
+
+/-- The equalities are followed transitively, and in either orientation: `#3 < #0` with
+`#0 = #5 = #7 = #3`. -/
+example : cyclicOrder [lt 3 0, eq 0 5, eq 7 5, eq 7 3] = true := by decide
+
+/-- Without the middle equality the two classes are apart. -/
+example : cyclicOrder [lt 3 0, eq 0 5, eq 7 3] = false := by decide
+
+/-- A cycle with an ordering before it and one after it. -/
+example : cyclicOrder [lt 9 0, lt 0 1, lt 1 2, lt 2 0, lt 2 8] = true := by decide
+
+/-- The orderings after a cycle are left with it, and an ordering before it is dropped. -/
+example :
+    cycleCore 5 [(9, 0), (0, 1), (1, 2), (2, 0), (2, 8)] = [(0, 1), (1, 2), (2, 0), (2, 8)] := by
+  decide
+
+example : cyclicOrder ([] : Ctx sig) = false := by decide
+
+/-! ## A negated equality inside one class -/
+
+private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+
+/-- `¬(#0 = #2)` with `#0 = #1` and `#1 = #2`: the equalities identify the two slots. -/
+def sameClassCtx : Ctx sig := [ne 0 2, eq 0 1, eq 1 2]
+
+example : slotEqClash sameClassCtx = true := by decide
+
+/-- The plan checker's closer closes it.  The syntactic closer does not: it compares the
+negated atom with the atoms of the context as they stand. -/
+example : checkCloserT freeReg sameClassCtx .contra = true := by decide
+
+example : checkCloser sameClassCtx .contra = false := by decide
+
+/-- Nor does it see one equality in the other orientation. -/
+example : checkCloser [ne 2 0, eq 0 2] .contra = false := by decide
+
+example : slotEqClash [ne 2 0, eq 0 2] = true := by decide
+
+/-- A slot is in its own class. -/
+example : slotEqClash [ne 0 0] = true := by decide
+
+/-- One equality short, the two slots are apart. -/
+example : slotEqClash [ne 0 2, eq 0 1] = false := by decide
+
+example : checkCloserT freeReg [ne 0 2, eq 0 1] .contra = false := by decide
+
+/-- An ordering between the slots identifies nothing. -/
+example : slotEqClash [ne 0 1, lt 0 1] = false := by decide
+
+/-! ## What the other closers on time points read
+
+A negated ordering is refuted through the classes too: the ordering of `TimeGuard.lean`
+(`before`) follows the context's equalities, in either orientation. -/
+
+/-- `¬(#0 < #1)` with `#2 < #3`, `#0 = #2` and `#1 = #3`. -/
+example :
+    orderClash [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), lt 2 3, eq 0 2, eq 1 3] = true := by
+  decide
+
+/-! ## A slot between two adjacent ones
+
+A statement that no step lies between two slots (`Constraint.adjacent`) is no ordering atom: a
+slot the context places strictly between two adjacent ones is no cycle of orderings.  The
+ordering of `TimeGuard.lean` reads it (`before`: `#5` is at or before `#0`, so `#0` is before
+itself), and the adjacency closer closes the branch (`adjacentClash`). -/
+
+/-- `#0 < #5 < #1`, with no step between `#0` and `#1`. -/
+def betweenCtx : Ctx sig := [lt 0 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩]
+
+example : cyclicOrder betweenCtx = false := by decide
+
+example : before betweenCtx ⟨0⟩ ⟨0⟩ = true := by decide
+
+example : adjacentClash betweenCtx = true := by decide
+
+example : checkCloserT freeReg betweenCtx .contra = true := by decide
+
+/-- A plan could close that branch before, by naming the instance of the adjacency at the
+slot in between, whose two disjuncts the context refutes (`instantiate`).  The search proposes
+no such instance: the adjacency has no action and no equation for it to match. -/
+example :
+    checkInstantiateReduction freeReg betweenCtx
+      (.allT ⟨9⟩ (.or (.atom false (.tLt ⟨0⟩ ⟨9⟩)) (.atom false (.tLt ⟨9⟩ ⟨1⟩)))) []
+      [(⟨9⟩, ⟨5⟩)] = some [] := by decide
+
+/-- The slot in between may be reached through an equality, or through a chain. -/
+example :
+    adjacentClash [lt 0 5, eq 5 6, lt 6 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = true := by decide
+
+example :
+    adjacentClash [lt 0 4, lt 4 5, lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = true := by decide
+
+/-- A slot after `#0`, or before `#1`, is not between them: with nothing between `#0` and `#1`
+it is at or after `#1`, or at or before `#0`. -/
+example : adjacentClash [lt 0 5, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by decide
+
+example : adjacentClash [lt 5 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by decide
+
+example :
+    checkCloserT freeReg [lt 0 5, lt 4 1, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] .contra = false := by
+  decide
+
+/-- **Not read**: the adjacency's own slots reached through an equality only.  `#2 < #5 < #3`
+with `#0 = #2` and `#1 = #3` has no trace, and the closer does not see it. -/
+example :
+    adjacentClash [lt 2 5, lt 5 3, eq 0 2, eq 1 3, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] = false := by
+  decide
+
+/-! ## What `instantiate` reads of the classes
+
+The reduction that instantiates a universal drops the disjuncts the context refutes
+(`refutedIn`).  It refutes a negated slot equality by one equality of the context, in either
+orientation, and not by two; and it does not refute an ordering between two slots of one
+class.  Such a disjunct stays in the instance, and the closers above read it once it is an
+atom of the context. -/
+
+example :
+    refutedIn freeReg [] 1 [eq 2 0] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = true := by decide
+
+example :
+    refutedIn freeReg [] 1 [eq 0 1, eq 1 2] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = false := by decide
+
+example : refutedIn freeReg [] 1 [eq 0 1] (.atom true (.tLt ⟨0⟩ ⟨1⟩)) = false := by decide
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.cyclicOrder_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms cyclicOrder_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.slotEqClash_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms slotEqClash_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.adjacentClash_sound' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms adjacentClash_sound
+
+end Tamalean.Test.Checker.SlotClasses
