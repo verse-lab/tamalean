@@ -1,5 +1,6 @@
 import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.Normalized.WellFormed
+import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # Swapping the stuck terms of a trace with stand-ins
@@ -22,17 +23,21 @@ involution of all terms (`swapStuck_swapStuck`), fixes fresh names and the const
 whose constants are shorter than `N` (`swapStuck_id`), and commutes with every constructor
 (`swapStuck_ctor`).
 
-**The carriers** (`GTheory.GroundNormal`): the normalizer fixes the atoms and, at a constructor
-applied to normal arguments, is the identity except at the instances of some *ground equations*
-`g(p₁, …, pₙ) = c` (Tamarin's `verify(sign(m, k), m, pk(k)) = true`), whose right-hand side is a
-public constant or a nullary application.  A carrier structural at constructors has none
-(`GTheory.groundNormal_of_structural`).  Under such a carrier the swap maps normal forms to normal
-forms (`swapStuck_normal`) and commutes with normalization at every constructor
-(`swapStuck_func`): an instance of a ground equation stays one, since the swap is an involution
-that commutes with the equation's constructor-only patterns, and its right-hand side is fixed.
-So it is a renaming of normal forms (`GTheory.StuckList.renaming`, a `NormalRenaming`), the
-interface under which a formula that meets the bridge's side condition keeps its value
-(`TraceFormula.evalT_congr_renaming`).
+**The carriers** (`GTheory.SwapLaw`): the normalizer fixes the atoms; at a constructor outside the
+model's builtin theory applied to normal arguments it is the identity except at the instances of
+some *ground equations* `g(p₁, …, pₙ) = c` (Tamarin's `verify(sign(m, k), m, pk(k)) = true`); and
+at a symbol of the builtin theory (multiset union, say) normalization commutes, up to
+normalization, with every map of terms that commutes with the theory's symbols.  A carrier
+structural at constructors has neither (`GTheory.swapLaw_of_structural`).
+
+**The renaming** is the swap followed by normalization, on normal forms (`GTerm.swapNorm`): a
+swapped normal form need not be normal, since the theory's normal forms are sorted.  Under the
+carrier's law, normalizing before the swap changes nothing (`GTerm.swapStuck_normTerm`, by
+induction: at a theory symbol it is the theory's law, at an instance of a ground equation both
+sides are its right-hand side, elsewhere normalization is argument-wise).  So the renaming is an
+involution and commutes with normalization at every constructor: a renaming of normal forms
+(`GTheory.SwapLaw.renaming`, a `NormalRenaming`), the interface under which a formula that meets
+the bridge's side condition keeps its value (`TraceFormula.evalT_congr_renaming`).
 
 **What a rule step needs**, for any renaming of normal forms (`GFactPattern.evalT_rename`,
 `GActionPattern.evalT_rename`, `GTermCondition.evalT_rename`): a constructor-only rule fired at the
@@ -455,7 +460,7 @@ theorem GProtocolRule.concretes_constructorOnly (hco : r.constructorOnly = true)
 
 end Concretes
 
-/-! ## Carriers whose only equations at constructors are ground -/
+/-! ## Carriers whose equations at constructors are ground or a theory's -/
 
 section Carrier
 
@@ -521,19 +526,42 @@ theorem groundShape_eval_func {σ : Sig.TermValuation} {f : Sig.FunSym} {bs : Li
 
 end GRewriteRule
 
-/-- **A carrier whose only equations at constructors are the ground equations `G`**: it fixes the
-atoms; at a constructor applied to normal arguments it is the identity, unless the arguments are an
-instance of the left-hand side of an equation of `G` for that constructor, whose right-hand side
-the normal form then is; and every such instance does normalize to it.  A carrier that is
-structural at constructors has it with no equation (`GTheory.groundNormal_of_structural`); the
-carrier the frontend builds for a model with ground equations and no equational builtin has it
-with its ground equations (`GTheory.destructorNormal_withGround`, `Requirements.lean`). -/
-structure GTheory.GroundNormal (T : GTheory Sig) (G : List (GRewriteRule Sig.toGTermSignature)) :
-    Prop where
+/-- The symbol heads one of the ground equations `G`. -/
+def groundHead (G : List (GRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym) : Bool :=
+  G.any fun r => decide (r.head = f)
+
+theorem groundHead_eq_false {G : List (GRewriteRule Sig.toGTermSignature)} {f : Sig.FunSym}
+    (h : groundHead G f = false) : ∀ r ∈ G, r.head ≠ f := by
+  intro r hr hrf
+  have : groundHead G f = true := List.any_eq_true.mpr ⟨r, hr, by simp [hrf]⟩
+  rw [h] at this
+  cases this
+
+/-- **A carrier whose equations at constructors are the ground equations `G` and those of a
+theory of the symbols `Th`** (multiset union, for instance):
+
+* it fixes the atoms, and the arguments of a normal application are normal;
+* at a constructor outside the theory applied to normal arguments it is the identity, unless the
+  arguments are an instance of the left-hand side of an equation of `G` for that constructor,
+  whose right-hand side the normal form then is; every such instance does normalize to it; the
+  equations of `G` have the ground shape, and their argument patterns apply neither a symbol of
+  the theory nor a head of `G`;
+* the theory's symbols are constructors; normalizing at one of them commutes, up to
+  normalization, with every map of terms that commutes with the theory's symbols (it depends
+  only on the arguments' theory structure, not on what sits below it); and it yields an
+  application of a symbol of the theory or no application at all.
+
+A carrier structural at constructors has it with neither (`GTheory.swapLaw_of_structural`). -/
+structure GTheory.SwapLaw (T : GTheory Sig) (Th : Sig.FunSym → Bool)
+    (G : List (GRewriteRule Sig.toGTermSignature)) : Prop where
   fresh : ∀ n, T.normTerm (.fresh n) = .fresh n
   const : ∀ c, T.normTerm (.const c) = .const c
-  shape : ∀ r ∈ G, r.groundShapeB = true
-  ctor : ∀ f, Sig.isDestructor f = false → ∀ args : List Sig.GTerm,
+  sub : ∀ f (args : List Sig.GTerm), T.normTerm (.func f args) = .func f args →
+    ∀ a ∈ args, T.normTerm a = a
+  shape : ∀ r ∈ G, r.groundShapeB = true ∧ Th r.head = false ∧
+    ∀ p ∈ r.args, patAvoids (fun f => Th f || groundHead G f) p = true
+  theory_ctor : ∀ f, Th f = true → Sig.isDestructor f = false
+  ctor : ∀ f, Sig.isDestructor f = false → Th f = false → ∀ args : List Sig.GTerm,
     (∀ a ∈ args, T.normTerm a = a) →
       T.normTerm (.func f args) = .func f args ∨
         ∃ r ∈ G, r.head = f ∧ ∃ σ : Sig.TermValuation,
@@ -541,20 +569,32 @@ structure GTheory.GroundNormal (T : GTheory Sig) (G : List (GRewriteRule Sig.toG
   complete : ∀ r ∈ G, ∀ σ : Sig.TermValuation,
     (∀ p ∈ r.args, T.normTerm (p.eval σ) = p.eval σ) →
       T.normTerm (.func r.head (r.args.map (·.eval σ))) = r.rhs.eval σ
+  theory : ∀ f, Th f = true → ∀ β : Sig.GTerm → Sig.GTerm,
+    (∀ g, Th g = true → ∀ args, β (.func g args) = .func g (args.map β)) →
+    ∀ args : List Sig.GTerm, (∀ a ∈ args, T.normTerm a = a) →
+      T.normTerm (β (T.normTerm (.func f args))) = T.normTerm (.func f (args.map β))
+  roots : ∀ f, Th f = true → ∀ (args : List Sig.GTerm) g bs,
+    T.normTerm (.func f args) = .func g bs → Th g = true
 
-/-- **A carrier structural at constructors has no equation at constructors.** -/
-theorem GTheory.groundNormal_of_structural {T : GTheory Sig} (hs : T.ConstructorStructural) :
-    T.GroundNormal [] where
+/-- **A carrier structural at constructors** has neither ground equations nor a theory. -/
+theorem GTheory.swapLaw_of_structural {T : GTheory Sig} (hs : T.ConstructorStructural)
+    (hsub : ∀ f (args : List Sig.GTerm), T.normTerm (.func f args) = .func f args →
+      ∀ a ∈ args, T.normTerm a = a) :
+    T.SwapLaw (fun _ => false) [] where
   fresh := hs.fresh
   const := hs.const
+  sub := hsub
   shape := by simp
-  ctor f hf args hargs := by
+  theory_ctor := by simp
+  ctor f hf _ args hargs := by
     left
     rw [hs.argwise f hf]
     congr 1
     conv_rhs => rw [← List.map_id args]
     exact List.map_congr_left hargs
   complete := by simp
+  theory := by simp
+  roots := by simp
 
 theorem eq_of_map_eq_self {α : Type _} {f : α → α} :
     ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
@@ -565,64 +605,63 @@ theorem eq_of_map_eq_self {α : Type _} {f : α → α} :
       · exact h.1
       · exact eq_of_map_eq_self h.2 a ha
 
-namespace GTheory.GroundNormal
-
-variable {T : GTheory Sig} {G : List (GRewriteRule Sig.toGTermSignature)} (hc : T.GroundNormal G)
-include hc
-
-omit hc in
 /-- Normalizing the arguments first changes nothing. -/
-theorem normTerm_func (f : Sig.FunSym) (args : List Sig.GTerm) :
+theorem GTheory.normTerm_func_normalize (T : GTheory Sig) (f : Sig.FunSym)
+    (args : List Sig.GTerm) :
     T.normTerm (.func f args) = T.normTerm (.func f (args.map T.normTerm)) :=
   T.normFunc_congr f _ _ (by simp [List.map_map, Function.comp_def, T.normTerm_idempotent])
 
-omit hc in
-theorem normal_map (args : List Sig.GTerm) : ∀ a ∈ args.map T.normTerm, T.normTerm a = a := by
+theorem GTheory.normal_map (T : GTheory Sig) (args : List Sig.GTerm) :
+    ∀ a ∈ args.map T.normTerm, T.normTerm a = a := by
   intro a ha
   obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
   exact T.normTerm_idempotent b
 
-/-- **At a constructor without a ground equation, normalization is argument-wise.** -/
-theorem argwise {f : Sig.FunSym} (hf : Sig.isDestructor f = false) (hG : ∀ r ∈ G, r.head ≠ f)
-    (args : List Sig.GTerm) : T.normTerm (.func f args) = .func f (args.map T.normTerm) := by
-  rw [normTerm_func]
-  rcases hc.ctor f hf _ (normal_map args) with h | ⟨r, hr, hrf, -⟩
+namespace GTheory.SwapLaw
+
+variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
+  (hc : T.SwapLaw Th G)
+include hc
+
+/-- **At a constructor outside the theory without a ground equation, normalization is
+argument-wise.** -/
+theorem argwise {f : Sig.FunSym} (hf : Sig.isDestructor f = false) (hTh : Th f = false)
+    (hG : ∀ r ∈ G, r.head ≠ f) (args : List Sig.GTerm) :
+    T.normTerm (.func f args) = .func f (args.map T.normTerm) := by
+  rw [T.normTerm_func_normalize]
+  rcases hc.ctor f hf hTh _ (T.normal_map args) with h | ⟨r, hr, hrf, -⟩
   · exact h
   · exact absurd hrf (hG r hr)
 
-/-- The arguments of a normal application of a constructor are normal. -/
-theorem args_normal {f : Sig.FunSym} {args : List Sig.GTerm} (hf : Sig.isDestructor f = false)
-    (h : T.normTerm (.func f args) = .func f args) : ∀ a ∈ args, T.normTerm a = a := by
-  rw [normTerm_func] at h
-  rcases hc.ctor f hf _ (normal_map args) with h' | ⟨r, hr, hrf, σ, -, h'⟩
-  · rw [h', GTerm.func.injEq] at h
-    exact eq_of_map_eq_self h.2
-  · rw [h'] at h
-    exact absurd hrf.symm (GRewriteRule.groundShape_eval_func (hc.shape r hr) h).2
+/-- A pattern that applies neither a symbol of the theory nor a ground head is evaluated
+argument-wise. -/
+theorem eval_avoid (τ : Sig.TermValuation) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true →
+      patAvoids (fun f => Th f || groundHead G f) p = true →
+      T.normTerm (p.eval τ) = p.eval fun x => T.normTerm (τ x) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar x => intros; rfl
+  | concrete t =>
+      intro _ ha
+      cases t with
+      | fresh n => exact hc.fresh n
+      | const c => exact hc.const c
+      | func _ _ => simp [patAvoids] at ha
+  | func f ps ih =>
+      intro hco ha
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
+      rw [show patAvoids (fun f => Th f || groundHead G f) (.func f ps) =
+          (!(Th f || groundHead G f) && patAvoidsList (fun f => Th f || groundHead G f) ps)
+          from rfl, Bool.and_eq_true, patAvoidsList_iff] at ha
+      have hf : Sig.isDestructor f = false := by simpa using hco.1
+      simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at ha
+      rw [GTermPattern.eval_func, GTermPattern.eval_func, hc.argwise hf ha.1.1
+        (groundHead_eq_false ha.1.2), List.map_map]
+      congr 1
+      exact List.map_congr_left fun q hq => ih q hq (hco.2 q hq) (ha.2 q hq)
 
-/-- **Normalization keeps a term constructor-only.** -/
-theorem normTerm_constructorOnly :
-    ∀ t : Sig.GTerm, t.constructorOnly = true → (T.normTerm t).constructorOnly = true := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro _; rw [hc.fresh]; rfl
-  | const c => intro _; rw [hc.const]; rfl
-  | func f args ih =>
-      intro h
-      rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      have hf : Sig.isDestructor f = false := by simpa using h.1
-      rw [normTerm_func]
-      rcases hc.ctor f hf _ (normal_map args) with h' | ⟨r, hr, -, σ, -, h'⟩
-      · rw [h', GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true]
-        refine ⟨by simp [hf], fun b hb => ?_⟩
-        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
-        exact ih a ha (h.2 a ha)
-      · rw [h']
-        rcases GRewriteRule.groundShape_rhs (hc.shape r hr) with ⟨c, hcr⟩ | ⟨c, hcr, hd, -⟩
-        · rw [hcr]; rfl
-        · rw [hcr]; simp [hd]
-
-end GTheory.GroundNormal
+end GTheory.SwapLaw
 
 /-- The constants of the ground equations' patterns are shorter than `N`. -/
 def GroundBounded (G : List (GRewriteRule Sig.toGTermSignature)) (N : Nat) : Prop :=
@@ -659,136 +698,215 @@ structure GTheory.StuckList (T : GTheory Sig) (L : List Sig.GTerm) : Prop where
   heads : GTerm.StuckHeads L
   normal : ∀ u ∈ L, T.normTerm u = u
 
-variable {T : GTheory Sig} {G : List (GRewriteRule Sig.toGTermSignature)} {L : List Sig.GTerm}
-  {N : Nat}
+/-- **Every destructor application reachable through constructors is normal**: the terms the
+swap's commutation with normalization is proved for. -/
+inductive GTerm.CtorNormal (T : GTheory Sig) : Sig.GTerm → Prop
+  | fresh (n : Nat) : GTerm.CtorNormal T (.fresh n)
+  | const (c : String) : GTerm.CtorNormal T (.const c)
+  | dest {d : Sig.FunSym} {args : List Sig.GTerm} : Sig.isDestructor d = true →
+      T.normTerm (.func d args) = .func d args → GTerm.CtorNormal T (.func d args)
+  | ctor {f : Sig.FunSym} {args : List Sig.GTerm} : Sig.isDestructor f = false →
+      (∀ a ∈ args, GTerm.CtorNormal T a) → GTerm.CtorNormal T (.func f args)
 
-/-- The normal forms that are no constructor application stay normal forms. -/
-theorem GTerm.swapStuck_normal_atom (hc : T.GroundNormal G) (hL : T.StuckList L) :
-    ∀ t, T.normTerm t = t → (∀ f args, t = .func f args → Sig.isDestructor f = true) →
-      T.normTerm (GTerm.swapStuck L N t) = GTerm.swapStuck L N t := by
-  intro t ht hhead
-  cases t with
-  | fresh n => simp [hc.fresh]
-  | const c =>
-      cases hcs : standInIdx? N c with
-      | none => simp [GTerm.swapStuck, hcs, hc.const]
-      | some i =>
-          by_cases hi : i < L.length
-          · simp only [GTerm.swapStuck, hcs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
-              Option.getD_some]
-            exact hL.normal _ (List.getElem_mem hi)
-          · simp [GTerm.swapStuck, hcs, List.getD_eq_getElem?_getD, hi, hc.const]
-  | func f args =>
-      have hf := hhead f args rfl
-      by_cases hm : GTerm.func f args ∈ L
-      · rw [GTerm.swapStuck_dtor_mem hf hm, hc.const]
-      · rw [GTerm.swapStuck_dtor_not_mem hf hm, ht]
+variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
+  {L : List Sig.GTerm} {N : Nat}
 
-/-- The swap commutes with instantiating a ground equation's argument patterns. -/
-theorem GTerm.swapStuck_ground_args (hL : T.StuckList L) {r : GRewriteRule Sig.toGTermSignature}
-    (hshape : r.groundShapeB = true) (hb : ∀ p ∈ r.args, p.constBound ≤ N)
-    {args : List Sig.GTerm} {σ : Sig.TermValuation}
-    (h : args.map (GTerm.swapStuck L N) = r.args.map (·.eval σ)) :
-    args = r.args.map (·.eval fun x => GTerm.swapStuck L N (σ x)) := by
-  have h2 := congrArg (List.map (GTerm.swapStuck L N)) h
-  rw [List.map_map, List.map_map] at h2
-  have hid : (GTerm.swapStuck L N ∘ GTerm.swapStuck L N) = id :=
-    funext (GTerm.swapStuck_swapStuck hL.nodup hL.heads)
-  rw [hid, List.map_id] at h2
-  rw [h2]
-  exact List.map_congr_left fun p hp =>
-    (GTermPattern.eval_swapStuck p (GRewriteRule.groundShape_args hshape p hp) (hb p hp) σ).symm
-
-/-- **The swap maps normal forms to normal forms.** -/
-theorem GTerm.swapStuck_normal (hc : T.GroundNormal G) (hL : T.StuckList L)
-    (hb : GroundBounded G N) :
-    ∀ t, T.normTerm t = t → T.normTerm (GTerm.swapStuck L N t) = GTerm.swapStuck L N t := by
+/-- A normal form is. -/
+theorem GTerm.ctorNormal_of_normal (hc : T.SwapLaw Th G) :
+    ∀ t : Sig.GTerm, T.normTerm t = t → GTerm.CtorNormal T t := by
   intro t
   induction t using GTerm.inductionOn with
-  | fresh n => intro h; exact GTerm.swapStuck_normal_atom hc hL _ h (fun _ _ h' => by cases h')
-  | const c => intro h; exact GTerm.swapStuck_normal_atom hc hL _ h (fun _ _ h' => by cases h')
+  | fresh n => intro _; exact .fresh n
+  | const c => intro _; exact .const c
   | func f args ih =>
-      intro ht
+      intro h
+      cases hf : Sig.isDestructor f with
+      | true => exact .dest hf h
+      | false => exact .ctor hf fun a ha => ih a ha (hc.sub f args h a ha)
+
+/-- So is a constructor-only term. -/
+theorem GTerm.ctorNormal_of_constructorOnly :
+    ∀ t : Sig.GTerm, t.constructorOnly = true → GTerm.CtorNormal T t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _; exact .fresh n
+  | const c => intro _; exact .const c
+  | func f args ih =>
+      intro h
+      rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
+      exact .ctor (by simpa using h.1) fun a ha => ih a ha (h.2 a ha)
+
+/-- And so is the swap of a normal form. -/
+theorem GTerm.ctorNormal_swapStuck (hc : T.SwapLaw Th G) (hL : T.StuckList L) :
+    ∀ t : Sig.GTerm, T.normTerm t = t → GTerm.CtorNormal T (GTerm.swapStuck L N t) := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _; exact .fresh n
+  | const c =>
+      intro _
+      cases hcs : standInIdx? N c with
+      | none => simp only [GTerm.swapStuck, hcs]; exact .const c
+      | some i =>
+          by_cases hi : i < L.length
+          · simp only [GTerm.swapStuck, hcs, List.getD_eq_getElem?_getD,
+              List.getElem?_eq_getElem hi, Option.getD_some]
+            obtain ⟨d, args, hd, hdes⟩ := hL.heads _ (List.getElem_mem hi)
+            rw [hd]
+            exact .dest hdes (hd ▸ hL.normal _ (List.getElem_mem hi))
+          · simp only [GTerm.swapStuck, hcs, List.getD_eq_getElem?_getD,
+              List.getElem?_eq_none (Nat.le_of_not_lt hi), Option.getD_none]
+            exact .const c
+  | func f args ih =>
+      intro h
       cases hf : Sig.isDestructor f with
       | true =>
-          exact GTerm.swapStuck_normal_atom hc hL _ ht (fun g bs h' => by
-            simp only [GTerm.func.injEq] at h'
-            obtain ⟨rfl, -⟩ := h'
-            exact hf)
+          by_cases hm : GTerm.func f args ∈ L
+          · rw [GTerm.swapStuck_dtor_mem hf hm]; exact .const _
+          · rw [GTerm.swapStuck_dtor_not_mem hf hm]; exact .dest hf h
       | false =>
-          have hargs := hc.args_normal hf ht
           rw [GTerm.swapStuck_ctor hf]
-          have hargs' : ∀ a ∈ args.map (GTerm.swapStuck L N), T.normTerm a = a := by
-            intro a ha
-            obtain ⟨b, hb', rfl⟩ := List.mem_map.mp ha
-            exact ih b hb' (hargs b hb')
-          rcases hc.ctor f hf _ hargs' with h | ⟨r, hr, hrf, σ, hσ, -⟩
-          · exact h
-          · exfalso
-            have heq := GTerm.swapStuck_ground_args hL (hc.shape r hr) (hb r hr).1 hσ
-            have hcomp := hc.complete r hr _ (fun p hp => by
-              have : p.eval (fun x => GTerm.swapStuck L N (σ x)) ∈ args := by
-                rw [heq]; exact List.mem_map_of_mem hp
-              exact hargs _ this)
-            rw [← heq, hrf, ht] at hcomp
-            exact (GRewriteRule.groundShape_eval_func (hc.shape r hr) hcomp.symm).2 hrf.symm
+          refine .ctor hf fun a ha => ?_
+          obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+          exact ih b hb (hc.sub f args h b hb)
 
-/-- **The swap commutes with normalization at every constructor**, on normal arguments. -/
-theorem GTerm.swapStuck_func (hc : T.GroundNormal G) (hL : T.StuckList L)
-    (hb : GroundBounded G N) {f : Sig.FunSym} (hf : Sig.isDestructor f = false)
-    (args : List Sig.GTerm) (hargs : ∀ a ∈ args, T.normTerm a = a) :
-    T.normTerm (.func f (args.map (GTerm.swapStuck L N))) =
-      GTerm.swapStuck L N (T.normTerm (.func f args)) := by
-  have hargs' : ∀ a ∈ args.map (GTerm.swapStuck L N), T.normTerm a = a := by
-    intro a ha
-    obtain ⟨b, hb', rfl⟩ := List.mem_map.mp ha
-    exact GTerm.swapStuck_normal hc hL hb b (hargs b hb')
-  rcases hc.ctor f hf args hargs with h | ⟨r, hr, hrf, σ, hσ, hred⟩
-  · rw [h, GTerm.swapStuck_ctor hf]
-    rcases hc.ctor f hf _ hargs' with h' | ⟨r, hr, hrf, σ, hσ', -⟩
-    · exact h'
-    · exfalso
-      have heq := GTerm.swapStuck_ground_args hL (hc.shape r hr) (hb r hr).1 hσ'
-      have hcomp := hc.complete r hr _ (fun p hp => by
-        have : p.eval (fun x => GTerm.swapStuck L N (σ x)) ∈ args := by
-          rw [heq]; exact List.mem_map_of_mem hp
-        exact hargs _ this)
-      rw [← heq, hrf, h] at hcomp
-      exact (GRewriteRule.groundShape_eval_func (hc.shape r hr) hcomp.symm).2 hrf.symm
-  · have hσs : args.map (GTerm.swapStuck L N) =
-        r.args.map (·.eval fun x => GTerm.swapStuck L N (σ x)) := by
-      rw [hσ, List.map_map]
-      exact List.map_congr_left fun p hp =>
-        (GTermPattern.eval_swapStuck p (GRewriteRule.groundShape_args (hc.shape r hr) p hp)
-          ((hb r hr).1 p hp) σ).symm
-    rw [hred, hσs, ← hrf, hc.complete r hr _ (fun p hp => hargs' _ (by
-      rw [hσs]; exact List.mem_map_of_mem hp))]
-    exact GTermPattern.eval_swapStuck r.rhs
-      (GRewriteRule.groundShape_rhs_constructorOnly (hc.shape r hr)) (hb r hr).2 σ
+/-- **The swap commutes with normalization, up to normalization**, on the terms whose destructor
+applications below constructors are normal: normalizing first changes nothing.  At a symbol of the
+theory this is the theory's law; at a ground head whose equation applies, both sides are its
+right-hand side, since the swap keeps the instance an instance; elsewhere normalization is
+argument-wise. -/
+theorem GTerm.swapStuck_normTerm (hc : T.SwapLaw Th G) (hb : GroundBounded G N) :
+    ∀ x : Sig.GTerm, GTerm.CtorNormal T x →
+      T.normTerm (GTerm.swapStuck L N (T.normTerm x)) = T.normTerm (GTerm.swapStuck L N x) := by
+  intro x hx
+  induction hx with
+  | fresh n => rw [hc.fresh]
+  | const c => rw [hc.const]
+  | dest _ h => rw [h]
+  | @ctor f args hf _ ih =>
+      obtain ⟨b, hbdef⟩ : ∃ b, b = args.map T.normTerm := ⟨_, rfl⟩
+      have hbn : ∀ a ∈ b, T.normTerm a = a := hbdef ▸ T.normal_map args
+      -- the right-hand side, from the normal arguments
+      have hrhs : T.normTerm (GTerm.swapStuck L N (.func f args)) =
+          T.normTerm (.func f (b.map (GTerm.swapStuck L N))) := by
+        rw [hbdef, GTerm.swapStuck_ctor hf,
+          T.normTerm_func_normalize f (args.map (GTerm.swapStuck L N)),
+          T.normTerm_func_normalize f ((args.map T.normTerm).map (GTerm.swapStuck L N)),
+          List.map_map, List.map_map, List.map_map]
+        congr 2
+        exact List.map_congr_left fun a ha => (ih a ha).symm
+      rw [hrhs, T.normTerm_func_normalize f args, ← hbdef]
+      cases hTh : Th f with
+      | true =>
+          exact hc.theory f hTh (GTerm.swapStuck L N) (fun g hg args' =>
+            GTerm.swapStuck_ctor (hc.theory_ctor g hg) args') b hbn
+      | false =>
+          rcases hc.ctor f hf hTh b hbn with h | ⟨r, hr, hrf, σ, hσ, hred⟩
+          · rw [h, GTerm.swapStuck_ctor hf]
+          · obtain ⟨hshape, -, havoid⟩ := hc.shape r hr
+            have hrco := GRewriteRule.groundShape_rhs_constructorOnly hshape
+            -- the swap fixes the right-hand side
+            have hfixed : (GTerm.swapStuck L N) (r.rhs.eval σ) = r.rhs.eval σ := by
+              rw [← GTermPattern.eval_swapStuck r.rhs hrco (hb r hr).2 σ]
+              exact GRewriteRule.groundShape_eval hshape _ _
+            rw [hred, hfixed, ← hred, T.normTerm_idempotent, hred]
+            -- the swapped arguments are an instance, which the normalizer reduces
+            have hinst : (b.map (GTerm.swapStuck L N)).map T.normTerm =
+                r.args.map (·.eval fun x => T.normTerm ((GTerm.swapStuck L N) (σ x))) := by
+              rw [hσ, List.map_map, List.map_map]
+              refine List.map_congr_left fun p hp => ?_
+              simp only [Function.comp_apply]
+              rw [← GTermPattern.eval_swapStuck p (GRewriteRule.groundShape_args hshape p hp)
+                ((hb r hr).1 p hp) σ]
+              exact hc.eval_avoid _ p (GRewriteRule.groundShape_args hshape p hp) (havoid p hp)
+            rw [T.normTerm_func_normalize f (b.map (GTerm.swapStuck L N)), hinst, ← hrf,
+              hc.complete r hr _ (fun p hp => by
+                rw [hc.eval_avoid _ p (GRewriteRule.groundShape_args hshape p hp) (havoid p hp)]
+                congr 1
+                funext x
+                exact T.normTerm_idempotent _)]
+            exact GRewriteRule.groundShape_eval hshape _ _
+
+/-- **The swap followed by normalization**, on normal forms; the identity elsewhere. -/
+def GTerm.swapNorm (T : GTheory Sig) (L : List Sig.GTerm) (N : Nat) (t : Sig.GTerm) :
+    Sig.GTerm :=
+  if T.normTerm t = t then T.normTerm (GTerm.swapStuck L N t) else t
+
+theorem GTerm.swapNorm_of_normal {t : Sig.GTerm} (h : T.normTerm t = t) :
+    GTerm.swapNorm T L N t = T.normTerm (GTerm.swapStuck L N t) := by
+  simp [GTerm.swapNorm, h]
 
 /-- **The swap is a renaming of normal forms** (`NormalRenaming`), the interface of the formula
-side of the bridge, for a carrier whose only equations at constructors are ground, when the
-stand-ins are longer than the ground equations' constants. -/
-def GTheory.StuckList.renaming (hL : T.StuckList L) (hc : T.GroundNormal G) (N : Nat)
+side of the bridge, once followed by normalization: an involution, since normalizing before the
+swap changes nothing (`GTerm.swapStuck_normTerm`), and it commutes with normalization at every
+constructor for the same reason.  The stand-ins are taken longer than the ground equations'
+constants. -/
+def GTheory.SwapLaw.renaming (hc : T.SwapLaw Th G) (hL : T.StuckList L) (N : Nat)
     (hb : GroundBounded G N) : NormalRenaming T where
-  ren := GTerm.swapStuck L N
-  ren_ren := GTerm.swapStuck_swapStuck hL.nodup hL.heads
-  normal := GTerm.swapStuck_normal hc hL hb
-  fresh t _ ht := by
+  ren := GTerm.swapNorm T L N
+  ren_ren t := by
+    by_cases ht : T.normTerm t = t
+    · rw [GTerm.swapNorm_of_normal ht, GTerm.swapNorm_of_normal (T.normTerm_idempotent _),
+        GTerm.swapStuck_normTerm hc hb _ (GTerm.ctorNormal_swapStuck hc hL t ht),
+        GTerm.swapStuck_swapStuck hL.nodup hL.heads, ht]
+    · simp [GTerm.swapNorm, ht]
+  normal t ht := by
+    rw [GTerm.swapNorm_of_normal ht]
+    exact T.normTerm_idempotent _
+  fresh t ht hf := by
     cases t with
-    | fresh n => trivial
-    | const _ | func _ _ => exact ht.elim
-  func _ hf args hargs := GTerm.swapStuck_func hc hL hb hf args hargs
+    | fresh n => rw [GTerm.swapNorm_of_normal ht, GTerm.swapStuck_fresh, hc.fresh]; trivial
+    | const _ | func _ _ => exact hf.elim
+  func f hf args hargs := by
+    rw [GTerm.swapNorm_of_normal (T.normTerm_idempotent _),
+      GTerm.swapStuck_normTerm hc hb _
+        (.ctor hf fun a ha => GTerm.ctorNormal_of_normal hc a (hargs a ha)),
+      GTerm.swapStuck_ctor hf, T.normTerm_func_normalize f (args.map _),
+      T.normTerm_func_normalize f (args.map (GTerm.swapStuck L N)), List.map_map, List.map_map]
+    congr 2
+    refine List.map_congr_left fun a ha => ?_
+    simp only [Function.comp_apply, GTerm.swapNorm_of_normal (hargs a ha), T.normTerm_idempotent]
 
-@[simp] theorem GTheory.StuckList.renaming_ren (hL : T.StuckList L) (hc : T.GroundNormal G)
-    (N : Nat) (hb : GroundBounded G N) : (hL.renaming hc N hb).ren = GTerm.swapStuck L N := rfl
+@[simp] theorem GTheory.SwapLaw.renaming_ren (hc : T.SwapLaw Th G) (hL : T.StuckList L)
+    (N : Nat) (hb : GroundBounded G N) : (hc.renaming hL N hb).ren = GTerm.swapNorm T L N := rfl
 
-/-- The swap fixes the normal form of a constructor-only term whose normal form's constants are
-shorter than `N`. -/
-theorem GTerm.swapStuck_normTerm_id (hc : T.GroundNormal G) {t : Sig.GTerm}
-    (ht : t.constructorOnly = true) (hb : (T.normTerm t).constBound ≤ N) :
-    GTerm.swapStuck L N (T.normTerm t) = T.normTerm t :=
-  GTerm.swapStuck_id _ (hc.normTerm_constructorOnly t ht) hb
+/-! ### What the renaming does -/
+
+/-- A stuck term of the list becomes its stand-in. -/
+theorem GTerm.swapNorm_of_mem (hc : T.SwapLaw Th G) (hL : T.StuckList L) {u : Sig.GTerm}
+    (hu : u ∈ L) : GTerm.swapNorm T L N u = .const (standInName N (L.idxOf u)) := by
+  rw [GTerm.swapNorm_of_normal (hL.normal u hu), GTerm.swapStuck_of_mem hL.heads hu, hc.const]
+
+/-- A constant shorter than `N` stays. -/
+theorem GTerm.swapNorm_const_of_length_lt (hc : T.SwapLaw Th G) {c : String}
+    (h : c.length < N) : GTerm.swapNorm T L N (.const c) = .const c := by
+  rw [GTerm.swapNorm_of_normal (hc.const c), GTerm.swapStuck_const_of_length_lt h, hc.const]
+
+/-- **The normal form of a constructor-only term whose constants are shorter than `N` stays.** -/
+theorem GTerm.swapNorm_normTerm_id (hc : T.SwapLaw Th G) (hb : GroundBounded G N)
+    {t : Sig.GTerm} (ht : t.constructorOnly = true) (htb : t.constBound ≤ N) :
+    GTerm.swapNorm T L N (T.normTerm t) = T.normTerm t := by
+  rw [GTerm.swapNorm_of_normal (T.normTerm_idempotent _),
+    GTerm.swapStuck_normTerm hc hb t (GTerm.ctorNormal_of_constructorOnly t ht),
+    GTerm.swapStuck_id t ht htb]
+
+/-- **At a constructor outside the theory without a ground equation, the renaming goes down
+through the application.** -/
+theorem GTerm.swapNorm_ctor (hc : T.SwapLaw Th G) (hL : T.StuckList L) (hb : GroundBounded G N)
+    {g : Sig.FunSym} (hg : Sig.isDestructor g = false) (hTh : Th g = false)
+    (hG : ∀ r ∈ G, r.head ≠ g) {xs : List Sig.GTerm} (hxs : ∀ x ∈ xs, T.normTerm x = x) :
+    GTerm.swapNorm T L N (.func g xs) = .func g (xs.map (GTerm.swapNorm T L N)) := by
+  have hfunc := (hc.renaming hL N hb).func g hg xs hxs
+  simp only [GTheory.SwapLaw.renaming_ren] at hfunc
+  have hn : T.normTerm (.func g xs) = .func g xs := by
+    rw [hc.argwise hg hTh hG]
+    congr 1
+    conv_rhs => rw [← List.map_id xs]
+    exact List.map_congr_left hxs
+  rw [hn] at hfunc
+  rw [← hfunc, hc.argwise hg hTh hG, List.map_map]
+  congr 1
+  refine List.map_congr_left fun x hx => ?_
+  exact (hc.renaming hL N hb).normal x (hxs x hx)
 
 end Renaming
 

@@ -25,14 +25,15 @@ trace of the full registry is simulated by a valid trace of the registry, its st
 with stand-ins (`DestructorConstructions.simulate`, `Simulation.lean`), and a stuck-invariant
 formula has the same value on both (`TraceFormula.evalT_congr_renaming`,
 `RenamingInvarianceSound.lean`), since the swap is a renaming of normal forms
-(`GTheory.StuckList.renaming`) whose stand-ins avoid the formula's constants.
+(`GTheory.SwapLaw.renaming`) whose stand-ins avoid the formula's constants.
 
 What the model has to meet is `DestructorConstructions.Requirements` (`Requirements.lean`),
-decided once per model: a normalizer that reads the destructor equations and has only ground
-equations at constructors, the attacker's rules the only ones concluding knowledge, and a closed
-walk from the top of every destructor equation.  The models without an equational builtin meet
-it, with or without ground equations; MinimalPSK, `minimal.spthy` and a model with
-`builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).
+decided once per model: a normalizer that reads the destructor equations and has, at
+constructors, only ground equations and a theory whose normalization commutes with the swap, the
+attacker's rules the only ones concluding knowledge, and a closed walk from the top of every
+destructor equation.  The models without an equational builtin meet it, with or without ground
+equations, and so do the models over multiset union; MinimalPSK, `minimal.spthy`, a model with
+`builtins: signing` and one with `builtins: multiset` do (`Tamalean/Test/FullAttacker/Bridge.lean`).
 -/
 
 namespace Tamalean.Core
@@ -81,17 +82,10 @@ theorem exists_simulating_trace (hr : Requirements registry) (hφ : φ.stuckInva
   have hco : φ.constructorOnly = true := by
     simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
     exact hφ.1.2
-  obtain ⟨G, hc, -⟩ := hr.normal.ground
-  have hcon := TraceFormula.concretes_constructorOnly φ hco
   obtain ⟨β, hfix, dt₁, htr₁, hfu₁, hlab⟩ :=
-    simulate hr (φ.concretes.map registry.theory.normTerm)
-      (fun t ht => by
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-        exact hc.normTerm_constructorOnly u (hcon u hu))
-      htr hfu
+    simulate hr φ.concretes (TraceFormula.concretes_constructorOnly φ hco) htr hfu
   exact ⟨dt₁, htr₁, hfu₁, fun tv tv' iv iv' =>
-    TraceFormula.evalT_congr_renaming hφ β
-      (fun t ht => hfix _ (List.mem_map_of_mem ht)) hlab tv tv' iv iv'⟩
+    TraceFormula.evalT_congr_renaming hφ β hfix hlab tv tv' iv iv'⟩
 
 end DestructorConstructions
 
