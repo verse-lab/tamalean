@@ -169,7 +169,7 @@ example : checkReduction registry [] builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
     (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) builtCtx (by decide)
 
 /-- **The search's ordering move**: with `KU(senc(?0, ?1))` logged at `#0` by no known step and
@@ -249,7 +249,7 @@ constructs a message it has by deconstruction. -/
 theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt
       (.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩ :: orderDefCtx) :=
-  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
     (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) _ (by decide)
 
 /-! ## A lemma on `KU`, in Tamarin's reading

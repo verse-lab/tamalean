@@ -20,6 +20,14 @@ import Tamalean.Core.Normalized.ConstructorLaws
 The soundness of every reduction and closer of the checker over every trace, and of the checker
 itself (`checkPlan_sound`).
 The code they are about is in `RefutationChecker.lean`.
+
+Two reductions read the sources' certificate: `producer` and `producerAt`.  Their soundness, and
+that of a reduction in general, is stated over the valid traces a predicate `NR` keeps, for
+sources certified over them (`producer_soundOn`, `producerAt_soundOn`, `checkReduction_soundOn`):
+the checker over non-redundant traces instantiates it with a model's criteria
+(`RedundancyCheckerSound.lean`), and the theorems over every trace, which take sources certified
+over every trace, are its case for the predicate that keeps every trace (`producer_sound`,
+`producerAt_sound`, `checkReduction_sound`).
 -/
 
 namespace Tamalean.Core
@@ -2380,14 +2388,15 @@ theorem consumerCollide_sound (registry : GRuleRegistry Sig)
             FormulaAtom.evalT] using heq.symm
       · exact henv c h
 
-/-- **Immediate `producerBranches` soundness.**  In a realised context with a
-`factInState F slot`, `Sources.producer` exposes an earlier producing step `j`,
+/-- **Immediate `producerBranches` soundness**, on a trace `NR` keeps.  In a realised context with
+a `factInState F slot`, `Sources.producerOn` exposes an earlier producing step `j`,
 its pre-state, and the availability of every premise.  Projection matches retain
 the compact substituted branch.  Otherwise all source parameters are freshened
 and argument equations relate the source conclusion to the open query. -/
-private theorem producerBranches_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
+    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
     (hfismem : Constraint.factInState F slot ∈ ctx)
     (tv : Sig.TermValuation) (iv : TimeValuation)
@@ -2396,8 +2405,8 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
       CtxRealized registry dt ctx' := by
   obtain ⟨s, hsteps, hFmem⟩ := henv _ hfismem
   obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
-    (registry.resolveSources refs F).producer (registry.resolveSources_sound hrefs F) htr hsteps
-      hFmem
+    (registry.resolveSources refs F).producerOn (registry.resolveSources_soundOn hrefs F) htr hn
+      hsteps hFmem
   set R₀ := dt[j].lawfulRule with hR₀
   have htheory := registry.step_theory htr hjlen
   rw [GStep.mem_conclusion] at hCj
@@ -2535,13 +2544,16 @@ private theorem producerBranches_sound (registry : GRuleRegistry Sig)
           exact Nat.lt_irrefl _ hlt)])]
     exact (Constraint.holds_normalizeTv registry dt tv iv c).mp (henv _ hc)
 
-/-- **`producer` dispatch soundness.**  A successful checked AND-OR refinement
+/-- **`producer` dispatch soundness**, on a valid trace `NR` keeps, for sources certified over
+the traces `NR` keeps.  A successful checked AND-OR refinement
 supplies one realised materialized source case.  If no refinement is attached,
 or its reducer declines this context, soundness falls back to
-`producerBranches_sound`. -/
-theorem producer_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+`producerBranches_soundOn`. -/
+theorem producer_soundOn (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
+    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (hn : NR dt)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
@@ -2560,7 +2572,7 @@ theorem producer_sound (registry : GRuleRegistry Sig)
         rw [hrefined] at hred
         simp only [Option.some.injEq] at hred
         subst ctxs
-        exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+        exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv henv
     | some refined =>
         rw [hrefined] at hred
         simp only at hred
@@ -2569,16 +2581,31 @@ theorem producer_sound (registry : GRuleRegistry Sig)
             rw [halternatives] at hred
             simp only [Option.some.injEq] at hred
             subst ctxs
-            exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+            exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv
+              henv
         | some cases =>
             rw [halternatives] at hred
             simp only [Option.some.injEq] at hred
             subst ctxs
             obtain ⟨sourceCase, hcase, hreal⟩ :=
-              (registry.resolveSources_sound hrefs F).refined refined hrefined htr hfu
+              (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
                 halternatives hfismem ⟨tv, iv, henv⟩
             refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
             exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
+
+/-- **`producer` dispatch soundness over every trace**, for sources certified over every trace:
+`producer_soundOn` for the predicate that keeps every trace. -/
+theorem producer_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  producer_soundOn registry refs (NR := fun _ => True)
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F ctxs hred tv
+    iv henv
 
 /-- A positive equation of the context, in either orientation, holds modulo the theory. -/
 theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -2703,11 +2730,13 @@ theorem decomposeTermEq_sound (registry : GRuleRegistry Sig)
     · exact henv c hc
   · exact decomposeResolved_sound registry ctx lhs rhs ctxs hred tv iv henv
 
-/-- **`producerAt` soundness**: `producer_sound`, for the occurrence of the fact at the named
-slot. -/
-theorem producerAt_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+/-- **`producerAt` soundness**, on a valid trace `NR` keeps, for sources certified over the
+traces `NR` keeps: `producer_soundOn`, for the occurrence of the fact at the named slot. -/
+theorem producerAt_soundOn (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
+    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (hn : NR dt)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
@@ -2721,7 +2750,7 @@ theorem producerAt_sound (registry : GRuleRegistry Sig)
       rw [hrefined] at hred
       simp only [Option.some.injEq] at hred
       subst ctxs
-      exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+      exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv henv
   | some refined =>
       rw [hrefined] at hred
       simp only at hred
@@ -2730,16 +2759,30 @@ theorem producerAt_sound (registry : GRuleRegistry Sig)
           rw [halternatives] at hred
           simp only [Option.some.injEq] at hred
           subst ctxs
-          exact producerBranches_sound registry refs hrefs htr ctx F slot hfismem tv iv henv
+          exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv henv
       | some cases =>
           rw [halternatives] at hred
           simp only [Option.some.injEq] at hred
           subst ctxs
           obtain ⟨sourceCase, hcase, hreal⟩ :=
-            (registry.resolveSources_sound hrefs F).refined refined hrefined htr hfu
+            (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
               halternatives hfismem ⟨tv, iv, henv⟩
           refine ⟨sourceCase.materialize slot ctx, ?_, hreal⟩
           exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
+
+/-- **`producerAt` soundness over every trace**, for sources certified over every trace:
+`producerAt_soundOn` for the predicate that keeps every trace. -/
+theorem producerAt_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  producerAt_soundOn registry refs (NR := fun _ => True)
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F slot ctxs
+    hred tv iv henv
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced
@@ -2825,9 +2868,13 @@ private theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
   | allT _ _ _ => simp [conjSignedAtoms] at h
   | exT _ _ _ => simp [conjSignedAtoms] at h
 
-theorem checkReduction_sound (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+/-- **Reduction soundness on a valid trace `NR` keeps**, for sources certified over the traces
+`NR` keeps.  Only the `producer` and `producerAt` arms read the sources' certificate, and `hn`. -/
+theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
+    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (hn : NR dt)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx r = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
@@ -2923,9 +2970,10 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · exact henv _ hc
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
     · rw [ite_eq_right (by simpa using hm)] at hred; simp at hred
-  | producer F => exact producer_sound registry refs hrefs htr hfu ctx F ctxs hred tv iv henv
+  | producer F =>
+      exact producer_soundOn registry refs hrefs htr hfu hn ctx F ctxs hred tv iv henv
   | producerAt F slot =>
-      exact producerAt_sound registry refs hrefs htr hfu ctx F slot ctxs hred tv iv henv
+      exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv
   | splitNotBefore i j =>
       exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv henv
@@ -3488,6 +3536,18 @@ theorem checkReduction_sound (registry : GRuleRegistry Sig)
           · exact henv c h
     · rw [ite_eq_right hgate] at hred
       exact absurd hred (by simp)
+
+/-- **Reduction soundness over every trace**, for sources certified over every trace:
+`checkReduction_soundOn` for the predicate that keeps every trace. -/
+theorem checkReduction_sound (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReduction registry refs ctx r = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  checkReduction_soundOn registry refs (NR := fun _ => True)
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx r ctxs hred hreal
 
 /-- **Per-step refutation.**  The branch/implication form of `checkReduction_sound`,
 packaged for tactic use: to refute a realised context it suffices to refute *every*

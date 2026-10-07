@@ -35,6 +35,14 @@ data definition.  What makes a list of refinements usable in a proof is a separa
 Each bundle's certificate is its `…_sound` theorem; the tactics find the certificate of the
 refinements they use through the class `CertifiedSources`.
 
+**Over which traces.**  `…Sound` is about every valid trace.  A source may instead be certified
+over the traces a model's redundancy criteria keep (`…SoundOn R.NonRedundant`, the class
+`CertifiedSourcesOn`), and then leave out the cases the criteria rule out.  The checker over
+non-redundant traces takes either certificate, so `certify` and the tactics that take a plan or a
+step by hand use such a source; the checker over every trace takes the first only, so
+`certify_all_traces` refuses it.  A model registers the sources of the first kind as its
+`DefaultSources`, and those of the second as its `DefaultSourcesUnderCriteria`.
+
 `resolveSources` matches schemas against the requested pattern and falls back to
 `rawSources` when none applies; a refinement that declines a context with `none`
 falls back to the selected immediate rules.
@@ -254,7 +262,9 @@ instance : CertifiedSources mySources := ⟨mySources_sound⟩
 and every tactic front-end (`certify`, `refute_enter`, `chase`, `origin`, `certify_leaf`,
 …) then resolves sources without a `using` clause.  The class holds the data the search and the
 checker read; the certificate is the list's `CertifiedSources` instance, which a tactic needs
-when it closes a goal.  The `tamarin_theory` frontend registers
+when it closes a goal.  These are the sources certified over every trace; a model registers
+those that only its redundancy criteria make sound as `DefaultSourcesUnderCriteria`, which the
+tactics over non-redundant traces put in front of these.  The `tamarin_theory` frontend registers
 the sources it derives from the registry (`RegistrySources.derivedDefaultSources`) for every
 model without an equational builtin whose registry checks pass, at priority `mid`, so an
 instance a model declares at the default priority overrides them.  An explicit
@@ -281,6 +291,25 @@ class DefaultSources (registry : GRuleRegistry Sig) where
 
 instance (priority := low) (registry : GRuleRegistry Sig) : DefaultSources registry :=
   ⟨[]⟩
+
+/-- **The default source refinements of a registry that only its redundancy criteria make
+sound**: sources certified over the traces the model's criteria keep
+(`CertifiedSourcesOn criteria.NonRedundant`), and not over every trace.  A model registers them
+next to its `DefaultSources`:
+
+```
+instance : DefaultSourcesUnderCriteria registry := ⟨mySources⟩
+instance : CertifiedSourcesOn criteria.NonRedundant mySources := ⟨mySources_soundOn⟩
+```
+
+`certify` and the tactics that take a plan or a step by hand, which work over non-redundant
+traces, then resolve sources, without a `using` clause, in these first and in the
+`DefaultSources` after them: `DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources`.
+`certify_all_traces`, which proves a lemma over every trace, uses the `DefaultSources` alone.
+There is no default instance: a registry without one has no such sources, and the tactics then
+use its `DefaultSources` as they are.  The frontend registers none. -/
+class DefaultSourcesUnderCriteria (registry : GRuleRegistry Sig) where
+  sources : List (SourceRefinement registry)
 
 /-- **Why a model has no derived sources**: the `tamarin_theory` frontend registers this for
 every registry it derives no `DefaultSources` for, with the reason (an equational builtin, or

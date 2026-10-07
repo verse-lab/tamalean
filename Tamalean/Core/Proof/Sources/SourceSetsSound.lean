@@ -8,6 +8,11 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 The certificates of source sets and refinements (`Sources.Sound`, `RefinedSources.Sound`,
 `SourceRefinement.Sound`, the class `CertifiedSources`), and the soundness of the raw sources and of
 resolving a query.  The code they are about is in `SourceSets.lean`.
+
+A certificate is over every valid trace (`…Sound`), or over the valid traces a predicate keeps
+(`…SoundOn NR`, the class `CertifiedSourcesOn`): those of a model's redundancy criteria, for a
+source that only the criteria make sound.  The first is the second for the predicate that keeps
+every trace, and gives it for every predicate ("Certificates over a set of traces").
 -/
 
 namespace Tamalean.Core
@@ -493,12 +498,184 @@ theorem SourceRefinement.Sound.withCases {registry : GRuleRegistry Sig}
     obtain ⟨R', hR', rfl⟩ := Option.map_eq_some_iff.mp hR
     exact RefinedSources.Sound.withCases ((hr σ).refined R' hR') _⟩
 
-/-- The source set a sound schema resolves to is sound. -/
-theorem SourceRefinement.resolve?_sound {registry : GRuleRegistry Sig}
-    {r : SourceRefinement registry} (hr : r.Sound) {F : GFactPattern Sig}
-    {S : Sources registry F} (h : r.resolve? F = some S) : S.Sound := by
-  have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G), S'.Sound →
-      (heq ▸ S' : Sources registry F).Sound := by
+/-! ## Certificates over a set of traces
+
+The certificates above are about every valid trace.  A proof over fewer traces needs less of a
+source: that it covers those traces.  `…SoundOn NR` is the certificate over the valid traces a
+predicate `NR` keeps, with the statement of `…Sound` and the one more hypothesis `NR dt`.  For
+the traces a model's redundancy criteria `R` keep, `NR` is `R.NonRedundant`: a source certified so
+may leave out the cases the criteria rule out, and the checker over non-redundant traces takes it
+(`checkPlanR_sound`); the checker over every trace takes `…Sound` only (`checkPlan_sound`).
+
+The certificate is stated for a predicate on traces and not for criteria, so that the sources
+depend on no redundancy elimination: `RedundancyCriteria` (`Redundancy.lean`) is defined over the
+invariance of formulas under an elimination, which nothing here needs.
+
+`…Sound` is the case of every trace (`…soundOn_true`), it gives `…SoundOn NR` for every `NR`
+(`….Sound.soundOn`), and a certificate over more traces gives one over fewer
+(`….SoundOn.weaken`). -/
+
+/-- `SourcesCovered` on the valid traces `NR` keeps: there, a step concluding a fact matching `F`
+fired one of `rules`. -/
+def GRuleRegistry.SourcesCoveredOn (registry : GRuleRegistry Sig)
+    (NR : GDetailedTrace Sig → Prop) (F : GFactPattern Sig)
+    (rules : List (GLawfulProtocolRule Sig)) : Prop :=
+  ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → NR dt →
+    ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
+      F.evalT registry.theory qv ∈ (dt[k]'hk).conclusion →
+        (dt[k]'hk).lawfulRule ∈ rules
+
+/-- **The certificate of a refined source query over the traces `NR` keeps**:
+`RefinedSources.Sound` on the valid traces that meet `NR`. -/
+def RefinedSources.SoundOn {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (NR : GDetailedTrace Sig → Prop) : RefinedSources registry F → Prop
+  | ⟨alternatives⟩ =>
+    ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → NR dt →
+    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+      alternatives ctx = some cases →
+      ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
+      CtxRealized registry dt ctx →
+      ∃ sourceCase ∈ cases,
+        CtxRealized registry dt (sourceCase.materialize querySlot ctx)
+
+/-- **The certificate of a source set over the traces `NR` keeps**: its rules are registry rules
+that cover every producer of an `F`-match there (`SourcesCoveredOn`), and its refinement, if any,
+is sound there. -/
+structure Sources.SoundOn {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (NR : GDetailedTrace Sig → Prop) (S : Sources registry F) : Prop where
+  /-- The rules are genuine registry rules. -/
+  subset : S.rules ⊆ registry.rules
+  /-- They cover every producer of an `F`-match in a valid trace that meets `NR`. -/
+  complete : registry.SourcesCoveredOn NR F S.rules
+  /-- The refinement is sound on the traces that meet `NR`. -/
+  refined : ∀ R ∈ S.refined, R.SoundOn NR
+
+/-- **The certificate of a source-refinement schema over the traces `NR` keeps**: the source set
+it gives for every matcher substitution is sound there. -/
+def SourceRefinement.SoundOn {registry : GRuleRegistry Sig} (NR : GDetailedTrace Sig → Prop)
+    (r : SourceRefinement registry) : Prop :=
+  ∀ σ, (r.sourcesFor σ).SoundOn NR
+
+section SoundOn
+
+variable {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+  {NR NR' : GDetailedTrace Sig → Prop}
+
+/-! ### Every trace, and fewer traces -/
+
+/-- Rules that cover the producers on every trace cover them on the traces `NR` keeps. -/
+theorem GRuleRegistry.SourcesCovered.coveredOn {rules : List (GLawfulProtocolRule Sig)}
+    (h : registry.SourcesCovered F rules) : registry.SourcesCoveredOn NR F rules := by
+  intro dt htr _ k hk qv hg
+  exact h htr hk hg
+
+/-- Rules that cover the producers on the traces `NR` keeps cover them on fewer traces. -/
+theorem GRuleRegistry.SourcesCoveredOn.weaken {rules : List (GLawfulProtocolRule Sig)}
+    (h : registry.SourcesCoveredOn NR F rules) (hw : ∀ dt, NR' dt → NR dt) :
+    registry.SourcesCoveredOn NR' F rules := by
+  intro dt htr hn k hk qv hg
+  exact h htr (hw dt hn) hk hg
+
+/-- `SourcesCovered` is `SourcesCoveredOn` for the predicate that keeps every trace. -/
+theorem GRuleRegistry.sourcesCoveredOn_true {rules : List (GLawfulProtocolRule Sig)} :
+    registry.SourcesCoveredOn (fun _ => True) F rules ↔ registry.SourcesCovered F rules := by
+  refine ⟨fun h => ?_, GRuleRegistry.SourcesCovered.coveredOn⟩
+  intro dt htr k hk qv hg
+  exact h htr trivial hk hg
+
+/-- **A refined source query certified over every trace is certified over the traces any
+predicate keeps.** -/
+theorem RefinedSources.Sound.soundOn {R : RefinedSources registry F} (h : R.Sound) :
+    R.SoundOn NR := by
+  obtain ⟨alternatives⟩ := R
+  intro dt htr hfu _
+  exact h htr hfu
+
+/-- **A refined source query certified over the traces `NR` keeps is certified over fewer
+traces.** -/
+theorem RefinedSources.SoundOn.weaken {R : RefinedSources registry F} (h : R.SoundOn NR)
+    (hw : ∀ dt, NR' dt → NR dt) : R.SoundOn NR' := by
+  obtain ⟨alternatives⟩ := R
+  intro dt htr hfu hn
+  exact h htr hfu (hw dt hn)
+
+/-- **`RefinedSources.Sound` is `RefinedSources.SoundOn` for the predicate that keeps every
+trace.** -/
+theorem RefinedSources.soundOn_true {R : RefinedSources registry F} :
+    R.SoundOn (fun _ => True) ↔ R.Sound := by
+  refine ⟨fun h => ?_, RefinedSources.Sound.soundOn⟩
+  obtain ⟨alternatives⟩ := R
+  intro dt htr hfu
+  exact h htr hfu trivial
+
+/-- **A source set certified over every trace is certified over the traces any predicate
+keeps.** -/
+theorem Sources.Sound.soundOn {S : Sources registry F} (h : S.Sound) : S.SoundOn NR where
+  subset := h.subset
+  complete := GRuleRegistry.SourcesCovered.coveredOn h.complete
+  refined := fun R hR => RefinedSources.Sound.soundOn (h.refined R hR)
+
+/-- **A source set certified over the traces `NR` keeps is certified over fewer traces.** -/
+theorem Sources.SoundOn.weaken {S : Sources registry F} (h : S.SoundOn NR)
+    (hw : ∀ dt, NR' dt → NR dt) : S.SoundOn NR' where
+  subset := h.subset
+  complete := GRuleRegistry.SourcesCoveredOn.weaken h.complete hw
+  refined := fun R hR => RefinedSources.SoundOn.weaken (h.refined R hR) hw
+
+/-- **`Sources.Sound` is `Sources.SoundOn` for the predicate that keeps every trace.** -/
+theorem Sources.soundOn_true {S : Sources registry F} : S.SoundOn (fun _ => True) ↔ S.Sound :=
+  ⟨fun h => ⟨h.subset, GRuleRegistry.sourcesCoveredOn_true.mp h.complete,
+      fun R hR => RefinedSources.soundOn_true.mp (h.refined R hR)⟩,
+    Sources.Sound.soundOn⟩
+
+/-- **A schema certified over every trace is certified over the traces any predicate keeps**:
+under any criteria, in particular. -/
+theorem SourceRefinement.Sound.soundOn {r : SourceRefinement registry} (h : r.Sound) :
+    r.SoundOn NR :=
+  fun σ => Sources.Sound.soundOn (h σ)
+
+/-- **A schema certified over the traces `NR` keeps is certified over fewer traces.** -/
+theorem SourceRefinement.SoundOn.weaken {r : SourceRefinement registry} (h : r.SoundOn NR)
+    (hw : ∀ dt, NR' dt → NR dt) : r.SoundOn NR' :=
+  fun σ => Sources.SoundOn.weaken (h σ) hw
+
+/-- **`SourceRefinement.Sound` is `SourceRefinement.SoundOn` for the predicate that keeps every
+trace.** -/
+theorem SourceRefinement.soundOn_true {r : SourceRefinement registry} :
+    r.SoundOn (fun _ => True) ↔ r.Sound :=
+  ⟨fun h σ => Sources.soundOn_true.mp (h σ), SourceRefinement.Sound.soundOn⟩
+
+/-! ### What the checker's soundness reads -/
+
+/-- A source set sound on the traces `NR` keeps, with a refinement sound there attached, is sound
+there. -/
+theorem Sources.SoundOn.withRefined {S : Sources registry F} (hS : S.SoundOn NR)
+    {R : RefinedSources registry F} (hR : R.SoundOn NR) :
+    ({ S with refined := some R } : Sources registry F).SoundOn NR :=
+  ⟨hS.subset, hS.complete, fun _ h => Option.some.inj h ▸ hR⟩
+
+/-- **One covering step on a trace `NR` keeps**: `Sources.producer`, for a source set certified
+over the traces `NR` keeps. -/
+theorem Sources.producerOn (S : Sources registry F) (hS : S.SoundOn NR)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
+    {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
+    {qv : Sig.TermValuation} (hmem : F.evalT registry.theory qv ∈ s₁) :
+    ∃ p, ∃ hp : p < dt.length, p < i ∧ (dt[p]'hp).lawfulRule ∈ S.rules ∧
+      F.evalT registry.theory qv ∈ (dt[p]'hp).conclusion ∧
+      (dt[p]'hp).sideConditionsHold ∧
+      ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧
+        ∀ f ∈ (dt[p]'hp).premise, f ∈ s₀ := by
+  obtain ⟨p, hp, hpi, hconcl, _, hside⟩ := fact_origin hpre hmem
+  obtain ⟨sf, hsteps⟩ := htr
+  obtain ⟨s₀, _, hpre₀, htrans⟩ := hsteps.decompose hp
+  exact ⟨p, hp, hpi, hS.complete ⟨sf, hsteps⟩ hn hp hconcl, hconcl, hside, s₀, hpre₀,
+    htrans.premise_avail⟩
+
+/-- The source set a schema sound on the traces `NR` keeps resolves to is sound there. -/
+theorem SourceRefinement.resolve?_soundOn {r : SourceRefinement registry} (hr : r.SoundOn NR)
+    {S : Sources registry F} (h : r.resolve? F = some S) : S.SoundOn NR := by
+  have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G), S'.SoundOn NR →
+      (heq ▸ S' : Sources registry F).SoundOn NR := by
     intro G heq S' hS'
     subst heq
     exact hS'
@@ -507,18 +684,41 @@ theorem SourceRefinement.resolve?_sound {registry : GRuleRegistry Sig}
   · exact nomatch h
   · exact Option.some.inj h ▸ cast _ _ (hr _)
 
-/-- **The resolved sources of sound refinements are sound.** -/
-theorem GRuleRegistry.resolveSources_sound (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.Sound) →
-      ∀ F, (registry.resolveSources refs F).Sound
-  | [], _, F => registry.rawSources_sound F
+/-- **The resolved sources of refinements sound on the traces `NR` keeps are sound there**: the
+raw sources are sound on every trace. -/
+theorem GRuleRegistry.resolveSources_soundOn (registry : GRuleRegistry Sig) :
+    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.SoundOn NR) →
+      ∀ F, (registry.resolveSources refs F).SoundOn NR
+  | [], _, F => Sources.Sound.soundOn (registry.rawSources_sound F)
   | r :: rest, hrefs, F => by
       simp only [GRuleRegistry.resolveSources]
       split
       · rename_i sources h
-        exact SourceRefinement.resolve?_sound (hrefs r (List.mem_cons_self ..)) h
-      · exact registry.resolveSources_sound
+        exact SourceRefinement.resolve?_soundOn (hrefs r (List.mem_cons_self ..)) h
+      · exact registry.resolveSources_soundOn
           (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
+
+/-- Two lists of refinements sound on the traces `NR` keeps make one, appended. -/
+theorem SourceRefinement.soundOn_append {refs refs' : List (SourceRefinement registry)}
+    (h : ∀ r ∈ refs, r.SoundOn NR) (h' : ∀ r ∈ refs', r.SoundOn NR) :
+    ∀ r ∈ refs ++ refs', r.SoundOn NR :=
+  fun r hr => (List.mem_append.mp hr).elim (h r) (h' r)
+
+end SoundOn
+
+/-- The source set a sound schema resolves to is sound. -/
+theorem SourceRefinement.resolve?_sound {registry : GRuleRegistry Sig}
+    {r : SourceRefinement registry} (hr : r.Sound) {F : GFactPattern Sig}
+    {S : Sources registry F} (h : r.resolve? F = some S) : S.Sound :=
+  Sources.soundOn_true.mp (resolve?_soundOn (SourceRefinement.Sound.soundOn hr) h)
+
+/-- **The resolved sources of sound refinements are sound.** -/
+theorem GRuleRegistry.resolveSources_sound (registry : GRuleRegistry Sig) :
+    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.Sound) →
+      ∀ F, (registry.resolveSources refs F).Sound :=
+  fun hrefs F => Sources.soundOn_true.mp
+    (registry.resolveSources_soundOn
+      (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) F)
 
 /-- **A certificate for a list of refinements**, found by instance search: every refinement of
 `refs` is sound.  The tactics close a goal with a plan only when they find one for the
@@ -538,6 +738,35 @@ instance CertifiedSources.append {registry : GRuleRegistry Sig}
     {refs refs' : List (SourceRefinement registry)} [h : CertifiedSources refs]
     [h' : CertifiedSources refs'] : CertifiedSources (refs ++ refs') :=
   ⟨fun r hr => (List.mem_append.mp hr).elim (h.sound r) (h'.sound r)⟩
+
+/-- **A certificate for a list of refinements over the traces `NR` keeps**, found by instance
+search: every refinement of `refs` is sound there.  The tactics that work over the traces a
+model's redundancy criteria `R` keep (`certify` and those that take a plan or a step by hand)
+close a goal with a plan when they find one for `R.NonRedundant` and the refinements the plan was
+checked against; a list with a `CertifiedSources` instance has one for every `NR`
+(`CertifiedSourcesOn.ofCertified`).  A model registers one for a list of sources that only its
+criteria make sound
+(`instance : CertifiedSourcesOn criteria.NonRedundant mySources := ⟨mySources_soundOn⟩`). -/
+class CertifiedSourcesOn {registry : GRuleRegistry Sig} (NR : GDetailedTrace Sig → Prop)
+    (refs : List (SourceRefinement registry)) : Prop where
+  sound : ∀ r ∈ refs, r.SoundOn NR
+
+/-- Sources certified over every trace are certified over the traces any predicate keeps. -/
+theorem CertifiedSources.soundOn {registry : GRuleRegistry Sig}
+    (NR : GDetailedTrace Sig → Prop) (refs : List (SourceRefinement registry))
+    [h : CertifiedSources refs] : ∀ r ∈ refs, r.SoundOn NR :=
+  fun r hr => SourceRefinement.Sound.soundOn (h.sound r hr)
+
+instance CertifiedSourcesOn.ofCertified {registry : GRuleRegistry Sig}
+    {NR : GDetailedTrace Sig → Prop} {refs : List (SourceRefinement registry)}
+    [CertifiedSources refs] : CertifiedSourcesOn NR refs :=
+  ⟨CertifiedSources.soundOn NR refs⟩
+
+instance CertifiedSourcesOn.append {registry : GRuleRegistry Sig}
+    {NR : GDetailedTrace Sig → Prop} {refs refs' : List (SourceRefinement registry)}
+    [h : CertifiedSourcesOn NR refs] [h' : CertifiedSourcesOn NR refs'] :
+    CertifiedSourcesOn NR (refs ++ refs') :=
+  ⟨SourceRefinement.soundOn_append h.sound h'.sound⟩
 
 -- ============================================================================
 -- Recursive covering (the message-deduction backward analysis)

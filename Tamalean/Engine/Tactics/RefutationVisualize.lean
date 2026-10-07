@@ -30,8 +30,8 @@ Three ways to see it:
 * `steps? [using refs]` — the applicable steps as text plus "try this"
   suggestions, without the graph.
 
-The always-on panel computes its steps under the registry's registered
-`DefaultSources` (it is attached to a goal, not to a tactic, so there is no
+The always-on panel computes its steps under the registry's default sources
+(`defaultSources`; it is attached to a goal, not to a tactic, so there is no
 `using` clause to read); a proof that deviates from the default should read its
 steps from `steps? using …`, whose suggestions carry the clause along.
 
@@ -314,7 +314,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "steps?" "context" ctx
     guardClosed "steps?" "registry" registry
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← Checker.elabRefs registry refsStx?
     guardClosed "steps?" "source-refinement list" refsExpr
     -- suggestions must run under the refs this listing was computed with:
     -- carry an explicit `using` clause along when one was given
@@ -416,7 +416,7 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
       if let some hit := (← panelCache.get)[key]? then
         return some (.ok hit)
       try
-        let refs ← Lean.Meta.mkAppOptM ``DefaultSources.sources #[none, some registry, none]
+        let refs ← Refutation.Checker.defaultSources registry
         -- the applicable-steps search is the same computation `chase` runs; a
         -- display panel must not be cut short by the default heartbeat budget
         let (_txt, svg, steps) ← Refutation.Checker.unlimited <|
@@ -571,7 +571,7 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "visualize" "context" ctx
     guardClosed "visualize" "registry" registry
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← Checker.elabRefs registry refsStx?
     guardClosed "visualize" "source-refinement list" refsExpr
     -- the live panel: rendered by the language server, links and all.  Skip it
     -- when `tamarin_panel` already shows the same panel for every goal, so the

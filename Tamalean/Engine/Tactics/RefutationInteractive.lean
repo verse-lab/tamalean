@@ -144,18 +144,6 @@ def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := 
     return (args[0]!, args[1]!, args[2]!, args[3]!)
   throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
 
-/-- Elaborate the optional `using refs` clause at the source-refinement list type
-for `registry`.  Without a `using` clause the registry's registered
-`DefaultSources` instance supplies the refinements (`[]` via the blanket
-instance if the protocol registered none); an explicit `using refs` replaces
-the default.  Resolution is **per invocation**: a `using` on `refute_enter` is
-not remembered by later bare steps — deviating proofs repeat `using` per step. -/
-def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
-  let refTy ← mkAppM ``SourceRefinement #[registry]
-  match refsStx? with
-  | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
-  | none => mkAppOptM ``DefaultSources.sources #[none, some registry, none]
-
 /-- Elaborate the `with lemmas` clause at the reusable-lemma list type for `registry`, or
 take the registry's `DefaultLemmas` (none unless the model registered some). -/
 def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) : TacticM Expr := do
@@ -288,21 +276,24 @@ allocating an `Expr` per reduction step.)  `rclose`, the combinators and `certif
 through it.  Under `tamalean.nativeCheck` compiled code proves the premise instead
 (`nativeCheckPlan`).
 
-The leaf is one entered over non-redundant traces, with `hnonredundant` in scope.  With
-`overEveryTrace`, which `certify_all_traces` alone passes, it is one entered over every trace,
-and the plan is checked with `checkPlan`, through `checkPlan_sound`. -/
+The leaf is one entered over non-redundant traces, with `hnonredundant` in scope: the sources
+need a certificate over every trace or over the traces its criteria keep
+(`sourcesCertificateOn`).  With `overEveryTrace`, which `certify_all_traces` alone passes, it is
+one entered over every trace, the plan is checked with `checkPlan`, through `checkPlan_sound`, and
+the sources need a certificate over every trace (`sourcesCertificate`). -/
 def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (refsExpr planExpr : Expr) (overEveryTrace : Bool := false) : MetaM Unit := do
   let prove := fun (chk : Expr) => do
     if tamalean.nativeCheck.get (← getOptions) then nativeCheckPlan chk
     else pure (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-  let hrefs ← sourcesCertificate refsExpr
   if overEveryTrace then
+    let hrefs ← sourcesCertificate refsExpr
     let hchk ← prove (mkAppN (mkConst ``checkPlan) #[sig, registry, refsExpr, ctx, planExpr])
     g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlan_sound)
       #[sig, registry, refsExpr, hrefs, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
     return
   let (R, hn) ← recoverNonRedundantHyp
+  let hrefs ← sourcesCertificateOn R refsExpr
   -- the checker's evidence for the criteria (`ReductionEvidence`), and its certificate
   let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
   let evs ← synthInstance
@@ -311,7 +302,7 @@ def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   let hchk ← prove (mkAppN (mkConst ``checkPlanR) #[sig, registry, refsExpr, D, ctx, planExpr])
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlanR_sound)
-    #[sig, registry, refsExpr, hrefs, R, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
+    #[sig, registry, refsExpr, R, hrefs, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
       .fvar hn, planExpr, ctx, hchk])
 
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
@@ -342,9 +333,9 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     mvars := mvars.push m.mvarId!
     pfs := pfs.push m
   let hcases ← mkMemForall registry dt sig litCtxs pfs
-  let hrefs ← sourcesCertificate refsExpr
+  let hrefs ← sourcesCertificateOn R refsExpr
   g.assign (← mkAppM `Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step
-    #[registry, refsExpr, hrefs, R, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
+    #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
       litList, hred, hcases])
   return mvars.toList
 
@@ -630,11 +621,8 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
 non-redundant traces, with the hypothesis `hnonredundant`.  A lemma over every trace that the
 bridge does not take there is refused, as `tactic`'s goal. -/
 def refuteEnterCore (refsStx? : Option Syntax) (tactic : String := "refute_enter") :
-    TacticM Unit := do
-  let refsStx : Syntax ← match refsStx? with
-    | some s => pure s
-    | none   => pure (← `(Tamalean.Core.DefaultSources.sources)).raw
-  checkOpenCore (partialLeaves := false) (deReflect := false) tactic refsStx none
+    TacticM Unit :=
+  checkOpenCore (partialLeaves := false) (deReflect := false) tactic refsStx? none
 
 /-! ## Greedy combinators
 
@@ -955,11 +943,12 @@ private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr)
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) plan overEveryTrace
+    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx? overEveryTrace) plan
+      overEveryTrace
   replaceMainGoal []
 
 /-- The note a report that stops for want of a source gets when the search ran on the raw
-sources alone (no `using`, and the registry's `DefaultSources` is `[]`) and the frontend recorded
+sources alone (no `using`, and the registry's default sources are `[]`) and the frontend recorded
 why it derived no sources for the model (`SourcesDiagnostic`); empty otherwise. -/
 private def sourcesNote (registry refsExpr : Expr) (refsStx? : Option Syntax) (msg : String) :
     MetaM String := do
@@ -981,7 +970,8 @@ of its `hnonredundant` (`searchCriteria`): it splits pairs eagerly, merges and o
 it, and closes a leaf by a forbidden pattern of theirs; the plan is checked with `checkPlanR`.
 
 With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one entered over every
-trace: the search runs with the data of no criteria, and the plan is checked with `checkPlan`.
+trace: the search runs with the data of no criteria and, without a `using` clause, in the
+registry's `DefaultSources` alone, and the plan is checked with `checkPlan`.
 No trace is built there, and when the leaf a report is about has nothing left to do, the report
 adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
@@ -999,7 +989,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
   let g ← getMainGoal
   let (plan, stats) ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← elabRefs registry refsStx? overEveryTrace
     let fuelE := mkNatLit fuel
     let D ← if overEveryTrace then
         criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry])
@@ -1238,7 +1228,12 @@ mentions `KU`, say), and a lemma it proves holds on every valid trace.
 when that leaf has nothing left to do, so that the lemma is probably false, the report points to
 `certify`, which builds a trace from a search over non-redundant traces and has the kernel check
 it (`Search.noTraceNote`).  An exists-trace goal, the negation of a lemma, and a statement over
-non-redundant traces are `certify`'s. -/
+non-redundant traces are `certify`'s.
+
+**Its sources are certified over every trace.**  Without a `using` clause it uses the registry's
+`DefaultSources` and not its `DefaultSourcesUnderCriteria`; sources of a `using` clause that are
+certified only under the model's criteria are refused, by name, before the search
+(`sourcesCertificate`). -/
 def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let t ← (← getMainGoal).getType
@@ -1255,6 +1250,12 @@ def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
   | _ => refuse "neither"
   enterSeedOverEveryTrace
+  -- the sources need a certificate over every trace: one certified only under the model's
+  -- criteria is refused here, before any search
+  let leaf ← getMainGoal
+  leaf.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal leaf
+    discard <| sourcesCertificate (← elabRefs registry refsStx? (overEveryTrace := true))
   seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify_all_traces"
     "(there are no step tactics over every trace: to continue by hand, state the lemma over \
@@ -1264,9 +1265,9 @@ non-redundant traces and enter it with `refute_enter`.)"
 /-! ## Tactic surface
 
 One syntax per tactic.  The optional clauses come in this order: a fuel bound (default 26),
-`using refs` (else the registry's `DefaultSources`) and `with lemmas` (else the registry's
-`DefaultLemmas`, for the tactics that seed lemmas).  A fact, action or metavariable a step
-names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
+`using refs` (else the registry's default sources, `defaultSources`) and `with lemmas` (else the
+registry's `DefaultLemmas`, for the tactics that seed lemmas).  A fact, action or metavariable a
+step names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
 tactic is never mistaken for an argument. -/
 
 private def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
@@ -1325,7 +1326,9 @@ reports one the kernel accepts as an attack.  An exists-trace goal, or the negat
 is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
 goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
 `¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
-the trace. -/
+the trace.  The sources need a certificate over every trace (`CertifiedSources`) or over the
+traces the criteria keep (`CertifiedSourcesOn`); without `using` they are the registry's
+`DefaultSourcesUnderCriteria`, if it has any, then its `DefaultSources`. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
@@ -1338,7 +1341,9 @@ trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the 
 redundancy criteria, and the kernel checks its plan with `checkPlan`.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
 builds no trace, and a failure whose leaf has nothing left to do points to `certify`, which
-does. -/
+does.  The sources need a certificate over every trace (`CertifiedSources`): without `using` they
+are the registry's `DefaultSources` alone, and sources certified only under the model's criteria
+are refused. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
