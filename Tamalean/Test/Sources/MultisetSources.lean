@@ -128,12 +128,14 @@ example : Lemmas.key_secret := by
 analysis is of the positions a deconstruction can bring to the root, and the message of an
 encryption is one, so its one case for `KU(~s)` is that `Send` sent the encryption; it does not
 ask for the key.  Nothing contradicts that case, and no trace can be built from it either: the
-case records no derivation.  So the search ends on a bound, with the leaf that has that case.
+case records no derivation.  So the search ends with the leaf that has that case, whose other
+goal the chase bound withholds, and the report names the case: the leaf is not solved, since
+the attacker's `KU(~s)` is solved there only by a case that records no derivation.
 -/
 
 /--
-error: certify: the chase bound withholds Fr(~?0) at #0: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  needed by Send at #0
+error: certify: unverifiable: KU(~?0) at #2 was solved by the case "Send outputs it" of the source refinement for KU(?0) (#1 of the 1 in use), which records no derivation
+  no trace can be built from this leaf, and it is no attack
 attack extraction: no trace could be built from this leaf: the step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "Send outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in

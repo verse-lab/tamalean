@@ -49,8 +49,8 @@ What is checked here:
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
-* the attack, and that `certify` does not prove the lemma: its search ends with nothing left to
-  do, at a leaf from which it builds no trace;
+* the attack, and that `certify` does not prove the lemma: its search ends with no move left, at
+  a leaf that is not solved and from which it builds no trace;
 * what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
   elements, and the checker's evidence for them (with a ground equation too), and its registry
   has the shape the producer classifications and the induction over attacker knowledge are
@@ -293,14 +293,18 @@ example (h : Lemmas.secret_s) : False := secret_s_attack h
 /-!
 `certify` does not prove it either.  The model's default sources are the exposure analysis's
 (below), whose one case for the attacker's `KU(~s)` is that `R` sent `~s ++ 'a'`.  That is what
-happens in the attack, and nothing contradicts it: the search ends with nothing left to do, a
-candidate attack.  It reports no attack: a trace is built from the derivations the source cases
-record, and this case records none (the derivation is the union deconstruction and a `coerce`).
-The attack above is supplied by hand.
+happens in the attack, and nothing contradicts it: the search ends with no move left.  The leaf
+it ends at is not solved: the search identifies the two steps of `R` that take the name, and
+chases the `Fr` premise of each, so two `fr` steps generate the name, which it does not identify
+(the solved check's condition on supplies); the report says that it is stuck there.  It reports
+no attack: a trace is built from the derivations the source cases record, and this case records
+none (the derivation is the union deconstruction and a `coerce`).  The attack above is supplied
+by hand.
 -/
 
 /--
-error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (supplies: the steps at #6 and #5 both take the fresh name ~?0)
+  outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
 attack extraction: no trace could be built from this leaf: the step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
