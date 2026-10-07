@@ -1,4 +1,5 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.ConstraintLanguage
@@ -45,6 +46,12 @@ So `checkPlanR` accepts every plan `checkPlan` accepts, and more: on a reduction
 non-redundant traces it is `checkReduction` (`checkReductionR_eq`), and its closer has
 `checkCloserT` as a disjunct.
 
+**A reduction that this checker alone accepts although it is sound on every valid trace**:
+where a `KD` comes from (`Reduction.kdSource`, `checkKdSourceReduction` in `KdChains.lean`),
+Tamarin's solving of a `KD` premise by a chain.  It needs no criterion, only a fact about the
+registry, which the evidence records (`ReductionEvidence.kdChains`) so that the kernel decides it
+once per model and not at every use; that is why it is an arm of this checker.
+
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
 `check_open_partial`, `refute_enter` and the step tactics) enter every goal over non-redundant
 traces and check with `checkPlanR`, whatever the plan uses; the tactics that leave leaves open go
@@ -60,11 +67,14 @@ namespace Tamalean.Core.Refutation
 
 variable {Sig : GProtocolSignature}
 
-/-- The reduction is sound only on non-redundant traces: the plain checker rejects it, and the
-checker over non-redundant traces (`checkPlanR`) handles it: eager splitting (`kuImplicit`), the
-merges (`kuUnique`, `kdUnique`) and deconstruction before construction (`kdBeforeKu`). -/
+/-- The reduction is one the plain checker rejects and the checker over non-redundant traces
+(`checkPlanR`) handles.  Eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`) and
+deconstruction before construction (`kdBeforeKu`) are sound only on non-redundant traces.  Where
+a `KD` comes from (`kdSource`) is sound on every valid trace, and is checked there because the
+fact about the registry it needs is carried by the criteria's evidence. -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
+  | .kdSource _ _ => true
   | _ => false
 
 end Tamalean.Core.Refutation
@@ -103,7 +113,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   freshNames : Bool := false
   /-- In the registry only the rule that receives an output and the deconstruction rules conclude
   `KD` (`GRuleRegistry.kdFromOutputsB`), so that a `KD` is the end of a chain of deconstruction
-  steps from a received output (`Constraint.kdChain`). -/
+  steps from a received output (`Constraint.kdChain`): the checker takes a `KD` back to an
+  output (`Reduction.kdSource`). -/
   kdChains : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
@@ -267,8 +278,8 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads it names, the merges and the ordering it enables, every other reduction by
-`checkReduction`.
+the heads it names, the merges and the ordering it enables, where a `KD` comes from when the
+data records the registry fact for it, every other reduction by `checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -282,6 +293,7 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique ctx t i j
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
+  | .kdSource u s => checkKdSourceReduction D.kdChains ctx u s
   | r => checkReduction registry refs ctx r
 
 /-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly

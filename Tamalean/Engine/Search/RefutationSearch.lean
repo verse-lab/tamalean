@@ -2251,6 +2251,7 @@ def reductionTag : Reduction Sig → String
   | .producerAt _ _ => "producerAt"
   | .instanceEq _ _ => "instanceEq"
   | .splitNotBefore _ _ => "splitNotBefore"
+  | .kdSource _ _ => "kdSource"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
