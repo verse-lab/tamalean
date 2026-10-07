@@ -1126,6 +1126,39 @@ def certifyLeafCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     refsStx? fuel lemmasStx?
 
+/-- **A goal a trace proves against the full attacker, from the same goal against the registry's
+attacker**: for a goal over `registry.withDestructorConstructions`, the main goal is closed by the
+inclusion (`ModuloTheory.sat_withDestructorConstructions_of_sat`,
+`ModuloTheory.not_holds_withDestructorConstructions_of_not_holds`, and over normalized traces
+`TraceFormula.…`), which needs no condition on the formula, applied to a new main goal, the same
+statement over `registry`.  Returns the goal that new one is, and `registry`; any other goal is
+left as it is, with `none`. -/
+def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
+    TacticM (Witness.Tactic.WitnessGoal × Option Expr) := do
+  let some base ← fullRegistryBase? goal.registry | return (goal, none)
+  let g ← getMainGoal
+  g.withContext do
+    let inst? ← goal.inst?.mapM fun _ => do
+      synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
+    let φ := if goal.attack then goal.formula.appArg! else goal.formula
+    let (stmt, lift) ← match inst?.isSome, goal.attack with
+      | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
+          `Tamalean.Core.ModuloTheory.sat_withDestructorConstructions_of_sat)
+      | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
+          `Tamalean.Core.ModuloTheory.not_holds_withDestructorConstructions_of_not_holds)
+      | false, false => pure (← mkAppM `Tamalean.Core.TraceFormula.Sat #[base, φ],
+          `Tamalean.Core.TraceFormula.sat_withDestructorConstructions_of_sat)
+      | false, true => pure (mkNot (← mkAppM `Tamalean.Core.TraceFormula.Holds #[base, φ]),
+          `Tamalean.Core.TraceFormula.not_holds_withDestructorConstructions_of_not_holds)
+    let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
+    let pf ← mkAppM lift #[m]
+    unless ← isDefEq (← g.getType) (← inferType pf) do
+      throwError "certify: the goal against the full attacker is not the statement the \
+        inclusion proves{indentExpr (← inferType pf)}"
+    g.assign pf
+    replaceMainGoal [m.mvarId!]
+    return ({ goal with registry := base, inst? }, some base)
+
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
 lemma, over every trace or over non-redundant traces.  The trace is built from the search for a
@@ -1150,9 +1183,18 @@ When the search succeeds, no non-redundant trace proves the goal: a goal over no
 traces is false.  For a goal over every trace, where the bridge applies to the formula, no trace
 proves it, and it is false; where it does not (the formula mentions `KU`, say), a redundant trace
 still may, and the report says that, and that a trace can be supplied with `witness w`.  When no
-leaf gives a trace, the report says why the leaf it reports gives none. -/
+leaf gives a trace, the report says why the leaf it reports gives none.
+
+**Against the full attacker** (`registry.withDestructorConstructions`) the goal is proved from the
+same goal against the registry's attacker, whose trace is one of the full attacker's, by the
+inclusion, which needs no condition on the formula (`liftFullAttackerWitness`).  Where the search
+proves that no trace of the registry's attacker will do, that says nothing about the full
+attacker unless the bridge to it applies to the formula (`fullAttackerBridge?`), and the report
+says which. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Syntax)
     (fuel : Nat) (lemmasStx? : Option Syntax) : TacticM Unit := do
+  -- a goal against the full attacker is proved from the same goal against the registry's
+  let (goal, full) ← liftFullAttackerWitness goal
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
   let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
@@ -1195,6 +1237,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
               pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text)))
           | .failure msg => pure (some (.error msg))
     finally saved.restore
+  -- against the full attacker: whether the bridge to it takes the formula
+  let fullObstacle? : Option (Option FullAttackerObstacle) ← full.mapM fun base => do
+    match ← fullAttackerBridge? base lemmaφ with
+    | .ok _ => pure none
+    | .error o => pure (some o)
   match outcome with
   | none =>
       if goal.criteria?.isSome then
@@ -1208,6 +1255,28 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
       let obstacle? ← match ← bridge? goal.registry lemmaφ with
         | .error (.formula why) => pure (some why)
         | _ => pure none
+      -- against the full attacker, where the bridge to it applies too
+      if let some fullObs? := fullObstacle? then
+        match fullObs? with
+        | none =>
+            if goal.attack then
+              throwError "certify: the lemma holds against the full attacker: the search found a \
+                proof of it against the registry's attacker, which the bridge to the full \
+                attacker carries over, so no trace violates it"
+            else
+              throwError "certify: no trace of the full attacker satisfies the formula: the \
+                search found a proof of its negation against the registry's attacker, which the \
+                bridge to the full attacker carries over"
+        | some o =>
+            let (noTrace, proved) := if obstacle?.isSome
+              then ("no non-redundant trace", " over non-redundant traces") else ("no trace", "")
+            let (what, does) := if goal.attack then ("a proof of it", "violate the lemma")
+              else ("a proof of its negation", "satisfy the formula")
+            throwError "certify: {noTrace} of the registry's attacker can {does}: the search \
+              found {what}{proved}.  That says nothing about the full attacker, which also \
+              applies destructors: the bridge to it does not apply ({o.why}), so a trace in \
+              which the attacker applies a destructor may still {does}.  A trace can be \
+              supplied with `witness w`."
       match obstacle?, goal.attack with
       | none, true =>
           throwError "certify: the lemma holds: the search found a proof of it, so no trace \
@@ -1227,8 +1296,13 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
             trace may still satisfy the formula.  A trace can be supplied with `witness w`."
   | some (.error msg) =>
       let searched := if goal.attack then "the lemma" else "the formula's negation"
+      let fullNote := match fullObstacle? with
+        | some (some o) => s!"The search ran against the registry's attacker, and the bridge to \
+            the full attacker does not apply ({o.why}): a trace in which the attacker applies a \
+            destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
+        | _ => ""
       throwError "certify: no {noun} trace: the search for a proof of {searched} failed, and \
-        none of its open leaves gives a trace.  Its report:\n{msg}\n\
+        none of its open leaves gives a trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text)) =>
       if tamalean.certifyStats.get (← getOptions) then
