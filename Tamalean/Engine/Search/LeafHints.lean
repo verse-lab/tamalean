@@ -21,12 +21,14 @@ compiled (`leafCloses`, `patternCloses`), as before.  Which of them closes it de
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
   closers, the occurs check, and, where the carrier is constructor-structural (a destructor layer
   over a free base, whose normal forms of the terms the checker sees are constructor trees), the
-  three that compare terms modulo the theory;
+  three that compare terms modulo the theory; under any carrier, `atomDistinctClash` where its
+  half about sort conditions closes the leaf (`atomSortClash`: `'g'^~y` is no fresh name, which
+  the carrier's weak freshness law `Leaf.norm2_fresh` gives `grind`);
 * any other leaf by the first closer that closes it: under an equational theory such as
   Diffie–Hellman, xor or multiset union, a contradiction modulo the theory (`clashEquation`,
-  `openContra`, `atomDistinctClash`), which only the normalizer decides and `grind` sees through
-  `T.normTerm` as an uninterpreted function; and a criterion's forbidden pattern, which no lemma
-  states as a fact about steps.
+  `openContra`, `atomDistinctClash` on an equation), which only the normalizer decides and
+  `grind` sees through `T.normTerm` as an uninterpreted function; and a criterion's forbidden
+  pattern, which no lemma states as a fact about steps.
 
 So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
 that `omega` and `grind` do not close is an error of the tactic, which names the closer that
@@ -93,19 +95,36 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       || (obs.any fun o => negs.any fun ng => decide (o.2 = ng.2) && actEq o.1 ng.1)
       || (neqs.any fun ab => eq ab.1 ab.2)
 
+/-- **`atomDistinctClash`'s half about sort conditions** (`openSortClash`): a sort condition of
+`ctx` that its term, built over pairwise-distinct fresh names, cannot meet, its open normal form
+being an application (`'g'^~y` is no fresh name).  On the realized leaf, the carrier's weak
+freshness law (`Leaf.norm2_fresh`) reduces such a condition to an equation between the term's
+normal form and one of its atoms, which `grind` refutes from the leaf's other constraints, on the
+corpus through the uniqueness of fresh names and a rule clash: facts of steps, so such a leaf is
+proved whole (`leafKeep`). -/
+def atomSortClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  registry.theory.openSubst &&
+    let defs := ctxDefs registry.theory ctx
+    let n := defs.length + 1
+    (sortConds ctx).any
+      (openSortClash registry.theory defs n (freshMetasR defs n ctx) (negEqs ctx))
+
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
 with the translation lemmas `tamalean_leaf`: every closer but the forbidden patterns, and of those
 that compare terms modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`) only
 
 * those of a constructor-structural carrier, where the realization of the terms the checker sees
   is a constructor tree, so that equal normal forms are equal trees;
-* and `openContra` where its contradiction is one of syntactic equality after the definitions
-  (`openContraSyn`).
+* `openContra` where its contradiction is one of syntactic equality after the definitions
+  (`openContraSyn`);
+* and `atomDistinctClash` where its half about sort conditions closes the leaf
+  (`atomSortClash`), under any carrier.
 
 Under an equational theory the others' contradictions are the normalizer's. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.inLean (registry : GRuleRegistry Sig)
     (ctx : Ctx Sig) : NamedCloser → Bool
-  | .clashEquation | .atomDistinct => registry.theory.constructorStructural
+  | .clashEquation => registry.theory.constructorStructural
+  | .atomDistinct => registry.theory.constructorStructural || atomSortClash registry ctx
   | .openContra => registry.theory.constructorStructural || openContraSyn registry ctx
   | .pattern _ => false
   | _ => true
@@ -214,14 +233,23 @@ def stateConstraint : Constraint Sig → Bool
   | .factInState .. | .premiseAt .. | .conclusionAt .. | .frPremise .. => true
   | _ => false
 
+/-- Whether the proof in Lean's context of a leaf `c` judged closed reads the facts of steps,
+though `c` does not: `atomDistinctClash` outside a constructor-structural carrier, which goes to
+Lean's context by its half about sort conditions (`atomSortClash`), and whose proof there goes
+through the uniqueness of fresh names and a rule clash. -/
+def readsStepFacts (registry : GRuleRegistry Sig) (c : NamedCloser) : Bool :=
+  c == .atomDistinct && !registry.theory.constructorStructural
+
 /-- **The constraints of a leaf its proof in Lean's context reads**: all but those about a
 step's facts (`stateConstraint`), when the closer `c` that judged the leaf closed closes them
-too, as a mask over the leaf; else all of them.  The contradiction is among them, and `grind`
-works on fewer hypotheses (`Leaf.ctxRealized_sublist`). -/
+too and the proof does not read them (`readsStepFacts`), as a mask over the leaf; else all of
+them.  The contradiction is among them, and `grind` works on fewer hypotheses
+(`Leaf.ctxRealized_sublist`). -/
 def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
     (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
-  if keep.any (!·) && c.check registry D (ctx.filter (!stateConstraint ·)) then keep
+  if keep.any (!·) && !readsStepFacts registry c
+      && c.check registry D (ctx.filter (!stateConstraint ·)) then keep
   else ctx.map fun _ => true
 
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
