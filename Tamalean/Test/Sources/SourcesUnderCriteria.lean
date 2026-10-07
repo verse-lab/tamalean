@@ -379,8 +379,9 @@ example : ModuloTheory.Holds registry sentHc := by
 `certify` builds a trace from an open leaf by the derivation each source case records
 (`SolvedForm.build`), which it reads from the sources the search ran with, whatever their
 certificate.  The case of `hcByConstruction` records `construct`: the trace below builds
-`h('c')` by `pub` and `ku_h`, with no `Publish`, which the case of the derived sources would
-start from.  The kernel checks the trace, and the model's criteria on it. -/
+`h('c')` by `pub` and `ku_h`, with no `Publish`, which the case of the derived sources starts
+from (the example after the section, without the registered source).  The kernel checks the
+trace, and the model's criteria on it. -/
 
 /-- `All #i. K(h('c')) @ #i ==> F`: the attacker never sends `h('c')`.  False. -/
 private abbrev neverSent : TraceFormula S :=
@@ -413,6 +414,25 @@ theorem sends_hc : ModuloTheory.SatNonRedundant registry
   certify
 
 end Registered
+
+/--
+error: certify: the search found an attack, and the kernel checked that it is a trace of the model
+that violates the lemma's formula and passes the built-in redundancy criteria
+(`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if
+these are the model's criteria: they are unless the model has an equational builtin or criteria of
+its own
+attack trace (4 steps; ~n is a fresh name, $c a public name):
+  0. Publish: [] --[]-> [Out(h($c))]
+  1. pub: [] --[KU($c)]-> [KU($c)]
+  2. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]
+  3. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+-- Without the registered source, the leaf's `KU(h('c'))` is explained by the derived sources'
+-- case, that the attacker received it: the trace has the `Publish` that the case starts from.
+example : ModuloTheory.HoldsNonRedundant registry neverSent := by
+  certify
 
 /-! ## What the proofs go through -/
 
