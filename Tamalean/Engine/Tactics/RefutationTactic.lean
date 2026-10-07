@@ -22,7 +22,8 @@ constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tacti
 
 Bare `check planTerm` resolves the registry's registered `DefaultSources`
 instance — the conservative `[]` (hence `rawSources`) via the low-priority
-blanket instance until a protocol registers its own list.  `check planTerm
+blanket instance until a protocol registers its own list — after the sources of its
+`DefaultSourcesUnderCriteria` instance, when it has one (`defaultSources`).  `check planTerm
 using refs` supplies exactly `refs` instead; producer queries not matched by
 any schema always fall back to `rawSources`.
 
@@ -952,16 +953,49 @@ partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) (pre : Arr
   let next? ← if proj?.isSome then pure (proj?.map (·.headBeta)) else unfoldDefinition? e
   next?.elim (pure none) fun e' => findCertificate cls e' (fuel - 1) pre
 
+/-- The lists a list of refinements is appended from: `refs₁`, …, `refsₙ` for
+`refs₁ ++ … ++ refsₙ`. -/
+partial def appendParts (e : Expr) : Array Expr :=
+  if e.isAppOfArity ``HAppend.hAppend 6 then
+    appendParts e.getAppArgs[4]! ++ appendParts e.getAppArgs[5]!
+  else #[e]
+
+/-- The parts of `refsExpr` (`appendParts`) that have no certificate over every trace and have one
+over the traces the criteria of their registry keep: sources that only the criteria make
+sound. -/
+def sourcesUnderCriteriaOnly (refsExpr : Expr) : MetaM (Array Expr) := do
+  let refTy ← whnf (← inferType refsExpr)
+  let registry := (← whnf refTy.appArg!).appArg!
+  let some R ← modelCriteria? registry | return #[]
+  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+  (appendParts refsExpr).filterM fun part => do
+    if (← findCertificate `Tamalean.Core.CertifiedSources part).isSome then return false
+    return (← findCertificate `Tamalean.Core.CertifiedSourcesOn part (pre := #[NR])).isSome
+
 /-- **The certificate of the source refinements `refs` over every trace**, a proof of
 `∀ r ∈ refs, r.Sound`: the hypothesis the soundness theorems of the checker over every trace
 take.  It is found as an instance of `CertifiedSources` (`findCertificate`); a list without one
-is an error, which says how to register it. -/
-def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
-  let inst ← (← findCertificate `Tamalean.Core.CertifiedSources refsExpr).getDM <| throwError
-    "no certificate for the source refinements{indentExpr refsExpr}\n\
-      A proof needs one: register `instance : CertifiedSources <list> := ⟨<its soundness>⟩` \
-      for the list (or for the list a `DefaultSources` instance names)."
-  mkAppOptM `Tamalean.Core.CertifiedSources.sound #[none, none, some refsExpr, some inst]
+is an error, which says how to register it.
+
+Sources certified only over the traces the model's redundancy criteria keep
+(`CertifiedSourcesOn`) have none, and no proof over every trace may use them: the error then
+names them and says so, for `tactic`. -/
+def sourcesCertificate (refsExpr : Expr) (tactic : String := "certify_all_traces") :
+    MetaM Expr := do
+  if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
+    return ← mkAppOptM `Tamalean.Core.CertifiedSources.sound
+      #[none, none, some refsExpr, some inst]
+  let only ← sourcesUnderCriteriaOnly refsExpr
+  unless only.isEmpty do
+    throwError "{tactic}: these source refinements are certified only under the model's \
+      redundancy criteria, that is, over its non-redundant traces (`CertifiedSourcesOn`):\
+      {MessageData.joinSep (only.toList.map (indentExpr ·)) ""}\n\
+      `{tactic}` proves a lemma over every trace, which takes sources certified over every \
+      trace (`CertifiedSources`): a case these sources leave out may be the one a redundant \
+      trace takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`."
+  throwError "no certificate for the source refinements{indentExpr refsExpr}\n\
+    A proof needs one: register `instance : CertifiedSources <list> := ⟨<its soundness>⟩` \
+    for the list (or for the list a `DefaultSources` instance names)."
 
 /-- **The certificate of the source refinements `refs` over the traces the criteria `R` keep**, a
 proof of `∀ r ∈ refs, r.SoundOn R.NonRedundant`: the hypothesis the soundness theorems of the
@@ -988,6 +1022,34 @@ partial def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
     trace, or `instance : CertifiedSourcesOn <criteria>.NonRedundant <list> := ⟨<its soundness>⟩` \
     for a list that is sound over the traces the criteria keep (or for the list a \
     `DefaultSources` instance names)."
+
+/-- **The registry's default source refinements**, which a tactic resolves sources in when it has
+no `using` clause.  Over non-redundant traces: the sources of the registry's
+`DefaultSourcesUnderCriteria` instance, which only the model's criteria make sound, in front of
+those of its `DefaultSources` instance, so that a sharper source is found first; a registry
+without the first instance has its `DefaultSources` alone, as they are.  With `overEveryTrace`,
+which `certify_all_traces` alone passes: the `DefaultSources` alone, whatever else the registry
+has. -/
+def defaultSources (registry : Expr) (overEveryTrace : Bool := false) : MetaM Expr := do
+  let every ← mkAppOptM ``DefaultSources.sources #[none, some registry, none]
+  if overEveryTrace then return every
+  let some inst ← synthInstance? (← mkAppM ``DefaultSourcesUnderCriteria #[registry])
+    | return every
+  mkAppM ``HAppend.hAppend
+    #[← mkAppOptM ``DefaultSourcesUnderCriteria.sources #[none, some registry, some inst], every]
+
+/-- Elaborate the optional `using refs` clause at the source-refinement list type
+for `registry`.  Without a `using` clause the registry's default sources supply the
+refinements (`defaultSources`: `[]` via the blanket instance if the protocol registered
+none); an explicit `using refs` replaces the default.  Resolution is **per invocation**: a
+`using` on `refute_enter` is not remembered by later bare steps — deviating proofs repeat
+`using` per step. -/
+def elabRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool := false) :
+    TacticM Expr := do
+  let refTy ← mkAppM ``SourceRefinement #[registry]
+  match refsStx? with
+  | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+  | none => defaultSources registry overEveryTrace
 
 /-- An entered goal, reflected into its seed context. -/
 structure ReflectedSeed where
@@ -1148,9 +1210,9 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
   return { sig, registry, dt, htr, hfu, seed, close }
 
-/-- Internal elaborator shared by the default and refinement-aware `check`
-surface syntaxes below. -/
-elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
+/-- The elaborator of `check`: the plan `planStx`, checked against the sources of the `using`
+clause `refsStx?`, or against the registry's default sources (`elabRefs`). -/
+def checkCore (planStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
   let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
   -- Enter the goal over non-redundant traces: intro the trace binders, `hnonredundant`, the
   -- universal prefix and the antecedent.
@@ -1160,8 +1222,7 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
     let (registry, seed) := (s.registry, s.seed)
     let some (R, hn) ← nonRedundantHyp? fvars
       | throwError "check: no `NonRedundant` hypothesis in scope"
-    let refTy ← mkAppM ``SourceRefinement #[registry]
-    let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+    let refsExpr ← elabRefs registry refsStx?
     -- Re-check the supplied plan against this exact normalized seed in the kernel.
     let chk ← mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
     let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
@@ -1186,17 +1247,16 @@ elab "check_with_sources " refsStx:term " in " planStx:term : tactic => do
 /-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over
 non-redundant traces, by the plan `plan`, which the kernel checks over non-redundant traces
 (`checkPlanR`).  A lemma over every trace is taken there through the bridge, and refused where
-the bridge does not apply.  Without `using`, with the registry's registered `DefaultSources` (the
-raw auto-computed sources if the protocol registered none); with it, with the certified source
+the bridge does not apply.  Without `using`, with the registry's default sources (its
+`DefaultSourcesUnderCriteria`, if it registered any, then its `DefaultSources`: the raw
+auto-computed sources if the protocol registered none); with it, with the certified source
 refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either list needs
 a certificate: over every trace (`CertifiedSources`), or over the traces the criteria keep
 (`CertifiedSourcesOn`). -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
-macro_rules
-  | `(tactic| check $plan) =>
-      `(tactic| check_with_sources Tamalean.Core.DefaultSources.sources in $plan)
-  | `(tactic| check $plan using $refs) => `(tactic| check_with_sources $refs in $plan)
+elab_rules : tactic
+  | `(tactic| check $plan $[using $refs]?) => checkCore plan (refs.map (·.raw))
 
 /-!
 ## Hybrid mode (`check_open`): decidable spine, Lean-context leaves
@@ -1328,7 +1388,7 @@ def leafCloserStx : Lean.Elab.Tactic.TacticM Unit := do
       | grind
       | simp_all))
 
-/-- Hybrid elaborator core: identical to `check_with_sources` up to seed
+/-- Hybrid elaborator core: identical to `checkCore` up to seed
 realization, then applies `leavesClosedR_sound` and realizes each open leaf as
 a Lean goal.  With `partialLeaves := false` the fixed cocktail must close
 every leaf; with `true` the realized leaves are left as ordinary goals for
@@ -1345,7 +1405,7 @@ The goal is entered over non-redundant traces, as `tactic`'s (see "The traces a 
 over"), and the hypothesis `hnonredundant` is in scope of the leaves that are left as goals.
 `check_open`'s leaf cocktail does not see it. -/
 def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
-    (refsStx : Syntax) (planStx? : Option Syntax) : Lean.Elab.Tactic.TacticM Unit := do
+    (refsStx? : Option Syntax) (planStx? : Option Syntax) : Lean.Elab.Tactic.TacticM Unit := do
   let g ← getMainGoal
   let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
   let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
@@ -1364,8 +1424,7 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
       | none =>
           mkAppOptM ``Refutation.Plan.close
             #[some sig, some (mkConst ``Refutation.Closer.contra)]
-    let refTy ← mkAppM ``SourceRefinement #[registry]
-    let refsExpr ← Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
+    let refsExpr ← elabRefs registry refsStx?
     -- evaluate the spine, collecting open leaves
     let D ← criteriaData R
     let scrut ← mkAppM ``checkPlanLeavesR #[registry, refsExpr, D, seed, planExpr]
@@ -1441,12 +1500,6 @@ def checkOpenCore (partialLeaves : Bool) (deReflect : Bool) (tactic : String)
           ← remaining.mapM fun g => g.withContext do addMessageContext m!"{g}"}"
   Lean.Elab.Tactic.setGoals leftover.toList
 
-elab "check_open_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore false true "check_open" refsStx (some planStx.raw)
-
-elab "check_open_partial_with_sources " refsStx:term " in " planStx:term : tactic =>
-  checkOpenCore true true "check_open_partial" refsStx (some planStx.raw)
-
 /-- `check_open plan [using refs]` — hybrid check: the kernel checks the plan's spine, and the
 fixed leaf cocktail closes the leaves it leaves open.  Sources as for `check`. -/
 syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
@@ -1456,14 +1509,10 @@ leaf, and leave the realized goals (`tv`, `iv`, `henv` and `hnonredundant` in sc
 own tactics. -/
 syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
-macro_rules
-  | `(tactic| check_open $plan) =>
-      `(tactic| check_open_with_sources Tamalean.Core.DefaultSources.sources in $plan)
-  | `(tactic| check_open $plan using $refs) =>
-      `(tactic| check_open_with_sources $refs in $plan)
-  | `(tactic| check_open_partial $plan) =>
-      `(tactic| check_open_partial_with_sources Tamalean.Core.DefaultSources.sources in $plan)
-  | `(tactic| check_open_partial $plan using $refs) =>
-      `(tactic| check_open_partial_with_sources $refs in $plan)
+elab_rules : tactic
+  | `(tactic| check_open $plan $[using $refs]?) =>
+      checkOpenCore false true "check_open" (refs.map (·.raw)) (some plan.raw)
+  | `(tactic| check_open_partial $plan $[using $refs]?) =>
+      checkOpenCore true true "check_open_partial" (refs.map (·.raw)) (some plan.raw)
 
 end Tamalean.Core.Refutation.Checker
