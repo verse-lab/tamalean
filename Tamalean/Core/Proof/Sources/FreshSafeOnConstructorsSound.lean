@@ -142,8 +142,7 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- The `constructorOnly` conjunct of a `kuApply` rule's validity *is* "the head is a
-constructor". -/
+/-- A `kuApply` rule is constructor-only exactly when its head is a constructor. -/
 theorem kuApplyRule_not_destructor {f : Sig.FunSym}
     (h : (AttackerRules.kuApplyRule Sig f).constructorOnly = true) :
     Sig.isDestructor f = false := by
@@ -154,25 +153,27 @@ theorem kuApplyRule_not_destructor {f : Sig.FunSym}
     Bool.not_true] at h
   simpa using h
 
-/-- **Every `kuApply` step in a lawful registry applies a constructor.**  No hypothesis
-beyond the step's own validity certificate: `kuApplyRules` is generated only for symbols
-the signature does not declare a destructor, and `valid` re-derives that. -/
+/-- **Every `kuApply` step of a constructor-only rule applies a constructor.**  Rule validity does
+not give it (an attacker may construct at a destructor symbol, `GProtocolRule.valid`); a
+constructor-only registry does (`GRuleRegistry.ConstructorOnly`, which every standard registry
+is). -/
 theorem kuApply_head_not_destructor {f : Sig.FunSym} {step : GStep Sig}
-    (hku : step.lawfulRule.rule = AttackerRules.kuApplyRule Sig f) :
+    (hku : step.lawfulRule.rule = AttackerRules.kuApplyRule Sig f)
+    (hco : step.lawfulRule.rule.constructorOnly = true) :
     Sig.isDestructor f = false :=
-  kuApplyRule_not_destructor
-    (hku ▸ GProtocolRule.constructorOnly_of_valid step.lawfulRule.valid)
+  kuApplyRule_not_destructor (hku ▸ hco)
 
 /-- **`kuApply` rule-out under the conditional freshness law.**  Same statement as
 `AttackerRules.kuApply_not_producer`, with `FreshSafe` weakened to
-`FreshSafeOnConstructors`. -/
+`FreshSafeOnConstructors`, for a constructor-only rule. -/
 theorem kuApply_not_producer_of_constructors {f : Sig.FunSym} {dt : GDetailedTrace Sig}
     {p : Nat} (hp : p < dt.length)
     (hku : (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule Sig f)
+    (hco : (dt[p]'hp).lawfulRule.rule.constructorOnly = true)
     (hfs : (dt[p]'hp).theory.FreshSafeOnConstructors)
     {s : Sig.GTerm} (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hfresh : s.IsFresh) :
     False := by
-  have hf := kuApply_head_not_destructor hku
+  have hf := kuApply_head_not_destructor hku hco
   rw [GStep.conclusion, hku] at hconcl
   simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
     List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
@@ -254,6 +255,7 @@ theorem honestFresh_KU_source_KD_of_constructors {registry : GRuleRegistry Sig}
     exact (AttackerRules.genFresh_not_producer hwf htr hfu hp hq hgenFresh hconcl
       hqcons hqnotGenFresh).elim
   · exact (AttackerRules.kuApply_not_producer_of_constructors hp hku
+      (GRuleRegistry.StandardWith.constructorOnly hstd _ hrule)
       (registry.step_freshSafeOnConstructors htr hp hfs) hconcl hfresh).elim
 
 /-- The certificate of `honestFreshKURefined_of_constructors`. -/

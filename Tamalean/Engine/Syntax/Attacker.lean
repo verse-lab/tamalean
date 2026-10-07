@@ -181,10 +181,12 @@ def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
     conclusions := [.KU (.func f args)]
     sideConditions := [] }
 
-theorem kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+/-- A construction rule is a lawful attacker rule, for every symbol: a destructor symbol's too,
+since attacker rules need not be constructor-only (`GProtocolRule.valid`). -/
+theorem kuApplyRule_valid (f : Sig.FunSym) :
     (kuApplyRule Sig f).valid .attacker = true := by
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨?_, ?_⟩
   · -- wellScoped: every meta ⟨i⟩ with i < arity f is a declared param
     apply List.all_eq_true.mpr
     intro id hid
@@ -198,16 +200,19 @@ theorem kuApplyRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
     simp [kuApplyRule, GProtocolRule.wellFormed, GActionPattern.wellFormed,
       List.all_map, Function.comp_def]
-  · -- constructorOnly: f is a constructor and all args are metas
-    simp [kuApplyRule, GProtocolRule.constructorOnly, List.all_map,
-      Function.comp_def, hf]
 
-/-- The construction rules for every declared constructor symbol. -/
+/-- The construction rule of a constructor symbol is constructor-only. -/
+theorem kuApplyRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+    (kuApplyRule Sig f).constructorOnly = true := by
+  simp [kuApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def, hf]
+
+/-- The construction rules for every declared constructor symbol.  The destructor symbols get
+none: these rules are the attacker of a registry whose every rule is constructor-only. -/
 def kuApplyRules : List (GLawfulProtocolRule Sig) :=
-  (Sig.funSymbols.filter (fun f => !Sig.isDestructor f)).attach.map fun ⟨f, hf⟩ =>
+  (Sig.funSymbols.filter (fun f => !Sig.isDestructor f)).attach.map fun ⟨f, _⟩ =>
     { rule := kuApplyRule Sig f
       role := .attacker
-      valid := kuApplyRule_valid Sig f (by simpa using (List.mem_filter.mp hf).2) }
+      valid := kuApplyRule_valid Sig f }
 
 /-- Attacker destruction for one rewrite rule `head(args) → rhs`: the
 argument containing `rhs` is deconstruction knowledge, the remaining
@@ -228,9 +233,9 @@ theorem kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
     (hv : rule.valid = true) :
     (kdApplyRule Sig rule).valid .attacker = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
-  obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, hwf⟩, hrcons⟩, hrwf⟩, _hsub⟩ := hv
+  obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, _hcons⟩, hwf⟩, _hrcons⟩, hrwf⟩, _hsub⟩ := hv
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨?_, ?_⟩
   · -- wellScoped: params is by construction the list of all used metas
     apply List.all_eq_true.mpr
     intro id hid
@@ -243,9 +248,16 @@ theorem kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
   · -- wellFormed: from the rule's well-formedness
     simp [kdApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
       apply_ite GFactPattern.wellFormed, ite_self, hwf, hrwf]
-  · -- constructorOnly: from the rule's constructor-only arguments and rhs
-    simp [kdApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def,
-      apply_ite GFactPattern.constructorOnly, ite_self, hcons, hrcons]
+
+/-- An axiom's outermost destruction rule is constructor-only: the axiom's arguments and
+right-hand side are (`GRewriteRule.valid`), and the destructor itself does not occur in it. -/
+theorem kdApplyRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature)
+    (hv : rule.valid = true) :
+    (kdApplyRule Sig rule).constructorOnly = true := by
+  simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
+  obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, _hwf⟩, hrcons⟩, _hrwf⟩, _hsub⟩ := hv
+  simp [kdApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def,
+    apply_ite GFactPattern.constructorOnly, ite_self, hcons, hrcons]
 
 /-- The lawful attacker-destruction step for one declared rewrite rule. -/
 def kdApply (lawfulRule : GLawfulRewriteRule Sig.toGTermSignature) :
@@ -535,12 +547,15 @@ theorem pathDestructions_spec {rule : GRewriteRule Sig.toGTermSignature}
       obtain ⟨pos, hpos, hd⟩ := hd
       exact destructionWalk_spec Sig hQ pos [] _ _ rule.args hpos (by simp) hargs d hd
 
-theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
+/-- What a destruction rule below the root inherits from its axiom: its `KD` premise and its `KU`
+premises are well-formed and constructor-only, as the axiom's arguments are. -/
+theorem kdRule_parts (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
     {d : Destruction Sig} (hd : d ∈ pathDestructions Sig rule) :
-    (kdRule Sig rule.rhs d).valid .attacker = true := by
+    (d.carrier.wellFormed = true ∧ d.carrier.constructorOnly = true) ∧
+      ∀ k ∈ d.keys, k.wellFormed = true ∧ k.constructorOnly = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
-  obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, hwf⟩, hrcons⟩, hrwf⟩, _hsub⟩ := hv
-  obtain ⟨-, ⟨hcwf, hccons⟩, hkeys⟩ :=
+  obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, hwf⟩, _hrcons⟩, _hrwf⟩, _hsub⟩ := hv
+  obtain ⟨-, hc, hkeys⟩ :=
     pathDestructions_spec Sig (Q := fun p => p.wellFormed = true ∧ p.constructorOnly = true)
       (fun g bs h b hb => by
         obtain ⟨hw, hc⟩ := h
@@ -550,8 +565,17 @@ theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid
           List.all_eq_true] at hc
         exact ⟨hw.2 b hb, hc.2 b hb⟩)
       (fun a ha => ⟨List.all_eq_true.mp hwf a ha, List.all_eq_true.mp hcons a ha⟩) hd
+  exact ⟨hc, hkeys⟩
+
+theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
+    {d : Destruction Sig} (hd : d ∈ pathDestructions Sig rule) :
+    (kdRule Sig rule.rhs d).valid .attacker = true := by
+  obtain ⟨⟨hcwf, -⟩, hkeys⟩ := kdRule_parts Sig rule hv hd
+  have hrwf : rule.rhs.wellFormed = true := by
+    simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
+    exact hv.1.2
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨?_, ?_⟩
   · -- wellScoped: `params` lists every metavariable of the premises and the conclusion
     apply List.all_eq_true.mpr
     intro id hid
@@ -562,9 +586,18 @@ theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid
     grind
   · simp [kdRule, GProtocolRule.wellFormed, hcwf, hrwf, List.all_map, Function.comp_def]
     exact fun k hk => (hkeys k hk).1
-  · simp [kdRule, GProtocolRule.constructorOnly, hccons, hrcons, List.all_map,
-      Function.comp_def]
-    exact fun k hk => (hkeys k hk).2
+
+/-- A destruction rule below the root is constructor-only. -/
+theorem kdRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
+    {d : Destruction Sig} (hd : d ∈ pathDestructions Sig rule) :
+    (kdRule Sig rule.rhs d).constructorOnly = true := by
+  obtain ⟨⟨-, hccons⟩, hkeys⟩ := kdRule_parts Sig rule hv hd
+  have hrcons : rule.rhs.constructorOnly = true := by
+    simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
+    exact hv.1.1.2
+  simp [kdRule, GProtocolRule.constructorOnly, hccons, hrcons, List.all_map,
+    Function.comp_def]
+  exact fun k hk => (hkeys k hk).2
 
 /-- The destruction rules for one declared axiom: `kdApplyRule` when it is the outermost
 (`kdApplyTop`), then the others as `kdRule`s (`pathDestructions`).  With the rhs in a
@@ -813,10 +846,10 @@ def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
     conclusions := [.KD (.func f args)]
     sideConditions := [] }
 
-theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) (hf : Sig.isDestructor f = false) :
+theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) :
     (kdTheoryRule Sig f i).valid .attacker = true := by
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨?_, ?_⟩
   · -- wellScoped: every meta ⟨k⟩ with k < arity f is a declared param
     apply List.all_eq_true.mpr
     intro id hid
@@ -831,19 +864,22 @@ theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) (hf : Sig.isDestructor f =
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
     simp [kdTheoryRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
       apply_ite GFactPattern.wellFormed, ite_self]
-  · -- constructorOnly: f is a constructor and all args are metas
-    simp [kdTheoryRule, GProtocolRule.constructorOnly, List.all_map,
-      Function.comp_def, apply_ite GFactPattern.constructorOnly, ite_self, hf]
+
+/-- The theory-deconstruction rule of a constructor symbol is constructor-only. -/
+theorem kdTheoryRule_constructorOnly (f : Sig.FunSym) (i : Nat)
+    (hf : Sig.isDestructor f = false) : (kdTheoryRule Sig f i).constructorOnly = true := by
+  simp [kdTheoryRule, GProtocolRule.constructorOnly, List.all_map,
+    Function.comp_def, apply_ite GFactPattern.constructorOnly, ite_self, hf]
 
 /-- The theory-deconstruction rules for the symbols `thys` of the model's equational theory:
 one per symbol and argument position (so none for a constant such as `one` or `zero`).
 Destructor symbols are skipped, exactly as in `kuApplyRules` — no theory symbol is one. -/
 def kdTheoryRules (thys : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
-  (thys.filter (fun f => !Sig.isDestructor f)).attach.flatMap fun ⟨f, hf⟩ =>
+  (thys.filter (fun f => !Sig.isDestructor f)).attach.flatMap fun ⟨f, _⟩ =>
     (List.range (Sig.funArity f)).map fun i =>
       { rule := kdTheoryRule Sig f i
         role := .attacker
-        valid := kdTheoryRule_valid Sig f i (by simpa using (List.mem_filter.mp hf).2) }
+        valid := kdTheoryRule_valid Sig f i }
 
 @[simp] theorem kdTheoryRules_nil : kdTheoryRules Sig [] = [] := rfl
 
@@ -894,17 +930,24 @@ def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig :=
     conclusions := [.KD (.metaVar ⟨0⟩)]
     sideConditions := [] }
 
-theorem kdUnionRule_valid (f : Sig.FunSym) (hf : Sig.isDestructor f = false)
-    (har : Sig.funArity f = 2) : (kdUnionRule Sig f).valid .attacker = true := by
+theorem kdUnionRule_valid (f : Sig.FunSym) (har : Sig.funArity f = 2) :
+    (kdUnionRule Sig f).valid .attacker = true := by
   simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas, kdUnionRule,
-    GProtocolRule.wellFormed, GProtocolRule.constructorOnly, hf, har]
+    GProtocolRule.wellFormed, har]
 
-/-- The lawful union-deconstruction rule of a binary constructor `f`. -/
-def kdUnion (f : Sig.FunSym) (hf : Sig.isDestructor f = false) (har : Sig.funArity f = 2) :
+/-- The union-deconstruction rule of a constructor symbol is constructor-only. -/
+theorem kdUnionRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+    (kdUnionRule Sig f).constructorOnly = true := by
+  simp [kdUnionRule, GProtocolRule.constructorOnly, hf]
+
+/-- The lawful union-deconstruction rule of a binary constructor `f`.  That `f` is a constructor
+(`_hf`) is what makes the rule constructor-only (`kdUnionRule_constructorOnly`); validity needs
+the arity alone. -/
+def kdUnion (f : Sig.FunSym) (_hf : Sig.isDestructor f = false) (har : Sig.funArity f = 2) :
     GLawfulProtocolRule Sig where
   rule := kdUnionRule Sig f
   role := .attacker
-  valid := kdUnionRule_valid Sig f hf har
+  valid := kdUnionRule_valid Sig f har
 
 /-- A binary constructor: what `kdUnionRules` asks of a union symbol. -/
 def binaryConstructor (f : Sig.FunSym) : Bool :=
@@ -999,5 +1042,48 @@ theorem defaultAttackerRules_unions_nil (Sig : GProtocolSignature)
         ++ AttackerRules.kdApplyRules Sig axioms
         ++ AttackerRules.kdTheoryRules Sig thys := by
   simp [defaultAttackerRules]
+
+/-! ## The default attacker is constructor-only
+
+Rule validity does not ask an attacker rule to be constructor-only (`GProtocolRule.valid`); the
+default attacker is, rule by rule: it constructs at constructor symbols only, and its
+deconstruction rules mention the destructors' arguments and right-hand sides, never the
+destructors.  So a registry made of it and constructor-only protocol rules passes the registry's
+check (`GRuleRegistry.constructorOnly_of_default`). -/
+
+namespace AttackerRules
+
+variable (Sig : GProtocolSignature)
+
+/-- Every destruction rule of a declared axiom is constructor-only. -/
+theorem kdRulesOf_constructorOnly (ax : GLawfulRewriteRule Sig.toGTermSignature)
+    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) :
+    lr.rule.constructorOnly = true := by
+  rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, hd, hr, -⟩
+  · exact kdApplyRule_constructorOnly Sig ax.rule ax.valid
+  · rw [hr]; exact kdRule_constructorOnly Sig ax.rule ax.valid hd
+
+/-- **Every rule of the default attacker is constructor-only**, whatever its axioms, theory
+symbols and union symbols. -/
+theorem defaultAttackerRules_constructorOnly
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (thys unions : List Sig.FunSym) :
+    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions, lr.rule.constructorOnly = true := by
+  intro lr hlr
+  simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hlr
+  rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
+  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rw [kuApplyRules, List.mem_map] at hlr
+    obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
+    exact kuApplyRule_constructorOnly Sig f (by simpa using (List.mem_filter.mp hf).2)
+  · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
+    exact kdRulesOf_constructorOnly Sig ax h
+  · obtain ⟨f, -, hf, i, -, hr, -⟩ := mem_kdTheoryRules Sig hlr
+    rw [hr]; exact kdTheoryRule_constructorOnly Sig f i hf
+  · obtain ⟨f, -, hf, -, hr, -⟩ := mem_kdUnionRules Sig hlr
+    rw [hr]; exact kdUnionRule_constructorOnly Sig f hf
+
+end AttackerRules
 
 end Tamalean.Core

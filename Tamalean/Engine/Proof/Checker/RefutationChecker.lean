@@ -71,8 +71,8 @@ and *normalized* evaluation agree on the two patterns involved.  That does not n
 normalizer to be the identity everywhere; it needs
 
 * the carrier to be the identity on **destructor-free** terms (`constructorStructural`);
-* the registry to be **variable-originating** (`groundedB`), so a step's normalized
-  valuation is destructor-free at every meta a conclusion or an action can mention; and
+* the registry to be **variable-originating and constructor-only** (`groundedB`), so a step's
+  normalized valuation is destructor-free at every meta a conclusion or an action can mention; and
 * the **query** to be constructor-built, so its occurrence in the trace pins its own
   metavariables to destructor-free normal forms;
 

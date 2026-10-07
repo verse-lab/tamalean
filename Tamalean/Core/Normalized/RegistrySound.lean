@@ -1,11 +1,14 @@
 import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Core.Theory.TheorySound
 
 /-!
 # The registry: the proofs
 
-The congruence and substitution lemmas of `GTermCondition.evalT`, and the validity of a registry's
-rules.  The code they are about is in `Registry.lean`.
+The congruence and substitution lemmas of `GTermCondition.evalT`, the validity of a registry's
+rules, and the registry check that every rule is constructor-only (`GRuleRegistry.ConstructorOnly`,
+decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it.
+The code they are about is in `Registry.lean`.
 -/
 
 namespace Tamalean.Core
@@ -52,6 +55,59 @@ theorem rules_valid (registry : GRuleRegistry Sig) :
     ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.valid lawfulRule.role = true :=
   fun lawfulRule _ => lawfulRule.valid
 
+/-! ## Constructor-only registries -/
+
+/-- Every rule of the registry is constructor-only: what `constructorOnlyB` checks. -/
+def ConstructorOnly (registry : GRuleRegistry Sig) : Prop :=
+  ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.constructorOnly = true
+
+/-- **The check is sound**, and complete: it decides `ConstructorOnly`. -/
+theorem constructorOnly_iff (registry : GRuleRegistry Sig) :
+    registry.constructorOnlyB = true ↔ registry.ConstructorOnly := by
+  simp [constructorOnlyB, ConstructorOnly]
+
+theorem constructorOnly_of_constructorOnlyB {registry : GRuleRegistry Sig}
+    (h : registry.constructorOnlyB = true) : registry.ConstructorOnly :=
+  (constructorOnly_iff registry).mp h
+
+instance (registry : GRuleRegistry Sig) : Decidable registry.ConstructorOnly :=
+  decidable_of_iff _ (constructorOnly_iff registry)
+
+/-- A protocol rule is constructor-only by its validity, so a registry whose rules are all
+protocol rules is constructor-only.  (An attacker rule need not be; `GProtocolRule.valid`.) -/
+theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig)}
+    (h : ∀ lr ∈ rules, lr.role = .protocol) :
+    ∀ lr ∈ rules, lr.rule.constructorOnly = true := by
+  intro lr hlr
+  have hv := lr.valid
+  rw [h lr hlr] at hv
+  exact GProtocolRule.constructorOnly_of_valid_protocol hv
+
 end GRuleRegistry
+
+variable {Sig : GProtocolSignature}
+
+/-- **A registry built the standard way is constructor-only** as soon as the rules after the
+default attacker are (`AttackerRules.defaultAttackerRules_constructorOnly`). -/
+theorem GRuleRegistry.constructorOnly_of_default {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
+    (hproto : ∀ lr ∈ protoRules, lr.rule.constructorOnly = true) : registry.ConstructorOnly := by
+  intro lr hlr
+  rw [hrules, List.mem_append] at hlr
+  rcases hlr with h | h
+  · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
+  · exact hproto lr h
+
+/-- …in particular when they are protocol rules, which rule validity makes constructor-only:
+every registry the `tamarin_theory` frontend generates. -/
+theorem GRuleRegistry.constructorOnly_of_default_protocol {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
+    (hrole : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.ConstructorOnly :=
+  GRuleRegistry.constructorOnly_of_default hrules
+    (GRuleRegistry.rules_constructorOnly_of_protocol hrole)
 
 end Tamalean.Core

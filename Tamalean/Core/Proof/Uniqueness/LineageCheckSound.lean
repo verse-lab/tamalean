@@ -37,8 +37,10 @@ namespace Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
-    (h : registry.groundedB = true) : registry.Grounded :=
-  fun lr hlr => (List.all_eq_true.mp h) lr hlr
+    (h : registry.groundedB = true) : registry.Grounded := by
+  rw [GRuleRegistry.groundedB, Bool.and_eq_true] at h
+  exact ⟨fun lr hlr => (List.all_eq_true.mp h.1) lr hlr,
+    GRuleRegistry.constructorOnly_of_constructorOnlyB h.2⟩
 
 /-! ### Evaluation transfers along a change of valuation the normalizer cannot see -/
 
@@ -170,6 +172,7 @@ carrier with collapse rules (`GStep.normValuation_destructorFree`). -/
 theorem GStep.outputMeta_normValuation_destructorFree {registry : GRuleRegistry Sig}
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
+    (hco : ra.lawfulRule.rule.constructorOnly = true)
     (htheory : ra.theory = registry.theory)
     (hside : ra.sideConditionsHold)
     (hprem : ∀ f ∈ ra.premise, f.DestructorFree)
@@ -177,44 +180,45 @@ theorem GStep.outputMeta_normValuation_destructorFree {registry : GRuleRegistry 
     (registry.theory.normTerm (ra.valuation m)).DestructorFree := by
   have hrefl : ra.theory.ReflectsDestructorFreeAtMetas := by
     rw [htheory]; exact hstr.reflectsAtMetas
-  have h := GStep.normValuation_destructorFree hrefl
-    (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid) hside hprem
+  have h := GStep.normValuation_destructorFree hrefl hco hside hprem
     (GProtocolRule.grounded_apply hgr hm)
   rwa [htheory] at h
 
 theorem GStep.action_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
+    (hco : ra.lawfulRule.rule.constructorOnly = true)
     (htheory : ra.theory = registry.theory)
     (hside : ra.sideConditionsHold)
     (hprem : ∀ f ∈ ra.premise, f.DestructorFree)
     {ap : GActionPattern Sig} (hap : ap ∈ ra.lawfulRule.rule.actions) :
     ap.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = ap.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
-  have hco := GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid
-  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+  have hco' := hco
+  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco'
   refine GActionPattern.evalT_eq_eval_of_metas registry.theory
-    (GTheory.ConstructorStructural.normTerm_id _ hstr) ap (hco.1.2 ap hap) _ ?_
+    (GTheory.ConstructorStructural.normTerm_id _ hstr) ap (hco'.1.2 ap hap) _ ?_
   intro m hm
-  refine GStep.outputMeta_normValuation_destructorFree hstr hgr htheory hside hprem ?_
+  refine GStep.outputMeta_normValuation_destructorFree hstr hgr hco htheory hside hprem ?_
   simp only [GProtocolRule.outputMetas, List.mem_append, List.mem_flatMap]
   exact Or.inr ⟨ap, hap, hm⟩
 
 theorem GStep.conclusion_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
+    (hco : ra.lawfulRule.rule.constructorOnly = true)
     (htheory : ra.theory = registry.theory)
     (hside : ra.sideConditionsHold)
     (hprem : ∀ f ∈ ra.premise, f.DestructorFree)
     {fp : GFactPattern Sig} (hfp : fp ∈ ra.lawfulRule.rule.conclusions) :
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
-  have hco := GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid
-  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
+  have hco' := hco
+  simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco'
   refine GFactPattern.evalT_eq_eval_of_metas registry.theory
-    (GTheory.ConstructorStructural.normTerm_id _ hstr) fp (hco.2 fp hfp) _ ?_
+    (GTheory.ConstructorStructural.normTerm_id _ hstr) fp (hco'.2 fp hfp) _ ?_
   intro m hm
-  refine GStep.outputMeta_normValuation_destructorFree hstr hgr htheory hside hprem ?_
+  refine GStep.outputMeta_normValuation_destructorFree hstr hgr hco htheory hside hprem ?_
   simp only [GProtocolRule.outputMetas, List.mem_append, List.mem_flatMap]
   exact Or.inl ⟨fp, hfp, hm⟩
 
@@ -284,7 +288,8 @@ theorem factGate_source_along {registry : GRuleRegistry Sig} {F : GFactPattern S
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
   rcases factGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
-  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside
+  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr.rule hmem) (hgr.ruleConstructorOnly hmem)
+      htheory hside
       (fun f hf t ht =>
         reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hfp
   · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun fp

@@ -108,10 +108,14 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Standard registries -/
 
-/-- A protocol rule concludes no attacker (`KU`/`KD`) fact — a decidable Bool check. -/
+/-- A rule after the default attacker in a standard registry: it concludes no attacker
+(`KU`/`KD`) fact, and it is constructor-only — a decidable Bool check.  A protocol rule is
+constructor-only by its validity (`GProtocolRule.valid`); an attacker rule need not be, so the
+check asks it, and a standard registry is constructor-only (`GRuleRegistry.StandardWith.constructorOnly`). -/
 def protoConcludesNoAttacker (R : GLawfulProtocolRule Sig) : Bool :=
-  R.rule.conclusions.all fun fp => match fp with
-    | .KU _ => false | .KD _ => false | _ => true
+  R.rule.constructorOnly &&
+    R.rule.conclusions.all fun fp => match fp with
+      | .KU _ => false | .KD _ => false | _ => true
 
 /-- A destructor axiom is well-formed for deconstruction — a decidable Bool check: it has a
 **single carrier** (its rhs occurs in exactly one argument) and a **variable rhs**. -/
@@ -122,8 +126,8 @@ def axiomDeconWF (ax : GLawfulRewriteRule Sig.toGTermSignature) : Bool :=
 /-- A **standard registry over the theory symbols `thys` and the union symbols `unions`**: the
 default attacker rules for some rewrite axioms, the theory-deconstruction rules for `thys`
 (`AttackerRules.kdTheoryRules`) and the union-deconstruction rules for `unions`
-(`AttackerRules.kdUnionRules`), followed by protocol rules that conclude no `KU`/`KD` fact
-directly, with well-formed destructor axioms.  The `KU` producers are the same for every
+(`AttackerRules.kdUnionRules`), followed by constructor-only rules that conclude no `KU`/`KD`
+fact directly (`protoConcludesNoAttacker`), with well-formed destructor axioms.  The `KU` producers are the same for every
 `thys` and `unions` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`);
 the `KD` producers are `irecv`, the destruction rules of the axioms
 (`kd_producer_classification_with`), when `thys ≠ []` the theory-deconstruction rules, and

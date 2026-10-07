@@ -218,12 +218,14 @@ def ruleOkB (rules : List (GLawfulProtocolRule Sig)) (lr : GLawfulProtocolRule S
 
 /-- **What deconstruction before construction needs of a registry**, decided once per model: a
 structural normalizer; fresh names from the `fr` rule only (`freshPayloadCheck`); rules that
-derive the knowledge they log or conclude alone (the merges' requirements); `coerce`; and every
-rule `ruleOkB`. -/
+derive the knowledge they log or conclude alone (the merges' requirements); `coerce`; every
+rule `ruleOkB`; and every rule constructor-only (`constructorOnlyB`), so that the `KD` premise of
+a destruction is a constructor pattern. -/
 def okB (registry : GRuleRegistry Sig) : Bool :=
   registry.theory.constructorStructural && registry.freshPayloadCheck &&
     registry.kuLogDerivesB && registry.kuDerivesB && registry.kdDerivesB &&
     decide (AttackerRules.coerce Sig ∈ registry.rules) && registry.rules.all (ruleOkB registry.rules)
+    && registry.constructorOnlyB
 
 /-- **A registry's evidence that it passes the package's requirements** (`okB`), decided by the
 kernel.  A structure in `Type` holding the proof, so that the built-in criteria can take it as an
@@ -241,11 +243,12 @@ private theorem parts : registry.theory.constructorStructural = true ∧
     registry.freshPayloadCheck = true ∧ registry.kuLogDerivesB = true ∧
     registry.kuDerivesB = true ∧ registry.kdDerivesB = true ∧
     AttackerRules.coerce Sig ∈ registry.rules ∧
-    ∀ lr ∈ registry.rules, ruleOkB registry.rules lr = true := by
+    (∀ lr ∈ registry.rules, ruleOkB registry.rules lr = true) ∧
+    registry.constructorOnlyB = true := by
   have h := hr.ok
   simp only [okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 theorem structural : registry.theory.ConstructorStructural :=
   GTheory.constructorStructural_spec _ hr.parts.1
@@ -262,7 +265,10 @@ theorem coerce_mem : AttackerRules.coerce Sig ∈ registry.rules := hr.parts.2.2
 
 theorem ruleOk {lr : GLawfulProtocolRule Sig} (h : lr ∈ registry.rules) :
     ruleOkB registry.rules lr = true :=
-  hr.parts.2.2.2.2.2.2 lr h
+  hr.parts.2.2.2.2.2.2.1 lr h
+
+theorem constructorOnly : registry.ConstructorOnly :=
+  GRuleRegistry.constructorOnly_of_constructorOnlyB hr.parts.2.2.2.2.2.2.2
 
 end Requirements
 
@@ -1109,7 +1115,7 @@ theorem dropBlock_spec (hr : Requirements registry) {dt pre : GDetailedTrace Sig
           have hρ : kuConcludedIn pre (registry.theory.normTerm (ρ.eval st.valuation)) = false :=
             hnotKnown _ (by rw [mem_conclusion_of_eq hcs, evalT_KD', hth])
           have hco : st.lawfulRule.rule.constructorOnly = true :=
-            GProtocolRule.constructorOnly_of_valid st.lawfulRule.valid
+            hr.constructorOnly st.lawfulRule hmem
           simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
           have hcco : c.constructorOnly = true := by simpa using hco.1.1 _ hkdc
           rw [hth] at hcu
