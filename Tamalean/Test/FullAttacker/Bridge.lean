@@ -4,6 +4,7 @@ import Tamalean.Test.Semantics.RenamingInvariance
 import Tamalean.Test.FullAttacker.FullRegistry
 import Tamalean.Test.Frontend.Builtins
 import Tamalean.Test.Frontend.GroundEquations
+import Tamalean.Test.Sources.MultisetSources
 
 /-!
 # The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and a signing model
@@ -181,6 +182,49 @@ example : DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEqua
 
 end Ground
 
+/-! ## A model over multiset union
+
+`builtins: multiset`: the normalizer sorts the elements of a union, so the swap is followed by
+normalization (`GTerm.swapNorm`), and the union's law is that normalizing at it commutes with the
+swap (`RTheory.UnionAt.swap_theory`).  The model is `spthy/multiset_secrecy.spthy`, whose two
+lemmas `certify` proves (`Tamalean/Test/Sources/MultisetSources.lean`). -/
+
+section Multiset
+
+open Tamalean.Test.Sources.MultisetSecrecy
+
+/-- **The multiset model meets the bridge's requirements**: the check is decided by the kernel,
+and the frontend's carrier reads the destructor equations and has the union as its theory
+(`GTheory.destructorNormal_withDestructors_theory`). -/
+def msRequirements : DestructorConstructions.Requirements registry where
+  destructors := destructors
+  ok := by decide +kernel
+  normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (RTheory.ofAC_unionAt_of_not_opaque _)
+
+/-- The key is secret against the full attacker, through the bridge. -/
+theorem ms_key_secret_full :
+    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide) key_secret
+
+/-- A name sent only inside a hashed multiset is secret against the full attacker. -/
+theorem ms_hashed_secret_full :
+    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
+    hashed_secret
+
+/-- A model over multiset union with a ground equation meets the requirements too: the ground
+layer over the union's (`GTheory.destructorNormal_withGround_theory`). -/
+example : DestructorConstructions.Requirements Tamalean.Test.Sources.GroundUnion.registry where
+  destructors := Tamalean.Test.Sources.GroundUnion.destructors
+  ok := by decide +kernel
+  normal := GTheory.destructorNormal_withGround_theory _ _ _ _ _ _ _ (by decide) (by decide)
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (RTheory.ofAC_unionAt_of_not_opaque _)
+
+end Multiset
+
 /-! ## What the bridge does not cover -/
 
 /-- A Diffie-Hellman model fails the requirements: its theory's deconstruction rules (`d_exp`)
@@ -222,5 +266,11 @@ info: 'Tamalean.Test.FullAttacker.Bridge.key_unique_full' depends on axioms: [pr
 -/
 #guard_msgs in
 #print axioms key_unique_full
+
+/--
+info: 'Tamalean.Test.FullAttacker.Bridge.ms_key_secret_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms ms_key_secret_full
 
 end Tamalean.Test.FullAttacker.Bridge

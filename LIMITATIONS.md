@@ -369,9 +369,9 @@ destructor (`kuApplyRules` skips them), and every term of a trace is
 destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). For the
 lemmas Tamarin accepts this makes no difference, which is proved for every model
 that meets the bridge's requirements (below; models without an equational
-builtin can, with or without ground equations): no protocol pattern contains a
-destructor, so such a term can be replaced by a public name that occurs nowhere
-else. Such a construction rule would be a lawful rule: rule validity
+builtin or over multiset union can, with or without ground equations): no
+protocol pattern contains a destructor, so such a term can be replaced by a
+public name that occurs nowhere else. Such a construction rule would be a lawful rule: rule validity
 (`GProtocolRule.valid`) asks constructor-only patterns of protocol rules only,
 and that every rule of a registry is constructor-only is the registry's check
 (`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
@@ -401,10 +401,11 @@ actions, closed, every term pattern constructor-only, no message quantifier over
 public names; Tamarin's wellformedness check asks the last two of every lemma), on
 a model that meets `DestructorConstructions.Requirements`, decided per model by the
 kernel: a normalizer that reads the model's destructor equations and has, at
-constructors, no equation but its ground ones (`GTheory.DestructorNormal`); the
-attacker's rules the only ones concluding knowledge, with `coerce` and `pub`; fresh
-names from `fr` only; constructor-only rules and side conditions; and a closed walk
-from the top of every destructor equation. Such a
+constructors, no equation but its ground ones and those of a builtin theory whose
+normalization commutes with the swap below (`GTheory.DestructorNormal`,
+`GTheory.SwapLaw`); the attacker's rules the only ones concluding knowledge, with
+`coerce` and `pub`; fresh names from `fr` only; constructor-only rules and side
+conditions; and a closed walk from the top of every destructor equation. Such a
 lemma holds against the full attacker exactly when it holds against the
 registry's, and has a witness against the one exactly when it has one against the
 other, over normalized traces and modulo the equations
@@ -419,15 +420,21 @@ equation (`verify(sign(m, k), m, pk(k)) = true`) needs no case of its own: the
 construction at its head (`c_verify`) is a rule of the registry, fired at the
 swapped values, and the swap keeps the instances of the equation's left-hand side
 and only those, so the step concludes the swapped normal form, `true` or the
-unreduced check. MinimalPSK, `minimal.spthy` and a model with `builtins: signing`
-meet the requirements, and their lemmas hold against the full attacker
+unreduced check. Over multiset union the swapped normal form is renormalized (the
+union's normal forms are sorted, and a swapped one need not be); since the union's
+normal form depends only on the multiset of its elements, normalizing before or
+after the swap gives the same result (`RTheory.UnionAt.swap_theory`), and the
+union never cancels, so the walk is unchanged. MinimalPSK, `minimal.spthy`, a model
+with `builtins: signing` and one with `builtins: multiset` meet the requirements,
+and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
 
-What is not covered: models with an equational builtin (Diffie-Hellman, xor,
-multiset), whose normalizers sort the arguments of AC symbols, so that the swap
-would have to be renormalized and the walk would have to follow cancellations;
-they fail the requirements, with or without ground equations. A lemma that mentions `KU` is not stuck-invariant (the simulation
-logs `KU` differently; §8). And no tactic states a lemma over the full registry:
+What is not covered: models over xor or Diffie-Hellman, whose constructions
+cancel (`x ⊕ x = 0`, `(g^a)^(a⁻¹) = g`), so the attacker can know a term without
+knowing its arguments or having received it, and the walk would have to follow
+the cancellations back; they fail the requirements, with or without ground
+equations. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
+`KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.
 
