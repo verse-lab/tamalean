@@ -627,10 +627,12 @@ theorem honestFreshSlotRule?_mem {t : Sig.GTermPattern} {ctx : Ctx Sig}
               simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hcond
               exact ⟨hc, hcond.1 ▸ hc', hcond.2⟩
             next _ => simp at heq'
-        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | conclusionAt _ _ =>
+        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+            | conclusionAt _ _ | kdChain _ _ _ _ =>
             simp at heq'
       next _ => simp at heq
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ => simp at heq
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
+      | kdChain _ _ _ _ => simp at heq
 
 /-! ### Pinning -/
 
@@ -731,7 +733,8 @@ theorem ctxPin?_mem {R : GLawfulProtocolRule Sig} {slot : TimeMetaId} {ctx : Ctx
           obtain ⟨rfl, rfl⟩ := heq
           exact ⟨hc, hp⟩
       next _ => simp at heq
-  | formula _ | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _ => simp at heq
+  | formula _ | frPremise _ _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
+      | kdChain _ _ _ _ => simp at heq
 
 theorem pinPatternOK_trivial (R : GLawfulProtocolRule Sig) (slot : TimeMetaId)
     (ctx : Ctx Sig) : pinPatternOK (Sig := Sig) (fun _ => true) R slot ctx = true := by

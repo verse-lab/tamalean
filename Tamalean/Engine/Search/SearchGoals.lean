@@ -624,6 +624,8 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
   | .ruleAt R s => s!"{R.name} at #{s.val}"
   | .termCondition c => toString c
+  | .kdChain t c u s =>
+      s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
@@ -676,6 +678,8 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         leaf concludes it, and no source case solved it"
     | .inexact F s case => s!"{pr.fact F} at #{s.val} was solved by the source case \"{case}\", \
         which records no derivation"
+    | .openChain t c u s => s!"{constraintText pr (.kdChain t c u s)} is not solved: no \
+        condition says yet when a chain is"
     | .unopened φ => s!"{pr.formula φ} is not opened"
     | .uninstantiated r => s!"a guarded universal has an instance the leaf lacks \
         ({(stepText pr ctx r).2})"
@@ -712,6 +716,7 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       else none
   | .kdOfVariable .. => some "a known gap: no closer for a deconstruction chain from a message \
       variable (it waits for chain goals)"
+  | .openChain .. => some "a known gap: the search does not unfold chains"
   | .unmerged _ =>
       if D.kuUnique then none
       else some "the criteria do not merge two loggings of one `KU`, and the trace's \

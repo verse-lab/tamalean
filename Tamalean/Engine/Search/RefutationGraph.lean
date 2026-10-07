@@ -145,6 +145,10 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .termCondition c => { r with notes := pr.cond c :: r.notes }
     -- a step's conclusions are drawn from its rule; the records add nothing to the graph
     | .conclusionAt _ _ => r
+    -- a chain is a path whose inner steps are not in the context: a note, as Tamarin prints it
+    | .kdChain t c u s =>
+      { r with notes :=
+          s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }

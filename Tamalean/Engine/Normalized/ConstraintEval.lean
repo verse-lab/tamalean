@@ -1,5 +1,6 @@
 import Tamalean.Engine.Normalized.ConstraintLanguage
 import Tamalean.Engine.Normalized.Witness
+import Tamalean.Engine.Syntax.Deconstruction
 
 /-!
 # Evaluating a constraint on a witness
@@ -23,10 +24,17 @@ Each constraint is decided as `Constraint.holds` states it:
 * **a fact in the state at a slot**, on the state of the replay before the step at the slot's
   time point (`stateAtD`); beyond the witness that is the state after its last step, as
   `Constraint.holds` has it;
-* **a rule, a premise or a conclusion at a slot**, on the step at the slot's time point.
+* **a rule, a premise or a conclusion at a slot**, on the step at the slot's time point;
+* **a chain of deconstruction steps**, by one pass over the steps strictly between its two time
+  points (`chainReach`): the pass keeps the terms whose `KD` ends a chain from the start, and a
+  step of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
+  concludes.  The chain holds when the step at its first time point concludes the `KD` it starts
+  with, that time point is before the second, and its goal is among the terms reached.
 
 It is sound and not complete: a formula with a quantifier that `evalG` does not decide, other
-than the one above, is not found to hold.
+than the one above, is not found to hold.  Every other constraint is decided as it is stated; for
+a chain that is by construction (every step of a chain lies in the window the pass reads, and
+the pass follows every deconstruction step that continues one), and not proved.
 
 The valuations a construction returns are data (`Realization`): the values of the context's
 metavariables and the time points of its slots, as lists, which a kernel evaluation reads as a
@@ -88,6 +96,33 @@ def formulaB (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (iv : T
       | some true => true
       | _ => false
 
+/-! ## Chains -/
+
+/-- **The terms a chain reaches** over the rule instances `steps`, in order: `reach` holds the
+terms whose `KD` ends a chain of deconstruction steps from the chain's start, and an instance
+of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
+concludes. -/
+def chainReach (T : GTheory Sig) :
+    List (GLawfulProtocolRule Sig × Sig.TermValuation) → List Sig.GTerm → List Sig.GTerm
+  | [], reach => reach
+  | p :: steps, reach =>
+      chainReach T steps
+        (match DeconstructionFirst.destruction? p.1.rule with
+          | some (c, _, ρ) =>
+              if reach.contains (T.normTerm (c.eval p.2)) then T.normTerm (ρ.eval p.2) :: reach
+              else reach
+          | none => reach)
+
+/-- **A chain, decided on a witness**: the step at the time point `i` concludes `KD start`, `i`
+is before `j`, and `goal` is among the terms the chain reaches over the steps strictly between
+the two (`chainReach`). -/
+def chainB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (start : Sig.GTerm) (i : Nat)
+    (goal : Sig.GTerm) (j : Nat) : Bool :=
+  stepB registry w i (fun r ρ => (conclusionsOf registry.theory r ρ).contains (.KD start)) &&
+    decide (i < j) &&
+    (chainReach registry.theory (((instances registry w).take j).drop (i + 1)) [start]).contains
+      goal
+
 end Tamalean.Core.Witness
 
 namespace Tamalean.Core.Refutation.Checker
@@ -115,6 +150,8 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .ruleAt rule s => stepB registry w (iv s) fun r _ => decide (r = rule)
   | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
       (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
+  | .kdChain t c u s =>
+      chainB registry w (t.evalT registry.theory tv) (iv c) (u.evalT registry.theory tv) (iv s)
 
 end Tamalean.Core.Refutation.Checker
 

@@ -295,6 +295,7 @@ inductive ConstraintD where
   | isConst (t : PatD)
   | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
+  | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   deriving Inhabited, Repr
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -306,6 +307,8 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
   | .ruleAt rule s => (registry.rules.findIdx? fun r => decide (r = rule)).map (.ruleAt · s.val)
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
+  | .kdChain t c u s => do
+      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
 
 /-- Encode a context. -/
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=
