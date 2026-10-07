@@ -185,12 +185,19 @@ theorem GroundRules.hasRule_eq_groundHead (G : GroundRules Sig.toGTermSignature)
 
 /-! ## The normalizer read through the model's equations -/
 
+/-- **The theory does not cancel**: normalizing an application of a symbol of the theory yields an
+application of a symbol of the theory, or no application at all.  Multiset union does not cancel;
+xor and Diffie-Hellman do. -/
+def GTheory.TheoryRoots (T : GTheory Sig) (Th : Sig.FunSym → Bool) : Prop :=
+  ∀ f, Th f = true → ∀ (args : List Sig.GTerm) g bs,
+    T.normTerm (.func f args) = .func g bs → Th g = true
+
 /-- **The normalizer, read through the model's equations**: at a destructor applied to normal
 arguments it either leaves the application alone (a stuck term), or the arguments are an
 instance of the left-hand side of an equation of `D` for that destructor, and the normal form is
 the instance of its right-hand side; and at constructors its only equations are some ground
-equations and those of a theory (`GTheory.SwapLaw`), whose symbols and heads the argument patterns
-of `D` do not apply. -/
+equations and those of a theory (`GTheory.SwapLaw`) that does not cancel
+(`GTheory.TheoryRoots`), whose symbols and heads the argument patterns of `D` do not apply. -/
 structure GTheory.DestructorNormal (T : GTheory Sig) (D : DestructorRules Sig.toGTermSignature) :
     Prop where
   dest : ∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
@@ -199,7 +206,7 @@ structure GTheory.DestructorNormal (T : GTheory Sig) (D : DestructorRules Sig.to
         ∃ r ∈ D.rules, r.head = d ∧ ∃ σ : Sig.TermValuation,
           args = r.args.map (·.eval σ) ∧ T.normTerm (.func d args) = r.rhs.eval σ
   ground : ∃ (Th : Sig.FunSym → Bool) (G : List (GRewriteRule Sig.toGTermSignature)),
-    T.SwapLaw Th G ∧
+    T.SwapLaw Th G ∧ T.TheoryRoots Th ∧
       ∀ r ∈ D.rules, ∀ p ∈ r.args, p.avoidsHeads (fun f => Th f || groundHead G f) = true
 
 /-- **The destructor layer at a destructor head**, on arguments canonical for the base: the
@@ -248,6 +255,7 @@ theorem GTheory.destructorNormal_ofRTheoryCS (D : DestructorRules Sig.toGTermSig
     GTheory.swapLaw_of_structural (GTheory.ofRTheoryCS_structural _ hop)
       (fun f args h a ha => isNormalized_of_subterm (destrTop_topCanon _ D hc hd)
         (.func ha (.refl _)) h),
+    by simp [GTheory.TheoryRoots],
     fun _ _ p _ => by
       have h0 : (fun f => false || groundHead ([] : List (GRewriteRule Sig.toGTermSignature)) f) =
           fun _ => false := funext fun _ => rfl
@@ -258,7 +266,7 @@ theorem GTheory.destructorNormal_ofRTheoryCS (D : DestructorRules Sig.toGTermSig
 
 /-- **The theory's law at a carrier built from a rewrite theory with unions**: at each union
 symbol normalization commutes with maps that commute with it (`RTheory.UnionAt.swap_theory`),
-and yields a union (`RTheory.UnionAt.roots`). -/
+and yields a union, so the theory does not cancel (`RTheory.UnionAt.roots`). -/
 theorem RTheory.swapLaw_theory_of_unionAt (R : RTheory Sig.toGTermSignature)
     {Th : Sig.FunSym → Bool} (hU : ∀ f, Th f = true → R.UnionAt f) :
     (∀ f, Th f = true → ∀ β : Sig.GTerm → Sig.GTerm,
@@ -341,7 +349,7 @@ theorem GTheory.destructorNormal_withGround_theory (R : RTheory Sig.toGTermSigna
     have h2 : destrOpaque R D r.head = true := this
     simp only [destrOpaque, Bool.and_eq_true] at h2
     simp [h2.1]
-  refine ⟨fun d hdes args hargs => ?_, ⟨Th, G.rules, ?_, fun r hr p hp => ?_⟩⟩
+  refine ⟨fun d hdes args hargs => ?_, ⟨Th, G.rules, ?_, hroots, fun r hr p hp => ?_⟩⟩
   · rw [hnorm d args hargs, groundTop_of_none B G (hGd d hdes)]
     exact destrTop_cases R D (hRd d hdes) fun a ha => canon_c_to_r R D (hcanon args hargs a ha)
   · refine ⟨fun n => rfl, fun c => rfl,
@@ -352,7 +360,7 @@ theorem GTheory.destructorNormal_withGround_theory (R : RTheory Sig.toGTermSigna
         cases h : Sig.isDestructor f with
         | false => rfl
         | true => have := hRd f h; simp [hTh, this] at hf,
-      fun f hf hth args hargs => ?_, fun r hr σ hσ => ?_, htheory, hroots⟩
+      fun f hf hth args hargs => ?_, fun r hr σ hσ => ?_, htheory⟩
     · -- the ground equations' argument patterns are constructor patterns of the ground layer
       have hcons := (patConstructorList_iff.mp (hG.args_constructor r hr)) p hp
       refine patAvoids_of_patConstructor (fun f hf => ?_) p hcons
@@ -452,7 +460,7 @@ theorem GTheory.destructorNormal_withDestructors_theory (R : RTheory Sig.toGTerm
   have hUc : ∀ f, Th f = true → B.UnionAt f := fun f hf =>
     RTheory.withDestructors_unionAt R D hc hd (hU f (by simpa [hTh] using hf))
   obtain ⟨htheory, hroots⟩ := RTheory.swapLaw_theory_of_unionAt B hUc
-  refine ⟨fun d hdes args hargs => ?_, ⟨Th, [], ?_, fun r hr p hp => ?_⟩⟩
+  refine ⟨fun d hdes args hargs => ?_, ⟨Th, [], ?_, hroots, fun r hr p hp => ?_⟩⟩
   · rw [hnorm d args hargs]
     exact destrTop_cases R D (hRd d hdes) (hcanon args hargs)
   · refine ⟨fun n => rfl, fun c => rfl,
@@ -463,7 +471,7 @@ theorem GTheory.destructorNormal_withDestructors_theory (R : RTheory Sig.toGTerm
         cases h : Sig.isDestructor f with
         | false => rfl
         | true => have := hRd f h; simp [hTh, this] at hf,
-      fun f hf hth args hargs => .inl ?_, by simp, htheory, hroots⟩
+      fun f hf hth args hargs => .inl ?_, by simp, htheory⟩
     rw [hnorm f args hargs, destrTop_of_none R D (hDc f hf)]
     exact top_opaque_id R (by simpa [hTh] using hth) (hcanon args hargs)
   · have h0 : (fun f => Th f || groundHead ([] : List (GRewriteRule Sig.toGTermSignature)) f) =
@@ -574,6 +582,7 @@ registry meeting the requirements.  `coerce` would need the `KD`, which is persi
 `gen_fresh` conclude atoms; a ground equation's construction concludes the application itself or
 a constant; a construction at a symbol of the theory concludes an application of the theory. -/
 theorem ku_args_of_not_kd (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
+    (hroots : registry.theory.TheoryRoots Th)
     {pre : GDetailedTrace Sig} {s : GState Sig} (hpre : GSteps registry initialState pre s)
     {f : Sig.FunSym} {bs : List Sig.GTerm} (hfTh : Th f = false)
     (hku : GFact.KU (.func f bs) ∈ s.persistent)
@@ -626,7 +635,7 @@ theorem ku_args_of_not_kd (hr : Requirements registry) (hc : registry.theory.Swa
     cases hThg : Th g with
     | true =>
         exfalso
-        have := hc'.roots g hThg _ f bs hcj.symm
+        have := (hth ▸ hroots : (pre[j]'hj).theory.TheoryRoots Th) g hThg _ f bs hcj.symm
         rw [hfTh] at this
         cases this
     | false =>
@@ -704,6 +713,7 @@ attacker received `q` (its `KD` is there) and the covering deconstruction rule f
 `coerce`, or he built `q`, and the walk descends into its arguments, which he then knows
 (`ku_args_of_not_kd`). -/
 theorem walk (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
+    (hroots : registry.theory.TheoryRoots Th)
     (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
     (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
       GTerm.swapNorm registry.theory L N (registry.theory.normTerm t) = registry.theory.normTerm t)
@@ -844,7 +854,7 @@ theorem walk (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
           rfl
         have hku := hcs _ hqcs
         rw [hform] at hku hkd
-        have hargs := ku_args_of_not_kd hr hc hpre hgG.1 hku hkd
+        have hargs := ku_args_of_not_kd hr hc hroots hpre hgG.1 hku hkd
         exact ih g cs'' (keys ++ cs.eraseIdx i) hw hqρ hqco.2 hav''
           (fun c hc' => hargs _ (List.mem_map.mpr ⟨c, hc', rfl⟩)) hkeys'
 

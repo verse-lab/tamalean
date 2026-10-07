@@ -548,8 +548,10 @@ theory of the symbols `Th`** (multiset union, for instance):
   the theory nor a head of `G`;
 * the theory's symbols are constructors; normalizing at one of them commutes, up to
   normalization, with every map of terms that commutes with the theory's symbols (it depends
-  only on the arguments' theory structure, not on what sits below it); and it yields an
-  application of a symbol of the theory or no application at all.
+  only on the arguments' theory structure, not on what sits below it).
+
+Whether the theory cancels (`x ⊕ x = 0`) is not part of the law: the renaming does not care, the
+walk of the simulation does (`GTheory.TheoryRoots`, `Requirements.lean`).
 
 A carrier structural at constructors has it with neither (`GTheory.swapLaw_of_structural`). -/
 structure GTheory.SwapLaw (T : GTheory Sig) (Th : Sig.FunSym → Bool)
@@ -573,8 +575,6 @@ structure GTheory.SwapLaw (T : GTheory Sig) (Th : Sig.FunSym → Bool)
     (∀ g, Th g = true → ∀ args, β (.func g args) = .func g (args.map β)) →
     ∀ args : List Sig.GTerm, (∀ a ∈ args, T.normTerm a = a) →
       T.normTerm (β (T.normTerm (.func f args))) = T.normTerm (.func f (args.map β))
-  roots : ∀ f, Th f = true → ∀ (args : List Sig.GTerm) g bs,
-    T.normTerm (.func f args) = .func g bs → Th g = true
 
 /-- **A carrier structural at constructors** has neither ground equations nor a theory. -/
 theorem GTheory.swapLaw_of_structural {T : GTheory Sig} (hs : T.ConstructorStructural)
@@ -594,7 +594,6 @@ theorem GTheory.swapLaw_of_structural {T : GTheory Sig} (hs : T.ConstructorStruc
     exact List.map_congr_left hargs
   complete := by simp
   theory := by simp
-  roots := by simp
 
 theorem eq_of_map_eq_self {α : Type _} {f : α → α} :
     ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a

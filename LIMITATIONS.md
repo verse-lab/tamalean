@@ -433,7 +433,9 @@ What is not covered: models over xor or Diffie-Hellman, whose constructions
 cancel (`x ⊕ x = 0`, `(g^a)^(a⁻¹) = g`), so the attacker can know a term without
 knowing its arguments or having received it, and the walk would have to follow
 the cancellations back; they fail the requirements, with or without ground
-equations. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
+equations. For xor the renaming's half is proved: its carrier meets the swap's
+law (`Tamalean.Theories.Xor.Swap.swapLaw`), so the swap followed by normalization
+is a renaming of its normal forms; the walk's half is not. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
 `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.

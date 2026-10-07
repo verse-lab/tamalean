@@ -253,6 +253,7 @@ theorem destructorConstruction_label {st : GStep Sig}
 the application reduces by. -/
 theorem simulate_destructorConstruction (hr : Requirements registry)
     (hc : registry.theory.SwapLaw Th G)
+    (hroots : registry.theory.TheoryRoots Th)
     (havoid : ∀ r ∈ hr.destructors.rules, ∀ p ∈ r.args, p.avoidsHeads (fun f => Th f || groundHead G f) = true)
     (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
     (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
@@ -369,7 +370,7 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
         rw [has _ hca]
         exact hknown _ hca
       obtain ⟨blk, s₁', hsteps, hlin, hsub, hku, hlab⟩ :=
-        walk hr hc hL hb hfixR hpre₁ σ r.rhs (walkFuel + 1) r.head r.args []
+        walk hr hc hroots hL hb hfixR hpre₁ σ r.rhs (walkFuel + 1) r.head r.args []
           hw hne hargsco (havoid r hrm) hcs (by simp)
       have hres : T.normTerm (r.rhs.eval σ) = m := by
         rw [← hred, T.normTerm_idempotent, ← hm]
@@ -383,6 +384,7 @@ rule of the registry is fired at the swapped normal valuation, every destructor 
 replaced by steps that log only `KU`.  The runs stay related (`SwapRel`), and the labels agree,
 once `KU` actions and silent steps are dropped, up to the swap. -/
 theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
+    (hroots : registry.theory.TheoryRoots Th)
     (havoid : ∀ r ∈ hr.destructors.rules, ∀ p ∈ r.args, p.avoidsHeads (fun f => Th f || groundHead G f) = true)
     (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
     (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
@@ -411,7 +413,7 @@ theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw 
               GStep.swapped_label (hc.renaming hL N hb) hth (hr.rule_constructorOnly hmem)
                 (hfixR _ hmem))]
       · obtain ⟨blk, s₁', hsteps, hrel', hku⟩ :=
-          simulate_destructorConstruction hr hc havoid hL hb hfixR h₁ hlast hd hfit' hrel
+          simulate_destructorConstruction hr hc hroots havoid hL hb hfixR h₁ hlast hd hfit' hrel
         refine ⟨dt₁ ++ blk, s₁', h₁.append hsteps, hrel', ?_⟩
         rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab,
           List.map_append, kuFreeLabels_eq_nil_of_ku hku,
@@ -518,7 +520,7 @@ theorem simulate (hr : Requirements registry) (avoid : List Sig.GTerm)
       ∃ dt₁, registry.DetailedTraces dt₁ ∧ dt₁.FreshUnique ∧
         dt₁.kuFreeLabels = dt₀.kuFreeLabels.map (Multiset.map (GAction.mapTerms β.ren)) := by
   obtain ⟨s₀, h⟩ := htr
-  obtain ⟨Th, G, hc, hav⟩ := hr.normal.ground
+  obtain ⟨Th, G, hc, hroots, hav⟩ := hr.normal.ground
   have hL := stuckTerms_stuckList registry.theory dt₀
   set N := standInBound registry avoid dt₀ + groundBound G
   have hb : GroundBounded G N := groundBounded_of_le (by omega)
@@ -534,7 +536,7 @@ theorem simulate (hr : Requirements registry) (avoid : List Sig.GTerm)
           (constBound_le_standInBound_side (registry := registry) (avoid := avoid) hst hsc)
           (by omega)
         stuck := fun u hu hd => mem_stuckTerms hst (h.step_theory st hst) hu hd }
-  obtain ⟨dt₁, s₁, h₁, -, hlab⟩ := simulate_run hr hc hav hL hb hfixR h hfit
+  obtain ⟨dt₁, s₁, h₁, -, hlab⟩ := simulate_run hr hc hroots hav hL hb hfixR h hfit
   refine ⟨hc.renaming hL N hb, fun t ht => GTerm.swapNorm_normTerm_id hc hb (havoid t ht)
     (le_trans (constBound_le_standInBound_avoid (registry := registry) (dt := dt₀) ht)
       (by omega)), dt₁, ⟨s₁, h₁⟩, ?_, hlab⟩

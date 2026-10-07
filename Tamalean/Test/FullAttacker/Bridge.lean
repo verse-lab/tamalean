@@ -5,6 +5,7 @@ import Tamalean.Test.FullAttacker.FullRegistry
 import Tamalean.Test.Frontend.Builtins
 import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Test.Sources.MultisetSources
+import Tamalean.Theories.Xor.Swap
 
 /-!
 # The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and a signing model
@@ -231,6 +232,20 @@ end Multiset
 conclude no subterm of their `KD` premise, so no walk is closed. -/
 example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry
     Tamalean.Test.Frontend.Builtins.FbDHG.destructors = false := by decide +kernel
+
+/-- **xor: the renaming's half.**  The frontend's carrier for a model over xor meets the swap's
+law, with xor's two symbols as its theory (`Tamalean.Theories.Xor.Swap.swapLaw`): the swap followed
+by normalization is a renaming of its normal forms.  The walk's half is missing: xor cancels, so
+the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`, without knowing `m` and `k` or
+having received the encryption, and the model fails the requirements (its theory's
+deconstruction rules `d_xor` are no destruction the walk reads). -/
+example : Tamalean.Test.Frontend.Builtins.FbXor.registry.theory.SwapLaw
+    (fun f => !(Tamalean.Theories.Xor.xorTheory Tamalean.Test.Frontend.Builtins.FbXor.Fun.xor
+      Tamalean.Test.Frontend.Builtins.FbXor.Fun.zero).isOpaque f) [] :=
+  Tamalean.Theories.Xor.Swap.swapLaw _ _ _ _ rfl rfl (by decide)
+
+example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbXor.registry
+    Tamalean.Test.Frontend.Builtins.FbXor.destructors = false := by decide +kernel
 
 /-- So does a Diffie-Hellman model with a ground equation. -/
 example : DestructorConstructions.okB Tamalean.Test.Frontend.GroundEquations.GrDH.registry
