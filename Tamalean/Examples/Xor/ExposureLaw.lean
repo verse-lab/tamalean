@@ -44,6 +44,9 @@ theorem consts : ConstsFixed registry.theory :=
 
 theorem payload : registry.freshPayloadCheck = true := by decide
 
+/-- The model has no union symbol: no rule takes a union apart. -/
+theorem noUnion : UnionExposure registry.theory xorOpen [] := unionExposure_nil _ _
+
 /-- **The analysis for this model**, computed once: per rule consuming a fresh name, the
 outputs through which the attacker can learn that name.  The key `~k` drawn by `setup` has
 **none**: every honest output carries it under `h`.  The reader's challenge `~r0` is its own
@@ -57,18 +60,18 @@ def table : List (ExposureEntry protocolSig) :=
       mv 0]]], ⟨1⟩)]⟩]
 
 theorem table_valid :
-    table.all (entryValid registry.theory.argwise xorOpen registry.rules) = true := by
+    table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
   decide
 
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
 honest fresh name, by the cases extracted from its step's outputs and then the analysis's. -/
 def source : SourceRefinement registry :=
-  (tableSources registry xorOpen law consts payload registry_frFromFresh table
+  (tableSources registry xorOpen law noUnion consts payload registry_frFromFresh table
     table_valid).withCases
     (ownOutputCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))
 
 theorem source_sound : source.Sound :=
-  (tableSources_sound registry xorOpen law consts payload registry_frFromFresh table
+  (tableSources_sound registry xorOpen law noUnion consts payload registry_frFromFresh table
     table_valid).withCases _
 
 /-- The default sources for LAK06's registry: the exposure source, which matches every `KU`

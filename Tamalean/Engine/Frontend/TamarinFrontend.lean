@@ -9,6 +9,7 @@ import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Theory.DestructorConservative
 import Tamalean.Engine.Theory.GroundLayer
 import Tamalean.Engine.Proof.Sources.RegistrySources
+import Tamalean.Engine.Proof.Invariants.TheoryExposure
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -17,9 +18,10 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
-its redundancy criteria and, for a model without an equational builtin whose registry checks
-pass, its default sources, derived from the registry (`emitDerivedSources`).  For any other
-registry it records why as a `SourcesDiagnostic` instance, and logs it only under
+its redundancy criteria and its default sources: for a model without an equational builtin
+whose registry checks pass, the sources derived from the registry (`emitDerivedSources`); for a
+model over multiset union, the sources of the exposure analysis (`emitExposureSources`).  For
+any other registry it records why as a `SourcesDiagnostic` instance, and logs it only under
 `set_option tamalean.sourcesInfo true`, so a build stays quiet.
 
 Surface conventions:
@@ -1112,7 +1114,8 @@ def noDerivedSources (registry why : String) : CommandElabM Unit := do
 /-- Why a model over an equational builtin gets no derived sources: the derivation reads every
 `KD` fact as a deconstruction of an output by a destructor equation, which the builtin's
 theory-deconstruction rules (`d_exp`, `d_xor`) and union deconstruction (`d_union`) break.
-Such a model registers sources of its own. -/
+A model over Diffie-Hellman or xor registers sources of its own; a model over multiset union
+gets those of the exposure analysis (`emitExposureSources`). -/
 def builtinWhy (tables : Tables) : String :=
   s!"the derivation is for models without an equational builtin, and this one has \
     `{tables.theory.getD ""}`"
@@ -1169,6 +1172,123 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
     noDerivedSources registry <| if failed.isEmpty then
         "the kernel could not evaluate its registry checks"
       else "these registry checks fail: " ++ "; ".intercalate failed
+
+/-! ## The default sources of a model over multiset union -/
+
+mutual
+/-- A ground term as the Lean source the frontend writes for it. -/
+partial def termSrc {TSig : GTermSignature} : GTerm TSig → String
+  | .fresh n => s!".fresh {n}"
+  | .const c => s!".const {c.quote}"
+  | .func f ts => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (termsSrc ts)}]"
+
+partial def termsSrc {TSig : GTermSignature} : List (GTerm TSig) → List String
+  | [] => []
+  | t :: ts => termSrc t :: termsSrc ts
+end
+
+mutual
+/-- A term pattern as the Lean source the frontend writes for it (`genTerm`'s spelling). -/
+partial def patternSrc {TSig : GTermSignature} : GTermPattern TSig → String
+  | .metaVar m => s!".metaVar ⟨{m.val}⟩"
+  | .concrete t => s!".concrete ({termSrc t})"
+  | .func f ps => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (patternsSrc ps)}]"
+
+partial def patternsSrc {TSig : GTermSignature} : List (GTermPattern TSig) → List String
+  | [] => []
+  | p :: ps => patternSrc p :: patternsSrc ps
+end
+
+/-- An entry of an exposure table as Lean source in the model's namespace, where a rule is named
+as the theory names it: what the frontend prints the analysis's result with, to emit it as
+data. -/
+def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : String :=
+  let site := fun (s : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) =>
+    s!"({s.1.rule.name}, {patternSrc s.2.1}, ⟨{s.2.2.val}⟩)"
+  s!"⟨{e.rule.rule.name}, [{", ".intercalate (e.sites.map site)}]⟩"
+
+/-- What the exposure analysis of a model over an equational builtin with a union is built from:
+the builtin's rewrite theory, whose symbols' positions the open table opens, and, given the proof
+that the union symbol is a union of the registry's carrier (`unionProofs`), the proofs of the
+carrier's two laws (`Exposure.ExposureLaw`, `Exposure.UnionExposure`), which the theory's package
+states for the builtin with any destructor equations.  Only `multiset` has them. -/
+def exposureProofs : Option String → Option (String × String × (String → String))
+  | some "multiset" =>
+      some ("RTheory.ofAC (AC.acSpec₁ Fun.mun)",
+        "Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
+          destructors _ _",
+        fun carrier =>
+          s!"Tamalean.Theories.Multiset.unionExposure\n    ({carrier})\n    destructors")
+  | _ => none
+
+/-- **The default sources of a model over multiset union** (`DefaultSources`): the sources of the
+exposure analysis (`Exposure.tableSources`), which say through which outputs a fresh name that a
+protocol rule drew can reach the attacker, for every `KU` of such a name.  The analysis follows a
+name through every rule, the attacker's union deconstruction included
+(`Exposure.strictSites` with the model's union symbols).
+
+What the sources rest on is stated in named theorems, each elaborated here: the carrier's two
+laws for the open table `<registry>_exposureOpen` (`proofs`, from the theory's package and the
+proof `carrier` that the union symbol is a union of the carrier), that the carrier fixes
+constants, and the two checks of the registry's fresh names.  The table is the analysis's result
+(`Exposure.exposureTable`), computed with the compiled code and emitted as data,
+`<registry>_exposureTable`; the kernel re-checks it against the analysis in
+`<registry>_exposureTable_valid`, so the data is untrusted.  The instance has priority `mid`, as
+the derived sources' has, and its covering certificate is the `CertifiedSources` instance, by
+`Exposure.tableSources_sound`.
+
+When a theorem does not elaborate, or the analysis checks for no rule that draws a fresh name,
+the registry gets no sources, and the reason is its `SourcesDiagnostic` (`noDerivedSources`). -/
+def emitExposureSources (registry unions : String)
+    (proofs : String × String × (String → String)) (carrier : String) : CommandElabM Unit := do
+  let (base, law, unionLaw) := proofs
+  let ns := "Tamalean.Core.Exposure"
+  let opn := s!"{registry}_exposureOpen"
+  emitCmd (s!"def {opn} : {ns}.OpenTable protocolSig :=\n" ++
+    s!"  {ns}.theoryOpen ({base}) destructors")
+  let stated : List (String × String × String) :=
+    [("exposureLaw", s!"{ns}.ExposureLaw {registry}.theory {opn}", law),
+     ("unionExposure", s!"{ns}.UnionExposure {registry}.theory {opn} {unions}", unionLaw carrier),
+     ("constsFixed", s!"{ns}.ConstsFixed {registry}.theory",
+        s!"fun c => ({registry}.theory.openAtoms_sound (by decide)).2 c"),
+     ("freshPayload", s!"{registry}.freshPayloadCheck = true", "by decide"),
+     ("frFromFresh", s!"{registry}.frFromFresh",
+        "Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide)")]
+  for (name, statement, proof) in stated do
+    unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"theorem {registry}_{name} : {statement} :=\n  {proof}") do
+      noDerivedSources registry s!"the exposure analysis needs `{registry}_{name}`, \
+        `{statement}`, which does not check for this model"
+      return
+  -- Untrusted data: an entry that is not the analysis's makes the kernel check below fail.
+  let analysis := s!"{registry}.theory.argwise {opn} {unions} {registry}.rules"
+  let entries : List String ← do
+    try
+      liftTermElabM do
+        evalStrings (← elabGenerated
+          s!"(({ns}.exposureTable {analysis}).map Tamalean.Core.Frontend.entrySrc : List String)")
+    catch _ => pure []
+  if entries.isEmpty then
+    noDerivedSources registry "the exposure analysis checks for no rule that draws a fresh name"
+    return
+  let table := s!"{registry}_exposureTable"
+  emitCmd (s!"def {table} : List ({ns}.ExposureEntry protocolSig) :=\n  [" ++
+    ",\n   ".intercalate entries ++ "]")
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {table}_valid :\n    ({table}).all ({ns}.entryValid {analysis}) = true := by\n" ++
+      "  decide +kernel") do
+    noDerivedSources registry "the kernel does not confirm the exposure table the frontend \
+      computed"
+    return
+  let args := s!"{registry} {opn} {registry}_exposureLaw {registry}_unionExposure \
+    {registry}_constsFixed {registry}_freshPayload {registry}_frFromFresh {table} {table}_valid"
+  let source := s!"{registry}_exposureSource"
+  emitCmd (s!"def {source} : Tamalean.Core.SourceRefinement {registry} :=\n" ++
+    s!"  {ns}.tableSources {args}")
+  emitCmd (s!"instance (priority := mid) : Tamalean.Core.DefaultSources {registry} := " ++
+    s!"⟨[{source}]⟩")
+  emitCmd (s!"instance : Tamalean.Core.CertifiedSources [{source}] :=\n" ++
+    s!"  ⟨by simp only [List.mem_singleton, forall_eq]; exact {ns}.tableSources_sound {args}⟩")
 
 /-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
@@ -1236,9 +1356,17 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     emitDerivedSources "baseRegistry" s!"[{ruleNames}]"
     noDerivedSources "registry" "its ground equations make the carrier normalize at their \
       heads, which the attacker constructs"
-  else
-    noDerivedSources "baseRegistry" (builtinWhy tables)
-    noDerivedSources "registry" (builtinWhy tables)
+  else match exposureProofs tables.theory, unionProofs tables.theory "baseRtheory" with
+    -- over multiset union, the exposure analysis: the carrier's laws are stated for the builtin
+    -- with destructor equations, which is `baseRegistry`'s carrier
+    | some proofs, some (_, carrier) =>
+        emitExposureSources "baseRegistry" unions proofs carrier
+        noDerivedSources "registry" "the exposure analysis's laws are stated for the builtin \
+          with destructor equations, and this carrier has a layer of ground equations on top; \
+          `baseRegistry`, the model without them, has the sources"
+    | _, _ =>
+        noDerivedSources "baseRegistry" (builtinWhy tables)
+        noDerivedSources "registry" (builtinWhy tables)
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
 implicit pairing's. -/
@@ -1413,9 +1541,13 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (ruleNames, theorySymbolsName tables,
       unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "rtheory")
-  -- Its default sources, derived from the registry, for a model without an equational builtin.
+  -- Its default sources: derived from the registry, for a model without an equational builtin;
+  -- the exposure analysis's, for a model over multiset union.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"
-  else noDerivedSources "registry" (builtinWhy tables)
+  else match exposureProofs tables.theory, unionProofs tables.theory "rtheory" with
+    | some proofs, some (_, carrier) =>
+        emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
+    | _, _ => noDerivedSources "registry" (builtinWhy tables)
   emitCmd s!"end {nm}"
   return tables
 

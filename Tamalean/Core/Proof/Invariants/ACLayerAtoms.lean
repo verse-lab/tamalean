@@ -1,5 +1,6 @@
 import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # The AC engine never invents a layer atom
@@ -12,9 +13,14 @@ drops a layer atom, so every layer atom of the result is one of an argument.
 
 This is the one fact about a theory that `TheoryExposure.exposureLaw_theoryOpen` needs, so every
 builtin the AC engine provides gets its exposure law here (`ofAC_exposureLaw`): multiset
-union, with or without a model's destructor equations.  The law is about the carrier.  The
-exposure analysis itself (`ExposureCover`) does not cover a multiset model yet: its check fails
-at the attacker's union deconstruction, which it does not follow.
+union, with or without a model's destructor equations.
+
+A union has the converse too (`GTheory.UnionCarrier.unionExposure`): the normal form of `x ++ y`
+exposes what the normal form of `x` or of `y` exposes, since its elements are theirs
+(`GTheory.UnionCarrier.mem_bag`) and a term exposes exactly what its elements do where every
+position of the union symbol is open (`exposes_iff_bag`).  That is the law by which the exposure
+analysis (`ExposureCover`) follows the attacker's union deconstruction from its conclusion into
+its premise.
 -/
 
 namespace Tamalean.Core.AC
@@ -93,4 +99,48 @@ theorem ofAC_exposureLaw {Sig : GProtocolSignature} (A : ACSpec Sig.toGTermSigna
       (Exposure.theoryOpen (RTheory.ofAC A) D) :=
   Exposure.exposureLaw_theoryOpen (RTheory.ofAC A) D hc hd (ofAC_layerAtomsClosed A)
 
+/-! ## The converse at a union -/
+
+/-- **Where every position of `u` is open, a term exposes what its elements at `u` expose**
+(`bag u`: its flattened arguments, or the term itself when it is no application of `u`). -/
+theorem exposes_iff_bag {Sig : GProtocolSignature} {opn : Exposure.OpenTable Sig}
+    {u : Sig.FunSym} (hopn : ∀ i k, opn u i k = true) (n : Nat) (t : Sig.GTerm) :
+    Exposure.exposes opn n t = true ↔ ∃ e ∈ bag u t, Exposure.exposes opn n e = true := by
+  have hin : ∀ f, (fun f => decide (f = u)) f = true → ∀ i k, opn f i k = true := by
+    intro f hf i k
+    rw [decide_eq_true_eq] at hf
+    subst hf
+    exact hopn i k
+  have hu : (fun f => decide (f = u)) u = true := by simp
+  rw [Exposure.exposes_iff_layerAtoms hin t]
+  constructor
+  · rintro ⟨w, hw, hew⟩
+    obtain ⟨x, hx, hwx⟩ := (mem_layerAtoms_bag hu t w).mp hw
+    exact ⟨x, hx, (Exposure.exposes_iff_layerAtoms hin x).mpr ⟨w, hwx, hew⟩⟩
+  · rintro ⟨x, hx, hex⟩
+    obtain ⟨w, hw, hew⟩ := (Exposure.exposes_iff_layerAtoms hin x).mp hex
+    exact ⟨w, (mem_layerAtoms_bag hu t w).mpr ⟨x, hx, hw⟩, hew⟩
+
 end Tamalean.Core.AC
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **The converse of the exposure law at a union of the carrier**, for a table that opens every
+position of the union symbol: the elements of the normal form of `x`, and of `y`, are elements
+of the normal form of `u(x, y)`, so what one of the two exposes, the union exposes. -/
+theorem GTheory.UnionCarrier.unionExposure {T : GTheory Sig} {u : Sig.FunSym}
+    (hc : T.UnionCarrier u) {opn : Exposure.OpenTable Sig} (hopn : ∀ i k, opn u i k = true) :
+    Exposure.UnionExposure T opn [u] := by
+  intro v hv n x y h
+  rw [List.mem_singleton] at hv
+  subst hv
+  rw [AC.exposes_iff_bag hopn]
+  rcases h with h | h
+  · obtain ⟨e, he, hee⟩ := (AC.exposes_iff_bag hopn n _).mp h
+    exact ⟨e, (hc.mem_bag x y e).mpr (.inl he), hee⟩
+  · obtain ⟨e, he, hee⟩ := (AC.exposes_iff_bag hopn n _).mp h
+    exact ⟨e, (hc.mem_bag x y e).mpr (.inr he), hee⟩
+
+end Tamalean.Core

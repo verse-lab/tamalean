@@ -49,11 +49,15 @@ What is checked here:
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
-* the attack, and that `certify` does not prove the lemma;
+* the attack, and that `certify` does not prove the lemma: its search ends with nothing left to
+  do, at a leaf from which it builds no trace;
 * what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
-  elements, and the checker's evidence for them (with a ground equation too), its registry has
-  the shape the producer classifications and the induction over attacker knowledge are stated
-  for, and the exposure analysis rejects it;
+  elements, and the checker's evidence for them (with a ground equation too), and its registry
+  has the shape the producer classifications and the induction over attacker knowledge are
+  stated for;
+* the exposure analysis, which follows the union deconstruction with the model's union symbol
+  and names `R`'s output as the place where `~s` reaches the attacker, and rejects the model
+  without it; its sources are the model's default sources, which the frontend registers;
 * the proofs' axioms.
 -/
 
@@ -287,13 +291,17 @@ example : ¬ Lemmas.secret_s := by
 example (h : Lemmas.secret_s) : False := secret_s_attack h
 
 /-!
-`certify` does not prove it either.  It builds no attack: it stops for want of a source for the
-attacker's `KU(~s)`, since the frontend derives no sources for a model over an equational
-builtin.
+`certify` does not prove it either.  The model's default sources are the exposure analysis's
+(below), whose one case for the attacker's `KU(~s)` is that `R` sent `~s ++ 'a'`.  That is what
+happens in the attack, and nothing contradicts it: the search ends with nothing left to do, a
+candidate attack.  It reports no attack: a trace is built from the derivations the source cases
+record, and this case records none (the derivation is the union deconstruction and a `coerce`).
+The attack above is supplied by hand.
 -/
 
 /--
-error: certify: no source for the attacker fact KU(~?0) at #2
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+attack extraction: no trace could be built from this leaf: the step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
 set_option maxRecDepth 8000 in
@@ -339,13 +347,15 @@ example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :
 
 /-! ## The exposure analysis
 
-`ExposureCover` derives where an honest name can reach the attacker, from the rules and one law
-of the carrier, which every carrier of the AC engine has (`AC.ofAC_exposureLaw`).  It follows a
-name from a rule's conclusion back into a premise only through argument-wise heads
-(`Exposure.strictSites`).  The union is none, so the `x` that `d_mun` concludes is no site of its
-premise `KD(x ++ y)`, and the cover check fails: the analysis gives a multiset model no table.
-It is sound as it stands (it rejects), and following a name into a union needs the converse of
-its law for the union: what a sub-multiset exposes, the multiset exposes.
+`ExposureCover` derives where an honest name can reach the attacker, from the rules and two laws
+of the carrier, which the multiset theory's package states for it with any destructor equations
+(`Tamalean.Theories.Multiset.exposureLaw_withDestructors`, `unionExposure`).  It follows a name
+from a rule's conclusion back into a premise through argument-wise heads and, for the union
+symbols it is given, through a union (`Exposure.strictSites`): what a sub-multiset exposes, the
+multiset exposes.  With the model's union symbol the `x` that `d_mun` concludes is a site of its
+premise `KD(x ++ y)`, the check passes on every rule, and the analysis names `R`'s output as the
+one place where `~s` reaches the attacker.  Without it the site is neither a back-edge nor an
+output's, and the analysis rejects the model, as it must: it has no law to follow the rule by.
 -/
 
 /-- The open positions of the model's carrier: both arguments of the union, and those the pair
@@ -353,20 +363,65 @@ projections reach. -/
 def unionOpen : Exposure.OpenTable protocolSig :=
   Exposure.theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors
 
-/-- Over the model's rules without the union deconstruction, the analysis names `R`'s output as
-the place where `~s` reaches the attacker… -/
-example : (Exposure.exposureTable registry.theory.argwise unionOpen
+example : (unionOpen Fun.mun 0 2, unionOpen Fun.mun 1 2, unionOpen Fun.pair 0 2,
+    unionOpen Fun.pair 1 2) = (true, true, true, true) := by decide
+
+/-- The carrier's two laws: normalizing never invents exposure, and a union exposes what a part
+of it exposes. -/
+example : Exposure.ExposureLaw registry.theory unionOpen :=
+  Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
+    destructors _ _
+
+example : Exposure.UnionExposure registry.theory unionOpen unionSymbols :=
+  Tamalean.Theories.Multiset.unionExposure registryUnionElements.carrier destructors
+
+/-- `x ++ y`, the pattern of the premise of `d_mun`. -/
+private def unionPattern : protocolSig.GTermPattern :=
+  .func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+
+/-- With the union symbol, both parts of `x ++ y` pass their exposure up to it… -/
+example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols unionPattern =
+    [⟨0⟩, ⟨1⟩] := by decide
+
+/-- …without it, neither does, as far as the analysis knows… -/
+example : Exposure.strictSites registry.theory.argwise unionOpen [] unionPattern = [] := by
+  decide
+
+/-- …and an application of the union symbol to another number of arguments is no union. -/
+example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols
+    (.func Fun.mun [.metaVar ⟨0⟩]) = [] := by decide
+
+/-- **With the union symbol the check passes on every rule**, and the analysis names `R`'s
+output as the place where `~s` reaches the attacker… -/
+example : (Exposure.exposureTable registry.theory.argwise unionOpen unionSymbols
+      registry.rules).map (fun e => (e.rule.name, e.sites.map (·.1.name))) = [("R", ["R"])] := by
+  decide
+
+/-- …as it does over the model's rules without the union deconstruction. -/
+example : (Exposure.exposureTable registry.theory.argwise unionOpen []
       (defaultAttackerRules protocolSig axioms ++ [R])).map
       (fun e => (e.rule.name, e.sites.map (·.1.name))) = [("R", ["R"])] := by decide
 
-/-- …and over the model's rules its check fails, at the union deconstruction alone… -/
-example : (registry.rules.filter fun r => !Exposure.ruleCheck registry.theory.argwise unionOpen
-      (Exposure.cleanPositions registry.theory.argwise unionOpen R registry.rules) R r).map
+/-- **Without the union symbol the check fails**, at the union deconstruction alone… -/
+example : (registry.rules.filter fun r => !Exposure.ruleCheck registry.theory.argwise unionOpen []
+      (Exposure.cleanPositions registry.theory.argwise unionOpen [] R registry.rules) R r).map
       (·.name) = ["d_mun"] := by decide
 
-/-- …so it has no entry for `R`. -/
-example : (Exposure.exposureTable registry.theory.argwise unionOpen registry.rules).length = 0 := by
+/-- …so the analysis has no entry for `R`. -/
+example : (Exposure.exposureTable registry.theory.argwise unionOpen [] registry.rules).length =
+    0 := by
   decide
+
+/-- **The frontend registers the analysis's sources as the model's default sources**, with the
+table as data: `~s` reaches the attacker through `R`'s output `~s ++ 'a'`. -/
+example : DefaultSources.sources (registry := registry) = [registry_exposureSource] := rfl
+
+example : registry_exposureOpen = unionOpen := rfl
+
+example : registry_exposureTable =
+    [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .concrete (.const "a")], ⟨0⟩)]⟩] := rfl
+
+example : CertifiedSources [registry_exposureSource] := inferInstance
 
 /-! ## Axioms -/
 

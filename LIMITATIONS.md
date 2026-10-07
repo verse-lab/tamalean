@@ -319,7 +319,8 @@ a union as the `KU` of its elements, which it adds at earlier nodes
 (`insertAction`). Tamalean states that as a redundancy criterion of a multiset
 model, *union elements* (§8): on its non-redundant traces the elements of a
 known union are known before it, and the checker splits a logged `KU` of a
-union into its elements'. Four differences from Tamarin remain for a multiset
+union into its elements', which `certify`'s search does as soon as the `KU`
+appears (§8). Three differences from Tamarin remain for a multiset
 model, none of them in a lemma stated over every trace that does not mention
 `KU`:
 
@@ -352,16 +353,13 @@ model, none of them in a lemma stated over every trace that does not mention
   no union), and the lemma with the variables is false over the model's
   non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
   `UnionElements.lean`).
-- **Proof search does not split a union yet.** The checker over non-redundant
-  traces accepts the split (`Reduction.kuImplicit` at a union), but the plan
-  search has no move for it, so `certify` does not use it; a proof that needs
-  it applies the reduction by hand (`rstep`, as in
-  `Tamalean/Test/Redundancy/UnionElements.lean`).
-- **No sources through a union.** The analyses that give a model over a
-  builtin its sources do not follow a union deconstruction yet (below).
-  Tamarin's solver extends a deconstruction chain from the `KD` of a union by
-  one element at a time (`solveChain`); Tamalean's `d_mun` concludes every
-  sub-multiset, and nothing yet restricts which.
+- **Nothing restricts what the union deconstruction concludes.** Tamarin's
+  solver extends a deconstruction chain from the `KD` of a union by one
+  element at a time (`solveChain`); Tamalean's `d_mun` concludes every
+  sub-multiset, as the rule does modulo AC. No lemma's verdict depends on it
+  (the rule logs nothing, and a `KD` fact is in no lemma), and nothing chases
+  a `KD` through a union yet: a multiset model's sources are the exposure
+  analysis's, which name outputs and no deconstruction chain (below).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -418,32 +416,87 @@ use it, and neither has a hand-written refinement
 theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
 derivation reads as extracted from outputs, and a union deconstruction is no
 destructor equation's rule); they get their sources from analyses checked over every rule
-(`ExposureCover`, `InvariantCover`, `KeyedOrigin`).
+(`ExposureCover`, `InvariantCover`, `KeyedOrigin`). A model over Diffie-Hellman
+or xor registers them in its own file; a model over multiset union gets the
+exposure analysis's from the frontend.
 
-A model over multiset union gets none of these yet, because of its union
-deconstruction, which concludes `KD` of a part of its premise:
+**The sources of a model over multiset union.** The frontend registers the
+sources of the exposure analysis as the `DefaultSources` of every model under
+`builtins: multiset`, with their covering certificate (`emitExposureSources`;
+for a model with ground equations, of `baseRegistry`, the model without them,
+since the carrier's laws are stated for the builtin with destructor equations;
+`registry` then records why it has none). They answer one query: the `KU` of a
+fresh name that a protocol rule drew has one case per output through which
+the name can reach the attacker, and none when there is no such output.
 
-- the exposure analysis is checked over every rule, and its check fails at the
-  union deconstruction: it follows a name from a rule's conclusion back into a
-  premise only through argument-wise heads (`Exposure.strictSites`), and the
-  union is none. It rejects the model, so it stays sound; following a name
-  into a union needs the converse of the carrier's exposure law for the union
-  (what a sub-multiset exposes, the multiset exposes), which is not stated
-  (`Tamalean/Test/Attacker/UnionGap.lean` pins the failing check down);
-- the invariant analysis has no domain for unions;
-- the keyed-origin and fresh-origin analyses, the atomic `KU` sources and the
-  other source theorems over a builtin's rules are stated for a registry
-  without union deconstruction (`StandardWith thys`, whose union symbols
-  default to none), which a multiset model's registry is not. Each needs its
-  own argument at a union deconstruction.
+- The analysis is checked over every rule, and follows a name from a rule's
+  conclusion back into a premise through argument-wise heads and, for the
+  model's union symbols, through a union (`Exposure.strictSites`). That is
+  what follows the attacker's union deconstruction, and a protocol rule that
+  takes a union apart. It rests on the converse of the carrier's exposure law
+  at a union, what a sub-multiset exposes, the multiset exposes
+  (`Exposure.UnionExposure`), which the multiset theory's package proves from
+  the elements of a normal form
+  (`Tamalean/Theories/Multiset/Exposure.lean`). Without the union symbol the
+  analysis rejects a multiset model at its union deconstruction, and a symbol
+  with cancellation has no such law
+  (`Tamalean/Test/Sources/MultisetSources.lean` pins both).
+- The table of the analysis is computed by the compiled code when the model
+  is read, emitted as data, and re-checked by the kernel
+  (`<registry>_exposureTable_valid`).
+- So `certify` proves the secrecy of a name that no output exposes: a key
+  that only encrypts, a name sent only under a hash
+  (`key_secret`, `hashed_secret`, `MultisetSources.lean`).
 
-What does cover a multiset model's registry (`StandardWith thys unions`,
+What a multiset model's sources do not do, each of which stops `certify`:
+
+- **No source follows a deconstruction under a key.** An open position is one
+  a deconstruction can bring to the root, and the message of an encryption is
+  one. For a name sent as `senc(~s ++ 'a', k)` the analysis's one case is that
+  the encryption was sent; it does not ask for the key, so the secrecy of
+  `~s` under a secret key, which Tamarin verifies, is not proved (`secret_s`,
+  `MultisetSources.lean`, with the report). The sources that follow a chain
+  of deconstructions and ask for its keys are the derived ones (`Anchoring`,
+  `KeyedExtraction`), which are stated for a structural carrier without union
+  deconstruction: `deconShape_inversion` is false with the rule.
+- **No source for the `KU` or `KD` of anything else.** The `KU` of a pair or
+  of a union is split, and needs none. The `KU` of another application
+  (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
+  Diffie-Hellman or xor, and `certify`, which refuses raw sources for attacker
+  facts, stops there.
+- **The cases record no derivation**, so no trace is built from a leaf that
+  used one: `certify` reports no attack on a false secrecy lemma of a
+  multiset model, and proves no exists-trace lemma there
+  (`Tamalean/Test/Attacker/UnionGap.lean` has the report, and the attack by
+  `witness`). The cases that do record one over a builtin, those extracted
+  from the outputs of a name's own step through a symbol of the theory
+  (`TheoryExtraction`, which the xor models put in front of their exposure
+  source's), are not registered for a multiset model: no move through a union
+  is stated (`TheoryMove`), and the frontend adds none.
+
+The analyses and source theorems that are still stated for a registry without
+union deconstruction (`StandardWith thys`, whose union symbols default to
+none), and what each needs at the rule:
+
+- the atomic `KU` sources (`AtomicSources`) and the `KU` sources at an
+  argument-wise symbol (`TheorySources`) read only which rules conclude `KU`,
+  which the classification gives for every list of union symbols; they would
+  generalize as they stand. For a multiset model the exposure sources answer
+  the atomic query;
+- fresh origin and keyed origin are inductions over attacker knowledge
+  (`knowledge_induction`, which has a case for the union deconstruction).
+  Their case there needs that a subterm of the normal form of a sub-multiset,
+  other than a union, is a subterm of the multiset's, which follows from the
+  elements of a normal form (`GTheory.UnionCarrier.mem_bag`) and is not
+  stated;
+- the invariant analysis (`InvariantCover`) is checked over every rule
+  already; no domain of it is about unions;
+- the derived sources (above).
+
+What covers a multiset model's registry besides (`StandardWith thys unions`,
 `ProtocolSplit … thys unions`) is the classification of the rules that
 conclude `KU` and `KD` (`ku_producer`, `kd_producer`) and the induction over
-attacker knowledge (`knowledge_induction`), which has a case for the union
-deconstruction. So `certify`, which refuses raw sources for attacker facts,
-stops at the first `KU` or `KD` fact it has to solve in a multiset model, and a
-proof about what the attacker knows there is by hand.
+attacker knowledge.
 
 Every case of the derived sources names its derivation
 (`FactSourceCase.derivation`): a construction, the lift of a `KD` to a `KU`, or
@@ -956,7 +1009,11 @@ Limitations:
     not yet a trace lengthen the branches that end at a bound, and the branches
     in which a fresh name would be a sum are not closed. The other traces over
     a builtin remain witnesses
-    written out by hand. LAK06's `executable` and the attack on its
+    written out by hand, those of a model over multiset union among them: its
+    sources are the exposure analysis's (§3), whose cases record no derivation,
+    and no cases are extracted through a union as they are through xor
+    (`Tamalean/Test/Attacker/UnionGap.lean` has the report on the four-line
+    model, and its attack by `witness`). LAK06's `executable` and the attack on its
     `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
     `KU(h(…))`, for which a model with a builtin has no source (the exposure
     source refines `KU` of an honest fresh name only), and the attack also needs
@@ -1193,14 +1250,15 @@ a model over multiset union declares a sixth on top of them, *union elements*
 is about: pairing to implicit pairing, which every model has, normal construction
 to Diffie-Hellman and xor, union elements to multiset union.
 Which models get which, as the frontend decides them once per model in the kernel,
-and whether the checker's evidence lets them split a logged pair eagerly (below):
+whether the checker's evidence lets them split a logged pair eagerly (below), and
+which default sources the frontend registers for them (§3):
 
-| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements |
-|---|---|---|---|---|---|---|---|
-| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ | – |
-| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – | – |
-| multiset union, with or without ground equations | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – | – |
+| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements | default sources |
+|---|---|---|---|---|---|---|---|---|
+| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
+| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – | – | derived, for the model without its ground equations |
+| multiset union, with or without ground equations | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -1508,8 +1566,17 @@ In all of this it compares terms after the context's definitions, read once per
 node (`eagerMoves`), as Tamarin compares them after its substitution
 (`substSystem`): two loggings recorded under two patterns that the equations make
 one message are merged, and a logged `KU(?x)` that they make a pair's is split.
-It does not split a logged `KU` of a union yet: the search has no move for that reduction,
-which a proof applies by hand (`rstep`).
+It splits a logged `KU` of a union (and a reachable one, once logged) into the `KU` of the
+parts that denote elements, and never solves the union's own `KU` as a goal, as Tamarin does not;
+a part is an element once the context gives it a sort, which the step that binds it does, so the
+split of one union is taken again when a part becomes an element, and the elements it logs a
+second time are merged with their first logging.  It reads a union after the context's
+definitions too: a logged `KU(?x)` that the equations make a union's is split as one, and a
+union with a variable that they make a union or a sorted variable is split under what it
+resolves to.  These splits cost no fuel and end: a split
+adds the `KU` of proper parts of the term it splits, and is taken only when one of them has no
+`KU` logged before, so a union is split at most once per part of its pattern
+(`Tamalean/Test/Redundancy/UnionElements.lean` proves the element-before-union lemmas with it).
 Over them `certify` also closes a leaf that a forbidden pattern of the criteria
 matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
 rules that log it, as Tamarin solves such a goal by its construction rules alone

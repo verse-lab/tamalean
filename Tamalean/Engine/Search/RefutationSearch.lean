@@ -39,8 +39,9 @@ The solver contributes only *choice*:
   ordered after it and solved by a `coerce` (`kdBeforeKuMoves`), as Tamarin's simplifier orders
   them (`exploitUniqueMsgOrder`, N6); then a logged `KU` of an application of a transparent
   constructor the model's criteria split (`CriteriaData.transparent`), a pair say, is split into
-  its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor
-  a reachable `KU` of such a term is ever solved as a goal;
+  its components' `KU`, and a logged `KU` of a union (`CriteriaData.unions`) into its elements'
+  (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a reachable `KU` of
+  such a term is ever solved as a goal;
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
@@ -248,8 +249,9 @@ inductive PremiseGate where
   /-- A `KU` of a constructor application whose arguments are all message variables nothing
   constrains, which `lastResortMoves` does not chase. -/
   | trivial
-  /-- A `KU` of an application of a transparent constructor the criteria split: its components'
-  `KU` are logged instead (`eagerSplitMoves`), as Tamarin never solves it (`openGoals`). -/
+  /-- A `KU` of an application of a transparent constructor, or of a union, the criteria split:
+  its components' `KU` are logged instead (`eagerSplitMoves`), as Tamarin never solves it
+  (`openGoals`). -/
   | split
   deriving Inhabited
 
@@ -405,18 +407,44 @@ def kuLoggedBefore (ctx : Ctx Sig)
     (s : TimeMetaId) : Bool :=
   logged.any fun (r', _, p) => r' == r && ctx.contains (Constraint.ltIdx p s)
 
-/-! ## Eager splitting of transparent constructor applications
+/-! ## Eager splitting of transparent constructor applications, and of unions
 
 Over non-redundant traces, a model's criteria may name transparent constructors whose logged
-`KU` the checker splits into the components' `KU` (`Reduction.kuImplicit`), a pair's say.  As
-Tamarin's `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) does, the search splits such
-a `KU` as soon as it appears, before any other move, and a reachable `KU` of such a term is
-logged first (`kuLog`), so that it is split too.  Neither is ever solved as a goal: Tamarin's
-`openGoals` (`Goals.hs`) never offers the `KU` of a pair ("handled by `insertAction`").
+`KU` the checker splits into the components' `KU` (`Reduction.kuImplicit`), a pair's say, and
+union symbols whose logged `KU` it splits into the elements' (the same reduction, at a union:
+`checkKuUnionReduction`).  As Tamarin's `insertAction` (`Theory/Constraint/Solver/Reduction.hs`)
+does, the search splits such a `KU` as soon as it appears, before any other move, and a
+reachable `KU` of such a term is logged first (`kuLog`), so that it is split too.  Neither is
+ever solved as a goal: Tamarin's `openGoals` (`Goals.hs`) never offers the `KU` of a pair or of
+a union ("handled by `insertAction`").
 
 A `KU` is of such a term when its pattern is one after the context's definitions: `KU(?x)` with
 `?x = <a, b>` among the equations is split into `KU(a)` and `KU(b)`, as Tamarin's `KU(<a, b>)`
-after its substitution. -/
+after its substitution, and `KU(?x)` with `?x = a ++ b` into the `KU` of the elements among `a`
+and `b`.
+
+**A union is split on its elements, and again when it has more.**  The checker adds the `KU` of
+the parts of a union pattern that denote an element under every valuation (`elementPattern`): a
+part the context gives a sort, an application of another symbol, a closed term that is no union.
+A message variable without a sort is no such part, since it may stand for a union (Tamarin
+splits on it all the same, `RedundancyChecker.lean`).  The context gives a variable its sort when
+the step that binds it is found, and its definitions can put a union or a sorted variable in a
+variable's place, both of which can be after the union's `KU` appears.  So the split of a union
+is proposed whenever one of its element parts has no `KU` logged before it (`unionElementParts`,
+`unionSplitDone`), and taken again when a part becomes an element; the elements it logs a second
+time are merged with their first logging (`mergeMoves`).  It is proposed under the pattern as
+recorded when that is an application with every element the resolved pattern has, and under the
+resolved pattern otherwise (`unionSplitPattern`): `KU(?x ++ 'c')` with `?x = ~a ++ ~b` among the
+equations is split into `KU(~a)`, `KU(~b)` and `KU('c')`, as Tamarin's flattened union after its
+substitution.
+
+**The splits end.**  A split adds no term that is not a proper part of the term it splits, as
+recorded or after the definitions, and it is taken only when one of the parts it adds has no
+logged `KU` before the slot.  After it, every part it adds has one.  So a logged `KU` of a
+transparent application is split once, and a logged `KU` of a union at most once per part of
+its resolved pattern: each further split needs a part that became an element since the last.
+The `KU` a split logs are of smaller terms, so the splits of the splits end too, and between two
+steps that cost fuel a path takes finitely many of them. -/
 
 /-- `p` is an application of a head, with its arity, the criteria's data `D` names
 (`CriteriaData.transparent`), at which the registry's normalizer is argument-wise (the checker's
@@ -428,19 +456,26 @@ def transparentApp (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
         registry.theory.argwise f
   | _ => false
 
-/-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`)
-after the context's definitions.  They keep the head of an application, so they are read only
-for a metavariable, and only for one that an equation of the context mentions: no other has a
-definition. -/
+/-- `p` is an application to two arguments of a union symbol the criteria's data `D` names
+(`CriteriaData.unions`; the checker's gate, `checkKuUnionReduction`). -/
+def unionApp (D : CriteriaData Sig) : Sig.GTermPattern → Bool
+  | .func f as => D.unions.contains f && as.length == 2
+  | _ => false
+
+/-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`) or
+a union (`unionApp`) after the context's definitions.  They keep the head of an application, so
+they are read only for a metavariable, and only for one that an equation of the context
+mentions: no other has a definition. -/
 def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   match p with
   | .metaVar m =>
-      !D.transparent.isEmpty &&
+      !(D.transparent.isEmpty && D.unions.isEmpty) &&
         ((eqTermList ctx).any fun (a, b) => a.metas.contains m || b.metas.contains m) &&
         let defs := ctxDefs registry.theory ctx
-        transparentApp registry D (resolveN defs (defs.length + 1) p)
-  | p => transparentApp registry D p
+        let r := resolveN defs (defs.length + 1) p
+        transparentApp registry D r || unionApp D r
+  | p => transparentApp registry D p || unionApp D p
 
 /-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged, under a
 pattern that resolves to what the argument resolves to, at a slot the context orders before
@@ -451,6 +486,34 @@ def splitDone (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
   match t with
   | .func _ as => as.all fun a => kuLoggedBefore ctx logged (res a) j
   | _ => true
+
+/-- **The terms whose `KU` the split of the logged `KU` of the union `u` adds** in the context
+`ctx` (`checkKuUnionReduction`): the parts under its nested unions that denote an element in
+`ctx` (`unionPatternParts`, `elementPattern`). -/
+def unionElementParts (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    Sig.GTermPattern → List Sig.GTermPattern
+  | .func f as => (unionPatternParts f (.func f as)).filter (elementPattern registry f ctx)
+  | _ => []
+
+/-- **The pattern under which a logged `KU` of a union is split**, recorded as `t` and resolving
+to `r`: `t` when it is an application with as many element parts as `r` has (the move the search
+made before it read the definitions), and `r` otherwise, which has those of `t` and the ones the
+definitions bring out: a union or a sorted variable in a variable's place. -/
+def unionSplitPattern (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t r : Sig.GTermPattern) :
+    Sig.GTermPattern :=
+  match t with
+  | .func _ _ =>
+      if (unionElementParts registry ctx t).length < (unionElementParts registry ctx r).length
+      then r else t
+  | _ => r
+
+/-- The logged `KU` of the union `u` at `#j` is split: the `KU` of each of its element parts is
+logged, under a pattern that resolves to what the part resolves to, at a slot the context orders
+before `#j`. -/
+def unionSplitDone (registry : GRuleRegistry Sig) (res : Sig.GTermPattern → Sig.GTermPattern)
+    (ctx : Ctx Sig) (logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId))
+    (u : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
+  (unionElementParts registry ctx u).all fun a => kuLoggedBefore ctx logged (res a) j
 
 /-! ## Merging repeated knowledge
 
@@ -530,24 +593,33 @@ def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
     | _ => none
 
 /-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
-is not split yet, nor merged into an older one, then `kuLog` on every reachable `KU` of such a
-term that is not logged yet.  A logged `KU` is split under its pattern as recorded when that is
-an application, and under what the context's definitions resolve it to otherwise. -/
+is not split yet (a union: on the elements it has in this context), nor merged into an older
+one, then `kuLog` on every reachable `KU` of such a term that is not logged yet.  A logged `KU`
+is split under its pattern as recorded when that is an application, and under what the context's
+definitions resolve it to otherwise; a union also under the resolved pattern when that has more
+elements (`unionSplitPattern`). -/
 def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
-  if D.transparent.isEmpty then [] else
+  if D.transparent.isEmpty && D.unions.isEmpty then [] else
   let splits := v.logged.filterMap fun (r, t, j) =>
     let u := match t with
       | .func _ _ => t
       | _ => r
-    if transparentApp registry D r && !splitDone v.res ctx v.logged u j
-        && !kuMergedAway registry D ctx t j then
-      some (.kuImplicit u j)
+    if transparentApp registry D r then
+      if !splitDone v.res ctx v.logged u j && !kuMergedAway registry D ctx t j then
+        some (.kuImplicit u j)
+      else none
+    else if unionApp D r then
+      let u := unionSplitPattern registry ctx t r
+      if !unionSplitDone registry v.res ctx v.logged u j && !kuMergedAway registry D ctx t j then
+        some (.kuImplicit u j)
+      else none
     else none
   let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
     | .KU t =>
         let r := v.res t
-        if transparentApp registry D r && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
+        if (transparentApp registry D r || unionApp D r) && !kuLoggedBefore ctx v.logged r s then
+          some (.kuLog t s)
         else none
     | _ => none
   splits ++ logs
@@ -600,7 +672,8 @@ context's `KU` after its definitions, which are computed once for all of them; w
 no criteria there is none. -/
 def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
-  if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty then [] else
+  if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty && D.unions.isEmpty
+  then [] else
   let v := Resolved.of registry ctx
   mergeMoves registry D ctx v ++ mergeLogMoves registry D ctx v ++
     kdBeforeKuMoves registry D ctx v ++ eagerSplitMoves registry D ctx v
@@ -2181,9 +2254,10 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
     Reduction Sig → Bool
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
-  -- eager splitting, merging and ordering are simplification too, and end: every split is of a
-  -- smaller term, every merge equates two slots the context has, and every ordering gives a slot
-  -- without a step its `coerce`
+  -- eager splitting, merging and ordering are simplification too, and end: every split logs the
+  -- `KU` of smaller terms, and is taken only when one of them is not logged yet (a union's again
+  -- for a part that became an element, at most once per part), every merge equates two slots
+  -- the context has, and every ordering gives a slot without a step its `coerce`
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
   -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
   -- search takes, and they end too: each equates two slots, or two arguments of recorded

@@ -1,0 +1,36 @@
+/* Secrecy in a model over multiset union, for `tamarin_theory_file`
+   (Tamalean/Test/Sources/MultisetSources.lean).  The verdicts of `tamarin-prover --prove` are
+   in the comments. */
+theory MultisetSecrecy
+begin
+
+builtins: multiset, symmetric-encryption, hashing
+
+rule Key:
+  [ Fr(~k) ]
+--[ Key(~k) ]->
+  [ !Ltk(~k) ]
+
+rule Send:
+  [ Fr(~s), !Ltk(k) ]
+--[ Secret(~s) ]->
+  [ Out(senc(~s ++ 'a', k)) ]
+
+rule Hash:
+  [ Fr(~n) ]
+--[ Hashed(~n) ]->
+  [ Out(h(~n ++ 'a')) ]
+
+/* verified: the key is used to encrypt, and never sent. */
+lemma key_secret:
+  "All k #i. Key(k)@i ==> not (Ex #j. K(k)@j)"
+
+/* verified: a name sent only inside a hashed multiset. */
+lemma hashed_secret:
+  "All n #i. Hashed(n)@i ==> not (Ex #j. K(n)@j)"
+
+/* verified: a name sent only inside a multiset encrypted under the key. */
+lemma secret_s:
+  "All s #i. Secret(s)@i ==> not (Ex #j. K(s)@j)"
+
+end

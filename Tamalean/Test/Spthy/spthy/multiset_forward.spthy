@@ -1,0 +1,23 @@
+/* A rule that takes a multiset union apart, for `tamarin_theory_file`
+   (Tamalean/Test/Sources/MultisetSources.lean).  The verdict of `tamarin-prover --prove` is in
+   the comment. */
+theory MultisetForward
+begin
+
+builtins: multiset, hashing
+
+rule Key:
+  [ Fr(~k) ]
+--[ Key(~k) ]->
+  [ Out(h(~k)), !Ltk(~k) ]
+
+rule Forward:
+  [ In(x ++ y) ]
+-->
+  [ Out(x) ]
+
+/* verified: what `Forward` sends, the attacker sent it. */
+lemma key_secret:
+  "All k #i. Key(k)@i ==> not (Ex #j. K(k)@j)"
+
+end

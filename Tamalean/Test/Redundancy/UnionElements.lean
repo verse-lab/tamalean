@@ -34,8 +34,9 @@ What is checked here:
   definitions, as it reads a pair's; the checker over every trace rejects the reduction;
 * `element_before_union` and `public_element_before_union`, which Tamarin verifies: false over
   every trace (the attacker coerces the union he received), and proved over the model's
-  non-redundant traces, by the split.  `certify` does not prove them: the search has no move
-  for the split of a union yet;
+  non-redundant traces by `certify`, whose search splits the logged `KU` of the union as soon
+  as it appears, and again once the step that sent it gives its elements their sort; the search
+  reads a union after the context's definitions, as it reads a pair;
 * `no_two_element_union`, which Tamarin verifies: its trace is a non-redundant trace here, the
   union coerced after its three elements.  So over the non-redundant traces a known union needs
   no known union of two of its elements, as in Tamarin;
@@ -192,6 +193,58 @@ example : checkReductionR registry [] criteria.checkerData definedCtx
     (.kuImplicit (.metaVar ⟨2⟩) ⟨0⟩) = none := by
   decide +kernel
 
+/-- **The search's split**: of `KU(?2)`, under the union it resolves to… -/
+example : Search.splitsKU registry criteria.checkerData definedCtx (.metaVar ⟨2⟩) = true := by
+  decide +kernel
+
+example : (match Search.eagerSplitMoves registry criteria.checkerData definedCtx with
+    | [.kuImplicit t j] => t == definedPat && j == ⟨0⟩
+    | _ => false) = true := by
+  decide +kernel
+
+/-- …and none without the equation, or once the elements are logged before it. -/
+example : Search.splitsKU registry criteria.checkerData definedCtx.tail (.metaVar ⟨2⟩) = false := by
+  decide +kernel
+
+example : (Search.eagerSplitMoves registry criteria.checkerData definedCtx.tail).isEmpty =
+    true := by
+  decide +kernel
+
+example : (Search.eagerSplitMoves registry criteria.checkerData
+    ([Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++
+        definedCtx)).isEmpty = true := by
+  decide +kernel
+
+/-- A logged `KU(?2 ++ 'c')` at `#0` with `?2 = ?0 ++ ?1` among the equations, `?0` and `?1`
+fresh names: as recorded, its one element is `'c'`. -/
+private def nestedCtx : Ctx S :=
+  [Constraint.eqTerm (.metaVar ⟨2⟩) (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+    Constraint.observed (.KU (.func .mun [.metaVar ⟨2⟩, .concrete c])) ⟨0⟩,
+    .termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩))]
+
+/-- **A union behind a variable of a union**: the search splits under the pattern the logging
+resolves to, `?0 ++ ?1 ++ 'c'`, which has the three elements, as Tamarin's flattened union after
+its substitution; the checker accepts it, and adds the three. -/
+example : (match Search.eagerSplitMoves registry criteria.checkerData nestedCtx with
+    | [.kuImplicit t j] => t == unionPat && j == ⟨0⟩
+    | _ => false) = true := by
+  decide +kernel
+
+example : checkReductionR registry [] criteria.checkerData nestedCtx (.kuImplicit unionPat ⟨0⟩) =
+    some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.metaVar ⟨1⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩,
+      Constraint.observed (.KU (.concrete c)) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨0⟩] ++ nestedCtx] := by
+  decide +kernel
+
+/-- A reachable `KU(?2)` that the equations make a union's is logged first, to be split, and is
+no goal of its own. -/
+example : (match Search.eagerSplitMoves registry criteria.checkerData
+      [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat, .factInState (.KU (.metaVar ⟨2⟩)) ⟨0⟩] with
+    | [.kuLog t s] => t == GTermPattern.metaVar ⟨2⟩ && s == ⟨0⟩
+    | _ => false) = true := by
+  decide +kernel
+
 /-- `?0 ++ ?1`, two message variables: the split adds nothing. -/
 private def partPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
@@ -246,10 +299,36 @@ theorem element_before_union_every_trace : ¬ Lemmas.element_before_union := by
   witness Traces.coerced
 
 set_option maxRecDepth 8000 in
-/-- **Over the model's non-redundant traces it holds**: Tamarin's reading.  The step that logged
-`Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged union adds the logged
-`KU(a)` before it, which contradicts the negated consequent. -/
+/-- **Over the model's non-redundant traces it holds**: Tamarin's reading, and `certify` proves
+it.  The step that logged `Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged
+union adds the logged `KU(a)` before it, which contradicts the negated consequent. -/
 theorem element_before_union :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
+  certify
+
+/-!
+The plan: the origin of `Sent`, the split, and the instance of the negated consequent.  The
+search splits the union once before, on `'c'` alone, when `a` has no sort yet; the proof does not
+need that split, and the plan does not keep it.
+-/
+
+/--
+info: certify: plan of 3 nodes, 1 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+set_option maxRecDepth 8000 in
+set_option tamalean.certifyStats true in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The same proof, step by step. -/
+example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b #k #i.
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
@@ -266,34 +345,24 @@ private def publicFormula : TraceFormula S :=
 example : Lemmas.public_element_before_union = ModuloTheory.Holds registry publicFormula := rfl
 
 set_option maxRecDepth 8000 in
-/-- The public element too, which needs no sort from the rule. -/
+/-- The public element too, which needs no sort from the rule: the first split gives it. -/
 theorem public_element_before_union :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b #k #i.
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i) := by
-  refute_enter
-  rstep (.kuImplicit unionPat ⟨1⟩)
-  certify_leaf
+  certify
+
+set_option maxRecDepth 8000 in
+/-- The other fresh element. -/
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All a b #k #i.
+        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(b) @ #j & #j < #i) := by
+  certify
 
 /-- Tamarin finds no trace for the negation; over every trace it has one. -/
 theorem union_before_element : Lemmas.union_before_element := by
   witness Traces.coerced
-
-/-!
-`certify` does not prove the lemma over the non-redundant traces yet: its search has no move for
-the split of a union, and a multiset model has no sources for the attacker's knowledge.
--/
-
-/--
-error: certify: no source for the attacker fact KU(mun(mun(~?0, ~?1), $c)) at #5
--/
-#guard_msgs (substring := true) in
-set_option maxRecDepth 8000 in
-example :
-    ModuloTheory.HoldsNonRedundant registry
-      (tamarinFormula All a b #k #i.
-        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
-  certify
 
 /-! ## A known union needs no known union of two of its elements -/
 
@@ -433,6 +502,22 @@ theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
 theorem part_before_union_nonRedundant :
     ¬ ModuloTheory.HoldsNonRedundant registry partFormula := fun h =>
   part_before_union_instance_nonRedundant fun dt hv hn => instance_of_part (h dt hv hn)
+
+/-!
+`certify` does not prove it: the search splits a union on the parts that denote elements, and
+`x` and `y` have no sort, so the split adds nothing.  The `KU` of a union is no goal of its own,
+as in Tamarin, so nothing is left to do.
+-/
+
+/--
+error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked
+-/
+#guard_msgs (substring := true) in
+set_option maxRecDepth 8000 in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
+  certify
 
 /-! ## The elimination on a concrete trace -/
 
