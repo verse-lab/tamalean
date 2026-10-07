@@ -19,6 +19,7 @@ import Tamalean.Test.Frontend.MinimalPSKSmoke
 import Tamalean.Test.Frontend.Signature
 import Tamalean.Test.Frontend.XorModel
 import Tamalean.Test.FullAttacker.FullRegistry
+import Tamalean.Test.FullAttacker.Bridge
 import Tamalean.Test.Redundancy.DeconstructionFirst
 import Tamalean.Test.Redundancy.FreshNames
 import Tamalean.Test.Redundancy.Merges
