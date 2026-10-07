@@ -317,7 +317,7 @@ goal, and nothing else is to be done.  The lemma is false (the attacker knows a 
 without sending it). -/
 
 /--
-info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or realize the leaf (`realize!`) and close it by hand
+info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or close the leaf in Lean's context (`grind_leaf`, or `realize` and by hand)
 dead end: nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
 ---
 info: ── constraint graph (happens-before order) ──

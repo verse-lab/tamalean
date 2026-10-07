@@ -17,7 +17,7 @@ in the info view.
 
 * `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
-  (built on `check_open`'s reflection front-end via `checkOpenCore … (deReflect := false)`).
+  (built on `check_open`'s reflection front-end, `openLeavesCore`).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
   tactic below needs.
 * `rstep r [using refs]` — apply one `Reduction`, leaving one subgoal per **surviving**
@@ -25,8 +25,8 @@ in the info view.
   checker's pruned semantics); backed by the verified `checkReductionPrunedR_step`.
 * `rclose [using refs]` — discharge the current leaf with the `contra` closer, via
   `checkPlanR_sound` at `.close .contra`.
-* `realize` / `realize!` — de-reflect the current leaf into ordinary Lean hypotheses
-  (`tv`, `iv`, `henv`); `realize!` then runs the fixed `omega/grind/simp_all` cocktail.
+* `realize` / `grind_leaf` (`LeafAutomation.lean`) — turn the current leaf into ordinary Lean
+  hypotheses; `grind_leaf` then closes it with `omega` and `grind`.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
@@ -238,7 +238,7 @@ def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
-`checkReductionPrunedR_step`'s `hcases` argument expects (mirrors `checkOpenCore`). -/
+`checkReductionPrunedR_step`'s `hcases` argument expects (mirrors `openLeavesCore`). -/
 def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr := do
   let ctxTy ← mkAppM ``Ctx #[sig]
   let P ← withLocalDeclD `l ctxTy fun l => do
@@ -621,8 +621,8 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
 non-redundant traces, with the hypothesis `hnonredundant`.  A lemma over every trace that the
 bridge does not take there is refused, as `tactic`'s goal. -/
 def refuteEnterCore (refsStx? : Option Syntax) (tactic : String := "refute_enter") :
-    TacticM Unit :=
-  checkOpenCore (partialLeaves := false) (deReflect := false) tactic refsStx? none
+    TacticM Unit := do
+  setGoals (← openLeavesCore tactic refsStx? none).toList
 
 /-! ## Greedy combinators
 
@@ -1353,11 +1353,6 @@ are the registry's `DefaultSources` alone, and sources certified only under the 
 are refused. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
-
-elab "realize" : tactic => leafPreludeStx
-elab "realize!" : tactic => do
-  leafPreludeStx
-  unless (← getGoals).isEmpty do leafCloserStx
 
 elab_rules : tactic
   | `(tactic| refute_enter $[using $refs]?) => refuteEnterCore (rawOf refs)

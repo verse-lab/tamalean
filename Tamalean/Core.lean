@@ -55,6 +55,7 @@ import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Leaves.Lemmas
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
