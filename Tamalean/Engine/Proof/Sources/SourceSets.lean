@@ -64,7 +64,26 @@ inductive DerivationShape where
   | extract (path : List (Nat × Nat))
   /-- `extract path`, then lift the position to `KU`. -/
   | extractLift (path : List (Nat × Nat))
+  /-- An extraction whose path may cross a symbol of the equational theory.  Ingredient 0 is
+  `Out o`, the others the keys' `KU`: `irecv`, then one deconstruction step per element of
+  `path`, down to `KD` of the position.  An element is the index of a rule in the registry, and
+  the keys that are the rule's `KU` premises, in the rule's order, where the term it
+  deconstructs does not determine them: their indices among the ingredient facts after the
+  output.  A projection or a decryption names none.  A deconstruction rule of the theory does:
+  `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]`, with `x` the current term and `y` a key, cancels
+  `y` out of the sum.  The step takes `KD` of the current term to `KD` of what the rule
+  concludes at that instance. -/
+  | extractModulo (path : List (Nat × List Nat))
+  /-- `extractModulo path`, then lift the position to `KU`. -/
+  | extractLiftModulo (path : List (Nat × List Nat))
   deriving DecidableEq, Repr
+
+/-- The shape is an extraction modulo the equations: its path may cross a symbol of the theory.
+The certificates of the recorded derivations (`DerivationSound.lean`) are for the other
+shapes. -/
+def DerivationShape.modulo : DerivationShape → Bool
+  | .extractModulo _ | .extractLiftModulo _ => true
+  | _ => false
 
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
@@ -132,6 +151,15 @@ This is the data the checker reads; its certificate is `RefinedSources.Sound`. -
 structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
   alternatives : Ctx Sig → Option (List (FactSourceCase Sig))
 
+/-- **A refinement with further cases in front of its own**, where it gives any.  The cases
+`extra` need not cover anything: a list that covers still covers with more cases
+(`RefinedSources.Sound.withCases`).  They are for cases that say more than the covering ones,
+such as a recorded derivation, and that the search should try first. -/
+def RefinedSources.withCases {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (R : RefinedSources registry F) (extra : Ctx Sig → List (FactSourceCase Sig)) :
+    RefinedSources registry F where
+  alternatives := fun ctx => (R.alternatives ctx).map (extra ctx ++ ·)
+
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules.  A user
 refinement may additionally attach a transitive AND-OR refinement; raw sources leave that
 field empty and retain the immediate producer behaviour.  This is the data the checker reads;
@@ -182,6 +210,16 @@ structure SourceRefinement (registry : GRuleRegistry Sig) where
   (`Search.lastResortMoves`).  For schemas whose cases a search rarely needs, such as the
   extracted cases of `KU` of a constructor application (`ConstructorSources`). -/
   lastResort : Bool := false
+
+/-- **A schema with further cases in front of its refinements' own**
+(`RefinedSources.withCases`), given the matcher substitution: the rules, the pattern and the
+search hint stay. -/
+def SourceRefinement.withCases {registry : GRuleRegistry Sig} (r : SourceRefinement registry)
+    (extra : Bindings Sig → Ctx Sig → List (FactSourceCase Sig)) : SourceRefinement registry where
+  pattern := r.pattern
+  sourcesFor := fun σ =>
+    { r.sourcesFor σ with refined := (r.sourcesFor σ).refined.map (·.withCases (extra σ)) }
+  lastResort := r.lastResort
 
 /-- Try one source-refinement schema against `F`. Matcher soundness transports
 the schema's instantiated source set to the exact dependent type

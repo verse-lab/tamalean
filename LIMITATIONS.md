@@ -148,8 +148,9 @@ A case may name the derivation it stands for (`FactSourceCase.derivation`, a
 `DerivationShape`): how the attacker gets the queried fact from the ingredient
 facts. No checker reads it, and a case without one is no error: it covers its
 fact without saying how the fact comes about. A list of refinements whose every
-case records a derivation has a second certificate, `ExactSources`
-(`DerivationSound.lean`, §3), which no tactic reads yet either.
+case records a derivation that crosses no symbol of an equational theory has a
+second certificate, `ExactSources` (`DerivationSound.lean`, §3), which no
+tactic reads yet either.
 
 Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
@@ -309,6 +310,24 @@ the other sources name no derivation: the unanchored generic ones
 sources from the analyses over every rule, and the hand-written sources of the
 Diffie–Hellman case study.
 
+The exposure sources of the two xor models (LAK06 and the pair-gap test) have,
+in front of the analysis's cases, the cases *extracted from the outputs of the
+step that generated the name* (`TheoryExtraction.ownOutputCases`,
+`Tamalean/Engine/Proof/Sources/TheoryExtraction.lean`): the output the context
+records for that step, `KU` of every key crossed to reach the name in it, and
+the derivation along that path. The path may cross a sum: the key is then the
+sibling, cancelled by the theory's deconstruction rule `d_xor_0`
+(`Xor.cancelMoves`), and the derivation is a shape modulo the equations
+(`DerivationShape.extractModulo`, `extractLiftModulo`), whose steps name their
+rule and the keys that are its `KU` premises. These cases do not cover: the
+attacker can cancel a summand without knowing it (from `KU` of the sum and `KD`
+of the summand, with `d_xor_1`), and a name can leave through another step's
+output. So the analysis's cases stay, without a derivation, and the list keeps
+its covering certificate, since more cases keep a cover
+(`SourceRefinement.Sound.withCases`). A proof refutes both kinds of case; a
+trace is built from a leaf that an extracted case solved. A model states the
+moves through its theory's symbols as data (`TheoryMove`); only xor has them.
+
 `DerivationShape.steps` (`Derivation.lean`) runs a recorded derivation on a
 ground instance and returns the attacker's steps as witness steps, which the
 witness check replays (`Tamalean/Test/Sources/Derivations.lean`). The steps
@@ -318,8 +337,12 @@ is built from public names, a known fact is not derived again, and an
 extraction that would conclude a `KD` after the `KU` of the same term gives no
 steps. Where the criteria include the fresh-names criterion
 (`CriteriaData.freshNames`), an extraction to `KD` of a term without a fresh
-name becomes the construction of its `KU` from public names. This is data,
-which attack extraction assembles (§6).
+name becomes the construction of its `KU` from public names. A step of a path
+modulo the equations is the rule's instance at the current term and the named
+keys, and it reaches what that instance concludes after normalization, which
+is no argument of the current term: `d_xor_0` at `<~s, ~t> ⊕ ~m` and the key
+`~m` reaches `<~s, ~t>` (`Tamalean/Test/Sources/DerivationsXor.lean`). This is
+data, which attack extraction assembles (§6).
 
 That the steps run is a theorem (`DerivationShape.run_sound`,
 `DerivationSound.lean`), proved for each shape of derivation. From a state that
@@ -331,8 +354,9 @@ and meets the criteria on single steps (no `coerce` of a transparent
 application; under the fresh-names criterion no `KD` of a term without a fresh
 name). The run ends in a state that yields the queried fact, and the knowledge
 `run` returns agrees with that state. A case that records a derivation has
-this as its certificate (`FactSourceCase.DerivationSound`), a list of sources
-whose every case records one is *exact* (`SourceRefinement.Exact`, the class
+this as its certificate (`FactSourceCase.DerivationSound`), unless the
+derivation is one modulo the equations (below); a list of sources
+whose every case has it is *exact* (`SourceRefinement.Exact`, the class
 `ExactSources`), and the frontend registers the instance for the sources it
 derives (`derivedDefaultSourcesStructural_exact`), so MinimalPSK and the model
 read from `minimal.spthy` have it and prove nothing for it
@@ -367,8 +391,14 @@ and what it does not say:
   `ExactSources`: that a trace built from an open leaf is a valid non-redundant
   trace is still decided by the kernel on each trace (§6), not proved once;
 - the cases that record no derivation (above) have no certificate, so the
-  sources of the Diffie–Hellman and xor case studies are not exact; and the
-  theory-deconstruction rules of an equational builtin are no step of a path.
+  sources of the Diffie–Hellman and xor case studies are not exact;
+- **the shapes modulo the equations have no certificate.** `run_sound`,
+  `FactSourceCase.derivationSound` and `RefinedSources.exact_of_recorded` take
+  the hypothesis that the shape is none of them (`DerivationShape.modulo`). A
+  step of a theory-deconstruction rule reaches a term that is no argument of
+  the one it deconstructs, which the proof for an extraction uses, and a model
+  with such rules has no structural normalizer. `run` still checks each such
+  step at the instance, and the kernel checks the trace built from them.
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. Non-projectable producer conclusions retain argument equalities;
@@ -699,7 +729,8 @@ Limitations:
   recorded facts are equated only when the rule has a single pattern that
   either can be an instance of (§4), so two instances that differ in a
   parameter which occurs only in facts the rule has two such patterns for stay
-  two (and no trace is built from a leaf that has them); the equations are
+  two in the leaf (the construction of a trace then takes them for one,
+  parameter by parameter: attack extraction, below); the equations are
   kept, not substituted, so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
   chase of its own; and a branch in which one `Fr` fact is consumed at two
@@ -747,7 +778,11 @@ Limitations:
   called an attack. The construction is untrusted, and nothing is proved about
   it: the instance of each step and the source case that solved each attacker
   fact are recovered from the leaf's path; a variable the leaf leaves open
-  becomes a fresh name of the attacker's own, or a public name; and the
+  becomes a fresh name of the attacker's own, or a public name; two instances
+  of one rule at steps the leaf identifies are taken for one instance,
+  parameter by parameter (`instanceEquations`: the search equates the facts
+  they record only where the rule has one pattern for a fact, above, and the
+  leaf's certificate has each instance's parameters in order); and the
   attacker's steps are the derivations the source cases record (§3), each
   message derived once. When a leaf gives no trace, the report names the first
   constraint the construction could not meet, and the leaf stays a candidate.
@@ -761,9 +796,28 @@ Limitations:
   path (`Tamalean/Test/Search/AttackExtraction.lean`).
   Its limits:
   - a fact that a source case without a recorded derivation solved (§3) is
-    reported as unverifiable. A model with an equational builtin has no
-    derived sources, so its leaves give no trace: the attacks on the xor
-    models remain witnesses written out by hand;
+    reported as unverifiable;
+  - **over an equational builtin, one attack so far.** A model with a builtin
+    has no derived sources. `certify` finds Tamarin's attack on the xor
+    pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
+    `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
+    checks modulo xor in about 40 ms), from the extracted cases of that model's
+    source (§3). The rule has three `Fr` premises and two outputs, so its
+    instances at one step are among those the search leaves two and the
+    construction takes for one. The search takes about half a minute there: it
+    explores every branch before a trace is built, the moves for a leaf that is
+    not yet a trace lengthen the branches that end at a bound, and the branches
+    in which a fresh name would be a sum are not closed. The other traces over
+    a builtin remain witnesses
+    written out by hand. LAK06's `executable` and the attack on its
+    `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
+    `KU(h(…))`, for which a model with a builtin has no source (the exposure
+    source refines `KU` of an honest fresh name only), and the attack also needs
+    the reader's nonce chosen as a sum of others, an equation no move solves
+    for a variable. `dh.spthy`'s `exec` stops likewise at `KU` of a signature,
+    which its sources decline there (at the default fuel the search runs out
+    first), and the Diffie–Hellman sources record no derivation and have no
+    moves through `exp`;
   - a leaf at a bound or out of fuel is tried like any other, and usually has
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the
@@ -783,7 +837,9 @@ Limitations:
   have logged. What still has neither a closer nor a move that ends:
   - two instances of one rule at one step that differ in a parameter which
     occurs only in premises, actions or conclusions the rule has two patterns
-    for that no clash tells apart;
+    for that no clash tells apart: the leaf keeps them two, and a trace is
+    built from it only if they agree position by position (attack extraction,
+    above);
   - a linear fact that two steps consume and one step concludes, with no fresh
     name to identify the two: the move there does not converge, and the search
     runs out of fuel;

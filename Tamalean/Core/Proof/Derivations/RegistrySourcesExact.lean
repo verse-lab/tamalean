@@ -27,10 +27,12 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The cases record their derivations -/
 
-/-- Every extracted case of a compound query records its derivation. -/
+/-- Every extracted case of a compound query records its derivation, which is no extraction
+modulo the equations. -/
 theorem compoundKDCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (t : Sig.GTermPattern)
-    (ctx : Ctx Sig) : ∀ c ∈ compoundKDCases registry axioms t ctx, c.derivation.isSome = true := by
+    (ctx : Ctx Sig) : ∀ c ∈ compoundKDCases registry axioms t ctx,
+      ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   simp only [compoundKDCases, List.mem_flatMap] at hc
   obtain ⟨lr, -, fp, -, hc⟩ := hc
@@ -42,25 +44,28 @@ theorem compoundKDCases_recorded (registry : GRuleRegistry Sig)
       split at hq
       · cases hq
       · cases hq
-        rfl
+        exact ⟨_, rfl, rfl⟩
   | _ => simp at hc
 
 /-- Every case of `KU` of a constructor application records its derivation. -/
 theorem compoundKUCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym)
     (args : List Sig.GTermPattern) (ctx : Ctx Sig) :
-    ∀ c ∈ compoundKUCases registry axioms f args ctx, c.derivation.isSome = true := by
+    ∀ c ∈ compoundKUCases registry axioms f args ctx,
+      ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
-  · rfl
+  · exact ⟨_, rfl, rfl⟩
   · exact compoundKDCases_recorded registry axioms _ ctx c hc
 
-/-- Every derived case of an honest fresh name records its derivation. -/
+/-- Every derived case of an honest fresh name records its derivation, which is no extraction
+modulo the equations when `shape` gives none. -/
 theorem freshKDCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (t : Sig.GTermPattern)
     (R : GLawfulProtocolRule Sig) (slot : TimeMetaId) (ctx : Ctx Sig)
-    (shape : List (Nat × Nat) → DerivationShape) :
-    ∀ c ∈ freshKDCases registry axioms t R slot ctx shape, c.derivation.isSome = true := by
+    (shape : List (Nat × Nat) → DerivationShape) (hshape : ∀ p, (shape p).modulo = false) :
+    ∀ c ∈ freshKDCases registry axioms t R slot ctx shape,
+      ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   simp only [freshKDCases, List.mem_flatMap] at hc
   obtain ⟨lr, -, fp, -, hc⟩ := hc
@@ -71,10 +76,10 @@ theorem freshKDCases_recorded (registry : GRuleRegistry Sig)
       split at hq
       · split at hq
         · cases hq
-          rfl
+          exact ⟨_, rfl, hshape _⟩
         · cases hq
       · cases hq
-        rfl
+        exact ⟨_, rfl, hshape _⟩
   | _ => simp at hc
 
 /-! ## The refinements are exact -/
@@ -134,7 +139,7 @@ theorem derivedFreshKD_along_exact (hatomOK : collectAtomicOK registry axioms at
   obtain ⟨sr, -, hsr⟩ := Option.bind_eq_some_iff.mp h'
   split at hsr
   · cases hsr
-    exact freshKDCases_recorded registry axioms t _ _ ctx _ c hc
+    exact freshKDCases_recorded registry axioms t _ _ ctx _ (fun _ => rfl) c hc
   · cases hsr
 
 /-- The flattened atomic `KU` source is exact. -/
@@ -150,7 +155,7 @@ theorem derivedFreshKUFlat_along_exact (hatomOK : collectAtomicOK registry axiom
   obtain ⟨sr, -, hsr⟩ := Option.bind_eq_some_iff.mp h'
   split at hsr
   · cases hsr
-    exact freshKDCases_recorded registry axioms t _ _ ctx _ c hc
+    exact freshKDCases_recorded registry axioms t _ _ ctx _ (fun _ => rfl) c hc
   · cases hsr
 
 end Refinements
@@ -172,7 +177,7 @@ theorem anchoredKUFlat_along_exact (registry : GRuleRegistry Sig) (hstd : regist
                     derivation := some .construct }] = some cases := h
   cases h'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl <;> rfl
+  rcases hc with rfl | rfl <;> exact ⟨_, rfl, rfl⟩
 
 end Tamalean.Core.DerivedSources.Keyed
 
@@ -198,7 +203,7 @@ theorem anchoredKDRefined_exact (registry : GRuleRegistry Sig) (hstd : registry.
   cases h'
   simp only [anchoredKDCases, List.mem_singleton] at hc
   subst hc
-  rfl
+  exact ⟨_, rfl, rfl⟩
 
 /-- The anchored `KD` schema of an output is exact. -/
 theorem anchoredKDSchema_exact (registry : GRuleRegistry Sig) (hstd : registry.Standard)

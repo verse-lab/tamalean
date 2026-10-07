@@ -24,7 +24,8 @@ down, on MinimalPSK:
   trace can be built from it.  Nonce secrecy without its escape (`DeadEnds.lean`) has the key
   registered for the responder and for the reveal, and in `minimal.spthy`'s `executable` the
   initiator and the responder each chase their `!Psk`: bare `certify` prints the attack on the
-  first, and proves the second by the 17-step happy path.
+  first, and proves the second by the 17-step happy path;
+* **the instances of one step**, which the construction makes agree where the search did not.
 
 The redundancy criteria on a witness (`Witness.nonRedundantB`), which the kernel evaluates for an
 attack on a lemma over non-redundant traces, are tested in
@@ -358,5 +359,38 @@ info: 'Tamalean.Test.Search.AttackExtraction.executable' depends on axioms: [pro
 -/
 #guard_msgs in
 #print axioms executable
+
+/-! ## The instances of one step
+
+Two steps the leaf identifies are one step of a trace, and the certificate of the leaf has an
+instance of the rule for each.  The search equates what the two record, fact by fact, where the
+rule has a single pattern for a fact (`Reduction.conclusionEq`, `Reduction.instanceEq`): the two
+`registerPsk` steps above.  A parameter that occurs only in facts the rule has several patterns
+for, one of three `Fr` premises and one of two outputs say, gets no equation, and the later
+instance would leave it a name of its own (the xor pair gap, `Tamalean/Test/Attacker/XorGap.lean`).
+So the construction equates the instances parameter by parameter
+(`SolvedForm.instanceEquations`), and the valuation reads the equations with the leaf's.  Here
+two instances of `registerPsk`, at `#0` and `#5`. -/
+
+section Instances
+
+open Tamalean.Examples.Minimal.Pattern
+
+private def twoInstances : SolvedForm.Certificate protocolSig :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, registerPsk, [mv 7, mv 1, mv 8]⟩] }
+
+/-- With `#0 = #5` in the leaf, the parameters that differ are equated. -/
+example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
+    [.eqTerm (mv 0) (mv 7), .eqTerm (mv 2) (mv 8)] := by decide +kernel
+
+/-- Two steps the leaf keeps apart are two instances. -/
+example : SolvedForm.instanceEquations [] twoInstances = [] := by decide +kernel
+
+/-- So are two steps of two rules. -/
+example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
+    { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, revealPsk, [mv 7, mv 1, mv 8]⟩] } =
+    [] := by decide +kernel
+
+end Instances
 
 end Tamalean.Test.Search.AttackExtraction

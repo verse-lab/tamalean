@@ -83,6 +83,7 @@ private def shape : Option DerivationShape → Option (String × List (String ×
   | some (.extract p) => some ("extract", p.map fun s => (registry.names[s.1]?.getD "?", s.2))
   | some (.extractLift p) =>
       some ("extractLift", p.map fun s => (registry.names[s.1]?.getD "?", s.2))
+  | some (.extractModulo _) | some (.extractLiftModulo _) => some ("modulo", [])
 
 /-- The steps replay after `pre`, and the state then holds `fact`. -/
 private def runsTo (pre : List (StepD S)) (steps : Option (List (StepD S)))

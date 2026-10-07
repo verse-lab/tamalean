@@ -1,5 +1,6 @@
 import Tamalean.Examples.Xor.Carrier
 import Tamalean.Theories.Xor.Exposure
+import Tamalean.Theories.Xor.Extraction
 
 /-!
 # LAK06's carrier, for the generic exposure analysis
@@ -15,11 +16,18 @@ its argument, which is why the key `~k`, output only under `h`, stays secret.
 
 Nothing here is a proof about the protocol: the model supplies the analysis's result as data,
 checked by `decide`, and registers the resulting source as its default.
+
+The analysis's cases cover, and say only that an output exposes the name.  In front of them the
+source has the cases extracted from the outputs of the step that generated the name
+(`TheoryExtraction.ownOutputCases`, with xor's moves `Xor.cancelMoves`): they record how the
+attacker gets the name out of the output, for the trace `certify` builds from a leaf.  The
+reader's challenge is its own output, and the tag's nonce is projected out of the tag's reply.
 -/
 
 namespace Tamalean.Examples.Xor.LAK06.ExposureLaw
 
-open Tamalean.Core Tamalean.Core.Exposure Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
+open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.TheoryExtraction
+open Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- The open positions, read off the theory and the destructor equations: both arguments of
 `xor` (`zero` has none), and the positions `fst(pair(x, y)) = x` and `snd(pair(x, y)) = y`
@@ -53,12 +61,15 @@ theorem table_valid :
   decide
 
 /-- **The exposure source** for this model: every `KU` query, refined when its term is an
-honest fresh name. -/
+honest fresh name, by the cases extracted from its step's outputs and then the analysis's. -/
 def source : SourceRefinement registry :=
-  tableSources registry xorOpen law consts payload registry_frFromFresh table table_valid
+  (tableSources registry xorOpen law consts payload registry_frFromFresh table
+    table_valid).withCases
+    (ownOutputCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))
 
 theorem source_sound : source.Sound :=
-  tableSources_sound registry xorOpen law consts payload registry_frFromFresh table table_valid
+  (tableSources_sound registry xorOpen law consts payload registry_frFromFresh table
+    table_valid).withCases _
 
 /-- The default sources for LAK06's registry: the exposure source, which matches every `KU`
 fact. -/

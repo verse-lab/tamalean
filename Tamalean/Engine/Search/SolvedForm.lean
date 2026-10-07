@@ -22,7 +22,8 @@ the branches left after pruning, so the replay prunes too.
 
 **The construction** (`build`):
 
-1. *The valuation.*  The context's definitions first (`ctxDefs`, `resolveN`).  A variable they
+1. *The valuation.*  The context's definitions first (`ctxDefs`, `resolveN`), with the
+   equations that make the instances of one step agree (`instanceEquations`).  A variable they
    leave open goes to a new fresh name when it is fresh-sorted or unsorted, and to a new public
    name when it is public-sorted.  The names are distinct and occur nowhere in the context or in
    the rules.  A message variable nothing constrains is thus a name of the attacker's own, as in
@@ -517,6 +518,34 @@ def constraintSlots : Constraint Sig → List Nat
       [s.val]
   | .termCondition _ => []
 
+/-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
+with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes
+them for one instance of the rule, parameter by parameter: where the patterns of a parameter
+differ, it equates them.
+
+The search equates what two such instances record itself, fact by fact (`Reduction.conclusionEq`,
+`Reduction.instanceEq`), where the rule has a single pattern that a recorded fact can be an
+instance of: a context records that a fact is a premise, an action or a conclusion of a step,
+not which one.  A parameter that occurs only in facts with several candidate patterns, such as
+one of three `Fr` premises and one of two outputs, gets no equation there.  The later instance
+leaves it open, the valuation would give it a name of its own, and the step would have two
+instances.  The certificate has what the context lacks, each instance with its parameters in
+order, so the construction can equate by position.
+
+The equations go to the valuation with the leaf's, which reads them as definitions where it can
+(`ctxDefs`).  Like everything here they are a guess, which the witness check decides: two
+instances that are one step under a symmetry of the rule's facts are equated wrongly, and the
+leaf then gives no trace. -/
+def instanceEquations (ctx : Ctx Sig) (cert : Certificate Sig) : Ctx Sig :=
+  let cls := slotClasses ctx
+  cert.nodes.zipIdx.flatMap fun (n, i) =>
+    match (cert.nodes.take i).find? fun m =>
+        classRep cls m.slot.val == classRep cls n.slot.val && decide (m.rule = n.rule) with
+    | some first =>
+        (first.params.zip n.params).filterMap fun (p, q) =>
+          if p = q then none else some (Constraint.eqTerm p q)
+    | none => []
+
 /-- **A class of slots, instantiated**: its steps, the facts the context places in the state
 there, and the actions it observes there. -/
 structure Group (Sig : GProtocolSignature) where
@@ -874,7 +903,7 @@ one, and whether it violates the lemma. -/
 def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
   let cert ← certificate registry refs leaf
-  let ctx := leaf.ctx
+  let ctx := instanceEquations leaf.ctx cert ++ leaf.ctx
   let T := registry.theory
   let tv := valuation registry ctx
   let gs ← groups registry ctx cert tv
