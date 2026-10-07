@@ -70,6 +70,23 @@ register_option tamalean.leanLeaves.verbose : Bool := {
   descr := "experiment: log every failure of a prelude or closer in full"
 }
 
+/-- Measure, for every open leaf, the kernel's evaluation of the reflected closer on it and which
+of its disjuncts fire (on by default).  Both are instrumentation: switch them off to time the
+method itself. -/
+register_option tamalean.leanLeaves.measure : Bool := {
+  defValue := true
+  descr := "experiment: also evaluate the reflected closer on every open leaf, for comparison"
+}
+
+/-- Route by the oracle's verdict: a leaf whose first firing disjunct of the reflected closer is
+`atomDistinct` or a criteria pattern (the classes Lean's automation does not close) goes to the
+reflected closer at once, without a prelude or a closer being tried.  What a production version
+would do with a hint in the plan. -/
+register_option tamalean.leanLeaves.route : Bool := {
+  defValue := false
+  descr := "experiment: leaves of the classes that resist go straight to the reflected closer"
+}
+
 /-- The heartbeat budget of one closer on one leaf, in the unit of `maxHeartbeats`. -/
 register_option tamalean.leanLeaves.heartbeats : Nat := {
   defValue := 400000
@@ -136,6 +153,8 @@ structure Cfg where
   strict : Bool
   dump : String
   heartbeats : Nat
+  measure : Bool := true
+  route : Bool := false
 
 def Cfg.read (mode? : Option String := none) : CoreM Cfg := do
   let o ← getOptions
@@ -146,7 +165,9 @@ def Cfg.read (mode? : Option String := none) : CoreM Cfg := do
     tryAll := tamalean.leanLeaves.tryAll.get o
     strict := tamalean.leanLeaves.strict.get o
     dump := tamalean.leanLeaves.dump.get o
-    heartbeats := tamalean.leanLeaves.heartbeats.get o }
+    heartbeats := tamalean.leanLeaves.heartbeats.get o
+    measure := tamalean.leanLeaves.measure.get o
+    route := tamalean.leanLeaves.route.get o }
 
 def Cfg.dumps (cfg : Cfg) (k : Nat) : Bool :=
   cfg.dump == "all" || (cfg.dump.splitOn ",").contains (toString k)
@@ -280,7 +301,8 @@ def closeLeaf (tools : Tools) (cfg : Cfg) (idx : Nat) (info : String)
     (sig registry D R dt lit refsExpr : Expr) (refsStx? : Option Syntax) (fuel : Nat)
     (overEveryTrace : Bool) : TacticM (Expr × LeafResult) := do
   let mut res : LeafResult := { idx, info }
-  let (reflOk, reflMs) ← reflectedCloserMs sig registry D lit
+  let (reflOk, reflMs) ← if cfg.measure then reflectedCloserMs sig registry D lit
+    else pure (false, 0)
   res := { res with reflMs }
   -- the statement, closed
   let dtTy ← inferType dt
@@ -305,10 +327,16 @@ def closeLeaf (tools : Tools) (cfg : Cfg) (idx : Nat) (info : String)
   -- the prelude
   setGoals [g]
   let prelude ← tools.findPrelude cfg.prelude
-  let (pok, pms, phb, pnote) ← timed (cfg.heartbeats * 4) prelude
+  -- the oracle's verdict: the first disjunct of the reflected closer that fires
+  let first := ((info.splitOn "all=").getD 1 "").splitOn "," |>.headD ""
+  let routed := cfg.route && (first == "atomDistinct" || first.startsWith "pattern")
+  let (pok, pms, phb, pnote) ← if routed then pure (true, 0, 0, "")
+    else timed (cfg.heartbeats * 4) prelude
   res := { res with preludeMs := pms, preludeHb := phb }
   let mut closed := false
-  if !pok then
+  if routed then
+    res := { res with closedBy := "FALLBACK(routed)" }
+  else if !pok then
     res := { res with closedBy := s!"FALLBACK(prelude-failed{pnote})" }
   else if (← getGoals).isEmpty then
     closed := true
@@ -347,6 +375,9 @@ def closeLeaf (tools : Tools) (cfg : Cfg) (idx : Nat) (info : String)
     -- cut is closed by a search from it
     let m' ← mkFreshExprMVarAt {} {} stmt .syntheticOpaque
     let (fvars, g') ← m'.mvarId!.introNP n
+    let reflOk ← if cfg.measure then pure reflOk
+      else if routed then pure true
+      else pure (← reflectedCloserMs sig registry D lit).1
     if reflOk then
       g'.withContext do
         closeWithPlan g' sig registry (.fvar fvars[0]!) lit fvars[1]! fvars[2]! refsExpr
@@ -402,9 +433,11 @@ def leanLeavesCurrentLeaf (tools : Tools) (tacticName : String) (cfg : Cfg) (ref
     let t₀ ← IO.monoMsNow
     let data ← if mode.cuts then
         evalLeaves (← mkAppM ``leavesDataCut #[registry, refsExpr, D, mkNatLit fuel, pm, lm,
-          mkApp2 (mkConst ``PlanCut.mk) (mkNatLit mode.suffix) (mkConst mode.drop), ctx])
+          mkApp2 (mkConst ``PlanCut.mk) (mkNatLit mode.suffix) (mkConst mode.drop),
+          toExpr (cfg.measure || cfg.route), ctx])
       else
-        evalLeaves (← mkAppM ``leavesData #[registry, refsExpr, D, mkNatLit fuel, pm, lm, ctx])
+        evalLeaves (← mkAppM ``leavesData
+          #[registry, refsExpr, D, mkNatLit fuel, pm, lm, toExpr (cfg.measure || cfg.route), ctx])
     let some planD := data.plan
       | throwError "{tacticName}: {data.report} (the experiment only handles goals `certify` \
           proves by a plan)"

@@ -119,7 +119,7 @@ structure PlanCut where
 kernel checks, and `report` (on success) says how many nodes the search's plan had. -/
 def leavesDataCut (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (pm lm : CloserSet) (cut : PlanCut) (ctx : Ctx Sig) : LeavesD :=
+    (pm lm : CloserSet) (cut : PlanCut) (measure : Bool) (ctx : Ctx Sig) : LeavesD :=
   match goGreedyMinA registry refs D fuel ctx {} with
   | .none =>
       { plan := .none, leaves := [], ctxs := .none, nodes := 0, report := "the search failed" }
@@ -136,9 +136,11 @@ def leavesDataCut (registry : GRuleRegistry Sig)
           { plan := .none, leaves := [], ctxs := .none, nodes := 0,
             report := "the plan could not be encoded" }
       | some d =>
-          { plan := some d, leaves := openLeafInfo registry refs D pm lm ctx plan,
-            ctxs := (openLeafCtxs registry refs D pm lm ctx plan).mapM
-              fun leaf => leaf.mapM (encCon registry),
+          let leafCtxs := openLeafCtxs registry refs D pm lm ctx plan
+          { plan := some d,
+            leaves := if measure then openLeafInfo registry refs D pm lm ctx plan
+              else leafCtxs.map fun c => s!"size={c.length} all=unmeasured",
+            ctxs := leafCtxs.mapM fun leaf => leaf.mapM (encCon registry),
             nodes := planSize plan, report := s!"{planSize full}" }
 
 end Tamalean.Test.LeanLeaves

@@ -90,6 +90,7 @@ partial def openLeafInfo (registry : GRuleRegistry Sig)
   | .close _ =>
       if closerM lm registry D ctx then []
       else [s!"size={ctx.length} all={",".intercalate (firing registry D ctx)}"]
+  -- (evaluates every disjunct on every open leaf: for the statistics only, see `leavesData`)
   | .reduce r cases =>
       match checkReductionR registry refs D ctx r with
       | none => []
@@ -169,7 +170,7 @@ structure LeavesD where
 /-- Run `certify`'s search from `ctx`, and prepare its plan for `checkPlanLeavesM pm lm`. -/
 def leavesData (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (pm lm : CloserSet) (ctx : Ctx Sig) : LeavesD :=
+    (pm lm : CloserSet) (measure : Bool) (ctx : Ctx Sig) : LeavesD :=
   match synthPlanE registry refs D fuel ctx with
   | .error _ =>
       { plan := none, leaves := [], ctxs := none, nodes := 0, report := "the search failed" }
@@ -180,9 +181,12 @@ def leavesData (registry : GRuleRegistry Sig)
           { plan := none, leaves := [], ctxs := none, nodes := 0,
             report := "the plan could not be encoded" }
       | some d =>
-          { plan := some d, leaves := openLeafInfo registry refs D pm lm ctx plan',
-            ctxs := (openLeafCtxs registry refs D pm lm ctx plan').mapM
-              fun leaf => leaf.mapM (encCon registry),
+          let leafCtxs := openLeafCtxs registry refs D pm lm ctx plan'
+          { plan := some d,
+            -- which disjuncts of the reflected closer fire on each leaf: only when measuring
+            leaves := if measure then openLeafInfo registry refs D pm lm ctx plan'
+              else leafCtxs.map fun c => s!"size={c.length} all=unmeasured",
+            ctxs := leafCtxs.mapM fun leaf => leaf.mapM (encCon registry),
             nodes := planSize plan', report := "" }
 
 end Tamalean.Test.LeanLeaves
