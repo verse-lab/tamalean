@@ -70,12 +70,13 @@ def argVal (args : List Sig.GTerm) : Sig.TermValuation :=
   fun id => args.getD id.val (.const "")
 
 /-- The construction rule of the constructor `f`, as the default attacker has it
-(`AttackerRules.kuApplyRules`). -/
+(`AttackerRules.kuApplyRules`).  That `f` is a constructor (`_hf`) is what makes the rule
+constructor-only (`AttackerRules.kuApplyRule_constructorOnly`); validity does not need it. -/
 def AttackerRules.kuApply (Sig : GProtocolSignature) (f : Sig.FunSym)
-    (hf : Sig.isDestructor f = false) : GLawfulProtocolRule Sig where
+    (_hf : Sig.isDestructor f = false) : GLawfulProtocolRule Sig where
   rule := AttackerRules.kuApplyRule Sig f
   role := .attacker
-  valid := AttackerRules.kuApplyRule_valid Sig f hf
+  valid := AttackerRules.kuApplyRule_valid Sig f
 
 /-- The requirements on a transparent head, decided once per model: the head is argument-wise
 under the registry's normalizer, the registry has `coerce`, the construction rule `ku_f` and

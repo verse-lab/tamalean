@@ -197,8 +197,8 @@ and *normalized* evaluation agree on the two patterns involved.  That does not n
 normalizer to be the identity everywhere; it needs
 
 * the carrier to be the identity on **destructor-free** terms (`constructorStructural`);
-* the registry to be **variable-originating** (`groundedB`), so a step's normalized
-  valuation is destructor-free at every meta a conclusion or an action can mention; and
+* the registry to be **variable-originating and constructor-only** (`groundedB`), so a step's
+  normalized valuation is destructor-free at every meta a conclusion or an action can mention; and
 * the **query** to be constructor-built, so its occurrence in the trace pins its own
   metavariables to destructor-free normal forms;
 
@@ -311,7 +311,8 @@ theorem sharpActionGate_source_along {registry : GRuleRegistry Sig} {A : GAction
     ap.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = ap.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
   rcases sharpActionGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
-  · exact GStep.action_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside (fun f hf t ht =>
+  · exact GStep.action_evalT_eq_eval_norm hstr (hgr.rule hmem) (hgr.ruleConstructorOnly hmem)
+      htheory hside (fun f hf t ht =>
         reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hap
   · exact GActionPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun ap
       (GRuleRegistry.actionsArgwiseNormal_of_mem hreg hmem hap hhead) _
@@ -348,7 +349,8 @@ theorem sharpFactGate_source_along {registry : GRuleRegistry Sig} {F : GFactPatt
     fp.evalT registry.theory (fun m => registry.theory.normTerm (ra.valuation m))
       = fp.eval (fun m => registry.theory.normTerm (ra.valuation m)) := by
   rcases sharpFactGate_cases hgate with ⟨hstr, hgr, _⟩ | ⟨_, hreg⟩
-  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr _ hmem) htheory hside (fun f hf t ht =>
+  · exact GStep.conclusion_evalT_eq_eval_norm hstr (hgr.rule hmem) (hgr.ruleConstructorOnly hmem)
+      htheory hside (fun f hf t ht =>
         reachable_destructorFree_of_structural hstr hgr hpre f (hprem f hf) t ht) hfp
   · exact GFactPattern.evalT_eq_eval_norm_of_argwiseNormal _ hfun fp
       (GRuleRegistry.conclusionsArgwiseNormal_of_mem hreg hmem hfp hhead) _

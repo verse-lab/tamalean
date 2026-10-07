@@ -36,6 +36,15 @@ variable {Sig : GProtocolSignature}
 def names (registry : GRuleRegistry Sig) : List String :=
   registry.rules.map (·.name)
 
+/-- **Every rule of the registry is constructor-only**: no rule applies a destructor symbol, in
+any pattern (`GProtocolRule.constructorOnly`).  Rule validity asks it of protocol rules only
+(`GProtocolRule.valid`); for a whole registry it is this check.  The invariants that every term of
+a trace is destructor-free (`DestructorFree.lean`) and well-formed (`WellFormed.lean`) rest on it,
+through `GRuleRegistry.Grounded`, which includes it.  A registry the frontend generates passes it
+(`GRuleRegistry.constructorOnly_of_default`). -/
+def constructorOnlyB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all (·.rule.constructorOnly)
+
 end GRuleRegistry
 
 end Tamalean.Core

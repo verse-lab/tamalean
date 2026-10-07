@@ -782,14 +782,14 @@ theorem keyedPatternsOK_trivial (registry : GRuleRegistry Sig) :
     KeyedPatternsOK registry (fun _ => true) :=
   ⟨fun _ _ F _ => okFact_trivial F, fun _ _ _ _ => rfl⟩
 
-/-- Every rule of a registry is valid, hence constructor-only — so the carrier-wide gate's
-class satisfies all four promises unconditionally. -/
-theorem keyedPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+/-- In a constructor-only registry the carrier-wide gate's class satisfies all four promises. -/
+theorem keyedPatternsOK_constructorOnly {registry : GRuleRegistry Sig}
+    (hreg : registry.ConstructorOnly) :
     KeyedPatternsOK registry GTermPattern.constructorOnly :=
-  ⟨fun lr hlr F hF => rulePatternsOK_constructorOnly registry lr hlr F (Or.inl hF),
+  ⟨fun lr hlr F hF => rulePatternsOK_constructorOnly hreg lr hlr F (Or.inl hF),
    fun lr hlr p hp => by
      rcases hp with hp | hp | hp <;>
-       simpa using rulePatternsOK_constructorOnly registry lr hlr _ (Or.inr hp)⟩
+       simpa using rulePatternsOK_constructorOnly hreg lr hlr _ (Or.inr hp)⟩
 
 theorem KeyedPatternsOK.kd {registry : GRuleRegistry Sig} {ok : Sig.GTermPattern → Bool}
     (h : KeyedPatternsOK registry ok) : KDPatternsOK registry ok := by

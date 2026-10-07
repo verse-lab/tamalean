@@ -38,11 +38,12 @@ structure GTermSignature where
       free constructors.
 
       **Stage-1 limitation (no stuck terms):** destructor symbols may not occur
-      in any premise/action/conclusion pattern of any step — they exist only
-      inside rewrite rules, from which the attacker's deduction steps are
+      in any premise/action/conclusion pattern of a protocol rule
+      (`GProtocolRule.valid`), nor of the default attacker's rules — they exist
+      only inside rewrite rules, from which the attacker's deduction steps are
       generated.  A term like `fst(x)` with `x` not (known to be) a pair is
-      "stuck", and protocols cannot send stuck terms.  Under this restriction
-      the free term algebra is faithful to the equational semantics: every term
+      "stuck", and protocols cannot send stuck terms.  In a registry whose every
+      rule is constructor-only (`GRuleRegistry.constructorOnlyB`) every term
       occurring in a trace is constructor-built, hence already in normal form.
       Lifting this (terms modulo the rewrite system, variant-based matching) is
       a planned later stage. -/

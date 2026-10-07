@@ -8,7 +8,7 @@ import Tamalean.Engine.Proof.Sources.ConsumeBridge
 # The lineage cover: the registry checks
 
 The decidable registry checks of a lineage link (`lineageCoverCheck`) and of variable origination
-(`GRuleRegistry.groundedB`).  The proofs about these definitions are in `LineageCheckSound.lean`.
+and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these definitions are in `LineageCheckSound.lean`.
 -/
 
 namespace Tamalean.Core
@@ -19,9 +19,10 @@ variable {Sig : GProtocolSignature}
 -- The identity law, at a valuation that is destructor-free where it matters
 -- ============================================================================
 
-/-- Variable origination for a whole registry, as a `Bool` the gates can test. -/
+/-- `GRuleRegistry.Grounded` as a `Bool` the gates can test: every rule variable-originating, and
+the registry constructor-only (`constructorOnlyB`). -/
 def GRuleRegistry.groundedB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all (fun lr => lr.rule.grounded)
+  registry.rules.all (fun lr => lr.rule.grounded) && registry.constructorOnlyB
 
 /-! The fact gate (`CertCheck.certFactGate`) is the triple (carrier structural at
 constructors ∧ registry variable-originating ∧ query constructor-built) **or** the

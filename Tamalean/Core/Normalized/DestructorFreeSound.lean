@@ -360,11 +360,34 @@ theorem grounded_apply {rule : GProtocolRule Sig} (h : rule.grounded = true)
 
 end GProtocolRule
 
+/-- **The registry discipline the trace invariants rest on**: every rule is variable-originating
+(`GProtocolRule.grounded`), and every rule is constructor-only (`GRuleRegistry.ConstructorOnly`).
+Rule validity gives the second for protocol rules only (`GProtocolRule.valid`), so it is part of
+this check: a registry whose attacker applies a destructor symbol is no grounded registry, and
+its traces need not be destructor-free.  Decidable; `groundedB` is the check the checker's gates
+evaluate. -/
 def GRuleRegistry.Grounded (registry : GRuleRegistry Sig) : Prop :=
-  ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true
+  (∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true) ∧ registry.ConstructorOnly
 
 instance (registry : GRuleRegistry Sig) : Decidable registry.Grounded :=
-  inferInstanceAs (Decidable (∀ lr ∈ registry.rules, lr.rule.grounded = true))
+  inferInstanceAs (Decidable ((∀ lr ∈ registry.rules, lr.rule.grounded = true) ∧
+    registry.ConstructorOnly))
+
+/-- A rule of a grounded registry is variable-originating. -/
+theorem GRuleRegistry.Grounded.rule {registry : GRuleRegistry Sig} (h : registry.Grounded)
+    {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules) : lr.rule.grounded = true :=
+  h.1 lr hlr
+
+/-- A grounded registry is constructor-only. -/
+theorem GRuleRegistry.Grounded.constructorOnly {registry : GRuleRegistry Sig}
+    (h : registry.Grounded) : registry.ConstructorOnly :=
+  h.2
+
+/-- A rule of a grounded registry is constructor-only. -/
+theorem GRuleRegistry.Grounded.ruleConstructorOnly {registry : GRuleRegistry Sig}
+    (h : registry.Grounded) {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules) :
+    lr.rule.constructorOnly = true :=
+  h.2 lr hlr
 
 -- ============================================================================
 -- §7  One step, with the valuation normalized
@@ -507,7 +530,7 @@ theorem GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
   have hmem : ra.lawfulRule ∈ registry.rules := by cases h with | mk _ _ hmem _ _ _ => exact hmem
   have hside : ra.sideConditionsHold := by cases h with | mk _ _ _ _ hside _ => exact hside
   exact GStep.conclusion_destructorFree (hT ▸ hpres) (hT ▸ hrefl)
-    (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid) (hgr _ hmem) hside
+    (hgr.ruleConstructorOnly hmem) (hgr.rule hmem) hside
     (h.premise_destructorFree hs)
 
 theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig}
@@ -520,7 +543,7 @@ theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig}
   have hmem : ra.lawfulRule ∈ registry.rules := by cases h with | mk _ _ hmem _ _ _ => exact hmem
   have hside : ra.sideConditionsHold := by cases h with | mk _ _ _ _ hside _ => exact hside
   exact GStep.label_destructorFree (hT ▸ hpres) (hT ▸ hrefl)
-    (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid) (hgr _ hmem) hside
+    (hgr.ruleConstructorOnly hmem) (hgr.rule hmem) hside
     (h.premise_destructorFree hs)
 
 /-- **The invariant is preserved by every transition.** -/
@@ -568,7 +591,8 @@ theorem GSteps.destructorFree {registry : GRuleRegistry Sig}
 
 /-- **L2 — every term reachable in a trace is destructor-free**, from
 
-* `hgr`  — the registry is variable-originating (decidable, true of every shipped rule);
+* `hgr`  — the registry is variable-originating and constructor-only (decidable, true of every
+  registry the frontend generates);
 * `hpres` — the normalizer never *creates* a destructor occurrence;
 * `hrefl` — the normalizer never hides a destructor occurrence **that a metavariable of a
   constructor-built pattern still carries in its own normal form**.
@@ -598,7 +622,8 @@ theorem trace_destructorFree {registry : GRuleRegistry Sig}
   (hpre.destructorFree hpres hrefl hgr initialState_destructorFree).2
 
 /-- **The form the migration consumes.**  *Two* hypotheses: the registry is
-variable-originating, and its normalizer is structural at constructor symbols — which is
+variable-originating and constructor-only, and its normalizer is structural at constructor
+symbols — which is
 exactly what a carrier built from a certified `RTheory` hands over (§11).  Nothing is
 assumed about what the normalizer does at destructor symbols. -/
 theorem reachable_destructorFree_of_structural {registry : GRuleRegistry Sig}
@@ -838,14 +863,15 @@ theorem defaultAttackerRules_grounded
 
 end AttackerRules
 
-/-- A registry built the standard way is variable-originating as soon as the protocol's
-own rules are (a `decide` per protocol). -/
+/-- A registry built the standard way is grounded as soon as the protocol's own rules are
+variable-originating and constructor-only (a `decide` per protocol). -/
 theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
-    (hproto : ∀ lr ∈ protoRules, lr.rule.grounded = true) : registry.Grounded := by
-  intro lr hlr
+    (hproto : ∀ lr ∈ protoRules, lr.rule.grounded = true)
+    (hprotoCo : ∀ lr ∈ protoRules, lr.rule.constructorOnly = true) : registry.Grounded := by
+  refine ⟨fun lr hlr => ?_, GRuleRegistry.constructorOnly_of_default hrules hprotoCo⟩
   rw [hrules, List.mem_append] at hlr
   rcases hlr with h | h
   · exact AttackerRules.defaultAttackerRules_grounded Sig axioms thys unions lr h
