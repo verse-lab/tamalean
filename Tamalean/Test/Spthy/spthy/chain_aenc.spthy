@@ -1,0 +1,27 @@
+/*
+  Asymmetric encryption, with a reveal of the long-term key: a test model for the chain
+  reductions (Tamalean/Test/Checker/KdChains.lean).  The key of the deconstruction rule for
+  `adec` is `sk`, which is no argument of the carrier `aenc(m, pk(sk))`.  Tamarin 1.10.0
+  verifies `secret` (5 steps; 13 with `--open-chains=0`) and falsifies `secret_no_escape`.
+*/
+theory ChainAenc
+begin
+
+builtins: asymmetric-encryption
+
+rule Register:
+  [ Fr(~ltk) ] --> [ !Ltk($A, ~ltk), !Pk($A, pk(~ltk)), Out(pk(~ltk)) ]
+
+rule Reveal:
+  [ !Ltk(A, ltk) ] --[ Reveal(A) ]-> [ Out(ltk) ]
+
+rule Send:
+  [ Fr(~n), !Pk(B, pkB) ] --[ Secret(B, ~n) ]-> [ Out(aenc(~n, pkB)) ]
+
+lemma secret:
+  "All B n #i. Secret(B, n) @ i ==> not (Ex #j. K(n) @ j) | (Ex #r. Reveal(B) @ r)"
+
+lemma secret_no_escape:
+  "All B n #i. Secret(B, n) @ i ==> not (Ex #j. K(n) @ j)"
+
+end
