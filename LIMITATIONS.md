@@ -467,12 +467,48 @@ MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
 
-What is not covered: a model over an equational builtin whose law for the swap is
-not proved; models over xor and Diffie-Hellman pass the decided check, and their
-knowledge's origin is given (`KUOrigin.of_normalConstruction`). A lemma that mentions `KU` is not stuck-invariant (the simulation
-logs `KU` differently; §8). And no tactic states a lemma over the full registry:
-lemmas, those read from a `.spthy` file included, are stated over the registry, and
-the bridge carries the stuck-invariant ones over.
+What is not covered: a lemma that mentions `KU` is not stuck-invariant (the simulation logs
+`KU` differently; §8).
+
+**The tactics take a lemma stated against the full attacker**
+(`ModuloTheory.Holds registry.withDestructorConstructions φ`, or `TraceFormula.Holds`
+over it). `certify`, `certify_all_traces`, `check`, `check_open`, `refute_enter` and
+the step tactics carry it to the registry's attacker through the bridge first, and
+go on from there as with a lemma over the registry (§8). They find the model's
+requirements as an instance, `FullAttackerRequirements`
+(`Tamalean/Core/FullAttacker/Instance.lean`), which the frontend declares for every
+model it generates: without an equational builtin, over multiset union, over xor and
+over Diffie-Hellman, with ground equations or without (for a model with ground
+equations, for it and for `baseRegistry`, the model without them). Most of the check
+holds of every registry built the standard way, the default attacker's rules and then
+protocol rules (`okB_of_default`), so the kernel decides only what reads the model's
+protocol rules and destructor equations; a model with ground equations decides it once,
+for `baseRegistry`, and carries it over to the model, whose rules are the same
+(`okB_of_sameRules`). The declaration costs, in instructions retired by `lean` on the
+model's file, 0.44·10⁹ on MinimalPSK's (+1.7 %), 0.18·10⁹ on LAK06's (+1 %) and
+1.2·10⁹ on `dh.spthy`'s (+4.6 %, for its two registries), and nothing in the files that
+use the model. The side condition is decided by the kernel when
+the goal is entered. A lemma the bridge does not take is refused before any search,
+naming the part that fails: `KU`, a time point no action guards, a formula that is
+not closed, a destructor in a term (by name), a quantifier over public names, or the
+model. A model without the instance is one that failed the requirements, whose reason
+the frontend records as a `FullAttackerDiagnostic`, with the parts of `okB` that fail
+(`DestructorConstructions.checks`; no model the frontend accepts fails them so far), or
+a registry built by hand without the instance. The
+refusal points to the statement against the registry's attacker, and, for a formula
+the bridge to non-redundant traces does not take either, to `certify_all_traces` or
+to the statement over non-redundant traces. An exists-trace lemma against the full
+attacker, and the negation of a lemma, need no condition: `certify` builds the trace
+against the registry's attacker and lifts it by the inclusion. Where its search shows
+that the registry's attacker has no such trace, it says that this says nothing about
+the full attacker unless the bridge takes the formula, and `witness` checks a trace
+written against the full registry directly, stuck terms included.
+`Tamalean/Test/FullAttacker/Tactics.lean` proves this way, against the full attacker,
+MinimalPSK's lemmas, two of the signing model, one of a multiset model, LAK06's
+`helpingSecrecy`, one of a model over xor with `builtins: signing`, `dh.spthy`'s
+`ni_agreement_init` and `forward_secrecy`, and one of `minimal.spthy`, and pins every
+refusal. The property DSL and the `.spthy` reader
+still state lemmas over the registry.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
@@ -1606,7 +1642,8 @@ readings may differ:
 hand (`check`, `check_open`, `check_open_partial`, `refute_enter` and the step
 tactics) search and check over non-redundant traces only. A statement over
 non-redundant traces is entered as it is, and a lemma over every trace is taken
-there through the bridge. Where the bridge does not apply (the formula mentions
+there through the bridge; a lemma against the full attacker is taken to the
+registry's attacker first, through the bridge to it (§3). Where the bridge does not apply (the formula mentions
 `KU`, has a time point no action guards, or is not closed; or the model
 declares no criteria), the tactic refuses the goal at once, before any search,
 and names the reason and two ways forward:
