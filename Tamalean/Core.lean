@@ -75,6 +75,7 @@ import Tamalean.Core.FullAttacker.Origin
 import Tamalean.Core.FullAttacker.Union
 import Tamalean.Core.FullAttacker.Simulation
 import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.FullAttacker.Instance
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound

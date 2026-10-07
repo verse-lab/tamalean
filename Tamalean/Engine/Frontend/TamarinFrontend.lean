@@ -23,7 +23,10 @@ redundancy criteria and its default sources: for a model without an equational b
 whose registry checks pass, the sources derived from the registry (`emitDerivedSources`); for a
 model over multiset union, the sources of the exposure analysis (`emitExposureSources`).  For
 any other registry it records why as a `SourcesDiagnostic` instance, and logs it only under
-`set_option tamalean.sourcesInfo true`, so a build stays quiet.
+`set_option tamalean.sourcesInfo true`, so a build stays quiet.  Every model that meets them also
+gets the requirements of the bridge to its full attacker, which also applies destructors, decided
+by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
+a `FullAttackerDiagnostic` instance.  Neither changes a statement.
 
 Surface conventions:
 * public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes;
@@ -1351,6 +1354,129 @@ def emitExposureSources (registry unions : String)
   emitCmd (s!"instance : Tamalean.Core.CertifiedSources [{source}] :=\n" ++
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; exact {ns}.tableSources_sound {args}⟩")
 
+/-! ## The requirements of the bridge to the full attacker -/
+
+/-- **No requirements of the bridge to the full attacker for `registry`**, since `why`: register the
+reason as the registry's `FullAttackerDiagnostic`, which the tactics' refusal of a lemma stated
+against its full attacker repeats. -/
+def noFullAttacker (registry why : String) : CommandElabM Unit :=
+  emitCmd s!"instance : Tamalean.Core.FullAttackerDiagnostic {registry} := ⟨{why.quote}⟩"
+
+/-- The opacity proof the frontend's carriers take (every destructor symbol is opaque to the
+base theory, or every symbol of the theory is no destructor), by cases on the symbols. -/
+def opacityProof : String :=
+  "(by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))"
+
+/-- **The proofs of the bridge's two laws for the carrier the frontend builds**: that it reads the
+destructor equations (`GTheory.DestructorNormal`) and where the attacker's knowledge comes from
+(`DestructorConstructions.KUOrigin`), for a model over the equational builtin `theory` (`none`:
+without one) and, with `ground`, with a layer of ground equations on top.
+
+* Without a builtin and over multiset union, the theory does not cancel, and the origin is the
+  roots' (`KUOrigin.of_roots`), from the carrier's no-cancellation law, whose lemma takes the
+  arguments of the `DestructorNormal` lemma: `GTheory.destructorNormal_ofRTheoryCS` /
+  `…_withGround`, `…_withDestructors_theory` / `…_withGround_theory`.
+* Over xor or Diffie-Hellman the theory cancels, and the origin is the model's normal-construction
+  evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`), which the frontend
+  declares with the redundancy criteria; the laws are the theory's
+  (`Tamalean.Theories.Xor.Swap.destructorNormal`, `Tamalean.Theories.DHGroup.Swap.destructorNormal`,
+  and their `…_withGround` for a ground layer on top).
+* An equational builtin the bridge has no law for: the reason, as an error. -/
+def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : String) :
+    Except String (String × String) :=
+  let roots (normal noCancel args : String) : Except String (String × String) :=
+    .ok (s!"Tamalean.Core.GTheory.{normal} {args}",
+      s!"fun hok => Tamalean.Core.DestructorConstructions.KUOrigin.of_roots hok\n" ++
+        s!"    (Tamalean.Core.GTheory.{noCancel} {args})")
+  let cancel (normal : String) : Except String (String × String) :=
+    .ok (normal, "fun _ => Tamalean.Core.DestructorConstructions.KUOrigin.of_normalConstruction " ++
+      s!"{registry}NormalConstruction")
+  let groundArgs := "_ _ _ _ _ _ _ (by decide) (by decide)"
+  match theory, ground with
+  | none, false => roots "destructorNormal_ofRTheoryCS" "noCancel_ofRTheoryCS"
+      s!"_ _ _\n    {opacityProof}"
+  | none, true => roots "destructorNormal_withGround" "noCancel_withGround"
+      s!"{groundArgs} (fun _ => rfl)"
+  | some "multiset", false =>
+      roots "destructorNormal_withDestructors_theory" "noCancel_withDestructors_theory"
+        s!"_ _ _ _ (by decide)\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
+  | some "multiset", true =>
+      roots "destructorNormal_withGround_theory" "noCancel_withGround_theory"
+        s!"{groundArgs}\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
+  | some "xor", false =>
+      cancel "_root_.Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)"
+  | some "diffie-hellman", false =>
+      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal _ _ _\n" ++
+        s!"    {opacityProof} (by decide)")
+  | some "diffie-hellman", true =>
+      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _\n" ++
+        s!"    {opacityProof} (by decide) _ _ _ (by decide)")
+  | some "xor", true =>
+      cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_withGround _ _ _ _ rfl rfl " ++
+        "(by decide)\n    _ _ _ (by decide)")
+  | some other, _ => .error s!"the bridge to the full attacker has no law for the equational \
+      builtin `{other}`"
+
+/-- **The requirements of the bridge to the full attacker**
+(`DestructorConstructions.Requirements`), as the instance `FullAttackerRequirements` the tactics
+find: `{registry}FullAttacker`, with the carrier's laws from `fullAttackerProofs` (`theory`,
+`ground`).  Its check (`DestructorConstructions.okB`) is read off the registry's shape, the default
+attacker's rules and then protocol rules (`okB_of_default`), and the kernel decides what is left,
+which reads the protocol rules and the destructor equations only (`okRestB`).  With
+`sameRulesAs`, the check is carried over from that registry's requirements, whose rules are the
+same (`okB_of_sameRules`), and only its part that reads the normalizer is decided: a model with
+ground equations decides it once, for `baseRegistry`.  A carrier over a cancelling theory takes
+the model's normal-construction evidence, which must have been declared.
+Elaborated synchronously, so that a failure is caught here; the model then gets the reason as its
+`FullAttackerDiagnostic` instead, with the requirements that fail
+(`DestructorConstructions.checks`), evaluated by the compiled code.  Returns whether it
+declared the instance. -/
+def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool := false)
+    (sameRulesAs : Option String := none) : CommandElabM Bool := do
+  if let .error why := fullAttackerProofs theory ground registry then
+    noFullAttacker registry why
+    return false
+  let .ok (normal, origin) := fullAttackerProofs theory ground registry | return false
+  let cancels := theory == some "xor" || theory == some "diffie-hellman"
+  let evidence := s!"{registry}NormalConstruction"
+  if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
+    noFullAttacker registry s!"the model has the equational builtin `{theory.getD ""}`, whose \
+      constructions cancel, and the frontend has no normal-construction evidence for it \
+      (`{evidence}`), which says where the attacker's knowledge comes from"
+    return false
+  let name := s!"{registry}FullAttacker"
+  -- the check: carried over from a registry with the same rules, or read off the registry's
+  -- shape with what is left of it decided by the kernel, or, should that not elaborate, the whole
+  -- of it decided by the kernel
+  let okProofs := match sameRulesAs with
+    | some other => ["Tamalean.Core.DestructorConstructions.okB_of_sameRules " ++
+        s!"{other}FullAttacker.ok rfl rfl (by decide +kernel)"]
+    | none => ["Tamalean.Core.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
+        "by decide +kernel"]
+  let mut ok := false
+  for okProof in okProofs do
+    unless ok do
+      ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"def {name} : Tamalean.Core.DestructorConstructions.Requirements {registry} where\n" ++
+        "  destructors := destructors\n" ++
+        s!"  ok := {okProof}\n" ++
+        s!"  normal := {normal}\n" ++
+        s!"  origin := {origin}")
+  if ok then
+    emitCmd s!"instance : Tamalean.Core.FullAttackerRequirements {registry} := ⟨{name}⟩"
+    return true
+  let failed : List String ← do
+    try
+      liftTermElabM do
+        evalStrings (← elabGenerated s!"((Tamalean.Core.DestructorConstructions.checks \
+          {registry} destructors).filter (!·.2)).map (·.1)")
+    catch _ => pure []
+  noFullAttacker registry <| if failed.isEmpty then
+      "the frontend could not prove the model's requirements for the bridge to the full attacker"
+    else "the model fails these of its requirements for the bridge to the full attacker: " ++
+      "; ".intercalate failed
+  return false
+
 /-- The registry's flag that every rule is constructor-only (`GRuleRegistry.constructorOnly`), set
 to `true` and proved once, here: the default attacker is constructor-only and the model's rules are
 protocol rules (`GRuleRegistry.rules_constructorOnly_of_default_protocol`).  The checker's gates
@@ -1443,6 +1569,11 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     | _, _ =>
         noDerivedSources "baseRegistry" (builtinWhy tables)
         noDerivedSources "registry" (builtinWhy tables)
+  -- The requirements of the bridge to the full attacker: the model's, over the carrier with the
+  -- ground equations, and `baseRegistry`'s.
+  let baseOk ← emitFullAttacker "baseRegistry" tables.theory
+  discard <| emitFullAttacker "registry" tables.theory (ground := true)
+    (sameRulesAs := if baseOk then some "baseRegistry" else none)
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
 implicit pairing's. -/
@@ -1628,6 +1759,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     | some proofs, some (_, carrier) =>
         emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
     | _, _ => noDerivedSources "registry" (builtinWhy tables)
+  -- The requirements of the bridge to its full attacker, for the tactics.
+  discard <| emitFullAttacker "registry" tables.theory
   emitCmd s!"end {nm}"
   return tables
 
