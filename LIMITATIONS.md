@@ -368,9 +368,10 @@ under `k`. Tamalean's default attacker cannot: it has no construction rule for a
 destructor (`kuApplyRules` skips them), and every term of a trace is
 destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). For the
 lemmas Tamarin accepts this makes no difference, which is proved for every model
-that meets the bridge's requirements (below; only models without an equational
-builtin or ground equations can): no protocol pattern contains a destructor, so
-such a term can be replaced by a public name that occurs nowhere else. Such a construction rule would be a lawful rule: rule validity
+that meets the bridge's requirements (below; models without an equational
+builtin can, with or without ground equations): no protocol pattern contains a
+destructor, so such a term can be replaced by a public name that occurs nowhere
+else. Such a construction rule would be a lawful rule: rule validity
 (`GProtocolRule.valid`) asks constructor-only patterns of protocol rules only,
 and that every rule of a registry is constructor-only is the registry's check
 (`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
@@ -399,9 +400,11 @@ The converse is proved for the *stuck-invariant* formulas
 actions, closed, every term pattern constructor-only, no message quantifier over
 public names; Tamarin's wellformedness check asks the last two of every lemma), on
 a model that meets `DestructorConstructions.Requirements`, decided per model by the
-kernel: a structural normalizer that reads the model's destructor equations, the
-requirements of deconstruction before construction, `pub`, constructor-only side
-conditions, and a closed walk from the top of every destructor equation. Such a
+kernel: a normalizer that reads the model's destructor equations and has, at
+constructors, no equation but its ground ones (`GTheory.DestructorNormal`); the
+attacker's rules the only ones concluding knowledge, with `coerce` and `pub`; fresh
+names from `fr` only; constructor-only rules and side conditions; and a closed walk
+from the top of every destructor equation. Such a
 lemma holds against the full attacker exactly when it holds against the
 registry's, and has a witness against the one exactly when it has one against the
 other, over normalized traces and modulo the equations
@@ -411,15 +414,19 @@ simulates a trace of the full registry by one of the registry (`Simulation.lean`
 every stuck term is swapped with a public constant that occurs nowhere else, which
 `pub` builds, and a destructor construction that reduces is replaced by the walk
 down its equation, through the deconstruction rules where the attacker received
-the term and through his knowledge of the arguments where he built it. MinimalPSK
-and `minimal.spthy` meet the requirements, and their lemmas hold against the full
-attacker (`Tamalean/Test/FullAttacker/Bridge.lean`).
+the term and through his knowledge of the arguments where he built it. A ground
+equation (`verify(sign(m, k), m, pk(k)) = true`) needs no case of its own: the
+construction at its head (`c_verify`) is a rule of the registry, fired at the
+swapped values, and the swap keeps the instances of the equation's left-hand side
+and only those, so the step concludes the swapped normal form, `true` or the
+unreduced check. MinimalPSK, `minimal.spthy` and a model with `builtins: signing`
+meet the requirements, and their lemmas hold against the full attacker
+(`Tamalean/Test/FullAttacker/Bridge.lean`).
 
 What is not covered: models with an equational builtin (Diffie-Hellman, xor,
 multiset), whose normalizers sort the arguments of AC symbols, so that the swap
-would have to be renormalized and the walk would have to follow cancellations, and
-models with ground equations, whose normalizer is not structural; they fail the
-requirements. A lemma that mentions `KU` is not stuck-invariant (the simulation
+would have to be renormalized and the walk would have to follow cancellations;
+they fail the requirements, with or without ground equations. A lemma that mentions `KU` is not stuck-invariant (the simulation
 logs `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.
