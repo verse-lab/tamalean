@@ -6,9 +6,11 @@ import Tamalean.Test.Frontend.Builtins
 import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Theories.Xor.Swap
+import Tamalean.Examples.Xor
+import Tamalean.Test.Attacker.XorGap
 
 /-!
-# The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and a signing model
+# The bridge to the full attacker, on MinimalPSK, `minimal.spthy`, and models with ground equations, over multiset union and over xor
 
 The bridge (`Tamalean/Core/FullAttacker/Bridge.lean`): a lemma whose formula is stuck-invariant
 holds against the full attacker, which also applies destructors, exactly when it holds against the
@@ -26,10 +28,14 @@ here:
   `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
   (`GTheory.destructorNormal_withGround`), and two of its lemmas, proved by `certify`, hold
   against the full attacker;
-* **models over a theory whose constructions cancel**: xor and Diffie-Hellman models pass the
-  decided check, with or without a ground equation; over xor the carrier meets the swap's law and
-  the attacker's knowledge comes from the normal-construction evidence the frontend emits
-  (`DestructorConstructions.KUOrigin.of_normalConstruction`);
+* **so do models over multiset union** (`GTheory.destructorNormal_withDestructors_theory`), whose
+  two lemmas hold against the full attacker;
+* **and models over xor**, whose constructions cancel: the carrier meets the swap's law
+  (`Tamalean.Theories.Xor.Swap.destructorNormal`), and the attacker's knowledge comes from the
+  normal-construction evidence the frontend emits
+  (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The LAK06 case study meets the
+  requirements, and its `noninjectiveagreementTAG` holds against the full attacker.
+  Diffie-Hellman models pass the decided check, with or without a ground equation;
 * **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`",
   which the full attacker satisfies and the registry's cannot, fails the side condition.
 -/
@@ -262,21 +268,64 @@ example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbXor.regi
 example : DestructorConstructions.okB Tamalean.Test.Frontend.GroundEquations.GrDH.registry
     Tamalean.Test.Frontend.GroundEquations.GrDH.destructors = true := by decide +kernel
 
-/-- **xor: the swap's law.**  The frontend's carrier for a model over xor meets it, with xor's two
-symbols as its theory (`Tamalean.Theories.Xor.Swap.swapLaw`): the swap followed by normalization
-is a renaming of its normal forms. -/
-example : Tamalean.Test.Frontend.Builtins.FbXor.registry.theory.SwapLaw
-    (fun f => !(Tamalean.Theories.Xor.xorTheory Tamalean.Test.Frontend.Builtins.FbXor.Fun.xor
-      Tamalean.Test.Frontend.Builtins.FbXor.Fun.zero).isOpaque f) [] :=
-  Tamalean.Theories.Xor.Swap.swapLaw _ _ _ _ rfl rfl (by decide)
+/-! ## Models over xor
 
-/-- **Where the attacker's knowledge comes from, over xor**: from the frontend's evidence for the
-normal-construction criterion (`DestructorConstructions.KUOrigin.of_normalConstruction`).  xor
-cancels, so the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`, without knowing `m`
-and `k` or having received the encryption; then `d_xor` gives him its `KD`. -/
-example : DestructorConstructions.KUOrigin Tamalean.Test.Frontend.Builtins.FbXor.registry :=
-  DestructorConstructions.KUOrigin.of_normalConstruction
+xor cancels (`x ⊕ x = 0`), so the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`,
+without knowing `m` and `k` or having received the encryption.  Where his knowledge comes from is
+then the normal-construction evidence the frontend emits for the model: `d_xor` gives him the
+`KD` of the encryption (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier
+reads the destructor equations, and its only equations at constructors are xor's, which meet the
+swap's law (`Tamalean.Theories.Xor.Swap.destructorNormal`). -/
+
+section Xor
+
+/-- **The frontend's xor test model meets the requirements.** -/
+def xorRequirements :
+    DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbXor.registry where
+  destructors := Tamalean.Test.Frontend.Builtins.FbXor.destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
+
+/-- **Tamarin's model of the xor deconstruction gap meets the requirements too**
+(`Tamalean/Test/Attacker/XorGap.lean`). -/
+def pairGapRequirements :
+    DestructorConstructions.Requirements Tamalean.Test.Attacker.XorPairGap.registry where
+  destructors := Tamalean.Test.Attacker.XorPairGap.destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
+    Tamalean.Test.Attacker.XorPairGap.registryNormalConstruction
+
+open Tamalean.Examples.Xor.LAK06 in
+/-- **The LAK06 case study meets the requirements**: the check is decided by the kernel, the
+carrier is the destructor layer over xor, and the knowledge's origin is the model's
+normal-construction evidence. -/
+def lakRequirements : DestructorConstructions.Requirements registry where
+  destructors := destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
+
+/-- **LAK06's `noninjectiveagreementTAG` holds against the full attacker**, from its proof against
+the registry's, through the bridge: the tag's commitment is matched by the reader's run also when
+the attacker applies `fst` and `snd` to terms that are no pairs. -/
+theorem lak_noninjectiveagreementTAG_full :
+    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
+      Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds lakRequirements (by decide)
+    Tamalean.Examples.Xor.Lemmas.noninjectiveagreementTAG
+
+/-- Both directions: the lemma holds against the full attacker exactly when it holds against the
+registry's. -/
+example : ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
+      Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula ↔
+    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry
+      Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
+  ModuloTheory.holds_withDestructorConstructions_iff lakRequirements (by decide)
+
+end Xor
 
 /-! ## What the bridge does not cover -/
 
@@ -316,5 +365,13 @@ info: 'Tamalean.Test.FullAttacker.Bridge.ms_key_secret_full' depends on axioms: 
 -/
 #guard_msgs in
 #print axioms ms_key_secret_full
+
+/--
+info: 'Tamalean.Test.FullAttacker.Bridge.lak_noninjectiveagreementTAG_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms lak_noninjectiveagreementTAG_full
 
 end Tamalean.Test.FullAttacker.Bridge

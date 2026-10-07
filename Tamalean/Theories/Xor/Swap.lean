@@ -19,9 +19,14 @@ map of terms that commutes with the theory's symbols (`GTheory.SwapLaw.theory`).
 * **The carrier's law** (`Xor.Swap.swapLaw`): the frontend's carrier for a model over xor, the
   destructor layer over xor, meets `GTheory.SwapLaw` with xor's two symbols as its theory.
 
-xor cancels (`x ⊕ x = 0`), so the carrier has no `GTheory.TheoryRoots`, and a model over xor does
-not yet meet the bridge's requirements: the walk of the simulation would have to follow the
-cancellations back.  This file is the renaming's half.
+* **The carrier reads its destructor equations** (`Xor.Swap.destructorNormal`), and its only
+  equations at constructors are xor's: `GTheory.DestructorNormal`, the normalizer's part of the
+  bridge's requirements.
+
+xor cancels (`x ⊕ x = 0`), so the carrier has no `GTheory.TheoryRoots`: the attacker can know a term
+without knowing its arguments or having received it.  Where his knowledge comes from then is the
+other part of the requirements, which the normal-construction evidence the frontend emits for a
+model over xor gives (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
 
 namespace Tamalean.Theories.Xor
@@ -214,5 +219,27 @@ theorem Swap.swapLaw (hxd : Sig.isDestructor xr = false) (hzd : Sig.isDestructor
       rintro g (rfl | rfl) <;> simp [xorTheory]
     exact Swap.swap_theory xr zr D hd (fun g hg => hβ g (hTh g hg)) f
       (by simpa [xorTheory] using hf) args hargs
+
+/-- **The frontend's carrier for a model over xor reads its destructor equations, and its only
+equations at constructors are xor's** (`GTheory.DestructorNormal`): the destructor layer reads the
+equations (`GTheory.dest_withDestructors`; xor is opaque at every destructor), and xor meets the
+swap's law (`Swap.swapLaw`). -/
+theorem Swap.destructorNormal (hxd : Sig.isDestructor xr = false)
+    (hzd : Sig.isDestructor zr = false)
+    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) D
+      (xorTheory_composable xr zr) hd)).DestructorNormal D :=
+  GTheory.destructorNormal_withDestructors _ D _ hd
+    (fun f hf => by
+      cases h : (xorTheory xr zr).isOpaque f with
+      | true => rfl
+      | false =>
+          have : f = xr ∨ f = zr := by
+            have h' : (!(xorTheory xr zr).isOpaque f) = true := by rw [h]; rfl
+            simpa [xorTheory] using h'
+          rcases this with rfl | rfl
+          · rw [hxd] at hf; cases hf
+          · rw [hzd] at hf; cases hf)
+    ⟨_, _, Swap.swapLaw xr zr D hd hxd hzd hDd⟩
 
 end Tamalean.Theories.Xor

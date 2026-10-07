@@ -433,19 +433,24 @@ unreduced check. Over multiset union the swapped normal form is renormalized (th
 union's normal forms are sorted, and a swapped one need not be); since the union's
 normal form depends only on the multiset of its elements, normalizing before or
 after the swap gives the same result (`RTheory.UnionAt.swap_theory`), and the
-union never cancels, so the walk is unchanged. MinimalPSK, `minimal.spthy`, a model
-with `builtins: signing` and one with `builtins: multiset` meet the requirements,
-and their lemmas hold against the full attacker
-(`Tamalean/Test/FullAttacker/Bridge.lean`).
+union never cancels, so the walk is unchanged. Over xor the swapped normal form is
+renormalized too, and normalizing before or after the swap gives the same result
+because a sum's normal form depends only on the parities of its summands' counts
+(`Tamalean.Theories.Xor.Swap.swap_theory`); xor cancels, and the walk takes the
+deconstruction steps of `KUOrigin.of_normalConstruction` before the covering rule.
+MinimalPSK, `minimal.spthy`, a model with `builtins: signing`, one with
+`builtins: multiset`, the LAK06 case study and two other models over xor meet the
+requirements, and their lemmas hold against the full attacker
+(`Tamalean/Test/FullAttacker/Bridge.lean`; for LAK06, `noninjectiveagreementTAG`).
 
-What is not covered: models over xor or Diffie-Hellman, whose constructions
-cancel (`x ⊕ x = 0`, `(g^a)^(a⁻¹) = g`), so the attacker can know a term without
-knowing its arguments or having received it. They pass the check, with or without
-ground equations, and the knowledge's origin follows the cancellations back
-(`KUOrigin.of_normalConstruction`); for xor the swap's law is proved too
-(`Tamalean.Theories.Xor.Swap.swapLaw`), so the swap followed by normalization is a
-renaming of its normal forms, but the requirements are not yet assembled for a
-model, and for Diffie-Hellman the group's law is not proved. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
+What is not covered: models over Diffie-Hellman, whose constructions cancel too
+(`(g^a)^(a⁻¹) = g`). They pass the check, with or without ground equations, and
+the knowledge's origin follows the cancellations back
+(`KUOrigin.of_normalConstruction`), but the group's law for the swap is not
+proved, so the swap followed by normalization is not known to be a renaming of
+their normal forms. Nor are models over xor with ground equations: the carrier's
+law is proved for the destructor layer over xor (`Tamalean.Theories.Xor.Swap.destructorNormal`),
+not for a ground layer over it. A lemma that mentions `KU` is not stuck-invariant (the simulation logs
 `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.

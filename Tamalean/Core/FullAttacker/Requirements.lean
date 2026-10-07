@@ -565,6 +565,45 @@ theorem GTheory.noCancel_withDestructors_theory (R : RTheory Sig.toGTermSignatur
   have h := GTheory.laws_withDestructors_theory R D hc hd hDd hRd hU
   ⟨_, _, h.2.1, h.2.2.1, h.2.2.2⟩
 
+/-! ### Carriers with a theory that cancels -/
+
+/-- **The destructor layer over a base reads its destructor equations**, when the base is opaque
+at every destructor: at a destructor applied to normal arguments, the normal form is the
+application itself or the instance of an equation's right-hand side whose left-hand side the
+arguments match. -/
+theorem GTheory.dest_withDestructors (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true) :
+    ∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
+      (∀ a ∈ args, (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm a = a) →
+        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func d args) =
+            .func d args ∨
+          ∃ r ∈ D.rules, r.head = d ∧ ∃ σ : Sig.TermValuation, args = r.args.map (·.eval σ) ∧
+            (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func d args) =
+              r.rhs.eval σ := by
+  intro d hdes args hargs
+  have hn : ∀ t, (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm t =
+      norm (destrTop R D) t := fun _ => rfl
+  simp only [hn] at hargs ⊢
+  have hmap : args.map (norm (destrTop R D)) = args := by
+    conv_rhs => rw [← List.map_id args]
+    exact List.map_congr_left hargs
+  rw [norm_func, hmap]
+  exact destrTop_cases R D (hRd d hdes) fun a ha =>
+    canon_c_to_r R D (hargs a ha ▸ canon_norm (destrTop_topCanon R D hc hd) a)
+
+/-- **The carrier the frontend builds for a model over a builtin theory and no ground equations**
+(the destructor layer over the theory) reads its destructor equations; with the theory's law for
+the swap, it meets `GTheory.DestructorNormal`.  Used for xor, whose constructions cancel, so that
+`GTheory.destructorNormal_withDestructors_theory` does not apply. -/
+theorem GTheory.destructorNormal_withDestructors (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
+    (hlaw : ∃ (Th : Sig.FunSym → Bool) (G : List (GRewriteRule Sig.toGTermSignature)),
+      (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).SwapLaw Th G) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).DestructorNormal D :=
+  ⟨GTheory.dest_withDestructors R D hc hd hRd, hlaw⟩
+
 namespace DestructorConstructions
 
 open DeconstructionFirst
