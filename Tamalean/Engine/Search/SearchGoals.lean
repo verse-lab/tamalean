@@ -1,4 +1,5 @@
 import Tamalean.Engine.Search.RefutationSearch
+import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.RefutationGraph
 
 /-!
@@ -634,8 +635,8 @@ trace."
 
 /-- One node action of the greedy search, encoded. -/
 inductive NodeStep where
-  /-- The leaf closes at once, by this plan (`closingPlan?`). -/
-  | closes (plan : Checker.PlanD)
+  /-- The leaf closes at once, by this plan (`closingPlan?`), with explicit leaves. -/
+  | closes (plan : LeafPlanData)
   /-- The first accepted move. -/
   | move (r : Checker.RedD)
   /-- No move is accepted; `report` says why (`nodeFailure`). -/
@@ -649,9 +650,9 @@ def nodeStep (registry : GRuleRegistry Sig)
     Except String NodeStep :=
   match closingPlan? registry refs ctx with
   | some p =>
-      match Checker.encodePlan registry p with
-      | some d => .ok (.closes d)
-      | none => .error "the closing plan could not be encoded"
+      match leafPlanData registry refs D .lean ctx p with
+      | .ok d => .ok (.closes d)
+      | .error e => .error s!"the closing plan: {e}"
   | none =>
       match acceptedMoves registry refs D ctx {} with
       | (r, _) :: _ =>
@@ -682,9 +683,10 @@ def nodeDeadEnd? (registry : GRuleRegistry Sig)
       let f := nodeFailure registry refs D ctx
       some (f.deadEnd.headline registry ctx f.others)
 
-/-- `Outline`, encoded; a stuck leaf carries the headline of its dead end. -/
+/-- `Outline`, encoded; a closed subtree is its plan with explicit leaves, and a stuck leaf
+carries the headline of its dead end. -/
 inductive OutlineD where
-  | closed (plan : Checker.PlanD)
+  | closed (plan : LeafPlanData)
   | stuck (why : String)
   | step (r : Checker.RedD) (cases : List OutlineD)
   deriving Inhabited
@@ -692,7 +694,7 @@ inductive OutlineD where
 mutual
 def encodeOutline (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) : Outline Sig → Option OutlineD
-  | .closed p => (Checker.encodePlan registry p).map .closed
+  | .closed ctx p => (leafPlanData registry refs D .lean ctx p).toOption.map .closed
   | .stuck l =>
       let (d, goals) := leafDeadEnd registry refs D l
       some (.stuck (d.headline registry l.ctx goals))

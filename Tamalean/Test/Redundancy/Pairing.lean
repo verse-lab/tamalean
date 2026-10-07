@@ -453,7 +453,7 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_pair_component
-  for c in [``checkPlanR_sound, ``Reduction.kuImplicit] do
+  for c in [``checkLeafPlan_sound, ``Reduction.kuImplicit] do
     unless consts.contains c do throwError "the proof of ku_pair_component does not mention {c}"
 
 -- Lean's axioms only.

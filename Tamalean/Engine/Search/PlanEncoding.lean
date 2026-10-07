@@ -278,4 +278,61 @@ def encodePlanList (registry : GRuleRegistry Sig) : List (Plan Sig) → Option (
       let d ← encodePlan registry p; let ds ← encodePlanList registry ps; some (d :: ds)
 end
 
+/-! ## Plans with explicit leaves, and the leaves themselves
+
+A `LeafPlan` goes to the elaborator as a plan does; its hints (`LeafHint`) are signature-free
+already.  Its leaves that are closed in Lean's context go along with it, as data: the tactic
+rebuilds them as literal contexts, states one obligation for each, and the kernel compares them
+with the obligations `checkLeafPlan` returns when it checks the proof.  So the tactic never reads
+a context back from the kernel's evaluation. -/
+
+/-- A plan with explicit, hinted leaves, with every signature-specific part replaced by an
+index. -/
+inductive LeafPlanD where
+  | leaf (h : LeafHint)
+  | reduce (r : RedD) (cases : List LeafPlanD)
+  deriving Inhabited, Repr
+
+mutual
+def encodeLeafPlan (registry : GRuleRegistry Sig) : LeafPlan Sig → Option LeafPlanD
+  | .leaf h => some (.leaf h)
+  | .reduce r cases => do
+      let rd ← encRed registry r
+      let cs ← encodeLeafPlanList registry cases
+      some (.reduce rd cs)
+def encodeLeafPlanList (registry : GRuleRegistry Sig) :
+    List (LeafPlan Sig) → Option (List LeafPlanD)
+  | [] => some []
+  | p :: ps => do
+      let d ← encodeLeafPlan registry p; let ds ← encodeLeafPlanList registry ps; some (d :: ds)
+end
+
+/-- A constraint, with every signature-specific part replaced by an index; a rule is its index in
+the registry's rules. -/
+inductive ConD where
+  | formula (f : FmlD)
+  | frPremise (n : PatD) (slot : Nat)
+  | factInState (F : FactD) (slot : Nat)
+  | premiseAt (F : FactD) (slot : Nat)
+  | isFresh (p : PatD)
+  | isConst (p : PatD)
+  | ruleAt (rule : Nat) (slot : Nat)
+  | conclusionAt (F : FactD) (slot : Nat)
+  deriving Inhabited, Repr
+
+/-- A constraint, encoded. -/
+def encCon (registry : GRuleRegistry Sig) : Constraint Sig → Option ConD
+  | .formula φ => (encFml registry φ).map .formula
+  | .frPremise n s => (encPat Sig n).map (.frPremise · s.val)
+  | .factInState F s => (encFact registry F).map (.factInState · s.val)
+  | .premiseAt F s => (encFact registry F).map (.premiseAt · s.val)
+  | .termCondition (.isFresh p) => (encPat Sig p).map .isFresh
+  | .termCondition (.isConst p) => (encPat Sig p).map .isConst
+  | .ruleAt rule s => (registry.rules.findIdx? (decide <| · = rule)).map (.ruleAt · s.val)
+  | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
+
+/-- A context, encoded. -/
+def encCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConD) :=
+  ctx.mapM (encCon registry)
+
 end Tamalean.Core.Refutation.Checker
