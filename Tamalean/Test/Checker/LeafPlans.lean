@@ -92,7 +92,7 @@ elab "close_as_judged_closed" : tactic => do
     catch e =>
       let msg ← e.toMessageData.toString
       let expected := "certify: the search judged leaf 1 of the 1 it closes in Lean's context \
-        closed (`the syntactic closer` closes it), and `omega` and `grind` (with the translation \
+        closed (by the syntactic closer), and `omega` and `grind` (with the translation \
         lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's automation \
         disagree here, so the goal is not proved.  The leaf's constraints, realized:"
       unless msg.startsWith expected do throw e
