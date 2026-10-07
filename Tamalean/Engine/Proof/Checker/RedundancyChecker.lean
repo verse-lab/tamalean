@@ -359,8 +359,7 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
 the heads and the union symbols it names, the merges and the ordering it enables, where a `KD`
 comes from and one step of a chain when the data records the registry fact for them, every other
-reduction by
-`checkReduction`.
+reduction by `checkReduction`.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:

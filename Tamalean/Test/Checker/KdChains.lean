@@ -31,7 +31,7 @@ What is checked here:
 
 * **the registry fact** (`GRuleRegistry.kdFromOutputsB`): on registries of the corpus, by the
   kernel, and that it fails on a registry with one more rule that concludes `KD`; the flag the
-  frontend registers for it;
+  frontend registers for it, also in the evidence of a model over multiset union;
 * **the constraint on a trace** (`Witness.chainB`, the arm of `Constraint.holdsB`): on the
   attack on `secret_no_escape`, a chain of one step, chains that end at their start, and chains
   the trace does not have;
@@ -79,6 +79,23 @@ example : Tamalean.Examples.DH.DH.registry.kdFromOutputsB = true := by decide +k
 example : Tamalean.Examples.Xor.LAK06.registry.kdFromOutputsB = true := by decide +kernel
 example : Tamalean.Test.Frontend.Builtins.FbMset.registry.kdFromOutputsB = true := by
   decide +kernel
+
+section
+open Tamalean.Test.Frontend.Builtins
+
+/-- A model over multiset union registers the evidence of the union criteria
+(`Builtin.unionEvidence`: union elements on top of pairing and the merges), and that evidence
+records the fact too: the fact is about the registry and not about the criteria, and the union
+deconstruction (`d_mun`) has the shape of a deconstruction rule. -/
+example : HasRedundancyCriteria.criteria (registry := FbMset.registry) =
+    Builtin.unionCriteria FbMset.registry [FbMset.registryPairingHead] FbMset.Fun.mun
+      FbMset.registryUnionElements := rfl
+example : ReductionEvidence.kdChains
+    (R := HasRedundancyCriteria.criteria (registry := FbMset.registry)) = true := by decide
+example : (HasRedundancyCriteria.criteria (registry := FbMset.registry)).checkerData.kdChains =
+    true := by decide +kernel
+
+end
 
 /-- No term is both a fresh name and a public one: what closes, in Lean, the leaf of a plan in
 which the context sorts one name both ways. -/
