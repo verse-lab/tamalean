@@ -3,6 +3,9 @@ import Tamalean.Test.Search.LeafMoves
 import Tamalean.Test.Search.DeadEndsXor
 import Tamalean.Test.Attacker.XorGap
 import Tamalean.Test.Spthy.MinimalSpthy
+import Tamalean.Test.Attacker.UnionGap
+import Tamalean.Test.Redundancy.UnionElements
+import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Test.Reuse.Lemmas
 import Tamalean.Examples.Minimal.Properties
 import Tamalean.Examples.Minimal.Pattern
@@ -22,7 +25,8 @@ This file has
   `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
   the construction builds a trace from it, the kernel accepts the witness check of the trace,
   the built-in criteria keep it, and it realizes the leaf.  Every leaf the check accepts has all
-  four, and no leaf the check rejects gives a trace;
+  four, and no leaf the check rejects gives a trace.  Three of these searches are over multiset
+  union, outside the fragment the check is designed for: none of their leaves is solved;
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are exactly those with a trace;
@@ -574,6 +578,99 @@ example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
   solved_table
 
 end Tamalean.Test.Search.SolvedCheck.Raw
+
+/-! `Tamalean/Test/Attacker/UnionGap.lean`, `Tamalean/Test/Redundancy/UnionElements.lean` and
+`Tamalean/Test/Sources/MultisetSources.lean`: three models over multiset union, outside the
+fragment the check is designed for.  They have an equational builtin, and their criteria have
+union elements, which is no condition of the check; "non-redundant" is the verdict of the
+built-in criteria on the trace (`Witness.nonRedundantB`), which does not decide union elements
+either.  Their sources are the exposure analysis's, whose cases record no derivation, so a leaf
+that uses one builds no trace.  No leaf is solved, also on the searches cut short: at every
+fuel the one open leaf is rejected. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Multiset
+
+open Tamalean.Core
+
+set_option maxRecDepth 8000
+
+/-! `secret_s` of the union gap, which Tamarin falsifies: the search identifies the two steps of
+`R` that take the name and chases the `Fr` premise of each, and the two `fr` steps that generate
+the name are not identified. -/
+
+/--
+error: 1 open leaf
+  1. not solved (supplies: the steps at #6 and #5 both take the fresh name ~?0): builds no (the
+step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which
+records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
+  unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
+  solved_table
+
+/--
+error:   fuel 0 to 26: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 27 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
+  unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
+  solved_sweep 0 26
+
+/-! A part of a union known before it, over non-redundant traces: the negated lemma's universal
+is guarded by `KU`, which the check does not decide.  The trace built from the leaf constructs
+the union from its parts, so it logs `KU(x)` first and is no violation. -/
+
+/--
+error: 1 open leaf
+  1. not solved (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in
+`Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record
+them): builds yes, checks no, non-redundant yes, realizes no (no time points satisfy the
+orderings)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example :
+    ModuloTheory.HoldsNonRedundant Tamalean.Test.Redundancy.UnionElements.registry
+      (tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
+  solved_table
+
+/-! `secret_s` of the multiset secrecy model, which Tamarin verifies: the attacker's `KU(~s)` is
+solved only by an exposure case without a derivation.  And the model's `key_secret`, which
+`certify` proves: no leaf of a search cut short is solved. -/
+
+/--
+error: 1 open leaf
+  1. not solved (attacker facts: KU(~?0) at #2 was solved by the source case "Send outputs it",
+which records no derivation): builds no (the step at #2 (isend): unverifiable: KU(~0) at #2 was
+solved by the source case "Send outputs it", which records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
+  unfold Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s
+  solved_table
+
+/--
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 6 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret := by
+  unfold Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret
+  solved_sweep 0 26
+
+end Tamalean.Test.Search.SolvedCheck.Multiset
 
 /-! ## Searches cut short
 
