@@ -15,7 +15,8 @@ attacker fact, so none depends on them.
   `check_open_partial`, which close the leaves the plan leaves open in Lean's context) is
   visible **interactively in the info view**.  Put your cursor on the indicated lines and
   watch the goal state.
-* **The step tactics** (§4), which read a plan as a script.
+* **The step tactics** (§4), which read a plan as a script, and `realize`/`grind_leaf`, which
+  close the leaf they leave in Lean's context.
 
 Every proof is kernel-checked and depends only on `propext`, `Classical.choice`, `Quot.sound`
 (see the `#print axioms` at the end) — the difference is *where the leaf reasoning happens*,
@@ -314,6 +315,43 @@ theorem register_collision_interactive :
   rstep (.freshUnique (mv 4))
   -- the pruned step closes the proof: its only branch is contra-closable
 
+/-- **The leaf in Lean's context.**  After the two `consumes` steps the leaf holds both
+consumptions of `Fr n` and `¬(#i = #j)`.  Instead of the `freshUnique` step, `grind_leaf` closes
+it there: it states the leaf's constraints as hypotheses, and `grind` knows that two steps that
+consume one fresh name are one step (`Leaf.linPrem_fr_unique`). -/
+theorem register_collision_grind_leaf :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
+  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  grind_leaf
+
+/-- The same leaf in two steps: `realize` states its constraints as hypotheses (put the cursor
+after it to read them), and `grind_leaf` closes the goal `False` it leaves. -/
+theorem register_collision_realize :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
+  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  realize
+  grind_leaf
+
+/-- At the seed the leaf tactics have nothing to work with: where the two `Register` actions come
+from is a source lookup, which no lemma of theirs gives.  `grind_leaf` fails, and shows the
+realized leaf. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All a b c d n #i #j.
+          Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+      refute_enter
+      grind_leaf
+  trivial
+
 /-- **The greedy combinator.**  `refute` picks the reductions itself (the
 interactive analogue of the plan synthesizer): place the cursor after
 `refute_enter` to see the seed, then after `refute` to see it closed — with no
@@ -340,5 +378,7 @@ the *only* difference, and it is visible above in the info view.
 #print axioms commit_after_running
 #print axioms commit_after_running_hatch
 #print axioms register_fresh_unique_hatch
+#print axioms register_collision_grind_leaf
+#print axioms register_collision_realize
 
 end Tamalean.Test.Checker.CheckVsCheckOpen
