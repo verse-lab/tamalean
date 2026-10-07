@@ -587,9 +587,9 @@ What exists:
   (`ReductionEvidence.kdChains`), and the flag enables both reductions. Every registry
   of the examples and the tests passes, by evaluation (54 of 54, among them the models
   over Diffie-Hellman, xor and multisets and those with ground equations);
-- `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand, the secrecy
-  lemma of two models on which `certify` stops at "no source", as Tamarin 1.10.0
-  verifies them: one that sends a received message on under a key, whose decryption
+- `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand that `check`
+  takes whole, the secrecy lemma of two models on which `certify` stops at "no
+  source", as Tamarin 1.10.0 verifies them: one that sends a received message on under a key, whose decryption
   of the wrapped message closes as in Tamarin (the ordering of the chain's step
   before the logging of the message, then a cycle), and one with asymmetric
   decryption;
@@ -617,12 +617,6 @@ What does not exist:
 - no condition says when a chain is solved. A leaf with a chain constraint fails the
   solved check (`Failure.openChain`), whatever was done to the chain, and no trace
   is built from it;
-- a plan that traces the attacker's knowledge of a fresh name through the rules has
-  the case of the rule `pub`, in which one name is sorted both fresh and public.
-  Tamarin's unification is sorted and has no such case. Here no closer discharges
-  that leaf: the sort closer reads a sort on a term that is no atom, and a head that
-  an equation cannot have. The two plans above leave it open
-  (`check_open_partial`) and close it in Lean, so `check` rejects them;
 - the cost in the kernel is measured, and not yet reduced: a context holds about
   eighteen constraints for a chain of one step, every reduction scans the context,
   and the plan of the first model (16 nodes) takes six times as many instructions on
@@ -715,6 +709,18 @@ Currently supported:
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
   pairwise-distinct fresh names cannot satisfy (`atomDistinctClash`);
+- two sorts of one term that exclude each other, after substituting the
+  context's own equations (`sortConflict`): a pattern sorted both fresh and public
+  (`isFresh ?x` and `isConst ?y` with `?x = ?y`), and a concrete term sorted as a
+  name its normal form is not. Tamarin's unification is sorted and fails there.
+  With `sortedClash`, which reads a sort on a term that can never be a name, that is
+  every way the two sort conditions of the constraint language can exclude each
+  other. It is narrower than Tamarin in two places: a sort on an application of a
+  symbol at which the theory does not normalize argument-wise is not read
+  (`isFresh(fst(?x))` can hold), and the name of an `Fr` fact is fresh only by the
+  registry, not by a condition, so `Fr(?x)` next to `isConst ?x` is not closed. A
+  plan that follows the attacker's knowledge of a fresh name through the rules has
+  the case of `pub`, which is of the first kind;
 - the occurs check (`occursClash`): an equation that, after substituting the
   context's own equations, is `?x = t` with `?x` strictly inside `t`. It fires
   only when every symbol on the way from the root of `t` to `?x` is one at
