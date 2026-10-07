@@ -25,7 +25,10 @@ What is checked here:
   has it echoed and decrypts the copy he receives; the decryption is *rebased* onto Tamarin's
   rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
 * the branches of `kdBeforeKu`, by `decide`, a context closed by it over non-redundant traces
-  only, and the search's move;
+  only, and the search's move, at a slot whose step is known too;
+* one message under two patterns: a logged `KU(?2)` is ordered after `KD(senc(?0, ?1))` once the
+  context has `?2 = senc(?0, ?1)`, by the checker and by the search, and not without the
+  equation;
 * `KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j`, which Tamarin 1.10.0 verifies,
   proved by `certify` as an explicit statement over non-redundant traces, and false over every
   trace; what makes it true there is the merges, as in Tamarin's proof, since no lemma's truth
@@ -178,9 +181,76 @@ example : (match Search.kdBeforeKuMoves registry criteria.checkerData
     | _ => false) = true := by
   decide
 
-/-- Once the step at `#0` is known, there is no move. -/
-example : (Search.kdBeforeKuMoves registry criteria.checkerData builtCtx).isEmpty = true := by
+/-- **It orders them at a slot whose step is known too**, as Tamarin orders every `KD`
+conclusion before every `KU` action of one message: in `builtCtx` the step at `#0` is a
+construction, and the move closes the branch (above). -/
+example : (match Search.kdBeforeKuMoves registry criteria.checkerData builtCtx with
+    | [.kdBeforeKu t i j] => t == cPat && i == ⟨1⟩ && j == ⟨0⟩
+    | _ => false) = true := by
   decide
+
+/-- Once the context has what the move adds, the `coerce` at `#0` and `KD(senc(?0, ?1))` in the
+state there, there is no move. -/
+example : (Search.kdBeforeKuMoves registry criteria.checkerData
+    [.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+      Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]).isEmpty = true := by
+  decide
+
+/-! ## One message under two patterns
+
+The checker keeps the equations of a context, so a context can log `KU(?2)` while it has
+`KD(senc(?0, ?1))` in a state, with `?2 = senc(?0, ?1)` among its equations.  The ordering
+compares the two after the context's definitions, as the merges do. -/
+
+private def w : S.GTermPattern := .metaVar ⟨2⟩
+
+/-- `KU(?2)` logged at `#0` and `KD(senc(?0, ?1))` in the state at `#1`: two terms… -/
+private def orderTwoCtx : Ctx S :=
+  [Constraint.observed (.KU w) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
+
+/-- …and one, once the context has `?2 = senc(?0, ?1)`. -/
+private def orderDefCtx : Ctx S := Constraint.eqTerm w cPat :: orderTwoCtx
+
+/-- **The ordering applies**, under the term both resolve to: `KD(senc(?0, ?1))` is in the state
+at `#0`, and the step there is a `coerce`. -/
+example : checkReductionR registry [] criteria.checkerData orderDefCtx
+    (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
+      some [[.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++
+        orderDefCtx] := by
+  decide
+
+/-- Without the equation the two are of two terms, and the reduction is rejected. -/
+example : checkReductionR registry [] criteria.checkerData orderTwoCtx
+    (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by
+  decide
+
+/-- A recorded conclusion `KD(?2)` at `#1` is read the same way, and gives the order. -/
+private def orderConclCtx : Ctx S :=
+  [Constraint.eqTerm w cPat, Constraint.observed (.KU cPat) ⟨0⟩, .conclusionAt (.KD w) ⟨1⟩]
+
+example : checkReductionR registry [] criteria.checkerData orderConclCtx
+    (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
+      some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++
+        orderConclCtx] := by
+  decide
+
+/-- **The search's move**, with the term the logged `KU(?2)` resolves to… -/
+example : (match Search.kdBeforeKuMoves registry criteria.checkerData orderDefCtx with
+    | [.kdBeforeKu t i j] => t == cPat && i == ⟨1⟩ && j == ⟨0⟩
+    | _ => false) = true := by
+  decide
+
+/-- …and none without the equation. -/
+example : (Search.kdBeforeKuMoves registry criteria.checkerData orderTwoCtx).isEmpty = true := by
+  decide
+
+/-- With a construction at `#0` on top, the ordering closes the branch: no non-redundant trace
+constructs a message it has by deconstruction. -/
+theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt
+      (.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩ :: orderDefCtx) :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn
+    (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) _ (by decide)
 
 /-! ## A lemma on `KU`, in Tamarin's reading
 
@@ -340,7 +410,11 @@ run_meta do
 -- Lean's axioms only.
 run_meta do
   for thm in [``Build.ku_before_echo, ``Build.ku_before_echo_fails, ``Build.eliminate_dt,
-      ``Build.builtCtx_not_realized,
+      ``Build.builtCtx_not_realized, ``Build.orderDefCtx_not_realized,
+      ``Tamalean.Core.Refutation.Checker.holdsKDAfter_sound,
+      ``Tamalean.Core.Refutation.Checker.kdBeforeKu_key,
+      ``Tamalean.Core.Refutation.Checker.kdBeforeKu_concluded,
+      ``Tamalean.Core.Refutation.Checker.kdBeforeKu_inState,
       ``Tamalean.Core.DeconstructionFirst.eliminate_valid,
       ``Tamalean.Core.DeconstructionFirst.eliminate_criterion,
       ``Tamalean.Core.DeconstructionFirst.kuFreeLabels_eliminate,

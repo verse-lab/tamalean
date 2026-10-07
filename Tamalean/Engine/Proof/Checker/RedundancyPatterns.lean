@@ -1,13 +1,24 @@
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.ConstraintLanguage
+import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Forbidden patterns: the step shapes
 
 What a forbidden pattern of a criterion on steps reads off a context: the premise and conclusion
 patterns it records at a slot (`premisesAt`, `conclusionsAt`), and the step shapes the patterns are
-given by (`StepShape`).  The proofs about these definitions are in `RedundancyPatternsSound.lean`.
+given by (`StepShape`).
+
+A context keeps its equations and does not substitute them, so a pattern it records can stand for
+more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape
+that depends on what a term is reads it after the context's definitions (`ResolvedStepShape`,
+checked by `resolvedStepCheck`): it is given their substitution (`ctxDefs`, `resolveN`), and
+applies it where its test needs it.  A shape of facts is read the same way
+(`ResolvedFactShape`, `resolvedFactCheck`), and is also told which metavariables the context
+makes public constants (`constMetas`), which stand for no fresh name.
+
+The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 -/
 
 namespace Tamalean.Core
@@ -33,6 +44,50 @@ def conclusionsAt (ctx : Ctx Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
 /-- A shape of steps: a rule, with premise and conclusion patterns. -/
 abbrev StepShape (Sig : GProtocolSignature) :=
   GLawfulProtocolRule Sig → List (GFactPattern Sig) → List (GFactPattern Sig) → Bool
+
+/-- A shape of steps read after a context's definitions: it is given their substitution, to apply
+to the terms its test depends on. -/
+abbrev ResolvedStepShape (Sig : GProtocolSignature) :=
+  (Sig.GTermPattern → Sig.GTermPattern) → StepShape Sig
+
+/-- **The check of a forbidden step read after the context's definitions**: the context names a
+step (`ruleAt r j`) whose rule, with the premises and conclusions it records at the slot, has a
+shape `bad` accepts under the substitution of the context's definitions.  The definitions are
+computed when `bad` first applies the substitution, and once. -/
+def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
+  ctx.any fun c => match c with
+    | .ruleAt r j =>
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) r (premisesAt ctx j)
+          (conclusionsAt ctx j)
+    | _ => false
+
+/-- The metavariables a context makes public constants: those with a condition `isConst ?m`, as
+a rule's public parameter `$A` has. -/
+def constMetas (ctx : Ctx Sig) : List TermMetaId :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isConst (.metaVar m)) => some m
+    | _ => none
+
+/-- A shape of facts read after a context's definitions: it is given their substitution, to apply
+to the terms its test depends on, and the test of the metavariables that stand for public
+constants. -/
+abbrev ResolvedFactShape (Sig : GProtocolSignature) :=
+  (Sig.GTermPattern → Sig.GTermPattern) → (TermMetaId → Bool) → GFactPattern Sig → Bool
+
+/-- **The check of a forbidden fact read after the context's definitions**: the context places in
+a state (`factInState F j`) a fact `bad` accepts, under the substitution of the context's
+definitions and with the test of its public-sorted metavariables (`constMetas`, and what the
+definitions rename them to, `closeUnderDefs`).  Each is computed when `bad` first reads it, and
+once. -/
+def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
+  let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
+    closeUnderDefs defs.get (defs.get.length + 1) (constMetas ctx)
+  ctx.any fun c => match c with
+    | .factInState F _ =>
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) (fun m => pub.get.contains m) F
+    | _ => false
 
 end ForbiddenPattern
 

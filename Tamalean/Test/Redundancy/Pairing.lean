@@ -33,6 +33,9 @@ What is checked here:
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
 * the forbidden pattern closing a leaf that names a coerced pair;
+* a pair behind a variable: with `?1 = <'1', ?0>` among a context's equations, a `coerce` of `?1`
+  is closed by the pattern, read off the premise a search records, and a logged `KU(?1)` is split
+  by the checker and by the search; without the equation, or with `?1 = h(?0)`, neither;
 * `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, false over every trace, proved by `certify` as an
   explicit statement over non-redundant traces, in one split; stated over every trace, `certify`
   refuses it and says how to state Tamarin's reading, and `certify_all_traces` fails on it;
@@ -232,6 +235,105 @@ theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace
   checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra) coerceCtx
     (by decide)
 
+/-! ## A pair behind a variable
+
+The checker keeps the equations of a context and does not substitute them, so a `coerce` of
+`?1`, or a logged `KU(?1)`, is of a pair once the context has `?1 = <'1', ?0>`.  The pattern and
+the split read the term after the context's definitions, as Tamarin reads it after its
+substitution. -/
+
+private def v : S.GTermPattern := .metaVar ⟨1⟩
+
+/-- A `coerce` at `#0` with the premise `KD(?1)`, as the search records the step a logged
+`KU(?1)` came from: the rule, its action and its premise, and no conclusion. -/
+private def coerceVarCtx : Ctx S :=
+  [.ruleAt (AttackerRules.coerce S) ⟨0⟩, Constraint.observed (.KU v) ⟨0⟩,
+    .factInState (.KD v) ⟨0⟩, .premiseAt (.KD v) ⟨0⟩]
+
+/-- Nothing closes it: `?1` may be any message… -/
+example : checkPlanR registry [] criteria.checkerData coerceVarCtx (.close .contra) = false := by
+  decide
+
+/-- …and with `?1 = <'1', ?0>` the step coerces a pair, which `illegalCoerce` closes. -/
+private def coercePairCtx : Ctx S := Constraint.eqTerm v pairPat :: coerceVarCtx
+
+example : checkPlanR registry [] criteria.checkerData coercePairCtx (.close .contra) = true := by
+  decide
+
+example : (criteria.patterns.filter fun p => p.check coercePairCtx).map (·.name) =
+    ["illegalCoerce"] := by
+  decide
+
+/-- With `?1 = h(?0)` it coerces no pair, and stays open. -/
+example : checkPlanR registry [] criteria.checkerData
+    (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
+  decide
+
+/-- The premise is read as it is recorded too, `KD(<'1', ?0>)`, and so is a conclusion `KU(?1)`
+after the definitions; without the `coerce` neither is a pattern. -/
+example : checkPlanR registry [] criteria.checkerData
+    [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .premiseAt (.KD pairPat) ⟨0⟩] (.close .contra) =
+      true := by
+  decide
+example : checkPlanR registry [] criteria.checkerData
+    [Constraint.eqTerm v pairPat, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+      .conclusionAt (.KU v) ⟨0⟩] (.close .contra) = true := by
+  decide
+example : checkPlanR registry [] criteria.checkerData
+    [Constraint.eqTerm v pairPat, .premiseAt (.KD v) ⟨0⟩] (.close .contra) = false := by
+  decide
+
+theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
+  checkPlanR_sound registry [] (fun _ h => nomatch h) criteria hv hn (.close .contra)
+    coercePairCtx (by decide)
+
+/-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
+private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]
+
+/-- **It splits as the pair it is**: one branch, with the components' `KU` before it. -/
+example : checkReductionR registry [] criteria.checkerData splitVarCtx (.kuImplicit pairPat ⟨0⟩) =
+    some [[Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitVarCtx] := by
+  decide
+
+/-- Without the equation `KU(?1)` is no pair's, and the reduction is rejected; a variable is
+never split as it stands. -/
+example : checkReductionR registry [] criteria.checkerData splitVarCtx.tail
+    (.kuImplicit pairPat ⟨0⟩) = none := by
+  decide
+example : checkReductionR registry [] criteria.checkerData splitVarCtx (.kuImplicit v ⟨0⟩) =
+    none := by
+  decide
+
+/-- **The search's split**: of `KU(?1)`, under the pair it resolves to… -/
+example : Search.splitsKU registry criteria.checkerData splitVarCtx v = true := by decide
+
+example : (match Search.eagerSplitMoves registry criteria.checkerData splitVarCtx with
+    | [.kuImplicit t j] => t == pairPat && j == ⟨0⟩
+    | _ => false) = true := by
+  decide
+
+/-- …and none without the equation, or once the components are logged before it. -/
+example : Search.splitsKU registry criteria.checkerData splitVarCtx.tail v = false := by decide
+
+example : (Search.eagerSplitMoves registry criteria.checkerData splitVarCtx.tail).isEmpty =
+    true := by
+  decide
+
+example : (Search.eagerSplitMoves registry criteria.checkerData
+    ([Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+      Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++
+        splitVarCtx)).isEmpty = true := by
+  decide
+
+/-- A reachable `KU(?1)` is logged first, to be split. -/
+example : (match Search.eagerSplitMoves registry criteria.checkerData
+      [Constraint.eqTerm v pairPat, .factInState (.KU v) ⟨0⟩] with
+    | [.kuLog t s] => t == v && s == ⟨0⟩
+    | _ => false) = true := by
+  decide
+
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
 set_option maxRecDepth 8000 in
@@ -275,6 +377,22 @@ consequent, so its one branch closes at once. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
+  refute_enter
+  guard_plan_exactly "kuImplicit"
+  certify_leaf
+
+set_option maxRecDepth 8000 in
+/-- **The same lemma with the pair behind a variable**, `KU(p) & p = <'1', x> ⇒ KU(x)`: the search
+splits `KU(p)` as the pair the equation makes it, and that is its whole plan. -/
+theorem ku_pair_component_eq :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
+  certify
+
+set_option maxRecDepth 8000 in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   refute_enter
   guard_plan_exactly "kuImplicit"
   certify_leaf
@@ -342,6 +460,10 @@ run_meta do
 run_meta do
   for thm in [``ku_pair_component, ``ku_pair_component_before, ``eliminate_dt, ``dt_valid,
       ``coerceCtx_not_realized, ``mset_ku_pair_component, ``ground_ku_pair_component,
+      ``ku_pair_component_eq, ``coercePairCtx_not_realized, ``Tamalean.Core.illegalCoerce,
+      ``Tamalean.Core.ForbiddenPattern.ofStepResolved, ``Tamalean.Core.transparentPattern_sound,
+      ``Tamalean.Core.resolvesTransparent_sound, ``Tamalean.Core.coerce_mem_premise_iff,
+      ``Tamalean.Core.Refutation.Checker.logsKUAfter_slot,
       ``Tamalean.Core.RTheory.keepsArgwiseRoots, ``Tamalean.Core.RTheory.withGround_keepsArgwiseRoots,
       ``Tamalean.Core.GTheory.keepsArgwiseRoots_of_constructorStructural,
       ``Tamalean.Core.pairingEliminate_valid, ``Tamalean.Core.pairingEliminate_criterion,

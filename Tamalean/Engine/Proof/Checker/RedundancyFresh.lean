@@ -43,11 +43,13 @@ concludes `KD t` for a term `t` without a fresh name.
     with them.
   A model without an equational builtin or ground equations passes; the frontend decides it
   for every model, and declares the package exactly for those that pass.
-* **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFact`): a context
-  that places `KD t` in a state, for a ground `t` without fresh names, is realized by no trace
-  the criterion keeps.  Such a fact is the premise of a `coerce` that logged `KU t`: a
-  refutation that asks where a logged `KU t` came from has that branch closed by the checker
-  over non-redundant traces.
+* **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFactResolved`): a
+  context that places `KD t` in a state, for a `t` no instance of which has a fresh name, is
+  realized by no trace the criterion keeps.  Such a `t` is ground and without fresh names, or it
+  is, after the context's definitions, without fresh names and over public-sorted variables only
+  (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among the equations).  Such a fact is the premise of
+  a `coerce` that logged `KU t`: a refutation that asks where a logged `KU t` came from has that
+  branch closed by the checker over non-redundant traces.
 
 The package comes after pairing among the built-in criteria (`Builtin.criteria`): its
 elimination inserts only `pub` and `ku_f` steps, so it keeps pairing's criterion (no
@@ -62,10 +64,19 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The forbidden pattern `kdFresh` -/
 
-/-- The fact shape the criterion rules out in a state: `KD t` for a ground `t` without fresh
-names. -/
-def kdFreshShape : GFactPattern Sig → Bool
-  | .KD p => p.metas.isEmpty && p.freshFree && p.constructorOnly
+/-- The fact shape the criterion rules out in a state: `KD t` for a `t` no instance of which
+has a fresh name.  That is a ground `t` without fresh names, read as it is recorded; or a `t`
+that, after the substitution `res` of the context's definitions, has no fresh name and no
+variable but public-sorted ones (`isPub`), which stand for public constants.  A fresh-sorted
+variable stands for a fresh name, and an unsorted one may stand for a term with one, so `KD` of
+a term with either is not ruled out.  This is Tamarin's test (`neverContainsFreshPriv`: no
+variable of sort message or fresh), which it applies after its substitution. -/
+def kdFreshShape : ForbiddenPattern.ResolvedFactShape Sig := fun res isPub F => match F with
+  | .KD p =>
+      if p.metas.isEmpty then p.freshFree && p.constructorOnly
+      else
+        let q := res p
+        q.freshFree && q.constructorOnly && q.metas.all isPub
   | _ => false
 
 end Tamalean.Core

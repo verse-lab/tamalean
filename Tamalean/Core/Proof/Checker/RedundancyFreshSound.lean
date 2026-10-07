@@ -30,6 +30,13 @@ theorem GTerm.freshFree_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t)
       rw [GTerm.freshFree_func, List.all_eq_true] at ht
       exact ht a ha
 
+/-- A public constant has no fresh name. -/
+theorem GTerm.freshFree_of_isConst {t : GTerm TSig} (h : t.IsConst) : t.freshFree = true := by
+  cases t with
+  | const => rfl
+  | fresh => exact absurd h id
+  | func => exact absurd h id
+
 /-- An instance of a pattern without fresh names at values without fresh names has none. -/
 theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
     ∀ p : GTermPattern TSig, p.freshFree = true →
@@ -796,23 +803,36 @@ section Pattern
 variable {registry : GRuleRegistry Sig}
 
 /-- **Tamarin's forbidden `KD`** (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`):
-a context that places `KD t` in a state, for a ground `t` without fresh names, is realized by no
-trace the criterion keeps.  The fact was concluded by an earlier step (`fact_origin`), which the
-criterion forbids; the structural normalizer keeps `t` as it is. -/
+a context that places `KD t` in a state, for a `t` no instance of which has a fresh name, is
+realized by no trace the criterion keeps: a ground `t` without fresh names, or a `t` that after
+the context's definitions has no fresh name and public-sorted variables only.  The fact was
+concluded by an earlier step (`fact_origin`), which the criterion forbids; the structural
+normalizer keeps `t` as it is, and a public-sorted variable is valued as a public constant. -/
 def kdFresh (hr : Requirements registry) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
-  ForbiddenPattern.ofFact "kdFresh" kdFreshShape fun {dt} hn F tv _ s hbad hs hF => by
-    cases F with
-    | KD p =>
-        simp only [kdFreshShape, Bool.and_eq_true, List.isEmpty_iff] at hbad
-        obtain ⟨⟨hmetas, hff⟩, hco⟩ := hbad
-        rw [evalT_KD] at hF
-        obtain ⟨j, hj, -, hc, -, -⟩ := fact_origin hs hF
-        have hfresh := hn.2 _ (List.getElem_mem hj) _ hc
-        rw [GTermPattern.normTerm_eval_of_structural hr.structural p hco,
-          GTermPattern.freshFree_eval p hff (by simp [hmetas])] at hfresh
-        cases hfresh
-    | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
+  ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
+    fun {dt} hn tv res isPub hres hpub F _ s hbad hs hF => by
+      cases F with
+      | KD p =>
+          rw [evalT_KD] at hF
+          obtain ⟨j, hj, -, hc, -, -⟩ := fact_origin hs hF
+          have hfresh := hn.2 _ (List.getElem_mem hj) _ hc
+          -- the value of `p` has no fresh name
+          have hff : (registry.theory.normTerm (p.eval tv)).freshFree = true := by
+            simp only [kdFreshShape] at hbad
+            split at hbad
+            · rename_i hmetas
+              simp only [Bool.and_eq_true] at hbad
+              rw [GTermPattern.normTerm_eval_of_structural hr.structural p hbad.2]
+              exact GTermPattern.freshFree_eval p hbad.1 (by simp [List.isEmpty_iff.mp hmetas])
+            · simp only [Bool.and_eq_true, List.all_eq_true] at hbad
+              obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
+              rw [← hres p, GTermPattern.normTerm_eval_of_structural hr.structural _ hco]
+              exact GTermPattern.freshFree_eval _ hq fun m hmq =>
+                GTerm.freshFree_of_isConst (hpub m (hm m hmq))
+          rw [hff] at hfresh
+          cases hfresh
+      | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
 
 end Pattern
 

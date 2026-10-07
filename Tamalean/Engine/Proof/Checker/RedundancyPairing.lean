@@ -33,8 +33,9 @@ constructor `f` with a projection rule `[KD f(x₁, …, xₙ)] --> [KD xᵢ]` f
   `KU (f(a₁, …, aₙ))`.  The replacement concludes what the `coerce` concluded from facts it had,
   and logs only `KU` actions, so the trace stays valid with the same `kuFreeLabels`
   (`TraceSurgery`), and every step it emits meets the criterion.
-* **The checker hooks.**  The forbidden pattern `illegalCoerce` (a named `coerce` step concluding
-  `KU` of a transparent application), part of the criterion; and what the checker's evidence for
+* **The checker hooks.**  The forbidden pattern `illegalCoerce` (a named `coerce` step of a
+  transparent application, read after the context's definitions), part of the criterion; and what
+  the checker's evidence for
   eager splitting (`kuImplicit`, `ReductionEvidence`, `Builtin.evidence`) is proved from: on a
   non-redundant trace a logged `KU (f(a₁, …, aₙ))` has each `KU aₖ` logged earlier
   (`transparentSplit_of`).  It holds when nothing but `ku_f` builds an `f`-application: by the
@@ -133,12 +134,30 @@ section Pattern
 
 variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
 
-/-- The step shape Tamarin's `illegalCoerce` rejects: a `coerce` concluding `KU` of a transparent
-application. -/
-def illegalCoerceShape : ForbiddenPattern.StepShape Sig := fun r _ Cs =>
-  decide (r = AttackerRules.coerce Sig) && Cs.any fun C => match C with
-    | .KU (.func f as) => heads.any fun h => h.f == f && h.arity == as.length
-    | _ => false
+/-- `p` is an application of a transparent head, with its arity. -/
+def transparentPattern : Sig.GTermPattern → Bool
+  | .func f as => heads.any fun h => h.f == f && h.arity == as.length
+  | _ => false
+
+/-- `p` is an application of a transparent head after the substitution `res` of a context's
+definitions.  A substitution keeps the head and the arity of an application, so only a
+metavariable is substituted: `?x` with `?x = <a, b>` among the context's equations. -/
+def resolvesTransparent (res : Sig.GTermPattern → Sig.GTermPattern) : Sig.GTermPattern → Bool
+  | .metaVar m => transparentPattern registry heads (res (.metaVar m))
+  | p => transparentPattern registry heads p
+
+/-- The step shape Tamarin's `illegalCoerce` rejects: a `coerce` of a transparent application,
+read after the context's definitions off the `KU` the context records as its conclusion, or off
+the `KD` it records as its premise (a `coerce` concludes `KU` of what its premise is `KD` of; a
+search records the premise of an attacker's step, not its conclusion). -/
+def illegalCoerceShape : ForbiddenPattern.ResolvedStepShape Sig := fun res r Ps Cs =>
+  decide (r = AttackerRules.coerce Sig) &&
+    ((Cs.any fun C => match C with
+        | .KU p => resolvesTransparent registry heads res p
+        | _ => false) ||
+      Ps.any fun P => match P with
+        | .KD p => resolvesTransparent registry heads res p
+        | _ => false)
 
 end Pattern
 
