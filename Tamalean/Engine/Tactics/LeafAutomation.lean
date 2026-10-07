@@ -476,9 +476,10 @@ def leafGrind : MetaM (TSyntax `tactic) :=
 
 /-- Run `tac` on `g` alone, with the leaf budget (`leafHeartbeats`).  `none` if it closes `g`;
 otherwise the failure, with the state restored.  An error the tactic logs instead of throwing is
-a failure too, and a tactic leaves no message behind. -/
+a failure too, and a tactic leaves no message behind.  The list of goals is left as it was. -/
 private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option MessageData) := do
   let s ← saveState
+  let goals ← getGoals
   let msgs ← Core.getMessageLog
   let errors (l : MessageLog) : Nat := (l.toList.filter (·.severity == .error)).length
   let r ← tryCatchRuntimeEx
@@ -492,6 +493,7 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
       pure none)
     (fun e => pure (some e.toMessageData))
   if r.isSome then s.restore
+  setGoals goals
   Core.setMessageLog msgs
   return r
 
