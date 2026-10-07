@@ -475,9 +475,11 @@ def leafRecDepth : Nat := 8000
 with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
 a change of `grind`'s defaults does not change which leaves close.  The limits matter where the
 theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of MinimalPSK's
-plans still closes, but 5 of the 83 leaves of the Diffie–Hellman plans that close here do not,
-2 clashes of heads through the alien-head law and 3 that the weak freshness law closes.
-`-abstractProof`: the leaf tactics make the whole leaf one auxiliary theorem. -/
+plans still closes, but of the 83 leaves of the Diffie–Hellman plans that `certify` closes
+here, 3 do not (3 that the weak freshness law closes, which `certify` proves whole), and of the
+same leaves whole, as `grind_leaf` takes them, 5 (the same 3, and 2 clashes of heads through the
+alien-head law).  `-abstractProof`: the leaf tactics make the whole leaf one auxiliary
+theorem. -/
 def leafGrind : MetaM (TSyntax `tactic) :=
   `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
       only [$(mkIdent `tamalean_leaf):ident])
