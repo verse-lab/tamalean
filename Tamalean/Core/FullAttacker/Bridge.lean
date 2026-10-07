@@ -28,10 +28,11 @@ formula has the same value on both (`TraceFormula.evalT_congr_renaming`,
 (`GTheory.StuckList.renaming`) whose stand-ins avoid the formula's constants.
 
 What the model has to meet is `DestructorConstructions.Requirements` (`Requirements.lean`),
-decided once per model: a structural normalizer, the requirements of deconstruction before
-construction, and a closed walk from the top of every destructor equation.  The models without an
-equational builtin or ground equations meet it; MinimalPSK does
-(`Tamalean/Test/FullAttacker/Bridge.lean`).
+decided once per model: a normalizer that reads the destructor equations and has only ground
+equations at constructors, the attacker's rules the only ones concluding knowledge, and a closed
+walk from the top of every destructor equation.  The models without an equational builtin meet
+it, with or without ground equations; MinimalPSK, `minimal.spthy` and a model with
+`builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).
 -/
 
 namespace Tamalean.Core
@@ -39,35 +40,6 @@ namespace Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## The concrete terms of a constructor-only formula -/
-
-/-- The concrete terms of a constructor-only pattern are constructor-only. -/
-theorem GTermPattern.concretes_constructorOnly {TSig : GTermSignature} :
-    ∀ p : GTermPattern TSig, p.constructorOnly = true → ∀ t ∈ p.concretes,
-      t.constructorOnly = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar x => intro _ t ht; simp at ht
-  | concrete t =>
-      intro hp u hu
-      simp only [GTermPattern.concretes_concrete, List.mem_singleton] at hu
-      subst hu
-      exact hp
-  | func f args ih =>
-      intro hp t ht
-      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hp
-      simp only [GTermPattern.concretes_func, List.mem_flatMap] at ht
-      obtain ⟨q, hq, ht⟩ := ht
-      exact ih q hq (hp.2 q hq) t ht
-
-theorem GActionPattern.concretes_constructorOnly (A : GActionPattern Sig)
-    (hA : A.constructorOnly = true) : ∀ t ∈ A.concretes, t.constructorOnly = true := by
-  cases A with
-  | Fresh p | K p | KU p => exact GTermPattern.concretes_constructorOnly p hA
-  | ProtoAction a args =>
-      intro t ht
-      simp only [GActionPattern.concretes, List.mem_flatMap] at ht
-      obtain ⟨q, hq, ht⟩ := ht
-      exact GTermPattern.concretes_constructorOnly q (List.all_eq_true.mp hA q hq) t ht
 
 /-- **The concrete terms of a constructor-only formula are constructor-only**: the swap fixes
 them once the stand-ins are longer than their constants. -/
@@ -109,17 +81,16 @@ theorem exists_simulating_trace (hr : Requirements registry) (hφ : φ.stuckInva
   have hco : φ.constructorOnly = true := by
     simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
     exact hφ.1.2
-  have hs := hr.structural
+  obtain ⟨G, hc, -⟩ := hr.normal.ground
   have hcon := TraceFormula.concretes_constructorOnly φ hco
-  obtain ⟨L, N, hL, hfix, dt₁, htr₁, hfu₁, hlab⟩ :=
+  obtain ⟨β, hfix, dt₁, htr₁, hfu₁, hlab⟩ :=
     simulate hr (φ.concretes.map registry.theory.normTerm)
       (fun t ht => by
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-        rw [GTheory.ConstructorStructural.normTerm_id _ hs u (hcon u hu)]
-        exact hcon u hu)
+        exact hc.normTerm_constructorOnly u (hcon u hu))
       htr hfu
   exact ⟨dt₁, htr₁, hfu₁, fun tv tv' iv iv' =>
-    TraceFormula.evalT_congr_renaming hφ (hL.renaming hs N)
+    TraceFormula.evalT_congr_renaming hφ β
       (fun t ht => hfix _ (List.mem_map_of_mem ht)) hlab tv tv' iv iv'⟩
 
 end DestructorConstructions
