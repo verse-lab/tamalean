@@ -1,0 +1,177 @@
+import Tamalean.Core
+import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Examples.Minimal.CertifiedProofs
+
+/-!
+# The full attacker: the attacker that also applies destructors
+
+`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/FullAttacker/`) adds to a registry the
+construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  What is checked here:
+
+* the full registry of MinimalPSK: the three rules it adds (`ku_fst`, `ku_snd`, `ku_sdec`) after
+  the registry's rules, which keep their indices; a construction rule for every function symbol;
+  its flag, which says it is not constructor-only, and the proof that it is not;
+* a trace of the full attacker that is no trace of the registry's: on a one-rule model that logs
+  what it receives, the attacker builds the stuck term `sdec('a', 'b')` with `ku_sdec` and sends
+  it, a witness the kernel checks (`witness`);
+* the inclusion: a trace of the registry is a trace of the full registry, so MinimalPSK's
+  `executable` holds for the full attacker, and an attack on the one-rule model is an attack on its
+  full registry, through the lemma or by the same witness, whose rule indices are unchanged.
+-/
+
+namespace Tamalean.Test.FullAttacker
+
+open Tamalean.Core
+
+/-! ## MinimalPSK's full registry -/
+
+section MinimalPSK
+
+open Tamalean.Examples.Minimal.MinimalPSK
+
+/-- The full registry is the registry's rules, then three destructor constructions: implicit
+pairing's projections and the decryption, in the order the model declares its symbols. -/
+example : registry.withDestructorConstructions.rules.length = registry.rules.length + 3 := by
+  decide
+
+example : (registry.withDestructorConstructions.rules.drop registry.rules.length).map
+    (toString ·.rule) =
+    ["ku_fst: [KU(?0)] --[KU(fst(?0))]-> [KU(fst(?0))]",
+     "ku_snd: [KU(?0)] --[KU(snd(?0))]-> [KU(snd(?0))]",
+     "ku_sdec: [KU(?0), KU(?1)] --[KU(sdec(?0, ?1))]-> [KU(sdec(?0, ?1))]"] := by
+  decide +kernel
+
+/-- The registry's rules keep their indices. -/
+example : registry.withDestructorConstructions.rules.take registry.rules.length =
+    registry.rules :=
+  List.take_left' rfl
+
+/-- A construction rule for every function symbol: the registry's for the constructors, the
+added ones for the destructors. -/
+example : ∀ f : Fun, ∃ lr ∈ registry.withDestructorConstructions.rules,
+    lr.rule = AttackerRules.kuApplyRule protocolSig f ∧ lr.role = .attacker :=
+  registry.kuApplyRule_mem_withDestructorConstructions rfl
+
+/-- The registry's flag says that it is constructor-only, as the frontend proved once; the full
+registry's says nothing of the kind, and it is not. -/
+example : registry.constructorOnly = true := rfl
+example : registry.withDestructorConstructions.constructorOnly = false := rfl
+example : ¬ registry.withDestructorConstructions.ConstructorOnly :=
+  registry.not_constructorOnly_withDestructorConstructions (d := Fun.sdec) rfl
+
+/-- The full registry's statements are about the registry's equations. -/
+example : ModuloTheory.equations registry.withDestructorConstructions =
+    ModuloTheory.equations registry := rfl
+
+/-- **`executable` holds against the full attacker**: the trace `certify` built for the registry is
+a trace of the full registry. -/
+theorem executable_full :
+    ModuloTheory.Sat registry.withDestructorConstructions
+      (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
+  ModuloTheory.sat_withDestructorConstructions_of_sat
+    Tamalean.Examples.Minimal.CertifiedProofs.executable
+
+end MinimalPSK
+
+/-! ## A stuck term in a trace
+
+A one-rule model that logs every message it receives.  The registry's attacker sends what it
+constructs at constructor symbols, or receives; the full attacker can also send the stuck term
+`sdec('a', 'b')`, which `ku_sdec` builds from the public names `'a'` and `'b'`. -/
+
+tamarin_theory StuckTerm
+builtins: symmetric-encryption
+rule Receive: [ In(x) ] --[ Got(x) ]-> [ ]
+end
+
+namespace StuckTerm
+
+private abbrev Term := protocolSig.GTerm
+
+private def a : Term := .const "a"
+private def b : Term := .const "b"
+
+/-- The stuck term `sdec('a', 'b')`: its equation does not apply, so it is its own normal form. -/
+private def stuck : Term := .func .sdec [a, b]
+
+example : registry.theory.normTerm stuck = stuck := by decide +kernel
+
+/-- The destructor constructions this model's full registry adds: decryption and the
+projections. -/
+example : (AttackerRules.destructorConstructions protocolSig).map (·.name) =
+    ["ku_sdec", "ku_fst", "ku_snd"] := by decide +kernel
+
+/-- "Some message received is `sdec('a', 'b')`." -/
+def receivesStuck : TraceFormula protocolSig :=
+  .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)
+    (.mEq (.metaVar ⟨0⟩) (.func .sdec [.concrete (.const "a"), .concrete (.const "b")]))))
+
+/-- The trace: the attacker knows `'a'` and `'b'`, builds `sdec('a', 'b')` with `ku_sdec`, a rule
+of the full registry only, sends it, and `Receive` logs it. -/
+def stuckTrace : List (Witness.StepD protocolSig) :=
+  Witness.ofNamed registry.withDestructorConstructions
+    [("pub", [a]), ("pub", [b]), ("ku_sdec", [a, b]), ("isend", [stuck]),
+     ("Receive", [stuck])]
+
+/-- **The full attacker sends a stuck term**: a trace of the full registry receives
+`sdec('a', 'b')`, kernel-checked. -/
+theorem receivesStuck_full :
+    ModuloTheory.Sat registry.withDestructorConstructions receivesStuck := by
+  witness stuckTrace
+
+/-- The registry has no `ku_sdec`, so against its attacker the same steps are no trace. -/
+example : registry.rules.findIdx (·.name == "ku_sdec") = registry.rules.length := by
+  decide +kernel
+
+example : True := by
+  fail_if_success
+    have : ModuloTheory.Sat registry receivesStuck := by
+      witness (Witness.ofNamed registry
+        [("pub", [a]), ("pub", [b]), ("ku_sdec", [a, b]), ("isend", [stuck]),
+         ("Receive", [stuck])])
+  trivial
+
+/-! ## An attack lifted -/
+
+/-- "Nothing is ever received." -/
+def neverReceives : TraceFormula protocolSig :=
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.neg (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)))
+
+/-- The attacker sends the public name `'a'`. -/
+def sendA : List (Witness.StepD protocolSig) :=
+  Witness.ofNamed registry [("pub", [a]), ("isend", [a]), ("Receive", [a])]
+
+/-- An attack on the registry. -/
+theorem receives : ¬ ModuloTheory.Holds registry neverReceives := by
+  witness sendA
+
+/-- **The attack lifts** to the full registry, through the inclusion. -/
+example : ¬ ModuloTheory.Holds registry.withDestructorConstructions neverReceives :=
+  ModuloTheory.not_holds_withDestructorConstructions_of_not_holds receives
+
+/-- The same witness, unchanged, is an attack on the full registry: its steps name rules by their
+index in the registry, which the full registry keeps. -/
+example : ¬ ModuloTheory.Holds registry.withDestructorConstructions neverReceives := by
+  witness sendA
+
+end StuckTerm
+
+/--
+info: 'Tamalean.Test.FullAttacker.StuckTerm.receivesStuck_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms StuckTerm.receivesStuck_full
+
+/--
+info: 'Tamalean.Test.FullAttacker.StuckTerm.receives' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms StuckTerm.receives
+
+/--
+info: 'Tamalean.Test.FullAttacker.executable_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms executable_full
+
+end Tamalean.Test.FullAttacker
