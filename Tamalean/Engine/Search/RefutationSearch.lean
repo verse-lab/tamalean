@@ -37,7 +37,9 @@ The solver contributes only *choice*:
   simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
   is solved by the older one's; a logged `KU` of a message whose `KD` the context has elsewhere is
   ordered after it and solved by a `coerce` (`kdBeforeKuMoves`), as Tamarin's simplifier orders
-  them (`exploitUniqueMsgOrder`, N6); then a logged `KU` of an application of a transparent
+  them (`exploitUniqueMsgOrder`, N6), and where a step of the context concludes the `KD`, the
+  `KU` of that message which the context has in a state, or needs for a received message, is
+  logged for it first (`orderLogMoves`); then a logged `KU` of an application of a transparent
   constructor the model's criteria split (`CriteriaData.transparent`), a pair say, is split into
   its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor
   a reachable `KU` of such a term is ever solved as a goal;
@@ -554,17 +556,25 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
 
 /-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
 logged `KU` at `#j` and every `KD` of the same term after the context's definitions that the
-context has in a state, or as a recorded conclusion, at another slot `#i`, when the term is an
-application the evidence says is no transparent one (`nonTransparentHead`) and the criteria's
-evidence enables it, unless the context already has what the move adds.  The step at `#j` is then
-a `coerce`, as on Tamarin's normal dependency graphs (N6), where a node concluding `KD m` comes
-before the node with the action `KU m`, which is a `coerce`.
+context has in a state, or as a recorded conclusion, at another slot `#i`, when the criteria's
+evidence enables it, unless the context already has what the move adds.
+
+* For a `KD` in a state, the term is an application the evidence says is no transparent one
+  (`nonTransparentHead`).  The step at `#j` is then a `coerce`, as on Tamarin's normal
+  dependency graphs (N6), where a node concluding `KD m` comes before the node with the action
+  `KU m`, which is a `coerce`.
+* For a `KD` that a step concludes, the term is any: a message variable too, for which the move
+  adds the order of the two steps and nothing else.  Tamarin orders every node with a `KD m`
+  conclusion before the node with the action `KU m`, whatever `m` is (`exploitUniqueMsgOrder`),
+  and that is how it closes a chain that reaches a message the attacker knew before: the order
+  has a cycle.  Only a step that the chain reductions add records such a conclusion
+  (`stepRecord`).
 
 The move is proposed at a slot whose step is known too, as Tamarin orders every `KD` conclusion
-before every `KU` action of one message (`exploitUniqueMsgOrder`): a step there that is no
-`coerce` closes the branch, with two rules at one slot, and a `coerce` gets the ordering.  `t`
-is the pattern as recorded where the context has the `KU` and the `KD` under it, and what the
-definitions resolve it to otherwise. -/
+before every `KU` action of one message: a step there that is no `coerce` closes the branch, with
+two rules at one slot, and a `coerce` gets the ordering.  `t` is the pattern as recorded where
+the context has the `KU` and the `KD` under it, and what the definitions resolve it to
+otherwise. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   if !D.kdBeforeKu then [] else
@@ -574,8 +584,14 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
     | .conclusionAt (.KD t) i => some (v.res t, t, i, false)
     | _ => none
   if kds.isEmpty then [] else
+  -- those a step concludes: the ordering is for every term there
+  let concluded := kds.filter fun (_, _, _, inState) => !inState
   v.logged.flatMap fun (r, t, j) =>
-    if !nonTransparentHead registry D.transparent r then [] else
+    if !nonTransparentHead registry D.transparent r then
+      concluded.filterMap fun (r', _, i, _) =>
+        if r' != r || i == j || ctx.contains (Constraint.ltIdx i j) then none
+        else some (.kdBeforeKu r i j)
+    else
     let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
     kds.filterMap fun (r', t', i, inState) =>
       if r' != r || i == j then none else
@@ -588,6 +604,43 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         some (.kdBeforeKu t i j)
       else some (.kdBeforeKu r i j)
 
+/-- The reachable `In` at `#s` of a pattern that resolves to `r` is sent: the context observes
+`K` of a pattern that resolves to `r` at a slot it orders before `#s`, as `inLog` adds it. -/
+def sentBefore (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (r : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
+  (observedList ctx).any fun (A, p) => match A with
+    | .K t => res t == r && ctx.contains (Constraint.ltIdx p s)
+    | _ => false
+
+/-- **The logging moves of the ordering**: for a message whose `KD` a step of the context
+concludes (a recorded conclusion, after the context's definitions), `kuLog t s` for every
+reachable `KU t` of it at `#s` that is not logged before `#s`, and `inLog t s` for every
+reachable `In t` of it at `#s` that the context does not have sent before `#s`, whose sending
+step has the `KU` in its state.  The ordering (`kdBeforeKuMoves`) then reads the logged `KU`.
+
+Tamarin has the `KU` action of a `KU` premise, and the sending node of an `In` premise with its
+`KU` action, as soon as the premise appears (`exploitPrem`,
+`Theory/Constraint/Solver/Reduction.hs`), so its simplifier orders the node that concludes
+`KD m` before them at once (N6).  The search logs them when that ordering follows: for a
+message variable too, whose `KU` it never solves as a goal. -/
+def orderLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
+  if !D.kdBeforeKu then [] else
+  -- the terms whose `KD` a step of the context concludes
+  let concluded := ctx.filterMap fun c => match c with
+    | .conclusionAt (.KD t) _ => some (v.res t)
+    | _ => none
+  if concluded.isEmpty then [] else
+  (factInStateList ctx).filterMap fun (F, s) => match F with
+    | .KU t =>
+        let r := v.res t
+        if concluded.contains r && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
+        else none
+    | .In t =>
+        let r := v.res t
+        if concluded.contains r && !sentBefore v.res ctx r s then some (.inLog t s) else none
+    | _ => none
+
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
 def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
@@ -595,15 +648,16 @@ def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
   splitsKU registry D ctx t || kuMergedAway registry D ctx t s
 
 /-- **The eager moves over non-redundant traces**, in the order the search tries them: the
-merges, the loggings a merge needs, the orderings, then the eager splits.  They read the
-context's `KU` after its definitions, which are computed once for all of them; with the data of
-no criteria there is none. -/
+merges, the loggings a merge needs, the orderings, the loggings an ordering needs, then the eager
+splits.  They read the context's `KU` after its definitions, which are computed once for all of
+them; with the data of no criteria there is none. -/
 def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty then [] else
   let v := Resolved.of registry ctx
   mergeMoves registry D ctx v ++ mergeLogMoves registry D ctx v ++
-    kdBeforeKuMoves registry D ctx v ++ eagerSplitMoves registry D ctx v
+    kdBeforeKuMoves registry D ctx v ++ orderLogMoves registry D ctx v ++
+    eagerSplitMoves registry D ctx v
 
 /-! ## Move families
 

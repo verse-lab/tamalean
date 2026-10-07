@@ -97,9 +97,10 @@ Tamarin's counterpart:
     step that log one `KU` fail it whatever the criteria: the construction derives a message
     once.
 12. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
-    logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`); and no `KD` of a message
-    variable that nothing constrains: such a variable is a name of the attacker's own, whose `KU`
-    comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
+    logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`), and the `KU` of a
+    message whose `KD` a step concludes is logged for that (`Search.orderLogMoves`); and no `KD`
+    of a message variable that nothing constrains: such a variable is a name of the attacker's
+    own, whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`).
 13. **The assembly.**  The construction runs (`SolvedForm.buildFrom`): the layout ends, every
     step fires, and every derivation the source cases record exists at the leaf's instance.
@@ -208,7 +209,8 @@ inductive Failure (Sig : GProtocolSignature) where
   /-- Merges: two slots log one `KU`, or conclude one `KD`: the move `r` is pending. -/
   | unmerged (r : Reduction Sig)
   /-- Deconstruction before construction: a `KD` and a logged `KU` of one term are not
-  ordered: the move `r` is pending. -/
+  ordered, or the `KU` of a term whose `KD` a step concludes is not logged: the move `r` is
+  pending. -/
   | unordered (r : Reduction Sig)
   /-- Deconstruction before construction: `KD t` is at `#s`, for a message variable `t` that
   nothing constrains: a name of the attacker's own. -/
@@ -687,11 +689,13 @@ def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
     else none
 
 /-- **Deconstruction before construction.**  Tamarin: `N6`, and the forbidden chain from a
-message variable. -/
+message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`, `orderLogMoves`);
+and a `KD` of a message variable that nothing sorts. -/
 def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   if !D.kdBeforeKu then none else
-  ((kdBeforeKuMoves registry D ctx r).head?.map Failure.unordered).orElse fun _ =>
+  (((kdBeforeKuMoves registry D ctx r).head?.orElse fun _ =>
+    (orderLogMoves registry D ctx r).head?).map Failure.unordered).orElse fun _ =>
   ctx.findSome? fun c => match c with
     | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
         match v.res t with

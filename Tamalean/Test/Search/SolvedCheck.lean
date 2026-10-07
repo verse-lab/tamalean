@@ -202,6 +202,62 @@ private def twice : Ctx S := matchedRuleBody registerPsk [(⟨0⟩, mv 0)] 3 ⟨
 #guard firstFailure registry {} [] [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] {}
   matches some (.unmerged _)
 
+/-! ### A `KD` of a message variable that a step concludes
+
+The failure above is what is left of a chain of deconstruction steps that reaches a message
+variable: under the leaf's valuation the variable is a name of the attacker's own, whose `KU`
+comes first.  Where the leaf records the step that concludes the `KD`, as the steps of a chain
+are recorded (`stepRecord`), and has the variable's `KU` before that step, the search has its
+moves: it logs the `KU` (`Search.orderLogMoves`) and orders the step before the logging
+(`Search.kdBeforeKuMoves`), and the orderings have a cycle.  Tamarin closes such a system the
+same way: its simplifier orders the node that concludes `KD(x)` before the `KU(x)` action (N6),
+`by contradiction /* cyclic */`. -/
+
+/-- `kd_sdec` at `#1`, which reads `KD(senc(?0, ?1))` with the key `KU(?1)` and concludes
+`KD(?0)`. -/
+private def decrypted : Ctx S :=
+  stepRecord (AttackerRules.kdApply S sdecAxiom) (fun m => mv m.val) [0] ⟨1⟩
+
+/-- The attacker has `KU(?0)` in the state at `#0`, before the step. -/
+private def knownBefore : Ctx S := [.factInState (.KU (mv 0)) ⟨0⟩, ltI 0 1] ++ decrypted
+
+#guard decrypted.contains (.conclusionAt (.KD (mv 0)) ⟨1⟩)
+
+/-- The check's condition on deconstruction before construction, on its own: the first
+condition these two contexts fail is an earlier one, since nothing in them concludes the `KD`
+the step reads. -/
+private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
+  orderFailure registry D (View.of registry ctx {}) ctx (.of registry ctx)
+
+#guard failure decrypted { nodes := [⟨⟨1⟩, AttackerRules.kdApply S sdecAxiom, [mv 0, mv 1]⟩] }
+  matches some (.unexplained ..)
+-- the step alone: a `KD` of a variable that nothing constrains, and no move
+#guard orderOf decrypted matches some (.kdOfVariable ..)
+#guard (acceptedMoves registry DefaultSources.sources D decrypted {}).isEmpty
+-- with the variable's `KU` before the step: a move is pending, the logging of that `KU`
+#guard orderOf knownBefore matches some (.unordered (.kuLog ..))
+
+/-- The kinds of the moves the search takes from `ctx`, each the first it accepts and of one
+case, until the leaf closes or it has none (at most `n`); and whether the leaf closes. -/
+private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
+  | 0, ctx, _ => ([], leafCloses registry ctx)
+  | n + 1, ctx, memo =>
+      if leafCloses registry ctx then ([], true) else
+      match acceptedMoves registry DefaultSources.sources D ctx memo with
+      | (r, [c]) :: _ =>
+          let rest := movesFrom n c (memo.update registry DefaultSources.sources ctx r)
+          (reductionTag r :: rest.1, rest.2)
+      | _ => ([], false)
+
+-- the search logs the `KU`, orders the step before the logging, and the leaf closes
+#guard movesFrom 4 knownBefore {} == (["kuLog", "kdBeforeKu"], true)
+
+/-- The same two moves as a plan, which the kernel checks: no non-redundant trace deconstructs
+a message to a variable whose `KU` the attacker had before. -/
+example : checkPlanR registry DefaultSources.sources D knownBefore
+    (.reduce (.kuLog (mv 0) ⟨0⟩) [.reduce (.kdBeforeKu (mv 0) ⟨1⟩ ⟨2⟩) [.close .contra]]) =
+    true := by decide +kernel
+
 /-! ### The assembly -/
 
 -- a derivation that does not exist at the instance: a lift with nothing to lift

@@ -694,7 +694,7 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
     | .kdWithoutFreshName t s => s!"KD({pr.pat t}) is in the state at #{s.val}, and no instance \
         of the term has a fresh name"
     | .unmerged r => s!"one message is derived at two slots ({(stepText pr ctx r).2})"
-    | .unordered r => s!"a `KD` and a logged `KU` of one message are not ordered \
+    | .unordered r => s!"a `KD` and a `KU` of one message are not ordered \
         ({(stepText pr ctx r).2})"
     | .kdOfVariable t s => s!"KD({pr.pat t}) at #{s.val} is of a message variable nothing \
         constrains, a name of the attacker's own"

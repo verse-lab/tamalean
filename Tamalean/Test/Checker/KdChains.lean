@@ -44,10 +44,14 @@ What is checked here:
 * **the criteria on a chain's steps**: the merge of two steps that conclude one `KD`
   (`kdUnique`), the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`)
   and the fresh-names pattern (`kdFresh`) read the conclusion a chain's step records, of a term
-  that is a metavariable until the context's definitions are substituted;
+  that is a metavariable until the context's definitions are substituted; and the search
+  proposes the merge, the ordering, for a message variable too, and the logging of the `KU` the
+  ordering needs;
 * **`secret` of both models**, by plans written by hand, with Tamarin's cases: the plan of
   `chain_wrapped.spthy` closes the branch of `Wrap` by the ordering of a deconstruction before a
-  construction (`kdBeforeKu`, on the `KD` that the chain's step concludes) and the cycle closer;
+  construction (`kdBeforeKu`, on the `KD` that the chain's step concludes) and the cycle closer,
+  and the three moves of that branch after the chain's step are the ones the search takes
+  there;
 * **the one leaf no closer of the checker discharges**: the case of the rule `pub` for the
   attacker's knowledge of a fresh name, where one name is sorted both fresh and public.
   Tamarin's unification is sorted, so it has no such case.  The plans leave that leaf open
@@ -251,6 +255,31 @@ example : checkReductionR registry [] D (Constraint.observed (.KU (mv 0)) ⟨9�
     some [Constraint.ltIdx ⟨2⟩ ⟨9⟩ :: Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep] := by
   decide +kernel
 
+-- **The search proposes it**, for a variable too where a step concludes the `KD`…
+#guard (Search.kdBeforeKuMoves registry D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep)
+  matches [.kdBeforeKu (.metaVar ⟨0⟩) ⟨2⟩ ⟨9⟩])
+
+-- …and, as before, not for a `KD` of a variable that the context has in a state only.
+#guard (Search.kdBeforeKuMoves registry D
+  [Constraint.observed (.KU (mv 0)) ⟨9⟩, .factInState (.KD (mv 0)) ⟨2⟩]).isEmpty
+
+-- **The logging the ordering needs**: with `KU(?0)` in the state at `#9`, or `In(?0)`, the
+-- search logs the `KU`, or adds the step that sent the message, which has the `KU` in its
+-- state…
+#guard (Search.eagerMoves registry D (.factInState (.KU (mv 0)) ⟨9⟩ :: oneStep)
+  matches [.kuLog (.metaVar ⟨0⟩) ⟨9⟩])
+#guard (Search.eagerMoves registry D (.factInState (.In (mv 0)) ⟨9⟩ :: oneStep)
+  matches [.inLog (.metaVar ⟨0⟩) ⟨9⟩])
+
+-- …and no more once it is there, or where no step concludes the `KD` of that message.
+#guard (Search.orderLogMoves registry D
+  ([Constraint.observed (.KU (mv 0)) ⟨8⟩, Constraint.ltIdx ⟨8⟩ ⟨9⟩,
+    .factInState (.KU (mv 0)) ⟨9⟩] ++ oneStep)).isEmpty
+#guard (Search.orderLogMoves registry D
+  ([Constraint.observed (.K (mv 0)) ⟨8⟩, Constraint.ltIdx ⟨8⟩ ⟨9⟩,
+    .factInState (.In (mv 0)) ⟨9⟩] ++ oneStep)).isEmpty
+#guard (Search.eagerMoves registry D (.factInState (.KU (mv 1)) ⟨9⟩ :: oneStep)).isEmpty
+
 /-- A chain from `senc(senc(?0, ?1), ?2)`, unfolded by `kd_sdec`: the step at `#2` concludes
 `KD(?4)`, which is `KD(senc(?0, ?1))`. -/
 private def nestedStep : Ctx S :=
@@ -314,6 +343,7 @@ example : checkCloserR registry { D with patterns := [] } constStep = false := b
     which concludes `KD(x)`.  `Wrap` received `x` (`inLog`), so the attacker had `KU(x)` logged
     before (`kuLog`); the step that concludes `KD(x)` comes before that logging (`kdBeforeKu`),
     and the orderings have a cycle.  Tamarin: `case d_0_sdec  by contradiction /* cyclic */`.
+    These three are the moves the search takes there (below).
 * `pub`: `~s` would be a public name too.  No closer of the checker discharges that leaf.
 * his own fresh name: `Sec` takes it too (`freshUnique`). -/
 def secretPlan : Plan S :=
@@ -332,7 +362,7 @@ def secretPlan : Plan S :=
       .reduce (.chainStep (mv 1) ⟨4⟩ (mv 0) ⟨3⟩) [
       .reduce (.inLog (mv 2) ⟨5⟩) [
       .reduce (.kuLog (mv 2) ⟨7⟩) [
-      .reduce (.kdBeforeKu (mv 4) ⟨6⟩ ⟨8⟩) [
+      .reduce (.kdBeforeKu (mv 2) ⟨6⟩ ⟨8⟩) [
       .close .contra]]]]]],
     -- `pub`
     .close .contra,
@@ -372,6 +402,71 @@ example : True := by
     have : Lemmas.secret := by
       certify
   trivial
+
+/-! ### The branch of `Wrap`, by the search's moves
+
+The search proposes neither `kdSource` nor `chainStep`, so it does not reach the branch.  From
+the context the plan has there, after the chain's step, its moves are the plan's: the step
+concludes `KD(?2)`, of the message variable `Wrap` received, so the search adds the step that
+sent the message (`inLog`), logs the `KU` in that step's state (`kuLog`), and orders the chain's
+step before the logging (`kdBeforeKu`); each is the first move it accepts, taken alone and
+without fuel, and the leaf closes.  Tamarin has the sending node and its `KU` action from the
+moment `Wrap`'s node is added, and its simplifier orders the node of `d_0_sdec` before that
+action as soon as the chain is extended: `by contradiction /* cyclic */`. -/
+
+private abbrev refs : List (SourceRefinement registry) := DefaultSources.sources
+
+/-- The root of `secret`'s refutation, as `check` enters it: `Secret(?0)` at `#0`, and `K(?0)`
+at some time point. -/
+private def seed : Ctx S :=
+  [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
+   .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
+
+/-- The plan is one for that root: the kernel walks it and leaves the leaf of `pub` open. -/
+example : (checkPlanLeavesR registry refs D seed secretPlan).map (·.length) = some 1 := by
+  decide +kernel
+
+/-- The case `k` of the reduction `r` at `ctx`. -/
+private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
+  ((checkReductionPrunedR registry refs D ctx r).getD []).getD k []
+
+/-- The context of the branch of `Wrap`, after the chain's step: the plan's path to it. -/
+private def wrapBranch : Ctx S :=
+  ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
+    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
+    (.producer (.KU (mv 0)), 0), (.kdSource (mv 0) ⟨3⟩, 0), (.producer (.Out (mv 1)), 1),
+    (.chainStep (mv 1) ⟨4⟩ (mv 0) ⟨3⟩, 0)] : List (Reduction S × Nat)).foldl
+    (fun ctx rk => caseOf ctx rk.1 rk.2) seed
+
+#guard wrapBranch.contains (.ruleAt kdSdec ⟨6⟩)
+#guard wrapBranch.contains (.conclusionAt (.KD (mv 4)) ⟨6⟩)
+#guard wrapBranch.contains (Constraint.eqTerm (mv 4) (mv 2))
+#guard wrapBranch.contains (.factInState (.In (mv 2)) ⟨5⟩)
+
+/-- **The search takes `r` at `ctx`**: the first move it accepts there is of `r`'s kind and has
+`r`'s one case, and it costs no fuel. -/
+private def searchTakes (ctx : Ctx S) (r : Reduction S) : Bool :=
+  match Search.acceptedMoves registry refs D ctx {},
+      checkReductionPrunedR registry refs D ctx r with
+  | (r', [c']) :: _, some [c] =>
+      Search.reductionTag r' == Search.reductionTag r && c' == c &&
+        ({} : Search.Memo S).freeStep registry ctx r'
+  | _, _ => false
+
+private def sent : Ctx S := caseOf wrapBranch (.inLog (mv 2) ⟨5⟩) 0
+private def logged : Ctx S := caseOf sent (.kuLog (mv 2) ⟨7⟩) 0
+private def ordered : Ctx S := caseOf logged (.kdBeforeKu (mv 2) ⟨6⟩ ⟨8⟩) 0
+
+#guard searchTakes wrapBranch (.inLog (mv 2) ⟨5⟩)
+#guard searchTakes sent (.kuLog (mv 2) ⟨7⟩)
+#guard searchTakes logged (.kdBeforeKu (mv 2) ⟨6⟩ ⟨8⟩)
+
+-- The ordering closes the leaf, for the search and for the kernel: the logging at `#8` is
+-- before the sending step at `#7`, which is before `Wrap` at `#5`, before the reception at `#4`,
+-- before the chain's step at `#6`, which is now before `#8`.
+#guard !Search.leafCloses registry logged
+#guard Search.leafCloses registry ordered
+example : cyclicOrder ordered = true := by decide +kernel
 
 /-- **The leaf no closer discharges**, at its smallest: one name sorted fresh and public.  The
 solved check does not take it for a trace either. -/
