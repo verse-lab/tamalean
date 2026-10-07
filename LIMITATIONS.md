@@ -319,7 +319,8 @@ a union as the `KU` of its elements, which it adds at earlier nodes
 (`insertAction`). Tamalean states that as a redundancy criterion of a multiset
 model, *union elements* (§8): on its non-redundant traces the elements of a
 known union are known before it, and the checker splits a logged `KU` of a
-union into its elements'. Four differences from Tamarin remain for a multiset
+union into its elements', which `certify`'s search does as soon as the `KU`
+appears (§8). Three differences from Tamarin remain for a multiset
 model, none of them in a lemma stated over every trace that does not mention
 `KU`:
 
@@ -352,11 +353,6 @@ model, none of them in a lemma stated over every trace that does not mention
   no union), and the lemma with the variables is false over the model's
   non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
   `UnionElements.lean`).
-- **Proof search does not split a union yet.** The checker over non-redundant
-  traces accepts the split (`Reduction.kuImplicit` at a union), but the plan
-  search has no move for it, so `certify` does not use it; a proof that needs
-  it applies the reduction by hand (`rstep`, as in
-  `Tamalean/Test/Redundancy/UnionElements.lean`).
 - **No sources through a union.** The analyses that give a model over a
   builtin its sources do not follow a union deconstruction yet (below).
   Tamarin's solver extends a deconstruction chain from the `KD` of a union by
@@ -1508,8 +1504,17 @@ In all of this it compares terms after the context's definitions, read once per
 node (`eagerMoves`), as Tamarin compares them after its substitution
 (`substSystem`): two loggings recorded under two patterns that the equations make
 one message are merged, and a logged `KU(?x)` that they make a pair's is split.
-It does not split a logged `KU` of a union yet: the search has no move for that reduction,
-which a proof applies by hand (`rstep`).
+It splits a logged `KU` of a union (and a reachable one, once logged) into the `KU` of the
+parts that denote elements, and never solves the union's own `KU` as a goal, as Tamarin does not;
+a part is an element once the context gives it a sort, which the step that binds it does, so the
+split of one union is taken again when a part becomes an element, and the elements it logs a
+second time are merged with their first logging.  It reads a union after the context's
+definitions too: a logged `KU(?x)` that the equations make a union's is split as one, and a
+union with a variable that they make a union or a sorted variable is split under what it
+resolves to.  These splits cost no fuel and end: a split
+adds the `KU` of proper parts of the term it splits, and is taken only when one of them has no
+`KU` logged before, so a union is split at most once per part of its pattern
+(`Tamalean/Test/Redundancy/UnionElements.lean` proves the element-before-union lemmas with it).
 Over them `certify` also closes a leaf that a forbidden pattern of the criteria
 matches, and solves a logged `KU(t)` whose deconstruction a pattern forbids by the
 rules that log it, as Tamarin solves such a goal by its construction rules alone
