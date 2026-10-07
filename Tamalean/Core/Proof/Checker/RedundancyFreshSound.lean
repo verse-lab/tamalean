@@ -803,20 +803,20 @@ section Pattern
 variable {registry : GRuleRegistry Sig}
 
 /-- **Tamarin's forbidden `KD`** (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`):
-a context that places `KD t` in a state, for a `t` no instance of which has a fresh name, is
-realized by no trace the criterion keeps: a ground `t` without fresh names, or a `t` that after
-the context's definitions has no fresh name and public-sorted variables only.  The fact was
-concluded by an earlier step (`fact_origin`), which the criterion forbids; the structural
-normalizer keeps `t` as it is, and a public-sorted variable is valued as a public constant. -/
+a context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
+instance of which has a fresh name, is realized by no trace the criterion keeps: a ground `t`
+without fresh names, or a `t` that after the context's definitions has no fresh name and
+public-sorted variables only.  A step concludes the fact, which the criterion forbids; the
+structural normalizer keeps `t` as it is, and a public-sorted variable is valued as a public
+constant. -/
 def kdFresh (hr : Requirements registry) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
   ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
-    fun {dt} hn tv res isPub hres hpub F _ s hbad hs hF => by
+    fun {dt} hn tv res isPub hres hpub F hbad st hst hF => by
       cases F with
       | KD p =>
           rw [evalT_KD] at hF
-          obtain ⟨j, hj, -, hc, -, -⟩ := fact_origin hs hF
-          have hfresh := hn.2 _ (List.getElem_mem hj) _ hc
+          have hfresh := hn.2 _ hst _ hF
           -- the value of `p` has no fresh name
           have hff : (registry.theory.normTerm (p.eval tv)).freshFree = true := by
             simp only [kdFreshShape] at hbad
