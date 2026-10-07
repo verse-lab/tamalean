@@ -69,6 +69,8 @@ import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
 import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.FullAttacker.Swap
+import Tamalean.Core.FullAttacker.Requirements
+import Tamalean.Core.FullAttacker.Simulation
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
