@@ -277,6 +277,28 @@ inductive Reduction (Sig : GProtocolSignature) where
   Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
   negated atom by the disjunction of the two. -/
   | splitNotBefore (i j : TimeMetaId)
+  /-- **Where a `KD` comes from**: the context's `KD u` in the state at `#s` was extracted from a
+  received output.  One case: a step of `irecv` at a fresh slot `#c` before `#s`, which receives
+  a fresh message `?t` and concludes `KD ?t`, and the chain of deconstruction steps from that
+  `KD ?t` to `KD u` before `#s` (`Constraint.kdChain`).  Tamarin solves a `KD` premise so
+  (`solvePremise`, `Theory/Constraint/Solver/Goals.hs`): it adds the `irecv` node and the chain
+  goal, and solves the node's `Out` premise at once, which here is the next reduction
+  (`producer (.Out ?t)`).  It holds on every valid trace of a registry in which only `irecv` and
+  deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputsB`).  The checker over
+  non-redundant traces accepts it when the criteria's evidence records that fact
+  (`ReductionEvidence.kdChains`); the checker over every trace rejects it. -/
+  | kdSource (u : Sig.GTermPattern) (s : TimeMetaId)
+  /-- **One step of a chain**: the context's chain from `KD t` at `#c` to `KD u` before `#s`
+  (`Constraint.kdChain`) ends at its start, and then `t` is `u`; or its first step is an
+  instance of one of the registry's deconstruction rules, at a fresh slot `#d` between `#c` and
+  `#s`, which reads `KD t` and from whose conclusion the chain goes on.  One case for the first,
+  with the equations between the parts of `t` and `u`, and one per deconstruction rule, with the
+  step's rule, its `KD` premise, its `KU` premises (each also a fact in the state at `#d`), its
+  `KD` conclusion, the orderings `#c < #d < #s`, the equations of its `KD` premise with `t`, and
+  the remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  It holds
+  on every valid trace; the checker over non-redundant traces accepts it under the same flag as
+  `kdSource` (`ReductionEvidence.kdChains`), and the checker over every trace rejects it. -/
+  | chainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

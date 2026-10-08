@@ -1890,12 +1890,13 @@ theorem Derivation.Run.stepLocal_builtin {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {hm : MergeFacts registry}
     {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
-    {normal : Option (NormalConstruction.Requirements registry)} {B : Sig.GTerm → Prop}
+    {normal : Option (NormalConstruction.Requirements registry)}
+    {chains : Option (KdFromOutputs registry)} {B : Sig.GTerm → Prop}
     {s s' : GState Sig} {K K' : Knowledge Sig} {dt : GDetailedTrace Sig}
     (h : Derivation.Run registry
       (@RedundancyCriteria.checkerData Sig registry
         (Builtin.criteria registry heads fresh order normal)
-        (Builtin.evidence registry heads hm fresh order normal)) B s K dt s' K') :
+        (Builtin.evidence registry heads hm fresh order normal chains)) B s K dt s' K') :
     pairingCriterion registry heads dt ∧ (fresh.isSome = true → freshNamesCriterion dt) :=
   ⟨h.pairing rfl, fun hf => h.freshNames hf⟩
 

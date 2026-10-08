@@ -531,6 +531,11 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .instanceEq s t => return mkAppN (mkConst ``Reduction.instanceEq) #[sc.sig, timeE s, timeE t]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
+  | .kdSource u s => do
+      return mkAppN (mkConst ``Reduction.kdSource) #[sc.sig, ← patE sc u, timeE s]
+  | .chainStep t c u s => do
+      return mkAppN (mkConst ``Reduction.chainStep)
+        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -938,6 +943,9 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
       return mkAppN (mkConst ``Constraint.ruleAt) #[sc.sig, ← symAt sc 3 rules rule, timeE s]
   | .conclusionAt F s => do
       return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
+  | .kdChain t c u s => do
+      return mkAppN (mkConst ``Constraint.kdChain)
+        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

@@ -18,7 +18,8 @@ Sections 7.1 and 8 are different—they are fidelity caveats in the formal trace
 model: 7.1 requires an explicit invariant audit or strengthening, and 8 records
 where a lemma's statement reads differently from Tamarin's. Section 3.1 is
 different again: it records two deliberate differences from Tamarin's trace
-semantics, and the theorem that makes them safe.
+semantics, and the theorem that makes them safe. Section 3.2 records a mechanism
+that is checkable and not yet searchable: Tamarin's chain goals.
 
 ## 1. Source refinements and matching
 
@@ -357,9 +358,11 @@ model, none of them in a lemma stated over every trace that does not mention
   solver extends a deconstruction chain from the `KD` of a union by one
   element at a time (`solveChain`); Tamalean's `d_mun` concludes every
   sub-multiset, as the rule does modulo AC. No lemma's verdict depends on it
-  (the rule logs nothing, and a `KD` fact is in no lemma), and nothing chases
-  a `KD` through a union yet: a multiset model's sources are the exposure
-  analysis's, which name outputs and no deconstruction chain (below).
+  (the rule logs nothing, and a `KD` fact is in no lemma), and no search
+  chases a `KD` through a union: a multiset model's sources are the exposure
+  analysis's, which name outputs and no deconstruction chain (below), and the
+  checker's chain reductions, whose case for `d_mun` covers every split of the
+  union, are steps of plans written by hand (§3.2).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -695,6 +698,97 @@ later than consumed" is robust, as in `generation_precedes_use`
 some other step fails, since the `fr` step can move to the start of the trace; one
 that places it before some other step holds only if that step cannot come before the
 consumer.
+
+### 3.2 Chains of deconstruction steps: in the checker, applied by hand
+
+Tamarin solves a `KD` premise by a chain goal: it adds the node that receives some
+output, and a chain from that node's `KD` to the premise (`solvePremise`), and it
+unfolds the chain forward, one deconstruction rule at a time (`solveChain`, both in
+`lib/theory/src/Theory/Constraint/Solver/Goals.hs`). The checker over non-redundant
+traces has the mechanism. The search does not use it.
+
+What exists:
+
+- the constraint `Constraint.kdChain start src goal stop`: `KD goal` is obtained from
+  the `KD start` that the step at `src` concludes, by deconstruction steps, the last
+  of them before `stop`. It means a chain of steps of the trace (`DeconChain`,
+  `Tamalean/Core/Normalized/DeconChain.lean`), and `Constraint.holdsB` decides it on a
+  concrete trace by one pass over the steps between the two time points
+  (`Witness.chainB`, proved sound; that it finds every chain is by construction, and
+  not proved);
+- `Reduction.kdSource u s`: a `KD u` in the state at `#s` was extracted from a
+  received output. One case: a step of `irecv` at a new slot before `#s`, with a new
+  message variable for what it receives, and the chain from its `KD`. The output is
+  solved next, by `producer` on the step's `Out` premise, where Tamarin solves it in
+  the same step;
+- `Reduction.chainStep t c u s`: the chain ends at its start, with the equations
+  between the parts of its two ends, or its first step is an instance of one of the
+  registry's deconstruction rules, one case per rule whose `KD` premise the theory
+  does not tell apart from the chain's start. A chain's step is a step of the
+  context, with its rule, its `KD` premise, its `KU` premises, its `KD` conclusion and
+  its place in the order, so the merge of two `KD` conclusions, the ordering of a
+  deconstruction before a construction and the cycle closer read it;
+- both are sound on every valid trace, proved in the form that extends the context's
+  valuation (`kdSource_extends`, `chainStepBranches_extends`,
+  `Tamalean/Core/Proof/Checker/KdChainsSound.lean`). `kdSource` needs that only
+  `irecv` and deconstruction rules conclude `KD` in the registry
+  (`GRuleRegistry.kdFromOutputsB`). The kernel decides that once per model: the
+  frontend registers it in the evidence of the model's criteria
+  (`ReductionEvidence.kdChains`), and the flag enables both reductions. Every registry
+  of the examples and the tests passes, by evaluation (66 of 66, among them the models
+  over Diffie-Hellman, xor and multisets and those with ground equations), and the
+  evidence of each of the 59 models the frontend generates records it. That includes
+  the nine over multiset union, whose evidence is the union criteria's
+  (`Builtin.unionEvidence`): the fact is about the registry, the reductions read no
+  criterion, and the union deconstruction `d_mun` has the shape of a deconstruction
+  rule;
+- `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand, the secrecy
+  lemma of two models on which `certify` stops at "no source", as Tamarin 1.10.0
+  verifies them: one that sends a received message on under a key, whose decryption
+  of the wrapped message closes as in Tamarin (the ordering of the chain's step
+  before the logging of the message, then a cycle), and one with asymmetric
+  decryption.
+
+What does not exist:
+
+- the search proposes neither reduction. `certify`, `refute` and `chase` are what
+  they were, and a model without derived sources still stops at "no source". The two
+  reductions are steps for `rstep` and nodes of a plan for `check`;
+- no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
+  chain of `n` steps is `n` nodes of a plan;
+- `certify_all_traces` and the checker over every trace (`checkPlan`) reject both
+  reductions, although they are sound there: the flag is carried by the criteria's
+  evidence;
+- no condition says when a chain is solved. A leaf with a chain constraint fails the
+  solved check (`Failure.openChain`), whatever was done to the chain, and no trace
+  is built from it;
+- a plan that traces the attacker's knowledge of a fresh name through the rules has
+  the case of the rule `pub`, in which one name is sorted both fresh and public.
+  Tamarin's unification is sorted and has no such case. Here no closer discharges
+  that leaf: the sort closer reads a sort on a term that is no atom, and a head that
+  an equation cannot have. The two plans above leave it open
+  (`check_open_partial`) and close it in Lean, so `check` rejects them;
+- the cost in the kernel is measured, and not yet reduced: a context holds about
+  eighteen constraints for a chain of one step, every reduction scans the context,
+  and the plan of the first model (16 nodes) takes six times as many instructions on
+  a context that already holds the steps of ten chains.
+
+Where the cases of `chainStep` differ from Tamarin's:
+
+- Tamarin does not extend a chain that starts at a message variable: it waits until
+  the variable has a value. The checker accepts the reduction there, with every
+  deconstruction rule as a case;
+- Tamarin drops the case in which a chain ends at a `coerce` of a pair (N2). Here the
+  case exists, and the forbidden pattern `illegalCoerce` closes it;
+- Tamarin turns the `KU` premises of the new node into `KU` actions before it at
+  once. Here they are facts in the state at the step, which `kuLog` logs;
+- Tamarin excludes some pairs of consecutive rules (two exponentiations, two steps of
+  an xor rule), and computes the rules of a chain that starts at a multiset union
+  from the term. Neither is done: over an equational builtin the reduction has one
+  case per rule of the shape, which is sound, and more than Tamarin has. At a union
+  that is one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the chain's
+  start as a whole (the union is not argument-wise), so that it stands for every split
+  of the union modulo AC; no plan of the tests takes it.
 
 ## 4. Formula reductions and contradiction checking
 
@@ -1162,8 +1256,10 @@ Limitations:
     instances; stuck);
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
-    forbids the chain from a message variable, and here it waits for chain
-    goals (deconstruction before construction; stuck);
+    forbids the chain from a message variable, and here it waits for the search
+    to use chains (deconstruction before construction; stuck). The checker has
+    them (§3.2): by hand, the ordering on the `KD` that a chain's step concludes
+    and the cycle closer close such a leaf;
   - an output that a source case extracts from although the attacker built its
     message himself: the leaf records the output, not the `KD` the extraction
     starts with, so only the last condition, the construction itself, fails;
@@ -1576,7 +1672,9 @@ registry's rules, `walkClosed`), and declares the package for exactly the models
 pass: those without an equational builtin or ground equations. A theory-deconstruction
 rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, and the
 versions of the package for Diffie-Hellman and xor are still to come, with Tamarin's
-chain condition N6′ (`hasForbiddenChain`), which needs chain goals. For a model
+chain condition N6′ (`hasForbiddenChain`), which needs chain goals in the search (the
+checker has them, §3.2: on the model of its test, the ordering on a chain's step and
+the cycle closer close the branch that the condition closes). For a model
 without an equational builtin, the four packages are Tamarin's attacker-general
 normal-form conditions N2, forbidden-`KD`, N5 and N6 (N1 holds by construction:
 traces consist of normal forms). Unlike the other three, deconstruction before

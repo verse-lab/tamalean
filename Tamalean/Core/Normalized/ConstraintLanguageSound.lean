@@ -1,12 +1,14 @@
 import Tamalean.Engine.Normalized.ConstraintLanguage
+import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Normalized.TraceFormula
 
 /-!
 # What a constraint means on a trace
 
 The meaning of a refutation constraint on a trace (`Constraint.holds`) and of a context
-(`CtxRealized`, a trace realizes a context), with their congruence lemmas.  The code they are about
-is in `ConstraintLanguage.lean`.
+(`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain constraint
+means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`).  The
+code they are about is in `ConstraintLanguage.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -40,6 +42,9 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .conclusionAt F slot =>
       ∃ h : iv slot < dt.length,
         F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion
+  | .kdChain t c u s =>
+      ∃ k, DeconChain dt (iv c) (t.evalT registry.theory tv) k (u.evalT registry.theory tv) ∧
+        k < iv s
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (c : Constraint Sig)
@@ -53,6 +58,9 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | termCondition _ => simp [holds]
   | ruleAt rule slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
+  | kdChain t c u s =>
+      simp only [holds]
+      rw [h c (by simp [timeMetas]), h s (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (c : Constraint Sig)
@@ -74,6 +82,10 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | conclusionAt F slot =>
       simp only [holds]
       rw [GFactPattern.evalT_congr registry.theory F h]
+  | kdChain t c u s =>
+      simp only [holds, GTermPattern.evalT]
+      rw [GTermPattern.eval_congr t fun id hid => h id (by simp [termMetas, hid]),
+        GTermPattern.eval_congr u fun id hid => h id (by simp [termMetas, hid])]
 
 end Constraint
 

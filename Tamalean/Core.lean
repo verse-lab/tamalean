@@ -14,6 +14,7 @@ import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Proof.Sources.CyclicCover
+import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.Normalized.DestructorFreeSound
@@ -48,6 +49,7 @@ import Tamalean.Core.Normalized.QuotientTransfer
 import Tamalean.Core.NonRedundant.Redundancy
 import Tamalean.Core.NonRedundant.Merges
 import Tamalean.Core.NonRedundant.DeconstructionFirst
+import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Checker.RedundancyFreshSound

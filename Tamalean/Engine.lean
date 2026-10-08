@@ -16,6 +16,7 @@ import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.TraceEval
 import Tamalean.Engine.Normalized.Witness
 import Tamalean.Engine.Proof.Checker.Instantiate
+import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Proof.Checker.LemmaReuse
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Checker.RedundancyFresh
@@ -67,6 +68,7 @@ import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Syntax.Deconstruction
 import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Syntax.Pattern
 import Tamalean.Engine.Syntax.Rewrite

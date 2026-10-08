@@ -145,6 +145,10 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .termCondition c => { r with notes := pr.cond c :: r.notes }
     -- a step's conclusions are drawn from its rule; the records add nothing to the graph
     | .conclusionAt _ _ => r
+    -- a chain is a path whose inner steps are not in the context: a note, as Tamarin prints it
+    | .kdChain t c u s =>
+      { r with notes :=
+          s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -400,6 +404,12 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
           conclusions")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
+  | .kdSource u s =>
+      ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
+        of deconstruction steps")
+  | .chainStep t c u s =>
+      ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
+        at its start, or takes a deconstruction step")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

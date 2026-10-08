@@ -38,6 +38,14 @@ inductive Constraint (Sig : GProtocolSignature) where
   instance the producer and action-origin reductions introduce, so that two instances
   later identified as the same step (`conclusionEq`) can be merged. -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
+  /-- **A chain of deconstruction steps**: the step at `src` concludes `KD start`, and `KD goal`
+  is obtained from it by deconstruction steps, each of which reads the `KD` that the step before
+  it concluded, the last of them before `stop` (`DeconChain`); with no such step, `goal` is
+  `start` and `src` is before `stop`.  Tamarin's chain goal (`ChainG`), which relates a `KD`
+  conclusion to a `KD` premise.  The reduction `Reduction.kdSource` introduces one for a `KD` in
+  a state, and `Reduction.chainStep` unfolds its first step. -/
+  | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
+      (stop : TimeMetaId)
   deriving DecidableEq
 
 namespace Constraint
@@ -79,6 +87,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .termCondition c => c.metas
   | .ruleAt _ _ => []
   | .conclusionAt F _ => F.metas
+  | .kdChain t _ u _ => t.metas ++ u.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -86,6 +95,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .termCondition _ => []
   | .ruleAt _ s => [s]
   | .conclusionAt _ s => [s]
+  | .kdChain _ c _ s => [c, s]
 
 end Constraint
 
