@@ -19,10 +19,12 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
   rule the leaf places (`r.name = "…"`), every adjacency as arithmetic (`Leaf.adjacent_le`),
   `registry.frFromFresh` when the registry's evidence records it, the certificates of the
   merges and the ordering the criteria's evidence enables (on a leaf over non-redundant
-  traces), and the carrier's flags its laws over atoms read.
+  traces), the carrier's flags its laws over atoms read, and the facts of the registry's theory
+  when it has a lemma set (`Leaf.LeafTheory`, `theoryFacts`).
 * **The closer** (`closeRealized`) runs `omega`, then `grind` restricted to the translation
-  lemmas of the proof library (the attribute `tamalean_leaf`) under a pinned configuration
-  (`leafGrind`).  It is deterministic, has no fallback, and either closes the goal or fails.
+  lemmas of the proof library (the attribute `tamalean_leaf`) and the lemma sets of the
+  registry's theory under a pinned configuration (`leafGrind`).  It is deterministic, has no
+  fallback, and either closes the goal or fails.
 * **`grind_leaf`** is both, by hand, on a goal `CtxRealized registry dt ctx → False` (the goal the
   step tactics leave): one auxiliary theorem per leaf.  On failure it shows the realized
   hypotheses.
@@ -58,13 +60,16 @@ structure Cache where
   concrete : IO.Ref (Std.HashMap Expr Expr)
   /-- The name of each rule, as a string literal (`none`: it does not evaluate to one). -/
   ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
-  /-- The facts every leaf gets (`registryFacts`), once computed: name, statement, proof. -/
+  /-- The facts every leaf gets (`registryFacts`, `theoryFacts`), once computed: name,
+  statement, proof. -/
   facts : IO.Ref (Option (Array (Name × Expr × Expr)))
+  /-- The `grind` attributes of the registry's theory (`theoryFacts`), once computed. -/
+  attrs : IO.Ref (Array String)
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
   return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
-           facts := ← IO.mkRef none }
+           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[] }
 
 /-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
 the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
@@ -130,6 +135,36 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     if owned then
       facts := (facts.push (`hopen, tyOpen, pfOpen)) ++ alien
   return facts
+
+/-- The conjuncts of `ty`, proved by `pf`, with their proofs. -/
+private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
+  match_expr ty with
+  | And a b =>
+      return (← splitAnd a (mkApp3 (mkConst ``And.left) a b pf))
+        ++ (← splitAnd b (mkApp3 (mkConst ``And.right) a b pf))
+  | _ => return #[(ty, pf)]
+
+/-- **The facts of the registry's theory**, when it has a lemma set for the leaf tactics (a
+`Leaf.LeafTheory` instance, which the frontend emits): its `fact`, one hypothesis `htheory…` per
+conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), and
+the `grind` attributes of its lemma sets. -/
+def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × Array String) := do
+  let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
+  unless (← getEnv).contains cls do return (#[], #[])
+  let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[])
+  let fact ← kernelWhnf (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.fact)
+    sig registry inst)
+  let proof := mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.proof) sig registry inst
+  let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
+  let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
+  let attrsE ← kernelWhnf (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.attrs)
+    sig registry inst)
+  let mut attrs := #[]
+  for a in ← peelList attrsE do
+    match ← kernelWhnf a with
+    | .lit (.strVal n) => attrs := attrs.push n
+    | _ => throwError "realize: an attribute of the registry's `LeafTheory` is no string{indentExpr a}"
+  return (facts, attrs)
 
 /-! ## The prelude -/
 
@@ -480,8 +515,10 @@ def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
       | some facts => pure facts
       | none => do
           let criteria? ← try pure (some (← recoverNonRedundantHyp).1) catch _ => pure none
-          let facts ← registryFacts sig registry criteria?
+          let (tfacts, attrs) ← theoryFacts sig registry
+          let facts := (← registryFacts sig registry criteria?) ++ tfacts
           cache.facts.set (some facts)
+          cache.attrs.set attrs
           pure facts
     for (name, ty, pf) in facts do
       g ← g.withContext <| assertIntro g name ty pf
@@ -500,19 +537,20 @@ the realization and `grind` recurse along the leaf's terms, and the leaves of th
 Diffie–Hellman plans need more than Lean's default of 512. -/
 def leafRecDepth : Nat := 8000
 
-/-- **`grind` as the leaf tactics run it**: restricted to the translation lemmas
-(`only [tamalean_leaf]`), with its search limits pinned at the values the lemma set was measured
-with (`splits` 9, `ematch` 5, `gen` 8, `instances` 1000; `grind`'s defaults in Lean 4.34), so that
-a change of `grind`'s defaults does not change which leaves close.  The limits matter where the
-theory does: at `splits` 2, `ematch` 2, `gen` 4, `instances` 200, every leaf of MinimalPSK's
-plans still closes, and so do the 72 leaves of the Diffie–Hellman plans that `certify` closes
-here, on their parts; but of the 83 leaves of those plans the leaf tactics close whole, as
-`grind_leaf` takes them, 5 do not (2 clashes of heads through the alien-head law, and 3 that the
-weak freshness law closes, which `certify` leaves to `atomDistinctClash`).  `-abstractProof`:
-the leaf tactics make the whole leaf one auxiliary theorem. -/
-def leafGrind : MetaM (TSyntax `tactic) :=
+/-- **`grind` as the leaf tactics run it**: restricted to the translation lemmas and the lemma
+sets `extra` of the registry's theory (`only [tamalean_leaf, extra…]`), with its search limits
+pinned at the values the lemma set was measured with (`splits` 9, `ematch` 5, `gen` 8,
+`instances` 1000; `grind`'s defaults in Lean 4.34), so that a change of `grind`'s defaults does
+not change which leaves close.  The limits matter where the theory does: at `splits` 2, `ematch`
+2, `gen` 4, `instances` 200, every leaf of MinimalPSK's plans still closes, but 6 of the 87
+leaves of the Diffie–Hellman plans, as `grind_leaf` takes them, whole, do not (3 clashes of heads
+through the alien-head law and 3 that the weak freshness law closes).  `-abstractProof`: the
+leaf tactics make the whole leaf one auxiliary theorem. -/
+def leafGrind (extra : Array String := #[]) : MetaM (TSyntax `tactic) := do
+  let params ← (#["tamalean_leaf"] ++ extra).mapM fun a =>
+    `(Lean.Parser.Tactic.grindParam| $(mkIdent (Name.mkSimple a)):ident)
   `(tactic| grind -abstractProof (splits := 9) (ematch := 5) (gen := 8) (instances := 1000)
-      only [$(mkIdent `tamalean_leaf):ident])
+      only [$params,*])
 
 /-- Run `tac` on `g` alone, with the leaf budget (`leafHeartbeats`).  `none` if it closes `g`;
 otherwise the failure, with the state restored.  An error the tactic logs instead of throwing is
@@ -537,11 +575,13 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
   Core.setMessageLog msgs
   return r
 
-/-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`).  The name
-of the one that closes it, else the failure of `grind`. -/
-def closeRealized (g : MVarId) : TacticM (Except MessageData String) := do
+/-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`, with the
+lemma sets `extra` of the registry's theory).  The name of the one that closes it, else the
+failure of `grind`. -/
+def closeRealized (g : MVarId) (extra : Array String := #[]) :
+    TacticM (Except MessageData String) := do
   if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
-  match ← tryClose g (evalTactic (← leafGrind)) with
+  match ← tryClose g (evalTactic (← leafGrind extra)) with
   | none => return .ok "grind"
   | some failure => return .error failure
 
@@ -589,6 +629,16 @@ private def clearForLeaf (g : MVarId) : MetaM MVarId := g.withContext do
   -- from the last: what a kept hypothesis mentions (the trace) stays, as `tryClear` fails on it
   nameTraceHyps (← g.tryClearMany drop)
 
+/-- The lemma sets of the registry's theory, for a goal `realize` left: the registry is read off
+the trace's hypothesis `htr : registry.DetailedTraces dt` (`theoryFacts`). -/
+def realizedAttrs (g : MVarId) : MetaM (Array String) := g.withContext do
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.DetailedTraces 3 then
+      return (← theoryFacts ty.appFn!.appFn!.appArg! ty.appFn!.appArg!).2
+  return #[]
+
 /-- The outcome of closing one leaf. -/
 inductive Outcome where
   /-- The leaf is proved, by one auxiliary theorem. -/
@@ -608,7 +658,7 @@ def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome :=
     let ty ← g.getType
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     let realized ← realizeLeaf cache m.mvarId!
-    match ← closeRealized realized with
+    match ← closeRealized realized (← cache.attrs.get) with
     | .ok _ =>
         let pf ← instantiateMVars m
         g.assign (← mkAuxTheorem ty pf)
@@ -645,7 +695,7 @@ elab_rules : tactic
   | `(tactic| grind_leaf) => do
       let g ← getMainGoal
       if (← whnfR (← g.getType)).isConstOf ``False then
-        if let .error _ ← closeRealized g then
+        if let .error _ ← closeRealized g (← realizedAttrs g) then
           throwError openLeafError "grind_leaf" "this goal" g
         replaceMainGoal []
         return

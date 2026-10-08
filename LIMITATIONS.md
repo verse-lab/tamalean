@@ -974,8 +974,12 @@ with the translation lemmas of the attribute `tamalean_leaf` only
 (`Leaves/Lemmas.lean`: one rule per step, a step's premises and conclusions in
 the states around it, sorts, the uniqueness of fresh names, the criteria's
 merges and ordering, the carrier's alien-head and weak freshness laws over
-atoms, sizes) and its limits pinned. The tactics may fail; what they produce,
-the kernel checks.
+atoms, sizes), and the lemma set of the registry's theory when the model has
+one (`Leaf.LeafTheory`, which the frontend emits for a model over
+`diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
+node over an atom and the coefficients of the exponent group,
+`Tamalean/Theories/DHGroup/Leaves.lean`), with its limits pinned. The tactics
+may fail; what they produce, the kernel checks.
 
 **`certify`'s plans.** The plan `certify` hands the kernel has an explicit leaf
 for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,

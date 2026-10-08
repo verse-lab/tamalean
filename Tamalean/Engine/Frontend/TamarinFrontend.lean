@@ -1123,6 +1123,25 @@ def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
   emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
     s!"  Tamalean.Core.RegistryEvidence.decided {registry} {lits} (by decide +kernel)")
 
+/-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over
+`diffie-hellman`: the carrier is a carrier of the DH group (`DHGroup.DHCarrier`), by its rewrite
+theory `overDH`, a proof that the theory is over the DH group (`DHGroup.OverDH`, through the
+model's destructor and ground layers), so a leaf in Lean's context gets the DH group's lemma set
+(`DHGroup.leafTheory`).  Other builtins have none yet. -/
+def emitLeafTheory (theory : Option String) (registry overDH : String) : CommandElabM Unit := do
+  if theory == some "diffie-hellman" then
+    emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=
+" ++
+      s!"  Tamalean.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral
+" ++
+      s!"    (Tamalean.Theories.DHGroup.OverDH.dhCarrier {overDH})")
+
+/-- The proof that a model's base rewrite theory (the builtin with the model's destructor
+equations, `destructors`) is over the DH group, for `emitLeafTheory`. -/
+def overDHBase : String :=
+  "(Tamalean.Theories.DHGroup.OverDH.withDestructors \
+    (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) destructors _ _)"
+
 /-- **No derived sources for `registry`**, since `why`: register the reason as the registry's
 `SourcesDiagnostic`, for `certify`'s reports, and log it if `tamalean.sourcesInfo` is set. -/
 def noDerivedSources (registry why : String) : CommandElabM Unit := do
@@ -1374,6 +1393,10 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- the facts about each registry's rules, decided once
   emitRegistryEvidence "baseRegistry"
   emitRegistryEvidence "registry"
+  -- the theory's facts for the leaf tactics
+  emitLeafTheory tables.theory "baseRegistry" overDHBase
+  emitLeafTheory tables.theory "registry"
+    s!"(Tamalean.Theories.DHGroup.OverDH.withGround {overDHBase} groundRules _ _)"
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory")
@@ -1571,6 +1594,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (fun _ => rfl) (fun _ => rfl)"
   -- The facts about its rules that the checkers read, decided once.
   emitRegistryEvidence "registry"
+  -- The theory's facts for the leaf tactics.
+  emitLeafTheory tables.theory "registry" overDHBase
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,
