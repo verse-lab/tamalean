@@ -72,18 +72,20 @@ trace realizes is contradictory on the non-redundant ones.  A criterion states t
 patterns, which the checker over non-redundant traces consults at its leaves (`checkCloserR`).
 `RedundancyPatterns.lean` builds them for the three criterion shapes. -/
 
-/-- **A forbidden pattern**: a decidable property of a refutation context that no trace meeting
-`NR` realizes.  `check` is evaluated by the kernel when a plan is checked, so it must be
+/-- **A forbidden pattern**: a decidable property of a refutation context that no valid trace
+meeting `NR` realizes.  `check` is evaluated by the kernel when a plan is checked, so it must be
 computable and reduce well, as the checker's own closers do; `sound` is only type-checked.  It
-asks for `NR dt` alone: a criterion that needs a fact of valid traces for its patterns states that
-fact as part of itself, where its elimination establishes it. -/
+asks for a valid trace, on which a realized context realizes its expansion (`Ctx.expand_holds`),
+which is what the patterns read, and for `NR dt`: a criterion that needs another fact of valid
+traces for its patterns states that fact as part of itself, where its elimination establishes
+it. -/
 structure ForbiddenPattern (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) where
   /-- The name reports give the pattern. -/
   name : String
   /-- Whether a context has the pattern. -/
   check : Refutation.Checker.Ctx Sig → Bool
-  /-- No trace meeting `NR` realizes a context that has it. -/
-  sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ ctx, check ctx = true →
+  /-- No valid trace meeting `NR` realizes a context that has it. -/
+  sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ ctx, check ctx = true →
     Refutation.Checker.CtxRealized registry dt ctx → False
 
 /-- A pattern forbidden on the traces meeting `NR` is forbidden on those meeting anything
@@ -93,7 +95,7 @@ def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTr
     where
   name := p.name
   check := p.check
-  sound hn := p.sound (h _ hn)
+  sound hv hn := p.sound hv (h _ hn)
 
 /-! ## Redundancy criteria -/
 
