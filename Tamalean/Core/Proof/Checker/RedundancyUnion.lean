@@ -1081,46 +1081,36 @@ variable (registry heads u req)
 
 /-- **The checker's evidence for the criteria of a model over a union**, with `MergeFacts`: eager
 splitting of every transparent head and of the union into its elements
-(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`); and, for a
-registry in which only `irecv` and the deconstruction rules conclude `KD` (`chains`, a fact about
-the registry that the kernel decides once), that fact, as `Builtin.evidence` records it.  The
-union deconstruction (`d_union`) has the shape of a deconstruction rule, so a multiset model's
-registry can have it.  Its certificate is `Builtin.unionEvidence_sound`. -/
+(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`).  Its
+certificate is `Builtin.unionEvidence_sound`. -/
 @[instance_reducible]
-def Builtin.unionEvidence (_hm : MergeFacts registry)
-    (chains : Option (KdFromOutputs registry) := none) :
+def Builtin.unionEvidence (_hm : MergeFacts registry) :
     Refutation.Checker.ReductionEvidence (Builtin.unionCriteria registry heads u req) where
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
   kdUnique := true
   unions := [u]
-  kdChains := chains.isSome
 
 /-- **The certificate of `Builtin.unionEvidence`**: on the traces the criteria keep, eager
 splitting of a transparent head is sound (`transparentSplit`), the merges hold
 (`Builtin.kuUnique`, `Builtin.kdUnique`), and the elements of a union are logged before it: that
-is the criterion (`ElementsFirst`), with the carrier's law for the union.  The registry fact it
-records is what `chains` proves: it needs no criterion. -/
-theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
-    (chains : Option (KdFromOutputs registry) := none) :
+is the criterion (`ElementsFirst`), with the carrier's law for the union. -/
+theorem Builtin.unionEvidence_sound (hm : MergeFacts registry) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
       (Builtin.unionCriteria registry heads u req)
-      (Builtin.unionEvidence registry heads u req hm chains) := by
+      (Builtin.unionEvidence registry heads u req hm) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.unionEvidence registry heads u req hm chains) (fun p hp => ?_)
+    (Builtin.unionEvidence registry heads u req hm) (fun p hp => ?_)
     (fun _ => (Builtin.kuUnique (heads := heads) (fresh := none) (order := none)
       (normal := none) hm).weaken fun _ h => h.1)
     (fun _ => (Builtin.kdUnique (heads := heads) (fresh := none) (order := none)
       (normal := none) hm).weaken fun _ h => h.1)
-    (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_) (fun hk => ?_)
+    (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
       ⟨trivial, Builtin.criteria_pairing h.1⟩
   · obtain rfl : v = u := List.mem_singleton.mp hv
     exact ⟨req.carrier, fun _ _ hn => hn.2⟩
-  · cases chains with
-    | none => exact absurd hk Bool.false_ne_true
-    | some hc => exact hc.ok
 
 end Package
 

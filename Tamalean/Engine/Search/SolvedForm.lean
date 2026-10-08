@@ -354,7 +354,7 @@ theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
 `checkReduction` computes.  This pins the copies above to `producerBranches`,
 `actionOriginBranches` and `refinedSourceBranches`: a change to one of them that the copy does
 not follow fails here. -/
-theorem annotatedBranches_ctx (registry : GRuleRegistry Sig)
+theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig)
     (brs : List (Annotation Sig × Ctx Sig))
     (h : annotatedBranches registry refs ctx r = some brs) :

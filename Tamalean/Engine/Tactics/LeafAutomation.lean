@@ -17,7 +17,7 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
   literal).  No `simp` runs.  It then adds what the automation cannot compute by itself, each
   fact proved by the kernel's evaluation or by a lemma of the proof library: the name of every
   rule the leaf places (`r.name = "…"`), every adjacency as arithmetic (`Leaf.adjacent_le`),
-  `registry.frFromFresh` when the registry passes the decidable check, the certificates of the
+  `registry.frFromFresh` when the registry's evidence records it, the certificates of the
   merges and the ordering the criteria's evidence enables (on a leaf over non-redundant
   traces), and the carrier's flags its laws over atoms read.
 * **The closer** (`closeRealized`) runs `omega`, then `grind` restricted to the translation
@@ -75,8 +75,8 @@ private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
 
 /-- **The facts every leaf of the registry gets**, as name, statement and proof:
 
-* `hff : registry.frFromFresh`, when the registry passes the decidable check
-  (`GRuleRegistry.frFromFreshB`), for the uniqueness of consumed fresh names;
+* `hff : registry.frFromFresh`, when the registry's evidence records it
+  (`RegistryEvidence.frFromFresh`), for the uniqueness of consumed fresh names;
 * on a leaf over the traces criteria `R` keep (`hnonredundant` in scope), the certificates of
   the merges and the ordering their evidence enables (`KUUnique`, `KDUnique`, `KDBeforeKU`);
 * when the carrier has the open-comparison law and some symbol it does not treat as foreign,
@@ -86,11 +86,12 @@ private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
 def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     MetaM (Array (Name × Expr × Expr)) := do
   let mut facts := #[]
-  -- the fresh names
-  let chk := mkApp2 (mkConst ``GRuleRegistry.frFromFreshB) sig registry
-  if let some (true, _, pf) ← boolFact chk then
+  -- the fresh names, from the registry's evidence
+  let E ← synthInstance (← mkAppM ``RegistryEvidence #[registry])
+  let flag := mkApp3 (mkConst ``RegistryEvidence.frFromFresh) sig registry E
+  if let some (true, _, pf) ← boolFact flag then
     facts := facts.push (`hff, mkApp2 (mkConst ``GRuleRegistry.frFromFresh) sig registry,
-      ← mkAppOptM `Tamalean.Core.GRuleRegistry.frFromFresh_of_B #[none, none, some pf])
+      mkApp4 (mkConst ``RegistryEvidence.frFromFresh_sound) sig registry E pf)
   -- the criteria's evidence
   if let some R := criteria? then
     let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])

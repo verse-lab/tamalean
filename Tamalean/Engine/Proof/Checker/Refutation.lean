@@ -212,16 +212,17 @@ inductive Reduction (Sig : GProtocolSignature) where
   never produce one; the conclusions of instantiated lemmas do (Tamarin's `S_∃`). -/
   | openExistsMsg (φ : NNFFormula Sig)
   /-- The context's reachable `KU t` at `#s` was logged as the action `KU t` at a fresh slot
-  before `#s`: every rule concluding `KU p` logs `KU p` (`kuLoggedB`).  Tamarin's rule turning
-  a `KU` premise into a `KU` action; a lemma's `KU` guard matches against it. -/
+  before `#s`: every rule concluding `KU p` logs `KU p` (`RegistryEvidence.kuLogged`).  Tamarin's
+  rule turning a `KU` premise into a `KU` action; a lemma's `KU` guard matches against it. -/
   | kuLog (t : Sig.GTermPattern) (s : TimeMetaId)
   /-- The context's logged `KU t` at `#j` is reachable at a fresh slot after `#j`: every rule
-  logging `KU p` concludes it (`kuConcludedB`).  Tamarin solves a `KU` action like a `KU`
-  premise, through its sources. -/
+  logging `KU p` concludes it (`RegistryEvidence.kuConcluded`).  Tamarin solves a `KU` action
+  like a `KU` premise, through its sources. -/
   | kuFact (t : Sig.GTermPattern) (j : TimeMetaId)
   /-- The context's reachable `In t` at `#s` was sent at a fresh slot before `#s`, which logged
-  `K t` and had `KU t` available: only the attacker's `isend` concludes `In` (`inFromSendB`).
-  Tamarin inserts this node as soon as an `In` premise appears. -/
+  `K t` and had `KU t` available: only the attacker's `isend` concludes `In`
+  (`RegistryEvidence.inOnlyFromSend`).  Tamarin inserts this node as soon as an `In` premise
+  appears. -/
   | inLog (t : Sig.GTermPattern) (s : TimeMetaId)
   /-- **Eager splitting of a transparent constructor application**: the context's logged
   `KU (f(a₁, …, aₙ))` at `#j` had each `KU aₖ` logged at a fresh slot before `#j`.  Tamarin's
@@ -284,9 +285,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   (`solvePremise`, `Theory/Constraint/Solver/Goals.hs`): it adds the `irecv` node and the chain
   goal, and solves the node's `Out` premise at once, which here is the next reduction
   (`producer (.Out ?t)`).  It holds on every valid trace of a registry in which only `irecv` and
-  deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputsB`).  The checker over
-  non-redundant traces accepts it when the criteria's evidence records that fact
-  (`ReductionEvidence.kdChains`); the checker over every trace rejects it. -/
+  deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputs`), and both checkers accept it
+  when the registry's evidence records that fact (`RegistryEvidence.kdFromOutputs`). -/
   | kdSource (u : Sig.GTermPattern) (s : TimeMetaId)
   /-- **One step of a chain**: the context's chain from `KD t` at `#c` to `KD u` before `#s`
   (`Constraint.kdChain`) ends at its start, and then `t` is `u`; or its first step is an
@@ -296,8 +296,7 @@ inductive Reduction (Sig : GProtocolSignature) where
   step's rule, its `KD` premise, its `KU` premises (each also a fact in the state at `#d`), its
   `KD` conclusion, the orderings `#c < #d < #s`, the equations of its `KD` premise with `t`, and
   the remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  It holds
-  on every valid trace; the checker over non-redundant traces accepts it under the same flag as
-  `kdSource` (`ReductionEvidence.kdChains`), and the checker over every trace rejects it. -/
+  on every valid trace, with no fact about the registry, and both checkers accept it. -/
   | chainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each

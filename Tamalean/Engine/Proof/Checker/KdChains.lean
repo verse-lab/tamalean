@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
+import Tamalean.Engine.Normalized.RegistryEvidence
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps
@@ -23,10 +24,10 @@ place in the order are recorded as any step's are (`stepRecord`, from the rule's
 the reductions and closers that read steps (the merges, the ordering of a deconstruction before
 a construction, the cycle closer) read a chain's steps.
 
-Both are sound on every trace of the registry; `kdSource` needs that only `irecv` and
-deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputsB`).  They are arms of the
-checker over non-redundant traces (`checkReductionR`), which accepts them when the criteria's
-evidence records that fact (`CriteriaData.kdChains`); the checker over every trace rejects them.
+Both are sound on every trace of the registry, and both checkers accept them (`checkReduction`).
+`kdSource` needs that only `irecv` and deconstruction rules conclude `KD`
+(`GRuleRegistry.kdFromOutputs`), which the registry's evidence records
+(`RegistryEvidence.kdFromOutputs`); `chainStep` needs no fact about the registry.
 
 The proofs about these definitions are in `KdChainsSound.lean`.
 -/
@@ -82,16 +83,17 @@ def kdSourceBranch (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) : Ctx
   let t : Sig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
   recvRecord t c s ++ [.kdChain t c u s] ++ ctx
 
-/-- **The `kdSource u s` reduction**, when `enabled`: the context's `KD u` in the state at `#s`
-was extracted from a received output: one branch, `kdSourceBranch`.
+/-- **The `kdSource u s` reduction**, when only `irecv` and deconstruction rules conclude `KD`
+(`RegistryEvidence.kdFromOutputs`): the context's `KD u` in the state at `#s` was extracted from
+a received output: one branch, `kdSourceBranch`.
 
 Tamarin's `solvePremise` for a `KD` premise (`Goals.hs`) adds the same node and chain, and then
 solves the node's `Out` premise at once, by a case split over the rules that conclude an `Out`.
 Here that split is the next reduction, `producer (.Out ?t)`, whose cases define `?t` as an
 output's pattern. -/
-def checkKdSourceReduction (enabled : Bool) (ctx : Ctx Sig) (u : Sig.GTermPattern)
-    (s : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if enabled && ctx.contains (.factInState (.KD u) s) then some [kdSourceBranch ctx u s]
+def checkKdSourceReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
+  if E.kdFromOutputs && ctx.contains (.factInState (.KD u) s) then some [kdSourceBranch ctx u s]
   else none
 
 /-! ## One step of a chain -/
@@ -173,15 +175,16 @@ def chainStepBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GT
         | none => none
     | none => none
 
-/-- **The `chainStep t c u s` reduction**, when `enabled`: the context has the chain from `KD t`
-at `#c` to `KD u` before `#s`; its cases are `chainStepBranches`.  It is accepted whatever `t`
-is after the definitions.  Tamarin does not extend a chain that starts at a message variable
-(`solveChain`, and `openGoals`): there every rule is a case, and the chain waits until the
-variable has a value. -/
-def checkChainStepReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
+/-- **The `chainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
+before `#s`; its cases are `chainStepBranches`.  It needs no fact about the registry: a chain's
+steps are of deconstruction rules by what a chain is.  It is accepted whatever `t` is after the
+definitions.  Tamarin does not extend a chain that starts at a message variable (`solveChain`,
+and `openGoals`): there every rule is a case, and the chain waits until the variable has a
+value. -/
+def checkChainStepReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
     Option (List (Ctx Sig)) :=
-  if enabled && ctx.contains (.kdChain t c u s) then
+  if ctx.contains (.kdChain t c u s) then
     some (chainStepBranches registry ctx t c u s)
   else none
 

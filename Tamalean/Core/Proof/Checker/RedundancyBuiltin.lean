@@ -345,7 +345,6 @@ variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)
   {fresh : Option (FreshNames.Requirements registry)}
   {order : Option (DeconstructionFirst.Requirements registry)}
   {normal : Option (NormalConstruction.Requirements registry)}
-  {chains : Option (KdFromOutputs registry)}
 
 /-- **On the traces the built-in criteria keep, two steps logging one `KU` are one step**
 (Tamarin's N5↑). -/
@@ -392,10 +391,8 @@ end Evidence
 
 /-- **The checker's evidence for the built-in criteria**, with `MergeFacts`: eager splitting of
 every transparent head (`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`,
-`Reduction.kdUnique`), with deconstruction before construction, its ordering
-(`Reduction.kdBeforeKu`), and, for a registry in which only `irecv` and the deconstruction rules
-conclude `KD` (`chains`, a fact about the registry that the kernel decides once), that fact.  It
-is data; its proofs are its certificate: `Builtin.evidence_sound`,
+`Reduction.kdUnique`), and with deconstruction before construction, its ordering
+(`Reduction.kdBeforeKu`).  It is data; its proofs are its certificate: `Builtin.evidence_sound`,
 which takes `SplitFacts`, or `Builtin.normalEvidence_sound`, which takes normal construction.
 The frontend registers it for every model with one of the two, which every model of the corpus
 has. -/
@@ -404,15 +401,13 @@ def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHe
     (_hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none)
-    (normal : Option (NormalConstruction.Requirements registry) := none)
-    (chains : Option (KdFromOutputs registry) := none) :
+    (normal : Option (NormalConstruction.Requirements registry) := none) :
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh order normal) where
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
   kdUnique := true
   kdBeforeKu := order.isSome
   freshNames := fresh.isSome
-  kdChains := chains.isSome
 
 /-- The ordering the evidence enables holds on the traces the criteria keep
 (`Builtin.kdBeforeKu`). -/
@@ -421,27 +416,13 @@ theorem Builtin.evidence_kdBeforeKu {registry : GRuleRegistry Sig}
     {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     {normal : Option (NormalConstruction.Requirements registry)}
-    {chains : Option (KdFromOutputs registry)}
-    (hk : (Builtin.evidence registry heads hm fresh order normal chains).kdBeforeKu = true) :
+    (hk : (Builtin.evidence registry heads hm fresh order normal).kdBeforeKu = true) :
     Refutation.Checker.KDBeforeKU registry
       (Builtin.criteria registry heads fresh order normal).NonRedundant
-      (Builtin.evidence registry heads hm fresh order normal chains).transparent := by
+      (Builtin.evidence registry heads hm fresh order normal).transparent := by
   cases order with
   | none => exact absurd hk Bool.false_ne_true
   | some ho => exact Builtin.kdBeforeKu ho
-
-/-- The registry fact the evidence records holds: it is what `chains` proves. -/
-theorem Builtin.evidence_kdChains {registry : GRuleRegistry Sig}
-    {heads : List (TransparentHead registry)} {hm : MergeFacts registry}
-    {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    {normal : Option (NormalConstruction.Requirements registry)}
-    {chains : Option (KdFromOutputs registry)}
-    (hk : (Builtin.evidence registry heads hm fresh order normal chains).kdChains = true) :
-    registry.kdFromOutputsB = true := by
-  cases chains with
-  | none => exact absurd hk Bool.false_ne_true
-  | some hc => exact hc.ok
 
 /-- **The certificate of `Builtin.evidence`**, with `SplitFacts`: eager splitting is sound on the
 traces the criteria keep (`transparentSplit`), the merges hold (`Builtin.kuUnique`,
@@ -450,15 +431,14 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hf : SplitFacts registry) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none)
-    (normal : Option (NormalConstruction.Requirements registry) := none)
-    (chains : Option (KdFromOutputs registry) := none) :
+    (normal : Option (NormalConstruction.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
       (Builtin.criteria registry heads fresh order normal)
-      (Builtin.evidence registry heads hm fresh order normal chains) := by
+      (Builtin.evidence registry heads hm fresh order normal) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.evidence registry heads hm fresh order normal chains) (fun p hp => ?_)
+    (Builtin.evidence registry heads hm fresh order normal) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
-    (fun _ hu => nomatch hu) Builtin.evidence_kdChains
+    (fun _ hu => nomatch hu)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact (transparentSplit registry heads hf hh).weaken fun _ h =>
     ⟨trivial, Builtin.criteria_pairing h⟩
@@ -471,15 +451,14 @@ theorem Builtin.normalEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hn : NormalConstruction.Requirements registry)
     (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
-    (order : Option (DeconstructionFirst.Requirements registry) := none)
-    (chains : Option (KdFromOutputs registry) := none) :
+    (order : Option (DeconstructionFirst.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
       (Builtin.criteria registry heads fresh order (some hn))
-      (Builtin.evidence registry heads hm fresh order (some hn) chains) := by
+      (Builtin.evidence registry heads hm fresh order (some hn)) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.evidence registry heads hm fresh order (some hn) chains) (fun p hp => ?_)
+    (Builtin.evidence registry heads hm fresh order (some hn)) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
-    (fun _ hu => nomatch hu) Builtin.evidence_kdChains
+    (fun _ hu => nomatch hu)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact transparentSplit_normal hn (fun _ h => Builtin.criteria_pairing h)
     (fun _ h => Builtin.inserting_normal (Builtin.withMerges_of_criteria h).1.1) hh
@@ -493,32 +472,25 @@ corpus). -/
 def Builtin.mergeEvidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hm : MergeFacts registry) (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none)
-    (normal : Option (NormalConstruction.Requirements registry) := none)
-    (chains : Option (KdFromOutputs registry) := none) :
+    (normal : Option (NormalConstruction.Requirements registry) := none) :
     Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads fresh order normal) where
   kuUnique := true
   kdUnique := true
   freshNames := fresh.isSome
-  kdChains := chains.isSome
 
-/-- The certificate of `Builtin.mergeEvidence`: the merges hold, it enables neither eager
-splitting nor the ordering, and the registry fact it records is what `chains` proves. -/
+/-- The certificate of `Builtin.mergeEvidence`: the merges hold, and it enables neither eager
+splitting nor the ordering. -/
 theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none)
-    (normal : Option (NormalConstruction.Requirements registry) := none)
-    (chains : Option (KdFromOutputs registry) := none) :
+    (normal : Option (NormalConstruction.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
       (Builtin.criteria registry heads fresh order normal)
-      (Builtin.mergeEvidence registry heads hm fresh order normal chains) :=
+      (Builtin.mergeEvidence registry heads hm fresh order normal) :=
   @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.mergeEvidence registry heads hm fresh order normal chains) (fun _ hp => nomatch hp)
+    (Builtin.mergeEvidence registry heads hm fresh order normal) (fun _ hp => nomatch hp)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
     (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu)
-    (fun hk => by
-      cases chains with
-      | none => exact absurd hk Bool.false_ne_true
-      | some hc => exact hc.ok)
 
 end Tamalean.Core

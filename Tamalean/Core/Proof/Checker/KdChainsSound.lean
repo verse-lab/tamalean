@@ -20,8 +20,9 @@ rest of the context, under the one valuation.
 * `stepRecord_holds`: the record of a step holds at a step of its rule, under a valuation that
   gives the instance;
 * `kdSource_extends`: a `KD` in a state is the end of a chain from a received output
-  (`kdChain_of_inState`, which needs that only `irecv` and deconstruction rules conclude `KD`);
-  the new slot is the receiving step's position and the new metavariable the output;
+  (`kdChain_of_inState`, which needs that only `irecv` and deconstruction rules conclude `KD`,
+  `GRuleRegistry.kdFromOutputs`, which the registry's evidence records); the new slot is the
+  receiving step's position and the new metavariable the output;
 * `chainStepBranches_extends`: by cases on the chain.  It ends at its start, and the equations
   between the parts of its two ends hold (`unifyParts_sound`); or its first step is a step of a
   deconstruction rule of the registry, whose record holds there with the rule's parameters
@@ -84,11 +85,11 @@ theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
 /-! ## Where a `KD` comes from -/
 
 /-- **`kdSource`, extending the valuation**: on a trace of a registry in which only `irecv` and
-deconstruction rules conclude `KD` (`kdFromOutputsB`), a valuation under which the context
+deconstruction rules conclude `KD` (`kdFromOutputs`), a valuation under which the context
 holds, with a `KD u` in the state at `#s`, extends to one under which the branch holds: the new
 metavariable is the output received, the new slot the step that received it.  The two agree
 below the context's ceilings. -/
-theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOutputsB = true)
+theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOutputs)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     {u : Sig.GTermPattern} {s : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
@@ -172,14 +173,15 @@ theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOut
       ((Constraint.holds_congr_iv registry dt tv x
         (fun y hy => hiv y (slot_lt_ctxSlotCeil hx hy))).mpr (henv x hx))
 
-/-- **`kdSource` is sound on every trace of a registry in which only `irecv` and deconstruction
-rules conclude `KD`** (`kdFromOutputsB`): a context realized on such a trace stays realized with
-the receiving step, its output and the chain from it (`kdSource_extends`). -/
-theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
-    (hev : enabled = true → registry.kdFromOutputsB = true)
+/-- **`kdSource` is sound on every trace**: the reduction is accepted only when the registry's
+evidence records that only `irecv` and deconstruction rules conclude `KD`
+(`RegistryEvidence.kdFromOutputs_sound`), and then a context realized on a trace stays realized
+with the receiving step, its output and the chain from it (`kdSource_extends`). -/
+theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
+    [E : RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
     (u : Sig.GTermPattern) (s : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkKdSourceReduction enabled ctx u s = some ctxs)
+    (hred : checkKdSourceReduction registry ctx u s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
@@ -190,7 +192,8 @@ theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨tv', iv', -, -, h⟩ := kdSource_extends registry (hev hg.1) htr henv hg.2
+  obtain ⟨tv', iv', -, -, h⟩ :=
+    kdSource_extends registry (E.kdFromOutputs_sound hg.1) htr henv hg.2
   exact ⟨_, List.mem_singleton_self _, tv', iv', h⟩
 
 /-! ## One step of a chain -/
@@ -405,11 +408,11 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailed
 /-- **`chainStep` is sound on every trace of the registry**: a context realized on it, with a
 chain, stays realized in one of the cases of the chain's first step
 (`chainStepBranches_extends`). -/
-theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
     (ctxs : List (Ctx Sig))
-    (hred : checkChainStepReduction registry enabled ctx t c u s = some ctxs)
+    (hred : checkChainStepReduction registry ctx t c u s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
@@ -417,10 +420,10 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) {enabled : 
   split at hred
   case isFalse => simp at hred
   case isTrue hg =>
-  simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
+  simp only [List.contains_iff_mem] at hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr henv hg.2
+  obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr henv hg
   exact ⟨ctx', hctx', tv', iv', h⟩
 
 end Tamalean.Core.Refutation.Checker

@@ -133,7 +133,7 @@ example : checkInstantiateReduction registry ctx10 (seed f10)
 /-! ## A reachable `KU` logged as an action, and a time existential opened whole -/
 
 /-- Every rule of the model that concludes `KU p` logs the action `KU p`. -/
-example : kuLoggedB registry = true := by decide
+example : registry.kuLoggedB = true := by decide
 
 private def ctxK : Ctx S := [.factInState (.KU (mv 3)) ⟨2⟩, .observed secretObs ⟨1⟩]
 
@@ -154,8 +154,8 @@ example : checkReduction registry [] ctxE (.openExistsFormula (.exT ⟨5⟩ exBo
 
 /-! ## A logged `KU` is reachable after its step; a received message was sent -/
 
-example : kuConcludedB registry = true := by decide
-example : inFromSendB registry = true := by decide
+example : registry.kuConcludedB = true := by decide
+example : registry.inOnlyFromSendB = true := by decide
 
 private def ctxL : Ctx S := [.observed (.KU (mv 3)) ⟨2⟩]
 

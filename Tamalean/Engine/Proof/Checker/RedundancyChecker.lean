@@ -1,5 +1,4 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.ConstraintLanguage
@@ -50,14 +49,11 @@ So `checkPlanR` accepts every plan `checkPlan` accepts, and more: on a reduction
 non-redundant traces it is `checkReduction` (`checkReductionR_eq`), and its closer has
 `checkCloserT` as a disjunct.
 
-**Two reductions that this checker alone accepts although they are sound on every valid
-trace**: where a `KD` comes from (`Reduction.kdSource`, `checkKdSourceReduction`) and one step of
-a chain of deconstruction steps (`Reduction.chainStep`, `checkChainStepReduction`), both in
-`KdChains.lean`: Tamarin's solving of a `KD` premise by a chain goal.  They need no criterion,
-only a fact about the registry, which the evidence records (`ReductionEvidence.kdChains`) so
-that the kernel decides it once per model and not at every use; that is why they are arms of this
-checker.  What closes the branches of a chain is the criteria: the merges and the ordering read
-the steps a chain adds.
+Both checkers take the registry's evidence (`RegistryEvidence`): the facts about the registry's
+rules that a model decides once, and that reductions sound on every trace need.  Among those
+reductions are where a `KD` comes from (`Reduction.kdSource`) and one step of a chain
+(`Reduction.chainStep`), so both checkers have the chains; what closes a chain's branches is
+often the criteria, whose merges and ordering read the steps a chain adds.
 
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
 `check_open_partial`, `refute_enter` and the step tactics) enter every goal over non-redundant
@@ -75,14 +71,11 @@ namespace Tamalean.Core.Refutation
 variable {Sig : GProtocolSignature}
 
 /-- The reduction is one the plain checker rejects and the checker over non-redundant traces
-(`checkPlanR`) handles.  Eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`) and
-deconstruction before construction (`kdBeforeKu`) are sound only on non-redundant traces.  Where
-a `KD` comes from (`kdSource`) and one step of a chain (`chainStep`) are sound on every valid
-trace, and are checked there because the fact about the registry they are enabled by is carried
-by the criteria's evidence. -/
+(`checkPlanR`) handles: eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`) and
+deconstruction before construction (`kdBeforeKu`), which are sound only on non-redundant
+traces. -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
-  | .kdSource _ _ | .chainStep _ _ _ _ => true
   | _ => false
 
 end Tamalean.Core.Refutation
@@ -100,11 +93,12 @@ their forbidden patterns (`ForbiddenPattern.check`), the transparent heads, with
 and the union symbols that their evidence names (`ReductionEvidence.transparent`,
 `ReductionEvidence.unions`), the merges and the ordering their
 evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
-`ReductionEvidence.kdBeforeKu`), whether they include the fresh-names criterion
-(`ReductionEvidence.freshNames`), and whether the registry's `KD` facts come from outputs through
-chains (`ReductionEvidence.kdChains`).  The checker and the search take
+`ReductionEvidence.kdBeforeKu`), and whether they include the fresh-names criterion
+(`ReductionEvidence.freshNames`).  The checker and the search take
 this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
-the criteria and their evidence, and the soundness of the checker takes the criteria. -/
+the criteria and their evidence, and the soundness of the checker takes the criteria.  The facts
+about the registry's rules are not the criteria's: they are the registry's evidence
+(`RegistryEvidence`), which both checkers take. -/
 structure CriteriaData (Sig : GProtocolSignature) where
   /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
   patterns : List (Ctx Sig → Bool) := []
@@ -122,11 +116,6 @@ structure CriteriaData (Sig : GProtocolSignature) where
   freshNames : Bool := false
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []
-  /-- In the registry only the rule that receives an output and the deconstruction rules conclude
-  `KD` (`GRuleRegistry.kdFromOutputsB`), so that a `KD` is the end of a chain of deconstruction
-  steps from a received output (`Constraint.kdChain`): the checker takes a `KD` back to an
-  output (`Reduction.kdSource`) and unfolds the chain (`Reduction.chainStep`). -/
-  kdChains : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -357,16 +346,15 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads and the union symbols it names, the merges and the ordering it enables, where a `KD`
-comes from and one step of a chain when the data records the registry fact for them, every other
-reduction by `checkReduction`.
+the heads and the union symbols it names, the merges and the ordering it enables, every other
+reduction by `checkReduction`, with the registry's evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
 `checkReductionR_sound` uses the evidence's proof with `hn`. -/
-def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Ctx Sig))
   | .kuImplicit t j =>
       (checkKuImplicitReduction registry D.transparent ctx t j).orElse fun _ =>
@@ -374,13 +362,11 @@ def checkReductionR (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique ctx t i j
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
-  | .kdSource u s => checkKdSourceReduction D.kdChains ctx u s
-  | .chainStep t c u s => checkChainStepReduction registry D.kdChains ctx t c u s
   | r => checkReduction registry refs ctx r
 
 /-- `checkReductionR` with the branches the syntactic contra closer discharges removed, exactly
 as `checkReductionPruned` removes them. -/
-def checkReductionPrunedR (registry : GRuleRegistry Sig)
+def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionR registry refs D ctx r).map
@@ -401,7 +387,7 @@ def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 mutual
 /-- The structural plan checker over non-redundant traces: `checkPlan`, with
 `checkReductionPrunedR` and `checkCloserR`. -/
-def checkPlanR (registry : GRuleRegistry Sig)
+def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Bool
   | .close .contra => checkCloserR registry D ctx
@@ -411,7 +397,7 @@ def checkPlanR (registry : GRuleRegistry Sig)
       | some ctxs =>
           ctxs.length == cases.length && checkPlanListR registry refs D ctxs cases
 /-- Companion of `checkPlanR`, as `checkPlanList` is of `checkPlan`. -/
-def checkPlanListR (registry : GRuleRegistry Sig)
+def checkPlanListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     List (Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
@@ -436,7 +422,7 @@ pruning stays syntactic, as in `checkPlanR`, so plans keep their shape.
 mutual
 /-- Walk the plan as `checkPlanR` does, collecting the contexts of the leaves `checkCloserR` does
 not discharge.  Reduction failure is still rejection (`none`). -/
-def checkPlanLeavesR (registry : GRuleRegistry Sig)
+def checkPlanLeavesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Option (List (Ctx Sig))
   | .close .contra =>
@@ -449,7 +435,7 @@ def checkPlanLeavesR (registry : GRuleRegistry Sig)
             checkPlanLeavesListR registry refs D ctxs cases
           else none
 /-- Companion of `checkPlanLeavesR`. -/
-def checkPlanLeavesListR (registry : GRuleRegistry Sig)
+def checkPlanLeavesListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     List (Ctx Sig) → List (Plan Sig) → Option (List (Ctx Sig))
   | _, [] => some []

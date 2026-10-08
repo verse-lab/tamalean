@@ -1,5 +1,6 @@
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
+import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Core.Normalized.Origination
 
 /-!
@@ -13,9 +14,9 @@ that the step before it concluded, down to the `KD` asked for (`ChainG`, and `so
 * `DeconChain dt i t k u` is that relation on a trace: the step at `i` concludes `KD t`, the step
   at `k` concludes `KD u`, and the steps on the way are instances of deconstruction rules
   (`GProtocolRule.isDeconstruction`).  It is what the constraint `Constraint.kdChain` means.
-* `GRuleRegistry.kdFromOutputsB` decides the fact about a registry that makes every `KD` the end
-  of such a chain: only the rule that receives an output (`AttackerRules.irecv`) and
-  deconstruction rules conclude `KD`.
+* `GRuleRegistry.kdFromOutputs` is the fact about a registry that makes every `KD` the end of
+  such a chain: only the rule that receives an output (`AttackerRules.irecv`) and deconstruction
+  rules conclude `KD` (`RegistryEvidence.lean`, with its decidable form).
 * `kdChain_of_inState` is the consequence: on a trace of such a registry, a `KD` fact in a state
   is the end of a chain that starts at the reception of an output.  The walk back from the fact
   that Tamarin's solver never makes (it does not end as a search) is made here once, in the
@@ -175,21 +176,12 @@ end DeconChain
 
 /-! ## Where a `KD` comes from -/
 
-/-- **Only the rule that receives an output and the deconstruction rules conclude `KD`**: every
-rule of the registry with a `KD` conclusion is `irecv`, or has the destruction shape
-(`GProtocolRule.isDeconstruction`).  A protocol rule concludes no `KD`, so it is a fact about
-the attacker's rules; decided once per model. -/
-def GRuleRegistry.kdFromOutputsB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all fun lr =>
-    !DeconstructionFirst.concludesKD lr.rule || decide (lr = AttackerRules.irecv Sig) ||
-      lr.rule.isDeconstruction
-
 /-- **A `KD` fact in a state was extracted from a received output**: on a trace of a registry in
-which only `irecv` and deconstruction rules conclude `KD` (`kdFromOutputsB`), a `KD u` in the
+which only `irecv` and deconstruction rules conclude `KD` (`kdFromOutputs`), a `KD u` in the
 state after the first `s` steps is the end, before `s`, of a chain of deconstruction steps that
 starts at a step of `irecv`, with the output it received. -/
 theorem kdChain_of_inState {registry : GRuleRegistry Sig}
-    (hB : registry.kdFromOutputsB = true) {dt : GDetailedTrace Sig}
+    (hB : registry.kdFromOutputs) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) :
     ∀ (s : Nat) {st : GState Sig}, GSteps registry initialState (dt.take s) st →
       ∀ {u : Sig.GTerm}, GFact.KD u ∈ st →
@@ -206,9 +198,7 @@ theorem kdChain_of_inState {registry : GRuleRegistry Sig}
     obtain ⟨p, rfl, hp⟩ := GFactPattern.eq_KD_of_evalT hev
     have hkd : DeconstructionFirst.concludesKD (dt[j]'hj).lawfulRule.rule = true :=
       List.any_eq_true.mpr ⟨_, hfp, rfl⟩
-    have hall := List.all_eq_true.mp hB _ hrule
-    simp only [hkd, Bool.not_true, Bool.false_or, Bool.or_eq_true, decide_eq_true_eq] at hall
-    rcases hall with hirecv | hdec
+    rcases hB _ hrule hkd with hirecv | hdec
     · -- the reception of an output: the chain starts and ends here
       have hp' : p = AttackerRules.x := by
         have := hfp
@@ -229,11 +219,5 @@ theorem kdChain_of_inState {registry : GRuleRegistry Sig}
       obtain ⟨c₀, o, k, hc₀, hkj, hir, hout, hchain⟩ :=
         ih j hjs hpre (htrans.premise_avail _ hprem)
       exact ⟨c₀, o, j, hc₀, hjs, hir, hout, hchain.snoc hkj hj hdec hprem hcj⟩
-
-/-- **A registry's evidence that only `irecv` and deconstruction rules conclude `KD`**
-(`kdFromOutputsB`), decided by the kernel.  A structure in `Type` holding the proof, so that the
-checker's evidence for the built-in criteria can take it as an option. -/
-structure KdFromOutputs (registry : GRuleRegistry Sig) : Type where
-  ok : registry.kdFromOutputsB = true
 
 end Tamalean.Core
