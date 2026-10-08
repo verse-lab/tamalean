@@ -1131,6 +1131,9 @@ with a lemma set for Lean's context, so a leaf in Lean's context gets the theory
   with `ground`, ground layers); `DHGroup.leafTheory`;
 * `multiset`: the carrier has the union (`Multiset.MsetCarrier`), since the union is a union of
   its rewrite theory (`RTheory.UnionAt`, through the same layers); `Multiset.leafTheory`.
+* `xor`: the carrier has xor (`Xor.XorCarrier`), through the destructor layer; `Xor.leafTheory`.
+  (The ground layer keeps xor's bag law too, but that proof is not written: a registry with
+  ground equations over xor gets no lemma set.)
 
 Other builtins have none yet. -/
 def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool := false) :
@@ -1153,6 +1156,11 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
       emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Theories.Multiset.leafTheory {registry} .mun\n" ++
         s!"    (Tamalean.Theories.Multiset.msetCarrier {unionAt})")
+  | some "xor" =>
+      unless ground do
+        emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+          s!"  Tamalean.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
+          "    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ destructors _ _)")
   | _ => pure ()
 
 /-- **No derived sources for `registry`**, since `why`: register the reason as the registry's
