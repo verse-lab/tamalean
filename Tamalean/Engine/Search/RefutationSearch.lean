@@ -2348,13 +2348,13 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
   | ctx, r :: rest =>
     match checkReduction registry refs ctx r with
     | some [next] =>
-        -- a branch the pruning closer discharges is dropped by `prunedCases`;
-        -- one only the full leaf closer discharges keeps an explicit leaf
-        if prunedCase registry next then some (.reduce r [])
-        -- (the syntactic disjunct of `leafCloses` is false here, so this is the theory-aware
-        -- rest; `leafCloses` is pinned to the checker's closer by the tripwire above)
-        else if leafCloses registry next then
-          some (.reduce r [.close .contra])
+        -- the leaf test first, and the pruning closer only on a branch it closes: the pruning
+        -- closer is the leaf test's first disjunct, which every step of the chain would
+        -- otherwise run twice (`leafCloses` is pinned to the checker's closer by the tripwire
+        -- above).  A branch the pruning closer discharges is dropped by `prunedCases`; one only
+        -- the full leaf closer discharges keeps an explicit leaf
+        if leafCloses registry next then
+          if prunedCase registry next then some (.reduce r []) else some (.reduce r [.close .contra])
         else (buildSuffixChain registry refs next rest).map (fun p => .reduce r [p])
     | _ => none
 
