@@ -25,10 +25,11 @@ import Tamalean.Core.Proof.Leaves.Lemmas
 The tactics, the visualizer and the frontend build proofs and statements with constants of the
 proof library, which their code does not import: the soundness theorems of the checkers, the
 semantics the statements are written in, the certificates of sources and lemmas.  They name these
-constants by unchecked name literals (`` `Tamalean.Core.Refutation.Checker.checkPlan_sound ``, and
-`mkCIdent` in a syntax quotation), which are resolved in the user's file, where both libraries are
-loaded.  A literal is not checked when its module is compiled, so this module checks them when the
-library is built:
+constants by unchecked name literals
+(`` `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound ``, and `mkCIdent` in a syntax
+quotation), which are resolved in the user's file, where both libraries are loaded.  A literal
+is not checked when its module is compiled, so this module checks them when the library is
+built:
 
 * every constant in `named` exists, with the kind the code expects (a theorem it applies, a
   definition it unfolds or builds, a class it synthesizes);
@@ -97,7 +98,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.RedundancyCriteria.none, .definition),
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
-    (`Tamalean.Core.Refutation.Checker.LeavesClosedR, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique, .definition),
@@ -108,10 +108,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkPlanR_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkPlan_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step, .theorem),
-    (`Tamalean.Core.Refutation.Checker.leavesClosedR_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkReductionR_step, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
     (`Tamalean.Core.Refutation.Leaf.InState, .definition),
     (`Tamalean.Core.Refutation.Leaf.LinPremAt, .definition),

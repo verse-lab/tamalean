@@ -488,8 +488,8 @@ example : True := by
 
 All of them: a proof by `certify` or by the step tactics mentions
 `RedundancyCriteria.NonRedundant` and a checker over non-redundant traces (`certify`'s,
-`checkLeafPlan_sound`, for its plan with explicit leaves; `refute_enter`'s, `leavesClosedR_sound`,
-for the steps by hand), and, for a lemma stated over every trace, the bridge. -/
+`checkLeafPlan_sound`, for its plan with explicit leaves, as `refute_enter`'s for the steps by
+hand), and, for a lemma stated over every trace, the bridge. -/
 
 open Lean Meta in
 /-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
@@ -518,12 +518,12 @@ run_meta do
   -- traces, and not by the one over every trace
   expectMention ``running_implies_fresh bridge true
   expectMention ``running_implies_fresh ``checkLeafPlan_sound true
-  expectMention ``running_implies_fresh ``checkPlan_sound false
+  expectMention ``running_implies_fresh ``checkLeafPlan_sound_all false
   -- entered by hand, the same lemma goes through the same bridge
   expectMention ``running_implies_fresh_bridged bridge true
-  expectMention ``running_implies_fresh_bridged ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_bridged ``checkLeafPlan_sound true
   expectMention ``dh_ni_agreement_init_bridged bridge true
-  expectMention ``dh_ni_agreement_init_bridged ``leavesClosedR_sound true
+  expectMention ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
   expectMention ``register_fresh_unique_declared bridge true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
@@ -533,18 +533,18 @@ run_meta do
   -- a statement over non-redundant traces needs no bridge, and is proved over them
   expectMention ``running_implies_fresh_nonRedundant bridge false
   expectMention ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound true
-  expectMention ``running_implies_fresh_nonRedundant ``checkPlan_sound false
+  expectMention ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound_all false
   expectMention ``first_message_payload_nonRedundant ``checkLeafPlan_sound true
   expectMention ``register_fresh_unique_user ``checkLeafPlan_sound true
   expectMention ``register_fresh_unique_user ``userCriteria true
   -- entered by hand, over non-redundant traces
-  expectMention ``running_implies_fresh_nonRedundant_steps ``leavesClosedR_sound true
-  expectMention ``register_fresh_unique_user_steps ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
+  expectMention ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
   expectMention ``running_implies_fresh_appendNil bridge true
-  expectMention ``running_implies_fresh_appendNil ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
-  expectMention ``running_implies_fresh_appendNil_explicit ``leavesClosedR_sound true
+  expectMention ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
   -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged

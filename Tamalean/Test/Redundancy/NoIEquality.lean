@@ -225,20 +225,25 @@ example : someReveal.SatNonRedundant registry criteria :=
 /-- A leaf whose context names an equality check. -/
 private def checkCtx : Ctx S := [.ruleAt (AttackerRules.iequality S) ⟨0⟩]
 
-/-- The checker over every trace cannot close it… -/
+/-- The search over every trace cannot close it… -/
 example : checkPlan registry [] checkCtx (.close .contra) = false := by decide
 
-/-- …the checker over the traces without equality checks can, by the criterion's pattern. -/
+/-- …the search over the traces without equality checks can, by the criterion's pattern. -/
 example : checkPlanR registry [] criteria.checkerData checkCtx (.close .contra) = true := by
   decide
 
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequality"] := rfl
 
+/-- The plan checker closes it by that pattern, the reflected closer the leaf's hint names. -/
+example : checkLeafPlan registry [] criteria.checkerData checkCtx (.leaf (.closer (.pattern 2))) =
+    some [] := by
+  decide
+
 /-- So no trace without equality checks realizes the context. -/
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) checkCtx
-    (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 2))) checkCtx [] (by decide) (by simp)
 
 /-! ## Which proofs go through the bridge -/
 
@@ -259,7 +264,7 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   let consts ← proofConstants ``running_implies_fresh
   for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``criteria,
-      ``leavesClosedR_sound] do
+      ``checkLeafPlan_sound] do
     unless consts.contains c do throwError "the proof of running_implies_fresh does not mention {c}"
   let consts ← proofConstants ``running_implies_fresh_certify
   for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``declared,

@@ -1,13 +1,16 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Examples.Minimal.Pattern
 import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The occurs check: regression examples
 
-Regression examples for `Tamalean/Core/Proof/Constraints/OccursCheckSound.lean`: the closer fires
-on an equation of a metavariable with a term that has it strictly inside, and only below the
-symbols at which the carrier normalizes argument-wise.
+Regression examples for `Tamalean/Engine/Proof/Constraints/OccursCheck.lean`: the search's closer
+fires on an equation of a metavariable with a term that has it strictly inside, and only below the
+symbols at which the carrier normalizes argument-wise.  The kernel does not run it: such a leaf is
+closed in Lean's context, by the sizes of terms (the last section).
 
 * On MinimalPSK's registry, whose theory has the equations `fst(<x, y>) = x`, `snd(<x, y>) = y`
   and `sdec(senc(m, k), k) = m`: below `h`, `senc` and `pair` it fires, and below a destructor
@@ -134,13 +137,13 @@ example : occursClash freeReg [Constraint.eqTerm x (.func .mun [x, g])] = true :
 
 end AC
 
-/-! ## Axioms -/
+/-! ## In Lean's context
 
-/--
-info: 'Tamalean.Core.Refutation.Checker.occursClash_sound' depends on axioms: [propext,
-Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms occursClash_sound
+The leaf the closer closes is closed in Lean's context: the realization keeps `senc` a constructor
+tree, and a term is larger than its arguments (`Leaf.size_arg2_1`, `grind_leaf`). -/
+
+open Tamalean.Examples.Minimal.MinimalPSK in
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt occursCtx → False := by
+  grind_leaf
 
 end Tamalean.Test.Checker.OccursCheck

@@ -1,28 +1,29 @@
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 
 /-!
-# The checker of plans with an explicit leaf for every branch
+# The plan checker: plans with an explicit leaf for every case
 
-`checkPlanR` checks a `Plan`: at every reduction it evaluates the syntactic closer on every case
-and drops the cases it closes (`checkReductionPrunedR`), and at every leaf it evaluates the whole
-leaf closer `checkCloserR`, disjunct after disjunct until one fires.  So the kernel runs a closer
-on every branch of every reduction, the branches that go on included, and on a leaf it runs every
-disjunct before the one that closes it.
-
-`checkLeafPlan` checks a `LeafPlan`, which has a sub-plan for **every** case of every reduction,
-and at each leaf a **hint** (`LeafHint`) that says how that leaf is closed:
+The kernel checks every refutation plan with `checkLeafPlan`.  A `LeafPlan` has a sub-plan for
+**every** case of every reduction, and at each leaf a **hint** (`LeafHint`) that says how that
+leaf is closed:
 
 * `lean`: the leaf is an obligation.  The checker collects its context, and the soundness theorem
   (`checkLeafPlan_sound`, in the proof library) asks for a proof that no valuation realizes it on
-  the trace.  `certify` proves each such obligation in Lean's context, with `omega` and `grind`
+  the trace.  The tactics prove each such obligation in Lean's context, with `omega` and `grind`
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
-* `closer c`: the kernel evaluates the one disjunct `c` of `checkCloserR` that the hint names
-  (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.
+* `closer c`: the kernel evaluates the one reflected closer `c` the hint names
+  (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
+  comparisons modulo an equational theory and the criteria's forbidden patterns are such closers.
 
-The reductions are checked unpruned (`checkReductionR`): no closer runs on a branch that is not a
+The reductions are checked unpruned (`checkReductionR`): no closer runs on a case that is not a
 leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
-rejects the plan.  It accepts the same reductions as `checkPlanR`, over the same data `D` of the
-criteria and the same evidence of the registry (`RegistryEvidence`).
+rejects the plan.  It takes the data `D` of the criteria and the evidence of the registry
+(`RegistryEvidence`); over every trace, the data of no criteria (`checkLeafPlan_sound_all`).
+
+A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
+the search judges closed at once) is given its explicit leaves and hints by untrusted code
+(`Search.leafPlanOf`); the closers that judgement uses (`checkCloserF`, `checkCloserT`,
+`checkCloserR`) are the search's, and the kernel does not run them.
 
 The proofs about these definitions are in `LeafPlanCheckerSound.lean`.
 -/
@@ -33,23 +34,13 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **The named disjunct of the leaf closer**, on `ctx`: the one disjunct of `checkCloserR` that
-`c` names (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT` gives it;
-`pattern k` the `k`-th forbidden pattern of the criteria, false when there is none). -/
+/-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
+criteria, false when there is none). -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
-  | .syntactic =>
-      checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
   | .clashEquation => clashEquation registry ctx
   | .openContra => openContra registry ctx
-  | .sortedClash => sortedClash registry ctx
   | .atomDistinct => atomDistinctClash registry ctx
-  | .timeGuard => timeGuardClash registry ctx
-  | .order => orderClash ctx
-  | .cyclic => cyclicOrder ctx
-  | .slotEq => slotEqClash ctx
-  | .adjacent => adjacentClash ctx
-  | .occurs => occursClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p ctx

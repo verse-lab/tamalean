@@ -26,12 +26,10 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * **`grind_leaf`** is both, by hand, on a goal `CtxRealized registry dt ctx → False` (the goal the
   step tactics leave): one auxiliary theorem per leaf.  On failure it shows the realized
   hypotheses.
-* **`check_open plan`** and **`check_open_partial plan`** have the kernel check the plan's spine
-  (`openLeavesCore`) and close every open leaf so; `check_open` fails on a leaf it does not close,
-  `check_open_partial` leaves it to the user, realized.
-* **`certify`**, `certify_leaf` and the combinators that close a leaf by a plan of the search close
-  so the leaves of that plan the search hints to Lean's context (`closeWithLeafPlan`, in
-  `RefutationInteractive.lean`).
+* Every tactic that closes a goal by a plan (`certify`, `certify_leaf`, `certify_all_traces`, the
+  combinators, `check`, `check_open`, `check_open_partial`, `rclose`) and the step tactics close
+  so the leaves the plan sends to Lean's context (`closeWithLeafPlan`, `handPlanCheckCore`,
+  `applyReductionCore`, in `RefutationInteractive.lean`).
 
 Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
 closable that is not a theorem.
@@ -665,42 +663,5 @@ elab_rules : tactic
       match ← closeLeaf (← Cache.new) g with
       | .closed => replaceMainGoal []
       | .failed realized _ => throwError openLeafError "grind_leaf" "this leaf" realized
-
-/-! ## `check_open`: the kernel checks the spine, the leaves are closed in Lean's context -/
-
-/-- `check_open` and `check_open_partial`: the kernel checks the plan's spine (`openLeavesCore`),
-and every leaf it leaves open is closed by `closeLeaf`.  With `partialLeaves := false` every leaf
-must close; with `true` a leaf that does not is left to the user, realized (`realize`'s goal, with
-`hnonredundant` and the trace's hypotheses in scope). -/
-def checkOpenCore (partialLeaves : Bool) (tactic : String) (refsStx? : Option Syntax)
-    (planStx : Syntax) : TacticM Unit := do
-  let leaves ← openLeavesCore tactic refsStx? (some planStx)
-  let cache ← Cache.new
-  let mut left : Array MVarId := #[]
-  for g in leaves, k in [0:leaves.size] do
-    match ← closeLeaf cache g with
-    | .closed => pure ()
-    | .failed realized _ =>
-        unless partialLeaves do
-          throwError openLeafError tactic m!"open leaf {k} of {leaves.size} of the plan \
-            (`check_open_partial` leaves such a leaf to you)" realized
-        left := left.push realized
-  setGoals left.toList
-
-/-- `check_open plan [using refs]` — the kernel checks the plan's spine, and every leaf the plan
-leaves open (one its closer does not close) is closed in Lean's context, as by `grind_leaf`.  A
-leaf `omega` and `grind` do not close is an error.  Sources as for `check`. -/
-syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
-
-/-- `check_open_partial plan [using refs]` — `check_open`, but a leaf `omega` and `grind` do not
-close is left to the user's own tactics, realized: the goal `False`, with the leaf's constraints
-as hypotheses (as `realize` states them) and `hnonredundant` in scope. -/
-syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
-
-elab_rules : tactic
-  | `(tactic| check_open $plan $[using $refs]?) =>
-      checkOpenCore false "check_open" (refs.map (·.raw)) plan.raw
-  | `(tactic| check_open_partial $plan $[using $refs]?) =>
-      checkOpenCore true "check_open_partial" (refs.map (·.raw)) plan.raw
 
 end Tamalean.Core.Refutation.Leaf

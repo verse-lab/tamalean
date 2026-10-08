@@ -28,7 +28,9 @@ The classes are a table from a slot to the least slot of its class (`slotClasses
 one pass over the context.  The construction of a trace from an open leaf lays out the same
 classes (`SolvedForm.lean`).
 
-The proofs about these definitions are in `SlotClassesSound.lean`.
+The closers are the search's judgement that a leaf is closed: the kernel does not evaluate them,
+and a leaf they close is closed in Lean's context.  The proofs about the classes, which the
+merge of two nodes reads, are in `SlotClassesSound.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
