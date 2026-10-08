@@ -15,6 +15,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Ordering, read off the context -/
 
@@ -87,7 +88,7 @@ theorem reachN_sound {lts eqs les : List (TimeMetaId × TimeMetaId)} {iv : TimeV
 
 theorem ltEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) : ∀ e ∈ ltEdges ctx, iv e.1 < iv e.2 := by
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : ∀ e ∈ ltEdges ctx, iv e.1 < iv e.2 := by
   intro e he
   simp only [ltEdges, List.mem_filterMap] at he
   obtain ⟨c, hc, hce⟩ := he
@@ -98,7 +99,7 @@ theorem ltEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 
 theorem adjEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ e ∈ adjEdges ctx, ∀ k, ¬ (iv e.1 < k ∧ k < iv e.2) := by
   intro e he k hk
   simp only [adjEdges, List.mem_filterMap] at he
@@ -140,7 +141,7 @@ theorem leEdges_sound {lts adjs : List (TimeMetaId × TimeMetaId)} {iv : TimeVal
 /-- **Soundness of `before`.** -/
 theorem before_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {s i : TimeMetaId}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s i : TimeMetaId}
     (h : before ctx s i = true) : iv s < iv i := by
   have heq : ∀ e ∈ eqEdges ctx, iv e.1 = iv e.2 := by
     intro e he

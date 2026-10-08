@@ -25,6 +25,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The metavariables of a substituted pattern -/
 
@@ -207,8 +208,8 @@ theorem Ctx.mem_sourceView {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.
 valuations (`Ctx.expand_holds`). -/
 theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∀ c ∈ ctx.sourceView, c.holds registry dt tv iv := by
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ c ∈ ctx.sourceView, c.holds registry dt tv iv π := by
   intro c hc
   rcases Ctx.mem_sourceView hc with h | h
   · exact Ctx.expand_holds htr henv c h

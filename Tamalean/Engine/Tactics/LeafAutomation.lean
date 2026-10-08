@@ -11,7 +11,8 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * **The prelude** (`realizeLeaf`, the tactic `realize`) applies the realization lemma
   `Leaf.ctxRealized_elim` of the proof library and *states* the leaf's constraints as hypotheses
   `h₀ … hₙ`, each the unfolding of `Leaf.realC` on its literal constraint over a valuation `nv` of
-  normal forms (`hnv`) and a valuation `iv` of time points.  It computes the statements here, as
+  normal forms (`hnv`), a valuation `iv` of time points and a provider assignment `π`, which no
+  constraint reads yet.  It computes the statements here, as
   terms; nothing checks them in the elaborator, and the kernel checks that they are the unfolding
   when it checks the proof (a definitional equality it decides by computing `Leaf.realC` on the
   literal).  No `simp` runs.  It then adds what the automation cannot compute by itself, each
@@ -351,7 +352,7 @@ private partial def bFormula (b : Builder) (env : Env) (φ : Expr) : MetaM Expr 
           #[← mkLambdaFVars #[k] (← bFormula b { env with times := (n, k) :: env.times } body)]
   | _ => throwError "realize: expected a literal formula{indentExpr φ}"
 
-/-- `Leaf.realC registry dt nv iv c`, unfolded. -/
+/-- `Leaf.realC registry dt nv iv π c`, unfolded: no arm reads `π`. -/
 private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
   let env : Env := {}
   let c ← literal c
@@ -485,7 +486,8 @@ private def traceHypOf? (head : Name) : MetaM (Option Expr) := do
 
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
 `ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
-`iv`, the constraints as hypotheses `h₀ … hₙ` (`hₖ : Leaf.realC registry dt nv iv cₖ`, unfolded)
+`iv`, the provider assignment `π`, the constraints as hypotheses `h₀ … hₙ`
+(`hₖ : Leaf.realC registry dt nv iv π cₖ`, unfolded)
 and the facts the automation needs besides (`hrule…`, `hadj…`, `registryFacts`).
 
 It applies `Leaf.ctxRealized_elim` and states the unfolded hypotheses as the new target; the
@@ -523,18 +525,21 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
       return ← realizeLeaf cache m.mvarId!
   -- `ctxRealized_elim`, with its hypothesis as the new goal
   let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
+  let natE := mkConst ``Nat
+  let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
   let mTy ← withLocalDeclD `nv valTy fun nv =>
-    withLocalDeclD `iv (mkConst ``TimeValuation) fun iv => do
+    withLocalDeclD `iv (mkConst ``TimeValuation) fun iv =>
+    withLocalDeclD `π piTy fun π => do
       let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
         let nx := mkApp nv x
         mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
       let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
-        #[sig, registry, dt, nv, iv, mkConst ``False, lit]
-      mkForallFVars #[nv, iv] (← mkArrow hnvTy imp)
+        #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
+      mkForallFVars #[nv, iv, π] (← mkArrow hnvTy imp)
   let m ← mkFreshExprSyntheticOpaqueMVar mTy
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
     #[sig, registry, dt, lit, m])
-  let (fvs, g1) ← m.mvarId!.introN 3 [`nv, `iv, `hnv]
+  let (fvs, g1) ← m.mvarId!.introN 4 [`nv, `iv, `π, `hnv]
   g1.withContext do
     let b : Builder := {
       cache, sig, registry, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!

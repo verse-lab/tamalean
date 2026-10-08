@@ -288,8 +288,8 @@ private def observedConstraint :
     (.ProtoAction .Commit
       [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]) ⟨0⟩
 
-example : observedConstraint.holds normalizationRegistry
-    [seedStep, consumeStep] noTerms atConsumer := by
+example (π : Nat → Nat → Option (Nat × Nat)) : observedConstraint.holds normalizationRegistry
+    [seedStep, consumeStep] noTerms atConsumer π := by
   change ∃ h : 1 < 2, normalizedCommit ∈ consumeStep.label
   exact ⟨by decide, by decide⟩
 
@@ -298,8 +298,8 @@ private def equalityConstraint :
   Tamalean.Core.Refutation.Checker.Constraint.eqTerm
     (.concrete noncanonicalKey) (.concrete canonicalKey)
 
-example : equalityConstraint.holds normalizationRegistry
-    [seedStep, consumeStep] noTerms atConsumer := by
+example (π : Nat → Nat → Option (Nat × Nat)) : equalityConstraint.holds normalizationRegistry
+    [seedStep, consumeStep] noTerms atConsumer π := by
   change normalizationRegistry.theory.normTerm noncanonicalKey =
     normalizationRegistry.theory.normTerm canonicalKey
   decide

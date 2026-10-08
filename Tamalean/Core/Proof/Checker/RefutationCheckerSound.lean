@@ -70,14 +70,15 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 namespace Constraint
 
 theorem holds_normalizeTv (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
     (c : Constraint Sig) :
-    c.holds registry dt tv iv ↔
-      c.holds registry dt (fun id => registry.theory.normTerm (tv id)) iv := by
+    c.holds registry dt tv iv π ↔
+      c.holds registry dt (fun id => registry.theory.normTerm (tv id)) iv π := by
   cases c with
   | formula phi => exact NNFFormula.evalT_normalizeTv registry.theory dt phi tv iv
   | frPremise n slot =>
@@ -127,8 +128,8 @@ theorem evalT_metaSubst1 (T : GTheory Sig) {tv : Sig.TermValuation} {a b : TermM
 theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {a b : TermMetaId}
     (hab : registry.theory.normTerm (tv a) = registry.theory.normTerm (tv b))
-    {c c' : Constraint Sig} (hc : c.holds registry dt tv iv) (h : copyWith a b c = some c') :
-    c'.holds registry dt tv iv := by
+    {c c' : Constraint Sig} (hc : c.holds registry dt tv iv π) (h : copyWith a b c = some c') :
+    c'.holds registry dt tv iv π := by
   cases c with
   | frPremise n s =>
       simp only [copyWith] at h
@@ -179,8 +180,8 @@ theorem repOf_normTerm (T : GTheory Sig) {tv : Sig.TermValuation}
 theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {A : List (TermMetaId × TermMetaId)}
     (hA : ∀ p ∈ A, registry.theory.normTerm (tv p.1) = registry.theory.normTerm (tv p.2))
-    {c c' : Constraint Sig} (hc : c.holds registry dt tv iv) (h : copyAssigned A c = some c') :
-    c'.holds registry dt tv iv := by
+    {c c' : Constraint Sig} (hc : c.holds registry dt tv iv π) (h : copyAssigned A c = some c') :
+    c'.holds registry dt tv iv π := by
   have hσ : ∀ id, registry.theory.normTerm ((assignSubst A id).eval tv)
       = registry.theory.normTerm (tv id) := fun id => repOf_normTerm registry.theory hA id
   cases c with
@@ -664,6 +665,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
@@ -749,7 +751,7 @@ theorem slotPairs_mem {l : List TimeMetaId} {p : TimeMetaId × TimeMetaId}
 
 theorem sameNonce_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {nPat n' : Sig.GTermPattern}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat n' : Sig.GTermPattern}
     (h : sameNonce registry ctx nPat n' = true) :
     registry.theory.normTerm (n'.eval tv) = registry.theory.normTerm (nPat.eval tv) := by
   simp only [sameNonce, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -890,7 +892,7 @@ theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDe
     (ctx : Ctx Sig) (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
     (ctxs : List (Ctx Sig)) (hred : checkInstantiateReduction registry ctx φ σ ρ = some ctxs)
     (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkInstantiateReduction] at hred
   split_ifs at hred with hm
   have hφ : φ.evalT registry.theory dt tv iv := henv (.formula φ) (by simpa using hm)
@@ -898,15 +900,15 @@ theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDe
   have hview := Ctx.expand_holds htr henv
   split at hred
   · rename_i hres
-    exact absurd (instantiateE_sound registry dt hres tv iv hdefs hview hφ)
+    exact absurd (instantiateE_sound registry dt hres tv iv hdefs hπ hview hφ)
       (by simp [NNFFormula.evalT])
   · rename_i ψ _ hres
     simp only [Option.some.injEq] at hred
     subst hred
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
-    · exact instantiateE_sound registry dt hres tv iv hdefs hview hφ
+    · exact instantiateE_sound registry dt hres tv iv hdefs hπ hview hφ
     · exact henv c hc
   · simp at hred
 
@@ -946,7 +948,9 @@ private theorem checkConsumesStateReduction_sound (registry : GRuleRegistry Sig)
     (ctxs : List (Ctx Sig))
     (hred : checkConsumesStateReduction registry ctx A L off = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkConsumesStateReduction] at hred
   set slots := (ctx.expand.filterMap fun c => match c with
@@ -981,7 +985,7 @@ private theorem checkConsumesStateReduction_sound (registry : GRuleRegistry Sig)
       let tv' : Sig.TermValuation :=
         freshVal off (fun m => registry.theory.normTerm (tv m))
           (fun m => registry.theory.normTerm ((dt[iv slot]'hobsT.1).valuation m))
-      refine ⟨_, List.mem_singleton.mpr rfl, tv', iv, ?_⟩
+      refine ⟨_, List.mem_singleton.mpr rfl, tv', iv, π, hπ, ?_⟩
       intro c hc
       rcases List.mem_cons.mp hc with rfl | hc
       · exact ⟨s₀, hpre, hLmem⟩
@@ -1072,7 +1076,7 @@ private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
     (hagree : ∀ id, (σ.lookup id).isSome →
       ρ id = (σ.toSubst id).eval (freshVal off tv ρ)) :
     ∀ c ∈ matchedRuleBody (dt[i]'hi).lawfulRule σ off slot,
-      c.holds registry dt (freshVal off tv ρ) iv := by
+      c.holds registry dt (freshVal off tv ρ) iv π := by
   subst hslot
   intro c hc
   simp only [matchedRuleBody, List.mem_cons, List.mem_append, List.mem_map] at hc
@@ -1112,7 +1116,9 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
     (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId)
     (hobsmem : Constraint.observed A slot ∈ ctx.expand)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ actionOriginBranches registry ctx A slot, CtxRealized registry dt ctx' := by
     have hobs : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
       hview _ hobsmem
@@ -1172,7 +1178,7 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
       rfl
     have conditionalBodyHolds :
         ∀ c ∈ actionConditionalBody R₀ ap A off slot,
-          c.holds registry dt (freshVal off ntv nqv) iv := by
+          c.holds registry dt (freshVal off ntv nqv) iv π := by
       intro c hc
       simp only [actionConditionalBody] at hc
       let empty : Bindings Sig := []
@@ -1202,11 +1208,11 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
           FormulaAtom.evalT]
         exact actionArgEquations_soundT registry.theory hequations hground
           (lhs, rhs) heqmem
-    refine ⟨_, hbranch, freshVal off ntv nqv, iv, ?_⟩
+    refine ⟨_, hbranch, freshVal off ntv nqv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
     · -- surfaced rule identity, side conditions, sibling actions, and premises
-      show Constraint.holds _ _ _ _ c
+      show Constraint.holds _ _ _ _ _ c
       simp only [body] at hc
       cases hgate : sharpActionGate registry A with
       | false =>
@@ -1245,7 +1251,9 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     (ctx : Ctx Sig) (A : GActionPattern Sig) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.actionOrigin A) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkActionOriginReduction] at hred
   cases hhd : (ctx.expand.filterMap fun c => match c with
@@ -1256,7 +1264,7 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     erw [hhd] at hred
     simp only [Option.some.injEq] at hred
     subst hred
-    exact actionOriginBranches_sound registry htr ctx A slot (observed_slot_mem hhd) tv iv henv
+    exact actionOriginBranches_sound registry htr ctx A slot (observed_slot_mem hhd) tv iv hπ henv
       hview
 
 /-- **`actionOriginAt` soundness**: the observation of `A` at the named slot. -/
@@ -1266,14 +1274,16 @@ theorem actionOriginAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
     (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.actionOriginAt A slot) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkActionOriginAtReduction] at hred
   split_ifs at hred with hmem
   simp only [Option.some.injEq] at hred
   subst hred
   exact actionOriginBranches_sound registry htr ctx A slot (List.contains_iff_mem.mp hmem)
-    tv iv henv hview
+    tv iv hπ henv hview
 
 /-- **`splitEq` soundness**: excluded middle on `?a = ?b` modulo the theory; in the equal
 branch, the restated facts hold because replacing `a` by `b` changes no normalized
@@ -1283,14 +1293,16 @@ theorem splitEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ctx : Ctx Sig) (a b : TermMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitEq a b) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkSplitEqReduction] at hred
   split_ifs at hred
   simp only [Option.some.injEq] at hred
   subst hred
   by_cases hab : registry.theory.normTerm (tv a) = registry.theory.normTerm (tv b)
-  · refine ⟨_, List.mem_cons_self .., tv, iv, ?_⟩
+  · refine ⟨_, List.mem_cons_self .., tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
     · rcases List.mem_cons.mp hc with rfl | hc
@@ -1299,7 +1311,7 @@ theorem splitEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       · obtain ⟨c0, hc0, hcopy⟩ := List.mem_filterMap.mp hc
         exact copyWith_holds registry hab (hview c0 hc0) hcopy
     · exact henv c hc
-  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), tv, iv, ?_⟩
+  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using hab
@@ -1313,7 +1325,9 @@ theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitAtoms l r) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkSplitAtomsReduction] at hred
   split_ifs at hred with hmem
@@ -1336,7 +1350,7 @@ theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
         (by rw [resolveN_sound registry.theory tv hdefs n,
               resolveN_sound registry.theory tv hdefs n]
             exact hpair) hfa
-      refine ⟨assignmentBranch ctx A, List.mem_map_of_mem hA, tv, iv, ?_⟩
+      refine ⟨assignmentBranch ctx A, List.mem_map_of_mem hA, tv, iv, π, hπ, ?_⟩
       intro c hc
       simp only [assignmentBranch, List.mem_append, List.mem_map, List.mem_filter,
         List.mem_flatMap, List.mem_filterMap] at hc
@@ -1365,7 +1379,9 @@ theorem conclusionEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.conclusionEq F G s t) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkConclusionEqReduction] at hred
   split_ifs at hred with hc
@@ -1377,7 +1393,7 @@ theorem conclusionEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     split_ifs at hred with hlen
     simp only [Option.some.injEq] at hred
     subst hred
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     have hivst : iv s = iv t := by
       rcases hst with rfl | hst
       · rfl
@@ -1454,7 +1470,7 @@ theorem onePattern_sound {α β γ : Type} [DecidableEq α] {clash : α → β �
 /-- A premise the context records at `slot` is a premise of the step there. -/
 theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {slot : TimeMetaId} {F : GFactPattern Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {slot : TimeMetaId} {F : GFactPattern Sig}
     (hF : F ∈ premisesAtSlot ctx slot) :
     ∃ h : iv slot < dt.length, F.evalT registry.theory tv ∈ (dt[iv slot]'h).premise := by
   obtain ⟨c, hc, hcF⟩ := List.mem_filterMap.mp hF
@@ -1483,7 +1499,7 @@ theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
 /-- A conclusion the context records at `slot` is a conclusion of the step there. -/
 theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {slot : TimeMetaId} {F : GFactPattern Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {slot : TimeMetaId} {F : GFactPattern Sig}
     (hF : F ∈ conclusionsAtSlot ctx slot) :
     ∃ h : iv slot < dt.length, F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion := by
   obtain ⟨c, hc, hcF⟩ := List.mem_filterMap.mp hF
@@ -1503,7 +1519,7 @@ theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
 /-- An action the context observes at `slot` is in the label of the step there. -/
 theorem actionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {slot : TimeMetaId} {A : GActionPattern Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {slot : TimeMetaId} {A : GActionPattern Sig}
     (hA : A ∈ actionsAtSlot ctx slot) :
     ∃ h : iv slot < dt.length, A.evalT registry.theory tv ∈ (dt[iv slot]'h).label := by
   obtain ⟨c, hc, hcA⟩ := List.mem_filterMap.mp hA
@@ -1527,7 +1543,9 @@ theorem instanceEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.instanceEq s t) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkInstanceEqReduction] at hred
   split_ifs at hred with hst
@@ -1563,7 +1581,7 @@ theorem instanceEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
       simp only [hiv]
     have hsame : decide (s = t) = true → ∀ {α : Type} (f : TimeMetaId → List α), f t = f s :=
       fun h _ f => by rw [of_decide_eq_true h]
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
     · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
@@ -1651,7 +1669,8 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
     (ctx : Ctx Sig) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitNotBefore i j) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkSplitNotBeforeReduction] at hred
   split_ifs at hred with hmem
@@ -1661,7 +1680,7 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
     simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
       henv _ (List.contains_iff_mem.mp hmem)
   by_cases heq : iv i = iv j
-  · refine ⟨_, List.mem_cons_self .., tv, iv, ?_⟩
+  · refine ⟨_, List.mem_cons_self .., tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · by_cases hij : i.val ≤ j.val
@@ -1670,7 +1689,7 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
       · simpa [Constraint.eqIdx, hij, Constraint.holds, NNFFormula.evalT,
           FormulaAtom.evalT] using heq.symm
     · exact henv c hc
-  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), tv, iv, ?_⟩
+  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · have hlt : iv j < iv i := by omega
@@ -1681,7 +1700,7 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
 valuation that agrees with `tv` below `off`. -/
 private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {top : GFactPattern Sig} {off : Nat}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {top : GFactPattern Sig} {off : Nat}
     (hlin : top.isLinear = true) {s : TimeMetaId} (hs : s ∈ collideSlots top off ctx) :
     ∃ v : Sig.TermValuation, (∀ id : TermMetaId, id.val < off → v id = tv id) ∧
       ∃ h : iv s < dt.length, top.evalT registry.theory v ∈ filterLinear (dt[iv s]'h).premise := by
@@ -1729,7 +1748,9 @@ theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
     (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.consumerCollide nPat chain off) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkConsumerCollideReduction] at hred
   split_ifs at hred with hgate
@@ -1755,7 +1776,7 @@ theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
       have heq : iv s = iv t :=
         chainConsumersCollide registry (RegistryEvidence.frFromFresh_sound hwfB) hnoff htr hfu tv
           chain hlinks vs vt hvs hvt hs ht hsmem htmem
-      refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+      refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
       intro c hc'
       rcases List.mem_cons.mp hc' with h | h
       · subst h
@@ -1778,7 +1799,8 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
     (hfismem : Constraint.factInState F slot ∈ ctx.expand)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ producerBranches registry refs ctx F slot,
       CtxRealized registry dt ctx' := by
   obtain ⟨s, hsteps, hFmem⟩ := Ctx.expand_holds htr henv _ hfismem
@@ -1837,10 +1859,10 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
       (hagree : ∀ id, (σ.lookup id).isSome →
         nqv id = (σ.toSubst id).eval tv') :
       ∀ c ∈ matchedRuleBody R₀ σ off p,
-        c.holds registry dt tv' iv' :=
+        c.holds registry dt tv' iv' π :=
     matchedRuleBody_holds registry σ off p ntv iv' hjlen hivp htheory hsidej
       nqv hnq hagree
-  refine ⟨_, hbranch, tv', iv', ?_⟩
+  refine ⟨_, hbranch, tv', iv', π, hπ, ?_⟩
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · -- the new ordering edge: the producing step is strictly earlier
@@ -1857,7 +1879,7 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
     rw [hivp, hivslot]
     exact hji
   have conditionalBodyHolds :
-      ∀ c ∈ producerConditionalBody R₀ fp F off p, c.holds registry dt tv' iv' := by
+      ∀ c ∈ producerConditionalBody R₀ fp F off p, c.holds registry dt tv' iv' π := by
     intro c hc
     simp only [producerConditionalBody] at hc
     let empty : Bindings Sig := []
@@ -1929,8 +1951,8 @@ theorem CtxRealized.of_sourceView {registry : GRuleRegistry Sig} {dt : GDetailed
     {c : FactSourceCase Sig} {slot : TimeMetaId} {ctx : Ctx Sig}
     (h : CtxRealized registry dt (c.materialize slot ctx.sourceView)) :
     CtxRealized registry dt (c.materialize slot ctx) := by
-  obtain ⟨tv, iv, henv⟩ := h
-  refine ⟨tv, iv, fun x hx => henv x ?_⟩
+  obtain ⟨tv, iv, π, hπ, henv⟩ := h
+  refine ⟨tv, iv, π, hπ, fun x hx => henv x ?_⟩
   simp only [FactSourceCase.materialize, ctxSlotCeil_sourceView, List.mem_append] at hx ⊢
   rcases hx with hx | hx | hx
   · exact .inl hx
@@ -1947,22 +1969,23 @@ theorem producerCases_soundOn (registry : GRuleRegistry Sig)
     (hn : NR dt) (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
     (hfismem : Constraint.factInState F slot ∈ ctx.expand)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ producerCases registry refs ctx F slot, CtxRealized registry dt ctx' := by
   unfold producerCases
   cases hrefined : (registry.resolveSources refs F).refined with
   | none =>
-      exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv henv
+      exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ henv
   | some refined =>
       simp only
       cases halternatives : refined.alternatives ctx.sourceView with
       | none =>
-          exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv henv
+          exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ henv
       | some cases =>
           obtain ⟨sourceCase, hcase, hreal⟩ :=
             (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
               halternatives (Ctx.mem_sourceView_of_mem_expand hfismem)
-              ⟨tv, iv, Ctx.sourceView_holds htr henv⟩
+              ⟨tv, iv, π, hπ, Ctx.sourceView_holds htr henv⟩
           refine ⟨sourceCase.materialize slot ctx, ?_, hreal.of_sourceView⟩
           exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
 
@@ -1977,7 +2000,8 @@ theorem producer_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkProducerReduction] at hred
   cases hslot : consumedSlot? F ctx.expand with
@@ -1987,7 +2011,7 @@ theorem producer_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence regist
     simp only [Option.some.injEq] at hred
     subst ctxs
     exact producerCases_soundOn registry refs hrefs htr hfu hn ctx F slot
-      (consumedSlot?_mem hslot) tv iv henv
+      (consumedSlot?_mem hslot) tv iv hπ henv
 
 /-- **`producer` dispatch soundness over every trace**, for sources certified over every trace:
 `producer_soundOn` for the predicate that keeps every trace. -/
@@ -1997,16 +2021,17 @@ theorem producer_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry
     (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
   producer_soundOn registry refs (NR := fun _ => True)
     (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F ctxs hred tv
-    iv henv
+    iv hπ henv
 
 /-- A positive equation of the context, in either orientation, holds modulo the theory. -/
 theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {lhs rhs : Sig.GTermPattern}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {lhs rhs : Sig.GTermPattern}
     (h : (ctx.contains (Constraint.eqTerm lhs rhs)
       || ctx.contains (Constraint.eqTerm rhs lhs)) = true) :
     registry.theory.TermEq (lhs.eval tv) (rhs.eval tv) := by
@@ -2027,7 +2052,8 @@ theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : decomposeResolved registry ctx lhs rhs = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [decomposeResolved] at hred
   split_ifs at hred with hcontains
@@ -2045,7 +2071,7 @@ theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
   have hone : ∀ l r : Sig.GTermPattern, registry.theory.TermEq (l.eval tv) (r.eval tv) →
       ∃ ctx' ∈ [Constraint.eqTerm l r :: ctx], CtxRealized registry dt ctx' := by
     intro l r hlr
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlr
@@ -2068,7 +2094,7 @@ theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
     obtain ⟨hgate, rfl, _hlen⟩ := hgate
     have hargs := sharpTermGate_decompose hgate tv heq
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
     · obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
@@ -2105,7 +2131,8 @@ theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.decomposeTermEq lhs rhs) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkDecomposeTermEqReduction] at hred
   split at hred
@@ -2117,14 +2144,14 @@ theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
     obtain ⟨hgate, hcontains⟩ := hcond
     obtain ⟨rfl, _hlen⟩ := hfg
     have hargs := sharpTermGate_decompose hgate tv (eqTerm_mem_sound registry henv hcontains)
-    refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
     intro c hc
     rcases List.mem_append.mp hc with hc | hc
     · obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
       simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
       exact zip_apply_eq_of_map_eq _ _ as bs hargs e.1 e.2 hemem
     · exact henv c hc
-  · exact decomposeResolved_sound registry ctx lhs rhs ctxs hred tv iv henv
+  · exact decomposeResolved_sound registry ctx lhs rhs ctxs hred tv iv hπ henv
 
 /-- **`producerAt` soundness**, on a trace `NR` keeps: the occurrence is a fact of the context's
 expansion, and the cases are `producerCases`' (`producerCases_soundOn`). -/
@@ -2136,14 +2163,15 @@ theorem producerAt_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence regi
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkReduction, checkProducerAtReduction] at hred
   split_ifs at hred with hmem
   simp only [Option.some.injEq] at hred
   subst ctxs
   exact producerCases_soundOn registry refs hrefs htr hfu hn ctx F slot
-    (List.contains_iff_mem.mp hmem) tv iv henv
+    (List.contains_iff_mem.mp hmem) tv iv hπ henv
 
 /-- **`producerAt` soundness over every trace**, for sources certified over every trace:
 `producerAt_soundOn` for the predicate that keeps every trace. -/
@@ -2153,11 +2181,12 @@ theorem producerAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
   producerAt_soundOn registry refs (NR := fun _ => True)
     (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F slot ctxs
-    hred tv iv henv
+    hred tv iv hπ henv
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced
@@ -2254,9 +2283,9 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
     (hred : checkReduction registry refs ctx r = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   -- what the reductions read: the context's expansion, which the valuations realize too
-  have hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv := Ctx.expand_holds htr henv
+  have hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := Ctx.expand_holds htr henv
   cases r with
   | openExistsAction phi =>
     simp only [checkReduction, checkOpenExistsAction] at hred
@@ -2285,7 +2314,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
                         let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
                         let iv' : TimeValuation := fun s => if s = p then k else iv s
                         refine ⟨Constraint.observed A p :: ctx, by simp [p],
-                          tv, iv', ?_⟩
+                          tv, iv', π, hπ, ?_⟩
                         intro c hc
                         rcases List.mem_cons.mp hc with rfl | hc
                         · simpa [Constraint.observed, Constraint.holds,
@@ -2320,7 +2349,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         subst hred
         have hab : left.evalT registry.theory dt tv iv ∧
             right.evalT registry.theory dt tv iv := henv _ hm
-        refine ⟨[.formula left, .formula right] ++ ctx, by simp, tv, iv, ?_⟩
+        refine ⟨[.formula left, .formula right] ++ ctx, by simp, tv, iv, π, hπ, ?_⟩
         intro c hc
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
         rcases hc with (h | h) | hc
@@ -2333,13 +2362,13 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         have hab : left.evalT registry.theory dt tv iv ∨
             right.evalT registry.theory dt tv iv := henv _ hm
         rcases hab with hl | hr
-        · refine ⟨[.formula left] ++ ctx, by simp, tv, iv, ?_⟩
+        · refine ⟨[.formula left] ++ ctx, by simp, tv, iv, π, hπ, ?_⟩
           intro c hc
           simp only [List.mem_append, List.mem_singleton] at hc
           rcases hc with rfl | hc
           · exact hl
           · exact henv _ hc
-        · refine ⟨[.formula right] ++ ctx, by simp, tv, iv, ?_⟩
+        · refine ⟨[.formula right] ++ ctx, by simp, tv, iv, π, hπ, ?_⟩
           intro c hc
           simp only [List.mem_append, List.mem_singleton] at hc
           rcases hc with rfl | hc
@@ -2348,43 +2377,43 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       | tt | ff | atom _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ => simp at hred
     · rw [ite_eq_right (by simpa using hm)] at hred; simp at hred
   | producer F =>
-      exact producer_soundOn registry refs hrefs htr hfu hn ctx F ctxs hred tv iv henv
+      exact producer_soundOn registry refs hrefs htr hfu hn ctx F ctxs hred tv iv hπ henv
   | producerAt F slot =>
-      exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv henv
-  | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv hview
-  | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv henv
+      exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv hπ henv
+  | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv hπ henv hview
+  | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv hπ henv
   | splitNotBefore i j =>
-      exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv henv
+      exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv hπ henv
   | actionOrigin A =>
-      exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv hview
+      exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv hπ henv hview
   | actionOriginAt A slot =>
-      exact actionOriginAt_sound registry refs htr ctx A slot ctxs hred tv iv henv hview
-  | splitEq a b => exact splitEq_sound registry refs ctx a b ctxs hred tv iv henv hview
-  | splitAtoms l r => exact splitAtoms_sound registry refs ctx l r ctxs hred tv iv henv hview
+      exact actionOriginAt_sound registry refs htr ctx A slot ctxs hred tv iv hπ henv hview
+  | splitEq a b => exact splitEq_sound registry refs ctx a b ctxs hred tv iv hπ henv hview
+  | splitAtoms l r => exact splitAtoms_sound registry refs ctx l r ctxs hred tv iv hπ henv hview
   | conclusionEq F G s t =>
-      exact conclusionEq_sound registry refs htr ctx F G s t ctxs hred tv iv henv hview
+      exact conclusionEq_sound registry refs htr ctx F G s t ctxs hred tv iv hπ henv hview
   | instantiate φ σ ρ =>
       exact checkInstantiateReduction_sound registry htr ctx φ σ ρ ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | kuLog t s =>
       exact checkKuLogReduction_sound registry htr ctx t s ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | kuFact t j =>
       exact checkKuFactReduction_sound registry htr ctx t j ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | inLog t s =>
       exact checkInLogReduction_sound registry htr ctx t s ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | kuImplicit t j => simp [checkReduction] at hred
   | kuUnique t i j => simp [checkReduction] at hred
   | kdUnique t i j => simp [checkReduction] at hred
   | kdBeforeKu t i j => simp [checkReduction] at hred
   | kdSource u s =>
       exact checkKdSourceReduction_sound registry htr ctx u s ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | chainStep t c u s =>
       exact checkChainStepReduction_sound registry htr ctx t c u s ctxs
-        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+        (by simpa [checkReduction] using hred) ⟨tv, iv, π, hπ, henv⟩
   | openExistsMsg φ =>
       simp only [checkReduction, checkOpenExistsMsg] at hred
       split_ifs at hred with hm
@@ -2405,7 +2434,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
             have := le_ctxTermCeil_of_mem hc hy
             rw [hyk] at this
             exact Nat.lt_irrefl _ this
-          refine ⟨_, List.mem_singleton_self _, TermValuation.set tv k v, iv, ?_⟩
+          refine ⟨_, List.mem_singleton_self _, TermValuation.set tv k v, iv, π, hπ, ?_⟩
           intro c hc
           rcases List.mem_cons.mp hc with rfl | hc
           · show (body.subst (openMsgSubst x k) id).evalT registry.theory dt
@@ -2440,25 +2469,25 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | allT _ _ | exT _ _ =>
           simp at hred
   | consumerCollide nPat chain off =>
-      exact consumerCollide_sound registry refs htr hfu ctx nPat chain off ctxs hred tv iv henv
+      exact consumerCollide_sound registry refs htr hfu ctx nPat chain off ctxs hred tv iv hπ henv
         hview
   | consumes A L off =>
     cases L with
     | In t =>
       exact checkConsumesStateReduction_sound registry htr ctx A (.In t) off ctxs
-        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv hview
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv hπ henv hview
     | Out t =>
       exact checkConsumesStateReduction_sound registry htr ctx A (.Out t) off ctxs
-        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv hview
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv hπ henv hview
     | KD t =>
       exact checkConsumesStateReduction_sound registry htr ctx A (.KD t) off ctxs
-        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv hview
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv hπ henv hview
     | KU t =>
       exact checkConsumesStateReduction_sound registry htr ctx A (.KU t) off ctxs
-        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv hview
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv hπ henv hview
     | ProtoFact f ts =>
       exact checkConsumesStateReduction_sound registry htr ctx A (.ProtoFact f ts) off ctxs
-        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv henv hview
+        (by simpa [checkReduction, checkConsumesReduction] using hred) tv iv hπ henv hview
     | Fr nPat =>
       -- recover the chosen slot and the side conditions
       simp only [checkReduction, checkConsumesReduction] at hred
@@ -2497,7 +2526,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
             ← GFactPattern.evalT_normalize_valuation registry.theory (.Fr nPat) tv] at hc
           -- hc : (Fr nPat).evalT registry.theory tv ∈ filterLinear dt[iv slot].premise
           -- the single produced branch is the realised one
-          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
           intro c hc'
           rcases List.mem_cons.mp hc' with h | h
           · subst h
@@ -2511,7 +2540,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       -- the slots with `frPremise n' ·` for an `n'` naming the same nonce as `nPat`
       have hfslots : ∀ u, u ∈ (ctx.expand.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-          | _ => none) → Constraint.holds registry dt tv iv (.frPremise nPat u) := by
+          | _ => none) → Constraint.holds registry dt tv iv π (.frPremise nPat u) := by
         intro u hu
         rw [List.mem_filterMap] at hu
         obtain ⟨c0, hc0mem, hc0eq⟩ := hu
@@ -2539,7 +2568,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       · erw [ite_eq_right hne] at hred
         simp only [Option.some.injEq] at hred
         subst hred
-        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
         intro c hc'
         rcases List.mem_append.mp hc' with h | h
         · rw [List.mem_map] at h
@@ -2677,7 +2706,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
                       (dt[iv s]'hlen₁).valuation = A₂.evalT registry.theory tv := by
                     simpa [htheory₁] using he₂
                   rw [← he₁', ← he₂', hap]
-                refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+                refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
                 intro c hc
                 rcases List.mem_append.mp hc with hc | hc
                 · rw [List.mem_map] at hc
@@ -2716,7 +2745,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
             exact (by simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
               FormulaAtom.evalT] using hmem :
                 registry.theory.TermEq (dst.eval tv) (src.eval tv)).symm
-        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
         intro c hc
         rcases List.mem_cons.mp hc with rfl | hc
         · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT,
@@ -2749,7 +2778,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
             exact (by simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
               FormulaAtom.evalT] using hmem :
                 registry.theory.TermEq (dst.eval tv) (src.eval tv)).symm
-        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+        refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
         intro c hc
         rcases List.mem_cons.mp hc with rfl | hc
         · simp only [Constraint.holds]
@@ -2761,7 +2790,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       · simp only [ite_eq_right hcond] at hred
         exact absurd hred (by simp)
   | decomposeTermEq lhs rhs =>
-      exact decomposeTermEq_sound registry refs ctx lhs rhs ctxs hred tv iv henv
+      exact decomposeTermEq_sound registry refs ctx lhs rhs ctxs hred tv iv hπ henv
   | openExistsFormula phi =>
     simp only [checkReduction, checkOpenExistsFormula] at hred
     by_cases hm : Constraint.formula phi ∈ ctx
@@ -2777,7 +2806,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         cases hatoms : conjSignedAtoms body with
         | none =>
           rw [hatoms] at hred'
-          exact openExistsGeneral_sound registry hm hred' tv iv henv
+          exact openExistsGeneral_sound registry hm hred' tv iv hπ henv
         | some atoms =>
           rw [hatoms] at hred'
           simp only [Option.some.injEq] at hred'
@@ -2787,7 +2816,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
           obtain ⟨k, hk⟩ := hex
           let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
           let iv' : TimeValuation := fun s => if s = p then k else iv s
-          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv', ?_⟩
+          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv', π, hπ, ?_⟩
           intro c hc
           rcases List.mem_append.mp hc with hc | hc
           · rw [List.mem_map] at hc
@@ -2910,7 +2939,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
           have heq : iv s = iv t :=
             chainCollisionCS_sound registry (RegistryEvidence.frFromFresh_sound hwfB)
               hoffA hoffA hnoff hlinks hca hca htr hfu tv hoaT hobT
-          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
+          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
           intro c hc'
           rcases List.mem_cons.mp hc' with h | h
           · subst h

@@ -241,18 +241,19 @@ private partial def splitAntecedent (g : MVarId) (h : Expr) : MetaM (Array Expr)
       return (← splitAntecedent g l) ++ (← splitAntecedent g r)
     | _ => return #[h]
 
-/-- Build the realisation function `∀ c ∈ seed, c.holds registry dt qv iv` from the
+/-- Build the realisation function `∀ c ∈ seed, c.holds registry dt qv iv π` from the
 per-constraint proofs `pfs` (aligned with `seed`'s elements), nesting
 `List.forall_mem_cons.mpr ⟨pf₀, … List.forall_mem_nil⟩`.  Each `pfₖ` is checked to
 be defeq to its `holds` obligation (so a defeq proof — e.g. an `observed`'s
 rewritten hypothesis after `iv ⟨k⟩` reduces — is accepted). -/
-private def mkRealFn (registry dt qv iv seed : Expr) (cons : Array Expr) (pfs : Array Expr) :
+private def mkRealFn (registry dt qv iv π seed : Expr) (cons : Array Expr) (pfs : Array Expr) :
     MetaM Expr := do
-  -- the predicate `fun c => c.holds registry dt qv iv`
+  -- the predicate `fun c => c.holds registry dt qv iv π`
   let cTy ← inferType cons[0]!
   let pred ← withLocalDeclD `c cTy fun cVar => do
     mkLambdaFVars #[cVar]
-      (← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds #[registry, dt, qv, iv, cVar])
+      (← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
+        #[registry, dt, qv, iv, π, cVar])
   -- fold from the right: nil, then `forall_mem_cons.mpr ⟨pfₖ, acc⟩`
   let nilPf ← mkAppOptM ``List.forall_mem_nil #[some cTy, some pred]
   let mut acc := nilPf
@@ -261,7 +262,8 @@ private def mkRealFn (registry dt qv iv seed : Expr) (cons : Array Expr) (pfs : 
     let i := cons.size - 1 - k
     let c := cons[i]!
     -- coerce `pfs[i]` to the exact `holds` obligation for `c` (defeq)
-    let obl ← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds #[registry, dt, qv, iv, c]
+    let obl ← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
+      #[registry, dt, qv, iv, π, c]
     let pf ← do
       let p := pfs[i]!
       unless ← isDefEq (← inferType p) obl do
@@ -1332,33 +1334,17 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := (obsCons ++ eqCons).push tail
       let pfs := (obsRw ++ eqPfs).push tailPf
-      let realFn ← mkRealFn registry dt qv iv seed cons pfs
-      -- `⟨qv, iv, realFn⟩ : CtxRealized registry dt seed`.  Both existential motives
-      -- are supplied *explicitly* (`mkAppOptM`); inferring them from the witness is
-      -- ambiguous (higher-order), so `mkAppM`/`mkExpectedTypeHint` cannot solve them.
-      let cTy ← mkAppM ``Constraint #[sig]
-      -- `mkAllHolds tv' iv' := ∀ c ∈ seed, c.holds registry dt tv' iv'`
-      let mkAllHolds ← withLocalDeclD `tv' (← inferType qv) fun tv' =>
-        withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
-          let body ← withLocalDeclD `c cTy fun cVar => do
-            mkForallFVars #[cVar]
-              (← mkArrow (← mkAppM ``Membership.mem #[seed, cVar])
-                (← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
-                  #[registry, dt, tv', iv', cVar]))
-          mkLambdaFVars #[tv', iv'] body
-      -- inner: `∃ iv, innerPred qv iv`, motive `fun iv => mkAllHolds qv iv`
-      let innerPred ← withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' => do
-        mkLambdaFVars #[iv'] (mkAllHolds.beta #[qv, iv'])
-      let inner ← mkAppOptM ``Exists.intro
-        #[some (mkConst ``TimeValuation), some innerPred, some iv, some realFn]
-      -- outer: `∃ tv, ∃ iv, mkAllHolds tv iv`, motive `fun tv => ∃ iv, mkAllHolds tv iv`
-      let outerPred ← withLocalDeclD `tv' (← inferType qv) fun tv' => do
-        let innerExTy ← mkAppM ``Exists #[← (do
-          withLocalDeclD `iv' (mkConst ``TimeValuation) fun iv' =>
-            mkLambdaFVars #[iv'] (mkAllHolds.beta #[tv', iv']))]
-        mkLambdaFVars #[tv'] innerExTy
-      let real ← mkAppOptM ``Exists.intro
-        #[some (← inferType qv), some outerPred, some qv, some inner]
+      -- `fun π => realFn π : ∀ π, ∀ c ∈ seed, c.holds registry dt qv iv π`: the seed's
+      -- constraints read no provider assignment
+      let natE := Lean.mkConst ``Nat
+      let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
+      let realFn ← withLocalDeclD `π piTy fun π => do
+        mkLambdaFVars #[π] (← mkRealFn registry dt qv iv π seed cons pfs)
+      -- `CtxRealized.of_trace htr qv iv realFn : CtxRealized registry dt seed`, with a provider
+      -- assignment of the trace (`providers_exist`)
+      let real ← mkAppOptM `Tamalean.Core.Refutation.Checker.CtxRealized.of_trace
+        #[some sig, some registry, some dt, some seed, some (.fvar htr), some qv, some iv,
+          some realFn]
       let proof ← mkLambdaFVars #[hne] (← refute real)
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
   return { sig, registry, dt, htr, hfu, seed, close }

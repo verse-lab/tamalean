@@ -13,13 +13,14 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A realized constraint cannot be a theory-clashing equation.  The two-valuation form
 of `GTheory.clashTerm_sound` is instantiated at the *same* valuation twice — the
 equation and the clash test speak about one branch. -/
 theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
-    {c : Constraint Sig} (hc : c.holds registry dt tv iv)
+    {c : Constraint Sig} (hc : c.holds registry dt tv iv π)
     (hchk : clashEqConstraint registry.theory c = true) : False := by
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
@@ -45,7 +46,7 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
 theorem clashEquation_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : clashEquation registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨c, hcmem, hc⟩ := List.any_eq_true.mp hchk
   exact clashEqConstraint_sound registry dt tv iv (henv _ hcmem) hc
 

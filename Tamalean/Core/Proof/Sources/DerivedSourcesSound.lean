@@ -1220,7 +1220,7 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
         CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   intro dt htr _hfu hmax ctx cases hcases querySlot hknow hreal
   simp only [Option.some.injEq] at hcases; subst cases
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hKD⟩ := henv _ hknow
   have hnorm := hlaw.normTerm_eval tv t ht
   have hKD' : GFact.KD (t.eval fun m => registry.theory.normTerm (tv m)) ∈ state := by
@@ -1232,7 +1232,7 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t],
             derivation := some (.extract []) }, by simp, ?_⟩
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
   intro G hG
   simp only [List.mem_singleton] at hG
@@ -1379,7 +1379,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
         CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   intro dt htr hfu ctx cases hcases querySlot hknowledge hreal
   have hfresh : registry.freshPayloadCheck = true := hstd.1
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hq : querySlot.val < ctxSlotCeil ctx :=
     slot_lt_ctxSlotCeil hknowledge (by simp [Constraint.timeMetas])
   cases F with
@@ -1405,7 +1405,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
       rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
       · -- coerce: KD(func …) reachable
         refine ⟨{ description := "coerce", ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
-        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
         intro G hG
         simp only [List.mem_singleton] at hG
         subst G
@@ -1454,7 +1454,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
           simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
         refine ⟨{ description := "construct", ingredientFacts := args.map GFactPattern.KU },
           by simp, ?_⟩
-        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
         intro G hG
         rw [List.mem_map] at hG
         obtain ⟨a, ha, rfl⟩ := hG
@@ -1507,7 +1507,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
         hirecv | ⟨carrier, keys, rid, hshape, -⟩
       · -- irecv: received directly from the network
         refine ⟨{ description := "received", ingredientFacts := [.Out (.func f args)] }, by simp, ?_⟩
-        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+        refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
         intro G hG
         simp only [List.mem_singleton] at hG
         subst G
@@ -1634,7 +1634,7 @@ theorem derivedAlternatives_sound_law (registry : GRuleRegistry Sig)
         · -- the deconstruct case is exactly what the derived alternatives emit for this rule
           simp only [hshiftdef, GTermPattern.subst_metaVar]
           rfl
-        · refine FactSourceCase.realized_of_reachable _ tv iv henv hq tv' ?_ ?_ rfl
+        · refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq tv' ?_ ?_ rfl
           · intro c hc id hid
             simp only [htv'def]
             rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)]

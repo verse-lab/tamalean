@@ -158,11 +158,12 @@ primitives, reified); each `Closer` decides inconsistency of a context.
 A `Constraint` is a *syntactic* token whose meaning (`Constraint.holds`) is the
 corresponding `Prop` about the trace, under the framework's two valuations: a
 `TermValuation` (`tv`, resolving term metas) and a `TimeValuation` (`iv`, mapping
-the plan's abstract step *slots* — `TimeMetaId`s — to concrete trace indices).  A
-context is *realised* (`CtxRealized`) when some single pair `(tv, iv)` makes every
-constraint hold; the soundness lemma threads that one pair through the reductions,
-exactly mirroring how the hand proof reuses `i`/`j` (and the terms) across
-`consumes`/`freshUnique`/`contra`.
+the plan's abstract step *slots* — `TimeMetaId`s — to concrete trace indices), and the
+trace's provider assignment `π` (which earlier conclusion supplies each premise).  A
+context is *realised* (`CtxRealized`) when some single pair `(tv, iv)`, with a provider
+assignment of the trace, makes every constraint hold; the soundness lemma threads that one
+pair through the reductions, exactly mirroring how the hand proof reuses `i`/`j` (and the
+terms) across `consumes`/`freshUnique`/`contra`, and passes `π` on unchanged.
 -/
 
 /-- The state-facing branch of `consumes`: for a non-`Fr` premise `L`, find an

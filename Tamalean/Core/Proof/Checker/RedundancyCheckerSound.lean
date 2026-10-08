@@ -24,6 +24,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The evidence of the reductions that need non-redundant traces -/
 
@@ -229,7 +230,7 @@ variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.Term
 /-- **What a logged `KU` read after the definitions gives**: for a `res` that keeps the value of
 every pattern under the realization, as the substitution of the context's definitions does
 (`resolveN_sound`), the step at `#j` logs `KU` of the value of `t`. -/
-theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
     {t : Sig.GTermPattern} {j : TimeMetaId} (h : logsKUAfter res ctx (res t) j = true) :
@@ -261,7 +262,7 @@ theorem logsKUAfter_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.
 
 /-- The same for a recorded conclusion `KD`: the step at `#i` concludes `KD` of the value of
 `t`. -/
-theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
     {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
@@ -279,7 +280,7 @@ theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
   · simp at hb
 
 /-- The same for a `KD` in a state: the state before `#i` holds `KD` of the value of `t`. -/
-theorem holdsKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+theorem holdsKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
     {t : Sig.GTermPattern} {i : TimeMetaId} (h : holdsKDAfter res ctx (res t) i = true) :
@@ -297,7 +298,7 @@ theorem holdsKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
   · simp at hb
 
 /-- The substitution of a realized context's definitions keeps the value of every pattern. -/
-theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (n : Nat)
+theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (n : Nat)
     (p : Sig.GTermPattern) :
     registry.theory.normTerm ((resolveN (ctxDefs registry.theory ctx) n p).eval tv) =
       registry.theory.normTerm (p.eval tv) :=
@@ -326,7 +327,8 @@ theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} :
 was logged before the step of `#j`: the fresh slots take the positions of those steps. -/
 theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {j : TimeMetaId} {x : Constraint Sig}
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {j : TimeMetaId} {x : Constraint Sig}
     (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
     (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
       GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
@@ -345,7 +347,7 @@ theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedT
     simp only [iv', c]
     rw [ite_eq_right (by omega)]
   have hjv : iv' j = iv j := hold _ hx j hjx
-  refine ⟨tv, iv', ?_⟩
+  refine ⟨tv, iv', π, hπ, ?_⟩
   intro x hx
   rcases List.mem_append.mp hx with hx | hx
   · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
@@ -382,7 +384,7 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     (hred : checkKuImplicitReduction registry transparent ctx t j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   cases t with
   | metaVar _ => simp [checkKuImplicitReduction] at hred
   | concrete _ => simp [checkKuImplicitReduction] at hred
@@ -426,7 +428,7 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     have hsplit := hev p hp dt hv hn (iv j) hj _ (by simp [hpn]) hlab
     -- a slot for every argument
     obtain ⟨x, hx, hjx⟩ := hslot
-    exact ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded henv hx hjx as fun m hm =>
+    exact ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded hπ henv hx hjx as fun m hm =>
       hsplit _ (List.mem_map.mpr ⟨as[m], List.getElem_mem hm, rfl⟩)⟩
 
 /-! ## Eager splitting of a union -/
@@ -498,7 +500,7 @@ context. -/
 theorem not_isApp_of_elementPattern {registry : GRuleRegistry Sig} {u : Sig.FunSym}
     {ctx : Ctx Sig} {p : Sig.GTermPattern} (h : elementPattern registry u ctx p = true)
     {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ¬ Spine.IsApp u (registry.theory.normTerm (p.eval tv)) := by
   rintro ⟨a, b, heq⟩
   simp only [elementPattern, Bool.or_eq_true, List.contains_iff_mem] at h
@@ -532,7 +534,7 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
     (hred : checkKuUnionReduction registry unions ctx t j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   unfold checkKuUnionReduction at hred
   split at hred
   case h_2 => simp at hred
@@ -570,7 +572,7 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
   have hfirst := hsplit dt hv hn (iv j) hj _ hlab
   rw [unionElements_of_isApp happ] at hfirst
   obtain ⟨x, hx, hjx⟩ := hslot
-  refine ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded henv hx hjx _ fun m hm =>
+  refine ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded hπ henv hx hjx _ fun m hm =>
     hfirst _ ?_⟩
   -- a part that denotes an element is its own one element, and an element of the union
   obtain ⟨hpart, hel⟩ := List.mem_filter.mp (List.getElem_mem hm)
@@ -583,7 +585,7 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
 /-- An equality of slots holds when the slots are valued alike, in either orientation. -/
 theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {i j : TimeMetaId} (h : iv i = iv j) :
-    (Constraint.eqIdx i j : Constraint Sig).holds registry dt tv iv := by
+    (Constraint.eqIdx i j : Constraint Sig).holds registry dt tv iv π := by
   unfold Constraint.eqIdx
   split <;> simp [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, h]
 
@@ -597,7 +599,7 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
     (hred : checkKuUniqueReduction registry enabled ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkKuUniqueReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -623,7 +625,7 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
         logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
-  refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+  refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · exact Constraint.eqIdx_holds heq
@@ -639,7 +641,7 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
     (hred : checkKdUniqueReduction registry enabled ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkKdUniqueReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -664,7 +666,7 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
         concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
-  refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
+  refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · exact Constraint.eqIdx_holds heq
@@ -679,7 +681,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
     (hlj : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (h : (dt[iv j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ ∃ p ∈ heads, ∃ args : List Sig.GTerm,
       args.length = p.2 ∧ registry.theory.normTerm (t.eval tv) = .func p.1 args) :
-    ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv := by
+    ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv π := by
   intro c hc
   unfold coerceAtSlot at hc
   split at hc
@@ -733,20 +735,20 @@ theorem kdBeforeKu_key (hord : KDBeforeKU registry NR heads) (hv : registry.Vali
     (hlj : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (m : Nat) (hm : m < dt.length)
     (hcm : GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[m]'hm).conclusion) :
-    m < iv j ∧ ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv := by
+    m < iv j ∧ ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv π := by
   obtain ⟨hlt, hco⟩ := hord dt hv hn _ _ hm hj _ hcm hlj
   exact ⟨hlt, coerceAtSlot_holds hj (registry.step_theory hv.1 hj) hlj
     (hco.imp_right fun ⟨p, hp, args, hl, he⟩ => ⟨p, hp, args, hl, he⟩)⟩
 
 /-- The branch for a `KD` the step at `#i` concludes: the `KU` comes after it. -/
 theorem kdBeforeKu_concluded (hord : KDBeforeKU registry NR heads) (hv : registry.ValidTrace dt)
-    (hn : NR dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hn : NR dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hku : ∃ hj : iv j < dt.length,
       GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (hkd : ∃ hi : iv i < dt.length,
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion) :
     ∀ c ∈ (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx,
-      c.holds registry dt tv iv := by
+      c.holds registry dt tv iv π := by
   obtain ⟨hj, hlj⟩ := hku
   obtain ⟨hi, hki⟩ := hkd
   obtain ⟨hlt, hcoe⟩ := kdBeforeKu_key hord hv hn hj hlj _ hi hki
@@ -760,13 +762,13 @@ theorem kdBeforeKu_concluded (hord : KDBeforeKU registry NR heads) (hv : registr
 /-- The branch for a `KD` in the state at `#i`: it was concluded before, hence before the `KU`,
 and is in the state there. -/
 theorem kdBeforeKu_inState (hord : KDBeforeKU registry NR heads) (hv : registry.ValidTrace dt)
-    (hn : NR dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hn : NR dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hku : ∃ hj : iv j < dt.length,
       GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (hkd : ∃ s, GSteps registry initialState (dt.take (iv i)) s ∧
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ s) :
     ∀ c ∈ (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx,
-      c.holds registry dt tv iv := by
+      c.holds registry dt tv iv π := by
   obtain ⟨hj, hlj⟩ := hku
   obtain ⟨s, hs, hks⟩ := hkd
   obtain ⟨m, hm, -, hcm, -, -⟩ := fact_origin hs hks
@@ -798,7 +800,7 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
     (hred : checkKdBeforeKuReduction registry enabled heads ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkKdBeforeKuReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -819,13 +821,13 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
     · rename_i hkd
       simp only [Option.some.injEq] at h
       subst h
-      exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_concluded hord hv hn henv hku'
+      exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, kdBeforeKu_concluded hord hv hn henv hku'
         (concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
     · split at h
       · rename_i hkd
         simp only [Option.some.injEq] at h
         subst h
-        exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_inState hord hv hn henv hku'
+        exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, kdBeforeKu_inState hord hv hn henv hku'
           (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
       · simp at h
   split at hred
@@ -841,7 +843,8 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
       subst hred
       have hc := hex _ (List.contains_iff_mem.mp hci)
       simp only [Constraint.holds, evalT_KD] at hc
-      exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_concluded hord hv hn henv ho hc⟩
+      exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ,
+        kdBeforeKu_concluded hord hv hn henv ho hc⟩
     · split at hred
       · -- `KD t` in the state at `#i`
         rename_i hfi
@@ -849,7 +852,8 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
         subst hred
         have hf := hex _ (List.contains_iff_mem.mp hfi)
         simp only [Constraint.holds, evalT_KD] at hf
-        exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_inState hord hv hn henv ho hf⟩
+        exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ,
+          kdBeforeKu_inState hord hv hn henv ho hf⟩
       · exact hafter _ hred
   · exact hafter _ hred
 

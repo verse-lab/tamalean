@@ -15,6 +15,7 @@ namespace Tamalean.Core.DerivedSources.Keyed
 open Tamalean.Core Tamalean.Core.DerivedSources Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The full collecting walk
 
@@ -283,8 +284,8 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
       Anchoring.AtomicOracleNorm registry atomic dt)
     (f : Sig.FunSym) (args : List Sig.GTermPattern)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv c)
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv π c)
     (htmetas : ∀ id ∈ (GTermPattern.func f args : Sig.GTermPattern).metas,
       id.val < ctxTermCeil ctx)
     {querySlot : TimeMetaId} (hq' : querySlot.val < ctxSlotCeil ctx)
@@ -394,7 +395,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     dsimp only
     refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
     simp [positionCase, hnotvar, hnoclash]
-  · exact realize_case_law henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+  · exact realize_case_law hπ henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
       (positionEq_holds hcompose hcval
         (fun m hm => ite_eq_right (by have := htmetas m hm; omega))) _
 
@@ -427,7 +428,7 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
   intro dt htr _ ctx querySlot hknow hreal
   have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
   have hkuOK : KUPatternsOK registry ok := hpat.ku
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hq : querySlot.val < ctxSlotCeil ctx :=
     slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
   have htmetas : ∀ id ∈ (GTermPattern.func f args : Sig.GTermPattern).metas,
@@ -472,7 +473,7 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
       · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq] using
           hevalT (.KD AttackerRules.x) (by simpa using hlaw.metaVar AttackerRules.x_id)
     obtain ⟨sc, hsc, hreal'⟩ := compoundKD_analysis_law registry axioms ps hrules hps hdecon
-      hpayload hflat hlaw harg hpat hwalk atomic hatomOK horacle f args htr henv htmetas hq
+      hpayload hflat hlaw harg hpat hwalk atomic hatomOK horacle f args htr hπ henv htmetas hq
       (Nat.le_of_lt hpi) hpre0 hKDstate
     exact ⟨sc, List.mem_cons_of_mem _ hsc, hreal'⟩
   · -- pub: a compound term is not a constant
@@ -499,7 +500,7 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU,
               derivation := some .construct }, List.mem_cons_self, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG

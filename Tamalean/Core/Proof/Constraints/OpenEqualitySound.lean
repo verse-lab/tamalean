@@ -13,6 +13,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Normalized evaluation is a congruence -/
 
@@ -86,7 +87,7 @@ theorem alignArgwise_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
 
 theorem ctxEqPairs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ p ∈ ctxEqPairs registry.theory ctx,
       registry.theory.normTerm (p.1.eval tv) = registry.theory.normTerm (p.2.eval tv) := by
   intro p hp
@@ -172,7 +173,7 @@ private theorem foldl_addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
 
 theorem ctxDefs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ d ∈ ctxDefs registry.theory ctx,
       registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv) :=
   foldl_addDef_sound registry.theory tv _ []
@@ -288,7 +289,7 @@ over the whole context. -/
 theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : openContra registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [openContra, Bool.and_eq_true] at hchk
   obtain ⟨⟨-, hs⟩, hchk⟩ := hchk
   have hdefs := ctxDefs_sound registry henv

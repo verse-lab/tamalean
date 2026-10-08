@@ -247,7 +247,7 @@ theorem Witness.realized_of_realizesB {R : RedundancyCriteria registry}
   ⟨traceOfD registry w,
     ⟨traces_of_replayD hreplay,
       freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩,
-    hn, ctxRealized_of_realizesB hreal⟩
+    hn, ctxRealized_of_realizesB (traces_of_replayD hreplay) hreal⟩
 
 /-- **The solved-leaf statement, in evaluator form**: a context has a valid trace that the
 built-in criteria keep and that realizes it, when a witness `w` and valuations `tv` and `iv`
