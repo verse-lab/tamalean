@@ -18,7 +18,9 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   under one valuation, `ruleAt_stepInst`) is proved here for a leaf finished by hand, and is not
   in the lemma set.
 * **Sorts**: a fresh name is no constant and no application, a public name no fresh name and no
-  application (`isFresh_func`, …).
+  application (`isFresh_func`, …), and no term is both a fresh name and a public one
+  (`isFresh_isConst`, for a term whose head the leaf does not give, such as a variable a rule
+  sorts fresh and the rule `pub` public).
 * **Time points**: orderings and equations of time points are `Nat` facts as they stand; an
   adjacency (no step strictly between two slots, `Constraint.adjacent`) is arithmetic
   (`adjacent_le`, which the prelude applies: `grind` instantiates no hypothesis over every
@@ -148,6 +150,14 @@ grind_pattern [tamalean_leaf] isFresh_func => (GTerm.func f args).IsFresh
 grind_pattern [tamalean_leaf] isFresh_const => (GTerm.const (TSig := TSig) c).IsFresh
 grind_pattern [tamalean_leaf] isConst_func => (GTerm.func f args).IsConst
 grind_pattern [tamalean_leaf] isConst_fresh => (GTerm.fresh (TSig := TSig) n).IsConst
+
+/-- No term is both a fresh name and a public one: the two sorts of a term whose head the leaf
+does not give, as the realization states them (`IsFresh`, `IsConst`, for the sort conditions
+and the sorted quantifiers alike). -/
+theorem isFresh_isConst {t : GTerm TSig} (hf : t.IsFresh) (hc : t.IsConst) : False :=
+  hf.not_const hc
+
+grind_pattern [tamalean_leaf] isFresh_isConst => t.IsFresh, t.IsConst
 
 end Sorts
 

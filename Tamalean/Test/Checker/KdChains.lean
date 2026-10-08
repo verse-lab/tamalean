@@ -55,8 +55,8 @@ What is checked here:
 * **the one leaf no closer of the checker discharges**: the case of the rule `pub` for the
   attacker's knowledge of a fresh name, where one name is sorted both fresh and public.
   Tamarin's unification is sorted, so it has no such case.  The plans leave that leaf open, and
-  `omega` and `grind` with the translation lemmas do not close it either (no lemma says that a
-  term is not both): `check_open_partial` hands it back realized, and it is closed by hand;
+  `check_open` closes it in Lean's context: `grind`'s translation lemma `Leaf.isFresh_isConst`
+  says that no term is both;
 * **the solved check**: a context with a chain is not solved;
 * the axioms.
 -/
@@ -105,12 +105,6 @@ example : (HasRedundancyCriteria.criteria (registry := FbMset.registry)).checker
     true := by decide +kernel
 
 end
-
-/-- No term is both a fresh name and a public one: what closes, in Lean, the leaf of a plan in
-which the context sorts one name both ways. -/
-private theorem not_fresh_and_public {TSig : GTermSignature} {t : GTerm TSig} (hf : t.IsFresh)
-    (hc : t.IsConst) : False := by
-  cases t <;> first | exact hc | exact hf
 
 namespace ChainWrapped
 
@@ -389,12 +383,10 @@ def secretPlan : Plan S :=
 
 set_option maxRecDepth 8000 in
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan's spine, and
-`check_open_partial` hands back, realized, the one leaf neither the plan's closer nor `omega` and
-`grind` close, the case of `pub`: the name `nv 0` is fresh, as `Sec` took it, and public, as
-`pub` says. -/
+`check_open` closes in Lean's context the one leaf the plan's closer does not close, the case of
+`pub`: the name is fresh, as `Sec` took it, and public, as `pub` says (`Leaf.isFresh_isConst`). -/
 theorem secret : Lemmas.secret := by
-  check_open_partial secretPlan
-  exact not_fresh_and_public (t := nv ⟨0⟩) ‹_› ‹_›
+  check_open secretPlan
 
 /-- The plan with that leaf is not one the checker accepts whole. -/
 example : True := by
@@ -674,13 +666,11 @@ def secretPlan : Plan S :=
 
 set_option maxRecDepth 8000 in
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan's spine, and
-`check_open_partial` hands back, realized, the two leaves neither the plan's closer nor `omega`
-and `grind` close, the cases of `pub` for the long-term key (`nv 5`) and for the secret
-(`nv 1`): each is a fresh name that `pub` says is public. -/
+`check_open` closes in Lean's context the two leaves the plan's closer does not close, the cases
+of `pub` for the long-term key and for the secret: each is a fresh name that `pub` says is
+public (`Leaf.isFresh_isConst`). -/
 theorem secret : Lemmas.secret := by
-  check_open_partial secretPlan
-  · exact not_fresh_and_public (t := nv ⟨5⟩) ‹_› ‹_›
-  · exact not_fresh_and_public (t := nv ⟨1⟩) ‹_› ‹_›
+  check_open secretPlan
 
 set_option maxRecDepth 8000 in
 /-- **`certify` does not prove it** either: no derived sources (the key of `kd_adec` is no

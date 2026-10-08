@@ -779,10 +779,9 @@ What does not exist:
   the case of the rule `pub`, in which one name is sorted both fresh and public.
   Tamarin's unification is sorted and has no such case. Here no closer discharges
   that leaf: the sort closer reads a sort on a term that is no atom, and a head that
-  an equation cannot have, and `omega` and `grind` with the translation lemmas do
-  not close it either (no lemma says that a term is not both, §4.1). The two plans
-  above leave it open, `check_open_partial` hands it back realized, and it is
-  closed by hand; `check` rejects them;
+  an equation cannot have. The two plans above leave it open, and `check_open`
+  closes it in Lean's context, where the translation lemma `Leaf.isFresh_isConst`
+  says that no term is both (§4.1); `check` rejects them;
 - the cost in the kernel is measured, and not yet reduced: a context holds about
   eighteen constraints for a chain of one step, every reduction scans the context,
   and the plan of the first model (16 nodes) takes six times as many instructions on
@@ -979,11 +978,9 @@ fresh name, which the weak freshness law refutes). What they do not close:
   which `check_open_partial` hands back);
 - shapes the lemmas do not state: the alien-head and weak freshness laws are
   for a binary symbol over atoms, the sizes for unary and binary applications,
-  the sorts only for terms whose head the leaf gives (a name sorted both fresh and
-  public, the case of `pub` in `Tamalean/Test/Checker/KdChains.lean`, is not
-  refuted), two rules are told apart by their names only (two distinct rules
-  with one name are not), and no lemma is about a chain of deconstruction steps
-  (a chain constraint is a hypothesis `DeconChain …` that no lemma uses).
+  two rules are told apart by their names only (two distinct rules with one name
+  are not), and no lemma is about a chain of deconstruction steps (a chain
+  constraint is a hypothesis `DeconChain …` that no lemma uses).
 
 ## 5. Property DSL and shallow reflection
 
