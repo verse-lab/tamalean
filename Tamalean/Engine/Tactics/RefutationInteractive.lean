@@ -536,6 +536,7 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .chainStep t c u s => do
       return mkAppN (mkConst ``Reduction.chainStep)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
+  | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
 
 private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
   | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
@@ -922,8 +923,8 @@ def witnessLiteral (tacticName : String) (sig registry : Expr) (w : Search.Witne
     MetaM Expr := do
   witnessE (← mkSymCtx tacticName sig registry) w
 
-/-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` is
-resolved in the registry's rule list. -/
+/-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` or of a
+node is resolved in the registry's rule list. -/
 private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
   | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
   | .frPremise n s => do
@@ -946,6 +947,11 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
   | .kdChain t c u s => do
       return mkAppN (mkConst ``Constraint.kdChain)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
+  | .node s rule inst => do
+      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
+      let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)
+        #[sc.sig, ← symAt sc 3 rules rule, ← patsE sc inst]
+      return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

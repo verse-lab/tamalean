@@ -19,8 +19,9 @@ function the automation cannot see through, and two patterns of one message look
 * facts and actions (`realFact`, `realAction`) are constructor applications of realized terms;
 * what a constraint says about a step is a named predicate (`RuleAt`, `PremAt`, `LinPremAt`,
   `ConcAt`, `InState`, and `GDetailedTrace.actionAtIdx` for a logged action), about which the
-  translation lemmas of `Lemmas.lean` are stated; a chain of deconstruction steps
-  (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound;
+  translation lemmas of `Lemmas.lean` are stated; a node is `NodeAt`, the step's rule and the
+  realized values of its parameters, each paired with the parameter; a chain of deconstruction
+  steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound;
 * time points are `Nat`s: an ordering is `<` and an equation `=` of two of them;
 * a message quantifier ranges over normal forms, with the sort of its variable as a hypothesis.
 
@@ -149,6 +150,13 @@ def ConcAt (dt : GDetailedTrace Sig) (f : GFact Sig) (i : Nat) : Prop :=
 def InState (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (f : GFact Sig)
     (i : Nat) : Prop :=
   ∃ s, GSteps registry initialState (dt.take i) s ∧ f ∈ s
+
+/-- The step at `i` fires the rule `r`, and the normal form of its valuation at each parameter
+`x` that `vals` pairs with a term `v` is `v`. -/
+def NodeAt (T : GTheory Sig) (dt : GDetailedTrace Sig) (r : GLawfulProtocolRule Sig)
+    (vals : List (TermMetaId × Sig.GTerm)) (i : Nat) : Prop :=
+  ∃ h : i < dt.length, (dt[i]'h).lawfulRule = r ∧
+    ∀ p ∈ vals, T.normTerm ((dt[i]'h).valuation p.1) = p.2
 
 /-! ## Formulas -/
 
@@ -280,6 +288,9 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .kdChain t c u s =>
       ∃ k, DeconChain dt (iv c) (realTerm registry.theory nv t) k (realTerm registry.theory nv u) ∧
         k < iv s
+  | .node slot n =>
+      NodeAt registry.theory dt n.rule
+        (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
@@ -297,6 +308,7 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | ruleAt rule slot => rfl
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
   | kdChain t c u s => simp only [realC, Constraint.holds, realTerm_eq]; rfl
+  | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)

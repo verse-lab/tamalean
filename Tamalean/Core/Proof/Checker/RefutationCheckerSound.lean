@@ -1,4 +1,5 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -97,6 +98,10 @@ theorem holds_normalizeTv (registry : GRuleRegistry Sig)
       simp only [Constraint.holds, GTermPattern.evalT,
         ← GTermPattern.evalT_normalize_valuation registry.theory t tv,
         ← GTermPattern.evalT_normalize_valuation registry.theory u tv]
+  | node slot n =>
+      simp only [Constraint.holds]
+      refine exists_congr fun _ => and_congr_right fun _ => forall₂_congr fun x _ => ?_
+      rw [GTermPattern.evalT_normalize_valuation registry.theory (n.σ x) tv]
 
 end Constraint
 
@@ -138,7 +143,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ =>
+      | kdChain _ _ _ _ | node _ _ =>
       simp [copyWith] at h
 
 /-- Replacing metavariables by terms of the same value modulo the theory does not change
@@ -192,7 +197,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ =>
+      | kdChain _ _ _ _ | node _ _ =>
       simp [copyAssigned] at h
 
 /-! ## The sharp-branch gates
@@ -875,7 +880,7 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
         exact hc
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | kdChain _ _ _ _ => simp at hcR
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hcR
 
 /-- **Soundness of an instantiation**: a realized context realizes the residual. -/
 theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -994,7 +999,8 @@ private theorem checkUniversalNegativeAction_sound
   | factInState _ _ => simp [checkUniversalNegativeAction] at hchk
   | premiseAt _ _ => simp [checkUniversalNegativeAction] at hchk
   | termCondition _ => simp [checkUniversalNegativeAction] at hchk
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp [checkUniversalNegativeAction] at hchk
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
+      simp [checkUniversalNegativeAction] at hchk
   | formula psi =>
       cases psi with
       | allT bound body =>
@@ -1105,7 +1111,7 @@ private theorem checkFreshFunctionEquality_sound
     (hchk : checkFreshFunctionEquality fresh d = true) : False := by
   cases d with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ =>
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
       simp [checkFreshFunctionEquality] at hchk
   | formula phi =>
       cases phi with
@@ -1141,7 +1147,7 @@ private theorem checkFreshFunctionEqualityF_sound
     (hchk : checkFreshFunctionEqualityF fs cs fresh d = true) : False := by
   cases d with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ =>
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
       simp [checkFreshFunctionEqualityF] at hchk
   | formula phi =>
       cases phi with
@@ -1235,7 +1241,7 @@ private theorem checkUniversalNegativeOrEscape_sound
     (hchk : checkUniversalNegativeOrEscape ctx d = true) : False := by
   cases d with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ =>
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
       simp [checkUniversalNegativeOrEscape] at hchk
   | formula phi =>
     cases phi with
@@ -1285,7 +1291,7 @@ private theorem checkUniversalNegativeOrEscape_sound
                         cases c₁ with
                         | frPremise _ _ | factInState _ _ | premiseAt _ _
                         | termCondition _ | ruleAt _ _ | conclusionAt _ _
-                            | kdChain _ _ _ _ => simp at hc₁
+                            | kdChain _ _ _ _ | node _ _ => simp at hc₁
                         | formula psi =>
                           cases psi with
                           | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _
@@ -1319,7 +1325,7 @@ private theorem checkUniversalNegativeOrEscape_sound
                                   cases c₂ with
                                   | frPremise _ _ | factInState _ _ | premiseAt _ _
                                   | termCondition _ | ruleAt _ _ | conclusionAt _ _
-                                      | kdChain _ _ _ _ => simp at hc₂
+                                      | kdChain _ _ _ _ | node _ _ => simp at hc₂
                                   | formula psi₂ =>
                                     cases psi₂ with
                                     | tt | ff | and _ _ | or _ _ | allM _ _ _
@@ -1388,7 +1394,7 @@ private theorem checkRuleMismatchAtEqualSlots_sound
   obtain ⟨c, hcmem, hc⟩ := hchk
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc
   | formula phi =>
       cases phi with
       | atom polarity atom =>
@@ -1401,14 +1407,14 @@ private theorem checkRuleMismatchAtEqualSlots_sound
                   obtain ⟨d, hdmem, hd⟩ := hc
                   cases d with
                   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _
-                  | termCondition _ | conclusionAt _ _ | kdChain _ _ _ _ =>
+                  | termCondition _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
                       simp at hd
                   | ruleAt rule ruleSlot =>
                       rw [List.any_eq_true] at hd
                       obtain ⟨e, hemel, he⟩ := hd
                       cases e with
                       | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _
-                      | termCondition _ | conclusionAt _ _ | kdChain _ _ _ _ =>
+                      | termCondition _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
                           simp at he
                       | ruleAt other otherSlot =>
                           simp only [decide_eq_true_eq] at he
@@ -1453,7 +1459,7 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | frPremise _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
 
 /-- Soundness of the state-facing `consumes` branch.  The generic bridge places
 `L` in the state before the observed action's step under `freshVal`; the checked
@@ -2032,34 +2038,6 @@ theorem conclusionEq_sound (registry : GRuleRegistry Sig)
 
 /-! ## Two instances of one rule at one step -/
 
-theorem unorderedPairs_mem {α : Type} {l : List α} {p : α × α}
-    (h : p ∈ unorderedPairs l) : p.1 ∈ l ∧ p.2 ∈ l := by
-  induction l with
-  | nil => simp [unorderedPairs] at h
-  | cons x rest ih =>
-      rw [unorderedPairs, List.mem_append] at h
-      rcases h with h | h
-      · rw [List.mem_map] at h
-        obtain ⟨y, hy, rfl⟩ := h
-        exact ⟨List.mem_cons_self .., List.mem_cons_of_mem _ hy⟩
-      · obtain ⟨h1, h2⟩ := ih h
-        exact ⟨List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩
-
-/-- A pair `instancePairs` compares has its first component from the first list and its second
-from the second, which is the first when the two slots are one. -/
-theorem instancePairs_mem {α : Type} {same : Bool} {xs ys : List α}
-    (hsame : same = true → ys = xs) {p : α × α} (h : p ∈ instancePairs same xs ys) :
-    p.1 ∈ xs ∧ p.2 ∈ ys := by
-  unfold instancePairs at h
-  cases same with
-  | true =>
-      rw [hsame rfl]
-      exact unorderedPairs_mem (by simpa using h)
-  | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, List.mem_flatMap, List.mem_map] at h
-      obtain ⟨x, hx, y, hy, rfl⟩ := h
-      exact ⟨hx, hy⟩
-
 /-- **One pattern, one instance.**  `x` and `y` are both the value of a pattern of `pats`
 under the step's valuation (`ev`), and `onePattern` leaves one pattern for the two: they have
 one value. -/
@@ -2111,7 +2089,7 @@ theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
         exact ⟨h, Multiset.mem_of_mem_filter hmem⟩
       · simp at hcF
   | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ =>
+      | kdChain _ _ _ _ | node _ _ =>
       simp at hcF
 
 /-- A conclusion the context records at `slot` is a conclusion of the step there. -/
@@ -2131,7 +2109,7 @@ theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
         exact henv _ hc
       · simp at hcF
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | kdChain _ _ _ _ =>
+      | kdChain _ _ _ _ | node _ _ =>
       simp at hcF
 
 /-- An action the context observes at `slot` is in the label of the step there. -/
@@ -2987,6 +2965,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
   | producerAt F slot =>
       exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv
+  | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv henv
   | splitNotBefore i j =>
       exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
@@ -3158,7 +3137,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
       -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
       by_cases hne : ((slotPairs (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
@@ -3489,7 +3468,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
         | formula phi =>
           cases phi with
           | atom pol a =>
@@ -3600,7 +3579,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     | factInState _ _ => simp at hc0
     | premiseAt _ _ => simp at hc0
     | termCondition _ => simp at hc0
-    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0
+    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0
     | formula phi =>
       cases phi with
       | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
@@ -3622,7 +3601,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     | factInState _ _ => simp at hc0
     | premiseAt _ _ => simp at hc0
     | termCondition _ => simp at hc0
-    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0
+    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0
     | formula phi =>
       cases phi with
       | atom polarity atom =>
@@ -3652,7 +3631,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     | factInState _ _ => simp at hc0
     | premiseAt _ _ => simp at hc0
     | termCondition _ => simp at hc0
-    | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0
+    | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0
     | ruleAt rule slot =>
       rw [List.any_eq_true] at hc0
       obtain ⟨d, hdmem, hd⟩ := hc0
@@ -3662,7 +3641,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
       | factInState _ _ => simp at hd
       | premiseAt _ _ => simp at hd
       | termCondition _ => simp at hd
-      | conclusionAt _ _ | kdChain _ _ _ _ => simp at hd
+      | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hd
       | ruleAt other otherSlot =>
         simp only [decide_eq_true_eq] at hd
         obtain ⟨rfl, hne⟩ := hd
@@ -3676,7 +3655,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     | frPremise _ _ => simp at hc0
     | factInState _ _ => simp at hc0
     | premiseAt _ _ => simp at hc0
-    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0
+    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0
     | termCondition condition =>
       cases condition with
       | isConst _ => simp at hc0
@@ -3696,7 +3675,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     | frPremise _ _ => simp at hc0
     | factInState _ _ => simp at hc0
     | premiseAt _ _ => simp at hc0
-    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0
+    | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0
     | termCondition condition =>
       cases condition with
       | isConst _ => simp at hc0

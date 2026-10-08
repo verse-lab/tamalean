@@ -40,6 +40,8 @@ import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
 import Tamalean.Core.Normalized.LinearitySound
 import Tamalean.Core.Proof.Matching.MatchDom
 import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Theory.NormalizationSpecSound
 import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Normalized.Origination

@@ -12,12 +12,14 @@ import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Normalized.GroundConservative
 import Tamalean.Engine.Normalized.Linearity
 import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.Node
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.TraceEval
 import Tamalean.Engine.Normalized.Witness
 import Tamalean.Engine.Proof.Checker.Instantiate
 import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Proof.Checker.LemmaReuse
+import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Checker.RedundancyFresh
 import Tamalean.Engine.Proof.Checker.RedundancyPairing

@@ -11,6 +11,7 @@ import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Proof.Checker.Refutation
+import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Normalized.DestructorFree
@@ -688,17 +689,6 @@ def onePattern {α β : Type} [DecidableEq α] (clash : α → β → Bool) (pat
   let l₂ := pats.filter fun p => !clash p y
   decide (l₁.length ≤ 1) && decide (l₁ = l₂)
 
-/-- Every unordered pair of a list, once. -/
-def unorderedPairs {α : Type} : List α → List (α × α)
-  | [] => []
-  | x :: xs => xs.map (fun y => (x, y)) ++ unorderedPairs xs
-
-/-- What is recorded at two slots, pair by pair: every element of `xs` with every element of
-`ys`, or, when the two slots are the same one (`same`, and then `ys` is `xs`), every unordered
-pair of `xs`. -/
-def instancePairs {α : Type} (same : Bool) (xs ys : List α) : List (α × α) :=
-  if same then unorderedPairs xs else xs.flatMap fun x => ys.map fun y => (x, y)
-
 /-- The equations between the facts `xs` and `ys` recorded at two slots of one step, which
 has one instance of a rule with the fact patterns `pats`. -/
 def instanceFactEquations (T : GTheory Sig) (pats : List (GFactPattern Sig)) (same : Bool)
@@ -852,6 +842,7 @@ def checkReduction (registry : GRuleRegistry Sig)
       checkChainUniqueReduction registry ctx A nPat chain off
   | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
   | .instanceEq s t => checkInstanceEqReduction registry ctx s t
+  | .nodeEq s t => checkNodeEqReduction ctx s t
   | .splitNotBefore i j => checkSplitNotBeforeReduction ctx i j
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
@@ -1194,7 +1185,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
 theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
@@ -1212,7 +1203,7 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ => simp at hc0eq
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=

@@ -131,6 +131,7 @@ inductive RedD where
   | splitNotBefore (i j : Nat)
   | kdSource (u : PatD) (s : Nat)
   | chainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
+  | nodeEq (s t : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -255,6 +256,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .kdSource u s => (encPat Sig u).map (.kdSource · s.val)
   | .chainStep t c u s => do
       let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
+  | .nodeEq s t => some (.nodeEq s.val t.val)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -290,7 +292,7 @@ end
 /-! ## A context -/
 
 /-- A constraint, with every signature-specific leaf replaced by an index; the rule of a
-`ruleAt` is its index in the registry's rule list. -/
+`ruleAt` or of a node is its index in the registry's rule list. -/
 inductive ConstraintD where
   | formula (φ : FmlD)
   | frPremise (n : PatD) (slot : Nat)
@@ -301,6 +303,7 @@ inductive ConstraintD where
   | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
   | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
+  | node (slot : Nat) (rule : Nat) (inst : List PatD)
   deriving Inhabited, Repr
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -314,6 +317,10 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
   | .kdChain t c u s => do
       let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
+  | .node s n => do
+      let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
+      let ps ← encPatList Sig n.inst
+      some (.node s.val r ps)
 
 /-- Encode a context. -/
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=

@@ -2345,8 +2345,8 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- conclusions, that the context has
   | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ | .conclusionEq _ _ _ _ => true
   -- and the equations between what the context records of one step, at two slots or twice at
-  -- one: each equates arguments of facts the context has
-  | .instanceEq _ _ => true
+  -- one: each equates arguments of facts, or parameters of nodes, the context has
+  | .instanceEq _ _ | .nodeEq _ _ => true
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
@@ -2407,6 +2407,7 @@ def reductionTag : Reduction Sig → String
   | .splitNotBefore _ _ => "splitNotBefore"
   | .kdSource _ _ => "kdSource"
   | .chainStep _ _ _ _ => "chainStep"
+  | .nodeEq _ _ => "nodeEq"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
