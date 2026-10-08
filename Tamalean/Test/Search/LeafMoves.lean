@@ -11,7 +11,7 @@ rule instances of one step eagerly (`Search.instanceEqMoves`), and has four move
 tries only where no other move is accepted (`Search.completionMoves`).  This file has, for
 each, a lemma on a small model whose search needs it, and the move on a small context:
 
-* **two instances of one rule at one step** (`instanceEq`): `Quiet`'s rule has no conclusion,
+* **two instances of one rule at one step** (`nodeEq`): `Quiet`'s rule has no conclusion,
   so no conclusion equates two instances of it;
 * **an occurrence of a fact that no step supplies** (`producerAt`): two steps consume one
   linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and
@@ -158,7 +158,7 @@ supplies the second `St`).  The bound is what ends the search here: each further
 would add a `Start` that the restriction identifies with the first, until the fuel ran out. -/
 
 /--
-error: 1 open, 0 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 2, conclusionEq × 1, instanceEq × 2, rewriteFact × 3, producerAt × 1, splitEq × 2, freshUnique × 1
+error: 1 open, 0 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 2, conclusionEq × 1, nodeEq × 2, rewriteFact × 3, producerAt × 1, splitEq × 2, freshUnique × 1
 -/
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
@@ -292,8 +292,8 @@ end Tamalean.Test.Search.LeafMoves.Apart
 namespace Tamalean.Test.Search.LeafMoves.Quiet
 
 /-! The negated lemma has `Act(n)` at two time points and their equality: two instances of `R`
-at one step.  `R` concludes nothing, so no conclusion equates them; `instanceEq` equates their
-`In` premises, and the leaf is the trace with one `R` step. -/
+at one step.  `R` concludes nothing, so no conclusion equates them; `nodeEq` equates their
+parameters, and the leaf is the trace with one `R` step. -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -314,10 +314,10 @@ theorem one_step :
   certify
 
 /-! On a small context: two instances of `R`, as the reductions that introduce a step record
-them (`matchedRuleBody`), with one fresh name `?0` and the premises `In(?1)` and `In(?2)`.  The
-collision of the fresh name identifies the two steps; then `instanceEq` is the one move, taken
-as the collision is, before any other and at no cost in fuel.  After it the two are one
-instance. -/
+them (`matchedRuleBody`, a node each), with one fresh name `?0` and the premises `In(?1)` and
+`In(?2)`.  The collision of the fresh name identifies the two steps; then `nodeEq` is the one
+move, taken as the collision is, before any other and at no cost in fuel.  After it the two are
+one instance. -/
 
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
@@ -333,15 +333,15 @@ private def step (ctx : Ctx S) : Ctx S :=
 private def twoInstances : Ctx S :=
   matchedRuleBody R [(⟨0⟩, mv 0)] 1 ⟨1⟩ ++ matchedRuleBody R [] 0 ⟨0⟩
 
-#guard twoInstances.contains (.premiseAt (.In (mv 2)) ⟨1⟩)
-#guard twoInstances.contains (.premiseAt (.In (mv 1)) ⟨0⟩)
+#guard twoInstances.expand.contains (.premiseAt (.In (mv 2)) ⟨1⟩)
+#guard twoInstances.expand.contains (.premiseAt (.In (mv 1)) ⟨0⟩)
 #guard (identifiedInstances twoInstances).isEmpty
 #guard accepted twoInstances == [("freshUnique", 1)]
 #guard identifiedInstances (step twoInstances) == [(⟨0⟩, ⟨1⟩)]
-#guard accepted (step twoInstances) == [("instanceEq", 1)]
+#guard accepted (step twoInstances) == [("nodeEq", 1)]
 #guard (step (step twoInstances)).contains (Constraint.eqTerm (mv 1) (mv 2))
 #guard (instanceEqMoves registry (step (step twoInstances))).isEmpty
-#guard ({} : Memo S).freeStep registry (step twoInstances) (.instanceEq ⟨0⟩ ⟨1⟩)
+#guard ({} : Memo S).freeStep registry (step twoInstances) (.nodeEq ⟨0⟩ ⟨1⟩)
 
 end Tamalean.Test.Search.LeafMoves.Quiet
 
@@ -351,6 +351,9 @@ namespace Tamalean.Test.Search.LeafMoves.Minimal
 
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
+-- The search and the leaves read the steps, nodes, through their expansion, which is computed at
+-- every reading (about 240000 heartbeats, against 140000 when the steps were recorded loosely).
+set_option maxHeartbeats 400000 in
 set_option maxRecDepth 8000 in
 /-- `Honest(C)` is observed at the step that logs `Secret(A, B, s)`.  That step is a `b2Send`
 or an `a2Receive`, which log `Honest` of both agents: `C` is `A` or `B`.  The origin of
@@ -366,9 +369,7 @@ theorem honest_one_of_two :
   guard_plan_steps "actionOriginAt"
   certify_leaf
 
-/-! On a small context.  **Tripwire**: the actions an instance brought are read back from the
-block a reduction that introduces a step puts in front of the context (`ownActions`); if the
-layout of that block (`matchedRuleBody`) changes, this fails. -/
+/-! On a small context: the actions an instance brought are its node's (`ownActions`). -/
 
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩

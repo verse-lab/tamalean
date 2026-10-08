@@ -5,16 +5,16 @@ import Tamalean.Examples.Minimal.ExampleTraces
 /-!
 # The checker's reductions read nodes through the expansion
 
-No reduction emits a node yet, so every context of a plan has none and its expansion is itself.
 Here contexts with nodes are written by hand, on MinimalPSK, and each reduction below finds what
-it reads in the loose record of a node (`Node.record`, `Ctx.expand`), not in the context itself:
+it reads in the loose record of a node (`Node.record`, `Ctx.expand`), not in the context itself,
+or, for an action, next to the node:
 
 * `freshUnique` reads the `Fr` premises of two nodes of the initiator's send that take one nonce,
   and identifies their slots;
 * `producerAt` reads a node's premise `Setup_I(…)` as a fact in the state, and has the cases of
-  its producers, with the fact added to the context it extends;
+  its producers;
 * `kuLog` reads the `KU` premise of a node of the attacker's `isend`;
-* `actionOriginAt` reads an action of a node;
+* `actionOriginAt` reads an action of a node, which stands next to it;
 * `kdSource` reads the `KD` premise of a node of `coerce`.
 
 The cases extend the context itself: its nodes stay nodes.  And a refutation: two sends that take
@@ -22,8 +22,8 @@ one nonce at slots the context says differ are refuted by `freshUnique` and a le
 context, checked by `checkLeafPlan_sound_all` (each step's soundness through `Ctx.expand_holds`).
 
 The reflected closers a leaf's hint names read the expansion too.  A comparison modulo the theory
-(`openContra`) closes a leaf by an action only a node records: the kernel evaluates
-`NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
+(`openContra`) closes a leaf with a node by the node's action, which stands next to it: the
+kernel evaluates `NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -57,22 +57,23 @@ example : ([.node ⟨1⟩ send, .node ⟨6⟩ sendB] : Ctx S).all
 /-- The setup the send consumes, a premise of the node. -/
 private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]
 
-/-- `producerAt` on the node's premise: one case, the producer `initA`, which extends the context
-with the fact added. -/
+/-- `producerAt` on the node's premise: one case, the producer `initA`, a node too, which extends
+the context. -/
 example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
-    (·.map fun br => (br.length, br.getLast?)) =
-      some [(12, some (.node ⟨1⟩ send))] := by decide +kernel
+    (·.map fun br => (br.countP Constraint.isNode, br.getLast?)) =
+      some [(2, some (.node ⟨1⟩ send))] := by decide +kernel
 
 example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
-    (·.all fun br => br.contains (.factInState setupI ⟨1⟩)) = some true := by decide +kernel
+    (·.all fun br => br.expand.contains (.factInState setupI ⟨1⟩)) = some true := by
+  decide +kernel
 
 /-- `kuLog` on the `KU` premise of a node of `isend`: the `KU` was logged before. -/
 example : checkReduction registry [] [.node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩] (.kuLog m1 ⟨2⟩) =
     some [[Constraint.observed (.KU m1) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨2⟩,
       .node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩]] := by decide +kernel
 
-/-- `actionOriginAt` on an action of a node: accepted, with a case per emitter. -/
-example : (checkReduction registry [] [.node ⟨1⟩ send]
+/-- `actionOriginAt` on an action of a node, next to it: accepted, with a case per emitter. -/
+example : (checkReduction registry [] (.node ⟨1⟩ send :: send.actions.map (.observed · ⟨1⟩))
     (.actionOriginAt (.ProtoAction .Fresh [mv 1]) ⟨1⟩)).isSome = true := by decide +kernel
 
 /-- `kdSource` on the `KD` premise of a node of `coerce`. -/
@@ -102,16 +103,16 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       subst hl
       grind_leaf)
 
-/-! ## A reflected closer of the theory reads nodes -/
+/-! ## A reflected closer of the theory on a leaf with a node -/
 
-/-- The send's node, and the negation, at its slot, of the action `Fresh(?1)` it logs. -/
+/-- The send's node with its actions next to it, as a reduction writes the step, and the
+negation, at its slot, of the action `Fresh(?1)` it logs. -/
 private def denied : Ctx S :=
-  [.node ⟨1⟩ send, .formula (.atom false (.action (.ProtoAction .Fresh [mv 1]) ⟨1⟩))]
+  .node ⟨1⟩ send :: send.actions.map (.observed · ⟨1⟩) ++
+    [.formula (.atom false (.action (.ProtoAction .Fresh [mv 1]) ⟨1⟩))]
 
-/-- The comparison modulo the theory finds no action in the context itself. -/
-example : openContra registry denied = false := by decide +kernel
-
-/-- The named closer gives it the expansion, where the node's action is. -/
+/-- The named closer reads the leaf through its expansion: the comparison modulo the theory
+finds the action and its negation at one slot. -/
 example : NamedCloser.openContra.check registry {} denied = true := by decide +kernel
 
 /-- A leaf hinted to the closer is closed by the kernel's evaluation, with no obligation left. -/

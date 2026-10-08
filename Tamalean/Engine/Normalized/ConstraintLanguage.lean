@@ -119,12 +119,14 @@ abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
 
 Before nodes, a context recorded a step by loose constraints: its rule (`ruleAt`), its side
 conditions, its actions (observations), each premise as a fact in the state there and as a
-premise of the step (`factInState` and `premiseAt`, or `frPremise` for `Fr`), and its conclusions
-(`conclusionAt`).  `Node.record` is that record of a node, and `Ctx.expand` replaces every node
-of a context by it.  A reader of loose constraints that reads `ctx.expand` sees the steps that
-nodes record as it sees the others: a realized context realizes its expansion
-(`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context without nodes is the
-context. -/
+premise of the step (`factInState` and `premiseAt`, or `frPremise` for `Fr`), and, for a protocol
+rule, its conclusions (`conclusionAt`).  The side conditions and the actions stay loose next to a
+node: every reduction that adds a node adds them too, as Tamarin keeps a node's action atoms.
+`Node.record` is the rest, the record of a node's rule, premises and conclusions, and
+`Ctx.expand` replaces every node of a context by it.  A reader of loose constraints that reads
+`ctx.expand` sees the steps that nodes record as it sees the others: a realized context realizes
+its expansion (`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context without
+nodes is the context. -/
 
 namespace Node
 
@@ -134,13 +136,20 @@ def recordPremise (slot : TimeMetaId) : GFactPattern Sig → Ctx Sig
   | .Fr t => [.factInState (.Fr t) slot, .frPremise t slot]
   | F => [.factInState F slot, .premiseAt F slot]
 
-/-- **The loose record of a node** at `slot`: its rule, its side conditions, its actions, its
-premises (`recordPremise`) and its conclusions, in that order, as the reductions that add a rule
-instance record one (`matchedRuleBody`, and `stepRecord` for the steps of a chain). -/
+/-- The conclusions a node's loose record has: a protocol rule's.  The attacker's steps are not
+merged by what they conclude, and recording theirs would only grow every context; a reduction
+that reads an attacker step's conclusions records them next to its node (`stepRecord`, for the
+steps of a chain). -/
+def recordedConclusions (n : Node Sig) : List (GFactPattern Sig) :=
+  if n.rule.role = .attacker then [] else n.conclusions
+
+/-- **The loose record of a node** at `slot`: its rule, its premises (`recordPremise`) and its
+recorded conclusions (`recordedConclusions`), in that order.  Its side conditions and its actions
+are not in it: they stand next to the node, as sort conditions and observations
+(`matchedRuleBody`). -/
 def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
   .ruleAt n.rule slot ::
-    (n.sides.map .termCondition ++ n.actions.map (Constraint.observed · slot) ++
-      n.premises.flatMap (recordPremise slot) ++ n.conclusions.map (.conclusionAt · slot))
+    (n.premises.flatMap (recordPremise slot) ++ n.recordedConclusions.map (.conclusionAt · slot))
 
 end Node
 
@@ -159,5 +168,13 @@ def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
       | .node s n => n.record s
       | c => [c]
   else ctx
+
+/-- **The context a source refinement reads** (`RefinedSources.alternatives`): its expansion,
+followed by its nodes.  A refinement reads loose records, a step's rule and its premises, so it
+reads the expansion.  The nodes stay so that the context it reads has every constraint of the
+context, and its ceilings: the cases it gives extend the context itself.  A context without
+nodes is given as it is. -/
+def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=
+  if ctx.any Constraint.isNode then ctx.expand ++ ctx.filter Constraint.isNode else ctx
 
 end Tamalean.Core.Refutation.Checker

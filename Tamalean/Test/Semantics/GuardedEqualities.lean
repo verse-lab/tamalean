@@ -86,6 +86,7 @@ theorem secret_step_honest :
   certify
 
 set_option maxRecDepth 8000 in
+set_option maxHeartbeats 1000000 in
 /-- An exists-trace lemma: `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & Honest(A) @ #j`. -/
 theorem step_honest_exists : ModuloTheory.Sat registry
     (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩

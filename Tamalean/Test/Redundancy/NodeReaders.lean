@@ -6,10 +6,11 @@ import Tamalean.Examples.Minimal.MinimalPSK
 
 A node (`Constraint.node`) records a step as an instance of its rule.  The criteria's reductions
 and forbidden patterns read a context's expansion (`Ctx.expand`), in which a node is the loose
-record of its instance: its rule, side conditions, actions, premises (in the state and as premises
-of the step) and conclusions.  Nothing emits a node yet: here the contexts are written by hand,
-on MinimalPSK's registry and criteria, and each node is read only through the expansion (the
-contexts hold no loose constraint).  What is checked, by the kernel:
+record of its instance: its rule and its premises (in the state and as premises of the step), and
+a protocol rule's conclusions.  Here the contexts are written as the reductions write them, on
+MinimalPSK's registry and criteria: a receiving step is a node with its conclusion next to it
+(`stepRecord`), and a `coerce` is a node at a slot that logs its `KU`.  What is checked, by the
+kernel:
 
 * **the merge of two `KD` conclusions** (`kdUnique`): two receiving steps (`irecv`) that conclude
   one `KD` are one step, with the case the loose record of the same steps gives;
@@ -40,20 +41,23 @@ private def recv (t : S.GTermPattern) : Node S := ⟨AttackerRules.irecv S, [t]�
 /-- A step of `coerce`, `[KD(x)] --[KU(x)]-> [KU(x)]`, of `t`. -/
 private def coerceN (t : S.GTermPattern) : Node S := ⟨AttackerRules.coerce S, [t]⟩
 
-/-- No loose constraint: a context of nodes and formulas only. -/
-private def nodesOnly (ctx : Ctx S) : Bool :=
-  ctx.all fun c => match c with
-    | .node .. | .formula _ => true
-    | _ => false
+/-- The step at `#s` that receives `t`, as a chain records it: the node and its conclusion. -/
+private def recvAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+  stepRecord (AttackerRules.irecv S) (fun _ => t) s
+
+example : recvAt (mv 5) ⟨0⟩ = [.node ⟨0⟩ (recv (mv 5)), .conclusionAt (.KD (mv 5)) ⟨0⟩] := by
+  decide +kernel
+
+/-- A `coerce` of `t` at `#s`, which logs `KU(t)` there. -/
+private def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+  [.node s (coerceN t), Constraint.observed (.KU t) s]
 
 /-! ## The merge of two `KD` conclusions -/
 
 /-- Two steps that receive `?5`, at `#0` and at `#1`. -/
-private def twoRecv : Ctx S := [.node ⟨0⟩ (recv (mv 5)), .node ⟨1⟩ (recv (mv 5))]
+private def twoRecv : Ctx S := recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 5) ⟨1⟩
 
-example : nodesOnly twoRecv = true := by decide +kernel
-
-/-- Their `KD(?5)` conclusions, read through the expansion, are one: the two steps are one. -/
+/-- Their `KD(?5)` conclusions are one: the two steps are one. -/
 example : checkReductionR registry [] D twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv] := by decide +kernel
 
@@ -62,13 +66,13 @@ example : checkReductionR registry [] D twoRecv.expand (.kdUnique (mv 5) ⟨0⟩
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv.expand] := by decide +kernel
 
 /-- Two steps that receive different messages are not merged. -/
-example : checkReductionR registry [] D [.node ⟨0⟩ (recv (mv 5)), .node ⟨1⟩ (recv (mv 6))]
+example : checkReductionR registry [] D (recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 6) ⟨1⟩)
     (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) = none := by decide +kernel
 
 /-! ## Deconstruction before construction, and eager splitting -/
 
 /-- A step at `#0` that receives `?5`, and a `coerce` of `?5` at `#1`. -/
-private def recvThenCoerce : Ctx S := [.node ⟨0⟩ (recv (mv 5)), .node ⟨1⟩ (coerceN (mv 5))]
+private def recvThenCoerce : Ctx S := recvAt (mv 5) ⟨0⟩ ++ coerceAt (mv 5) ⟨1⟩
 
 /-- The `KD(?5)` the first concludes comes before the `KU(?5)` the second logs; `?5` is a variable,
 so nothing is said of the step at `#1`. -/
@@ -76,7 +80,7 @@ example : checkReductionR registry [] D recvThenCoerce (.kdBeforeKu (mv 5) ⟨0�
     some [[Constraint.ltIdx ⟨0⟩ ⟨1⟩] ++ recvThenCoerce] := by decide +kernel
 
 /-- A `coerce` of a pair at `#0`. -/
-private def coercePair : Ctx S := [.node ⟨0⟩ (coerceN (pairP (mv 0) (mv 1)))]
+private def coercePair : Ctx S := coerceAt (pairP (mv 0) (mv 1)) ⟨0⟩
 
 /-- The `KU` of the pair it logs splits into its components' `KU`, logged before it. -/
 example : checkReductionR registry [] D coercePair (.kuImplicit (pairP (mv 0) (mv 1)) ⟨0⟩) =
@@ -95,14 +99,14 @@ example : D.patterns.map (· coercePair) = [true, false] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } coercePair = false := by decide +kernel
 
 /-- **A step that concludes `KD` of a public constant** is forbidden (fresh names, Tamarin's
-forbidden `KD`): the pattern reads the node's conclusion `KD('c')`. -/
-private def recvConst : Ctx S := [.node ⟨0⟩ (recv (.concrete (.const "c")))]
+forbidden `KD`): the pattern reads the step's conclusion `KD('c')`. -/
+private def recvConst : Ctx S := recvAt (.concrete (.const "c")) ⟨0⟩
 
 example : D.patterns.map (· recvConst) = [false, true] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel
 
 /-- A step that receives a message variable concludes nothing forbidden. -/
-example : D.patterns.map (· [.node ⟨0⟩ (recv (mv 0))]) = [false, false] := by decide +kernel
+example : D.patterns.map (· (recvAt (mv 0) ⟨0⟩)) = [false, false] := by decide +kernel
 
 /-! ## Soundness, through the expansion -/
 

@@ -11,8 +11,8 @@ as Tamarin shows one node per rule instance.  A reduction is rendered as the tac
 it and a description (`stepText`).
 
 A context is read through its expansion (`Ctx.expand`), as the search reads it: a node
-(`Constraint.node`) is drawn from its loose record, its rule, its premises, its actions, the
-facts in the state at it and its side conditions.
+(`Constraint.node`) is drawn from its loose record, its rule, its premises and the facts in the
+state at it, and from its actions and side conditions, which stand next to it.
 
 This is the part of the visualizer (`RefutationVisualize`) that needs no widgets, in a namespace
 of its own: the visualizer draws the same graph as SVG and lists the applicable steps with it,
@@ -310,8 +310,7 @@ def identOf (s : String) : String :=
 
 /-- Candidate facts for `chase <head>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly.  Read through the context's
-expansion (`Ctx.expand`), as the search reads it; the step tactics read the context as it is, so
-they do not select a node's premise or action by name yet. -/
+expansion (`Ctx.expand`), as the search and the step tactics read it. -/
 private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
   ctx.expand.filterMap fun
     | .factInState F _ => if headOfStr (toString F) == head then some F else none

@@ -12,14 +12,14 @@ candidate: a witness (`Witness.StepD`), which the witness check (`Witness.check`
 `build` is untrusted and total.  Nothing is proved about it here: a trace it returns is an attack
 only once the check has passed, and `certify` has the kernel run the check before it reports one.
 
-**What a leaf lacks, and the certificate.**  A context records the rule of a step (`ruleAt`) and
-the constraints the step's instance gives, not the instance: the patterns of the rule's
-parameters.  And it does not say which source case solved an attacker fact.  Both are recovered
-from the leaf's path (`OpenLeaf.path`), which is replayed with annotated copies of the branch
-builders of the two reductions that introduce a step and of the one that takes a source case
-(`producerBranchesA`, `actionOriginBranchesA`, `refinedSourceBranchesA`).  Each copy is pinned to
-the checker's builder by a theorem (`annotatedBranches_ctx`).  A path step counts its case among
-the branches left after pruning, so the replay prunes too.
+**What a leaf lacks, and the certificate.**  A context records each step as a node
+(`Constraint.node`): its rule and its instance, the patterns of the rule's parameters.  The
+certificate takes the instances from there (`Certificate.withNodes`).  A context does not say
+which source case solved an attacker fact.  That is recovered from the leaf's path
+(`OpenLeaf.path`), which is replayed with an annotated copy of the branch builder of the
+reduction that takes a source case (`refinedSourceBranchesA`), pinned to the checker's builder by
+a theorem (`annotatedBranches_ctx`).  A path step counts its case among the branches left after
+pruning, so the replay prunes too.
 
 **The construction** (`build`):
 
@@ -47,7 +47,7 @@ case explains, a case that records no derivation, a fresh name two steps consume
 
 **Nodes.**  The construction reads a context through its expansion (`readCtx`, `Ctx.expand`), as
 the search does: a step a node records is read as one recorded loosely, with the node's instance
-as its instance (`Certificate.withNodes`).
+as its instance.
 
 **The realization.**  `buildRealized` returns, with the witness of `build`, how it realizes the
 leaf's context, as data (`Witness.Realization`): the value the valuation gives each metavariable
@@ -233,11 +233,6 @@ structure Explanation (Sig : GProtocolSignature) where
   case : FactSourceCase Sig
   first : Nat
 
-/-- What a branch of a reduction adds to the certificate. -/
-inductive Annotation (Sig : GProtocolSignature) where
-  | node (n : Node Sig)
-  | explained (e : Explanation Sig)
-
 /-- **The certificate of a leaf**: the instances of its steps, and the explanations of the
 attacker facts a source case solved. -/
 structure Certificate (Sig : GProtocolSignature) where
@@ -250,117 +245,47 @@ def paramPatterns (lr : GLawfulProtocolRule Sig) (subst : TermMetaId → Sig.GTe
   (List.range (metaCeil (lr.rule.params ++ lr.rule.metas))).map fun k => subst ⟨k⟩
 
 /-- **The certificate with the instances the context's nodes give**: a node (`Constraint.node`)
-is a step's rule and its instance, so each is a node of the certificate, after those its path
-recorded.  The conditions of the solved check and the construction read every other fact of a
-node through the context's expansion (`readCtx`), and its instance from here. -/
+is a step's rule and its instance, so each is a node of the certificate, oldest first (a context
+grows at its head), after those the certificate has.  Every step a reduction adds is a node, so
+the instances of a leaf's steps are its nodes'.  The conditions of the solved check and the
+construction read every other fact of a node through the context's expansion (`readCtx`), and
+its instance from here. -/
 def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate Sig :=
   { cert with
-    nodes := cert.nodes ++ ctx.filterMap fun c => match c with
+    nodes := cert.nodes ++ (ctx.filterMap fun c => match c with
       | .node s n => some ⟨s, n.rule, paramPatterns n.rule n.σ⟩
-      | _ => none }
-
-/-- `producerBranches`, each branch with the instance of its rule. -/
-def producerBranchesA (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
-    (F : GFactPattern Sig) (slot : TimeMetaId) : List (Annotation Sig × Ctx Sig) :=
-  let off := max (metaCeil F.metas) (ctxTermCeil ctx)
-  let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  (registry.resolveSources refs F).rules.flatMap fun lr =>
-    lr.rule.conclusions.filterMap fun fp =>
-      if registry.theory.clashFact fp F then none
-      else
-        let σ? := if sharpFactGate registry F then matchFactPat fp F [] else none
-        some (.node ⟨p, lr, paramPatterns lr ((σ?.getD []).toSubstOffset off)⟩,
-          Constraint.ltIdx p slot ::
-          (match σ? with
-            | some σ => matchedRuleBody lr σ off p
-            | none => producerConditionalBody lr fp F off p)
-          ++ ctx)
-
-/-- `actionOriginBranches`, each branch with the instance of its rule. -/
-def actionOriginBranchesA (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (slot : TimeMetaId) : List (Annotation Sig × Ctx Sig) :=
-  let off := max (metaCeil A.metas) (ctxTermCeil ctx)
-  registry.rules.flatMap fun lr =>
-    lr.rule.actions.filterMap fun ap =>
-      if registry.theory.clashAction ap A then none
-      else
-        let σ? := if sharpActionGate registry A then matchActionPat ap A [] else none
-        some (.node ⟨slot, lr, paramPatterns lr ((σ?.getD []).toSubstOffset off)⟩,
-          (match σ? with
-            | some σ => matchedRuleBody lr σ off slot
-            | none => actionConditionalBody lr ap A off slot)
-          ++ ctx)
+      | _ => none).reverse }
 
 /-- `refinedSourceBranches`, each branch with its case, as the explanation of the query `F`. -/
 def refinedSourceBranchesA (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : TimeMetaId)
-    (cases : List (FactSourceCase Sig)) : List (Annotation Sig × Ctx Sig) :=
-  cases.map fun c => (.explained ⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot ctx)
+    (cases : List (FactSourceCase Sig)) : List (Explanation Sig × Ctx Sig) :=
+  cases.map fun c => (⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot ctx)
 
-/-- `producerCases`, each branch with the instance of its rule or the source case it takes. -/
-def producerCasesA (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Annotation Sig × Ctx Sig) :=
+/-- `producerCases` where a source refinement's cases solve the query, each branch with its
+case; `none` where its branches are those of the rules that produce the query, which add nothing
+to the certificate (the instance of each branch's rule is the node it records). -/
+def explainedCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    Option (List (Explanation Sig × Ctx Sig)) :=
   match (registry.resolveSources refs F).refined with
-  | some refined =>
-      match refined.alternatives ctx with
-      | some cases => refinedSourceBranchesA ctx F slot cases
-      | none => producerBranchesA registry refs ctx F slot
-  | none => producerBranchesA registry refs ctx F slot
+  | some refined => (refined.alternatives ctx.sourceView).map (refinedSourceBranchesA ctx F slot)
+  | none => none
 
-/-- **The branches of a reduction that introduces a step or takes a source case, annotated**:
-`checkReduction`'s branches for `producer`, `producerAt`, `actionOrigin` and `actionOriginAt`,
-each with what it adds to the certificate, its query read as the checker reads it, through the
-context's expansion; `none` for every other reduction, which adds nothing to it. -/
+/-- **The branches of a reduction that takes a source case, annotated**: `checkReduction`'s
+branches for `producer` and `producerAt` where a source refinement's cases solve the query, each
+with its case, the query read as the checker reads it, through the context's expansion; `none`
+for every other reduction, which adds nothing to the certificate. -/
 def annotatedBranches (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) : Reduction Sig → Option (List (Annotation Sig × Ctx Sig))
+    (ctx : Ctx Sig) : Reduction Sig → Option (List (Explanation Sig × Ctx Sig))
   | .producer F =>
-      match consumedSlot? F ctx with
-      | some slot => some (producerCasesA registry refs ctx F slot)
-      | none =>
-          match consumedSlot? F ctx.expand with
-          | some slot => some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
-          | none => none
-  | .producerAt F slot =>
-      if ctx.contains (Constraint.factInState F slot) then
-        some (producerCasesA registry refs ctx F slot)
-      else if ctx.expand.contains (Constraint.factInState F slot) then
-        some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
-      else none
-  | .actionOrigin A =>
-      match (ctx.expand.filterMap fun c => match c with
-              | .formula (.atom true (.action A' slot)) =>
-                  if A' = A then some slot else none
-              | _ => none).head? with
+      match consumedSlot? F ctx.expand with
+      | some slot => explainedCases registry refs ctx F slot
       | none => none
-      | some slot => some (actionOriginBranchesA registry ctx A slot)
-  | .actionOriginAt A slot =>
-      if ctx.expand.contains (Constraint.observed A slot) then
-        some (actionOriginBranchesA registry ctx A slot)
+  | .producerAt F slot =>
+      if ctx.expand.contains (Constraint.factInState F slot) then
+        explainedCases registry refs ctx F slot
       else none
   | _ => none
-
-theorem producerBranchesA_ctx (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    (producerBranchesA registry refs ctx F slot).map (·.2) =
-      producerBranches registry refs ctx F slot := by
-  simp only [producerBranchesA, producerBranches, List.map_flatMap, List.map_filterMap]
-  congr 1
-  funext lr
-  congr 1
-  funext fp
-  split <;> rfl
-
-theorem actionOriginBranchesA_ctx (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (slot : TimeMetaId) :
-    (actionOriginBranchesA registry ctx A slot).map (·.2) =
-      actionOriginBranches registry ctx A slot := by
-  simp only [actionOriginBranchesA, actionOriginBranches, List.map_flatMap, List.map_filterMap]
-  congr 1
-  funext lr
-  congr 1
-  funext ap
-  split <;> rfl
 
 theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
     (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
@@ -368,27 +293,30 @@ theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
       refinedSourceBranches ctx querySlot cases := by
   simp [refinedSourceBranchesA, refinedSourceBranches]
 
-theorem producerCasesA_ctx (registry : GRuleRegistry Sig)
+theorem explainedCases_ctx (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (slot : TimeMetaId) :
-    (producerCasesA registry refs ctx F slot).map (·.2) =
-      producerCases registry refs ctx F slot := by
-  unfold producerCasesA producerCases
-  cases (registry.resolveSources refs F).refined with
-  | none => simp only [producerBranchesA_ctx]
-  | some refined =>
-      simp only
-      split
-      · next cases h => simp only [h, refinedSourceBranchesA_ctx]
-      · next h => simp only [h, producerBranchesA_ctx]
+    (slot : TimeMetaId) (brs : List (Explanation Sig × Ctx Sig))
+    (h : explainedCases registry refs ctx F slot = some brs) :
+    producerCases registry refs ctx F slot = brs.map (·.2) := by
+  unfold explainedCases at h
+  unfold producerCases
+  split at h
+  · next refined hr =>
+      rw [hr]
+      cases ha : refined.alternatives ctx.sourceView with
+      | none => simp [ha] at h
+      | some cases =>
+          simp only [ha, Option.map_some, Option.some.injEq] at h
+          subst h
+          simp only [ha, refinedSourceBranchesA_ctx]
+  · cases h
 
 /-- **The annotated branches are the checker's**: without the annotations, they are the branches
-`checkReduction` computes.  This pins the copies above to `producerBranches`,
-`actionOriginBranches` and `refinedSourceBranches`: a change to one of them that the copy does
-not follow fails here. -/
+`checkReduction` computes.  This pins the copy above to `refinedSourceBranches`: a change to it
+that the copy does not follow fails here. -/
 theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig)
-    (brs : List (Annotation Sig × Ctx Sig))
+    (brs : List (Explanation Sig × Ctx Sig))
     (h : annotatedBranches registry refs ctx r = some brs) :
     checkReduction registry refs ctx r = some (brs.map (·.2)) := by
   cases r <;> simp only [annotatedBranches, reduceCtorEq] at h
@@ -396,57 +324,20 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
     simp only [checkReduction, checkProducerReduction]
     split at h
     · rename_i slot hs
-      simp only [hs]
-      cases h
-      rw [producerCasesA_ctx]
-    · rename_i hs
-      simp only [hs]
-      split at h
-      · rename_i slot hs'
-        simp only [hs']
-        cases h
-        rw [producerCasesA_ctx]
-      · cases h
+      simp only [hs, explainedCases_ctx registry refs _ F slot brs h]
+    · cases h
   case producerAt F slot =>
     simp only [checkReduction, checkProducerAtReduction]
     split at h
     · rename_i hc
-      simp only [hc, ↓reduceIte]
-      cases h
-      rw [producerCasesA_ctx]
-    · rename_i hc
-      simp only [hc, Bool.false_eq_true, ↓reduceIte]
-      split at h
-      · rename_i hc'
-        simp only [hc', ↓reduceIte]
-        cases h
-        rw [producerCasesA_ctx]
-      · cases h
-  case actionOrigin A =>
-    simp only [checkReduction, checkActionOriginReduction]
-    split at h
-    · cases h
-    · next slot hslot =>
-        cases h
-        split
-        · next hnone => exact absurd (hslot.symm.trans hnone) (by simp)
-        · next slot' hsome =>
-            have hs : slot = slot' := Option.some.inj (hslot.symm.trans hsome)
-            subst hs
-            simp only [actionOriginBranchesA_ctx]
-  case actionOriginAt A slot =>
-    simp only [checkReduction, checkActionOriginAtReduction]
-    split at h
-    · next hc =>
-        cases h
-        simp only [hc, ↓reduceIte, actionOriginBranchesA_ctx]
+      simp only [hc, ↓reduceIte, explainedCases_ctx registry refs _ F slot brs h]
     · cases h
 
-/-- What the step `st` of a path adds to the certificate, `child` being the context its case
-leads to: the annotation of the `st.case`-th of the branches that the search's pruning leaves
+/-- The explanation the step `st` of a path adds to the certificate, `child` being the context
+its case leads to: that of the `st.case`-th of the branches that the search's pruning leaves
 (`prunedCase`, as `prunedCases` prunes). -/
 def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Annotation Sig)) :=
+    (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Explanation Sig)) :=
   match annotatedBranches registry refs st.ctx st.move with
   | none => .ok none
   | some brs =>
@@ -458,7 +349,8 @@ def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
             follows it"
       | none => .error "the leaf's path does not replay: a step has no such case"
 
-/-- The certificate of the path `path` to the leaf `leaf`. -/
+/-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps.  Its
+instances are the leaf's nodes (`Certificate.withNodes`). -/
 def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (leaf : Ctx Sig) : List (PathStep Sig) → Except String (Certificate Sig)
   | [] => .ok {}
@@ -467,9 +359,7 @@ def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
         | next :: _ => next.ctx
         | [] => leaf
       match certificateOf registry refs leaf rest, annotationOf registry refs st child with
-      | .ok cert, .ok (some (.node n)) => .ok { cert with nodes := n :: cert.nodes }
-      | .ok cert, .ok (some (.explained e)) =>
-          .ok { cert with explanations := e :: cert.explanations }
+      | .ok cert, .ok (some e) => .ok { cert with explanations := e :: cert.explanations }
       | .ok cert, .ok none => .ok cert
       | .error e, _ | _, .error e => .error e
 
@@ -581,14 +471,15 @@ with one rule, at slots the leaf identifies, are one step of a trace.  The const
 them for one instance of the rule, parameter by parameter: where the patterns of a parameter
 differ, it equates them.
 
-The search equates what two such instances record itself, fact by fact (`Reduction.conclusionEq`,
-`Reduction.instanceEq`), where the rule has a single pattern that a recorded fact can be an
-instance of: a context records that a fact is a premise, an action or a conclusion of a step,
-not which one.  A parameter that occurs only in facts with several candidate patterns, such as
+The search equates two such nodes itself, parameter by parameter (`Reduction.nodeEq`), so a
+leaf of its search has these equations already.  A leaf whose merges were not all taken, or
+whose steps are recorded loosely, need not: two loose instances are equated fact by fact
+(`Reduction.instanceEq`), where the rule has a single pattern that a recorded fact can be an
+instance of, and a parameter that occurs only in facts with several candidate patterns, such as
 one of three `Fr` premises and one of two outputs, gets no equation there.  The later instance
-leaves it open, the valuation would give it a name of its own, and the step would have two
-instances.  The certificate has what the context lacks, each instance with its parameters in
-order, so the construction can equate by position.
+then leaves it open, the valuation would give it a name of its own, and the step would have two
+instances.  The certificate has each instance with its parameters in order, so the construction
+equates by position.
 
 The equations go to the valuation with the leaf's, which reads them as definitions where it can
 (`ctxDefs`).  Like everything here they are a guess, which the witness check decides: two
@@ -612,8 +503,9 @@ structure Group (Sig : GProtocolSignature) where
   facts : List (Nat × GFact Sig) := []
   actions : List (Nat × GAction Sig) := []
 
-/-- The instance of a `ruleAt` the certificate has no instance for (the `coerce` an ordering
-move records): its parameters, matched against the actions observed at its slot. -/
+/-- The instance of a `ruleAt` the certificate has no instance for (one recorded loosely, as in a
+context written by hand, where the reductions record a node): its parameters, matched against
+the actions observed at its slot. -/
 def nodeByActions (ctx : Ctx Sig) (lr : GLawfulProtocolRule Sig) (slot : TimeMetaId) :
     Option (Node Sig) :=
   let obs := (observedList ctx).filter (·.2 == slot)

@@ -205,9 +205,9 @@ same object the kernel will check.
 fact or of the one at a named slot), `consumes`, `actionOrigin`/`actionOriginAt`,
 `freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
 (linear-lineage collision), `splitEq`/`splitAtoms` (case splits on equality
-modulo the theory), `conclusionEq`/`instanceEq` (two rule instances that are
-one step: their conclusions, and fact by fact their premises, actions and
-conclusions), `splitNotBefore` (the case split of a negated ordering),
+modulo the theory), `conclusionEq`/`nodeEq`/`instanceEq` (two rule instances
+that are one step: their conclusions; two nodes, parameter by parameter; and, for
+steps recorded loosely, fact by fact their premises, actions and conclusions), `splitNotBefore` (the case split of a negated ordering),
 `instantiate` (a seeded lemma's, or any context universal's, leading
 universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
 knowledge between facts and actions), `stepActionEq`,
@@ -220,8 +220,9 @@ fact about the registry's rules (`kuLog`, `kuFact`, `inLog`, the uniqueness of
 fresh names, `kdSource`) read it from the registry's evidence (`RegistryEvidence`),
 which the frontend decides once per model. For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
-fresh metavariables and time slots — or rejects. What a node (`Constraint.node`) records, a
-step's rule, premises, conclusions, actions and side conditions, each reads off the context's
+fresh metavariables and time slots — or rejects. Every reduction that adds a step adds it as a
+node (`Constraint.node`: its rule and instance), with its side conditions and actions next to
+it. What a node records, a step's rule, premises and conclusions, each reads off the context's
 expansion (`Ctx.expand`, every node replaced by its loose record; sound by `Ctx.expand_holds`),
 and every case extends the context itself. The search judges a leaf closed by
 its closers, run compiled and untrusted: `checkCloser` recognises a
@@ -295,7 +296,7 @@ Three distinct shallow roles, none of which is the "real" proof search:
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Before every move
    it identifies two steps that consume one fresh name (`freshUnique`, then
-   `conclusionEq` and `instanceEq` for the equations between the two rule
+   `conclusionEq` and `nodeEq` for the equations between the two rule
    instances), as Tamarin's simplifier enforces the uniqueness of `Fr` facts
    (DG4, DG3) and unifies the instances of the nodes it merges;
    it merges two slots logging one `KU`, orders a `KD` before a logged `KU` of

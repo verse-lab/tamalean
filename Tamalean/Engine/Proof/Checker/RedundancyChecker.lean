@@ -137,8 +137,9 @@ the context satisfies (`resolveN_sound`).  The definitions are computed in the s
 only, and once.
 
 Each reduction below reads the context's expansion (`Ctx.expand`), so that a step a node records
-is read as its loose record: its `KU` actions, its `KD` conclusions, its premises in the state
-and its side conditions.  The case it adds extends the context itself.  On a context without
+is read as its loose record, its rule and its premises in the state, with what stands next to
+the node: its `KU` actions, its side conditions, and the `KD` conclusions of a chain's step.  The
+case it adds extends the context itself.  On a context without
 nodes the expansion is the context. -/
 
 /-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t`. -/
@@ -315,10 +316,13 @@ def nonTransparentHead (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym 
   | .func f ps => registry.theory.argwise f && !heads.contains (f, ps.length)
   | _ => false
 
-/-- The constraint that the step at `#j` is a `coerce`, when `t` is no transparent application. -/
+/-- The constraint that the step at `#j` is a `coerce` of `t`, as a node, when `t` is no
+transparent application. -/
 def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
     (t : Sig.GTermPattern) (j : TimeMetaId) : Ctx Sig :=
-  if nonTransparentHead registry heads t then [.ruleAt (AttackerRules.coerce Sig) j] else []
+  if nonTransparentHead registry heads t then
+    [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
+  else []
 
 /-- `kdBeforeKu t i j` for a logged `KU` at `#j` and a `KD` at `#i` that the context's expansion
 records under patterns that are `t` after its definitions. -/
@@ -373,15 +377,16 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
   | r => checkReduction registry refs ctx r
 
-/-- `checkReductionR` with the cases the syntactic closer closes removed, as
-`checkReductionPruned` removes them; the search prunes so on the cases' expansions
-(`Search.prunedCasesR`).  The kernel does not run it. -/
+/-- `checkReductionR` with the cases the syntactic closer closes removed, on their expansions,
+as `checkReductionPruned` removes them and the search prunes them (`Search.prunedCasesR`).  The
+kernel does not run it. -/
 def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionR registry refs D ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br .contra registry.theory.constructorStructural))
+      !checkCloserF registry.theory.freshSafe br.expand .contra
+        registry.theory.constructorStructural))
 
 /-- The leaf closer over the traces the criteria keep, with their data `D`: `checkCloserT`, or
 one of the criteria's forbidden patterns.
@@ -398,12 +403,11 @@ def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 mutual
 /-- A plan judgement over non-redundant traces: `checkPlan`, with `checkReductionPrunedR` and
-`checkCloserR`, run compiled; the search's is the same walk on the contexts' expansions
-(`Search.planChecksR`). -/
+`checkCloserR`, both on the contexts' expansions, as the search's (`Search.planChecksR`). -/
 def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Bool
-  | .close .contra => checkCloserR registry D ctx
+  | .close .contra => checkCloserR registry D ctx.expand
   | .reduce r cases =>
       match checkReductionPrunedR registry refs D ctx r with
       | none => false

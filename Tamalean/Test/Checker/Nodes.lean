@@ -6,8 +6,8 @@ import Tamalean.Examples.Minimal.ExampleTraces
 # Nodes
 
 A node (`Constraint.node`, `Tamalean/Engine/Normalized/Node.lean`) is a step of a context as an
-instance of its rule: the rule, and a pattern for each of its parameters.  Nothing emits a node
-yet; here they are written by hand.  What is checked, each by the kernel:
+instance of its rule: the rule, and a pattern for each of its parameters.  Here they are written
+by hand.  What is checked, each by the kernel:
 
 * **a node's facts, computed** from its rule's lists through its instance: the premises,
   conclusions, actions and side conditions of the initiator's send of MinimalPSK, by position;
@@ -23,8 +23,9 @@ yet; here they are written by hand.  What is checked, each by the kernel:
   time point.  Recorded loosely, `instanceEq` equates the actions and not the second parameter,
   since either `In` premise can be an instance of either pattern.  As nodes, `nodeEq` equates
   both parameters;
-* **the expansion**: the loose record of a node (`Node.record`) is what the reductions record
-  of the same instance today; a context of nodes the happy path realizes has its expansion
+* **the expansion**: the loose record of a node (`Node.record`) is what the reductions recorded
+  of the same instance before nodes, but for its side conditions and actions, which stand next
+  to a node; a context of nodes the happy path realizes has its expansion
   realized, decided by the evaluator and by the theorem (`CtxRealized.expand`); a context
   without nodes is its own expansion;
 * **a leaf with nodes, in Lean's context**: `realize` states a node as `Leaf.NodeAt`, its rule and
@@ -204,12 +205,13 @@ example : checkReduction registry [] nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 
-/-- The loose record of the nodes is the loose context, but for the order. -/
+/-- The loose record of the nodes is the loose context, but for the actions, which stand next
+to a node. -/
 example : Ctx.expand nodes =
-    [.ruleAt both ⟨0⟩, Constraint.observed (got (mv 0)) ⟨0⟩,
+    [.ruleAt both ⟨0⟩,
      .factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
      .factInState (.In (mv 1)) ⟨0⟩, .premiseAt (.In (mv 1)) ⟨0⟩,
-     .ruleAt both ⟨1⟩, Constraint.observed (got (mv 2)) ⟨1⟩,
+     .ruleAt both ⟨1⟩,
      .factInState (.In (mv 2)) ⟨1⟩, .premiseAt (.In (mv 2)) ⟨1⟩,
      .factInState (.In (mv 3)) ⟨1⟩, .premiseAt (.In (mv 3)) ⟨1⟩,
      Constraint.eqIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
@@ -222,13 +224,11 @@ end NodeBoth
 private def steps : Ctx S :=
   [.node ⟨0⟩ register, .node ⟨1⟩ send, .node ⟨3⟩ coerce1, Constraint.ltIdx ⟨0⟩ ⟨1⟩]
 
-/-- The record of the initiator's send: its rule, its side condition, its actions, its premises,
-in the state and as premises of the step (the `Fr` as consumed), and its conclusions. -/
+/-- The record of the initiator's send: its rule, its premises, in the state and as premises of
+the step (the `Fr` as consumed), and its conclusions.  Its side condition and its actions are not
+in it. -/
 example : send.record ⟨1⟩ =
-    [.ruleAt i1Send ⟨1⟩, .termCondition (.isFresh (mv 1)),
-     Constraint.observed (Sig := S) (.ProtoAction .Running
-       [constP "R", constP "I", pairP (pairP (constP "A") (constP "B")) (mv 1)]) ⟨1⟩,
-     Constraint.observed (Sig := S) (.ProtoAction .Fresh [mv 1]) ⟨1⟩,
+    [.ruleAt i1Send ⟨1⟩,
      .factInState (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
      .premiseAt (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
      .factInState (.Fr (mv 1)) ⟨1⟩, .frPremise (mv 1) ⟨1⟩,

@@ -31,7 +31,7 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
     actionOriginBranches registry ctx A ⟨0⟩ =
-      [[.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+      [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
@@ -53,7 +53,7 @@ example (f : Sig.FunSym) :
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
-      [[.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+      [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [x]⟩,
         .termCondition (.isConst x), .observed (.KU x) ⟨0⟩,
         .eqTerm x t, .observed A ⟨0⟩]] := by
   rfl
@@ -76,7 +76,7 @@ example :
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
-      [[.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+      [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
@@ -95,7 +95,7 @@ example :
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
     actionOriginBranches registry ctx A ⟨0⟩ =
-      [[.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
+      [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
@@ -112,8 +112,9 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (F : GFactPatter
   rw [sharpTermGate, Bool.or_eq_true]
   exact Or.inr (by rw [headArgwise, h]; rfl)
 
-/-! Focused producer computations: ordinary premises become `factInState`, and
-fresh premises additionally retain their linear view. -/
+/-! Focused producer computations: the step is a node, with its side conditions and its
+actions next to it; through the expansion, ordinary premises are `factInState`, and fresh
+premises additionally retain their linear view.  An attacker's step records no conclusion. -/
 
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
@@ -121,9 +122,19 @@ example :
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     producerBranches registry [] ctx F ⟨0⟩ =
+      [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.isend Sig, [t]⟩,
+        .observed (.K t) ⟨1⟩, .factInState F ⟨0⟩]] := by
+  rfl
+
+example :
+    let t : Sig.GTermPattern := .concrete (.const "m")
+    let F : GFactPattern Sig := .In t
+    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
+    (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨1⟩,
-        .observed (.K t) ⟨1⟩, .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
-        .factInState F ⟨0⟩]] := by
+        .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
+        .observed (.K t) ⟨1⟩, .factInState F ⟨0⟩]] := by
   rfl
 
 example :
@@ -132,7 +143,7 @@ example :
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
     producerBranches registry [] ctx F ⟨0⟩ =
-      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.pub Sig) ⟨1⟩,
+      [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
         .factInState F ⟨0⟩]] := by
   rfl
@@ -142,10 +153,10 @@ example :
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
-    producerBranches registry [] ctx F ⟨0⟩ =
+    (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
-        .observed (.KU t) ⟨1⟩, .factInState (.Fr t) ⟨1⟩,
-        .frPremise t ⟨1⟩, .factInState F ⟨0⟩]] := by
+        .factInState (.Fr t) ⟨1⟩, .frPremise t ⟨1⟩, .observed (.KU t) ⟨1⟩,
+        .factInState F ⟨0⟩]] := by
   rfl
 
 /-! Focused computation checks for the two logical forms above. -/
@@ -196,8 +207,8 @@ example :
 
 /-! **Tripwires.**  At every registry whose theory is `freshSafe` — every registry
 built with the default free theory, as here at generic rules — the freshness gate reduces
-away by iota, so branch pruning is *definitionally* what it was before the gate existed and
-stored plans cannot move.  The plan checker's closer adds the six registry-aware
+away by iota, so branch pruning is *definitionally* what it was before the gate existed, on the
+branch's expansion, and stored plans cannot move.  The plan checker's closer adds the six registry-aware
 disjuncts of `checkCloserT` and the ones on time points; the free theory deliberately turns
 the open-equality one on (`openSubst`).
 If any of these stops being `rfl`, stop. -/
@@ -206,7 +217,7 @@ example (rs : List (GLawfulProtocolRule Sig)) (refs : List (SourceRefinement { r
     (ctx : Ctx Sig) (r : Reduction Sig) :
     checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) refs ctx r
       = (checkReduction { rules := rs } refs ctx r).map
-          (·.filter (fun br => !checkCloser br .contra)) := rfl
+          (·.filter (fun br => !checkCloser br.expand .contra)) := rfl
 
 example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
     checkCloserT ({ rules := rs } : GRuleRegistry Sig) ctx .contra

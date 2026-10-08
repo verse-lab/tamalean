@@ -13,6 +13,11 @@ parameters only (`Node.record_timeMetas`, `Node.record_termMetas`, from the rule
 a slot of the expansion is one of the context (`Ctx.slot_of_mem_expand`).  So
 `slot_lt_ctxSlotCeil` and `le_ctxTermCeil_of_mem` hold of the expansion's constraints
 (`slot_lt_ctxSlotCeil_expand`, `le_ctxTermCeil_of_mem_expand`).
+
+A source refinement reads the context's source view (`Ctx.sourceView`), its expansion followed
+by its nodes: it has every constraint of the context (`Ctx.mem_sourceView_of_mem`), holds where
+the context does (`Ctx.sourceView_holds`), and has the context's slot ceiling
+(`ctxSlotCeil_sourceView`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -99,11 +104,8 @@ theorem Node.record_timeMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Si
     (hc : c ∈ n.record s) {u : TimeMetaId} (hu : u ∈ c.timeMetas) : u = s := by
   simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
     List.mem_flatMap] at hc
-  rcases hc with rfl | (((⟨_, _, rfl⟩ | ⟨_, _, rfl⟩) | ⟨F, _, hc⟩) | ⟨_, _, rfl⟩)
+  rcases hc with rfl | ⟨F, _, hc⟩ | ⟨_, _, rfl⟩
   · simpa [Constraint.timeMetas] using hu
-  · simp [Constraint.timeMetas] at hu
-  · simpa [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-      FormulaAtom.toTrace, TraceFormula.timeMetas] using hu
   · exact (Node.recordPremise_metas hc).1 u hu
   · simpa [Constraint.timeMetas] using hu
 
@@ -111,22 +113,21 @@ theorem Node.record_timeMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Si
 patterns. -/
 theorem Node.record_termMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Sig}
     (hc : c ∈ n.record s) {m : TermMetaId} (hm : m ∈ c.termMetas) : m ∈ n.metas := by
-  simp only [Node.record, Node.sides, Node.actions, Node.premises, Node.conclusions,
-    List.mem_cons, List.mem_append, List.mem_map, List.mem_flatMap] at hc
-  rcases hc with rfl | (((⟨_, ⟨cond, hcond, rfl⟩, rfl⟩ | ⟨_, ⟨A, hA, rfl⟩, rfl⟩) |
-      ⟨_, ⟨P, hP, rfl⟩, hc⟩) | ⟨_, ⟨C, hC, rfl⟩, rfl⟩)
+  have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
+    intro C hC
+    unfold Node.recordedConclusions at hC
+    split at hC
+    · simp at hC
+    · exact hC
+  simp only [Node.record, Node.premises, List.mem_cons, List.mem_append, List.mem_map,
+    List.mem_flatMap] at hc
+  rcases hc with rfl | ⟨_, ⟨P, hP, rfl⟩, hc⟩ | ⟨C', hC', rfl⟩
   · simp [Constraint.termMetas] at hm
-  · obtain ⟨x, hx, hmx⟩ := GTermCondition.mem_metas_subst_of n.σ cond hm
-    exact Node.mem_metas_of_param (Node.mem_params_of_side hcond x hx) hmx
-  · have hm' : m ∈ (A.subst n.σ).metas := by
-      simpa [Constraint.observed, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.termMetas] using hm
-    obtain ⟨x, hx, hmx⟩ := GActionPattern.mem_metas_subst_of n.σ A hm'
-    exact Node.mem_metas_of_param (Node.mem_params_of_action hA x hx) hmx
   · obtain ⟨x, hx, hmx⟩ :=
       GFactPattern.mem_metas_subst_of n.σ P ((Node.recordPremise_metas hc).2 m hm)
     exact Node.mem_metas_of_param (Node.mem_params_of_premise hP x hx) hmx
-  · obtain ⟨x, hx, hmx⟩ := GFactPattern.mem_metas_subst_of n.σ C (by
+  · obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
+    obtain ⟨x, hx, hmx⟩ := GFactPattern.mem_metas_subst_of n.σ C (by
       simpa [Constraint.termMetas] using hm)
     exact Node.mem_metas_of_param (Node.mem_params_of_conclusion hC x hx) hmx
 
@@ -159,6 +160,91 @@ theorem slot_lt_ctxSlotCeil_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c 
   · exact slot_lt_ctxSlotCeil hc hs
   · rw [Node.record_timeMetas hc hs]
     exact slot_lt_ctxSlotCeil hn (by simp [Constraint.timeMetas])
+
+/-- A constraint of the context that is no node is one of its expansion. -/
+theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx)
+    (hn : c.isNode = false) : c ∈ ctx.expand := by
+  rw [Ctx.expand_eq_flatMap, List.mem_flatMap]
+  refine ⟨c, hc, ?_⟩
+  cases c with
+  | node s n => simp [Constraint.isNode] at hn
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | conclusionAt _ _ | kdChain _ _ _ _ => exact List.mem_singleton_self _
+
+/-! ## The source view -/
+
+/-- A constraint of the context is one of its source view. -/
+theorem Ctx.mem_sourceView_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx) :
+    c ∈ ctx.sourceView := by
+  unfold Ctx.sourceView
+  split
+  · cases hn : c.isNode with
+    | true => exact List.mem_append_right _ (List.mem_filter.mpr ⟨hc, hn⟩)
+    | false => exact List.mem_append_left _ (Ctx.mem_expand_of_mem hc hn)
+  · exact hc
+
+/-- A constraint of the expansion is one of the source view. -/
+theorem Ctx.mem_sourceView_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
+    (hc : c ∈ ctx.expand) : c ∈ ctx.sourceView := by
+  unfold Ctx.sourceView
+  split
+  · exact List.mem_append_left _ hc
+  · next hn =>
+      unfold Ctx.expand at hc
+      simpa [hn] using hc
+
+/-- A constraint of the source view is one of the expansion, or of the context. -/
+theorem Ctx.mem_sourceView {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.sourceView) :
+    c ∈ ctx.expand ∨ c ∈ ctx := by
+  unfold Ctx.sourceView at hc
+  split at hc
+  · rcases List.mem_append.mp hc with h | h
+    · exact .inl h
+    · exact .inr (List.mem_filter.mp h).1
+  · exact .inr hc
+
+/-- **A realized context realizes its source view**, on a valid trace, under the same
+valuations (`Ctx.expand_holds`). -/
+theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    ∀ c ∈ ctx.sourceView, c.holds registry dt tv iv := by
+  intro c hc
+  rcases Ctx.mem_sourceView hc with h | h
+  · exact Ctx.expand_holds htr henv c h
+  · exact henv c h
+
+theorem foldr_max_le {l : List Nat} {b : Nat} (h : ∀ v ∈ l, v < b) :
+    l.foldr (fun v acc => max (v + 1) acc) 0 ≤ b := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.foldr_cons]
+      exact Nat.max_le.mpr ⟨h a (List.mem_cons_self ..),
+        ih fun v hv => h v (List.mem_cons_of_mem _ hv)⟩
+
+/-- A slot ceiling is at most a bound above every slot of the context. -/
+theorem ctxSlotCeil_le_of {ctx : Ctx Sig} {b : Nat}
+    (h : ∀ c ∈ ctx, ∀ s ∈ c.timeMetas, s.val < b) : ctxSlotCeil ctx ≤ b := by
+  unfold ctxSlotCeil
+  apply foldr_max_le
+  intro v hv
+  obtain ⟨c, hc, hv⟩ := List.mem_flatMap.mp hv
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hv
+  exact h c hc s hs
+
+/-- **The source view has the context's slot ceiling.** -/
+theorem ctxSlotCeil_sourceView (ctx : Ctx Sig) :
+    ctxSlotCeil ctx.sourceView = ctxSlotCeil ctx := by
+  apply Nat.le_antisymm
+  · apply ctxSlotCeil_le_of
+    intro c hc s hs
+    rcases Ctx.mem_sourceView hc with h | h
+    · exact slot_lt_ctxSlotCeil_expand h hs
+    · exact slot_lt_ctxSlotCeil h hs
+  · apply ctxSlotCeil_le_of
+    intro c hc s hs
+    exact slot_lt_ctxSlotCeil (Ctx.mem_sourceView_of_mem hc) hs
 
 /-- **A metavariable of the expansion is below the context's term ceiling.** -/
 theorem le_ctxTermCeil_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)

@@ -19,8 +19,8 @@ The two reductions here are those two steps, on the chain constraint `Constraint
 * `checkChainStepReduction` (`Reduction.chainStep`): a chain ends at its start, or its first
   step is an instance of one of the registry's deconstruction rules.
 
-Each step they add is a step of the context: its rule, its premises, its conclusion and its
-place in the order are recorded as any step's are (`stepRecord`, from the rule's instance), so
+Each step they add is a step of the context: a node, with its place in the order, recorded as
+any step's is (`stepRecord`, from the rule's instance), so
 the reductions and closers that read steps (the merges, the ordering of a deconstruction before
 a construction, the cycle closer) read a chain's steps.
 
@@ -40,38 +40,27 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The record of a step
 
-What a context records of a step it adds, built from the step's rule instance: a rule and the
-patterns of its parameters.  One builder for every such step, so that whatever adds the same
-step (a reduction here, a source case that names its steps) adds the same constraints. -/
+What a context records of a step it adds, built from the step's rule instance: the step as a
+node, a rule and the patterns of its parameters (`Node.ofSubst`).  One builder for every such
+step, so that whatever adds the same step (a reduction here, a source case that names its steps)
+adds the same constraint. -/
 
-/-- The premises `Ps` of a rule instance at `#d`, the first of them at position `i`: each as a
-premise of the step, and also as a fact in the state there, unless its position is in `linked`.
-A linked premise is one a step recorded with this one supplies; placed in the state it would be
-a fact to solve a second time. -/
-def premiseRecord (σ : TermMetaId → Sig.GTermPattern) (linked : List Nat) (d : TimeMetaId) :
-    Nat → List (GFactPattern Sig) → Ctx Sig
-  | _, [] => []
-  | i, P :: Ps =>
-      (if linked.contains i then [.premiseAt (P.subst σ) d]
-        else [.factInState (P.subst σ) d, .premiseAt (P.subst σ) d]) ++
-      premiseRecord σ linked d (i + 1) Ps
-
-/-- **The record of a step** at `#d`: the instance of the rule `lr` whose parameters `σ` gives.
-The rule, its premises (`premiseRecord`, with the positions `linked` of those another recorded
-step supplies), and its conclusions.  Actions and side conditions are not recorded: the rules it
-is used for, `irecv` and the deconstruction rules, have none. -/
+/-- **The record of a step** at `#d`: the node of the instance of the rule `lr` whose parameters
+`σ` gives, and its conclusions next to it.  Its premises are the node's, read through the
+context's expansion; its conclusions are recorded loose, since a node's record has a protocol
+rule's only (`Node.recordedConclusions`) and the readers of a chain's steps read theirs (the
+merges, the ordering of a deconstruction before a construction).  The rules it is used for,
+`irecv` and the deconstruction rules, have no action and no side condition.  Every premise of
+the node is a fact in the state at it, the `KD` one of a chain's step too, which the step before
+supplies: a node records no link (Tamarin's edge). -/
 def stepRecord (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (linked : List Nat) (d : TimeMetaId) : Ctx Sig :=
-  .ruleAt lr d :: (premiseRecord σ linked d 0 lr.rule.premises ++
-    lr.rule.conclusions.map fun C => .conclusionAt (C.subst σ) d)
+    (d : TimeMetaId) : Ctx Sig :=
+  .node d (Node.ofSubst lr σ) :: (Node.ofSubst lr σ).conclusions.map (.conclusionAt · d)
 
 /-- **The record of a receiving step**: the instance of `irecv` that receives `t` at `#c`,
-before `#stop`.  Its premise `Out t` is a fact in the state at `#c` unless `linked` says that a
-step recorded with it sends `t`. -/
-def recvRecord (t : Sig.GTermPattern) (c stop : TimeMetaId) (linked : Bool := false) :
-    Ctx Sig :=
-  stepRecord (AttackerRules.irecv Sig) (fun _ => t) (if linked then [0] else []) c ++
-    [Constraint.ltIdx c stop]
+before `#stop`.  Its premise `Out t` is a fact in the state at `#c`. -/
+def recvRecord (t : Sig.GTermPattern) (c stop : TimeMetaId) : Ctx Sig :=
+  stepRecord (AttackerRules.irecv Sig) (fun _ => t) c ++ [Constraint.ltIdx c stop]
 
 /-! ## Where a `KD` comes from -/
 
@@ -99,22 +88,14 @@ def checkKdSourceReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence 
 
 /-! ## One step of a chain -/
 
-/-- The positions of the `KD` premises among `Ps`, the first of which is at position `i`. -/
-def kdPositions : Nat → List (GFactPattern Sig) → List Nat
-  | _, [] => []
-  | i, .KD _ :: Ps => i :: kdPositions (i + 1) Ps
-  | i, _ :: Ps => kdPositions (i + 1) Ps
-
 /-- **The record of a chain's step**: the instance of the deconstruction rule `lr`, whose
 parameters `σ` gives, at `#d`, after the step at `#prev` that concludes the `KD` it reads and
-before `#stop`.  Its `KD` premise is linked: it is recorded as a premise of the step and not
-placed in the state, since the step at `#prev` supplies it, as Tamarin marks that premise goal
-solved (`extendAndMark`, `Goals.hs`).  Each `KU` premise, a key, is a premise of the step and a
-fact in the state there. -/
+before `#stop` (`stepRecord`).  Its `KD` premise, which the step at `#prev` supplies (Tamarin
+marks that premise goal solved, `extendAndMark`, `Goals.hs`), and each `KU` premise, a key, are
+premises of the step and facts in the state there. -/
 def chainNode (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
     (prev d stop : TimeMetaId) : Ctx Sig :=
-  [Constraint.ltIdx prev d, Constraint.ltIdx d stop] ++
-    stepRecord lr σ (kdPositions 0 lr.rule.premises) d
+  [Constraint.ltIdx prev d, Constraint.ltIdx d stop] ++ stepRecord lr σ d
 
 /-- The equations between parts that `l = r` comes to below the symbols at which the carrier
 normalizes argument-wise, to depth `n`: two applications of one such symbol are equal exactly

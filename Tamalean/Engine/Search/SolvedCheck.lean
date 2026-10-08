@@ -20,11 +20,11 @@ records, is such a trace.  That it does so on every solved leaf is what remains.
 Tamarin calls a constraint system solved when no constraint-reduction rule applies to it and it
 has no open goal (`openGoals`, `Theory/Constraint/Solver/Goals.hs`; the contradictions of
 `Contradictions.hs` aside).  A context here keeps its equations and its slot equalities instead
-of substituting them, records no edges, and names neither the instance of a step nor the source
-case that solved a fact.  So the conditions read the context **after its definitions**
-(`ctxDefs`, `resolveN`) and **between the classes of its slots** (`slotClasses`), and take the
-instances and the source cases from the leaf's **certificate** (`SolvedForm.Certificate`), which
-they validate against the context: a wrong certificate fails a condition.
+of substituting them, records no edges, and does not name the source case that solved a fact.
+So the conditions read the context **after its definitions** (`ctxDefs`, `resolveN`) and
+**between the classes of its slots** (`slotClasses`), and take the instances and the source
+cases from the leaf's **certificate** (`SolvedForm.Certificate`), which they validate against the
+context: a wrong certificate fails a condition.
 
 **Nodes.**  The conditions read a context through its expansion (`readCtx`, `Ctx.expand`), as the
 search does: a step a node records (`Constraint.node`) is read as a step recorded loosely, its
@@ -33,11 +33,11 @@ rule, side conditions, actions, premises and conclusions, and its instance is th
 
 **The instances of one step.**  Two steps a leaf identifies are one step of a trace, and Tamarin
 equates their rule instances, fact by fact in the rule's order (`solveRuleEqs`).  The search
-equates what the two record where the rule has a single pattern for a fact
-(`Reduction.conclusionEq`, `Reduction.instanceEq`), and the construction equates the rest,
-parameter by parameter (`instanceEquations`).  The conditions read the context as the
-construction does, with these equations: two instances they make one are one, and a condition
-that fails only once they are one fails.  The search has no move that adds them.
+equates two nodes of one step parameter by parameter (`Reduction.nodeEq`), and two steps recorded
+loosely where the rule has a single pattern for a fact (`Reduction.instanceEq`); the
+construction equates the rest, parameter by parameter (`instanceEquations`).  The conditions read
+the context as the construction does, with these equations: two instances they make one are one,
+and a condition that fails only once they are one fails.
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
@@ -264,8 +264,8 @@ namespace View
 
 /-- The instances of the steps a context names.  A context that names a rule twice at one
 slot has two instances of it there: the `k`-th oldest `ruleAt` of a rule at a slot has the
-`k`-th instance the certificate records for them (a path records its steps in order), and where
-the certificate has none, the instance of `nodeAt`. -/
+`k`-th instance the certificate records for them (it has the context's nodes oldest first), and
+where the certificate has none, the instance of `nodeAt`. -/
 def instances (ctx : Ctx Sig) (cert : Certificate Sig) :
     List (GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig)) :=
   ((ruledSlots ctx).reverse.foldl (fun acc (lr, s) =>

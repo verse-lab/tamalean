@@ -139,19 +139,23 @@ private def oneInstance : Certificate S :=
 #guard failure [.ruleAt registerPsk ⟨0⟩] matches some (.noInstance ..)
 #guard failure [.premiseAt (.KU (mv 0)) ⟨0⟩] matches some (.notOfStep _)
 
-/-- `registerPsk` at `#0`, as the reduction that introduces the step records it. -/
+/-- `registerPsk` at `#0`, as the reduction that introduces the step records it: a node, with its
+side conditions and its actions. -/
 private def registered : Ctx S := matchedRuleBody registerPsk [] 0 ⟨0⟩
 private def registeredCert : Certificate S :=
   { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩] }
 
+-- the instance is the node's: the certificate takes it from the context
+#guard (Certificate.withNodes {} registered).nodes.map (·.params) ==
+  registeredCert.nodes.map (·.params)
 -- the step alone is solved: its `Fr` premise is supplied by an inserted `fr`
-#guard (failure registered registeredCert).isNone
+#guard (failure registered {}).isNone
 -- a premise that is none of its instance's
-#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) registeredCert matches
-  some (.notOfStep _)
--- an instance with an action the context does not record
-#guard failure (registered.filter fun c => !(c matches .formula _)) registeredCert matches
-  some (.unrecorded ..)
+#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {} matches some (.notOfStep _)
+-- an instance with an action the context does not record: the step recorded loosely, its rule
+-- and its facts without its actions, and its instance in the certificate
+#guard failure (registered.expand.filter fun c => !(c matches .formula _)) registeredCert
+  matches some (.unrecorded ..)
 
 /-! ### Supplies -/
 
@@ -160,12 +164,11 @@ private def registeredCert : Certificate S :=
 /-- Two `registerPsk` steps that take one fresh name. -/
 private def twice : Ctx S := matchedRuleBody registerPsk [(⟨0⟩, mv 0)] 3 ⟨1⟩ ++ registered
 
-#guard failure twice { nodes := ⟨⟨1⟩, registerPsk, [mv 0, mv 4, mv 5]⟩ :: registeredCert.nodes }
-  matches some (.freshTwice ..)
+#guard failure twice {} matches some (.freshTwice ..)
 
 /-! ### Observed actions -/
 
-#guard failure (.observed (.ProtoAction .Finish []) ⟨0⟩ :: registered) registeredCert matches
+#guard failure (.observed (.ProtoAction .Finish []) ⟨0⟩ :: registered) {} matches
   some (.foreignAction ..)
 #guard failure [.observed (.ProtoAction .Finish []) ⟨0⟩] matches some (.actionWithoutStep ..)
 #guard failure [.formula (.atom false (.action (.KU (mv 0)) ⟨0⟩)), .observed (.KU (mv 0)) ⟨0⟩]
@@ -221,21 +224,22 @@ same way: its simplifier orders the node that concludes `KD(x)` before the `KU(x
 /-- `kd_sdec` at `#1`, which reads `KD(senc(?0, ?1))` with the key `KU(?1)` and concludes
 `KD(?0)`. -/
 private def decrypted : Ctx S :=
-  stepRecord (AttackerRules.kdApply S sdecAxiom) (fun m => mv m.val) [0] ⟨1⟩
+  stepRecord (AttackerRules.kdApply S sdecAxiom) (fun m => mv m.val) ⟨1⟩
 
 /-- The attacker has `KU(?0)` in the state at `#0`, before the step. -/
 private def knownBefore : Ctx S := [.factInState (.KU (mv 0)) ⟨0⟩, ltI 0 1] ++ decrypted
 
-#guard decrypted.contains (.conclusionAt (.KD (mv 0)) ⟨1⟩)
+#guard decrypted.expand.contains (.conclusionAt (.KD (mv 0)) ⟨1⟩)
 
 /-- The check's condition on deconstruction before construction, on its own: the first
 condition these two contexts fail is an earlier one, since nothing in them concludes the `KD`
 the step reads. -/
 private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
-  orderFailure registry D (View.of registry ctx {}) ctx (.of registry ctx)
+  let cert := Certificate.withNodes {} ctx
+  let ctx := readCtx ctx
+  orderFailure registry D (View.of registry ctx cert) ctx (.of registry ctx)
 
-#guard failure decrypted { nodes := [⟨⟨1⟩, AttackerRules.kdApply S sdecAxiom, [mv 0, mv 1]⟩] }
-  matches some (.unexplained ..)
+#guard failure decrypted {} matches some (.unexplained ..)
 -- the step alone: a `KD` of a variable that nothing constrains, and no move
 #guard orderOf decrypted matches some (.kdOfVariable ..)
 #guard (acceptedMoves registry DefaultSources.sources D decrypted {}).isEmpty
@@ -516,7 +520,7 @@ path from the goal (13 steps):
   7. `chase St 1` — case-split the sources of St($?0) → Start at #4
   8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
   9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #4 are one step: equate their premises, actions and conclusions
+  10. #2 and #4 are one step: its nodes have one rule, and equal parameters
   11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
   12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
   13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
@@ -569,13 +573,13 @@ path from the goal (21 steps):
   7. `chase St 1` — case-split the sources of St($?0) → Start at #4
   8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
   9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #4 are one step: equate their premises, actions and conclusions
+  10. #2 and #4 are one step: its nodes have one rule, and equal parameters
   11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
   12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
   13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
   14. `chase St 2` — case-split the sources of St($?0) at #0 → Start at #7
   15. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #7 → #2 = #7
-  16. #4 and #7 are one step: equate their premises, actions and conclusions → ~?1 = ~?1
+  16. #4 and #7 are one step: its nodes have one rule, and equal parameters → ~?1 = ~?1
   17. restate the consumed facts that mention ~?6 with ~?5, which equals it → case 1 of 2
   18. restate the consumed facts that mention ~?5 with ~?1, which equals it → case 1 of 2
   19. `collide 1` — the two consumers of Fr(~?1) coincide
@@ -685,15 +689,14 @@ end Raw
 
 /-! The pair gap with the sources its model registers (`Tamalean/Test/Attacker/XorGap.lean`),
 whose cases record derivations through xor: `certify` finds the attack there.  The rule has
-three `Fr` premises and two outputs, so two steps of it that the search identifies keep two
-instances, which the construction equates parameter by parameter
-(`SolvedForm.instanceEquations`); the check reads a leaf as the construction does.  The search
-leaves 107 leaves open, so the table is the summary of the sweep at the default fuel: one leaf
-is solved, the one with the attack. -/
+three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
+parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
+instances.  The search leaves 103 leaves open, so the table is the summary of the sweep at the
+default fuel: one leaf is solved, the one with the attack. -/
 
 /--
-error:   fuel 26: 107 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 107 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 103 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 103 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1152,11 +1155,10 @@ end Tamalean.Test.Search.SolvedCheck.Vault
 
 A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
 their equality: two instances of `R` at one step.  A context records that a fact is a premise of
-a step, not which one, so `instanceEq` equates neither `In` of one instance with an `In` of the
-other (the rule has two patterns either can be an instance of), and the leaf keeps two
-instances.  Tamarin unifies them position by position, and so does the trace's construction,
-parameter by parameter (`SolvedForm.instanceEquations`).  The check reads the leaf as the
-construction does: the leaf is solved, and `certify` prints the attack. -/
+a step, not which one, so a merge fact by fact (`instanceEq`) would equate neither `In` of one
+instance with an `In` of the other (the rule has two patterns either can be an instance of).
+The steps are nodes, which the search merges parameter by parameter (`nodeEq`), as Tamarin
+unifies them position by position.  The leaf is solved, and `certify` prints the attack. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 
@@ -1189,12 +1191,12 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a
 trace of the model that violates the lemma
 attack trace (8 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
-  1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
-  2. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  3. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
-  4. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
-  5. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  0. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
+  1. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
+  2. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  3. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  4. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+  5. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
   6. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
 -/

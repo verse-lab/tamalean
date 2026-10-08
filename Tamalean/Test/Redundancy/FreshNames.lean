@@ -155,19 +155,19 @@ private def hcPat : S.GTermPattern := .func .h [.concrete c]
 /-- A logged `KU(h('c'))` at `#0`. -/
 private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
 
-/-- **Where `KU(h('c'))` came from**: the rules that log a `KU`, each at `#0`: a `coerce` of
-`KD(h('c'))`, `pub` (of a term that is no constant), `gen_fresh` (from `Fr(h('c'))`), or `ku_h`
-from `KU('c')`. -/
+/-- **Where `KU(h('c'))` came from**: the rules that log a `KU`, each a node at `#0`, with its
+side conditions and its action: a `coerce` of `KD(h('c'))`, `pub` (of a term that is no
+constant), `gen_fresh` (from `Fr(h('c'))`), or `ku_h` from `KU('c')`. -/
 example : checkReductionPruned registry [] goalCtx (.actionOrigin (.KU hcPat)) =
     some [
-      [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
-        .factInState (.KD hcPat) ⟨0⟩, .premiseAt (.KD hcPat) ⟨0⟩] ++ goalCtx,
-      [.ruleAt (AttackerRules.pub S) ⟨0⟩, .termCondition (.isConst hcPat),
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
-      [.ruleAt (AttackerRules.genFresh S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
-        .factInState (.Fr hcPat) ⟨0⟩, .frPremise hcPat ⟨0⟩] ++ goalCtx,
-      [.ruleAt (AttackerRules.kuApply S .h (by decide)) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
-        .factInState (.KU (.concrete c)) ⟨0⟩, .premiseAt (.KU (.concrete c)) ⟨0⟩] ++ goalCtx] :=
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.pub S) fun _ => hcPat),
+        .termCondition (.isConst hcPat), .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.genFresh S) fun _ => hcPat),
+        .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => .concrete c),
+        .observed (.KU hcPat) ⟨0⟩] ++ goalCtx] :=
   rfl
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/

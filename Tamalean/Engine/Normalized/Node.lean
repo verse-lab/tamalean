@@ -42,6 +42,15 @@ namespace Node
 def σ (n : Node Sig) : TermMetaId → Sig.GTermPattern :=
   fun m => n.inst.getD m.val (.metaVar m)
 
+/-- One past the largest parameter of a rule: the length of the instance of a node of it. -/
+def paramCeil (lr : GLawfulProtocolRule Sig) : Nat :=
+  lr.rule.params.foldr (fun m k => max (m.val + 1) k) 0
+
+/-- **The node of an instance of `lr`**, the instance the substitution `θ` gives: the pattern
+`θ ⟨k⟩` of each parameter `⟨k⟩` of the rule.  What a reduction that adds a step records. -/
+def ofSubst (lr : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) : Node Sig :=
+  ⟨lr, (List.range (paramCeil lr)).map fun k => θ ⟨k⟩⟩
+
 /-- The premise of the node at position `l` of its rule's premises. -/
 def premise? (n : Node Sig) (l : Nat) : Option (GFactPattern Sig) :=
   (n.rule.rule.premises[l]?).map (·.subst n.σ)
