@@ -437,6 +437,16 @@ unreduced check. Under a builtin theory the swapped normal form is renormalized
 forms when normalizing at the theory's symbols commutes, up to normalization, with
 every map that commutes with them (`GTheory.SwapLaw.theory`), which each builtin
 proves for its carriers, with ground equations through `GTheory.swapLaw_withGround`.
+Over Diffie-Hellman a canonical group expression is determined by the
+coefficients of its atoms, the normalized image of a product has the sums of the
+factors' coefficients, and the exponent layer follows by the tower rule
+(`Tamalean.Theories.DHGroup.Swap.swap_theory`, for every normalizer that is the
+group's at its symbols, so for the ground layer over it too); the group cancels,
+and the walk takes the deconstruction steps of `KUOrigin.of_normalConstruction`.
+The Diffie-Hellman case study (with its signature check as a ground equation) and
+two other models over Diffie-Hellman meet the requirements, and `dh.spthy`'s
+`ni_agreement_init` holds against the full attacker
+(`Tamalean/Test/FullAttacker/DH.lean`).
 MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
