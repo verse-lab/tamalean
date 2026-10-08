@@ -714,8 +714,9 @@ consumer.
 Tamarin solves a `KD` premise by a chain goal: it adds the node that receives some
 output, and a chain from that node's `KD` to the premise (`solvePremise`), and it
 unfolds the chain forward, one deconstruction rule at a time (`solveChain`, both in
-`lib/theory/src/Theory/Constraint/Solver/Goals.hs`). The checker over non-redundant
-traces has the mechanism. The search does not use it.
+`lib/theory/src/Theory/Constraint/Solver/Goals.hs`). Both checkers have the mechanism,
+the one over every trace and the one over non-redundant traces. The search does not use
+it.
 
 What exists:
 
@@ -745,22 +746,25 @@ What exists:
   valuation (`kdSource_extends`, `chainStepBranches_extends`,
   `Tamalean/Core/Proof/Checker/KdChainsSound.lean`). `kdSource` needs that only
   `irecv` and deconstruction rules conclude `KD` in the registry
-  (`GRuleRegistry.kdFromOutputsB`). The kernel decides that once per model: the
-  frontend registers it in the evidence of the model's criteria
-  (`ReductionEvidence.kdChains`), and the flag enables both reductions. Every registry
-  of the examples and the tests passes, by evaluation (66 of 66, among them the models
-  over Diffie-Hellman, xor and multisets and those with ground equations), and the
-  evidence of each of the 59 models the frontend generates records it. That includes
-  the nine over multiset union, whose evidence is the union criteria's
-  (`Builtin.unionEvidence`): the fact is about the registry, the reductions read no
-  criterion, and the union deconstruction `d_mun` has the shape of a deconstruction
-  rule;
+  (`GRuleRegistry.kdFromOutputs`), and `chainStep` needs no fact about the registry.
+  The kernel decides the fact once per model: the frontend registers it in the
+  registry's evidence (`RegistryEvidence.kdFromOutputs`), which is no part of the
+  criteria's data, and both checkers read it there. Every registry of the examples and
+  the tests passes, by evaluation (71 of 71, among them the models over
+  Diffie-Hellman, xor and multisets and those with ground equations), and the
+  evidence of each of the 60 registries the frontend generates records it. That
+  includes the models over multiset union: the fact is about the registry, the
+  reductions read no criterion, and the union deconstruction `d_mun` has the shape of
+  a deconstruction rule;
 - `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand, the secrecy
   lemma of two models on which `certify` stops at "no source", as Tamarin 1.10.0
   verifies them: one that sends a received message on under a key, whose decryption
   of the wrapped message closes as in Tamarin (the ordering of the chain's step
   before the logging of the message, then a cycle), and one with asymmetric
-  decryption;
+  decryption. It also proves a lemma over every trace by a plan with two chain steps,
+  which the checker over every trace checks (`checkPlan_sound`): `got_origin` of
+  `chain_origin.spthy`, which mentions `KU`, so that the bridge to non-redundant traces
+  does not apply, and which Tamarin 1.10.0 verifies with the same cases;
 - once a step of the context concludes a `KD`, the search has the moves of the
   criteria for it, among its eager moves: it merges the step with another that
   concludes the same `KD`, orders it before a logging of the term's `KU`, whatever
@@ -779,9 +783,9 @@ What does not exist:
   entered by hand only;
 - no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
   chain of `n` steps is `n` nodes of a plan;
-- `certify_all_traces` and the checker over every trace (`checkPlan`) reject both
-  reductions, although they are sound there: the flag is carried by the criteria's
-  evidence;
+- over every trace, a plan with chains is checked by hand only: `certify_all_traces`'s
+  search proposes neither reduction, and no tactic takes a plan over every trace (the
+  test enters the goal as `certify_all_traces` does and applies `checkPlan_sound`);
 - no condition says when a chain is solved. A leaf with a chain constraint fails the
   solved check (`Failure.openChain`), whatever was done to the chain, and no trace
   is built from it;
@@ -862,7 +866,9 @@ Currently supported:
   logged as the action `KU t` (`kuLog`), a logged `KU t` is reachable
   right after it, with no step in between (`kuFact`, recording
   `Constraint.adjacent`), and a received `In t` was sent by the attacker
-  (`inLog`);
+  (`inLog`), each under a fact about the registry's rules that the frontend decides
+  once per model and both checkers read (`RegistryEvidence`), as the uniqueness of
+  fresh names reads that only `fr` concludes `Fr`;
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
