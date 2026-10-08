@@ -34,6 +34,17 @@ We build it shape-by-shape, factoring out the reusable soundness.  First: the
 depth-0 **collision** shape (`consumes` + `consumes` + `freshUnique` + `contra`),
 which the recursive `checkPlan` will dispatch to and the tactic can call directly.
 
+**Reading nodes.**  A context may record a step as a node (`Constraint.node`), which no reduction
+here reads as such.  Each reads the context through its expansion (`Ctx.expand`, every node
+replaced by its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its
+premises (`premiseAt`, `frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions
+(observations) and its side conditions (sort conditions).  What a node never records (equations,
+orderings, the formulas the reductions open or instantiate, chains) it reads off the context
+itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
+slots and metavariables above its ceilings, so a node stays a node.  The expansion is the context
+until a reduction adds nodes; its soundness is the expansion's (`Ctx.expand_holds`).  `nodeEq`
+reads nodes, and reads the context.
+
 The proofs about these definitions are in `RefutationCheckerSound.lean`.
 -/
 
@@ -158,7 +169,7 @@ exactly mirroring how the hand proof reuses `i`/`j` (and the terms) across
 step's hidden parameters while preserving every old constraint. -/
 def checkConsumesStateReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) : Option (List (Ctx Sig)) :=
-  match (ctx.filterMap fun c => match c with
+  match (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
               if A' = A then some slot else none
           | _ => none).head? with
@@ -181,7 +192,7 @@ def checkConsumesReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   match L with
   | .Fr nPat =>
       -- find an `observed A slot` in `ctx`, reuse its slot
-      match (ctx.filterMap fun c => match c with
+      match (ctx.expand.filterMap fun c => match c with
               | .formula (.atom true (.action A' slot)) =>
                   if A' = A then some slot else none
               | _ => none).head? with
@@ -220,11 +231,11 @@ policy exists to miss the link a later `stepActionEq`/closer needs. -/
 def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (nPat : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
   if E.frFromFresh then
-    if ((slotPairs (ctx.filterMap fun c => match c with
+    if ((slotPairs (ctx.expand.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
           | _ => none)).filter (fun p => p.1 != p.2)).isEmpty then none
     else
-      some [((slotPairs (ctx.filterMap fun c => match c with
+      some [((slotPairs (ctx.expand.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
           | _ => none)).filter (fun p => p.1 != p.2)).map
         (fun p => Constraint.eqIdx p.1 p.2) ++ ctx]
@@ -319,7 +330,7 @@ def actionOriginBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 emitter rules (`actionOriginBranches`). -/
 def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) : Option (List (Ctx Sig)) :=
-  match (ctx.filterMap fun c => match c with
+  match (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
               if A' = A then some slot else none
           | _ => none).head? with
@@ -329,7 +340,8 @@ def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 /-- The `actionOriginAt A slot` reduction: needs `observed A slot` in the context. -/
 def checkActionOriginAtReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if ctx.contains (Constraint.observed A slot) then some (actionOriginBranches registry ctx A slot)
+  if ctx.expand.contains (Constraint.observed A slot) then
+    some (actionOriginBranches registry ctx A slot)
   else none
 
 /-- Conditional evidence for a non-projectable producer.  Every source-rule
@@ -387,37 +399,43 @@ def refinedSourceBranches (ctx : Ctx Sig) (querySlot : TimeMetaId)
     (cases : List (FactSourceCase Sig)) : List (Ctx Sig) :=
   cases.map (fun sourceCase => sourceCase.materialize querySlot ctx)
 
-/-- The `producer F` reduction needs an exact `factInState F slot`.  A resolved
-AND-OR refinement gets the first chance to return its finite source cases; an
-absent refinement, or one that declines this context with `none`, falls back to
-the immediate rules selected by `resolveSources refs F` (`producerBranches`). -/
+/-- **The cases of `producer F`** for the query `factInState F slot` of `ctx`: a resolved AND-OR
+refinement's finite source cases, when it gives some for `ctx`; otherwise the immediate rules
+selected by `resolveSources refs F` (`producerBranches`). -/
+def producerCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
+  match (registry.resolveSources refs F).refined with
+  | some refined =>
+      match refined.alternatives ctx with
+      | some cases => refinedSourceBranches ctx slot cases
+      | none => producerBranches registry refs ctx F slot
+  | none => producerBranches registry refs ctx F slot
+
+/-- The `producer F` reduction needs an exact `factInState F slot`, which it reads through the
+context's expansion (`Ctx.expand`): in the context, or else among the loose records of its nodes.
+Its cases are `producerCases`.  A query only the expansion has is added to the context the cases
+extend, since a source refinement answers a query of the context it is given. -/
 def checkProducerReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
   match consumedSlot? F ctx with
-  | some slot =>
-    match (registry.resolveSources refs F).refined with
-    | some refined =>
-        match refined.alternatives ctx with
-        | some cases => some (refinedSourceBranches ctx slot cases)
-        | none => some (producerBranches registry refs ctx F slot)
-    | none => some (producerBranches registry refs ctx F slot)
-  | none => none
+  | some slot => some (producerCases registry refs ctx F slot)
+  | none =>
+      match consumedSlot? F ctx.expand with
+      | some slot => some (producerCases registry refs (.factInState F slot :: ctx) F slot)
+      | none => none
 
 /-- The `producerAt F slot` reduction: `producer F` for the occurrence `factInState F slot` of
-the context, whichever of the occurrences of `F` it is.  The cases are those of
-`checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
+the context or of its expansion, whichever of the occurrences of `F` it is.  The cases are those
+of `checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
 state has them. -/
 def checkProducerAtReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
   if ctx.contains (Constraint.factInState F slot) then
-    match (registry.resolveSources refs F).refined with
-    | some refined =>
-        match refined.alternatives ctx with
-        | some cases => some (refinedSourceBranches ctx slot cases)
-        | none => some (producerBranches registry refs ctx F slot)
-    | none => some (producerBranches registry refs ctx F slot)
+    some (producerCases registry refs ctx F slot)
+  else if ctx.expand.contains (Constraint.factInState F slot) then
+    some (producerCases registry refs (.factInState F slot :: ctx) F slot)
   else none
 
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
@@ -462,18 +480,18 @@ pattern for both, evaluate identically — adds their per-argument `eqTerm`
 equations to the context. -/
 def checkStepActionEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (A₁ A₂ : GActionPattern Sig) : Option (List (Ctx Sig)) :=
-  match (ctx.filterMap fun c => match c with
+  match (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
               if A' = A₁ then some slot else none
           | _ => none).head?,
-        (ctx.filterMap fun c => match c with
+        (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
               if A' = A₂ then some slot else none
           | _ => none).head? with
   | some s, some t =>
       if decide (s = t) || ctx.contains (.formula (.atom true (.tEq s t)))
           || ctx.contains (.formula (.atom true (.tEq t s))) then
-        match (ctx.filterMap fun c => match c with
+        match (ctx.expand.filterMap fun c => match c with
                 | .ruleAt r u => if u = s ∨ u = t then some (r, u) else none
                 | _ => none).head? with
         | some (r, _) =>
@@ -492,7 +510,7 @@ equation (either orientation) yields the observation with `src` replaced by
 `dst` — a pure, evaluation-preserving rewrite. -/
 def checkRewriteObservedReduction (ctx : Ctx Sig) (A : GActionPattern Sig)
     (src dst : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
-  match (ctx.filterMap fun c => match c with
+  match (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
               if A' = A then some slot else none
           | _ => none).head? with
@@ -509,7 +527,7 @@ by `dst`.  The replacement is sound modulo the registry theory because facts
 are interpreted only after normalization. -/
 def checkRewriteFactReduction (ctx : Ctx Sig) (F : GFactPattern Sig)
     (src dst : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
-  match consumedSlot? F ctx with
+  match consumedSlot? F ctx.expand with
   | none => none
   | some slot =>
       if ctx.contains (Constraint.eqTerm src dst)
@@ -594,7 +612,7 @@ def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEviden
       && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
       && chainLinks registry nPat chain
       && actionConsumesFactCheckCS registry A (chainTop nPat chain) off then
-    match (ctx.filterMap fun c => match c with
+    match (ctx.expand.filterMap fun c => match c with
             | .formula (.atom true (.action A' slot)) =>
                 if A' = A then some slot else none
             | _ => none) with
@@ -608,16 +626,18 @@ def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEviden
 /-- The `splitEq a b` reduction: `?a = ?b` (with the restated facts), or `?a ≠ ?b`. -/
 def checkSplitEqReduction (ctx : Ctx Sig) (a b : TermMetaId) : Option (List (Ctx Sig)) :=
   if a = b then none
-  else some [(Constraint.eqTerm (.metaVar a) (.metaVar b) :: ctx.filterMap (copyWith a b)) ++ ctx,
+  else some [(Constraint.eqTerm (.metaVar a) (.metaVar b) :: ctx.expand.filterMap (copyWith a b))
+      ++ ctx,
              .formula (.atom false (.mEq (.metaVar a) (.metaVar b))) :: ctx]
 
 /-- The case of `splitAtoms` for one identification: its equations, the consumption
-constraints restated over the representatives, and the distinctness of its classes. -/
+constraints restated over the representatives (read off the context's expansion), and the
+distinctness of its classes. -/
 def assignmentBranch (ctx : Ctx Sig) (A : List (TermMetaId × TermMetaId)) : Ctx Sig :=
   let reps := repsOf A
   ((A.filter fun p => decide (p.1 ≠ p.2)).map fun p =>
       Constraint.eqTerm (.metaVar p.1) (.metaVar p.2))
-  ++ ctx.filterMap (copyAssigned A)
+  ++ ctx.expand.filterMap (copyAssigned A)
   ++ (reps.flatMap fun a => (reps.filter fun b => decide (a.val < b.val)).map fun b =>
       Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b))))
   ++ ctx
@@ -629,7 +649,7 @@ def checkSplitAtomsReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   if (ctxEqPairs registry.theory ctx).any (fun p => decide (p = (l, r))) then
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
-    (fittingAssignments registry.theory defs n (negEqs ctx) (freshMetasR defs n ctx)
+    (fittingAssignments registry.theory defs n (negEqs ctx) (freshMetasR defs n ctx.expand)
       (resolveN defs n l) (resolveN defs n r)).map (·.map (assignmentBranch ctx))
   else none
 
@@ -642,9 +662,9 @@ def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRul
 /-- The `conclusionEq F G s t` reduction. -/
 def checkConclusionEqReduction (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : TimeMetaId) :
     Option (List (Ctx Sig)) :=
-  if ctx.contains (.conclusionAt F s) && ctx.contains (.conclusionAt G t)
+  if ctx.expand.contains (.conclusionAt F s) && ctx.expand.contains (.conclusionAt G t)
       && (decide (s = t) || ctx.contains (Constraint.eqIdx s t)) then
-    match ruleAtSlot? ctx s, sourceFactEquations F G with
+    match ruleAtSlot? ctx.expand s, sourceFactEquations F G with
     | some R, some eqs =>
         if (R.rule.conclusions.filter fun fp => (sourceFactEquations fp F).isSome).length = 1
         then some [(eqs.map fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
@@ -729,9 +749,9 @@ def checkInstanceEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (s t : TimeMetaId) : Option (List (Ctx Sig)) :=
   if decide (s = t) ||
       (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val) then
-    match (ruleAtSlot? ctx s).orElse fun _ => ruleAtSlot? ctx t with
+    match (ruleAtSlot? ctx.expand s).orElse fun _ => ruleAtSlot? ctx.expand t with
     | some R =>
-        some [(instanceEquations registry R ctx s t).map
+        some [(instanceEquations registry R ctx.expand s t).map
           (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
     | none => none
   else none
@@ -755,7 +775,7 @@ def checkInstantiateReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     Option (List (Ctx Sig)) :=
   if ctx.contains (.formula φ) then
     let defs := ctxDefs registry.theory ctx
-    match instantiateE registry defs (defs.length + 1) ctx φ σ ρ with
+    match instantiateE registry defs (defs.length + 1) ctx.expand φ σ ρ with
     | some .ff => some []
     | some ψ => some [.formula ψ :: ctx]
     | none => none
@@ -803,7 +823,7 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
     Option (List (Ctx Sig)) :=
   if E.frFromFresh && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
       && chainLinks registry nPat chain then
-    match collideSlots (chainTop nPat chain) off ctx with
+    match collideSlots (chainTop nPat chain) off ctx.expand with
     | s :: rest =>
         match (rest.filter (· ≠ s)).head? with
         | some t => some [Constraint.eqIdx s t :: ctx]

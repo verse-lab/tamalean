@@ -81,15 +81,16 @@ inductive SearchCloser where
   deriving DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
-gives it). -/
+gives it).  A test that is a reflected closer reads the context's expansion (`Ctx.expand`), as
+the kernel's closer does (`NamedCloser.check`): the two are one test (`holds_named`). -/
 def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     SearchCloser → Bool
   | .syntactic =>
       checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
-  | .clashEquation => Checker.clashEquation registry ctx
-  | .openContra => Checker.openContra registry ctx
+  | .clashEquation => Checker.clashEquation registry ctx.expand
+  | .openContra => Checker.openContra registry ctx.expand
   | .sortedClash => Checker.sortedClash registry ctx
-  | .atomDistinct => Checker.atomDistinctClash registry ctx
+  | .atomDistinct => Checker.atomDistinctClash registry ctx.expand
   | .timeGuard => Checker.timeGuardClash registry ctx
   | .order => Checker.orderClash ctx
   | .cyclic => Checker.cyclicOrder ctx
@@ -98,7 +99,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ct
   | .occurs => Checker.occursClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p ctx.expand
       | none => false
 
 /-- The name of the test, as the search calls it. -/

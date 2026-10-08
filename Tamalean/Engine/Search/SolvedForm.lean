@@ -283,40 +283,44 @@ def refinedSourceBranchesA (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : T
     (cases : List (FactSourceCase Sig)) : List (Annotation Sig × Ctx Sig) :=
   cases.map fun c => (.explained ⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot ctx)
 
+/-- `producerCases`, each branch with the instance of its rule or the source case it takes. -/
+def producerCasesA (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Annotation Sig × Ctx Sig) :=
+  match (registry.resolveSources refs F).refined with
+  | some refined =>
+      match refined.alternatives ctx with
+      | some cases => refinedSourceBranchesA ctx F slot cases
+      | none => producerBranchesA registry refs ctx F slot
+  | none => producerBranchesA registry refs ctx F slot
+
 /-- **The branches of a reduction that introduces a step or takes a source case, annotated**:
 `checkReduction`'s branches for `producer`, `producerAt`, `actionOrigin` and `actionOriginAt`,
-each with what it adds to the certificate; `none` for every other reduction, which adds nothing
-to it. -/
+each with what it adds to the certificate, its query read as the checker reads it, through the
+context's expansion; `none` for every other reduction, which adds nothing to it. -/
 def annotatedBranches (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Annotation Sig × Ctx Sig))
   | .producer F =>
       match consumedSlot? F ctx with
-      | some slot =>
-        match (registry.resolveSources refs F).refined with
-        | some refined =>
-            match refined.alternatives ctx with
-            | some cases => some (refinedSourceBranchesA ctx F slot cases)
-            | none => some (producerBranchesA registry refs ctx F slot)
-        | none => some (producerBranchesA registry refs ctx F slot)
-      | none => none
+      | some slot => some (producerCasesA registry refs ctx F slot)
+      | none =>
+          match consumedSlot? F ctx.expand with
+          | some slot => some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
+          | none => none
   | .producerAt F slot =>
       if ctx.contains (Constraint.factInState F slot) then
-        match (registry.resolveSources refs F).refined with
-        | some refined =>
-            match refined.alternatives ctx with
-            | some cases => some (refinedSourceBranchesA ctx F slot cases)
-            | none => some (producerBranchesA registry refs ctx F slot)
-        | none => some (producerBranchesA registry refs ctx F slot)
+        some (producerCasesA registry refs ctx F slot)
+      else if ctx.expand.contains (Constraint.factInState F slot) then
+        some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
       else none
   | .actionOrigin A =>
-      match (ctx.filterMap fun c => match c with
+      match (ctx.expand.filterMap fun c => match c with
               | .formula (.atom true (.action A' slot)) =>
                   if A' = A then some slot else none
               | _ => none).head? with
       | none => none
       | some slot => some (actionOriginBranchesA registry ctx A slot)
   | .actionOriginAt A slot =>
-      if ctx.contains (Constraint.observed A slot) then
+      if ctx.expand.contains (Constraint.observed A slot) then
         some (actionOriginBranchesA registry ctx A slot)
       else none
   | _ => none
@@ -350,6 +354,20 @@ theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
       refinedSourceBranches ctx querySlot cases := by
   simp [refinedSourceBranchesA, refinedSourceBranches]
 
+theorem producerCasesA_ctx (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (slot : TimeMetaId) :
+    (producerCasesA registry refs ctx F slot).map (·.2) =
+      producerCases registry refs ctx F slot := by
+  unfold producerCasesA producerCases
+  cases (registry.resolveSources refs F).refined with
+  | none => simp only [producerBranchesA_ctx]
+  | some refined =>
+      simp only
+      split
+      · next cases h => simp only [h, refinedSourceBranchesA_ctx]
+      · next h => simp only [h, producerBranchesA_ctx]
+
 /-- **The annotated branches are the checker's**: without the annotations, they are the branches
 `checkReduction` computes.  This pins the copies above to `producerBranches`,
 `actionOriginBranches` and `refinedSourceBranches`: a change to one of them that the copy does
@@ -362,48 +380,34 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
   cases r <;> simp only [annotatedBranches, reduceCtorEq] at h
   case producer F =>
     simp only [checkReduction, checkProducerReduction]
-    cases hs : consumedSlot? F ctx with
-    | none => simp only [hs, reduceCtorEq] at h
-    | some slot =>
-      simp only [hs] at h ⊢
-      cases hr : (registry.resolveSources refs F).refined with
-      | none =>
-          simp only [hr] at h ⊢
-          cases h
-          simp only [producerBranchesA_ctx]
-      | some refined =>
-          simp only [hr] at h ⊢
-          cases ha : refined.alternatives ctx with
-          | none =>
-              simp only [ha] at h ⊢
-              cases h
-              simp only [producerBranchesA_ctx]
-          | some cases =>
-              simp only [ha] at h ⊢
-              cases h
-              simp only [refinedSourceBranchesA_ctx]
+    split at h
+    · rename_i slot hs
+      simp only [hs]
+      cases h
+      rw [producerCasesA_ctx]
+    · rename_i hs
+      simp only [hs]
+      split at h
+      · rename_i slot hs'
+        simp only [hs']
+        cases h
+        rw [producerCasesA_ctx]
+      · cases h
   case producerAt F slot =>
     simp only [checkReduction, checkProducerAtReduction]
     split at h
-    · next hc =>
-        simp only [hc, ↓reduceIte]
-        cases hr : (registry.resolveSources refs F).refined with
-        | none =>
-            simp only [hr] at h ⊢
-            cases h
-            simp only [producerBranchesA_ctx]
-        | some refined =>
-            simp only [hr] at h ⊢
-            cases ha : refined.alternatives ctx with
-            | none =>
-                simp only [ha] at h ⊢
-                cases h
-                simp only [producerBranchesA_ctx]
-            | some cases =>
-                simp only [ha] at h ⊢
-                cases h
-                simp only [refinedSourceBranchesA_ctx]
-    · cases h
+    · rename_i hc
+      simp only [hc, ↓reduceIte]
+      cases h
+      rw [producerCasesA_ctx]
+    · rename_i hc
+      simp only [hc, Bool.false_eq_true, ↓reduceIte]
+      split at h
+      · rename_i hc'
+        simp only [hc', ↓reduceIte]
+        cases h
+        rw [producerCasesA_ctx]
+      · cases h
   case actionOrigin A =>
     simp only [checkReduction, checkActionOriginReduction]
     split at h
