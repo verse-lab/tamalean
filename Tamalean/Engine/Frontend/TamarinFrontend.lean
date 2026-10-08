@@ -18,7 +18,8 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
-its redundancy criteria and its default sources: for a model without an equational builtin
+the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), its
+redundancy criteria and its default sources: for a model without an equational builtin
 whose registry checks pass, the sources derived from the registry (`emitDerivedSources`); for a
 model over multiset union, the sources of the exposure analysis (`emitExposureSources`).  For
 any other registry it records why as a `SourcesDiagnostic` instance, and logs it only under
@@ -1002,11 +1003,8 @@ construction gives the same eager splitting (`Builtin.normalEvidence_sound`).  A
 neither has the merges alone (`Builtin.mergeEvidence`).  With union elements the evidence also
 splits a logged `KU` of a union into its elements' (`Builtin.unionEvidence`).
 
-The evidence also records, for a registry in which only the rule that receives an output and the
-deconstruction rules conclude `KD` (`{registry}KdFromOutputs`, which the kernel decides here), that
-fact: a `KD` of such a model is the end of a chain of deconstruction steps from a received
-output.  That fact is about the registry and not about the criteria, so the evidence records it
-whichever criteria the model has, union elements included. -/
+The facts about the registry's rules are not the criteria's: `emitRegistryEvidence` registers
+them. -/
 def emitRedundancyCriteria (registry : String) (split : String × String × String × String)
     (normal? : Option (String × String × String) := none)
     (union? : Option (String × String) := none) : CommandElabM Unit := do
@@ -1037,11 +1035,6 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let merges := s!"{registry}_mergeFacts"
   emitCmd (s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} :=\n" ++
     "  ⟨by decide +kernel, by decide +kernel⟩")
-  let chainsName := s!"{registry}KdFromOutputs"
-  let chains ← tryEmitCmd
-    (s!"def {chainsName} : Tamalean.Core.KdFromOutputs {registry} :=\n" ++
-      "  ⟨by decide +kernel⟩")
-  let chainsOpt := if chains then s!" (chains := some {chainsName})" else ""
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
   -- A model with normal construction fails it (its theory cancels), and does not try.
@@ -1067,20 +1060,18 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       else s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}"))
   let (evidence, sound) :=
     if union then
-      (s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}{chainsOpt}",
-        s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}{chainsOpt}")
+      (s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}",
+        s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}")
     else if splits then
-      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}{chainsOpt}",
-        s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}" ++
-          chainsOpt)
+      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
+        s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
     else if normal then
-      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}{chainsOpt}",
+      (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
         s!"Tamalean.Core.Builtin.normalEvidence_sound {registry} [{head}] {normalName} " ++
-          s!"{merges}{baseOpts}{chainsOpt}")
+          s!"{merges}{baseOpts}")
     else
-      (s!"Tamalean.Core.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}{chainsOpt}",
-        s!"Tamalean.Core.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}" ++
-          chainsOpt)
+      (s!"Tamalean.Core.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
+        s!"Tamalean.Core.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++
@@ -1114,6 +1105,23 @@ private def kernelBool? (e : Expr) : MetaM (Option Bool) := do
       if v.isConstOf ``Bool.false then return some false
       return none
   | .error _ => return none
+
+/-- **The registry's evidence** (`RegistryEvidence`): the facts about its rules that the checkers
+read, decided once here.  Each check (`GRuleRegistry.kdFromOutputsB`, `kuLoggedB`,
+`kuConcludedB`, `inOnlyFromSendB`, `frFromFreshB`) is evaluated by the kernel, and the instance
+`{registry}Evidence` records the results as literals (`RegistryEvidence.decided`), whose side
+condition `decide +kernel` checks again for the ones that are `true`.  A check the kernel cannot
+evaluate is recorded `false`, which only turns its reductions off.  So no reduction evaluates a
+check where a plan is checked, and both checkers, over every trace and over non-redundant traces,
+read the same facts. -/
+def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
+  let checks := ["kdFromOutputsB", "kuLoggedB", "kuConcludedB", "inOnlyFromSendB", "frFromFreshB"]
+  let values ← checks.mapM fun c => do
+    let v? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.{c}")
+    pure (v? == some true)
+  let lits := " ".intercalate (values.map toString)
+  emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
+    s!"  Tamalean.Core.RegistryEvidence.decided {registry} {lits} (by decide +kernel)")
 
 /-- **No derived sources for `registry`**, since `why`: register the reason as the registry's
 `SourcesDiagnostic`, for `certify`'s reports, and log it if `tamalean.sourcesInfo` is set. -/
@@ -1321,9 +1329,9 @@ destructor equations (`RTheory.withDestructors`) on top of it, and the ground eq
 * `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
   same rules.
 
-Each registry gets its `ModuloTheory` and `HasRedundancyCriteria` instances.  The ground
-equations are neither destructors nor `axioms` (so they give no destruction rule), and their
-symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
+Each registry gets its `ModuloTheory`, `RegistryEvidence` and `HasRedundancyCriteria` instances.
+The ground equations are neither destructors nor `axioms` (so they give no destruction rule), and
+their symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
 re-checked by `decide`. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (attackerRules ruleNames : String) : CommandElabM Unit := do
@@ -1363,6 +1371,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (fun _ => rfl) (fun _ => rfl)")
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
+  -- the facts about each registry's rules, decided once
+  emitRegistryEvidence "baseRegistry"
+  emitRegistryEvidence "registry"
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory")
@@ -1558,6 +1569,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)"
+  -- The facts about its rules that the checkers read, decided once.
+  emitRegistryEvidence "registry"
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,

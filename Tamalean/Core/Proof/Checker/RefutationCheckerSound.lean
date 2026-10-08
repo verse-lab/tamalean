@@ -8,6 +8,7 @@ import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Proof.Checker.InstantiateSound
 import Tamalean.Core.Proof.Invariants.KuLogSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Normalized.FreshnessSound
@@ -1853,7 +1854,7 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig)
       exact (Constraint.holds_normalizeTv registry dt tv iv c).mp (henv _ hc)
 
 /-- **`actionOrigin` soundness**: the newest observation of `A`. -/
-theorem actionOrigin_sound (registry : GRuleRegistry Sig)
+theorem actionOrigin_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (A : GActionPattern Sig) (ctxs : List (Ctx Sig))
@@ -1873,7 +1874,7 @@ theorem actionOrigin_sound (registry : GRuleRegistry Sig)
     exact actionOriginBranches_sound registry htr ctx A slot (observed_slot_mem hhd) tv iv henv
 
 /-- **`actionOriginAt` soundness**: the observation of `A` at the named slot. -/
-theorem actionOriginAt_sound (registry : GRuleRegistry Sig)
+theorem actionOriginAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
@@ -1891,7 +1892,7 @@ theorem actionOriginAt_sound (registry : GRuleRegistry Sig)
 /-- **`splitEq` soundness**: excluded middle on `?a = ?b` modulo the theory; in the equal
 branch, the restated facts hold because replacing `a` by `b` changes no normalized
 evaluation. -/
-theorem splitEq_sound (registry : GRuleRegistry Sig)
+theorem splitEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (a b : TermMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitEq a b) = some ctxs)
@@ -1921,7 +1922,7 @@ theorem splitEq_sound (registry : GRuleRegistry Sig)
 /-- **`splitAtoms` soundness**: the valuation identifies the nonces of `l = r` in one of the
 fitting ways (`fittingAssignments_sound`); that case's equations, restated facts and
 distinctness atoms hold. -/
-theorem splitAtoms_sound (registry : GRuleRegistry Sig)
+theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitAtoms l r) = some ctxs)
@@ -1971,7 +1972,7 @@ theorem sourceFactEquations_isSome_of_shared {F G fp : GFactPattern Sig}
 
 /-- **`conclusionEq` soundness**: the step at `#s = #t` fired one rule instance; its only
 conclusion of `F`'s shape is both `F` and `G`, so their arguments agree modulo the theory. -/
-theorem conclusionEq_sound (registry : GRuleRegistry Sig)
+theorem conclusionEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
@@ -2133,7 +2134,7 @@ theorem actionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
 of the rule `R` under one valuation.  Two premises recorded at them that `onePattern` gives one
 premise pattern of `R` are both that pattern's value, so their arguments agree modulo the
 theory; likewise two actions, and two conclusions. -/
-theorem instanceEq_sound (registry : GRuleRegistry Sig)
+theorem instanceEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt)
     (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
@@ -2258,7 +2259,7 @@ theorem instanceEq_sound (registry : GRuleRegistry Sig)
 
 /-- **`splitNotBefore` soundness**: two time points one of which is not before the other are
 one, or in the other order. -/
-theorem splitNotBefore_sound (registry : GRuleRegistry Sig)
+theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.splitNotBefore i j) = some ctxs)
@@ -2334,7 +2335,7 @@ private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetaile
 
 /-- **`consumerCollide` soundness**: two steps consuming instances of a certified chain top
 that agree below `off` coincide (`chainConsumersCollide`). -/
-theorem consumerCollide_sound (registry : GRuleRegistry Sig)
+theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
@@ -2365,7 +2366,7 @@ theorem consumerCollide_sound (registry : GRuleRegistry Sig)
       obtain ⟨vt, hvt, ht, htmem⟩ := collideSlots_sound registry henv hlin
         (s := t) (by rw [hsl]; exact List.mem_cons_of_mem _ (List.mem_of_mem_filter htin))
       have heq : iv s = iv t :=
-        chainConsumersCollide registry (GRuleRegistry.frFromFresh_of_B hwfB) hnoff htr hfu tv
+        chainConsumersCollide registry (RegistryEvidence.frFromFresh_sound hwfB) hnoff htr hfu tv
           chain hlinks vs vt hvs hvt hs ht hsmem htmem
       refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
       intro c hc'
@@ -2539,7 +2540,7 @@ the traces `NR` keeps.  A successful checked AND-OR refinement
 supplies one realised materialized source case.  If no refinement is attached,
 or its reducer declines this context, soundness falls back to
 `producerBranches_soundOn`. -/
-theorem producer_soundOn (registry : GRuleRegistry Sig)
+theorem producer_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
     (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -2585,7 +2586,7 @@ theorem producer_soundOn (registry : GRuleRegistry Sig)
 
 /-- **`producer` dispatch soundness over every trace**, for sources certified over every trace:
 `producer_soundOn` for the predicate that keeps every trace. -/
-theorem producer_sound (registry : GRuleRegistry Sig)
+theorem producer_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
@@ -2694,7 +2695,7 @@ theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
 of one symbol under the gate has equal arguments modulo the theory
 (`sharpTermGate_decompose`); any other is read after the context's definitions are substituted
 (`decomposeResolved_sound`). -/
-theorem decomposeTermEq_sound (registry : GRuleRegistry Sig)
+theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry refs ctx (.decomposeTermEq lhs rhs) = some ctxs)
@@ -2722,7 +2723,7 @@ theorem decomposeTermEq_sound (registry : GRuleRegistry Sig)
 
 /-- **`producerAt` soundness**, on a valid trace `NR` keeps, for sources certified over the
 traces `NR` keeps: `producer_soundOn`, for the occurrence of the fact at the named slot. -/
-theorem producerAt_soundOn (registry : GRuleRegistry Sig)
+theorem producerAt_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
     (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -2762,7 +2763,7 @@ theorem producerAt_soundOn (registry : GRuleRegistry Sig)
 
 /-- **`producerAt` soundness over every trace**, for sources certified over every trace:
 `producerAt_soundOn` for the predicate that keeps every trace. -/
-theorem producerAt_sound (registry : GRuleRegistry Sig)
+theorem producerAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
@@ -2860,7 +2861,7 @@ private theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
 
 /-- **Reduction soundness on a valid trace `NR` keeps**, for sources certified over the traces
 `NR` keeps.  Only the `producer` and `producerAt` arms read the sources' certificate, and `hn`. -/
-theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
+theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
     (hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -2991,8 +2992,12 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
   | kuUnique t i j => simp [checkReduction] at hred
   | kdUnique t i j => simp [checkReduction] at hred
   | kdBeforeKu t i j => simp [checkReduction] at hred
-  | kdSource u s => simp [checkReduction] at hred
-  | chainStep t c u s => simp [checkReduction] at hred
+  | kdSource u s =>
+      exact checkKdSourceReduction_sound registry htr ctx u s ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
+  | chainStep t c u s =>
+      exact checkChainStepReduction_sound registry htr ctx t c u s ctxs
+        (by simpa [checkReduction] using hred) ⟨tv, iv, henv⟩
   | openExistsMsg φ =>
       simp only [checkReduction, checkOpenExistsMsg] at hred
       split_ifs at hred with hm
@@ -3113,7 +3118,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
         · simp only [ite_eq_right hcond] at hred; exact absurd hred (by simp)
   | freshUnique nPat =>
     simp only [checkReduction, checkFreshUniqueReduction] at hred
-    by_cases hwfB : registry.frFromFreshB = true
+    by_cases hwfB : RegistryEvidence.frFromFresh (registry := registry) = true
     · rw [ite_eq_left hwfB] at hred
       -- the slots with `frPremise n' ·` for an `n'` naming the same nonce as `nPat`
       have hfslots : ∀ u, u ∈ (ctx.filterMap fun c => match c with
@@ -3163,7 +3168,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
             simpa [GFactPattern.evalT, registry.theory.normFact_eq,
               GFact.mapTerms, GFactPattern.eval] using htmem'
           have heq : iv p.1 = iv p.2 :=
-            fresh_consumed_unique (registry.frFromFresh_of_B hwfB) htr hfu hsl htl
+            fresh_consumed_unique (RegistryEvidence.frFromFresh_sound hwfB) htr hfu hsl htl
               hsmem htmem
           by_cases hst : p.1.val ≤ p.2.val
           · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
@@ -3448,7 +3453,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
       simp at hred
   | chainUnique A nPat chain off =>
     simp only [checkReduction, checkChainUniqueReduction] at hred
-    by_cases hgate : (registry.frFromFreshB
+    by_cases hgate : (RegistryEvidence.frFromFresh (registry := registry)
         && decide (metaCeil A.metas ≤ off)
         && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
         && chainLinks registry nPat chain
@@ -3515,7 +3520,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
           have hobT : dt.actionAtIdx (A.evalT registry.theory tv) (iv t) :=
             henv _ htmem
           have heq : iv s = iv t :=
-            chainCollisionCS_sound registry (GRuleRegistry.frFromFresh_of_B hwfB)
+            chainCollisionCS_sound registry (RegistryEvidence.frFromFresh_sound hwfB)
               hoffA hoffA hnoff hlinks hca hca htr hfu tv hoaT hobT
           refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, ?_⟩
           intro c hc'
@@ -3532,7 +3537,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig)
 
 /-- **Reduction soundness over every trace**, for sources certified over every trace:
 `checkReduction_soundOn` for the predicate that keeps every trace. -/
-theorem checkReduction_sound (registry : GRuleRegistry Sig)
+theorem checkReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
@@ -3547,7 +3552,7 @@ packaged for tactic use: to refute a realised context it suffices to refute *eve
 successor case the reduction produces.  This is exactly the composition
 `checkPlanList_sound` performs at a `reduce` node, exposed so an interactive tactic
 can apply one reduction and hand each successor context back as a subgoal. -/
-theorem checkReduction_step (registry : GRuleRegistry Sig)
+theorem checkReduction_step (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
@@ -3739,7 +3744,7 @@ theorem checkCloserT_contra_sound (registry : GRuleRegistry Sig)
 /-- Pruned-branch soundness: a realized context still realizes one of the *surviving*
 branches — the dropped ones are contra-closable, hence unrealizable
 (`checkCloser_contra_sound`). -/
-theorem checkReductionPruned_sound (registry : GRuleRegistry Sig)
+theorem checkReductionPruned_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
@@ -3778,7 +3783,7 @@ a plan in a *realised* context, that context is inconsistent (`False`).
 * `reduce r cases`: `checkReduction` produces *some* realised case-context
   (`checkReduction_sound`, `∃`), and since `checkPlanList` accepted every case, the
   IH (`checkPlanList_sound`) closes that realised one. -/
-theorem checkPlan_sound (registry : GRuleRegistry Sig)
+theorem checkPlan_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ∀ (plan : Plan Sig) (ctx : Ctx Sig),
@@ -3806,7 +3811,7 @@ the branch of the rule that actually fired); the realised context's paired plan 
 accepted, so `checkPlan_sound` on it derives `False`.  Recurses structurally through
 the lists to locate the realised branch; the length match keeps `ctxs`/`cases`
 aligned so the realised context always has a paired plan. -/
-theorem checkPlanList_sound (registry : GRuleRegistry Sig)
+theorem checkPlanList_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ∀ (ctxs : List (Ctx Sig)) (cases : List (Plan Sig)),

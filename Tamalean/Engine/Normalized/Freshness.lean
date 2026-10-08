@@ -8,8 +8,10 @@ import Tamalean.Engine.Normalized.Registry
 The decidable checks of a registry's freshness discipline: `GRuleRegistry.frFromFreshB` (a registry
 concludes `Fr` facts and logs the built-in `Fresh` action only by copies of the `fr` rule, with
 `GProtocolRule.isFrShapeB`), the property `GRuleRegistry.frFromFresh` it decides, and
-`GRuleRegistry.freshPayloadCheck` (every `Fr(p)` conclusion carries `isFresh(p)`).  The proofs about
-these definitions are in `FreshnessSound.lean`.
+`GRuleRegistry.freshPayloadCheck` (every `Fr(p)` conclusion carries `isFresh(p)`).  That the check
+decides the property (`frFromFresh_of_B`) is proved here, since the registry's evidence takes it
+(`RegistryEvidence.ofChecks`); the other proofs about these definitions are in
+`FreshnessSound.lean`.
 -/
 
 namespace Tamalean.Core
@@ -61,6 +63,20 @@ def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) : Bool :=
       match ap with
       | .Fresh p => lr.rule.isFrShapeB p
       | _ => true)
+
+/-- The check decides the discipline. -/
+theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
+    (h : registry.frFromFreshB = true) : registry.frFromFresh := by
+  intro lr hlr p hp
+  have h1 := (List.all_eq_true.mp h) lr hlr
+  simp only [Bool.and_eq_true] at h1
+  have h2 : lr.rule.isFrShapeB p = true := by
+    rcases hp with hp | hp
+    · exact (List.all_eq_true.mp h1.1) (GFactPattern.Fr p) hp
+    · exact (List.all_eq_true.mp h1.2) (GActionPattern.Fresh p) hp
+  simp only [GProtocolRule.isFrShapeB, Bool.and_eq_true, List.isEmpty_iff,
+    decide_eq_true_eq] at h2
+  exact ⟨h2.1.1.1, h2.1.1.2, h2.1.2, h2.2⟩
 
 /-! ## Fresh payloads -/
 

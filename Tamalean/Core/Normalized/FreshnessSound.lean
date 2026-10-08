@@ -40,19 +40,6 @@ namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
-    (h : registry.frFromFreshB = true) : registry.frFromFresh := by
-  intro lr hlr p hp
-  have h1 := (List.all_eq_true.mp h) lr hlr
-  simp only [Bool.and_eq_true] at h1
-  have h2 : lr.rule.isFrShapeB p = true := by
-    rcases hp with hp | hp
-    · exact (List.all_eq_true.mp h1.1) (GFactPattern.Fr p) hp
-    · exact (List.all_eq_true.mp h1.2) (GActionPattern.Fresh p) hp
-  simp only [GProtocolRule.isFrShapeB, Bool.and_eq_true, List.isEmpty_iff,
-    decide_eq_true_eq] at h2
-  exact ⟨h2.1.1.1, h2.1.1.2, h2.1.2, h2.2⟩
-
 /-- **Every registry built the standard way passes `frFromFresh`**: the default attacker rules,
 then rules of protocol role.  The `tamarin_theory` command emits its registries in this shape
 (`rules := defaultAttackerRules … ++ [the model's rules]`, every model rule of role

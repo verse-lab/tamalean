@@ -196,9 +196,7 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       | some _ => exact ⟨⟨⟨⟨⟨trivial, hp⟩, hfn rfl⟩, hmu⟩, hmd⟩, hdf rfl⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
-(`Builtin.evidence`), which is the data the search and `certify` run with, up to the fact about
-the registry that the evidence of a model may record too (`CriteriaData.kdChains`), which
-`nonRedundantB` does not read. -/
+(`Builtin.evidence`), which is the data the search and `certify` run with. -/
 theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     {fresh : Option (FreshNames.Requirements registry)}

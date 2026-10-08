@@ -12,7 +12,9 @@ import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Proof.Checker.Refutation
 import Tamalean.Engine.Proof.Checker.NodeEq
+import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Theory.DestructorConservative
@@ -215,9 +217,9 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
 slots consuming `Fr nPat` (`fresh_consumed_unique`, pairwise; the patterns compared by
 `sameNonce`) — the whole equivalence class in one application, so no pair-selection
 policy exists to miss the link a later `stepActionEq`/closer needs. -/
-def checkFreshUniqueReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (nPat : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
-  if registry.frFromFreshB then
+def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+  if E.frFromFresh then
     if ((slotPairs (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
           | _ => none)).filter (fun p => p.1 != p.2)).isEmpty then none
@@ -584,10 +586,10 @@ def checkOpenExistsFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
 /-- The `chainUnique A nPat chain off` reduction: two observations of `A`
 collide through a certified linear lineage bottoming at `Fr nPat`
 (`chainCollision_sound`) — adds their `eqIdx`. -/
-def checkChainUniqueReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
+def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (ctx : Ctx Sig) (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
     (chain : List (GFactPattern Sig)) (off : Nat) : Option (List (Ctx Sig)) :=
-  if registry.frFromFreshB
+  if E.frFromFresh
       && decide (metaCeil A.metas ≤ off)
       && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
       && chainLinks registry nPat chain
@@ -796,10 +798,10 @@ def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List Tim
     | _ => none
 
 /-- The `consumerCollide nPat chain off` reduction. -/
-def checkConsumerCollideReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat) :
+def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat) :
     Option (List (Ctx Sig)) :=
-  if registry.frFromFreshB && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
+  if E.frFromFresh && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
       && chainLinks registry nPat chain then
     match collideSlots (chainTop nPat chain) off ctx with
     | s :: rest =>
@@ -813,8 +815,13 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
 (`checkConsumes…`/`actionOrigin_sound`/`producer_sound` and the inline
-`freshUnique`) mirror this split. -/
-def checkReduction (registry : GRuleRegistry Sig)
+`freshUnique`) mirror this split.
+
+The arms that need a fact about the registry's rules read it from the registry's evidence `E`
+(`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
+fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` comes from
+(`kdSource`). -/
+def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Ctx Sig))
   | .consumes A L off => checkConsumesReduction registry ctx A L off
@@ -849,9 +856,9 @@ def checkReduction (registry : GRuleRegistry Sig)
   | .kuUnique _ _ _ => none
   | .kdUnique _ _ _ => none
   | .kdBeforeKu _ _ _ => none
-  -- sound on every valid trace, and checked over non-redundant traces only (`checkReductionR`)
-  | .kdSource _ _ => none
-  | .chainStep _ _ _ _ => none
+  -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
+  | .kdSource u s => checkKdSourceReduction registry ctx u s
+  | .chainStep t c u s => checkChainStepReduction registry ctx t c u s
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and
@@ -1116,7 +1123,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
 /-- `checkReduction` with the trivially-contradictory branches removed: a branch the
 syntactic contra closer already discharges needs no sub-plan — the checker infers it.
 This is the branch list `checkPlan` pairs sub-plans against. -/
-def checkReductionPruned (registry : GRuleRegistry Sig)
+def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
   (checkReduction registry refs ctx r).map
@@ -1135,7 +1142,7 @@ function, which recurses on `cases` directly (so each sub-`plan` is a subterm).
 mutual
 /-- The structural plan checker (see the note above). `refs` supplies optional
 source-refinement schemas; an empty list uses conservative raw sources. -/
-def checkPlan (registry : GRuleRegistry Sig)
+def checkPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close c => checkCloserT registry ctx c
   | .reduce r cases =>
@@ -1145,7 +1152,7 @@ def checkPlan (registry : GRuleRegistry Sig)
           ctxs.length == cases.length && checkPlanList registry refs ctxs cases
 /-- Companion of `checkPlan`: zip the per-case contexts `ctxs` against the
 sub-plans `cases` (recursing structurally on `cases`) and check each pair. -/
-def checkPlanList (registry : GRuleRegistry Sig)
+def checkPlanList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) :
     List (Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true

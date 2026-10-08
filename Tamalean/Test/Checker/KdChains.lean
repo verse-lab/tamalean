@@ -12,10 +12,11 @@ import Tamalean.Test.Spthy.DeepDestructors
 
 Tamarin solves a `KD` premise by a chain goal: the premise is the end of a path of
 deconstruction steps that starts at the `KD` a received output gives (`solvePremise` and
-`solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`).  The checker over
-non-redundant traces has the constraint (`Constraint.kdChain`) and the two reductions
-(`Reduction.kdSource`, `Reduction.chainStep`, `Tamalean/Engine/Proof/Checker/KdChains.lean`).
-The search proposes neither: here they are applied by hand.
+`solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`).  Both checkers, over every
+trace and over non-redundant traces, have the constraint (`Constraint.kdChain`) and the two
+reductions (`Reduction.kdSource`, `Reduction.chainStep`,
+`Tamalean/Engine/Proof/Checker/KdChains.lean`).  The search proposes neither: here they are
+applied by hand.
 
 Two small Tamarin models, each read from its `.spthy` file, on which the derived sources
 decline (a received message forwarded below a constructor; a decryption key that is no argument
@@ -30,15 +31,17 @@ of its ciphertext), so that `certify` stops at "no source" on both:
 What is checked here:
 
 * **the registry fact** (`GRuleRegistry.kdFromOutputsB`): on registries of the corpus, by the
-  kernel, and that it fails on a registry with one more rule that concludes `KD`; the flag the
-  frontend registers for it, also in the evidence of a model over multiset union;
+  kernel, and that it fails on a registry with one more rule that concludes `KD`; the registry's
+  evidence that the frontend registers records it (`RegistryEvidence.kdFromOutputs`), whatever
+  the model's criteria, union elements included;
 * **the constraint on a trace** (`Witness.chainB`, the arm of `Constraint.holdsB`): on the
   attack on `secret_no_escape`, a chain of one step, chains that end at their start, and chains
   the trace does not have;
 * **the two reductions' cases**, pinned: the receiving step of `kdSource`; for `chainStep`, the
   case in which the chain ends and the case of the one rule that applies, with the step's rule,
   premises, conclusion and orderings; that every rule is a case when the chain starts at a
-  message variable; and that the checker over every trace rejects both;
+  message variable; that both checkers accept both with the same cases, and that `kdSource`
+  needs the registry fact;
 * **the cases against the trace**: the context `kdSource` and then `chainStep` leave is realized
   by the attack, under valuations written by hand (`Witness.realizesB`, by the kernel);
 * **the criteria on a chain's steps**: the merge of two steps that conclude one `KD`
@@ -92,17 +95,14 @@ example : Tamalean.Test.Frontend.Builtins.FbMset.registry.kdFromOutputsB = true 
 section
 open Tamalean.Test.Frontend.Builtins
 
-/-- A model over multiset union registers the evidence of the union criteria
-(`Builtin.unionEvidence`: union elements on top of pairing and the merges), and that evidence
-records the fact too: the fact is about the registry and not about the criteria, and the union
-deconstruction (`d_mun`) has the shape of a deconstruction rule. -/
+/-- A model over multiset union has the criteria of unions (`Builtin.unionCriteria`: union
+elements on top of pairing and the merges), and its registry's evidence records the fact: the
+fact is about the registry and not about the criteria, and the union deconstruction (`d_mun`) has
+the shape of a deconstruction rule. -/
 example : HasRedundancyCriteria.criteria (registry := FbMset.registry) =
     Builtin.unionCriteria FbMset.registry [FbMset.registryPairingHead] FbMset.Fun.mun
       FbMset.registryUnionElements := rfl
-example : ReductionEvidence.kdChains
-    (R := HasRedundancyCriteria.criteria (registry := FbMset.registry)) = true := by decide
-example : (HasRedundancyCriteria.criteria (registry := FbMset.registry)).checkerData.kdChains =
-    true := by decide +kernel
+example : RegistryEvidence.kdFromOutputs (registry := FbMset.registry) = true := rfl
 
 end
 
@@ -114,11 +114,17 @@ private abbrev D : CriteriaData S := criteria.checkerData
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 
-/-- The frontend decided the fact for the registry, and the evidence of its criteria records
-it. -/
-example : registry.kdFromOutputsB = true := registryKdFromOutputs.ok
-example : ReductionEvidence.kdChains (R := criteria) = true := by decide
-example : D.kdChains = true := by decide +kernel
+/-- The frontend decided the fact for the registry, and its evidence records it, as a literal. -/
+example : RegistryEvidence.kdFromOutputs (registry := registry) = true := rfl
+example : registry.kdFromOutputs :=
+  RegistryEvidence.kdFromOutputs_sound (registry := registry) rfl
+
+/-- The registry's evidence without the fact. -/
+@[instance_reducible]
+private def noFact : RegistryEvidence registry where
+  __ := registryEvidence
+  kdFromOutputs := false
+  kdFromOutputs_sound := nofun
 
 /-- A rule that concludes `KD` and is neither `irecv` nor a deconstruction: `[KU x] --> [KD x]`. -/
 private def leak : GLawfulProtocolRule S :=
@@ -149,12 +155,16 @@ example : checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨0⟩) =
 /-- It needs the `KD` in a state of the context… -/
 example : checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨1⟩) = none := by decide +kernel
 
-/-- …and the registry fact: without the flag it is rejected… -/
-example : checkReductionR registry [] { D with kdChains := false } kdCtx (.kdSource (mv 0) ⟨0⟩) =
-    none := by decide +kernel
+/-- …and the registry fact: without it, it is rejected. -/
+example : @checkReductionR S registry noFact [] D kdCtx (.kdSource (mv 0) ⟨0⟩) = none := by
+  decide +kernel
 
-/-- …as it is by the checker over every trace, which has no evidence. -/
-example : checkReduction registry [] kdCtx (.kdSource (mv 0) ⟨0⟩) = none := by decide +kernel
+/-- **The checker over every trace has it too**, with the same case: it needs the registry fact,
+not the criteria. -/
+example : checkReduction registry [] kdCtx (.kdSource (mv 0) ⟨0⟩) =
+    checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨0⟩) := by decide +kernel
+example : @checkReduction S registry noFact [] kdCtx (.kdSource (mv 0) ⟨0⟩) = none := by
+  decide +kernel
 
 /-- A chain from `KD(senc(?0, ?1))` at `#0` to `KD(?2)` before `#1`. -/
 private def chainCtx : Ctx S := [.kdChain (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩]
@@ -189,12 +199,15 @@ example : (checkReductionPrunedR registry [] D
     (.chainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.length) = some 1 := by
   decide +kernel
 
-/-- The checker over every trace rejects the step, and so does the one over non-redundant traces
-without the flag. -/
+/-- The checker over every trace takes the step with the same cases, and the step needs no fact
+about the registry. -/
 example : checkReduction registry [] chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
-    none := by decide +kernel
-example : checkReductionR registry [] { D with kdChains := false } chainCtx
-    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) = none := by decide +kernel
+    checkReductionR registry [] D chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
+  decide +kernel
+example : @checkReduction S registry noFact [] chainCtx
+    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
+    checkReduction registry [] chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
+  decide +kernel
 
 /-! ### The equation of two patterns -/
 
@@ -722,7 +735,7 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkPlanLeavesR_sound,
       ``Tamalean.Core.Refutation.Checker.checkPlanR_sound,
-      ``Tamalean.Core.Builtin.evidence_kdChains, ``Tamalean.Core.Builtin.evidence_sound] do
+      ``Tamalean.Core.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
