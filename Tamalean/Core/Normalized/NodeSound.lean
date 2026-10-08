@@ -29,6 +29,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Normalized evaluation reads a valuation through its normal forms -/
 
@@ -187,7 +188,7 @@ fires its rule, and the premise at position `l` of its rule, under the step's va
 node's premise at `l` under the context's. -/
 theorem node_premise? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {slot : TimeMetaId} {n : Node Sig}
-    (hn : (Constraint.node slot n).holds registry dt tv iv) :
+    (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧ ∀ l,
       ((dt[iv slot]'h).lawfulRule.rule.premises[l]?).map
           (·.evalT registry.theory (dt[iv slot]'h).valuation) =
@@ -206,7 +207,7 @@ theorem node_premise? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 /-- **A node's conclusion at a position is the step's conclusion there.** -/
 theorem node_conclusion? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {slot : TimeMetaId} {n : Node Sig}
-    (hn : (Constraint.node slot n).holds registry dt tv iv) :
+    (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧ ∀ k,
       ((dt[iv slot]'h).lawfulRule.rule.conclusions[k]?).map
           (·.evalT registry.theory (dt[iv slot]'h).valuation) =
@@ -229,8 +230,8 @@ equal modulo the theory.  Tamarin's unification of the rule instances of two nod
 (`setNodes`, `solveRuleEqs`). -/
 theorem node_unique {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {s t : TimeMetaId} {n₁ n₂ : Node Sig}
-    (h₁ : (Constraint.node s n₁).holds registry dt tv iv)
-    (h₂ : (Constraint.node t n₂).holds registry dt tv iv) (hst : iv s = iv t) :
+    (h₁ : (Constraint.node s n₁).holds registry dt tv iv π)
+    (h₂ : (Constraint.node t n₂).holds registry dt tv iv π) (hst : iv s = iv t) :
     n₁.rule = n₂.rule ∧ ∀ x ∈ n₁.rule.rule.params,
       registry.theory.normTerm ((n₁.σ x).eval tv) =
         registry.theory.normTerm ((n₂.σ x).eval tv) := by
@@ -248,9 +249,9 @@ theorem node_unique {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 the node's instance. -/
 theorem Node.conclusion_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv)
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {C : GFactPattern Sig} (hC : C ∈ n.rule.rule.conclusions) :
-    (Constraint.conclusionAt (C.subst n.σ) slot).holds registry dt tv iv := by
+    (Constraint.conclusionAt (C.subst n.σ) slot).holds registry dt tv iv π := by
   obtain ⟨h, hrule, hag⟩ := hn
   have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
   refine ⟨h, ?_⟩
@@ -263,8 +264,8 @@ state before it, and as premises of it) and its recorded conclusions are those t
 names. -/
 theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv) :
-    ∀ c ∈ n.record slot, c.holds registry dt tv iv := by
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
+    ∀ c ∈ n.record slot, c.holds registry dt tv iv π := by
   have htheory := fun h => registry.step_theory htr (i := iv slot) h
   obtain ⟨h, hrule, hag⟩ := hn
   obtain ⟨_, hsteps⟩ := htr
@@ -290,7 +291,7 @@ theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
   · exact ⟨h, hrule⟩
   · -- a premise: in the state before the step, and a premise of it
     have hmem := hprem P hP
-    have hstate : Constraint.holds registry dt tv iv (.factInState (P.subst n.σ) slot) :=
+    have hstate : Constraint.holds registry dt tv iv π (.factInState (P.subst n.σ) slot) :=
       ⟨s₁, hpre, ht.premise_avail _ hmem⟩
     cases P with
     | Fr p =>
@@ -339,8 +340,8 @@ theorem Ctx.expand_eq_flatMap (ctx : Ctx Sig) :
 every node's loose record holds (`Node.record_holds`). -/
 theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∀ c ∈ ctx.expand, c.holds registry dt tv iv := by
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := by
   intro c hc
   simp only [Ctx.expand_eq_flatMap, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
@@ -355,8 +356,8 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 theorem CtxRealized.expand {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} (h : CtxRealized registry dt ctx) :
     CtxRealized registry dt ctx.expand :=
-  let ⟨tv, iv, henv⟩ := h
-  ⟨tv, iv, Ctx.expand_holds htr henv⟩
+  let ⟨tv, iv, π, hπ, henv⟩ := h
+  ⟨tv, iv, π, hπ, Ctx.expand_holds htr henv⟩
 
 /-- The expansion of a context without nodes is the context. -/
 theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false) :

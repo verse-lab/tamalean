@@ -289,12 +289,13 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core Tamalean.Core.Witness TraceEval
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **`holdsB` is sound**: a constraint it finds true on a witness, under `tv` and `iv`, holds
 on the witness's trace under them. -/
 theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
     {tv : Sig.TermValuation} {iv : TimeValuation} {c : Constraint Sig}
-    (h : c.holdsB registry w tv iv = true) : c.holds registry (traceOfD registry w) tv iv := by
+    (h : c.holdsB registry w tv iv = true) : c.holds registry (traceOfD registry w) tv iv π := by
   cases c with
   | formula φ =>
       exact evalT_of_formulaB (by rw [labelsOf_traceOfD]; exact h)
@@ -358,11 +359,14 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **`realizesB` is sound**: a context the witness realizes under `tv` and `iv` is realized by
-the witness's trace. -/
+the witness's trace, when that is a trace of the registry, with a provider assignment of it
+(`providers_exist`). -/
 theorem ctxRealized_of_realizesB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (htr : registry.DetailedTraces (traceOfD registry w))
     (h : realizesB registry w tv iv ctx = true) :
     CtxRealized registry (traceOfD registry w) ctx :=
-  ⟨tv, iv, fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp h c hc)⟩
+  let ⟨π, hπ⟩ := providers_exist htr
+  ⟨tv, iv, π, hπ, fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp h c hc)⟩
 
 end Tamalean.Core.Witness

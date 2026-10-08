@@ -75,7 +75,7 @@ example : clashEquation acReg openCtx = false := by decide
 /-- The declining cases are not merely undecided: both contexts are realized, so no
 sound closer could have fired on them. -/
 example : CtxRealized acReg ([] : GDetailedTrace sig) swapCtx := by
-  refine ⟨fun _ => g, fun _ => 0, ?_⟩
+  refine CtxRealized.of_trace ⟨_, .refl _⟩ (fun _ => g) (fun _ => 0) fun _ => ?_
   intro c hc
   simp only [swapCtx, List.mem_cons, List.not_mem_nil, or_false] at hc
   subst hc
@@ -84,7 +84,7 @@ example : CtxRealized acReg ([] : GDetailedTrace sig) swapCtx := by
   decide
 
 example : CtxRealized acReg ([] : GDetailedTrace sig) openCtx := by
-  refine ⟨fun _ => un g a, fun _ => 0, ?_⟩
+  refine CtxRealized.of_trace ⟨_, .refl _⟩ (fun _ => un g a) (fun _ => 0) fun _ => ?_
   intro c hc
   simp only [openCtx, List.mem_cons, List.not_mem_nil, or_false] at hc
   subst hc

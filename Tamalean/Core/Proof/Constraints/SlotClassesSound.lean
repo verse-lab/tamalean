@@ -14,6 +14,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The classes of the slots -/
 
@@ -70,10 +71,10 @@ theorem mergeClass_sound {iv : TimeValuation} {cls : List (Nat × Nat)}
 
 theorem slotClasses_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ p ∈ slotClasses ctx, iv ⟨p.1⟩ = iv ⟨p.2⟩ := by
   have hfold : ∀ (l : Ctx Sig) (cls : List (Nat × Nat)),
-      (∀ c ∈ l, c.holds registry dt tv iv) → (∀ p ∈ cls, iv ⟨p.1⟩ = iv ⟨p.2⟩) →
+      (∀ c ∈ l, c.holds registry dt tv iv π) → (∀ p ∈ cls, iv ⟨p.1⟩ = iv ⟨p.2⟩) →
       ∀ p ∈ l.foldl (fun cls c => match c with
         | .formula (.atom true (.tEq s t)) => mergeClass cls s.val t.val
         | _ => cls) cls, iv ⟨p.1⟩ = iv ⟨p.2⟩ := by

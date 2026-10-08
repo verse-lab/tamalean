@@ -173,10 +173,10 @@ theorem ku_c_before {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
 theorem hcRefined_soundOn : hcRefined.SoundOn criteria.NonRedundant := by
   intro dt htr _ hn ctx cases hcases querySlot hknow hreal
   cases hcases
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   refine ⟨constructed, List.mem_singleton_self _, ?_⟩
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
   intro G hG
   simp only [constructed, List.mem_singleton] at hG
@@ -220,11 +220,11 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.Sound := by
   have hreal : CtxRealized registry dt knownCtx := by
     obtain ⟨s, hs, hmem⟩ :=
       avail_after dt_valid.1 (j := 2) (by decide) (f := GFact.KU hc) (by decide)
-    refine ⟨fun _ => .const "", fun _ => 3, ?_⟩
+    refine CtxRealized.of_trace dt_valid.1 (fun _ => .const "") (fun _ => 3) fun _ => ?_
     intro x hx
     obtain rfl := List.mem_singleton.mp hx
     exact ⟨s, hs, hcPat_evalT _ ▸ hmem⟩
-  obtain ⟨sc, hsc, tv, iv, henv⟩ :=
+  obtain ⟨sc, hsc, tv, iv, π, -, henv⟩ :=
     hR dt_valid.1 dt_valid.2 (ctx := knownCtx) rfl (querySlot := ⟨0⟩) (List.mem_singleton_self _)
       hreal
   obtain rfl := List.mem_singleton.mp hsc
@@ -279,7 +279,7 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
   obtain ⟨s, hs, hmem⟩ :=
     avail_after dt_valid.1 (j := 2) (by decide) (f := GFact.KU hc) (by decide)
   have hno : ∀ k (hk : k < dt.length), GAction.KU c ∉ dt[k].label := by decide
-  refine ⟨fun _ => .const "", fun _ => 3, ?_⟩
+  refine CtxRealized.of_trace dt_valid.1 (fun _ => .const "") (fun _ => 3) fun _ => ?_
   intro x hx
   simp only [refutedCtx, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl

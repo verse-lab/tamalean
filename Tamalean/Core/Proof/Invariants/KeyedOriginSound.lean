@@ -18,6 +18,7 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.InvariantCover
 open Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The view and the carrier -/
 
@@ -649,21 +650,22 @@ theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
 theorem cases_realize (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {querySlot : TimeMetaId} (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) (hq : querySlot.val < ctxSlotCeil ctx)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (hq : querySlot.val < ctxSlotCeil ctx)
     (hK : KnownAt registry dt (iv querySlot)
       (.func V.sym [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)])) :
     ∃ sourceCase ∈ cases V.sym m k,
       CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
   rcases source hk htr hfu _ _ hK with h | h
   · refine ⟨_, List.mem_cons_self .., ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
     intro F hF
     simp only [List.mem_singleton] at hF
     subst F
     rw [evalT_Out, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw]
     simpa using h
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
     intro F hF
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hF
     rcases hF with rfl | rfl
@@ -676,12 +678,12 @@ theorem refinedKU_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GT
   intro dt htr hfu ctx cs hcs querySlot hknow hreal
   simp only [Option.some.injEq] at hcs
   subst cs
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hF⟩ := henv _ hknow
   have hq : querySlot.val < ctxSlotCeil ctx :=
     slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
   rw [evalT_KU, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
-  exact cases_realize hk m k htr hfu tv iv henv hq (.inl ⟨state, hpre, by simpa using hF⟩)
+  exact cases_realize hk m k htr hfu tv iv hπ henv hq (.inl ⟨state, hpre, by simpa using hF⟩)
 
 /-- The certificate of `refinedKD`. -/
 theorem refinedKD_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
@@ -689,12 +691,12 @@ theorem refinedKD_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GT
   intro dt htr hfu ctx cs hcs querySlot hknow hreal
   simp only [Option.some.injEq] at hcs
   subst cs
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hF⟩ := henv _ hknow
   have hq : querySlot.val < ctxSlotCeil ctx :=
     slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
   rw [evalT_KD, GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw] at hF
-  exact cases_realize hk m k htr hfu tv iv henv hq (.inr ⟨state, hpre, by simpa using hF⟩)
+  exact cases_realize hk m k htr hfu tv iv hπ henv hq (.inr ⟨state, hpre, by simpa using hF⟩)
 
 /-- The certificate of `originKU`. -/
 theorem originKU_sound (hk : Checked V registry thys axioms ps P) : (originKU hk).Sound :=

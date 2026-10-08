@@ -15,6 +15,7 @@ they are about is in `Instantiate.lean`.
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The shift above a context -/
 
@@ -121,7 +122,7 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     {n : Nat} {ctx : Ctx Sig}
     (hdefs : ∀ d ∈ defs,
       registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ {d : NNFFormula Sig}, refutedIn registry defs n ctx d = true →
       ¬ d.evalT registry.theory dt tv iv := by
   intro d h
@@ -163,7 +164,7 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
           · have := before_sound registry henv h; omega
         · rename_i p q
           intro hpq
-          refine theoryClash_sound registry (dt := dt) _ h ⟨tv, iv, ?_⟩
+          refine theoryClash_sound registry (dt := dt) _ h ⟨tv, iv, π, hπ, ?_⟩
           intro c hc
           rcases List.mem_cons.mp hc with rfl | hc
           · exact hpq
@@ -228,7 +229,7 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hdefs : ∀ d ∈ defs,
       registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hπ : Providers dt π) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hφ : φ.evalT registry.theory dt tv iv) : ψ.evalT registry.theory dt tv iv := by
   set T := registry.theory
   simp only [instantiateE] at h
@@ -279,7 +280,7 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
     cases hr : refutedIn registry defs n ctx (d.subst σ ρ)
     · rfl
     · exfalso
-      apply refutedIn_sound registry dt tv iv hdefs henv hr
+      apply refutedIn_sound registry dt tv iv hdefs hπ henv hr
       have hdc : d.captureFree σ ρ = true := by
         cases d <;> simp_all [refutedIn, NNFFormula.subst, NNFFormula.captureFree]
       exact (NNFFormula.evalT_subst T dt d σ ρ tv iv hdc).mpr hdv
@@ -296,7 +297,8 @@ theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig} {ctxs : List (Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)
     (h : openExistsGeneral ctx bound body = some ctxs) (tv : Sig.TermValuation)
-    (iv : TimeValuation) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (iv : TimeValuation) (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   set T := registry.theory
   simp only [openExistsGeneral] at h
@@ -311,7 +313,7 @@ theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     have := slot_lt_ctxSlotCeil hc hu
     rw [hup] at this
     exact Nat.lt_irrefl _ this
-  refine ⟨_, List.mem_singleton_self _, tv, iv.set p k, ?_⟩
+  refine ⟨_, List.mem_singleton_self _, tv, iv.set p k, π, hπ, ?_⟩
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · show (body.subst (fun y => .metaVar y) ρ).evalT T dt tv (iv.set p k)

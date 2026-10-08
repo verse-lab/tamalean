@@ -15,6 +15,7 @@ namespace Tamalean.Core.AtomicSources
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.DerivedSources
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The context guard -/
 
@@ -58,7 +59,7 @@ theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeM
 /-- The guard really does witness an honest freshness use. -/
 theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {t : Sig.GTermPattern} {slot : TimeMetaId} (h : honestFreshSlot? t ctx = some slot) :
     HonestFreshUse dt (registry.theory.normTerm (t.eval tv)) := by
   obtain ⟨hfr, R, hrule, hgf⟩ := honestFreshSlot_mem h
@@ -206,7 +207,7 @@ theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List S
       rw [hslot] at hcases
       simp only [Option.some.injEq] at hcases
       subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
       obtain ⟨state, hpre, hKU⟩ := henv _ hknow
       have huse := honestFreshUse_of_slot henv hslot
       have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
@@ -215,7 +216,7 @@ theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List S
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
                 ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
-      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
         (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
       simp only [List.mem_singleton] at hG

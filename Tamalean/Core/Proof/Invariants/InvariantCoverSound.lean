@@ -14,6 +14,7 @@ namespace Tamalean.Core.InvariantCover
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature} {A : Type}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Meaning -/
 
@@ -233,7 +234,7 @@ open Tamalean.Core.Refutation.Checker
 theorem ephSlotN_sound {registry : GRuleRegistry Sig} (hpayload : registry.freshPayloadCheck = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {names : List String} {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {m : TermMetaId}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {m : TermMetaId}
     (h : ephSlotN names ctx m = true) :
     ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧ EphUse names dt n := by
   simp only [ephSlotN, List.any_eq_true] at h
