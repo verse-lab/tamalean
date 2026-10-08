@@ -48,7 +48,7 @@ at a reported 1–3 person-days each.
 
 We run a backward refutation search: given an observed action, ask *which rule produced
 it, with what parameters*, and chase premises to a contradiction. Plans are untrusted
-data verified by `checkPlan` / `checkPlan_sound` (`RefutationCheckerSound.lean:3580`), and
+data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.lean:67`), and
 `certify` synthesizes them automatically.
 
 ### 1.1 Consequences that are ours alone
@@ -128,18 +128,15 @@ right-hand side.
 ## 3. Trust, kernel and axioms
 
 * **We must reduce in the kernel; they need not.** Plan acceptance is kernel evaluation of a
-  checker: of `checkLeafPlan … = some leaves` for a plan of the search, with an explicit leaf
-  for every case, in the tactics that close a leaf with one — `certify`, `certify_leaf`,
-  `refute`, `close_suffix`, bare `chase` when it closes the leaf (`Eq.refl`, in
-  `closeWithLeafPlan`, `RefutationInteractive.lean:629-688`), whose leaves hinted to Lean's
-  context are then closed by `omega` and `grind`, one auxiliary theorem each, which the kernel
-  checks too; of `checkPlanR … = true`, the checker over non-redundant traces, for a supplied plan
-  and `rclose` (`checkPlan … = true` for `certify_all_traces`, which proves over every trace): a
-  `decide` proof in `check` (`RefutationTactic.lean:1235-1237`, first evaluated via
-  `Kernel.whnf`, `kernelWhnf` at `:162`), and `Eq.refl true` in `rclose` and
-  `certify_all_traces` (`closeWithPlan`, `RefutationInteractive.lean:275-298`). A single
-  step (`rstep`, `chase`, `origin`, `collide`) proves its `checkReductionPrunedR` equation
-  by `mkDecideProof` after `kernelWhnf` (`applyReductionCore`, `:305-331`). So any
+  checker: of `checkLeafPlan … = some leaves` for every plan, with an explicit leaf for every
+  case — of the search, in `certify`, `certify_leaf`, `certify_all_traces` (over every trace),
+  `rclose`, `refute`, `close_suffix`, bare `chase` when it closes the leaf, and written by hand,
+  in `check`, `check_open` and `check_open_partial` (`Eq.refl`, in `leafPlanProof`,
+  `RefutationInteractive.lean:622-700`) — whose leaves hinted to Lean's context are then closed
+  by `omega` and `grind`, one auxiliary theorem each, which the kernel checks too. A single step
+  (`rstep`, `chase`, `origin`, `collide`) proves its `checkReductionR` equation by
+  `mkDecideProof` after `Kernel.whnf` (`applyReductionCore`, `:272-304`; `kernelWhnf` at
+  `RefutationTactic.lean:157`), and keeps every case. So any
   normalizer we adopt must be
   structurally recursive. DyLean can afford well-founded
   recursion (`ALaCarte/Basic.lean:542`) because it never kernel-decides a security theorem.

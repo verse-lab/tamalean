@@ -4,9 +4,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # The checker on MinimalPSK's registry: small computations
 
-Kernel-reduction tests of the plan checker over MinimalPSK's registry: the propositional
-reductions on formula constraints, and how a source refinement's schema is resolved against a
-query.
+Kernel-reduction tests over MinimalPSK's registry of the search's judgement of a plan
+(`checkPlan`): the propositional reductions on formula constraints, the closer, and how a source
+refinement's schema is resolved against a query.
 -/
 
 namespace Tamalean.Test.Checker.MinimalPSKChecks
