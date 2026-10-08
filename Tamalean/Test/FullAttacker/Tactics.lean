@@ -3,6 +3,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Examples.Minimal.MinimalPSK
 import Tamalean.Test.FullAttacker.FullRegistry
 import Tamalean.Test.FullAttacker.Bridge
+import Tamalean.Test.FullAttacker.Multiset
+import Tamalean.Test.FullAttacker.Xor
+import Tamalean.Test.FullAttacker.DH
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Frontend.Builtins
 import Tamalean.Test.Frontend.GroundEquations
@@ -115,9 +118,9 @@ run_meta do
 
 /-- So are those of a model over xor with a ground equation (`builtins: xor, signing`), with it and
 without it: the ground layer over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`). -/
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Bridge.XorSig.registry :=
+example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.registry :=
   inferInstance
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Bridge.XorSig.baseRegistry :=
+example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.baseRegistry :=
   inferInstance
 
 /-- A registry without `pub`, built by hand: the parts of `okB` it fails, as the frontend would
@@ -421,8 +424,8 @@ theorem lak_helpingSecrecy_full :
       (tamarinFormula All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 
-open Tamalean.Test.FullAttacker.Bridge.XorSig in
-/-- **Over xor with a ground equation**: in the model of `Bridge.lean` that signs a sum, a message
+open Tamalean.Test.FullAttacker.Xor.XorSig in
+/-- **Over xor with a ground equation**: in the model of `Xor.lean` that signs a sum, a message
 is signed under a key generated before, against the full attacker. -/
 theorem xs_signed_after_key_full :
     ModuloTheory.Holds registry.withDestructorConstructions
