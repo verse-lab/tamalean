@@ -9,7 +9,8 @@ by its loose record), and add to the context itself, with fresh slots and metava
 above the context's ceilings (`ctxSlotCeil`, `ctxTermCeil`).  What they read is below those
 ceilings too: a constraint of the expansion is one of the context, or one of the record of a
 node of it (`Ctx.mem_expand`), which mentions the node's slot and metavariables of the node's
-parameters only (`Node.record_timeMetas`, `Node.record_termMetas`, from the rule's scoping).  So
+parameters only (`Node.record_timeMetas`, `Node.record_termMetas`, from the rule's scoping); so
+a slot of the expansion is one of the context (`Ctx.slot_of_mem_expand`).  So
 `slot_lt_ctxSlotCeil` and `le_ctxTermCeil_of_mem` hold of the expansion's constraints
 (`slot_lt_ctxSlotCeil_expand`, `le_ctxTermCeil_of_mem_expand`).
 -/
@@ -143,6 +144,13 @@ theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expa
   | conclusionAt _ _ | kdChain _ _ _ _ =>
       rw [List.mem_singleton.mp hc]
       exact .inl hd
+
+/-- **A slot of the expansion is a slot of the context**: the record of a node is at its slot. -/
+theorem Ctx.slot_of_mem_expand {ctx : Ctx Sig} {x : Constraint Sig} {j : TimeMetaId}
+    (hx : x ∈ ctx.expand) (hj : j ∈ x.timeMetas) : ∃ y ∈ ctx, j ∈ y.timeMetas := by
+  rcases Ctx.mem_expand hx with hx | ⟨s, n, hn, hx⟩
+  · exact ⟨x, hx, hj⟩
+  · exact ⟨_, hn, by rw [Node.record_timeMetas hx hj]; simp [Constraint.timeMetas]⟩
 
 /-- **A slot of the expansion is below the context's slot ceiling.** -/
 theorem slot_lt_ctxSlotCeil_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)

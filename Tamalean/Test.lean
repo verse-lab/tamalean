@@ -32,6 +32,7 @@ import Tamalean.Test.Redundancy.DeconstructionFirst
 import Tamalean.Test.Redundancy.FreshNames
 import Tamalean.Test.Redundancy.Merges
 import Tamalean.Test.Redundancy.NoIEquality
+import Tamalean.Test.Redundancy.NodeReaders
 import Tamalean.Test.Redundancy.NonRedundantTraces
 import Tamalean.Test.Redundancy.NormalConstruction
 import Tamalean.Test.Redundancy.Pairing
