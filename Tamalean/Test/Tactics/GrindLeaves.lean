@@ -111,7 +111,7 @@ structure Result where
 /-- The leaves of `thm` (over every trace when `overEveryTrace`), each proved as the theorem
 `<namespace>.<thm>.leaf_<k>` by the leaf tactics, on the goal of `thm`'s statement. -/
 def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : TacticM Unit := do
-  if overEveryTrace then enterSeedOverEveryTrace else refuteEnterCore none "certify"
+  if overEveryTrace then enterSeedOverEveryTrace else enterSeed "certify"
   if (← getGoals).isEmpty then
     out.set {}
     return

@@ -1254,14 +1254,19 @@ def literalCtx (sig ctx : Expr) : MetaM Expr := do
   let cTy ← mkAppM ``Constraint #[sig]
   mkListLit cTy cons.toList
 
-/-- **Enter a lemma over every trace and reflect it into its seed**, for `certify_all_traces`:
-the goal left is `CtxRealized registry dt seed → False`, with the trace's hypotheses in scope and
-no `hnonredundant`.  A plan closes it through `checkLeafPlan_sound_all`, on every valid trace:
-there are no step tactics over every trace. -/
-def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
-  let (fvars, hAnd, g2) ← enterOverEveryTrace (← getMainGoal)
+/-- **Enter a goal and reflect it into its seed**: the goal left is
+`CtxRealized registry dt seed → False`, with the trace's hypotheses in scope; over non-redundant
+traces (`enterPropertyGoal`, with `hnonredundant`), or over every trace (`overEveryTrace`,
+`enterOverEveryTrace`, for `certify_all_traces`).  Nothing is checked: the seed is the goal, which
+a plan closes (`checkLeafPlan_sound`, or `checkLeafPlan_sound_all` over every trace, where there
+are no step tactics). -/
+def enterSeed (tactic : String) (overEveryTrace : Bool := false) :
+    Lean.Elab.Tactic.TacticM Unit := do
+  let g ← getMainGoal
+  let (fvars, hAnd, g2) ← if overEveryTrace then enterOverEveryTrace g
+    else enterPropertyGoal tactic g
   let leaf ← g2.withContext do
-    let s ← reflectSeed "certify_all_traces" g2 fvars hAnd #[]
+    let s ← reflectSeed tactic g2 fvars hAnd #[]
     let leafTy ← mkArrow
       (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized
         #[s.registry, s.dt, ← literalCtx s.sig s.seed])
@@ -1271,6 +1276,10 @@ def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
     s.close fun real => pure (mkApp leaf real)
     pure leaf.mvarId!
   Lean.Elab.Tactic.setGoals [leaf]
+
+/-- `enterSeed` over every trace, for `certify_all_traces`. -/
+def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit :=
+  enterSeed "certify_all_traces" (overEveryTrace := true)
 
 end Tamalean.Core.Refutation.Checker
 
