@@ -131,8 +131,8 @@ private def leak : GLawfulProtocolRule S :=
       conclusions := [.KD (mv 0)] }, .attacker, by decide⟩
 
 /-- A registry with it fails: there a `KD` need not come from an output. -/
-example : ({ registry with rules := leak :: registry.rules } : GRuleRegistry S).kdFromOutputsB =
-    false := by decide +kernel
+example : ({ rules := leak :: registry.rules, theory := registry.theory } :
+    GRuleRegistry S).kdFromOutputsB = false := by decide +kernel
 
 /-! ## The reductions' cases -/
 
