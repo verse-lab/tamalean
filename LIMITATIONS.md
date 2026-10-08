@@ -974,7 +974,9 @@ atoms, sizes), and the lemma set of the registry's theory when the model has
 one (`Leaf.LeafTheory`, which the frontend emits for a model over
 `diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
 node over an atom and the coefficients of the exponent group,
-`Tamalean/Theories/DHGroup/Leaves.lean`), with its limits pinned. The tactics
+`Tamalean/Theories/DHGroup/Leaves.lean`; and over `xor`: `⊕` through the AC
+module and a summand's multiplicity modulo 2,
+`Tamalean/Theories/Xor/Leaves.lean`), with its limits pinned. The tactics
 may fail; what they produce, the kernel checks.
 
 `certify` does not use them yet: the closers above close its leaves. Made
@@ -989,7 +991,9 @@ closes (`(g^x)^y` against `(g^y)^x`, by the tower law and the AC module;
 close:
 
 - a contradiction that needs the equations of a theory without a lemma set
-  (xor, multiset union): `grind` sees `T.normTerm` as an uninterpreted function.
+  (multiset union), or an equality by xor's nilpotence or unit (`(a ⊕ b) ⊕ b`
+  against `a`), which xor's set does not decide: `grind` sees `T.normTerm` as an
+  uninterpreted function.
   The DH group's set covers the tower law, AC, an `exp` node over an atom and
   the coefficients of fresh names in a product; an `exp` over another base, or
   an exponent over other atoms, it does not describe;

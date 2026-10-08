@@ -1123,24 +1123,34 @@ def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
   emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
     s!"  Tamalean.Core.RegistryEvidence.decided {registry} {lits} (by decide +kernel)")
 
-/-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over
-`diffie-hellman`: the carrier is a carrier of the DH group (`DHGroup.DHCarrier`), by its rewrite
-theory `overDH`, a proof that the theory is over the DH group (`DHGroup.OverDH`, through the
-model's destructor and ground layers), so a leaf in Lean's context gets the DH group's lemma set
-(`DHGroup.leafTheory`).  Other builtins have none yet. -/
-def emitLeafTheory (theory : Option String) (registry overDH : String) : CommandElabM Unit := do
-  if theory == some "diffie-hellman" then
-    emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=
-" ++
-      s!"  Tamalean.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral
-" ++
-      s!"    (Tamalean.Theories.DHGroup.OverDH.dhCarrier {overDH})")
+/-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over a builtin
+with a lemma set for Lean's context, so a leaf in Lean's context gets the theory's lemmas:
 
-/-- The proof that a model's base rewrite theory (the builtin with the model's destructor
-equations, `destructors`) is over the DH group, for `emitLeafTheory`. -/
-def overDHBase : String :=
-  "(Tamalean.Theories.DHGroup.OverDH.withDestructors \
-    (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) destructors _ _)"
+* `diffie-hellman`: the carrier is a carrier of the DH group (`DHGroup.DHCarrier`), since its
+  rewrite theory is over the DH group (`DHGroup.OverDH`, through the model's destructor and,
+  with `ground`, ground layers); `DHGroup.leafTheory`;
+* `xor`: the carrier has xor (`Xor.XorCarrier`), through the destructor layer; `Xor.leafTheory`.
+  (The ground layer keeps xor's bag law too, but that proof is not written: a registry with
+  ground equations over xor gets no lemma set.)
+
+Other builtins have none yet. -/
+def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool := false) :
+    CommandElabM Unit := do
+  match theory with
+  | some "diffie-hellman" =>
+      let base := "(Tamalean.Theories.DHGroup.OverDH.withDestructors \
+        (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) destructors _ _)"
+      let over := if ground
+        then s!"(Tamalean.Theories.DHGroup.OverDH.withGround {base} groundRules _ _)" else base
+      emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+        s!"  Tamalean.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral\n" ++
+        s!"    (Tamalean.Theories.DHGroup.OverDH.dhCarrier {over})")
+  | some "xor" =>
+      unless ground do
+        emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+          s!"  Tamalean.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
+          "    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ destructors _ _)")
+  | _ => pure ()
 
 /-- **No derived sources for `registry`**, since `why`: register the reason as the registry's
 `SourcesDiagnostic`, for `certify`'s reports, and log it if `tamalean.sourcesInfo` is set. -/
@@ -1394,9 +1404,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitRegistryEvidence "baseRegistry"
   emitRegistryEvidence "registry"
   -- the theory's facts for the leaf tactics
-  emitLeafTheory tables.theory "baseRegistry" overDHBase
-  emitLeafTheory tables.theory "registry"
-    s!"(Tamalean.Theories.DHGroup.OverDH.withGround {overDHBase} groundRules _ _)"
+  emitLeafTheory tables.theory "baseRegistry"
+  emitLeafTheory tables.theory "registry" (ground := true)
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory")
@@ -1595,7 +1604,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- The facts about its rules that the checkers read, decided once.
   emitRegistryEvidence "registry"
   -- The theory's facts for the leaf tactics.
-  emitLeafTheory tables.theory "registry" overDHBase
+  emitLeafTheory tables.theory "registry"
   -- Its redundancy criteria, for proof search.
   emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,
