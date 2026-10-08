@@ -135,7 +135,7 @@ theorem Node.record_termMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Si
 it. -/
 theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand) :
     c ∈ ctx ∨ ∃ s n, Constraint.node s n ∈ ctx ∧ c ∈ n.record s := by
-  simp only [Ctx.expand, List.mem_flatMap] at hc
+  simp only [Ctx.expand_eq_flatMap, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
   | node s n => exact .inr ⟨s, n, hd, hc⟩

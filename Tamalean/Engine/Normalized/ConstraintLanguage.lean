@@ -150,10 +150,14 @@ def Constraint.isNode : Constraint Sig → Bool
   | _ => false
 
 /-- **The expansion of a context**: every node replaced by its loose record (`Node.record`), every
-other constraint kept. -/
+other constraint kept (`Ctx.expand_eq_flatMap`).  A context without nodes is its own expansion,
+and is returned as it is, not copied: the checker's readers read every context through it, and
+the test is one pass over the context where the copy is one pass and a list. -/
 def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
-  ctx.flatMap fun c => match c with
-    | .node s n => n.record s
-    | c => [c]
+  if ctx.any Constraint.isNode then
+    ctx.flatMap fun c => match c with
+      | .node s n => n.record s
+      | c => [c]
+  else ctx
 
 end Tamalean.Core.Refutation.Checker
