@@ -366,8 +366,9 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
   | r => checkReduction registry refs ctx r
 
-/-- The search's: `checkReductionR` with the cases the syntactic closer closes removed, as
-`checkReductionPruned` removes them.  The kernel does not run it. -/
+/-- `checkReductionR` with the cases the syntactic closer closes removed, as
+`checkReductionPruned` removes them; the search prunes so on the cases' expansions
+(`Search.prunedCasesR`).  The kernel does not run it. -/
 def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Reduction Sig) : Option (List (Ctx Sig)) :=
@@ -389,8 +390,9 @@ def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
 
 mutual
-/-- The search's plan judgement over non-redundant traces: `checkPlan`, with
-`checkReductionPrunedR` and `checkCloserR`, run compiled (`Search.dropStep`). -/
+/-- A plan judgement over non-redundant traces: `checkPlan`, with `checkReductionPrunedR` and
+`checkCloserR`, run compiled; the search's is the same walk on the contexts' expansions
+(`Search.planChecksR`). -/
 def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Plan Sig → Bool

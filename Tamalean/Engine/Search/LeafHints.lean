@@ -5,10 +5,11 @@ import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 # The leaves of a plan: explicit, each with a hint
 
 The search finds a `Plan` (`goGreedyMin`) and judges its candidates by its own closers, run
-compiled: a case of a reduction the syntactic closer closes has no sub-plan
-(`checkReductionPrunedR`), and a leaf is closed when a disjunct of the leaf closer or a forbidden
-pattern of the criteria closes it (`leafCloses`, `patternCloses`, `checkPlanR`).  None of that is
-evaluated by the kernel.  What the tactics hand the kernel is the same proof as a `LeafPlan`
+compiled: a case of a reduction the syntactic closer closes has no sub-plan (`prunedCasesR`,
+`prunedCase`), and a leaf is closed when a disjunct of the leaf closer or a forbidden pattern of
+the criteria closes it (`leafCloses`, `patternCloses`, `planChecksR`).  Each reads a context
+through its expansion (`readCtx`), as the search does.  None of that is evaluated by the
+kernel.  What the tactics hand the kernel is the same proof as a `LeafPlan`
 (`leafPlanOf`): the same reductions, with a leaf for **every** case that closes, the pruned ones
 included, and at each leaf a hint the search decides here (`leafHint`): closed in Lean's context,
 or by one reflected closer.  The kernel checks it with `checkLeafPlan`, which runs no closer on a
@@ -78,9 +79,11 @@ inductive SearchCloser where
   deriving DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
-gives it). -/
-def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    SearchCloser → Bool
+gives it), read through its expansion (`readCtx`), as the search reads a context. -/
+def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (c : SearchCloser) : Bool :=
+  let ctx := readCtx ctx
+  match c with
   | .syntactic =>
       checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
   | .clashEquation => Checker.clashEquation registry ctx
@@ -136,6 +139,7 @@ realization keeps as constructor trees, so `grind` gets them by injectivity, and
 realize as equal terms.  What `openContra` finds only modulo the theory (`(g^x)^y` against
 `(g^y)^x`) this does not. -/
 def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let ctx := readCtx ctx
   let obs := obsActions ctx
   let univ := univNegActions ctx
   let negs := negActions ctx
@@ -194,11 +198,6 @@ def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
       (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>
         c.named?.map fun n => (.closer n, c)
 
-/-- The syntactic closer closes the case: `checkPlanR` gives it no sub-plan
-(`checkReductionPrunedR`). -/
-def prunedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
-
 /-- What the conversion collects, in the plan's order: every leaf, with its hint and the test that
 judged it closed (`none`: a leaf of a plan given by hand that the search does not judge closed,
 left to Lean's context). -/
@@ -214,7 +213,7 @@ mutual
 /-- **The plan with an explicit leaf for every case**: `plan` at `ctx`, walked as `checkLeafPlan`
 walks it: at each reduction its cases (`checkReductionR`), a case the syntactic closer closes
 becoming a leaf of its own (the plan has no sub-plan for it, as the search builds it,
-`checkReductionPrunedR`), every other taking the next sub-plan; every leaf hinted by the oracle
+`prunedCasesR`), every other taking the next sub-plan; every leaf hinted by the oracle
 (`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
 (a plan given by hand, whose leaves may need Lean's automation): it is then a leaf in Lean's
 context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and

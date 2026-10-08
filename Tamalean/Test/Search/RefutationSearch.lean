@@ -5,7 +5,7 @@ import Tamalean.Examples.Minimal.MinimalPSK
 # The plan search: its leaf test, and its collisions of fresh values
 
 * **Tripwires**: the leaf test of the plan search (`Tamalean/Engine/Search/RefutationSearch.lean`)
-  is the checker's closer, definitionally.
+  is the checker's closer on the context's expansion (`readCtx`), definitionally.
 * **Collisions of fresh values**, on small contexts over MinimalPSK's registry: two steps that
   consume one fresh name are identified before any other move, also when the context's equations
   give the name two metavariables (the fresh premise is restated first); and what the search
@@ -21,14 +21,16 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
-from the interpreted search measured 14% slower on MinimalPSK); if the checker's closer
-changes, this stops being `rfl`. -/
+from the interpreted search measured 14% slower on MinimalPSK), on the context's expansion
+(`readCtx`); if the checker's closer changes, this stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    leafCloses registry ctx = Checker.checkCloserT registry ctx .contra := rfl
+    leafCloses registry ctx = Checker.checkCloserT registry (readCtx ctx) .contra := rfl
 
-/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces. -/
+/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, on the
+context's expansion. -/
 example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    (leafCloses registry ctx || patternCloses D ctx) = Checker.checkCloserR registry D ctx := rfl
+    (leafCloses registry ctx || patternCloses D ctx) =
+      Checker.checkCloserR registry D (readCtx ctx) := rfl
 
 /-! ## Collisions of fresh values -/
 
