@@ -41,10 +41,11 @@ attacker receives the first message (8), `#3` the step that derives its `KU` (9)
 right after it (10), and `#5` a cut beyond the trace. -/
 private def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
-    times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)] }
+    times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
+    providers := Tamalean.Core.Refutation.SolvedForm.providersD registry happyRun [] }
 
 /-- A constraint, decided on the happy path under the valuations above. -/
-private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv
+private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 
 private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 0]
 
@@ -73,7 +74,7 @@ private def ctx : Ctx S :=
    .formula (.allT ⟨9⟩ (.atom false (.action (.ProtoAction .Reveal [constP "A"]) ⟨9⟩))),
    .factInState (.ProtoFact .St_I_2 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨5⟩]
 
-example : realizesB registry happyRun r.tv r.iv ctx = true := by decide +kernel
+example : realizesB registry happyRun r.tv r.iv r.π ctx = true := by decide +kernel
 
 /-! ## Constraints it does not satisfy -/
 
@@ -127,10 +128,10 @@ example : holds (.premiseAt psk ⟨5⟩) = false := by decide +kernel
 example : ∃ dt, registry.ValidTrace dt ∧
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ∧
     CtxRealized registry dt ctx :=
-  Witness.realized_of_realizesB (tv := r.tv) (iv := r.iv) (w := happyRun) (by decide +kernel)
-    (by decide +kernel)
+  Witness.realized_of_realizesB (tv := r.tv) (iv := r.iv) (π := r.π) (w := happyRun)
+    (by decide +kernel) (by decide +kernel)
     (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
-    (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
 
 /-! ## Axioms -/
 

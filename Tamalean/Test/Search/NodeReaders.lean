@@ -48,9 +48,10 @@ private def written (n : Checker.Node S) (s : TimeMetaId) : Ctx S :=
 /-- A `Use` step at `#0`, as a node. -/
 private def lone : Ctx S := written use ⟨0⟩
 
-/-- A `Start` step at `#1` that feeds the `Use` step at `#0`, both as nodes. -/
+/-- A `Start` step at `#1` that feeds the `Use` step at `#0`, both as nodes, by an edge from its
+conclusion to the premise. -/
 private def fed : Ctx S :=
-  [Constraint.eqTerm (mv 0) (mv 2), Constraint.ltIdx ⟨1⟩ ⟨0⟩] ++ written start ⟨1⟩ ++
+  [Constraint.eqTerm (mv 0) (mv 2), .edge ⟨1⟩ 0 ⟨0⟩ 0] ++ written start ⟨1⟩ ++
     written use ⟨0⟩
 
 /-! ## The expansion -/
@@ -64,13 +65,18 @@ private def fed : Ctx S :=
 
 /-! ## The search -/
 
--- the node's premise is an open premise, which the search chases
+-- the node's premise is an open premise, which the search solves by an edge, at its position;
+-- the premise recorded loosely, by its producers
 #guard openPremises registry lone == [(st 0, ⟨0⟩)]
-#guard (producerMoves registry [] {} lone {}).map reductionTag == ["producer"]
-/-- The facts the `producer` moves at `ctx` chase. -/
+#guard (producerMoves registry [] {} lone {}).map reductionTag == ["solvePremise"]
+#guard (producerMoves registry [] {} (use.record ⟨0⟩) {}).map reductionTag == ["producer"]
+-- the edge solves it: the open premise left is the `Fr` of `Start`
+#guard openPremises registry fed == [(.Fr (mv 1), ⟨1⟩)]
+/-- The facts the chases at `ctx` chase. -/
 private def chased (ctx : Ctx S) : List (GFactPattern S) :=
   (producerMoves registry [] {} ctx {}).filterMap fun r => match r with
     | .producer F => some F
+    | .solvePremise t l => ((nodesAt ctx t).head?).bind (·.premise? l)
     | _ => none
 
 #guard chased lone == [st 0]
@@ -106,7 +112,7 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
   | .ok (w, r) =>
       (w.map (·.rule)).map (fun i => (registry.rules[i]?.map (·.name)).getD "") ==
           ["fr", "Start", "Use"]
-        && (replayD registry w).isSome && realizesB registry w r.tv r.iv fed
+        && (replayD registry w).isSome && realizesB registry w r.tv r.iv r.π fed
   | .error _ => false
 
 /-! ## The graph -/

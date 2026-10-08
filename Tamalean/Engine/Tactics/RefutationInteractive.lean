@@ -510,6 +510,20 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainStep)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
+  | .solvePremise t l =>
+      return mkAppN (mkConst ``Reduction.solvePremise) #[sc.sig, timeE t, natE l]
+  | .edgeUnique e₁ e₂ =>
+      let edgeE := fun (e : Nat × Nat × Nat × Nat) =>
+        mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId)
+          (mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``Nat)
+            (mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``Nat)))
+          (timeE e.1)
+          (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Nat)
+            (mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``Nat))
+            (natE e.2.1)
+            (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId) (mkConst ``Nat)
+              (timeE e.2.2.1) (natE e.2.2.2)))
+      return mkAppN (mkConst ``Reduction.edgeUnique) #[sc.sig, edgeE e₁, edgeE e₂]
 
 private def namedCloserE : NamedCloser → Expr
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
@@ -584,6 +598,8 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)
         #[sc.sig, ← symAt sc 3 rules rule, ← patsE sc inst]
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
+  | .edge s k t l =>
+      return mkAppN (mkConst ``Constraint.edge) #[sc.sig, timeE s, natE k, timeE t, natE l]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/
@@ -1103,9 +1119,22 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
       if h : n - 1 < ms.size then return ms[n - 1]
       else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
 
-/-- Targeted `chase`: `producer` on the context fact named `f`, or, when the occurrence picked
-is not the frontmost one of its pattern (the one `producer` takes), `producerAt` on it at its
-slot. -/
+/-- The open premise position of the occurrence `F` at `slot` of a literal context, for a
+premise the search solves by position (`Search.positional`, under the refinements `refs`): a
+premise position of a node at `slot` whose premise is `F` and that no edge of the context ends at
+(`Search.openPosition?`, decided by the kernel's evaluation). -/
+private def openPositionE (ctx refs F slot : Expr) : MetaM (Option Expr) := do
+  let positional ← kernelWhnf (← mkAppM ``Search.positional #[refs, F])
+  unless positional.isConstOf ``Bool.true do return none
+  let pos ← kernelNormalize (← mkAppM ``Search.openPosition? #[ctx, F, slot])
+  match_expr pos with
+  | Option.some _ l => return some l
+  | _ => return none
+
+/-- Targeted `chase`: on the context fact named `f`, `solvePremise` at its open premise position
+where the search solves the premise by position (`openPositionE`); otherwise `producer`, or,
+when the occurrence picked is not the frontmost one of its pattern (the one `producer` takes),
+`producerAt` on it at its slot. -/
 def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
@@ -1118,8 +1147,11 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     let frontmost := match facts.find? (·.2.1 == F) with
       | some (_, _, slot') => slot' == slot
       | none => true
-    let rExpr ← if frontmost then mkAppM ``Reduction.producer #[F]
-      else mkAppM ``Reduction.producerAt #[F, slot]
+    let rExpr ← match ← openPositionE ctx refsExpr F slot with
+      | some l => pure (mkAppN (mkConst ``Reduction.solvePremise) #[sig, slot, l])
+      | none =>
+          if frontmost then mkAppM ``Reduction.producer #[F]
+          else mkAppM ``Reduction.producerAt #[F, slot]
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
@@ -1211,8 +1243,12 @@ def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.R
     mkAppN (mkConst ``Prod.mk [Level.zero, Level.zero]) #[α, β, a, b]
   let terms ← r.terms.mapM fun (m, t) => do return pair termId termTy (termIdE m) (← termE sc t)
   let times := r.times.map fun (s, k) => pair timeId nat (timeE s) (natE k)
+  let natPair := prod nat nat
+  let providers := r.providers.map fun ((j, l), (i, k)) =>
+    pair natPair natPair (pair nat nat (natE j) (natE l)) (pair nat nat (natE i) (natE k))
   return mkAppN (mkConst ``Witness.Realization.mk)
-    #[sig, listE (prod termId termTy) terms, listE (prod timeId nat) times]
+    #[sig, listE (prod termId termTy) terms, listE (prod timeId nat) times,
+      listE (prod natPair natPair) providers]
 
 /-- **The kernel evaluates the Boolean `e` to `true`**, with the time it takes, in milliseconds:
 its reducer alone, with no fallback (`kernelWhnf` has one). -/

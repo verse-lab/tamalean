@@ -1,5 +1,7 @@
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Core.Normalized.Providers
+import Tamalean.Core.Normalized.WitnessSound
 
 /-!
 # The solved check against the trace builder: the harness
@@ -52,7 +54,9 @@ holds on it under the realization the construction recorded (`Witness.realizesB`
 with the first constraint that does not, and the time points of its slots. -/
 def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig))
     (r : Realization Sig) : String :=
-  match ctx.find? fun c => !c.holdsB registry w r.tv r.iv with
+  if !providersB (traceOfD registry w) r.π then
+    "no (the providers the construction recorded are no provider assignment of the trace)" else
+  match ctx.find? fun c => !c.holdsB registry w r.tv r.iv r.π with
   | none => "yes"
   | some c =>
       let pr := leafPrinter registry ctx
@@ -68,6 +72,7 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
             s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
         | .node s n =>
             s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
+        | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
       let slots := match c with
         | .formula φ => φ.freeTimeMetas
         | c => c.timeMetas
@@ -142,9 +147,13 @@ private def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr)
   let wE ← witnessLiteral tacticName sig registry w
   let rE ← realizationLiteral tacticName sig registry r
   let ctxE ← ctxLiteral tacticName sig registry ctx
-  let (ok, ms) ← kernelAccepts <| mkAppN (mkConst ``Witness.realizesB)
-    #[sig, registry, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
-      mkApp2 (mkConst ``Witness.Realization.iv) sig rE, ctxE]
+  let π := mkApp2 (mkConst ``Witness.Realization.π) sig rE
+  let dt := mkAppN (mkConst ``Witness.traceOfD) #[sig, registry, wE]
+  let (ok, ms) ← kernelAccepts <| mkApp2 (mkConst ``and)
+    (mkAppN (mkConst ``providersB) #[sig, dt, π])
+    (mkAppN (mkConst ``Witness.realizesB)
+      #[sig, registry, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
+        mkApp2 (mkConst ``Witness.Realization.iv) sig rE, π, ctxE])
   unless ok == (row.realizes == "yes") do
     throwError "{tacticName}: {i}: the kernel and the compiled evaluator disagree on whether \
       the trace realizes the leaf"

@@ -58,8 +58,9 @@ example (registry : GRuleRegistry Sig) (F : GFactPattern Sig) (s : TimeMetaId)
     (rest : Ctx Sig) :
     checkReduction registry [] (.factInState F s :: rest) (.producerAt F s) =
       checkReduction registry [] (.factInState F s :: rest) (.producer F) := by
-  simp [checkReduction, checkProducerAtReduction, checkProducerReduction, consumedSlot?,
-    Ctx.expand_eq_flatMap, List.flatMap_cons]
+  rcases Ctx.expand_eq_flatMap_or (.factInState F s :: rest) with h | h <;>
+    simp [checkReduction, checkProducerAtReduction, checkProducerReduction, consumedSlot?, h,
+      List.flatMap_cons, Constraint.expandOne]
 
 /-- It is refused at a slot where the context does not place the fact. -/
 example :

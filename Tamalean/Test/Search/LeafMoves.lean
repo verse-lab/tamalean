@@ -13,9 +13,10 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 
 * **two instances of one rule at one step** (`nodeEq`): `Quiet`'s rule has no conclusion,
   so no conclusion equates two instances of it;
-* **an occurrence of a fact that no step supplies** (`producerAt`): two steps consume one
-  linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and
-  its attack has two producers;
+* **an occurrence of a fact that no step supplies** (`solvePremise` at a second premise
+  position, `producerAt` for a fact a node does not have as a premise): two steps consume one
+  linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and its
+  attack has two producers;
 * **a negated ordering the context leaves open** (`splitNotBefore`): the trace's layout reads
   the orderings, and no negated one.  On `Apart` one lemma is false, with an attack in the
   order the split gives, and one holds, by the split;
@@ -26,10 +27,10 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 * **an equation whose sides differ once the definitions are substituted** (`decomposeTermEq`
   on the substituted sides): `Echo`'s lemma has `y = h(x)` and `y = h(h(x))`.
 
-And what is as it was: a negated equality of two time points needs no order, and two steps
-that consume one linear fact which a single step concludes, with no fresh name to identify
-them, are not identified.  There the search chases each occurrence of the fact once, and ends
-at a leaf that is no trace.
+And what is as it was: a negated equality of two time points needs no order.  Two steps that
+consume one linear fact which a single step concludes, with no fresh name to identify them, are
+one step: each premise is solved by an edge (`solvePremise`), and the two edges out of the one
+linear conclusion go to one premise (`edgeUnique`), as in Tamarin.
 
 The reductions themselves are tested in `Tamalean/Test/Checker/LeafReductions.lean`.
 -/
@@ -126,8 +127,8 @@ end Tamalean.Test.Search.LeafMoves
 
 namespace Tamalean.Test.Search.LeafMoves.Twice
 
-/-! Two `Use` steps consume `St(x)`, one pattern at two slots.  `producer` supplies the
-frontmost, and `producerAt` the other: the attack has a `Start` for each. -/
+/-! Two `Use` steps consume `St(x)`, one pattern at two slots.  `solvePremise` supplies the
+frontmost by an edge, and the other at its own position: the attack has a `Start` for each. -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -149,26 +150,28 @@ theorem used_twice :
 
 /-! **Two consumers of one linear fact that one step concludes.**  With a single `Start`, two
 `Use` steps would consume the one `St` it concludes, so the lemma below holds.  No fresh name
-identifies the two steps, so no reduction does (a linear fact has no edge here).  `producer`
-gives one `St` its `Start`, and the one `producerAt` gives the other a second `Start`, which
-the lemma's own restriction identifies with the first.  Both occurrences are then without a
-supplier again, and each was chased once on the path, so neither is chased again: the search
-ends at that leaf, with fuel left, and `certify` builds no trace from it (no step of it
-supplies the second `St`).  The bound is what ends the search here: each further `producerAt`
-would add a `Start` that the restriction identifies with the first, until the fuel ran out. -/
+identifies the two steps.  Each `Use` step's `St` premise is solved by an edge from a `Start`
+step (`solvePremise`), and the lemma's own restriction identifies the two `Start` steps
+(`nodeEq`).  The one linear `St` conclusion then has two outgoing edges, which edge uniqueness
+makes one (`edgeUnique`, Tamarin's DG3): the two `Use` steps are one, against `#i ≠ #j`.
+Without edges, a second `Start` that the restriction identified with the first left the two
+occurrences without a supplier, and the search ended at a leaf that was no trace. -/
 
-/--
-error: 1 open, 0 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 2, conclusionEq × 1, nodeEq × 2, rewriteFact × 3, producerAt × 1, splitEq × 2, freshUnique × 1
--/
+/-- error: the search finds a plan -/
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
   refute_enter
   search_outcome 26
 
+theorem used_once_of_one_start : tamarinProperty All x n #i #j #k.
+    Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  certify
+
 /-! By hand: after the origins of the two `Used`, the context has `St(?0)` in the state at two
-steps.  `chase St 1` asks for the producer of the frontmost (`producer`), and `chase St 2` for
-that of the other, which `producer` does not reach (`producerAt`). -/
+steps, each the premise of a `Use` node.  `chase St 1` solves the frontmost by an edge
+(`solvePremise`), and `chase St 2` the other, at its own position. -/
 example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
     ==> Ex n #k. Started(n) @ #k := by
   refute_enter

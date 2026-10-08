@@ -1003,6 +1003,14 @@ Currently supported:
 - the origin of an older observation identical to a newer one
   (`actionOriginAt`), and the producer of a fact at a slot the plan names
   (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
+- the premise of a node by its position (`solvePremise`): a node of the
+  providing step at a fresh slot, and an edge from its conclusion to the
+  premise (`Constraint.edge`), which names the trace's provider of the premise
+  (`Providers`); and edge uniqueness (`edgeUnique`), as Tamarin enforces it:
+  two edges into one premise come from one conclusion, for every premise, and
+  two out of one linear conclusion go to one premise. The search solves so the
+  premises of protocol facts that no source refinement resolves, and the
+  others through their facts (`producer`);
 - merging two instances of a rule the context identifies as one step: two
   recorded conclusions (`conclusionEq`), and the two nodes parameter by
   parameter (`nodeEq`), as Tamarin unifies two instances position by position.
@@ -1351,9 +1359,10 @@ Limitations:
   and instances (one rule instance per node); the layout (no cycle, every
   negated ordering decided, no slot between two adjacent ones); the steps'
   instances (a node is a rule instance, whose premises and actions are goals);
-  supplies (every premise has an edge: here, every occurrence of a protocol
-  fact or an output has a step that concludes it, a linear fact as many as
-  consume it, and a fresh name is taken once); observed actions; attacker facts
+  supplies (every premise has an edge: here, every premise of a linear protocol
+  fact of a node has one, every other occurrence of a protocol fact or an
+  output has a step that concludes it, a linear fact as many as consume it,
+  and a fresh name is taken once); observed actions; attacker facts
   (no open `KU` goal: each is concluded by a step, solved by a source case that
   records a derivation, or trivial); formulas (connectives and existentials
   opened, no guarded universal with a new instance, the seeded lemmas exempt);
@@ -1367,8 +1376,9 @@ Limitations:
     its arguments' `KU` are settled, since its construction rule then derives
     it; and on `Fr` and `In` premises without a step, which the construction
     supplies with an `fr` or `isend` step of its own;
-  - it has no edges: which step supplies which premise is found by the
-    construction's layout, and the last condition fails where there is none;
+  - it has edges for the premises of linear protocol facts of nodes only:
+    which step supplies another premise is found by the construction's
+    layout, and the last condition fails where there is none;
   - it rejects a universal guarded by `KU` (or the built-in `Fresh`), which it
     does not decide: the steps the construction adds log such actions, and the
     leaf does not record them. Such a leaf is reported as stuck, outside the
@@ -1434,21 +1444,18 @@ Limitations:
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
     is inserted;
   - an occurrence of a protocol fact or an output that no step supplies gets
-    its producer (`producerAt`): a second premise of a fact pattern the search
-    has chased once, at another step. The attacker's knowledge is not treated
-    so: a message is derived once, by the source case that solved its first
-    occurrence.
+    its producer: a second premise of a fact pattern the search has chased
+    once, at another step, by an edge at its position (`solvePremise`) where
+    it is the premise of a node, else by `producerAt`. The attacker's
+    knowledge is not treated so: a message is derived once, by the source case
+    that solved its first occurrence.
 
   The last of them chases each occurrence once on a path: an occurrence that
   its chase left without a supplier is not chased again, and a leaf where it
   stays so is not solved (supplies, or an equation that does not hold) and
   gives no trace (no step of it supplies the occurrence). A second
   chase would add the same source cases at fresh names, which supply it no
-  better. Two such leaves are known. Where two steps consume one linear fact
-  that a single step concludes, and no fresh name identifies the two (Tamarin
-  identifies them: a linear conclusion has one outgoing edge), the new
-  producer is identified with the first
-  (`Tamalean/Test/Search/LeafMoves.lean`). And where the producer's
+  better. One such leaf is known: where the producer's
   conclusion is the fact only modulo xor or multiset union, no move solves the
   equation between the two (Tamarin unifies them modulo the theory): an output
   of a covering exposure case in the xor pair-gap model (below), and in
@@ -1545,11 +1552,6 @@ Limitations:
     of at the attack: `Tamalean/Test/Search/SolvedCheck.lean` has a lemma whose
     attack needs the attacker's knowledge of three fresh names, which the chase
     bound withholds on one branch, while another branch ends in such a step;
-  - a linear fact that two steps consume and one step concludes, with no fresh
-    name to identify the two: the leaf is not solved (supplies), the move there
-    (`producerAt`) chases each occurrence once on a path, and the search ends
-    at that leaf, with a move it does not propose; the report says so. There
-    is no counting argument and there are no edges;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);

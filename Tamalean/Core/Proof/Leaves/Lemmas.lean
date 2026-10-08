@@ -19,6 +19,12 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   is an instance of its rule (`StepInst`: its premises, actions and conclusions are the rule's
   under one valuation, `ruleAt_stepInst`) is proved here for a leaf finished by hand, and is not
   in the lemma set.
+* **Edges**: an edge is an ordering of its two time points, which a realized leaf states as it
+  stands, and the provider assignment's word that one conclusion supplies one premise
+  (`EdgeAt`).  Two edges into one premise come from one conclusion (`edgeAt_source_unique`, in
+  the lemma set); two out of one linear conclusion go to one premise (`edgeAt_target_unique`, for
+  a provider assignment of the trace, which the prelude states as `hπ`; not in the lemma set,
+  whose leaves the search has already merged so).
 * **Sorts**: a fresh name is no constant and no application, a public name no fresh name and no
   application (`isFresh_func`, …), and no term is both a fresh name and a public one
   (`isFresh_isConst`, for a term whose head the leaf does not give, such as a variable a rule
@@ -129,6 +135,27 @@ theorem ruleAt_stepInst {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     exact ⟨fun ⟨_, h⟩ => Multiset.mem_coe.mp h, fun h => ⟨hi, Multiset.mem_coe.mpr h⟩⟩
   · rw [hF]
     exact ⟨fun ⟨_, h⟩ => Multiset.mem_coe.mp h, fun h => ⟨hi, Multiset.mem_coe.mpr h⟩⟩
+
+/-! ## Edges -/
+
+/-- **Two edges into one premise come from one conclusion** (Tamarin's DG2₁, for every premise):
+the provider assignment is a function. -/
+theorem edgeAt_source_unique {dt : GDetailedTrace Sig} {π : Nat → Nat → Option (Nat × Nat)}
+    {i k i' k' j l : Nat} (h : EdgeAt dt π i k j l) (h' : EdgeAt dt π i' k' j l) :
+    i = i' ∧ k = k' :=
+  Providers.provider_unique h.1 h'.1
+
+grind_pattern [tamalean_leaf] edgeAt_source_unique => EdgeAt dt π i k j l, EdgeAt dt π i' k' j l
+
+/-- **Two edges out of one linear conclusion go to one premise** (Tamarin's DG3), for a provider
+assignment of the trace. -/
+theorem edgeAt_target_unique {dt : GDetailedTrace Sig} {π : Nat → Nat → Option (Nat × Nat)}
+    (hπ : Providers dt π) {i k j l j' l' : Nat} {f : GFact Sig}
+    (hc : dt.conclusion? i k = some f) (hlin : f.isPersistent = false)
+    (h : EdgeAt dt π i k j l) (h' : EdgeAt dt π i k j' l') : j = j' ∧ l = l' := by
+  obtain ⟨hπ₁, g, -, hp⟩ := h
+  obtain ⟨hπ₂, g', -, hp'⟩ := h'
+  exact hπ.linear_supplies_one hc hlin hp hp' hπ₁ hπ₂
 
 /-! ## Sorts -/
 

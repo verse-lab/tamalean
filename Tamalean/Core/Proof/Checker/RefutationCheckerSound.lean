@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.EdgesSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -105,6 +106,7 @@ theorem holds_normalizeTv (registry : GRuleRegistry Sig)
       simp only [Constraint.holds]
       refine exists_congr fun _ => and_congr_right fun _ => forall₂_congr fun x _ => ?_
       rw [GTermPattern.evalT_normalize_valuation registry.theory (n.σ x) tv]
+  | edge s k t l => exact Iff.rfl
 
 end Constraint
 
@@ -146,7 +148,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ =>
       simp [copyWith] at h
 
 /-- Replacing metavariables by terms of the same value modulo the theory does not change
@@ -200,7 +202,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ =>
       simp [copyAssigned] at h
 
 /-! ## The sharp-branch gates
@@ -884,7 +886,7 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
         exact hc
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hcR
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hcR
 
 /-- **Soundness of an instantiation**: a realized context realizes the residual. -/
 theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -937,7 +939,7 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | frPremise _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
 
 /-- Soundness of the state-facing `consumes` branch.  The generic bridge places
 `L` in the state before the observed action's step under `freshVal`; the checked
@@ -1493,7 +1495,7 @@ theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
         exact ⟨h, Multiset.mem_of_mem_filter hmem⟩
       · simp at hcF
   | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ =>
       simp at hcF
 
 /-- A conclusion the context records at `slot` is a conclusion of the step there. -/
@@ -1513,7 +1515,7 @@ theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
         exact henv _ hc
       · simp at hcF
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ =>
       simp at hcF
 
 /-- An action the context observes at `slot` is in the label of the step there. -/
@@ -1787,30 +1789,39 @@ theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
             FormulaAtom.evalT] using heq.symm
       · exact henv c h
 
-/-- **Immediate `producerBranches` soundness**, on a trace `NR` keeps.  In a realised context with
-a `factInState F slot`, `Sources.producerOn` exposes an earlier producing step `j`,
-its pre-state, and the availability of every premise.  Projection matches retain
-the compact substituted branch.  Otherwise all source parameters are freshened
-and argument equations relate the source conclusion to the open query. -/
-private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
-    (hfismem : Constraint.factInState F slot ∈ ctx.expand)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ producerBranches registry refs ctx F slot,
-      CtxRealized registry dt ctx' := by
-  obtain ⟨s, hsteps, hFmem⟩ := Ctx.expand_holds htr henv _ hfismem
-  obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
-    (registry.resolveSources refs F).producerOn (registry.resolveSources_soundOn hrefs F) htr hn
-      hsteps hFmem
+/-- **A producer's case holds**: on a valid trace, with a realised context and a fact `F` (under
+`tv`) in some state, an earlier step `j` that concludes `F` by its conclusion pattern `fp` and
+whose side conditions and premises hold gives the case that a fresh slot `p` (`ctxSlotCeil ctx`)
+names the step `j`: `matchedRuleBody` where `fp` matches onto `F` under the sharp gate, else
+`producerConditionalBody`, with the context.  It holds under an extension of the valuations that
+places `p` at `j` and changes no slot of the context; and `fp` does not clash with `F`.
+Projection matches retain the compact substituted body.  Otherwise all source parameters are
+freshened and argument equations relate the source conclusion to the open query.  The cases of
+`producer` and of `solvePremise` are these, with an ordering or an edge in front. -/
+private theorem producerCase_holds (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {i : Nat} {s : GState Sig} (hsteps : GSteps registry initialState (dt.take i) s)
+    (hFmem : F.evalT registry.theory tv ∈ s)
+    {j : Nat} (hjlen : j < dt.length) {fp : GFactPattern Sig}
+    (hfpmem : fp ∈ (dt[j]'hjlen).lawfulRule.rule.conclusions)
+    (hcev : fp.evalT (dt[j]'hjlen).theory (dt[j]'hjlen).valuation =
+      F.evalT registry.theory tv)
+    (hsidej : (dt[j]'hjlen).sideConditionsHold)
+    {s₀ : GState Sig} (hpre₀ : GSteps registry initialState (dt.take j) s₀)
+    (hprem : ∀ f ∈ (dt[j]'hjlen).premise, f ∈ s₀) :
+    registry.theory.clashFact fp F = false ∧
+    ∃ tv' iv', iv' ⟨ctxSlotCeil ctx⟩ = j ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ c ∈ (match if sharpFactGate registry F then matchFactPat fp F [] else none with
+          | some σ => matchedRuleBody (dt[j]'hjlen).lawfulRule σ
+              (max (metaCeil F.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩
+          | none => producerConditionalBody (dt[j]'hjlen).lawfulRule fp F
+              (max (metaCeil F.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩) ++ ctx,
+        c.holds registry dt tv' iv' π := by
   set R₀ := dt[j].lawfulRule with hR₀
   have htheory := registry.step_theory htr hjlen
-  rw [GStep.mem_conclusion] at hCj
-  obtain ⟨fp, hfpmem, hcev⟩ := hCj
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
   -- As in `actionOrigin_sound`, realise the branch on the **normalized** valuations:
@@ -1841,19 +1852,6 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
     by_contra hcl
     simp only [Bool.not_eq_false] at hcl
     exact registry.theory.clashFact_sound hcl dt[j].valuation tv hcevT
-  let body : Ctx Sig :=
-    match if sharpFactGate registry F then matchFactPat fp F [] else none with
-    | some σ => matchedRuleBody R₀ σ off p
-    | none => producerConditionalBody R₀ fp F off p
-  have hbranch : (Constraint.ltIdx p slot :: body ++ ctx)
-      ∈ producerBranches registry refs ctx F slot := by
-    rw [producerBranches]
-    simp only [List.mem_flatMap]
-    refine ⟨R₀, hsource, ?_⟩
-    rw [List.mem_filterMap]
-    refine ⟨fp, hfpmem, ?_⟩
-    rw [hnoclash]
-    rfl
   have hivp : iv' p = j := by simp [iv']
   have matchedBodyHolds (σ : Bindings Sig)
       (hagree : ∀ id, (σ.lookup id).isSome →
@@ -1862,22 +1860,13 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
         c.holds registry dt tv' iv' π :=
     matchedRuleBody_holds registry σ off p ntv iv' hjlen hivp htheory hsidej
       nqv hnq hagree
-  refine ⟨_, hbranch, tv', iv', π, hπ, ?_⟩
-  intro c hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · -- the new ordering edge: the producing step is strictly earlier
-    simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
-    have hslotne : slot ≠ p := by
+  refine ⟨hnoclash, tv', iv', hivp, fun x hx => ?_, ?_⟩
+  · simp only [iv']
+    rw [ite_eq_right (by
       intro heq
-      have hlt : slot.val < ctxSlotCeil ctx :=
-        slot_lt_ctxSlotCeil_expand hfismem (by simp [Constraint.timeMetas])
-      rw [heq] at hlt
-      exact Nat.lt_irrefl _ hlt
-    have hivslot : iv' slot = iv slot := by
-      simp only [iv']
-      rw [ite_eq_right hslotne]
-    rw [hivp, hivslot]
-    exact hji
+      rw [heq] at hx
+      exact Nat.lt_irrefl _ hx)]
+  intro c hc
   have conditionalBodyHolds :
       ∀ c ∈ producerConditionalBody R₀ fp F off p, c.holds registry dt tv' iv' π := by
     intro c hc
@@ -1908,8 +1897,7 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
       exact sourceFactEquations_soundT registry.theory hequations hground
         (lhs, rhs) heqmem
   rcases List.mem_append.mp hc with hc | hc
-  · simp only [body] at hc
-    cases hgate : sharpFactGate registry F with
+  · cases hgate : sharpFactGate registry F with
     | true =>
       simp only [hgate, ite_true] at hc
       cases hm : matchFactPat fp F [] with
@@ -1943,6 +1931,129 @@ private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
           rw [heq] at hlt
           exact Nat.lt_irrefl _ hlt)])]
     exact (Constraint.holds_normalizeTv registry dt tv iv c).mp (henv _ hc)
+
+/-- **Immediate `producerBranches` soundness**, on a trace `NR` keeps.  In a realised context with
+a `factInState F slot`, `Sources.producerOn` exposes an earlier producing step `j`, its
+pre-state, and the availability of every premise; its case holds (`producerCase_holds`), with the
+ordering of the producing step before `slot`. -/
+private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
+    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId)
+    (hfismem : Constraint.factInState F slot ∈ ctx.expand)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ producerBranches registry refs ctx F slot,
+      CtxRealized registry dt ctx' := by
+  obtain ⟨s, hsteps, hFmem⟩ := Ctx.expand_holds htr henv _ hfismem
+  obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, s₀, hpre₀, hprem⟩ :=
+    (registry.resolveSources refs F).producerOn (registry.resolveSources_soundOn hrefs F) htr hn
+      hsteps hFmem
+  rw [GStep.mem_conclusion] at hCj
+  obtain ⟨fp, hfpmem, hcev⟩ := hCj
+  obtain ⟨hnoclash, tv', iv', hivp, hivold, hbody⟩ :=
+    producerCase_holds registry htr ctx F tv iv henv hsteps hFmem hjlen hfpmem hcev hsidej
+      hpre₀ hprem
+  have hbranch : (Constraint.ltIdx ⟨ctxSlotCeil ctx⟩ slot ::
+      (match if sharpFactGate registry F then matchFactPat fp F [] else none with
+        | some σ => matchedRuleBody (dt[j]'hjlen).lawfulRule σ
+            (max (metaCeil F.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩
+        | none => producerConditionalBody (dt[j]'hjlen).lawfulRule fp F
+            (max (metaCeil F.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩) ++ ctx)
+      ∈ producerBranches registry refs ctx F slot := by
+    rw [producerBranches]
+    simp only [List.mem_flatMap]
+    refine ⟨_, hsource, ?_⟩
+    rw [List.mem_filterMap]
+    refine ⟨fp, hfpmem, ?_⟩
+    rw [hnoclash]
+    rfl
+  refine ⟨_, hbranch, tv', iv', π, hπ, ?_⟩
+  intro c hc
+  rcases List.mem_cons.mp hc with rfl | hc
+  · -- the new ordering edge: the producing step is strictly earlier
+    simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+    have hivslot : iv' slot = iv slot :=
+      hivold slot (slot_lt_ctxSlotCeil_expand hfismem (by simp [Constraint.timeMetas]))
+    rw [hivp, hivslot]
+    exact hji
+  · exact hbody c hc
+
+/-- **`solvePremise` soundness**, on every trace.  The node the context records at `t` holds, so
+premise `l` of the step at `#t` is the node's premise `P` there (`node_premise?`).  The trace's
+provider assignment names the conclusion that supplies it (`Providers.supplies`): conclusion `k`
+of an earlier step `j`, whose rule is among the registry's.  Its case holds (`producerCase_holds`)
+with the edge from conclusion `k` of the new slot, placed at `j`, to premise `l` of `#t`. -/
+theorem solvePremise_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat)
+    (ctxs : List (Ctx Sig)) (hred : checkSolvePremiseReduction registry ctx t l = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  simp only [checkSolvePremiseReduction] at hred
+  split at hred
+  · rename_i n hn
+    split at hred
+    · rename_i P hP
+      simp only [Option.some.injEq] at hred
+      subst hred
+      have hnmem : Constraint.node t n ∈ ctx := mem_nodesAt (List.mem_of_mem_head? hn)
+      have hnode := henv _ hnmem
+      obtain ⟨ht, _, hprem⟩ := node_premise? hnode
+      have htheory := registry.step_theory htr ht
+      -- premise `l` of the step at `#t` is `P` under `tv`
+      have hpl : dt.premise? (iv t) l = some (P.evalT registry.theory tv) := by
+        refine GDetailedTrace.premise?_eq_some.mpr ⟨ht, ?_⟩
+        have := hprem l
+        rw [hP] at this
+        simpa [GStep.premise?, htheory] using this
+      -- its provider
+      obtain ⟨j, k, hπjk, hjt, hconc⟩ := hπ.supplies hpl
+      obtain ⟨hjlen, hcj⟩ := GDetailedTrace.conclusion?_eq_some.mp hconc
+      simp only [GStep.conclusion?, Option.map_eq_some_iff] at hcj
+      obtain ⟨fp, hfpk, hcev⟩ := hcj
+      have hfpmem : fp ∈ (dt[j]'hjlen).lawfulRule.rule.conclusions := List.mem_of_getElem? hfpk
+      -- the step `j`, and the state before `#t`, which has `P`
+      obtain ⟨_, hsteps⟩ := htr
+      obtain ⟨s₀, _, hpre₀, htrans⟩ := hsteps.decompose hjlen
+      obtain ⟨s₁, _, hpre₁, htrans₁⟩ := hsteps.decompose ht
+      have hPmem : P.evalT registry.theory tv ∈ s₁ := by
+        apply htrans₁.premise_avail
+        rw [GStep.mem_premise_iff]
+        exact ⟨l, by simpa [GDetailedTrace.premise?, List.getElem?_eq_getElem ht] using hpl⟩
+      obtain ⟨hnoclash, tv', iv', hivp, hivold, hbody⟩ :=
+        producerCase_holds registry ⟨_, hsteps⟩ ctx P tv iv henv hpre₁ hPmem hjlen hfpmem hcev
+          htrans.side hpre₀ htrans.premise_avail
+      have hbranch : (Constraint.edge ⟨ctxSlotCeil ctx⟩ k t l ::
+          (match if sharpFactGate registry P then matchFactPat fp P [] else none with
+            | some σ => matchedRuleBody (dt[j]'hjlen).lawfulRule σ
+                (max (metaCeil P.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩
+            | none => producerConditionalBody (dt[j]'hjlen).lawfulRule fp P
+                (max (metaCeil P.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩) ++ ctx)
+          ∈ solvePremiseBranches registry ctx P t l := by
+        rw [solvePremiseBranches]
+        simp only [List.mem_flatMap]
+        refine ⟨_, htrans.rule_mem, ?_⟩
+        rw [List.mem_filterMap]
+        refine ⟨(fp, k), List.mk_mem_zipIdx_iff_getElem?.mpr hfpk, ?_⟩
+        simp only [hnoclash]
+        rfl
+      refine ⟨_, hbranch, tv', iv', π, hπ, ?_⟩
+      intro c hc
+      rcases List.mem_cons.mp hc with rfl | hc
+      · -- the edge: conclusion `k` of the step `j` supplies premise `l` of the step at `#t`
+        have hivt : iv' t = iv t :=
+          hivold t (slot_lt_ctxSlotCeil hnmem (by simp [Constraint.timeMetas]))
+        refine ⟨P.evalT registry.theory tv, ?_, ?_, ?_, ?_⟩
+        · rw [hivp, hivt]; exact hjt
+        · rw [hivp]; exact hconc
+        · rw [hivt]; exact hpl
+        · rw [hivp, hivt]; exact hπjk
+      · exact hbody c hc
+    · simp at hred
+  · simp at hred
 
 /-- **A case read on the context's source view, realized there, is realized on the context**:
 the source view has every constraint of the context (`Ctx.mem_sourceView_of_mem`), and its slot
@@ -2382,6 +2493,8 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv hπ henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv hπ henv hview
   | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv hπ henv
+  | solvePremise t l => exact solvePremise_sound registry htr ctx t l ctxs hred tv iv hπ henv
+  | edgeUnique e₁ e₂ => exact edgeUnique_sound registry ctx e₁ e₂ ctxs hred tv iv hπ henv
   | splitNotBefore i j =>
       exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv hπ henv
   | actionOrigin A =>
@@ -2559,7 +2672,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
       -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
       by_cases hne : ((slotPairs (ctx.expand.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
@@ -2890,7 +3003,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
         | formula phi =>
           cases phi with
           | atom pol a =>

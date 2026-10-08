@@ -6,13 +6,15 @@ import Tamalean.Engine.Syntax.Deconstruction
 # Evaluating a constraint on a witness
 
 A trace realizes a context of the refutation checker when one valuation of the context's
-metavariables and one of its slots satisfy every constraint of it (`CtxRealized`,
-`Constraint.holds`).  `Constraint.holdsB registry w tv iv c` decides a constraint on a *witness*
-(`Witness.StepD`, the steps the witness check replays) under given valuations, and
-`realizesB registry w tv iv ctx` every constraint of a context.  The kernel runs them, so they
-are trusted only through their soundness theorems, `Constraint.holds_of_holdsB` and
-`ctxRealized_of_realizesB` in `ConstraintEvalSound.lean`: a context the witness realizes under
-`tv` and `iv`, as `realizesB` finds, is realized by the witness's trace.
+metavariables and one of its slots, with a provider assignment of the trace, satisfy every
+constraint of it (`CtxRealized`, `Constraint.holds`).  `Constraint.holdsB registry w tv iv π c`
+decides a constraint on a *witness* (`Witness.StepD`, the steps the witness check replays) under
+given valuations and a given provider assignment, and `realizesB registry w tv iv π ctx` every
+constraint of a context.  The kernel runs them, so they are trusted only through their soundness
+theorems, `Constraint.holds_of_holdsB` and `ctxRealized_of_realizesB` in
+`ConstraintEvalSound.lean`: a context the witness realizes under `tv`, `iv` and `π`, as
+`realizesB` finds, is realized by the witness's trace, when `π` is a provider assignment of it
+(`providersB`).
 
 Each constraint is decided as `Constraint.holds` states it:
 
@@ -27,6 +29,8 @@ Each constraint is decided as `Constraint.holds` states it:
 * **a rule, a premise or a conclusion at a slot**, on the step at the slot's time point;
 * **a node**, on the step at the slot's time point: its rule, and the normal form of its value at
   each parameter of the rule against the node's pattern there;
+* **an edge**, on the steps at its two time points: the first is before the second, its conclusion
+  at the edge's index is the second's premise there, and the provider assignment says so;
 * **a chain of deconstruction steps**, by one pass over the steps strictly between its two time
   points (`chainReach`): the pass keeps the terms whose `KD` ends a chain from the start, and a
   step of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
@@ -39,8 +43,8 @@ a chain that is by construction (every step of a chain lies in the window the pa
 the pass follows every deconstruction step that continues one), and not proved.
 
 The valuations a construction returns are data (`Realization`): the values of the context's
-metavariables and the time points of its slots, as lists, which a kernel evaluation reads as a
-literal term.
+metavariables, the time points of its slots and the provider of each premise of the trace, as
+lists, which a kernel evaluation reads as a literal term.
 -/
 
 namespace Tamalean.Core.Witness
@@ -133,10 +137,11 @@ open Tamalean.Core Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
 
-/-- **A constraint, decided on a witness** under the valuations `tv` and `iv`, as
-`Constraint.holds` reads it on the witness's trace. -/
+/-- **A constraint, decided on a witness** under the valuations `tv` and `iv` and the provider
+assignment `π`, as `Constraint.holds` reads it on the witness's trace. -/
 def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
-    (tv : Sig.TermValuation) (iv : TimeValuation) : Constraint Sig → Bool
+    (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
+    Constraint Sig → Bool
   | .formula φ => formulaB registry.theory (labelsD registry w) tv iv φ
   | .frPremise n s => stepB registry w (iv s) fun r ρ =>
       (premisesOf registry.theory r ρ).contains ((GFactPattern.Fr n).evalT registry.theory tv)
@@ -157,6 +162,12 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>
         decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))
+  | .edge s k t l =>
+      decide (iv s < iv t) && decide (π (iv t) l = some (iv s, k)) &&
+        stepB registry w (iv s) fun r ρ => stepB registry w (iv t) fun r' ρ' =>
+          match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
+          | some f, some g => decide (f = g)
+          | _, _ => false
 
 end Tamalean.Core.Refutation.Checker
 
@@ -168,18 +179,20 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Contexts -/
 
-/-- **The witness realizes the context** under the valuations `tv` and `iv`: every constraint
-of the context holds on it (`Constraint.holdsB`). -/
+/-- **The witness realizes the context** under the valuations `tv` and `iv` and the provider
+assignment `π`: every constraint of the context holds on it (`Constraint.holdsB`). -/
 def realizesB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (tv : Sig.TermValuation)
-    (iv : TimeValuation) (ctx : Ctx Sig) : Bool :=
-  ctx.all (Constraint.holdsB registry w tv iv)
+    (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) (ctx : Ctx Sig) : Bool :=
+  ctx.all (Constraint.holdsB registry w tv iv π)
 
 /-- **How a witness realizes a context**, as data: the values of the context's metavariables,
-and the time points of its slots (the position of a slot's step in the witness, or the cut at
-which the state holds the slot's facts). -/
+the time points of its slots (the position of a slot's step in the witness, or the cut at which
+the state holds the slot's facts), and the provider of each premise of the witness, as
+`((j, l), (i, k))`: conclusion `k` of step `i` supplies premise `l` of step `j`. -/
 structure Realization (Sig : GProtocolSignature) where
   terms : List (TermMetaId × Sig.GTerm) := []
   times : List (TimeMetaId × Nat) := []
+  providers : List ((Nat × Nat) × (Nat × Nat)) := []
 
 /-- The term valuation of a realization: a metavariable it lists no value for is the public
 name `""`. -/
@@ -193,5 +206,9 @@ def Realization.iv (r : Realization Sig) : TimeValuation :=
   fun s => match r.times.find? (·.1 == s) with
     | some p => p.2
     | none => 0
+
+/-- The provider assignment of a realization: a premise it lists no provider for has none. -/
+def Realization.π (r : Realization Sig) : Nat → Nat → Option (Nat × Nat) :=
+  fun j l => (r.providers.find? (·.1 == (j, l))).map (·.2)
 
 end Tamalean.Core.Witness

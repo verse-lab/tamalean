@@ -291,11 +291,11 @@ open Tamalean.Core Tamalean.Core.Witness TraceEval
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **`holdsB` is sound**: a constraint it finds true on a witness, under `tv` and `iv`, holds
-on the witness's trace under them. -/
+/-- **`holdsB` is sound**: a constraint it finds true on a witness, under `tv`, `iv` and `π`,
+holds on the witness's trace under them. -/
 theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
     {tv : Sig.TermValuation} {iv : TimeValuation} {c : Constraint Sig}
-    (h : c.holdsB registry w tv iv = true) : c.holds registry (traceOfD registry w) tv iv π := by
+    (h : c.holdsB registry w tv iv π = true) : c.holds registry (traceOfD registry w) tv iv π := by
   cases c with
   | formula φ =>
       exact evalT_of_formulaB (by rw [labelsOf_traceOfD]; exact h)
@@ -349,6 +349,23 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
       · intro x hx
         rw [hst]
         exact hall x hx
+  | edge s k t l =>
+      simp only [Constraint.holdsB, Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨hlt, hπ⟩, hs⟩ := h
+      obtain ⟨r, ρ, hks, hsts, ht⟩ := stepB_spec hs
+      obtain ⟨r', ρ', hkt, hstt, hm⟩ := stepB_spec ht
+      split at hm
+      · rename_i f g hf hg
+        have hfg : f = g := of_decide_eq_true hm
+        subst hfg
+        refine ⟨f, hlt, ?_, ?_, hπ⟩
+        · refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hks, ?_⟩
+          rw [hsts]
+          simpa [GStep.conclusion?, conclusionsOf, GRuleRegistry.stepOf] using hf
+        · refine GDetailedTrace.premise?_eq_some.mpr ⟨hkt, ?_⟩
+          rw [hstt]
+          simpa [GStep.premise?, premisesOf, GRuleRegistry.stepOf] using hg
+      · cases hm
 
 end Tamalean.Core.Refutation.Checker
 
@@ -358,15 +375,14 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- **`realizesB` is sound**: a context the witness realizes under `tv` and `iv` is realized by
-the witness's trace, when that is a trace of the registry, with a provider assignment of it
-(`providers_exist`). -/
+/-- **`realizesB` is sound**: a context the witness realizes under `tv`, `iv` and `π` is
+realized by the witness's trace, when `π` is a provider assignment of it (`providersB`). -/
 theorem ctxRealized_of_realizesB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
-    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (htr : registry.DetailedTraces (traceOfD registry w))
-    (h : realizesB registry w tv iv ctx = true) :
+    {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    {ctx : Ctx Sig} (hπ : providersB (traceOfD registry w) π = true)
+    (h : realizesB registry w tv iv π ctx = true) :
     CtxRealized registry (traceOfD registry w) ctx :=
-  let ⟨π, hπ⟩ := providers_exist htr
-  ⟨tv, iv, π, hπ, fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp h c hc)⟩
+  ⟨tv, iv, π, providers_of_providersB hπ,
+    fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp h c hc)⟩
 
 end Tamalean.Core.Witness
