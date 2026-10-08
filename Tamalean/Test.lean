@@ -47,6 +47,7 @@ import Tamalean.Test.Semantics.FreshLabelDH
 import Tamalean.Test.Semantics.GuardedInvariance
 import Tamalean.Test.Semantics.Lineage
 import Tamalean.Test.Semantics.Patterns
+import Tamalean.Test.Semantics.Providers
 import Tamalean.Test.Semantics.WitnessChecks
 import Tamalean.Test.Sources.Derivations
 import Tamalean.Test.Sources.DerivationsXor
