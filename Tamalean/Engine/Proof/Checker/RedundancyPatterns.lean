@@ -15,8 +15,9 @@ more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a
 that depends on what a term is reads it after the context's definitions (`ResolvedStepShape`,
 checked by `resolvedStepCheck`): it is given their substitution (`ctxDefs`, `resolveN`), and
 applies it where its test needs it.  A shape of facts is read the same way
-(`ResolvedFactShape`, `resolvedFactCheck`), and is also told which metavariables the context
-makes public constants (`constMetas`), which stand for no fresh name.
+(`ResolvedFactShape`, `resolvedFactCheck`), on the facts a context places in a state and on those
+it records as a conclusion of a step, and is also told which metavariables the context makes
+public constants (`constMetas`), which stand for no fresh name.
 
 The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 -/
@@ -76,16 +77,16 @@ abbrev ResolvedFactShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → (TermMetaId → Bool) → GFactPattern Sig → Bool
 
 /-- **The check of a forbidden fact read after the context's definitions**: the context places in
-a state (`factInState F j`) a fact `bad` accepts, under the substitution of the context's
-definitions and with the test of its public-sorted metavariables (`constMetas`, and what the
-definitions rename them to, `closeUnderDefs`).  Each is computed when `bad` first reads it, and
-once. -/
+a state (`factInState F j`), or records as a conclusion of a step (`conclusionAt F j`), a fact
+`bad` accepts, under the substitution of the context's definitions and with the test of its
+public-sorted metavariables (`constMetas`, and what the definitions rename them to,
+`closeUnderDefs`).  Each is computed when `bad` first reads it, and once. -/
 def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
   let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
     closeUnderDefs defs.get (defs.get.length + 1) (constMetas ctx)
   ctx.any fun c => match c with
-    | .factInState F _ =>
+    | .factInState F _ | .conclusionAt F _ =>
         bad (fun p => resolveN defs.get (defs.get.length + 1) p) (fun m => pub.get.contains m) F
     | _ => false
 

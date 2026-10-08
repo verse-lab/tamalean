@@ -24,6 +24,12 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
+-- The derived equality test compares the two constraints' constructors first, and their
+-- arguments only when it is the same one (`deriving`'s construction for a type of ten
+-- constructors or more).  The default for a smaller type is one match on every pair of
+-- constructors, a term that grows with the square of their number and that the kernel unfolds
+-- whole at each comparison, as every membership test on a context makes them.
+set_option deriving.decEq.linear_construction_threshold 0 in
 /-- A reified hypothesis about the trace, parameterised over abstract step slots.
 Trace-level propositions use NNF; the remaining constructors expose semantic
 facts needed by protocol and source reductions. -/
