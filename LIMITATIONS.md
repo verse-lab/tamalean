@@ -437,6 +437,13 @@ unreduced check. Under a builtin theory the swapped normal form is renormalized
 forms when normalizing at the theory's symbols commutes, up to normalization, with
 every map that commutes with them (`GTheory.SwapLaw.theory`), which each builtin
 proves for its carriers, with ground equations through `GTheory.swapLaw_withGround`.
+Over multiset union the union's normal form depends only on the multiset of its
+elements, so normalizing before or after the swap gives the same result
+(`RTheory.UnionAt.swap_theory`, `Union.lean`), and the union never cancels, so the
+knowledge comes from the constructions (`KUOrigin.of_roots`); a model with
+`builtins: multiset` meets the requirements, with or without ground equations,
+and its two lemmas hold against the full attacker
+(`Tamalean/Test/FullAttacker/Multiset.lean`).
 MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
