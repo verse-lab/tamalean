@@ -319,7 +319,10 @@ instead of 406 G (against `main` at `168795b`; the seconds on a machine shared w
 the instructions within 1%). The leaves closed in Lean's context cost `grind` about 23 ms each on
 MinimalPSK and 34 to 39 ms on DH, from the constraints a closer reads; with every leaf closed by
 its reflected closer instead the two files took 154 G and 211 G (a measurement option, removed
-with the generic closers' kernel versions).
+with the generic closers' kernel versions). Since every tactic hands the kernel such plans, the
+three lemmas over every trace of `CertifiedProofs.lean` (`certify_all_traces`) no longer run the
+closers in the kernel either: the file's check takes 3.6 s instead of 4.0 to 4.7 s, at the same
+151 G instructions; the DH file is unchanged at 276 to 277 G.
 
 **So the search is not the bottleneck — it is sub-millisecond.** The
 multi-second cost is entirely in *turning a found plan into a kernel-checked
