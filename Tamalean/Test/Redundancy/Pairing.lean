@@ -223,17 +223,20 @@ example : (.kuImplicit pairPat ⟨0⟩ : Reduction S).needsNonRedundant = true :
 private def coerceCtx : Ctx S :=
   [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .conclusionAt (.KU pairPat) ⟨0⟩]
 
-/-- The checker over every trace cannot close it… -/
+/-- The search over every trace cannot close it… -/
 example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
 
-/-- …the checker over non-redundant traces can, by `illegalCoerce`. -/
+/-- …the search over non-redundant traces can, by `illegalCoerce`. -/
 example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
+/-- The plan checker closes it by that pattern, the first of the criteria. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) coerceCtx
-    (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 0))) coerceCtx [] (by decide) (by simp)
 
 /-! ## A pair behind a variable
 
@@ -285,8 +288,8 @@ example : checkPlanR registry [] criteria.checkerData
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra)
-    coercePairCtx (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 0))) coercePairCtx [] (by decide) (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]
@@ -453,7 +456,7 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_pair_component
-  for c in [``checkPlanR_sound, ``Reduction.kuImplicit] do
+  for c in [``checkLeafPlan_sound, ``Reduction.kuImplicit] do
     unless consts.contains c do throwError "the proof of ku_pair_component does not mention {c}"
 
 -- Lean's axioms only.
@@ -471,7 +474,7 @@ run_meta do
       ``Tamalean.Core.transparentSplit, ``Tamalean.Core.Builtin.nonRedundant_iff,
       ``Tamalean.Core.Refutation.Checker.checkKuImplicitReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanR_sound] do
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

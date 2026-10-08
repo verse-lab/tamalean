@@ -19,9 +19,10 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
   criterion: a `coerce` of `KD(h('c'))` needs a step that concludes it;
 * it is not sound over every trace (`hcByConstruction_not_sound`): on the trace where the
   attacker receives `h('c')` and coerces it, `KU(h('c'))` is in a state and `KU('c')` in none;
-* what that keeps out: with the source, the checker over every trace accepts a refutation of a
-  context that this trace realizes, and only the hypothesis of `checkPlan_sound` stands between
-  the check and a false theorem; `checkPlanR_sound` applies, with the certificate above;
+* what that keeps out: with the source, the plan checker over every trace accepts a refutation
+  of a context that this trace realizes, whose one leaf Lean's context closes, and only the
+  hypothesis of `checkLeafPlan_sound_all` stands between the check and a false theorem;
+  `checkLeafPlan_sound` applies, with the certificate above;
 * registered as the model's `DefaultSourcesUnderCriteria`, it is used by bare `certify`, which
   now proves the lemma, and by the step tactics; a `using` clause takes it too;
 * `certify_all_traces` does not use it, and refuses it in a `using` clause, by name; the lemma is
@@ -235,24 +236,43 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.Sound := by
 
 /-! ## What the certificate keeps out
 
-A plan check reads the sources as data, and no certificate: with `hcByConstruction` the checker
-over every trace accepts a refutation of a context that a valid trace realizes.  What keeps a
-false theorem out is the hypothesis of the checker's soundness theorem: `checkPlan_sound` takes
-the certificate over every trace, which this source does not have, and `checkPlanR_sound` the
-certificate over the traces the criteria keep, which it has. -/
+A plan check reads the sources as data, and no certificate: with `hcByConstruction` the plan
+checker over every trace accepts a refutation of a context that a valid trace realizes, and Lean's
+context closes its one leaf.  What keeps a false theorem out is the hypothesis of the checker's
+soundness theorem: `checkLeafPlan_sound_all` takes the certificate over every trace, which this
+source does not have, and `checkLeafPlan_sound` the certificate over the traces the criteria
+keep, which it has. -/
 
 /-- `KU(h('c'))` in the state at `#0`, and `KU('c')` logged nowhere. -/
 private def refutedCtx : Ctx S :=
   [Constraint.factInState (.KU hcPat) ⟨0⟩,
     .formula (.allT ⟨1⟩ (.atom false (.action (.KU (.concrete c)) ⟨1⟩)))]
 
-/-- Where `KU(h('c'))` came from, by the source's one case, whose `KU('c')` was logged: a
-contradiction, which the checker's pruning finds. -/
-private def refutation : Plan S :=
-  .reduce (.producer (.KU hcPat)) [.reduce (.kuLog (.concrete c) ⟨2⟩) []]
+/-- Where `KU(h('c'))` came from, by the source's one case, whose `KU('c')` was logged: one
+leaf. -/
+private def refutation : LeafPlan S :=
+  .reduce (.producer (.KU hcPat)) [.reduce (.kuLog (.concrete c) ⟨2⟩) [.leaf .lean]]
 
-/-- The checker over every trace accepts the plan against the source… -/
-example : checkPlan registry [hcByConstruction] refutedCtx refutation = true := by decide
+/-- The leaf: `KU('c')` logged at `#3`, before the state at `#2` that holds it, before the one at
+`#0` that holds `KU(h('c'))`, and `KU('c')` logged nowhere. -/
+private def refutedLeaf : Ctx S :=
+  [.formula (.atom true (.action (.KU (.concrete c)) ⟨3⟩)),
+    .formula (.atom true (.tLt ⟨3⟩ ⟨2⟩)),
+    .factInState (.KU (.concrete c)) ⟨2⟩,
+    .formula (.atom true (.tLt ⟨2⟩ ⟨0⟩)),
+    .factInState (.KU hcPat) ⟨0⟩,
+    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (.concrete c)) ⟨1⟩)))]
+
+/-- The plan checker over every trace accepts the plan against the source, with that leaf… -/
+private theorem refutation_checks :
+    checkLeafPlan registry [hcByConstruction]
+      (RedundancyCriteria.none (registry := registry)).checkerData refutedCtx refutation =
+      some [refutedLeaf] := by decide
+
+/-- …which Lean's context closes, on every trace: a logged `KU('c')` against none logged… -/
+private theorem refutedLeaf_not_realized (dt : GDetailedTrace S) :
+    CtxRealized registry dt refutedLeaf → False := by
+  grind_leaf
 
 /-- …and the trace on which the attacker receives `h('c')` and coerces it realizes the context. -/
 theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
@@ -268,19 +288,22 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
     rw [evalT_actKU, GTermPattern.eval_concrete, norm_c] at hlab
     exact hno k hk hlab
 
-/-- So the hypothesis of `checkPlan_sound` fails for it, as it must: the theorem would refute a
-realized context. -/
+/-- So the hypothesis of `checkLeafPlan_sound_all` fails for it, as it must: the theorem would
+refute a realized context. -/
 example : ¬ ∀ r ∈ [hcByConstruction], r.Sound :=
-  fun h => checkPlan_sound registry [hcByConstruction] h dt_valid.1 dt_valid.2 refutation
-    refutedCtx (by decide) refutedCtx_realized
+  fun h => checkLeafPlan_sound_all registry [hcByConstruction] h dt_valid refutation refutedCtx
+    [refutedLeaf] refutation_checks
+    (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
+    refutedCtx_realized
 
-/-- Over the traces the criteria keep, the same plan refutes the context, by `checkPlanR_sound`
-with the source's certificate over them. -/
+/-- Over the traces the criteria keep, the same plan refutes the context, by
+`checkLeafPlan_sound` with the source's certificate over them. -/
 theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt refutedCtx :=
-  checkPlanR_sound registry [hcByConstruction] criteria
+  checkLeafPlan_sound registry [hcByConstruction] criteria
     (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_soundOn) hv hn
-    refutation refutedCtx (by decide)
+    refutation refutedCtx [refutedLeaf] (by decide)
+    (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
 
 /-! ## Registered, it is used over non-redundant traces
 
@@ -335,8 +358,8 @@ theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
 Over every trace the lemma is false: the attacker receives `h('c')`, coerces it and sends it.
 `certify_all_traces` proves a lemma over every trace, so it does not use the registered source,
 and refuses it in a `using` clause, before any search: with it the search would close the lemma.
-What stops a proof that slipped through is the statement of `checkPlan_sound`, which takes
-`∀ r ∈ refs, r.Sound`. -/
+What stops a proof that slipped through is the statement of `checkLeafPlan_sound_all`, which
+takes `∀ r ∈ refs, r.Sound`. -/
 
 /-- **Over every trace the lemma is false**: the kernel checks the trace. -/
 theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
@@ -462,10 +485,10 @@ run_meta do
     let consts ← proofConstants thm
     for c in [``CertifiedSourcesOn.sound, ``SourceRefinement.soundOn_append] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
-    unless consts.contains ``checkPlanR_sound || consts.contains ``leavesClosedR_sound do
+    unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkReductionR_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
-    if consts.contains ``checkPlan_sound then
-      throwError "the proof of {thm} mentions checkPlan_sound"
+    if consts.contains ``checkLeafPlan_sound_all then
+      throwError "the proof of {thm} mentions checkLeafPlan_sound_all"
 
 -- Lean's axioms only.
 run_meta do
@@ -482,9 +505,9 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.producer_soundOn,
       ``Tamalean.Core.Refutation.Checker.checkReduction_soundOn,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanR_sound,
-      ``Tamalean.Core.Refutation.Checker.leavesClosedR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlan_sound] do
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound,
+      ``Tamalean.Core.Refutation.Checker.checkReductionR_step,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
@@ -515,10 +538,10 @@ info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_not_sound' de
 #print axioms hcByConstruction_not_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkPlanR_sound' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound' depends on axioms: [propext,
 Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Checker.checkPlanR_sound
+#print axioms Tamalean.Core.Refutation.Checker.checkLeafPlan_sound
 
 end Tamalean.Test.Sources.SourcesUnderCriteria

@@ -175,7 +175,7 @@ private def coerceCtx : Ctx S :=
   [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
     .factInState (.KD hcPat) ⟨0⟩, .premiseAt (.KD hcPat) ⟨0⟩] ++ goalCtx
 
-/-- Over every trace nothing closes it… -/
+/-- Over every trace no closer of the search closes it… -/
 example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
 
 /-- …over non-redundant traces `kdFresh` does. -/
@@ -185,10 +185,13 @@ example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra)
 example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
   decide
 
+/-- The plan checker closes it by `kdFresh`, the second pattern of the criteria. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) coerceCtx
-    (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 1))) coerceCtx [] (by decide) (by simp)
 
 /-! ## Terms that are not ground
 
@@ -251,13 +254,13 @@ example : checkPlanR registry [] criteria.checkerData
 
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) kdPublicCtx
-    (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 1))) kdPublicCtx [] (by decide) (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn (.close .contra) kdDefCtx
-    (by decide)
+  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+    (.leaf (.closer (.pattern 1))) kdDefCtx [] (by decide) (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
@@ -318,8 +321,8 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_h_c
-  unless consts.contains ``checkPlanR_sound do
-    throwError "the proof of ku_h_c does not mention checkPlanR_sound"
+  unless consts.contains ``checkLeafPlan_sound do
+    throwError "the proof of ku_h_c does not mention checkLeafPlan_sound"
 
 -- Lean's axioms only.
 run_meta do

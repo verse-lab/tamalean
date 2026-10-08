@@ -204,9 +204,11 @@ case left. -/
 private def distinctCtx : Ctx S := Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuCtx
 
 theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
-    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt distinctCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
-    (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) distinctCtx (by decide)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt distinctCtx := by
+  obtain ⟨htr, hfu⟩ := hv
+  intro hreal; revert hreal
+  -- the merge's one case is closed in Lean's context at once: `#0 = #1` against `#0 ≠ #1`
+  rstep (.kuUnique x ⟨0⟩ ⟨1⟩)
 
 /-- Over every trace no plan of this shape checks. -/
 example : checkPlan registry [] distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
@@ -274,9 +276,10 @@ example : Search.kuMergedAway registry criteria.checkerData kuDefCtx hy ⟨1⟩ 
 message at two steps. -/
 theorem kuDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) :
-    ¬ CtxRealized registry dt (Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
-    (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) _ (by decide)
+    ¬ CtxRealized registry dt (Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) := by
+  obtain ⟨htr, hfu⟩ := hv
+  intro hreal; revert hreal
+  rstep (.kuUnique x ⟨0⟩ ⟨1⟩)
 
 /-- Two steps that conclude `KD(?0)` and `KD(h(?1))`, with `?0 = h(?1)`. -/
 private def kdDefCtx : Ctx S :=
@@ -401,7 +404,7 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_once
-  for c in [``checkPlanR_sound, ``Reduction.kuUnique] do
+  for c in [``checkLeafPlan_sound, ``Reduction.kuUnique] do
     unless consts.contains c do throwError "the proof of ku_once does not mention {c}"
 
 -- Lean's axioms only.
@@ -424,7 +427,7 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.checkKuUniqueReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkKdUniqueReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanR_sound] do
+      ``Tamalean.Core.Refutation.Checker.checkReductionR_step] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

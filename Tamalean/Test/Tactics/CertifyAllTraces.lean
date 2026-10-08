@@ -7,7 +7,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 `certify` searches and checks over the traces the model's redundancy criteria keep, and takes a
 lemma over every trace there through the bridge.  `certify_all_traces` proves a lemma over every
 trace without the bridge and without the criteria: its search runs with no criteria, and the
-kernel checks its plan with `checkPlan` (`checkPlan_sound`).  It is there for a lemma the bridge
+kernel checks its plan, with an explicit leaf for every case, with the data of no criteria
+(`checkLeafPlan_sound_all`); its leaves are closed in Lean's context.  It is there for a lemma the bridge
 does not apply to, such as one that mentions `KU`.  What is checked here, on MinimalPSK:
 
 * a lemma that mentions `KU`, proved over every trace, modulo the equations and over normalized
@@ -57,7 +58,7 @@ theorem running_implies_fresh :
 
 /-! ### What the proofs go through
 
-The checker over every trace, and neither the bridge nor the criteria. -/
+The plan checker over every trace, and neither the bridge nor the criteria. -/
 
 open Lean Meta in
 /-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
@@ -76,9 +77,9 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``first_payload_pair, ``first_payload_pair_normalized, ``running_implies_fresh] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkPlan_sound do
-      throwError "the proof of {thm} does not mention checkPlan_sound"
-    for c in [``RedundancyCriteria.NonRedundant, ``checkPlanR_sound,
+    unless consts.contains ``checkLeafPlan_sound_all do
+      throwError "the proof of {thm} does not mention checkLeafPlan_sound_all"
+    for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound,
         ``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
 

@@ -4,36 +4,32 @@ import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.FullAttacker.RenamingInvariance
 
 /-!
-# `check`: prove a `tamarinProperty` via the verified `checkPlanR_sound`
+# Entering a property goal: the seed of a refutation
 
-`check planTerm` discharges a `tamarinProperty` goal by **reflecting** it into a
-seeded constraint context and applying the verified Phase-B function checker over
-non-redundant traces, `checkPlanR_sound` + `decide` — eliminating the per-proof
-boilerplate (the `set qv`, the `pat.eval qv = …` rewrites, the seed context, and the
-`CtxRealized` realisation).  Rather than *interpreting* the plan interactively, `check`
-builds a kernel proof term whose correctness rests entirely on `checkPlanR_sound` and,
-for a lemma stated over every trace, on the bridge to non-redundant traces (see "The
-traces a goal is entered over").
+The tactics that refute a goal (`check`, `check_open`, `refute_enter`, `certify`,
+`certify_all_traces`, in `RefutationInteractive.lean`) start here: the goal is entered over
+non-redundant traces, or over every trace (see "The traces a goal is entered over"), and
+**reflected** into a seeded constraint context (`reflectSeed`), with its realization: the
+negated goal realizes the seed, so a refutation of the seed closes the goal by contradiction.
+That removes the per-proof boilerplate (the `set qv`, the `pat.eval qv = …` rewrites, the seed
+context, and the `CtxRealized` realisation).
 
-It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the
-`CtxRealized` witness (via `List.forall_mem_cons`), the `not_exists` transport, the
-`Classical.byContradiction` wrapper, and the `checkPlanR_sound` application are all
-constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic is
-`proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
+It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `CtxRealized` witness
+(via `List.forall_mem_cons`), the `not_exists` transport and the `Classical.byContradiction`
+wrapper are all constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic
+is `proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-Bare `check planTerm` resolves the registry's registered `DefaultSources`
-instance — the conservative `[]` (hence `rawSources`) via the low-priority
-blanket instance until a protocol registers its own list — after the sources of its
-`DefaultSourcesUnderCriteria` instance, when it has one (`defaultSources`).  `check planTerm
-using refs` supplies exactly `refs` instead; producer queries not matched by
+The sources: without a `using` clause, the registry's registered `DefaultSources` instance — the
+conservative `[]` (hence `rawSources`) via the low-priority blanket instance until a protocol
+registers its own list — after the sources of its `DefaultSourcesUnderCriteria` instance, when it
+has one (`defaultSources`); with `using refs`, exactly `refs`.  Producer queries not matched by
 any schema always fall back to `rawSources`.
 
-The plan-term reflection helpers it runs on (`collectObsPatterns`/`buildReplayQv`/
-`collectActionBinds`/`rewriteWith`/`getListExprs`) are defined below; they used to
-be shared with the `replay` interpreter, which has been retired.  The complete
-consequent is reflected to a `TraceFormula`, negated by `TraceFormula.toNNF false`,
-and inserted as one formula constraint.  Consequently, logical case splitting is
-recorded explicitly by `decomposeFormula` nodes in the supplied plan instead of
+The plan-term reflection helpers (`collectObsPatterns`/`buildReplayQv`/`collectActionBinds`/
+`rewriteWith`/`getListExprs`) read the observation patterns of a plan written by hand, so that the
+seed's metavariables are the plan's.  The complete consequent is reflected to a `TraceFormula`,
+negated by `TraceFormula.toNNF false`, and inserted as one formula constraint.  Consequently,
+logical case splitting is recorded explicitly by `decomposeFormula` nodes in the plan instead of
 being performed ad hoc by this tactic.
 
 The antecedent's actions are seeded as observations, and its other conjuncts — message
@@ -51,9 +47,8 @@ open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
 -- ----------------------------------------------------------------------------
 -- Plan-term reading helpers
 --
--- These `Expr`-level reflection helpers were the shared front end of the retired
--- `replay` interpreter and this tactic; `check` is now their only consumer, so
--- they live here.
+-- These `Expr`-level reflection helpers read the plan a goal is checked by (`check`,
+-- `check_open`), for the seed's metavariables.
 -- ----------------------------------------------------------------------------
 
 /-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
@@ -649,8 +644,9 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
 
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
 `check_open_partial`, `refute_enter` and the step tactics) refute a goal on the traces the model's
-redundancy criteria `R` keep, with `checkPlanR` (`checkPlanR_sound`) and the hypothesis
-`hnonredundant : R.NonRedundant dt` in scope (`enterPropertyGoal`):
+redundancy criteria `R` keep, with `checkLeafPlan` (`checkLeafPlan_sound`, and
+`checkReductionR_step` for a step) and the hypothesis `hnonredundant : R.NonRedundant dt` in scope
+(`enterPropertyGoal`):
 
 * a goal stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant`,
   `TraceFormula.HoldsNonRedundant`) is entered as it is;
@@ -664,8 +660,9 @@ redundancy criteria `R` keep, with `checkPlanR` (`checkPlanR_sound`) and the hyp
   do (`bridgeRejection`): state the lemma over non-redundant traces, or prove it over every trace
   with `certify_all_traces`.
 
-`certify_all_traces` alone refutes a goal on every valid trace, with `checkPlan`
-(`checkPlan_sound`), and takes a lemma over every trace only (`enterOverEveryTrace`).
+`certify_all_traces` alone refutes a goal on every valid trace, with `checkLeafPlan` and the data
+of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace only
+(`enterOverEveryTrace`).
 
 A lemma stated against the **full attacker**, which also applies destructors
 (`ModuloTheory.Holds registry.withDestructorConstructions φ`, or `TraceFormula.Holds` over it), is
@@ -1366,62 +1363,8 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
       g2.assign (← mkAppM ``Classical.byContradiction #[proof])
   return { sig, registry, dt, htr, hfu, seed, close }
 
-/-- The elaborator of `check`: the plan `planStx`, checked against the sources of the `using`
-clause `refsStx?`, or against the registry's default sources (`elabRefs`). -/
-def checkCore (planStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
-  let planExpr ← Lean.Elab.Tactic.elabTerm planStx none
-  -- Enter the goal over non-redundant traces: intro the trace binders, `hnonredundant`, the
-  -- universal prefix and the antecedent.
-  let (fvars, hAnd, g2) ← enterPropertyGoal "check" (← getMainGoal)
-  g2.withContext do
-    let s ← reflectSeed "check" g2 fvars hAnd (← collectObsPatterns planExpr)
-    let (registry, seed) := (s.registry, s.seed)
-    let some (R, hn) ← nonRedundantHyp? fvars
-      | throwError "check: no `NonRedundant` hypothesis in scope"
-    let refsExpr ← elabRefs registry refsStx?
-    -- Re-check the supplied plan against this exact normalized seed in the kernel.
-    let chk ← mkAppM ``checkPlanR #[registry, refsExpr, ← criteriaData R, seed, planExpr]
-    let hchk ← withOptions (·.set ``maxRecDepth (8000 : Nat)) do
-      -- `mkDecideProof` only *builds* `of_decide_eq_true (id (Eq.refl true))`; it runs no
-      -- reduction of its own, so a plan that does **not** check slipped through here and
-      -- surfaced as an opaque `(kernel) application type mismatch` when the declaration was
-      -- added.  Evaluate the check first — through the kernel, which is the same computation
-      -- the `decide` proof will replay — and report the failure where it happened.
-      let v ← kernelWhnf chk
-      if v.isConstOf ``Bool.true then
-        mkDecideProof (← mkEq chk (mkConst ``Bool.true))
-      else if v.isConstOf ``Bool.false then
-        throwError "check: this plan does not check against the seeded context{indentExpr seed}\n\
-          (`check_open_partial` exposes the leaves the plan leaves open)"
-      else
-        throwError "check: plan evaluation got stuck at{indentExpr v}"
-    let hrefs ← sourcesCertificateOn R refsExpr
-    s.close fun real => do
-      mkAppM `Tamalean.Core.Refutation.Checker.checkPlanR_sound #[registry, refsExpr, R, hrefs,
-        ← mkValidTrace registry s.dt s.htr s.hfu, .fvar hn, planExpr, seed, hchk, real]
-
-/-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over
-non-redundant traces, by the plan `plan`, which the kernel checks over non-redundant traces
-(`checkPlanR`).  A lemma over every trace is taken there through the bridge, and refused where
-the bridge does not apply.  Without `using`, with the registry's default sources (its
-`DefaultSourcesUnderCriteria`, if it registered any, then its `DefaultSources`: the raw
-auto-computed sources if the protocol registered none); with it, with the certified source
-refinements `refs`, retaining the raw fallback for unmatched producer queries.  Either list needs
-a certificate: over every trace (`CertifiedSources`), or over the traces the criteria keep
-(`CertifiedSourcesOn`). -/
-syntax (name := checkStx) "check " term (" using " term)? : tactic
-
-elab_rules : tactic
-  | `(tactic| check $plan $[using $refs]?) => checkCore plan (refs.map (·.raw))
-
 /-!
-## The spine of a plan, with its open leaves as goals (`check_open`, `refute_enter`)
-
-The reduction spine is checked exactly as in `check` (kernel evaluation of
-`checkPlanLeavesR`), but a leaf the plan checker's closer (`checkCloserR`) does not discharge
-becomes a goal `CtxRealized registry dt leaf → False` (`openLeavesCore`).  `refute_enter` hands
-its seed so to the step tactics; `check_open` and `check_open_partial` close such goals in Lean's
-context (`LeafAutomation.lean`).
+## Reading literal terms back
 -/
 
 /-- Peel a `List` literal spine, whnf-ing each cons cell. -/
@@ -1466,14 +1409,19 @@ def literalCtx (sig ctx : Expr) : MetaM Expr := do
   let cTy ← mkAppM ``Constraint #[sig]
   mkListLit cTy cons.toList
 
-/-- **Enter a lemma over every trace and reflect it into its seed**, for `certify_all_traces`:
-the goal left is `CtxRealized registry dt seed → False`, with the trace's hypotheses in scope and
-no `hnonredundant`.  A plan closes it through `checkPlan_sound`, on every valid trace: there are
-no step tactics over every trace. -/
-def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
-  let (fvars, hAnd, g2) ← enterOverEveryTrace (← getMainGoal)
+/-- **Enter a goal and reflect it into its seed**: the goal left is
+`CtxRealized registry dt seed → False`, with the trace's hypotheses in scope; over non-redundant
+traces (`enterPropertyGoal`, with `hnonredundant`), or over every trace (`overEveryTrace`,
+`enterOverEveryTrace`, for `certify_all_traces`).  Nothing is checked: the seed is the goal, which
+a plan closes (`checkLeafPlan_sound`, or `checkLeafPlan_sound_all` over every trace, where there
+are no step tactics). -/
+def enterSeed (tactic : String) (overEveryTrace : Bool := false) :
+    Lean.Elab.Tactic.TacticM Unit := do
+  let g ← getMainGoal
+  let (fvars, hAnd, g2) ← if overEveryTrace then enterOverEveryTrace g
+    else enterPropertyGoal tactic g
   let leaf ← g2.withContext do
-    let s ← reflectSeed "certify_all_traces" g2 fvars hAnd #[]
+    let s ← reflectSeed tactic g2 fvars hAnd #[]
     let leafTy ← mkArrow
       (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized
         #[s.registry, s.dt, ← literalCtx s.sig s.seed])
@@ -1484,85 +1432,47 @@ def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit := do
     pure leaf.mvarId!
   Lean.Elab.Tactic.setGoals [leaf]
 
-/-- **The spine of a plan, with its open leaves as goals**: enter the goal as `check` does,
-have the kernel check the plan's spine (`checkPlanLeavesR`, through `leavesClosedR_sound`), and
-return one goal `CtxRealized registry dt leafᵢ → False` per leaf the plan leaves open, which the
-caller closes or hands on.  `planStx? = none` takes the trivial plan `.close .contra`, whose only
-leaf is the seed (or none, if the closer already refutes it): `refute_enter`'s goal.
-
-The goal is entered over non-redundant traces, as `tactic`'s (see "The traces a goal is entered
-over"), and the leaf goals have the hypothesis `hnonredundant` in scope. -/
-def openLeavesCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Option Syntax) :
-    Lean.Elab.Tactic.TacticM (Array MVarId) := do
-  let g ← getMainGoal
-  let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
-  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
-  g2.withContext do
-    -- Resolve the plan: an explicit plan term, or the trivial `.close .contra` used by
-    -- `refute_enter` to expose the raw seed (it has no observation patterns).
-    let obsPats ← match plan? with
-      | some plan => collectObsPatterns plan
-      | none => pure #[]
-    let s ← reflectSeed tactic g2 fvars hAnd obsPats
-    let (sig, registry, dt, seed) := (s.sig, s.registry, s.dt, s.seed)
-    let some (R, hn) ← nonRedundantHyp? fvars
-      | throwError "{tactic}: no `NonRedundant` hypothesis in scope"
-    let planExpr ← match plan? with
-      | some plan => pure plan
-      | none =>
-          mkAppOptM ``Refutation.Plan.close
-            #[some sig, some (mkConst ``Refutation.Closer.contra)]
-    let refsExpr ← elabRefs registry refsStx?
-    -- evaluate the spine, collecting open leaves
-    let D ← criteriaData R
-    let scrut ← mkAppM ``checkPlanLeavesR #[registry, refsExpr, D, seed, planExpr]
-    let scrutV ← kernelWhnf scrut
-    let leavesExpr ← match_expr scrutV with
-      | Option.some _ l => pure l
-      | Option.none _ => throwError "{tactic}: the plan's reduction spine was rejected"
-      | _ => throwError "{tactic}: spine evaluation stuck at{indentExpr scrutV}"
-    let leaves ← peelList leavesExpr
-    let litLeaves ← ((leaves.mapM (literalCtx sig)) : MetaM (Array Expr))
-    -- per-leaf obligations `CtxRealized registry dt leafᵢ → False`
-    let mut leafMVars : Array MVarId := #[]
-    let mut leafPfs : Array Expr := #[]
-    for lit in litLeaves do
-      let obTy ← mkArrow
-        (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, lit])
-        (mkConst ``False)
-      let m ← mkFreshExprMVar obTy
-      leafMVars := leafMVars.push m.mvarId!
-      leafPfs := leafPfs.push m
-    -- `hclosed : LeavesClosedR …` from the per-leaf proofs: build the
-    -- `∀ l ∈ [lit₁, …], CtxRealized … l → False` proof by folding
-    -- `List.forall_mem_cons` from the right, then coerce by defeq.
-    let ctxTy ← mkAppM ``Ctx #[sig]
-    let P ← withLocalDeclD `l ctxTy fun l => do
-      mkLambdaFVars #[l]
-        (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, l])
-          (mkConst ``False))
-    let mut acc ← mkAppOptM ``List.forall_mem_nil #[some ctxTy, some P]
-    let mut tailList ← mkListLit ctxTy []
-    for i in [0:litLeaves.size] do
-      let idx := litLeaves.size - 1 - i
-      let hd := litLeaves[idx]!
-      let pair ← mkAppM ``And.intro #[leafPfs[idx]!, acc]
-      let iff ← mkAppOptM ``List.forall_mem_cons #[some ctxTy, some P, some hd, some tailList]
-      acc ← mkAppM ``Iff.mpr #[iff, pair]
-      tailList ← mkAppM ``List.cons #[hd, tailList]
-    let closedTy ← mkAppM `Tamalean.Core.Refutation.Checker.LeavesClosedR
-      #[registry, refsExpr, D, dt, seed, planExpr]
-    -- the rebuilt obligations are validated against `LeavesClosedR` by the
-    -- kernel when the declaration is accepted (the hint below); checking here
-    -- too would run the full spine evaluation one extra time
-    let hclosed ← mkExpectedTypeHint acc closedTy
-    let hrefs ← sourcesCertificateOn R refsExpr
-    -- by_contra wrapper, as in `check`: the leaf goals are made outside it, so they do not
-    -- capture the negated goal
-    s.close fun real => do
-      mkAppM `Tamalean.Core.Refutation.Checker.leavesClosedR_sound
-        #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt s.htr s.hfu, .fvar hn,
-          seed, planExpr, hclosed, real]
-    pure leafMVars
+/-- `enterSeed` over every trace, for `certify_all_traces`. -/
+def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit :=
+  enterSeed "certify_all_traces" (overEveryTrace := true)
 
 end Tamalean.Core.Refutation.Checker
+
+/-! ## The goals the step tactics work on
+
+`refute_enter` leaves goals `CtxRealized registry dt ctx → False` with the hypothesis
+`hnonredundant : R.NonRedundant dt` in scope; the step tactics, the leaf tactics and `certify`
+read them so. -/
+
+namespace Tamalean.Core.Refutation.Interactive
+
+open Lean Lean.Meta Tamalean.Core.Refutation.Checker
+
+/-- The criteria `R` and the hypothesis `hnonredundant : R.NonRedundant dt` of an interactive
+goal: `refute_enter` enters every goal over non-redundant traces, and the step tactics check
+their reductions and plans over them.  A goal without the hypothesis is not one they work on. -/
+def recoverNonRedundantHyp : MetaM (Expr × FVarId) := do
+  let mut fvars := #[]
+  for ldecl in (← getLCtx) do
+    unless ldecl.isImplementationDetail do fvars := fvars.push ldecl.fvarId
+  let some found ← nonRedundantHyp? fvars
+    | throwError "no `NonRedundant` hypothesis in scope: the step tactics work over \
+        non-redundant traces, on a goal `refute_enter` produced"
+  return found
+
+/-- Read `(sig, registry, dt, ctx)` out of an interactive goal of the shape
+`⊢ CtxRealized registry dt ctx → False`. -/
+def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := do
+  let tgt ← whnfR (← g.getType)
+  let .forallE _ dom body _ := tgt
+    | throwError "expected a goal `CtxRealized … → False`, got{indentExpr tgt}"
+  unless body.isConstOf ``False do
+    throwError "expected the goal's codomain to be `False`, got{indentExpr tgt}"
+  -- `CtxRealized` is the proof library's, so it is named by its literal name
+  let dom := (← whnfR dom).cleanupAnnotations
+  if dom.isAppOfArity `Tamalean.Core.Refutation.Checker.CtxRealized 4 then
+    let args := dom.getAppArgs
+    return (args[0]!, args[1]!, args[2]!, args[3]!)
+  throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
+
+end Tamalean.Core.Refutation.Interactive

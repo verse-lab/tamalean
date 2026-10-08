@@ -315,7 +315,7 @@ need that split, and the plan does not keep it.
 -/
 
 /--
-info: certify: plan of 3 nodes, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 3 nodes, 1 leaf, closed in Lean's context, 1 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in

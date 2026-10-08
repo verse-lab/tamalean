@@ -2,10 +2,11 @@ import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
-# The closers on time points: the proofs
+# The classes of slots: the proofs
 
-The soundness of the classes of slots, of the cycle closer and of the slot-equality closer.  The
-code they are about is in `SlotClasses.lean`.
+The soundness of the classes of slots the context's equalities identify, which the merge of two
+nodes reads (`NodeEqSound.lean`).  The cycle and slot-equality closers of `SlotClasses.lean` are
+the search's judgement, and no proof reads them.  The code is in `SlotClasses.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -90,93 +91,5 @@ theorem slotClasses_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
           exact mergeClass_sound hcls hst
         · exact hcls
   exact hfold ctx [] henv (by simp)
-
-/-- Every ordering between classes holds between their time points. -/
-theorem classOrderings_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
-    ∀ e ∈ classOrderings ctx, iv ⟨e.1⟩ < iv ⟨e.2⟩ := by
-  intro e he
-  simp only [classOrderings, List.mem_filterMap] at he
-  obtain ⟨c, hc, hce⟩ := he
-  split at hce
-  · rename_i s t
-    cases hce
-    have hlt := henv _ hc
-    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hlt
-    have hcls := slotClasses_sound registry henv
-    simp only [classRep_sound hcls]
-    exact hlt
-  · simp at hce
-
-/-! ## A cycle of orderings -/
-
-theorem cycleCore_subset : ∀ (n : Nat) (es : List (Nat × Nat)), ∀ e ∈ cycleCore n es, e ∈ es := by
-  intro n
-  induction n with
-  | zero => intro es e he; exact he
-  | succ n ih =>
-      intro es e he
-      simp only [cycleCore] at he
-      split at he
-      · exact he
-      · exact (List.mem_filter.mp (ih _ e he)).1
-
-/-- A non-empty list has an element whose earlier side is least. -/
-private theorem exists_least_source (f : Nat → Nat) :
-    ∀ es : List (Nat × Nat), es ≠ [] → ∃ e ∈ es, ∀ d ∈ es, f e.1 ≤ f d.1
-  | [], h => absurd rfl h
-  | [e], _ => ⟨e, by simp, by simp⟩
-  | e :: e' :: es, _ => by
-      obtain ⟨m, hm, hmin⟩ := exists_least_source f (e' :: es) (by simp)
-      by_cases h : f e.1 ≤ f m.1
-      · refine ⟨e, by simp, fun d hd => ?_⟩
-        rcases List.mem_cons.mp hd with rfl | hd
-        · exact Nat.le_refl _
-        · exact Nat.le_trans h (hmin d hd)
-      · refine ⟨m, List.mem_cons_of_mem _ hm, fun d hd => ?_⟩
-        rcases List.mem_cons.mp hd with rfl | hd
-        · omega
-        · exact hmin d hd
-
-/-- **Soundness.**  A context the cycle closer accepts has no realization. -/
-theorem cyclicOrder_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (hchk : cyclicOrder ctx = true)
-    (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
-  simp only [cyclicOrder, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
-    List.all_eq_true, List.any_eq_true, beq_iff_eq] at hchk
-  obtain ⟨hne, hpred⟩ := hchk
-  have hlt : ∀ e ∈ cycleCore (classOrderings ctx).length (classOrderings ctx),
-      iv ⟨e.1⟩ < iv ⟨e.2⟩ :=
-    fun e he => classOrderings_sound registry henv e (cycleCore_subset _ _ e he)
-  -- the ordering left with the least earlier side has one before it
-  obtain ⟨e, he, hmin⟩ := exists_least_source (fun n => iv ⟨n⟩) _ hne
-  obtain ⟨d, hd, hde⟩ := hpred e he
-  have h1 := hlt d hd
-  have h2 : iv ⟨e.1⟩ ≤ iv ⟨d.1⟩ := hmin d hd
-  rw [hde] at h1
-  omega
-
-/-! ## A negated equality inside one class -/
-
-/-- **Soundness.**  A context the slot-equality closer accepts has no realization. -/
-theorem slotEqClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (hchk : slotEqClash ctx = true)
-    (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
-  simp only [slotEqClash, List.any_eq_true] at hchk
-  obtain ⟨c, hc, hcc⟩ := hchk
-  split at hcc
-  · rename_i a b
-    have hneg := henv _ hc
-    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hneg
-    have hcls := slotClasses_sound registry henv
-    have ha : iv ⟨classRep (slotClasses ctx) a.val⟩ = iv a := classRep_sound hcls a.val
-    have hb : iv ⟨classRep (slotClasses ctx) b.val⟩ = iv b := classRep_sound hcls b.val
-    rw [beq_iff_eq] at hcc
-    rw [hcc] at ha
-    exact hneg (ha.symm.trans hb)
-  · simp at hcc
 
 end Tamalean.Core.Refutation.Checker

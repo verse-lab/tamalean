@@ -1,4 +1,4 @@
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Examples.Minimal.MinimalPSK
 import Tamalean.Test.Checker.OpenEquality
 
@@ -292,15 +292,15 @@ info: 'Tamalean.Core.Refutation.Checker.decomposeTermEq_sound' depends on axioms
 #print axioms decomposeTermEq_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkPlan_sound
+#print axioms checkLeafPlan_sound_all
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkPlanR_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkReductionR_step' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkPlanR_sound
+#print axioms checkReductionR_step
 
 end Tamalean.Test.Checker.LeafReductions

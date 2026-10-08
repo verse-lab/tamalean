@@ -307,11 +307,41 @@ inductive Reduction (Sig : GProtocolSignature) where
   `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
   | nodeEq (s t : TimeMetaId)
 
-/-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
-sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the
-solver, replayed (verified) into a `False`-derivation. -/
+/-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
+internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose
+leaves apply a `Closer`.  Untrusted: the tactics give it an explicit leaf for every case and a
+hint at each (`LeafPlan`, `Search.leafPlanOf`), which is what the kernel checks. -/
 inductive Plan (Sig : GProtocolSignature) : Type where
   | close (c : Closer)
   | reduce (r : Reduction Sig) (cases : List (Plan Sig))
+
+/-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
+closes by it (`checkLeafPlan`), and nothing else.  The ones a leaf still needs where Lean's
+automation does not close it: the comparisons of terms modulo the registry's equational theory
+(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), and `pattern k`, the
+`k`-th forbidden pattern of the criteria. -/
+inductive NamedCloser where
+  | clashEquation
+  | openContra
+  | atomDistinct
+  | pattern (k : Nat)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
+obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
+on the leaf's constraints as hypotheses; or by **one named reflected closer**, which the kernel
+evaluates on the leaf (`closer`). -/
+inductive LeafHint where
+  | lean
+  | closer (c : NamedCloser)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- **A plan with an explicit leaf for every branch**, each with its hint.  Its reductions are
+checked unpruned (`checkReductionR`): every case a reduction yields has a sub-plan, and a case
+that is closed at once is a `leaf`.  Emitted by the search for `certify` (`Search.leafPlanOf`),
+checked by `checkLeafPlan`. -/
+inductive LeafPlan (Sig : GProtocolSignature) : Type where
+  | leaf (h : LeafHint)
+  | reduce (r : Reduction Sig) (cases : List (LeafPlan Sig))
 
 end Tamalean.Core.Refutation

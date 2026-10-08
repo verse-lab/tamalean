@@ -27,7 +27,9 @@ and `#b`, and orders a slot strictly between them, orders `#a` or `#b` before it
 has no such statement: it solves a `KU` action at its own node, where `kuFact` here places the
 fact right after it.
 
-The proofs about these definitions are in `TimeGuardSound.lean`.
+The closers are the search's judgement that a leaf is closed: the kernel does not evaluate them,
+and a leaf they close is closed in Lean's context.  The proof about `before`, which the
+instantiation of a universal reads, is in `TimeGuardSound.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker

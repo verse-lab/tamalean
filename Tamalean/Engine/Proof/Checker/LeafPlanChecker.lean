@@ -1,0 +1,77 @@
+import Tamalean.Engine.Proof.Checker.RedundancyChecker
+
+/-!
+# The plan checker: plans with an explicit leaf for every case
+
+The kernel checks every refutation plan with `checkLeafPlan`.  A `LeafPlan` has a sub-plan for
+**every** case of every reduction, and at each leaf a **hint** (`LeafHint`) that says how that
+leaf is closed:
+
+* `lean`: the leaf is an obligation.  The checker collects its context, and the soundness theorem
+  (`checkLeafPlan_sound`, in the proof library) asks for a proof that no valuation realizes it on
+  the trace.  The tactics prove each such obligation in Lean's context, with `omega` and `grind`
+  on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
+* `closer c`: the kernel evaluates the one reflected closer `c` the hint names
+  (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
+  comparisons modulo an equational theory and the criteria's forbidden patterns are such closers.
+
+The reductions are checked unpruned (`checkReductionR`): no closer runs on a case that is not a
+leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
+rejects the plan.  It takes the data `D` of the criteria and the evidence of the registry
+(`RegistryEvidence`); over every trace, the data of no criteria (`checkLeafPlan_sound_all`).
+
+A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
+the search judges closed at once) is given its explicit leaves and hints by untrusted code
+(`Search.leafPlanOf`); the closers that judgement uses (`checkCloserF`, `checkCloserT`,
+`checkCloserR`) are the search's, and the kernel does not run them.
+
+The proofs about these definitions are in `LeafPlanCheckerSound.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
+criteria, false when there is none). -/
+def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
+  | .clashEquation => clashEquation registry ctx
+  | .openContra => openContra registry ctx
+  | .atomDistinct => atomDistinctClash registry ctx
+  | .pattern k =>
+      match D.patterns[k]? with
+      | some p => p ctx
+      | none => false
+
+mutual
+/-- **The checker of a plan with explicit, hinted leaves**, over the traces criteria with the
+data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order, or `none` if it
+rejects the plan (a reduction does not apply, a reduction's cases and the sub-plans differ in
+number, or a named closer does not close its leaf). -/
+def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    LeafPlan Sig → Option (List (Ctx Sig))
+  | .leaf .lean => some [ctx]
+  | .leaf (.closer c) => if c.check registry D ctx then some [] else none
+  | .reduce r cases =>
+      match checkReductionR registry refs D ctx r with
+      | none => none
+      | some ctxs => checkLeafPlanList registry refs D ctxs cases
+/-- Companion of `checkLeafPlan`: each case with its sub-plan, the obligations appended. -/
+def checkLeafPlanList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    List (Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
+  | [], [] => some []
+  | [], _ :: _ => none
+  | _ :: _, [] => none
+  | ctx :: ctxs, plan :: plans =>
+      match checkLeafPlan registry refs D ctx plan,
+          checkLeafPlanList registry refs D ctxs plans with
+      | some l₁, some l₂ => some (l₁ ++ l₂)
+      | _, _ => none
+end
+
+end Tamalean.Core.Refutation.Checker
