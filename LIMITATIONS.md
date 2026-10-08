@@ -1227,11 +1227,23 @@ Limitations:
     so: a message is derived once, by the source case that solved its first
     occurrence.
 
-  The last of them need not converge. Where two steps consume one linear fact
+  The last of them chases each occurrence once on a path: an occurrence that
+  its chase left without a supplier is not chased again, and a leaf where it
+  stays so is not solved (supplies, or an equation that does not hold) and
+  gives no trace (no step of it supplies the occurrence). A second
+  chase would add the same source cases at fresh names, which supply it no
+  better. Two such leaves are known. Where two steps consume one linear fact
   that a single step concludes, and no fresh name identifies the two (Tamarin
-  identifies them: a linear conclusion has one outgoing edge), each
-  `producerAt` adds a producer, which the context then identifies with the
-  first, and the search runs out of fuel;
+  identifies them: a linear conclusion has one outgoing edge), the new
+  producer is identified with the first
+  (`Tamalean/Test/Search/LeafMoves.lean`). And where the producer's
+  conclusion is the fact only modulo xor or multiset union, no move solves the
+  equation between the two (Tamarin unifies them modulo the theory): an output
+  of a covering exposure case in the xor pair-gap model (below), and in
+  Tamarin's `minimal_multiset.spthy`, whose `Reachable` `certify` does not
+  prove, the rule's output `~x' ++ $A` against the `~x ++ y` from which the
+  attacker learns `~x` (the solution `~x' = ~x`, `y = $A` makes the step the
+  one that chose `~x`);
 - **attack extraction.** When its search fails, `certify` builds a trace from
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
@@ -1271,11 +1283,10 @@ Limitations:
     checks modulo xor in about 40 ms), from the extracted cases of that model's
     source (§3). The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
-    construction takes for one. The search takes about half a minute there: it
-    explores every branch before a trace is built, the moves for a leaf that is
-    not yet a trace lengthen the branches that end at a bound, and the branches
-    in which a fresh name would be a sum are not closed. The other traces over
-    a builtin remain witnesses
+    construction takes for one. The search takes about 8 s there, with 107
+    open leaves: it explores every branch before a trace is built, and the
+    branches in which a fresh name would be a sum are not closed. The other
+    traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     sources are the exposure analysis's (§3), whose cases record no derivation,
     and no cases are extracted through a union as they are through xor
@@ -1325,8 +1336,9 @@ Limitations:
     bound withholds on one branch, while another branch ends in such a step;
   - a linear fact that two steps consume and one step concludes, with no fresh
     name to identify the two: the leaf is not solved (supplies), the move there
-    (`producerAt`) does not converge, and the search runs out of fuel; the
-    report says so. There is no counting argument and there are no edges;
+    (`producerAt`) chases each occurrence once on a path, and the search ends
+    at that leaf, with a move it does not propose; the report says so. There
+    is no counting argument and there are no edges;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);

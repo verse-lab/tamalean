@@ -24,7 +24,9 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
 * **unverifiable** — the fact was solved by a source case that records no derivation, so no
   trace can be built from the leaf, and it is no attack;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
-  generator of the search proposes it at this leaf;
+  generator of the search proposes it at this leaf.  Among those, the producer of an occurrence
+  of a fact that no step supplies and that the leaf's path chased already: the search chases
+  each occurrence once on a path (`producerAtMoves`), and the report says so;
 * **stuck** — the checker accepts no move for the condition: the search has no way on, and the
   report says so in that word, with the reason where the failure is a gap the search is known
   to have, or the leaf is outside the fragment the check is designed for (`stuckReason`,
@@ -731,9 +733,10 @@ consumes, some step of the leaf concludes it, and more steps consume it than con
 (counted as `unsuppliedOccurrences` counts them: after the definitions, between the classes of
 the slots).  The search's move there (`producerAt`) adds a producer, and where no fresh name
 identifies the steps that consume the fact, the context can identify the new producer with one
-it has: the move need not converge.  Tamarin identifies two such consumers, through the one edge
-that leaves a linear conclusion; a context has no edges, and no counting argument closes the
-branch. -/
+it has, and the occurrence is without a supplier again.  The search chases each occurrence once
+on a path (`producerAtMoves`), so it ends at such a leaf.  Tamarin identifies two such
+consumers, through the one edge that leaves a linear conclusion; a context has no edges, and no
+counting argument closes the branch. -/
 def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (s : TimeMetaId) : Bool :=
   F.isLinear && ctx.contains (.premiseAt F s) &&
@@ -782,12 +785,13 @@ def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- The headline and the detail lines of a dead end at `ctx`, with the condition `unsolved` the
 leaf fails and its goal table `goals`; `fuel` is the search's fuel bound and how to raise it,
-when a whole search ran.  The line that names the failing condition is the first detail, or,
-for a leaf the search is stuck at, part of the headline. -/
+when a whole search ran, and `memo` the bookkeeping of the leaf's path, when it is known.  The
+line that names the failing condition is the first detail, or, for a leaf the search is stuck
+at, part of the headline. -/
 def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw : Printer Sig)
     (ctx : Ctx Sig) (unsolved : Option (SolvedForm.Failure Sig))
     (goals : List (GoalKey Sig × GoalStatus Sig)) (fuel : Option (Nat × String))
-    (d : DeadEnd Sig) : String × List String :=
+    (d : DeadEnd Sig) (memo : Memo Sig := {}) : String × List String :=
   let trivial := goals.filterMap fun (g, st) => match st with
     | .trivial => some (g.render pr)
     | _ => none
@@ -799,9 +803,10 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
           match f with
           | .unsupplied F s =>
               if sharedSupplier registry ctx F s then
-                ["more steps consume this linear fact than conclude it: with no fresh name to \
-identify the steps that consume it, a `producerAt` adds a producer that the leaf can identify \
-with one it has, and the search need not converge"]
+                ["more steps consume this linear fact than conclude it, and no fresh name \
+identifies the steps that consume it: a `producerAt` adds a producer that the leaf can identify \
+with one it has, and the occurrence is without a supplier again.  Tamarin identifies two such \
+consumers, through the one edge that leaves a linear conclusion, which the leaf does not have"]
               else []
           | _ => []
     | none => []
@@ -828,8 +833,17 @@ read; `certify` checks the leaves of its own search"])
 ({what})",
         ((unsolved.bind (stuckReason D ctx)).toList) ++ scopeLine registry D unsolved)
   | .notProposed r =>
+      -- the producer of an occurrence the path chased: the search chases one once
+      let once := match r with
+        | .producerAt F s =>
+            if memo.chasedAt.contains (F, s) then
+              [s!"this path chased {pr.fact F} at #{s.val} once already, and the search chases \
+an occurrence once on a path: another chase adds the same source cases at fresh names"]
+            else []
+        | _ => []
       (s!"the leaf is not solved, and the search does not propose the move the checker accepts \
-for the condition it fails: {moveText pr raw ctx r}", notSolved)
+for the condition it fails: {moveText pr raw ctx r}",
+        notSolved.take 1 ++ once ++ notSolved.drop 1)
   | .withheld g (.noSource F declined) =>
       let at_ := match g with
         | .premise _ s => s!" at #{s.val}"
@@ -936,7 +950,8 @@ no trace, and the note of `certify_all_traces`, `noTraceNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
-  let (headline, details) := f.deadEnd.lines registry D pr raw f.leaf f.unsolved f.others fuel
+  let (headline, details) :=
+    f.deadEnd.lines registry D pr raw f.leaf f.unsolved f.others fuel (memo := f.memo)
   let reported := match f.deadEnd with
     | .withheld g _ => some (g.render pr)
     | _ => none

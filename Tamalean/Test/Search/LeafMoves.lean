@@ -28,7 +28,8 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 
 And what is as it was: a negated equality of two time points needs no order, and two steps
 that consume one linear fact which a single step concludes, with no fresh name to identify
-them, run out of fuel.
+them, are not identified.  There the search chases each occurrence of the fact once, and ends
+at a leaf that is no trace.
 
 The reductions themselves are tested in `Tamalean/Test/Checker/LeafReductions.lean`.
 -/
@@ -148,12 +149,16 @@ theorem used_twice :
 
 /-! **Two consumers of one linear fact that one step concludes.**  With a single `Start`, two
 `Use` steps would consume the one `St` it concludes, so the lemma below holds.  No fresh name
-identifies the two steps, so no reduction does (a linear fact has no edge here).  Each
-`producerAt` adds a `Start`, which the lemma's own restriction identifies with the first, and
-the search runs out of fuel: no leaf is left with nothing to do. -/
+identifies the two steps, so no reduction does (a linear fact has no edge here).  `producer`
+gives one `St` its `Start`, and the one `producerAt` gives the other a second `Start`, which
+the lemma's own restriction identifies with the first.  Both occurrences are then without a
+supplier again, and each was chased once on the path, so neither is chased again: the search
+ends at that leaf, with fuel left, and `certify` builds no trace from it (no step of it
+supplies the second `St`).  The bound is what ends the search here: each further `producerAt`
+would add a `Start` that the restriction identifies with the first, until the fuel ran out. -/
 
 /--
-error: 1 open, 1 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 5, conclusionEq × 1, instanceEq × 5, rewriteFact × 13, producerAt × 4, splitEq × 14, freshUnique × 4
+error: 1 open, 0 of them out of fuel; on the paths: decomposeFormula × 1, consumes × 2, actionOrigin × 2, actionOriginAt × 1, producer × 3, instantiate × 2, conclusionEq × 1, instanceEq × 2, rewriteFact × 3, producerAt × 1, splitEq × 2, freshUnique × 1
 -/
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
@@ -191,6 +196,23 @@ private def twoUses : Ctx S :=
 #guard (producerAtMoves registry [] twoUses {}).isEmpty
 #guard (unsuppliedOccurrences registry
   (.conclusionAt (st 0) ⟨3⟩ :: .ruleAt Start ⟨3⟩ :: twoUses)).isEmpty
+
+/-! An occurrence is chased once per path.  The path's bookkeeping records the occurrence each
+chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and `producerAt` the one it
+names.  `producerAt` is proposed for an occurrence no chase has taken. -/
+
+private def chasedSlots (memo : Memo S) : List Nat := memo.chasedAt.map (·.2.val)
+
+private def proposedSlots (memo : Memo S) : List Nat :=
+  (producerAtMoves registry [] twoUses memo).filterMap fun r => match r with
+    | .producerAt _ s => some s.val
+    | _ => none
+
+#guard chasedSlots (Memo.update registry [] twoUses {} (.producer (st 0))) == [1]
+#guard chasedSlots (Memo.update registry [] twoUses {} (.producerAt (st 0) ⟨0⟩)) == [0]
+#guard proposedSlots { chased := [st 0] } == [0, 1]
+#guard proposedSlots (Memo.update registry [] twoUses {} (.producer (st 0))) == [0]
+#guard proposedSlots { chased := [st 0], chasedAt := [(st 0, ⟨0⟩), (st 0, ⟨1⟩)] } == []
 
 /-! The move is a proof step: it costs fuel. -/
 #guard !({} : Memo S).freeStep registry twoUses (.producerAt (st 0) ⟨0⟩)

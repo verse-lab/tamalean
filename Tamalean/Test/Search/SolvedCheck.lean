@@ -37,9 +37,10 @@ This file has
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
   the same tables, and a leaf the search is stuck at, in which one step takes a fresh name
   twice;
-* **a leaf that is not solved for a gap the search is known to have**, with the report of
+* **a leaf that is not solved for a gap the search is known to have**, with the reports of
   `certify`: two consumers of one linear fact that a single step concludes, where the search's
-  move does not converge;
+  move adds a producer that the leaf identifies with the one it has, and the search, which
+  chases an occurrence once on a path, does not propose it again;
 * **two instances of one rule at one step** that no reduction of the search equates, and the
   construction does: the check reads the leaf as the construction does, the leaf is solved, and
   `certify` prints the attack.
@@ -456,8 +457,9 @@ example : ModuloTheory.HoldsNonRedundant registry
 end Tamalean.Test.Search.SolvedCheck.Minimal
 
 /-! `Tamalean/Test/Search/LeafMoves.lean`: two producers for two consumers of one linear fact,
-and the lemma on which the move for an occurrence without a supplier does not converge; the two
-orders of two unrelated steps; two instances of one rule at one step. -/
+and the lemma on which the search chases an occurrence without a supplier once and ends at a
+leaf that is not solved; the two orders of two unrelated steps; two instances of one rule at one
+step. -/
 
 namespace Tamalean.Test.Search.LeafMoves.Twice
 
@@ -473,8 +475,8 @@ example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j :
 
 /--
 error: 1 open leaf
-  1. not solved (supplies: no step supplies St($?0) at #1), out of fuel: builds no (St($A), needed
-at #1, is not in the state: no step of the leaf supplies it)
+  1. not solved (supplies: no step supplies St($?0) at #1): builds no (St($A), needed at #1, is
+not in the state: no step of the leaf supplies it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
 although the check rejects them: 0
 -/
@@ -486,18 +488,22 @@ example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Starte
 /-! **Two consumers of one linear fact that one step concludes.**  The lemma holds: with a
 single `Start`, two `Use` steps would consume the one `St` it concludes.  No fresh name
 identifies the two `Use` steps, and a linear fact has no edge here, so no reduction does.  The
-leaf is not solved (supplies), the search's move adds a `Start` each time, which the lemma's
-restriction identifies with the first, and the search runs out of fuel.  The report names the
-condition, and says that the move need not converge. -/
+leaf is not solved (supplies).  The search's move for it (`producerAt`) adds a second `Start`,
+which the lemma's restriction identifies with the first, and the search chases each occurrence
+once on a path, so it ends at a leaf that is not solved, with fuel left: a move the search does
+not propose.  The report names the condition, says that the path chased the occurrence once
+already, and that Tamarin identifies the two consumers through the one edge of a linear
+conclusion, which the leaf does not have.  With fuel 10 the search runs out before that move. -/
 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 10 proof steps; the search's next
 move there: `chase St 2` — case-split the sources of St($?0) at #0
   raise it (`certify 20`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
-  more steps consume this linear fact than conclude it: with no fresh name to identify the steps
-that consume it, a `producerAt` adds a producer that the leaf can identify with one it has, and the
-search need not converge
+  more steps consume this linear fact than conclude it, and no fresh name identifies the steps
+that consume it: a `producerAt` adds a producer that the leaf can identify with one it has, and the
+occurrence is without a supplier again.  Tamarin identifies two such consumers, through the one
+edge that leaves a linear conclusion, which the leaf does not have
 attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
 state: no step of the leaf supplies it
 path from the goal (13 steps):
@@ -540,6 +546,70 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
   certify 10
+
+/--
+error: certify: the leaf is not solved, and the search does not propose the move the checker accepts
+for the condition it fails: `chase St 1` — case-split the sources of St($?0) at #1
+  the leaf is not solved: supplies: no step supplies St($?0) at #1
+  this path chased St($?0) at #1 once already, and the search chases an occurrence once on a path:
+another chase adds the same source cases at fresh names
+  more steps consume this linear fact than conclude it, and no fresh name identifies the steps that
+consume it: a `producerAt` adds a producer that the leaf can identify with one it has, and the
+occurrence is without a supplier again.  Tamarin identifies two such consumers, through the one
+edge that leaves a linear conclusion, which the leaf does not have
+attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
+state: no step of the leaf supplies it
+path from the goal (21 steps):
+  1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
+  2. Used($?0) consumes St($?0) from the state → St($?0) at #0
+  3. Started(~?1) consumes Fr(~?1) from the state
+  4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
+  5. `origin Started` — the step that emitted Started(~?1) → Start at #2
+  6. the step that emitted Used($?0) at #1 → Use at #1
+  7. `chase St 1` — case-split the sources of St($?0) → Start at #4
+  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
+  9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
+  10. #2 and #4 are one step: equate their premises, actions and conclusions
+  11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
+  12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
+  13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
+  14. `chase St 2` — case-split the sources of St($?0) at #0 → Start at #7
+  15. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #7 → #2 = #7
+  16. #4 and #7 are one step: equate their premises, actions and conclusions → ~?1 = ~?1
+  17. restate the consumed facts that mention ~?6 with ~?5, which equals it → case 1 of 2
+  18. restate the consumed facts that mention ~?5 with ~?1, which equals it → case 1 of 2
+  19. `collide 1` — the two consumers of Fr(~?1) coincide
+  20. rewrite Fr(~?6) along ~?6 = ~?5 → Fr(~?1) at #7
+  21. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #7
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #5  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #6  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #2 = #4 = #7  Start
+    consumes: Fr(~?1)
+    actions:  Started(~?1)
+    ⤷ before #0  [St($?0)]
+    ⤷ before #1  [St($?0)]
+■ #0  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+■ #1  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
+other goals of this leaf that are not solved:
+  Fr(~?1) at #7: chaseBound reached
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  certify
 
 end Tamalean.Test.Search.LeafMoves.Twice
 
@@ -618,12 +688,12 @@ whose cases record derivations through xor: `certify` finds the attack there.  T
 three `Fr` premises and two outputs, so two steps of it that the search identifies keep two
 instances, which the construction equates parameter by parameter
 (`SolvedForm.instanceEquations`); the check reads a leaf as the construction does.  The search
-leaves 407 leaves open, so the table is the summary of the sweep at the default fuel: one leaf
+leaves 107 leaves open, so the table is the summary of the sweep at the default fuel: one leaf
 is solved, the one with the attack. -/
 
 /--
-error:   fuel 26: 407 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 407 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 107 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 107 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
