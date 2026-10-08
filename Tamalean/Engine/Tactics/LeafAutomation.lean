@@ -339,6 +339,27 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
       return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule
         (← bTime b env slot)
+  | Constraint.node sig slot n =>
+      let n ← literal n
+      match_expr n with
+      | Tamalean.Core.Refutation.Checker.Node.mk _ rule inst =>
+          unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
+          let params ← peelList (mkApp2 (mkConst ``GProtocolRule.params) sig
+            (mkApp2 (mkConst ``GLawfulProtocolRule.rule) sig rule))
+          let insts ← peelList inst
+          let termTy := mkApp (mkConst ``GProtocolSignature.GTerm) sig
+          let pairTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) termTy
+          let mut vals := #[]
+          for x in params do
+            let k ← idOf x
+            let x := mkApp (mkConst ``TermMetaId.mk) (mkNatLit k)
+            let pat := if h : k < insts.size then insts[k]
+              else mkApp2 (mkConst ``GTermPattern.metaVar) (tsigOf sig) x
+            vals := vals.push (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) termTy x
+              (← bTerm b env pat))
+          return mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.NodeAt)
+            #[b.sig, b.theory, b.dt, rule, ← mkListLit pairTy vals.toList, ← bTime b env slot]
+      | _ => throwError "realize: expected a literal node{indentExpr n}"
   | Constraint.kdChain _ t src u stop =>
       let t ← bTerm b env t
       let u ← bTerm b env u

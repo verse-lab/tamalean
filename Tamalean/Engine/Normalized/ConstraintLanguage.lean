@@ -1,4 +1,5 @@
 import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Node
 import Tamalean.Engine.Syntax.Formula
 
 /-!
@@ -52,6 +53,11 @@ inductive Constraint (Sig : GProtocolSignature) where
   a state, and `Reduction.chainStep` unfolds its first step. -/
   | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
       (stop : TimeMetaId)
+  /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
+  pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,
+  actions and side conditions are read off the rule's lists through the instance (`Node`).
+  Tamarin's node of a constraint system (`sNodes`), with its rule instance. -/
+  | node (slot : TimeMetaId) (n : Node Sig)
   deriving DecidableEq
 
 namespace Constraint
@@ -94,6 +100,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .ruleAt _ _ => []
   | .conclusionAt F _ => F.metas
   | .kdChain t _ u _ => t.metas ++ u.metas
+  | .node _ n => n.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -102,9 +109,51 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .ruleAt _ s => [s]
   | .conclusionAt _ s => [s]
   | .kdChain _ c _ s => [c, s]
+  | .node s _ => [s]
 
 end Constraint
 
 abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
+
+/-! ## The expansion of a node into loose constraints
+
+Before nodes, a context recorded a step by loose constraints: its rule (`ruleAt`), its side
+conditions, its actions (observations), each premise as a fact in the state there and as a
+premise of the step (`factInState` and `premiseAt`, or `frPremise` for `Fr`), and its conclusions
+(`conclusionAt`).  `Node.record` is that record of a node, and `Ctx.expand` replaces every node
+of a context by it.  A reader of loose constraints that reads `ctx.expand` sees the steps that
+nodes record as it sees the others: a realized context realizes its expansion
+(`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context without nodes is the
+context. -/
+
+namespace Node
+
+/-- The loose record of a node's premise `F` at `slot`: `F` in the state there, and `F` a premise
+of the step (`frPremise` for an `Fr` premise, which the step consumes). -/
+def recordPremise (slot : TimeMetaId) : GFactPattern Sig → Ctx Sig
+  | .Fr t => [.factInState (.Fr t) slot, .frPremise t slot]
+  | F => [.factInState F slot, .premiseAt F slot]
+
+/-- **The loose record of a node** at `slot`: its rule, its side conditions, its actions, its
+premises (`recordPremise`) and its conclusions, in that order, as the reductions that add a rule
+instance record one (`matchedRuleBody`, and `stepRecord` for the steps of a chain). -/
+def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
+  .ruleAt n.rule slot ::
+    (n.sides.map .termCondition ++ n.actions.map (Constraint.observed · slot) ++
+      n.premises.flatMap (recordPremise slot) ++ n.conclusions.map (.conclusionAt · slot))
+
+end Node
+
+/-- The constraint is a node. -/
+def Constraint.isNode : Constraint Sig → Bool
+  | .node _ _ => true
+  | _ => false
+
+/-- **The expansion of a context**: every node replaced by its loose record (`Node.record`), every
+other constraint kept. -/
+def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
+  ctx.flatMap fun c => match c with
+    | .node s n => n.record s
+    | c => [c]
 
 end Tamalean.Core.Refutation.Checker

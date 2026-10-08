@@ -338,6 +338,16 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
       rw [hst]
       exact List.contains_iff_mem.mp ht
   | kdChain t c u s => exact deconChain_of_chainB h
+  | node s n =>
+      simp only [Constraint.holdsB] at h
+      obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at ht
+      obtain ⟨rfl, hall⟩ := ht
+      refine ⟨hk, ?_, ?_⟩
+      · rw [hst]; rfl
+      · intro x hx
+        rw [hst]
+        exact hall x hx
 
 end Tamalean.Core.Refutation.Checker
 

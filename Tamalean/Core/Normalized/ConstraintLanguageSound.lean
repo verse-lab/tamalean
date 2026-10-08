@@ -7,8 +7,10 @@ import Tamalean.Core.Normalized.TraceFormula
 
 The meaning of a refutation constraint on a trace (`Constraint.holds`) and of a context
 (`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain constraint
-means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`).  The
-code they are about is in `ConstraintLanguage.lean`.
+means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`).  A node
+means that the step at its slot fires its rule with a valuation that agrees with its instance,
+up to the normalizer; what follows from that is in `NodeSound.lean`.  The code they are about is
+in `ConstraintLanguage.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -45,6 +47,11 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .kdChain t c u s =>
       ∃ k, DeconChain dt (iv c) (t.evalT registry.theory tv) k (u.evalT registry.theory tv) ∧
         k < iv s
+  | .node slot n =>
+      ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧
+        ∀ x ∈ n.rule.rule.params,
+          registry.theory.normTerm ((dt[iv slot]'h).valuation x) =
+            registry.theory.normTerm ((n.σ x).eval tv)
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (c : Constraint Sig)
@@ -61,6 +68,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | kdChain t c u s =>
       simp only [holds]
       rw [h c (by simp [timeMetas]), h s (by simp [timeMetas])]
+  | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (c : Constraint Sig)
@@ -86,6 +94,11 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       simp only [holds, GTermPattern.evalT]
       rw [GTermPattern.eval_congr t fun id hid => h id (by simp [termMetas, hid]),
         GTermPattern.eval_congr u fun id hid => h id (by simp [termMetas, hid])]
+  | node slot n =>
+      simp only [holds]
+      refine exists_congr fun hs => and_congr_right fun _ => forall₂_congr fun x hx => ?_
+      rw [GTermPattern.eval_congr (n.σ x) fun id hid =>
+        h id (by simp only [termMetas, Node.metas, List.mem_flatMap]; exact ⟨x, hx, hid⟩)]
 
 end Constraint
 

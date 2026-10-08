@@ -149,6 +149,15 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .kdChain t c u s =>
       { r with notes :=
           s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
+    -- a node: its rule, its premises and its actions, read off the rule's lists through its
+    -- instance; its side conditions as notes
+    | .node s n =>
+      let heads := n.rule.rule.conclusions.map fun c => headOfStr (toString c)
+      { r with
+          ruleAts := (s.val, n.rule.rule.name, heads) :: r.ruleAts
+          prems := n.premises.map (fun F => (s.val, pr.fact F)) ++ r.prems
+          acts := n.actions.map (fun A => (s.val, pr.act A)) ++ r.acts
+          notes := n.sides.map pr.cond ++ r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -410,6 +419,11 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .chainStep t c u s =>
       ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
         at its start, or takes a deconstruction step")
+  | .nodeEq s t =>
+      if s == t then
+        ("", s!"the nodes at #{s.val} are one instance: equate their parameters")
+      else
+        ("", s!"#{s.val} and #{t.val} are one step: its nodes have one rule, and equal parameters")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

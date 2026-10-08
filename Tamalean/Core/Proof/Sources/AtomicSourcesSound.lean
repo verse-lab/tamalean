@@ -49,11 +49,11 @@ theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeM
             obtain ⟨rfl, hgf⟩ := hc'eq
             exact ⟨hc, R, hc', hgf⟩
         | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-            | conclusionAt _ _ | kdChain _ _ _ _ =>
+            | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ =>
             simp at hc'eq
       next _ => simp at heq
   | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ => simp at heq
+      | kdChain _ _ _ _ | node _ _ => simp at heq
 
 /-- The guard really does witness an honest freshness use. -/
 theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}

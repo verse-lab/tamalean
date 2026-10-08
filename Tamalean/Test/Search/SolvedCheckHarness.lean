@@ -66,6 +66,8 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
         | .termCondition c => toString c
         | .kdChain t c u s =>
             s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
+        | .node s n =>
+            s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
       let slots := match c with
         | .formula φ => φ.freeTimeMetas
         | c => c.timeMetas

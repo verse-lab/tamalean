@@ -299,6 +299,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   on every valid trace; the checker over non-redundant traces accepts it under the same flag as
   `kdSource` (`ReductionEvidence.kdChains`), and the checker over every trace rejects it. -/
   | chainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
+  /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
+  (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
+  (`Constraint.node`).  A step fires one instance of one rule, so every node at `s` and every
+  node at `t` have one rule and equal parameters: no case if two of them have different rules,
+  and otherwise one case, which adds the equations of their parameters' patterns.  Tamarin
+  unifies the rule instances of two nodes it identifies (`setNodes`, `solveRuleEqs` in
+  `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
+  | nodeEq (s t : TimeMetaId)
 
 /-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
 sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the

@@ -499,7 +499,7 @@ it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
     | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
-    | .conclusionEq .. | .instanceEq .. =>
+    | .conclusionEq .. | .instanceEq .. | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
@@ -629,10 +629,12 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .termCondition c => toString c
   | .kdChain t c u s =>
       s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
+  | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
-  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s | .ruleAt _ s => some s
+  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s | .ruleAt _ s
+  | .node s _ => some s
   | _ => none
 
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that

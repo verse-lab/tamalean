@@ -25,6 +25,8 @@ Each constraint is decided as `Constraint.holds` states it:
   time point (`stateAtD`); beyond the witness that is the state after its last step, as
   `Constraint.holds` has it;
 * **a rule, a premise or a conclusion at a slot**, on the step at the slot's time point;
+* **a node**, on the step at the slot's time point: its rule, and the normal form of its value at
+  each parameter of the rule against the node's pattern there;
 * **a chain of deconstruction steps**, by one pass over the steps strictly between its two time
   points (`chainReach`): the pass keeps the terms whose `KD` ends a chain from the start, and a
   step of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
@@ -152,6 +154,9 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
       (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
   | .kdChain t c u s =>
       chainB registry w (t.evalT registry.theory tv) (iv c) (u.evalT registry.theory tv) (iv s)
+  | .node s n => stepB registry w (iv s) fun r ρ =>
+      decide (r = n.rule) && n.rule.rule.params.all fun x =>
+        decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))
 
 end Tamalean.Core.Refutation.Checker
 
