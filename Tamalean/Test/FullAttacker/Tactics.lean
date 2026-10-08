@@ -212,8 +212,9 @@ theorem register_fresh_unique_steps :
 
 /-! ### What the proofs go through
 
-The bridge to the full attacker and, for `certify`, the checker over non-redundant traces; for
-`certify_all_traces`, the checker over every trace; for a trace, the inclusion. -/
+The bridge to the full attacker and, for `certify` and the step tactics, the plan checker over
+non-redundant traces (`checkLeafPlan_sound`); for `certify_all_traces`, the plan checker over
+every trace (`checkLeafPlan_sound_all`); for a trace, the inclusion. -/
 
 open Lean Meta in
 run_meta do
@@ -224,13 +225,13 @@ run_meta do
     for c in mustNot do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
   for thm in [``nonce_secrecy_full, ``injective_agreement_A_full, ``register_fresh_unique_steps] do
-    check thm [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlanR_sound]
-      [``checkPlan_sound]
+    check thm [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound]
+      [``checkLeafPlan_sound_all]
   check ``running_implies_fresh_full_normalized
-    [``TraceFormula.holds_withDestructorConstructions_iff, ``checkPlanR_sound] []
+    [``TraceFormula.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] []
   check ``running_implies_fresh_all_traces
-    [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlan_sound]
-    [``checkPlanR_sound, ``RedundancyCriteria.NonRedundant]
+    [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound_all]
+    [``checkLeafPlan_sound, ``RedundancyCriteria.NonRedundant]
   check ``executable_full [``ModuloTheory.sat_withDestructorConstructions_of_sat]
     [``ModuloTheory.holds_withDestructorConstructions_iff]
   check ``executable_full_normalized [``TraceFormula.sat_withDestructorConstructions_of_sat] []
@@ -455,7 +456,7 @@ run_meta do
   for thm in [``ms_key_secret_full, ``lak_helpingSecrecy_full, ``xs_signed_after_key_full,
       ``dh_niAgreementInit_full, ``dh_forwardSecrecy_full] do
     let consts ← proofConstants thm
-    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlanR_sound] do
+    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
 
 end Builtins
