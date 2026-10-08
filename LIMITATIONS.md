@@ -454,6 +454,16 @@ rule. The LAK06 case study and three other models over xor (one with
 `builtins: xor, signing`) meet the requirements, and LAK06's
 `noninjectiveagreementTAG` holds against the full attacker
 (`Tamalean/Test/FullAttacker/Xor.lean`).
+Over Diffie-Hellman a canonical group expression is determined by the
+coefficients of its atoms, the normalized image of a product has the sums of the
+factors' coefficients, and the exponent layer follows by the tower rule
+(`Tamalean.Theories.DHGroup.Swap.swap_theory`, for every normalizer that is the
+group's at its symbols, so for the ground layer over it too); the group cancels,
+and the walk takes the deconstruction steps of `KUOrigin.of_normalConstruction`.
+The Diffie-Hellman case study (with its signature check as a ground equation) and
+two other models over Diffie-Hellman meet the requirements, and `dh.spthy`'s
+`ni_agreement_init` holds against the full attacker
+(`Tamalean/Test/FullAttacker/DH.lean`).
 MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
