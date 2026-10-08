@@ -1076,7 +1076,9 @@ node over an atom and the coefficients of the exponent group,
 `Tamalean/Theories/DHGroup/Leaves.lean`; over `multiset`: the union through
 the AC module, a union no atom nor other constructor, and the multiplicities
 and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`; and over
-`xor`: `⊕` through the AC module and a summand's multiplicity modulo 2,
+`xor`: `⊕` through the AC module, a summand's multiplicity modulo 2, and a sum's
+summands as a polynomial in a ring of characteristic 2 for equalities by
+nilpotence and the unit,
 `Tamalean/Theories/Xor/Leaves.lean`), with its limits pinned. The tactics
 may fail; what they produce, the kernel checks.
 
@@ -1147,9 +1149,8 @@ closed is left to Lean's context, which `check` refuses and `check_open` takes.
 What Lean's automation does not close, so the hints send it elsewhere:
 
 - a contradiction that needs the equations of a theory without a lemma set
-  (none is left among the frontend's builtins), or an equality by xor's
-  nilpotence or unit (`(a ⊕ b) ⊕ b` against `a`), which xor's set does not
-  decide: `grind` sees `T.normTerm` as an uninterpreted function.
+  (none is left among the frontend's builtins): `grind` sees `T.normTerm` as an
+  uninterpreted function.
   The DH group's set covers the tower law, AC, an `exp` node over an atom and
   the coefficients of fresh names in a product; an `exp` over another base, or
   an exponent over other atoms, it does not describe;
