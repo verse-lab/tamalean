@@ -253,7 +253,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
       -- proposed, as a fact `premiseGate` lets through)
-      | .chase | .lastResort => status (.producer F)
+      | .chase | .lastResort => status (premiseMove refs ctx F s)
       | .chased => .solved
       -- split into its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does
       | .split => .solved
@@ -323,7 +323,10 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .equation l r => [.decomposeTermEq l r]
   | .twoInstances _ s t => if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
   | .notBefore i j => [.splitNotBefore i j]
-  | .unsupplied F s => [.producerAt F s, .producer F]
+  | .unsupplied F s =>
+      (match openPosition? ctx F s with
+        | some l => [Reduction.solvePremise s l]
+        | none => []) ++ [.producerAt F s, .producer F]
   | .freshTwice n s t =>
       [.freshUnique n] ++ (if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s])
   | .foreignAction A s => [.instanceEq s s, .actionOriginAt A s]
@@ -362,6 +365,7 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
     | .blocked b =>
         let mine : Bool := match r, g with
           | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
+          | .solvePremise t _, .premise _ s => t == s
           | .actionOrigin A, .action A' _ => A == A'
           | .actionOriginAt A s, .action A' s' => A == A' && s == s'
           | .kuFact t s, .action A' s' => A' == .KU t && s == s'
@@ -640,6 +644,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .kdChain t c u s =>
       s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
+  | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
@@ -742,16 +747,19 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
   | _ => none
 
 /-- **The occurrence of `F` at `#s` shares its supplier**: `F` is a linear fact the step at `#s`
-consumes, some step of the leaf concludes it, and more steps consume it than conclude it
+consumes, recorded loosely (not at an open premise position of a node, which the search solves
+by an edge), some step of the leaf concludes it, and more steps consume it than conclude it
 (counted as `unsuppliedOccurrences` counts them: after the definitions, between the classes of
 the slots).  The search's move there (`producerAt`) adds a producer, and where no fresh name
 identifies the steps that consume the fact, the context can identify the new producer with one
 it has, and the occurrence is without a supplier again.  The search chases each occurrence once
 on a path (`producerAtMoves`), so it ends at such a leaf.  Tamarin identifies two such
-consumers, through the one edge that leaves a linear conclusion; a context has no edges, and no
-counting argument closes the branch. -/
+consumers, through the one edge that leaves a linear conclusion, as the search does for the
+premises of nodes (`solvePremise`, `edgeUnique`); for a fact recorded loosely no counting
+argument closes the branch. -/
 def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (s : TimeMetaId) : Bool :=
+  (openPosition? ctx F s).isNone &&
   let ctx := readCtx ctx
   F.isLinear && ctx.contains (.premiseAt F s) &&
     let defs := ctxDefs registry.theory ctx
@@ -820,7 +828,8 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
                 ["more steps consume this linear fact than conclude it, and no fresh name \
 identifies the steps that consume it: a `producerAt` adds a producer that the leaf can identify \
 with one it has, and the occurrence is without a supplier again.  Tamarin identifies two such \
-consumers, through the one edge that leaves a linear conclusion, which the leaf does not have"]
+consumers, through the one edge that leaves a linear conclusion, which the leaf does not have \
+for a fact it records loosely"]
               else []
           | _ => []
     | none => []
@@ -1132,12 +1141,13 @@ of the slots. -/
 structure RealizationD where
   terms : List (Nat × Checker.TermD)
   times : List (Nat × Nat)
+  providers : List ((Nat × Nat) × (Nat × Nat))
   deriving Inhabited
 
 /-- Encode a realization. -/
 def encodeRealization (r : Realization Sig) : Option RealizationD :=
   (r.terms.mapM fun p => (Checker.encTerm Sig p.2).map (p.1.val, ·)).map fun terms =>
-    { terms, times := r.times.map fun p => (p.1.val, p.2) }
+    { terms, times := r.times.map fun p => (p.1.val, p.2), providers := r.providers }
 
 /-- **A trace, one step a line**: each step's position, its rule, and its instance as Tamarin
 writes a rule instance, `[premises] --[actions]-> [conclusions]`. -/

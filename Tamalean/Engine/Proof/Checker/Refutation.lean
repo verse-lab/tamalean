@@ -306,6 +306,22 @@ inductive Reduction (Sig : GProtocolSignature) where
   unifies the rule instances of two nodes it identifies (`setNodes`, `solveRuleEqs` in
   `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
   | nodeEq (s t : TimeMetaId)
+  /-- **Solve a premise by an edge**: premise `l` of the node the context records at `t` is
+  supplied by a conclusion of an earlier step, the one the trace's provider assignment names.
+  One case per rule of the registry and conclusion `k` of it that does not clash with the
+  premise: a node of the rule at a fresh slot `#p`, with its side conditions and actions, the
+  edge from conclusion `k` of `#p` to premise `l` of `#t` (`Constraint.edge`), and, where the
+  conclusion is not matched onto the premise, the equations of the two.  Tamarin's
+  `solvePremise` (`Theory/Constraint/Solver/Goals.hs`) for a premise goal (`PremiseG`).  Sound
+  on every trace. -/
+  | solvePremise (t : TimeMetaId) (l : Nat)
+  /-- **Edge uniqueness**, on two edges of the context, each given by its source slot and
+  conclusion index and its target slot and premise index: two edges into one premise come from
+  one conclusion (DG2₁, for every premise), and two edges out of one linear conclusion go to one
+  premise (DG3).  No case where the indices differ, else one with the equality of the other two
+  slots.  Tamarin's `enforceEdgeUniqueness` (`Theory/Constraint/Solver/Simplify.hs`).  Sound on
+  every trace. -/
+  | edgeUnique (e₁ e₂ : TimeMetaId × Nat × TimeMetaId × Nat)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose

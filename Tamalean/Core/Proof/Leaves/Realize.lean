@@ -21,7 +21,9 @@ function the automation cannot see through, and two patterns of one message look
   `ConcAt`, `InState`, and `GDetailedTrace.actionAtIdx` for a logged action), about which the
   translation lemmas of `Lemmas.lean` are stated; a node is `NodeAt`, the step's rule and the
   realized values of its parameters, each paired with the parameter; a chain of deconstruction
-  steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound;
+  steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound; an
+  edge is the ordering of its two time points and `EdgeAt`, the provider assignment's word that
+  the one conclusion supplies the other's premise;
 * time points are `Nat`s: an ordering is `<` and an equation `=` of two of them;
 * a message quantifier ranges over normal forms, with the sort of its variable as a hypothesis.
 
@@ -29,10 +31,10 @@ So equal normal forms of two constructor trees are equal arguments and different
 distinct: constructor injectivity and distinctness, which `grind`'s congruence closure knows.
 
 **The realization lemma** (`ctxRealized_elim`) turns the leaf into
-`∀ nv iv π, NormalVal nv → realC c₁ → … → realC cₙ → False` (`RealImp`) in one step, for every
-context, where `π` is the trace's provider assignment, which no constraint reads yet.  On a
-literal context each `realC cₖ` unfolds, by computation alone, to a proposition over `nv`, `iv`
-and the trace; the prelude of the leaf tactics (`realizeLeaf`, in the engine)
+`∀ nv iv π, Providers dt π → NormalVal nv → realC c₁ → … → realC cₙ → False` (`RealImp`) in one
+step, for every context, where `π` is the trace's provider assignment, which the edges read.  On
+a literal context each `realC cₖ` unfolds, by computation alone, to a proposition over `nv`, `iv`,
+`π` and the trace; the prelude of the leaf tactics (`realizeLeaf`, in the engine)
 states those propositions as they unfold and leaves their check to the kernel, so no `simp`
 runs.  Nothing here depends on the plan or on the checker.
 -/
@@ -160,6 +162,12 @@ def NodeAt (T : GTheory Sig) (dt : GDetailedTrace Sig) (r : GLawfulProtocolRule 
   ∃ h : i < dt.length, (dt[i]'h).lawfulRule = r ∧
     ∀ p ∈ vals, T.normTerm ((dt[i]'h).valuation p.1) = p.2
 
+/-- **An edge on the trace**: conclusion `k` of the step at `i` supplies premise `l` of the step
+at `j`, as the provider assignment `π` says, and the two facts are one. -/
+def EdgeAt (dt : GDetailedTrace Sig) (π : Nat → Nat → Option (Nat × Nat)) (i k j l : Nat) :
+    Prop :=
+  π j l = some (i, k) ∧ ∃ f, dt.conclusion? i k = some f ∧ dt.premise? j l = some f
+
 /-! ## Formulas -/
 
 /-- An atom over valuations of normal forms and of time points. -/
@@ -276,8 +284,6 @@ theorem realF_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
 
 /-! ## Constraints and contexts -/
 
--- No constraint reads `π` yet.
-set_option linter.unusedVariables false in
 /-- **What a constraint says about the trace**, over a valuation of normal forms and the trace's
 provider assignment `π`. -/
 def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -297,6 +303,7 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .node slot n =>
       NodeAt registry.theory dt n.rule
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
+  | .edge s k t l => iv s < iv t ∧ EdgeAt dt π (iv s) k (iv t) l
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
@@ -316,6 +323,10 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
   | kdChain t c u s => simp only [realC, Constraint.holds, realTerm_eq]; rfl
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
+  | edge s k t l =>
+      simp only [realC, Constraint.holds, EdgeAt]
+      exact ⟨fun ⟨hlt, hπ, f, hc, hp⟩ => ⟨f, hlt, hc, hp, hπ⟩,
+        fun ⟨f, hlt, hc, hp, hπ⟩ => ⟨hlt, hπ, f, hc, hp⟩⟩
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -335,15 +346,17 @@ theorem RealImp.elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 
 /-- **The realization of a leaf, in one step.**  A context is realized on no trace `dt` as soon
 as its constraints, read over every valuation of normal forms, every valuation of time points
-and every provider assignment, are contradictory.  For every context: on a literal one, each
-`realC cₖ` of the hypothesis unfolds by computation to a proposition about `nv`, `iv` and `dt`. -/
+and every provider assignment of the trace, are contradictory.  For every context: on a literal
+one, each `realC cₖ` of the hypothesis unfolds by computation to a proposition about `nv`, `iv`,
+`π` and `dt`. -/
 theorem ctxRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig}
     (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
-      (∀ x, registry.theory.normTerm (nv x) = nv x) → RealImp registry dt nv iv π False ctx) :
+      Providers dt π → (∀ x, registry.theory.normTerm (nv x) = nv x) →
+        RealImp registry dt nv iv π False ctx) :
     CtxRealized registry dt ctx → False := by
-  rintro ⟨tv, iv, π, -, henv⟩
-  exact (h (nvOf registry.theory tv) iv π (nvOf_normal _ tv)).elim
+  rintro ⟨tv, iv, π, hπ, henv⟩
+  exact (h (nvOf registry.theory tv) iv π hπ (nvOf_normal _ tv)).elim
     fun c hc => (realC_iff registry dt tv iv π c).mpr (henv c hc)
 
 /-- **A leaf from a part of it.**  A context realized on a trace realizes every sublist of it: a

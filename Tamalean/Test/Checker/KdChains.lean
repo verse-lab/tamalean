@@ -601,22 +601,22 @@ private def r : Realization S :=
   { terms := [(⟨0⟩, n), (⟨1⟩, c), (⟨2⟩, n), (⟨3⟩, ltk)]
     times := [(⟨0⟩, 9), (⟨1⟩, 7), (⟨2⟩, 8)] }
 
-example : realizesB registry attack r.tv r.iv kdCtx = true := by decide +kernel
+example : realizesB registry attack r.tv r.iv r.π kdCtx = true := by decide +kernel
 
 /-- **The attack realizes the case of `kdSource`**: the receiving step, its output and the
 chain… -/
 example : sourced.length = 5 ∧ sourced.expand.length = 7 := by decide +kernel
-example : realizesB registry attack r.tv r.iv sourced = true := by decide +kernel
+example : realizesB registry attack r.tv r.iv r.π sourced = true := by decide +kernel
 
 /-- **…and the case of `chainStep`**: the decryption step with its key, and the chain from its
 conclusion, which ends there. -/
 example : stepped.expand.contains (.ruleAt kdAdec ⟨2⟩) = true := by decide +kernel
 example : stepped.contains (.kdChain (mv 2) ⟨2⟩ (mv 0) ⟨0⟩) = true := by decide +kernel
-example : realizesB registry attack r.tv r.iv stepped = true := by decide +kernel
+example : realizesB registry attack r.tv r.iv r.π stepped = true := by decide +kernel
 
 /-- With the receiving step at the reception of the key, the trace does not realize the case:
 no chain leads from the key to the secret. -/
-example : realizesB registry attack r.tv (fun s => if s = ⟨1⟩ then 5 else r.iv s) sourced =
+example : realizesB registry attack r.tv (fun s => if s = ⟨1⟩ then 5 else r.iv s) r.π sourced =
     false := by decide +kernel
 
 /-! ## `secret` -/

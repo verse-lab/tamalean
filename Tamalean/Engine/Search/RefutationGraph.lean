@@ -156,6 +156,8 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     -- a node: none reaches here, `buildGraphWith` reads the context's expansion, in which a
     -- node is its loose record
     | .node _ _ => r
+    -- an edge: its ordering follows it in the expansion, which draws it
+    | .edge _ _ _ _ => r
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -424,6 +426,19 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         ("", s!"the nodes at #{s.val} are one instance: equate their parameters")
       else
         ("", s!"#{s.val} and #{t.val} are one step: its nodes have one rule, and equal parameters")
+  | .solvePremise t l =>
+      match ((ctx.filterMap fun c => match c with
+          | .node s n => if s == t then n.premise? l else none
+          | _ => none).head?) with
+      | some F =>
+          let head := headOfStr (toString F)
+          let at_ := if consumedSlot? F ctx.expand == some t then "" else s!" at #{t.val}"
+          (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, t)}",
+           s!"case-split the sources of {pr.fact F}{at_}")
+      | none => ("", s!"case-split the sources of premise {l} of #{t.val}")
+  | .edgeUnique (s, k, t, l) (s', k', t', l') =>
+      ("", s!"the edges #{s.val}.{k} → #{t.val}.{l} and #{s'.val}.{k'} → #{t'.val}.{l'} are one \
+        edge: one provider for a premise, one consumer for a linear conclusion")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

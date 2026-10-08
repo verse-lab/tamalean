@@ -15,8 +15,9 @@ in `ConstraintLanguage.lean`.
 
 A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
 `Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
-one with the valuations; it is fixed by the trace, and no reduction changes it.  No constraint
-reads it yet.
+one with the valuations; it is fixed by the trace, and no reduction changes it.  An edge reads it:
+conclusion `k` of the step at `#s` supplies premise `l` of the step at `#t` when the two facts are
+one, `#s` is before `#t`, and `π` names that conclusion as the premise's provider.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -29,8 +30,6 @@ namespace Constraint
 
 variable {Sig : GProtocolSignature}
 
--- No constraint reads `π` yet.
-set_option linter.unusedVariables false in
 /-- The proposition denoted by a constraint under one shared term/time valuation and the trace's
 provider assignment `π`. -/
 def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -61,6 +60,9 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         ∀ x ∈ n.rule.rule.params,
           registry.theory.normTerm ((dt[iv slot]'h).valuation x) =
             registry.theory.normTerm ((n.σ x).eval tv)
+  | .edge s k t l =>
+      ∃ f, iv s < iv t ∧ dt.conclusion? (iv s) k = some f ∧ dt.premise? (iv t) l = some f ∧
+        π (iv t) l = some (iv s, k)
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -78,6 +80,9 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       simp only [holds]
       rw [h c (by simp [timeMetas]), h s (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
+  | edge s k t l =>
+      simp only [holds]
+      rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -108,6 +113,7 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       refine exists_congr fun hs => and_congr_right fun _ => forall₂_congr fun x hx => ?_
       rw [GTermPattern.eval_congr (n.σ x) fun id hid =>
         h id (by simp only [termMetas, Node.metas, List.mem_flatMap]; exact ⟨x, hx, hid⟩)]
+  | edge _ _ _ _ => simp [holds]
 
 end Constraint
 

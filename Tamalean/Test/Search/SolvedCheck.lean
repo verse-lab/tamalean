@@ -315,22 +315,23 @@ private def knownUnsentTrace : List (Witness.StepD S) :=
   Witness.ofNamed registry [("fr", [.fresh 0]), ("gen_fresh", [.fresh 0])]
 
 private def knownUnsentRealization : Witness.Realization S :=
-  { terms := [(⟨0⟩, .fresh 0)], times := [(⟨0⟩, 1)] }
+  { terms := [(⟨0⟩, .fresh 0)], times := [(⟨0⟩, 1)], providers := [((1, 0), (0, 0))] }
 
 #guard (buildRealizedFrom registry D knownUnsent {}).toOption.map
     (fun x => (x.1.map (·.vals), x.2.terms.map fun p => (p.1.val, p.2))) ==
   some (knownUnsentTrace.map (·.vals), knownUnsentRealization.terms.map fun p => (p.1.val, p.2))
 
-/-- **The solved leaf has a valid non-redundant trace that realizes it**: the four checks of
+/-- **The solved leaf has a valid non-redundant trace that realizes it**: the five checks of
 `Builtin.realized_of_realizesB`, each evaluated by the kernel on the trace and the realization
 above.  Nothing is searched for, and no construction code is evaluated. -/
 example : ∃ dt, registry.ValidTrace dt ∧
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ∧
     CtxRealized registry dt knownUnsent :=
   Witness.realized_of_realizesB (w := knownUnsentTrace) (tv := knownUnsentRealization.tv)
-    (iv := knownUnsentRealization.iv) (by decide +kernel) (by decide +kernel)
-    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (iv := knownUnsentRealization.iv) (π := knownUnsentRealization.π) (by decide +kernel)
     (by decide +kernel)
+    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (by decide +kernel) (by decide +kernel)
 
 end Tamalean.Test.Search.SolvedCheck.Conditions
 
@@ -477,13 +478,7 @@ although the check rejects them: 0
 example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by
   solved_table
 
-/--
-error: 1 open leaf
-  1. not solved (supplies: no step supplies St($?0) at #1): builds no (St($A), needed at #1, is
-not in the state: no step of the leaf supplies it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
--/
+/-- error: solved_table: the search finds a plan -/
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
@@ -491,23 +486,17 @@ example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Starte
 
 /-! **Two consumers of one linear fact that one step concludes.**  The lemma holds: with a
 single `Start`, two `Use` steps would consume the one `St` it concludes.  No fresh name
-identifies the two `Use` steps, and a linear fact has no edge here, so no reduction does.  The
-leaf is not solved (supplies).  The search's move for it (`producerAt`) adds a second `Start`,
-which the lemma's restriction identifies with the first, and the search chases each occurrence
-once on a path, so it ends at a leaf that is not solved, with fuel left: a move the search does
-not propose.  The report names the condition, says that the path chased the occurrence once
-already, and that Tamarin identifies the two consumers through the one edge of a linear
-conclusion, which the leaf does not have.  With fuel 10 the search runs out before that move. -/
+identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
+(`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
+out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
+against `#i ≠ #j`.  With fuel 10 the search runs out before the second premise: the leaf is not
+solved (supplies), and its next move is that premise's edge. -/
 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 10 proof steps; the search's next
 move there: `chase St 2` — case-split the sources of St($?0) at #0
   raise it (`certify 20`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
-  more steps consume this linear fact than conclude it, and no fresh name identifies the steps
-that consume it: a `producerAt` adds a producer that the leaf can identify with one it has, and the
-occurrence is without a supplier again.  Tamarin identifies two such consumers, through the one
-edge that leaves a linear conclusion, which the leaf does not have
 attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
 state: no step of the leaf supplies it
 path from the goal (13 steps):
@@ -551,66 +540,7 @@ example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Starte
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
   certify 10
 
-/--
-error: certify: the leaf is not solved, and the search does not propose the move the checker accepts
-for the condition it fails: `chase St 1` — case-split the sources of St($?0) at #1
-  the leaf is not solved: supplies: no step supplies St($?0) at #1
-  this path chased St($?0) at #1 once already, and the search chases an occurrence once on a path:
-another chase adds the same source cases at fresh names
-  more steps consume this linear fact than conclude it, and no fresh name identifies the steps that
-consume it: a `producerAt` adds a producer that the leaf can identify with one it has, and the
-occurrence is without a supplier again.  Tamarin identifies two such consumers, through the one
-edge that leaves a linear conclusion, which the leaf does not have
-attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
-state: no step of the leaf supplies it
-path from the goal (21 steps):
-  1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
-  2. Used($?0) consumes St($?0) from the state → St($?0) at #0
-  3. Started(~?1) consumes Fr(~?1) from the state
-  4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
-  5. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  6. the step that emitted Used($?0) at #1 → Use at #1
-  7. `chase St 1` — case-split the sources of St($?0) → Start at #4
-  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
-  9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #4 are one step: its nodes have one rule, and equal parameters
-  11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
-  12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
-  13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
-  14. `chase St 2` — case-split the sources of St($?0) at #0 → Start at #7
-  15. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #7 → #2 = #7
-  16. #4 and #7 are one step: its nodes have one rule, and equal parameters → ~?1 = ~?1
-  17. restate the consumed facts that mention ~?6 with ~?5, which equals it → case 1 of 2
-  18. restate the consumed facts that mention ~?5 with ~?1, which equals it → case 1 of 2
-  19. `collide 1` — the two consumers of Fr(~?1) coincide
-  20. rewrite Fr(~?6) along ~?6 = ~?5 → Fr(~?1) at #7
-  21. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #7
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #5  fr
-    actions:  FreshBuiltin(~?1)
-    ⤷ before #2  [Fr(~?1) ?]
-■ #6  fr
-    actions:  FreshBuiltin(~?1)
-    ⤷ before #2  [Fr(~?1) ?]
-■ #2 = #4 = #7  Start
-    consumes: Fr(~?1)
-    actions:  Started(~?1)
-    ⤷ before #0  [St($?0)]
-    ⤷ before #1  [St($?0)]
-■ #0  Use
-    consumes: St($?0)
-    actions:  Used($?0)
-■ #1  Use
-    consumes: St($?0)
-    actions:  Used($?0)
-constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
-other goals of this leaf that are not solved:
-  Fr(~?1) at #7: chaseBound reached
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
-<n>`/`close_suffix`, or `refute`.)
--/
-#guard_msgs in
+/-- With the default fuel the search finds the plan. -/
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
   certify

@@ -43,7 +43,7 @@ total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflec
 set_option tamalean.certifyStats true in
 set_option maxHeartbeats 1000000 in
 /--
-info: certify: plan of 26 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×1, atomDistinctClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 24 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×1, atomDistinctClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

@@ -410,6 +410,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .ruleAt _ _ => []
   | .kdChain t _ u _ => [t, u]
   | .node _ n => n.rule.rule.params.map n.σ
+  | .edge _ _ _ _ => []
 
 /-- The term patterns of a rule. -/
 def ruleArgs (lr : GLawfulProtocolRule Sig) : List Sig.GTermPattern :=
@@ -465,6 +466,7 @@ def constraintSlots : Constraint Sig → List Nat
   | .termCondition _ => []
   | .kdChain _ c _ s => [c.val, s.val]
   | .node s _ => [s.val]
+  | .edge s _ t _ => [s.val, t.val]
 
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
 with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes
@@ -928,16 +930,50 @@ def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
               assemble env edges g
               schedule env edges fuel (left.filter (·.rep != g.rep))
 
+/-- **A provider assignment of a witness**, as data (`Realization.providers`): for each step `j`
+and premise position `l` of it, a conclusion `(i, k)` of an earlier step with the premise's fact.
+Where `fixed` names one for `(j, l)`, that one (the leaf's edges); otherwise, for a linear
+premise, the first conclusion with the fact that no premise has taken yet and that `fixed` does
+not name, and for a persistent premise the first conclusion with the fact.  Untrusted: the
+kernel decides whether it is a provider assignment of the witness's trace (`providersB`). -/
+def providersD (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+    (fixed : List ((Nat × Nat) × (Nat × Nat))) : List ((Nat × Nat) × (Nat × Nat)) :=
+  let T := registry.theory
+  let steps := (instances registry w).zipIdx
+  let concs : List ((Nat × Nat) × GFact Sig) := steps.flatMap fun ((r, ρ), i) =>
+    (conclusionsOf T r ρ).zipIdx.map fun (f, k) => ((i, k), f)
+  let reserved := fixed.map (·.2)
+  (steps.foldl (fun (taken, out) ((r, ρ), j) =>
+      (premisesOf T r ρ).zipIdx.foldl (fun (taken, out) (f, l) =>
+        match fixed.find? (·.1 == (j, l)) with
+        | some e => (e.2 :: taken, e :: out)
+        | none =>
+            match concs.find? fun ((i, k), g) => i < j && g == f &&
+                (f.isPersistent || (!taken.contains (i, k) && !reserved.contains (i, k))) with
+            | some (p, _) => (if f.isPersistent then taken else p :: taken, ((j, l), p) :: out)
+            | none => (taken, out)) (taken, out))
+    (([] : List (Nat × Nat)), ([] : List ((Nat × Nat) × (Nat × Nat))))).2
+
 /-- **How the trace under construction realizes the context**, as data: the value the
-construction gave each metavariable of the context (`tv`), and the time point of each of its
-slots: that of its class (`Built.points`).  A slot at which the context places nothing has no
-class, and is listed with no time point. -/
-def Built.realization (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation) :
-    Realization Sig :=
+construction gave each metavariable of the context (`tv`), the time point of each of its slots:
+that of its class (`Built.points`), and the providers of the witness's premises
+(`providersD`), each edge of the context the provider of its premise.  A slot at which the
+context places nothing has no class, and is listed with no time point. -/
+def Built.realization (registry : GRuleRegistry Sig) (s : Built Sig) (ctx : Ctx Sig)
+    (tv : Sig.TermValuation) : Realization Sig :=
   let cls := slotClasses ctx
+  let times := (ctx.flatMap Constraint.timeMetas).eraseDups.filterMap fun t =>
+    (s.points.find? (·.1 == classRep cls t.val)).map fun p => (t, p.2)
+  let at_ := fun (t : TimeMetaId) => (times.find? (·.1 == t)).map (·.2)
+  let fixed := ctx.filterMap fun c => match c with
+    | .edge src k tgt l =>
+        match at_ src, at_ tgt with
+        | some i, some j => some ((j, l), (i, k))
+        | _, _ => none
+    | _ => none
   { terms := (ctx.flatMap Constraint.termMetas).eraseDups.map fun m => (m, tv m)
-    times := (ctx.flatMap Constraint.timeMetas).eraseDups.filterMap fun t =>
-      (s.points.find? (·.1 == classRep cls t.val)).map fun p => (t, p.2) }
+    times
+    providers := providersD registry s.steps.reverse fixed }
 
 /-- **The construction, run on a context with its certificate**: the trace under construction
 when the layout ends, with the time points of the classes it assembled, or the first constraint
@@ -986,7 +1022,8 @@ def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
   let read := readCtx ctx
   let cert' := cert.withNodes ctx
   (constructFrom registry D ctx cert).map fun s =>
-    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations read cert' ++ read)))
+    (s.steps.reverse,
+      s.realization registry ctx (valuation registry (instanceEquations read cert' ++ read)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot

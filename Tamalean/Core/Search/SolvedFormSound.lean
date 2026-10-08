@@ -23,12 +23,13 @@ Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), 
 Boolean check and the criterion agree step by step, or pair by pair.
 
 **A trace that realizes a leaf.**  The construction returns a witness with how it realizes the
-leaf's context (`SolvedForm.buildRealized`): the values of the metavariables and the time points
-of the slots (`Witness.Realization`).  A witness that replays, generates each fresh name once,
-passes `nonRedundantB` and realizes the context under those valuations (`Witness.realizesB`)
-gives a valid trace the criteria keep that realizes the context:
+leaf's context (`SolvedForm.buildRealized`): the values of the metavariables, the time points
+of the slots and the providers of the premises (`Witness.Realization`).  A witness that replays,
+generates each fresh name once, passes `nonRedundantB`, has those providers as a provider
+assignment (`providersB`) and realizes the context under those valuations and providers
+(`Witness.realizesB`) gives a valid trace the criteria keep that realizes the context:
 `Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
-four checks as hypotheses.  That the construction's result passes them on a leaf the solved
+five checks as hypotheses.  That the construction's result passes them on a leaf the solved
 check accepts is not proved here.
 -/
 
@@ -233,34 +234,37 @@ end Statements
 section Realized
 
 variable {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {tv : Sig.TermValuation}
-  {iv : TimeValuation} {ctx : Ctx Sig}
+  {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)} {ctx : Ctx Sig}
 
 /-- **A witness that realizes a context, on a trace the criteria keep**: a witness that replays,
-generates each fresh name once and realizes `ctx` under `tv` and `iv` (`Witness.realizesB`), and
-whose trace the criteria `R` keep, gives a valid non-redundant trace that realizes `ctx`. -/
+generates each fresh name once and realizes `ctx` under `tv`, `iv` and the provider assignment
+`π` of its trace (`Witness.realizesB`, `providersB`), and whose trace the criteria `R` keep, gives
+a valid non-redundant trace that realizes `ctx`. -/
 theorem Witness.realized_of_realizesB {R : RedundancyCriteria registry}
     (hreplay : (replayD registry w).isSome = true)
     (hfresh : freshUniqueB (labelsD registry w) = true)
     (hn : R.NonRedundant (traceOfD registry w))
-    (hreal : realizesB registry w tv iv ctx = true) :
+    (hπ : providersB (traceOfD registry w) π = true)
+    (hreal : realizesB registry w tv iv π ctx = true) :
     ∃ dt, registry.ValidTrace dt ∧ R.NonRedundant dt ∧ CtxRealized registry dt ctx :=
   ⟨traceOfD registry w,
     ⟨traces_of_replayD hreplay,
       freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩,
-    hn, ctxRealized_of_realizesB (traces_of_replayD hreplay) hreal⟩
+    hn, ctxRealized_of_realizesB hπ hreal⟩
 
 /-- **The solved-leaf statement, in evaluator form**: a context has a valid trace that the
-built-in criteria keep and that realizes it, when a witness `w` and valuations `tv` and `iv`
-pass four checks, each a Boolean the kernel evaluates: `w` replays (`Witness.replayD`), it
-generates each fresh name once (`Witness.freshUniqueB`), it passes the criteria
-(`Witness.nonRedundantB`, with data `D` as `Builtin.nonRedundant_of_nonRedundantB` asks of it),
-and it realizes `ctx` under `tv` and `iv` (`Witness.realizesB`).
+built-in criteria keep and that realizes it, when a witness `w`, valuations `tv` and `iv` and a
+provider assignment `π` pass five checks, each a Boolean the kernel evaluates: `w` replays
+(`Witness.replayD`), it generates each fresh name once (`Witness.freshUniqueB`), it passes the
+criteria (`Witness.nonRedundantB`, with data `D` as `Builtin.nonRedundant_of_nonRedundantB` asks
+of it), `π` is a provider assignment of its trace (`providersB`), and it realizes `ctx` under
+`tv`, `iv` and `π` (`Witness.realizesB`).
 
 It is meant for what the construction returns from a leaf (`SolvedForm.buildRealizedFrom`: the
-witness, and the valuations of its realization, `Witness.Realization.tv` and `iv`), and it is
-the composition of the four checks' soundness theorems.  It claims nothing about the construction or
+witness, and its realization, `Witness.Realization.tv`, `iv` and `π`), and it is the
+composition of the five checks' soundness theorems.  It claims nothing about the construction or
 the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
-that its result passes the four checks.  The trace it gives is the witness's, so nothing is
+that its result passes the five checks.  The trace it gives is the witness's, so nothing is
 searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {fresh : Option (FreshNames.Requirements registry)}
@@ -272,12 +276,13 @@ theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     (hreplay : (replayD registry w).isSome = true)
     (hfresh : freshUniqueB (labelsD registry w) = true)
     (hn : nonRedundantB registry D w = true)
-    (hreal : realizesB registry w tv iv ctx = true) :
+    (hπ : providersB (traceOfD registry w) π = true)
+    (hreal : realizesB registry w tv iv π ctx = true) :
     ∃ dt, registry.ValidTrace dt ∧
       (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
       CtxRealized registry dt ctx :=
   Witness.realized_of_realizesB hreplay hfresh
-    (Builtin.nonRedundant_of_nonRedundantB hT hku hkd hF hO hn) hreal
+    (Builtin.nonRedundant_of_nonRedundantB hT hku hkd hF hO hn) hπ hreal
 
 end Realized
 

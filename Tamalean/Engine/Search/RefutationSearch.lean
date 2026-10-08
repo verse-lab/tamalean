@@ -405,6 +405,10 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           | none => memo.chasedAt }
   | .producerAt F s =>
       { memo with chased := F :: memo.chased, chasedAt := (F, s) :: memo.chasedAt }
+  | .solvePremise t l =>
+      match ((nodesAt ctx t).head?).bind (·.premise? l) with
+      | some F => { memo with chased := F :: memo.chased, chasedAt := (F, t) :: memo.chasedAt }
+      | none => memo
   | .decomposeFormula phi => memo.opening registry ctx phi (.decomposeFormula phi) false
   | .openExistsAction phi => memo.opening registry ctx phi (.openExistsAction phi) true
   | .openExistsFormula phi => memo.opening registry ctx phi (.openExistsFormula phi) true
@@ -438,10 +442,14 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
     | .factInState F' _ => F' == F
     | _ => false
 
-/-- The move works on what an instance led to. -/
-def Memo.derivedTarget (memo : Memo Sig) : Reduction Sig → Bool
+/-- The move, at the context `ctx`, works on what an instance led to. -/
+def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
   | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ => memo.derivedObs A
   | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
+  | .solvePremise t l =>
+      match ((nodesAt ctx t).head?).bind (·.premise? l) with
+      | some F => memo.derivedFact F
+      | none => false
   | .kuFact t _ => memo.derivedObs (.KU t)
   | _ => false
 
@@ -472,7 +480,7 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
-  if instanceStep || memo.derivedTarget r then
+  if instanceStep || memo.derivedTarget ctx r then
     let kids := (checkReduction registry refs ctx r).getD []
     -- what the step added, as the search reads it: a node added is its loose record
     { memo' with
@@ -1346,16 +1354,67 @@ def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 def renameFact (ρ : List (TermMetaId × TermMetaId)) (F : GFactPattern Sig) : GFactPattern Sig :=
   if ρ.isEmpty then F else F.subst fun m => .metaVar ((ρ.lookup m).getD m)
 
+/-! ### Premises by position
+
+A node's premises are positions of its rule's premises (`Node.premise?`).  A premise of a
+protocol fact that no source refinement resolves is solved by position (`solvePremise`): the
+providing step's node, and an edge from its conclusion to the premise (`Constraint.edge`), which
+solves the position.  Tamarin solves every premise of every node so (`PremiseG`). -/
+
+/-- The premise positions of the context's nodes: each node's slot, the index of the premise in
+its rule's premises, and the premise. -/
+def nodePremisePositions (ctx : Ctx Sig) : List (TimeMetaId × Nat × GFactPattern Sig) :=
+  ctx.flatMap fun c => match c with
+    | .node t n => n.premises.zipIdx.map fun (P, l) => (t, l, P)
+    | _ => []
+
+/-- The premise positions the context's edges end at, by the class of their slot. -/
+def edgeTargets (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List (Nat × Nat) :=
+  ctx.filterMap fun c => match c with
+    | .edge _ _ t l => some (classRep cls t.val, l)
+    | _ => none
+
+/-- A premise the search solves by position: a protocol fact that no source refinement resolves
+(`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
+def positional {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
+    GFactPattern Sig → Bool
+  | F@(.ProtoFact _ _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
+  | _ => false
+
+/-- **The open position of an occurrence**: a premise position of a node at `slot` whose premise
+is `F` and that no edge of the context ends at (in the class of `slot`). -/
+def openPosition? (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Option Nat :=
+  let cls := slotClasses ctx
+  let targets := edgeTargets ctx cls
+  ((nodePremisePositions ctx).find? fun (t, l, P) =>
+    t == slot && P == F && !targets.contains (classRep cls t.val, l)).map (·.2.1)
+
+/-- **The occurrences of the expansion an edge solves**: a fact `F` in the state at `slot` that is
+a premise of the nodes there at positions every one of which an edge of the context ends at, and
+that the context does not place there otherwise. -/
+def solvedOccurrences (ctx : Ctx Sig) : List (GFactPattern Sig × TimeMetaId) :=
+  if !ctx.any fun c => match c with | .edge _ _ _ _ => true | _ => false then [] else
+  let cls := slotClasses ctx
+  let targets := edgeTargets ctx cls
+  let ps := nodePremisePositions ctx
+  (ps.filter fun (t, l, _) => targets.contains (classRep cls t.val, l)).filterMap fun (t, _, P) =>
+    let solvedAll := ps.all fun (t', l', P') =>
+      !(t' == t && P' == P) || targets.contains (classRep cls t'.val, l')
+    if solvedAll && !ctx.contains (.factInState P t) then some (P, t) else none
+
 /-- **The reachable facts the search tracks as premises to chase**: one per fact pattern, at its
-frontmost occurrence, without the copies the merges of the context leave.  A fact that is another
-fact of the context under a younger name of a merged step's parameter (`mergeRenaming`) is that
-fact: a premise of the younger step, which the older step has, or a fact of a step it feeds.  It
-gets no chase of its own, as the node Tamarin keeps of two it merges has one set of premises, and
-as a logged `KU` merged into an older one gets no origin of its own (`kuMergedAway`). -/
+frontmost occurrence that no edge solves (`solvedOccurrences`), without the copies the merges of
+the context leave.  A fact that is another fact of the context under a younger name of a merged
+step's parameter (`mergeRenaming`) is that fact: a premise of the younger step, which the older
+step has, or a fact of a step it feeds.  It gets no chase of its own, as the node Tamarin keeps
+of two it merges has one set of premises, and as a logged `KU` merged into an older one gets no
+origin of its own (`kuMergedAway`). -/
 def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (GFactPattern Sig × TimeMetaId) :=
+  let solved := solvedOccurrences ctx
   let ctx := readCtx ctx
-  let facts := dedupFirst (factInStateList ctx)
+  let occs := factInStateList ctx
+  let facts := dedupFirst (if solved.isEmpty then occs else occs.filter (!solved.contains ·))
   match mergeRenaming registry ctx with
   | [] => facts
   | ρ => facts.filter fun (F, _) =>
@@ -1584,14 +1643,24 @@ def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
       else .chase
   | g => g
 
-/-- `producer F` frontmost-first over the reachable facts `premiseGate` chases, of those the
-search tracks (`openPremises`); `.Fr` facts are demoted last (their producer is the attacker's
-`fr`, which logs only the built-in `Fresh`). -/
+/-- **The move that chases the occurrence `F` at `slot`** of the expansion: `solvePremise` at
+its open position (`openPosition?`), for a premise the search solves by position (`positional`);
+otherwise `producer F` at the frontmost occurrence of `F`, and `producerAt F slot` at another. -/
+def premiseMove {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Reduction Sig :=
+  match (if positional refs F then openPosition? ctx F slot else none) with
+  | some l => .solvePremise slot l
+  | none => if consumedSlot? F (readCtx ctx) == some slot then .producer F else .producerAt F slot
+
+/-- The chase of each reachable fact `premiseGate` chases, frontmost-first, of those the search
+tracks (`openPremises`), by `premiseMove`; `.Fr` facts are demoted last (their producer is the
+attacker's `fr`, which logs only the built-in `Fresh`). -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig) :=
-  let ctx := readCtx ctx
   let facts := openPremises registry ctx
+  let raw := ctx
+  let ctx := readCtx ctx
   let allowed := facts.filter fun (F, _) => premiseGate registry refs D ctx memo F matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
@@ -1601,7 +1670,7 @@ def producerMoves (registry : GRuleRegistry Sig)
   let rest := if registry.theory.constructorStructural then rest
     else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
-  (rest ++ frFacts).map fun (F, _) => .producer F
+  (rest ++ frFacts).map fun (F, s) => premiseMove refs raw F s
 
 /-- The most chases of last-resort schemas one path takes. -/
 def lastResortBound : Nat := 1
@@ -1643,10 +1712,11 @@ application would leave only those. -/
 def lastResortMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig) :=
+  let raw := ctx
   let ctx := readCtx ctx
   if lastResortBound ≤ memo.lastResortChases then [] else
   let worth := lastResortWorth registry ctx
-  ((openPremises registry ctx).filter fun (F, _) =>
+  ((openPremises registry raw).filter fun (F, _) =>
     chasedLast refs F && lastResortGate registry refs D ctx memo worth F matches .chase).map
       fun (F, _) => .producer F
 
@@ -1830,7 +1900,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
     ++ producerMoves registry refs D ctx memo
   let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own
-  let (derivedMoves, goalMoves) := main.partition memo.derivedTarget
+  let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
   early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
 
 /-- The context has taken no step yet: it holds the goal's own constraints (observations,
@@ -2022,6 +2092,30 @@ def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
         if (nodePairs ctx s t).isEmpty then instanceEqMove? registry rc defs s t
         else nodeEqMove? registry ctx defs s t
 
+/-- **Edge uniqueness, where it says something new** (`edgeUnique`): two edges of the context into
+one premise (their targets one class, one premise index) whose sources the context does not
+identify yet, or two edges out of one linear conclusion (their sources one class, one conclusion
+index, linear by a node there) whose targets it does not identify yet.  Each pair once.  Tamarin
+enforces edge uniqueness in its simplifier, before every proof step (`enforceEdgeUniqueness`). -/
+def edgeUniqueMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let edges : List EdgePos := ctx.filterMap fun c => match c with
+    | .edge s k t l => some (s, k, t, l)
+    | _ => none
+  match edges with
+  | [] | [_] => []
+  | _ =>
+    let cls := slotClasses ctx
+    let same := fun (a b : TimeMetaId) => a == b || classRep cls a.val == classRep cls b.val
+    (unorderedPairs edges).filterMap fun (e₁, e₂) =>
+      let (s, k, t, l) := e₁
+      let (s', k', t', l') := e₂
+      if l == l' && same t t' then
+        if k == k' && same s s' then none else some (.edgeUnique e₁ e₂)
+      else if k == k' && same s s'
+          && (linearConclusionAt ctx s k || linearConclusionAt ctx s' k) then
+        some (.edgeUnique e₁ e₂)
+      else none
+
 /-- **The eager collision moves**, in the order they are tried.  For each pending collision of
 fresh values (`pendingFresh`): `freshUnique` on its nonce; before it, under a
 constructor-structural carrier, where the checker compares the recorded patterns as they stand,
@@ -2030,8 +2124,9 @@ and that is not yet restated under `?b` (one definition at a time, so that the e
 split adds is one the context has).  Then the collisions through a linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
-their arguments.  Last, `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
-of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`). -/
+their arguments.  Then `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
+of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`).
+Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage take the context as it is, for
   -- the ceiling above which they name their chain's metavariables
@@ -2062,7 +2157,7 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduct
               resolveN defs k a != resolveN defs k b
           then some (Reduction.conclusionEq F G s t) else none
   fresh ++ chainUniqueMoves registry ctx ++ consumerCollideMoves registry ctx ++ merged
-    ++ instanceEqMoves registry ctx
+    ++ instanceEqMoves registry ctx ++ edgeUniqueMoves ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/
@@ -2205,21 +2300,41 @@ def resolveFact (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (F : GF
   F.subst fun m => resolveN defs n (.metaVar m)
 
 /-- **The occurrences of facts that no step of the context supplies**, among the facts a step
-must conclude (`stepConcluded`), read after the definitions are substituted and between the
-classes of the slots:
+must conclude (`stepConcluded`):
 
-* a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
-  (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
-  first;
-* any other occurrence (a persistent fact, or a fact a source case needs in a state), when no
-  step concludes the fact that the context's orderings let come before it.
+* **by edges**, a linear protocol fact that a node of the context has as a premise: the
+  occurrences at the premise positions no edge of the context ends at (in the class of their
+  slot).  Tamarin: every premise has an incoming edge, and a linear conclusion one outgoing edge
+  (`DG2`, `DG3`), which edge uniqueness enforces;
+* **by counting**, the others, read after the definitions are substituted and between the
+  classes of the slots:
+  * a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
+    (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
+    first;
+  * any other occurrence (a persistent fact, or a fact a source case needs in a state), when no
+    step concludes the fact that the context's orderings let come before it.
 
-A step that consumes or concludes one fact twice is counted once. -/
-def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+  A step that consumes or concludes one fact twice is counted once.
+
+The positions and the edges are read off the context `raw` (`ctx`, by default), whose nodes the
+expansion `ctx` is read by; the counting reads `ctx`. -/
+def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : Ctx Sig := ctx) :
     List (GFactPattern Sig × TimeMetaId) :=
+  -- by edges: the premise positions of linear protocol facts of the nodes
+  let positions := (nodePremisePositions raw).filter fun (_, _, P) =>
+    (P matches .ProtoFact _ _) && P.isLinear
+  let (byEdge, edged) :
+      List (GFactPattern Sig × TimeMetaId) × List (GFactPattern Sig × TimeMetaId) :=
+    if positions.isEmpty then ([], []) else
+    let cls := slotClasses raw
+    let targets := edgeTargets raw cls
+    ((positions.filterMap fun (t, l, P) =>
+        if targets.contains (classRep cls t.val, l) then none else some (P, t)).eraseDups,
+      positions.map fun (t, _, P) => (P, t))
   let ctx := readCtx ctx
-  let occs := ((factInStateList ctx).filter fun (F, _) => stepConcluded F).eraseDups
-  if occs.isEmpty then [] else
+  let occs := ((factInStateList ctx).filter fun (F, s) =>
+    stepConcluded F && !edged.contains (F, s)).eraseDups
+  if occs.isEmpty then byEdge else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let cls := slotClasses ctx
@@ -2244,7 +2359,7 @@ def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
       < (((consumed.filter (·.1 == f)).map (·.2)).eraseDups).length
   let (fed, unfed) := short.partition fun (F, s) =>
     (producersOf F).any fun (_, _, p) => ctx.contains (Constraint.ltIdx p s)
-  unfed
+  byEdge ++ unfed
     ++ (others.filter fun (F, s) =>
       !(producersOf F).any fun (_, c, p) => c != rep s && !before ctx s p)
     ++ fed
@@ -2273,7 +2388,9 @@ def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   if memo.chased.isEmpty then [] else
   (unsuppliedOccurrences registry ctx).filterMap fun (F, s) =>
     if memo.chased.contains F && !chasedLast refs F && !memo.chasedAt.contains (F, s) then
-      some (.producerAt F s)
+      some (match (if positional refs F then openPosition? ctx F s else none) with
+        | some l => .solvePremise s l
+        | none => .producerAt F s)
     else none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
@@ -2517,6 +2634,8 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- and the equations between what the context records of one step, at two slots or twice at
   -- one: each equates arguments of facts, or parameters of nodes, the context has
   | .instanceEq _ _ | .nodeEq _ _ => true
+  -- and edge uniqueness: it equates two slots the context has, or closes the branch
+  | .edgeUnique _ _ => true
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
@@ -2578,6 +2697,8 @@ def reductionTag : Reduction Sig → String
   | .kdSource _ _ => "kdSource"
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
+  | .solvePremise _ _ => "solvePremise"
+  | .edgeUnique _ _ => "edgeUnique"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
