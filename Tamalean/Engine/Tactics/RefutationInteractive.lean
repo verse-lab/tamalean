@@ -1417,7 +1417,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
   -- `none`: the search proved the lemma
   let outcome : Option (Except String (Expr × Nat × String)) ← try
       setGoals [(← mkFreshExprMVar lemmaTy).mvarId!]
-      refuteEnterCore refsStx? "certify"
+      enterSeed "certify"
       if (← getGoals).isEmpty then pure none
       else
         seedWithClause lemmasStx?
@@ -1491,7 +1491,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
 /-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
 
-The goal is entered over non-redundant traces (`refute_enter`'s entry): a statement over them as
+The goal is entered over non-redundant traces (`enterSeed`, `refute_enter`'s entry, with the
+seed left as the goal unchecked: the search's plan closes it): a statement over them as
 it is, and a lemma over every trace through the bridge.  Where the bridge does not apply, the
 goal is refused there, before any search, with the reason and the two ways forward
 (`bridgeRejection`).  The search runs over the traces the criteria keep (it splits pairs eagerly,
@@ -1532,7 +1533,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
         else pure ((← negE registry φ).map fun ψ => (ψ, true))
     | _ => pure none
   -- a lemma the bridge does not take to non-redundant traces is refused here
-  refuteEnterCore refsStx? "certify"
+  enterSeed "certify"
   if (← getGoals).isEmpty then return
   seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify"
