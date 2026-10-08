@@ -12,9 +12,11 @@ attacker fact, so none depends on them.
   lemmas of its reductions, and then accepted by `check`.
 * **`check`, `check_open_partial` and `check_open` on one plan** (§1–§3), so the difference
   between the fully-reified checker (`check`) and the hybrid checker (`check_open` /
-  `check_open_partial`) is visible **interactively in the info view**.  Put your cursor on the
-  indicated lines and watch the goal state.
-* **The step tactics** (§4), which read a plan as a script.
+  `check_open_partial`, which close the leaves the plan leaves open in Lean's context) is
+  visible **interactively in the info view**.  Put your cursor on the indicated lines and
+  watch the goal state.
+* **The step tactics** (§4), which read a plan as a script, and `realize`/`grind_leaf`, which
+  close the leaf they leave in Lean's context.
 
 Every proof is kernel-checked and depends only on `propext`, `Classical.choice`, `Quot.sound`
 (see the `#print axioms` at the end) — the difference is *where the leaf reasoning happens*,
@@ -194,34 +196,23 @@ theorem commit_not_before_running :
   check runningBeforeCommitPlan
 
 /-!
-## 2. `check_open_partial` — the decidable SPINE, with the leaves handed back
+## 2. `check_open_partial` — the decidable SPINE, with what Lean's automation leaves handed back
 
 The statement that the commit is neither before the `Running` nor at it, on the same plan.
 Negated, its consequent is the disjunction `#i < #j ∨ #i = #j`, which the plan does not split.
 Its leaf holds that disjunction next to `#j = #p` and `#p < #i`.  Each disjunct closes a cycle
 with them, but the checker's closer reads atoms, not the cases of a disjunction, so `check`
-rejects the plan (the `example` below).  `check_open_partial` still has the
-kernel check the spine exactly as `check` does, and realizes the open leaf as an ordinary Lean
-goal — the leaf's context turned into hypotheses (`tv`, `iv`, and `henv` : the conjunction of
-the leaf's constraints), reduced to `⊢ False`.
-
-**Info view (the interactive showpiece):** put your cursor on the line immediately **after**
-`check_open_partial`.  The info view shows the **open leaf goal** — you can read off the
-realized observations, the producer edge and the slot equation.  This is the constraint store
-made visible: what the fixed cocktail (or a human) then has to discharge.
+rejects the plan (the `example` below).  `check_open_partial` still has the kernel check the
+spine exactly as `check` does, and closes the open leaf in Lean's context, as `grind_leaf`
+does: the leaf's constraints become hypotheses, the time points `Nat`s, and `omega` finds the
+cycle in either case.  Nothing is left to do.
 -/
-set_option maxHeartbeats 2000000 in
 theorem commit_after_running_hatch :
     tamarinProperty
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> not (#i < #j) & not (#i = #j) := by
   check_open_partial runningBeforeCommitPlan
-  -- ┌─ CURSOR HERE: the info view shows the open leaf, `tv iv henv ⊢ False`, with the
-  -- │  realized constraints in `henv`.
-  -- └─ It is an ordinary goal now, and any tactic works: the ordering facts and the
-  --    disjunction are linear arithmetic.
-  omega
 
 /-- The checker's closer does not close that leaf, so the fully-reified `check` rejects the
 plan. -/
@@ -235,17 +226,47 @@ example : True := by
   trivial
 
 /-!
-## 3. `check_open` — same spine, leaves closed by the fixed cocktail
+A leaf the automation does not close is handed back, as an ordinary goal.  The register
+collision of §0 with the trivial plan, which stops at the seed: the leaf holds the two `Register`
+observations and `¬(#i = #j)`, and the contradiction needs what the plan's reductions would have
+added (the only rule that logs `Register` consumes `Fr n`), which no hypothesis says.
+`check_open_partial` hands the leaf back realized: the goal `False`, with the trace (`dt`, `htr`,
+`hfu`, `hnonredundant`), a valuation `nv` of normal forms (`hnv`) and one of time points `iv`,
+and the leaf's constraints as hypotheses `h0`, `h1` (the two observations) and `h2`
+(`¬ iv 0 = iv 1`).
 
-`check_open` is `check_open_partial` followed by the **frozen cocktail**
-(`simp` unfolding + `omega`/`grind`/`simp_all`) applied to every open leaf
-automatically.  Nothing is left for the user.
+**Info view (the interactive showpiece):** put your cursor on the line immediately **after**
+`check_open_partial`.  This is the constraint store made visible: what a human, or a proved
+lemma about the trace, then has to discharge.  Here the lemma of §0 does.
+-/
+/-- The plan that stops at the seed. -/
+def seedPlan : Refutation.Plan protocolSig := .close .contra
+
+theorem register_fresh_unique_hatch :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  check_open_partial seedPlan
+  -- ┌─ CURSOR HERE: the info view shows the open leaf, its constraints as hypotheses.
+  -- └─ An observation over normal forms is the registry's reading of the same action.
+  have hn (x y z : TermMetaId) (k : Nat) :
+      registry.actionAtIdx dt (.ProtoAction .Register [nv x, nv y, nv z]) k ↔
+        dt.actionAtIdx (.ProtoAction .Register [nv x, nv y, nv z]) k := by
+    simp [GRuleRegistry.actionAtIdx, GTheory.normAction_eq, GAction.mapTerms, hnv]
+  exact h2 (register_fresh_unique_refute (nv ⟨0⟩) (nv ⟨1⟩) (nv ⟨2⟩) (nv ⟨3⟩) (nv ⟨4⟩)
+    (iv ⟨0⟩) (iv ⟨1⟩) dt htr hfu ⟨(hn ..).mpr h0, (hn ..).mpr h1⟩)
+
+/-!
+## 3. `check_open` — same spine, every leaf closed in Lean's context
+
+`check_open` is `check_open_partial` that fails on a leaf Lean's automation does not close,
+instead of handing it back.  Each leaf is realized and closed by `omega`, then `grind` with the
+translation lemmas, as by `grind_leaf`.
 
 **Info view:** identical to `check` from the outside — the goal closes with no
 residual goals — but the proof is now *spine `decide` + one kernel proof per
 leaf* rather than one monolithic `decide`.
 -/
-set_option maxHeartbeats 2000000 in
 theorem commit_after_running :
     tamarinProperty
       All A B t #i #j.
@@ -294,6 +315,43 @@ theorem register_collision_interactive :
   rstep (.freshUnique (mv 4))
   -- the pruned step closes the proof: its only branch is contra-closable
 
+/-- **The leaf in Lean's context.**  After the two `consumes` steps the leaf holds both
+consumptions of `Fr n` and `¬(#i = #j)`.  Instead of the `freshUnique` step, `grind_leaf` closes
+it there: it states the leaf's constraints as hypotheses, and `grind` knows that two steps that
+consume one fresh name are one step (`Leaf.linPrem_fr_unique`). -/
+theorem register_collision_grind_leaf :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
+  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  grind_leaf
+
+/-- The same leaf in two steps: `realize` states its constraints as hypotheses (put the cursor
+after it to read them), and `grind_leaf` closes the goal `False` it leaves. -/
+theorem register_collision_realize :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
+  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  realize
+  grind_leaf
+
+/-- At the seed the leaf tactics have nothing to work with: where the two `Register` actions come
+from is a source lookup, which no lemma of theirs gives.  `grind_leaf` fails, and shows the
+realized leaf. -/
+example : True := by
+  fail_if_success
+    have : tamarinProperty
+        All a b c d n #i #j.
+          Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+      refute_enter
+      grind_leaf
+  trivial
+
 /-- **The greedy combinator.**  `refute` picks the reductions itself (the
 interactive analogue of the plan synthesizer): place the cursor after
 `refute_enter` to see the seed, then after `refute` to see it closed — with no
@@ -319,5 +377,8 @@ the *only* difference, and it is visible above in the info view.
 #print axioms commit_not_before_running
 #print axioms commit_after_running
 #print axioms commit_after_running_hatch
+#print axioms register_fresh_unique_hatch
+#print axioms register_collision_grind_leaf
+#print axioms register_collision_realize
 
 end Tamalean.Test.Checker.CheckVsCheckOpen

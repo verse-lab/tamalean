@@ -336,7 +336,7 @@ goal, and nothing else is to be done.  The leaf is solved, and the lemma false (
 knows a name of his own without sending it). -/
 
 /--
-info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or realize the leaf (`realize!`) and close it by hand
+info: no applicable steps — the search is stuck here; inspect the context with `visualize`, or close the leaf in Lean's context (`grind_leaf`, or `realize` and by hand)
 dead end: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
 ---
 info: ── constraint graph (happens-before order) ──

@@ -75,6 +75,7 @@ import Tamalean.Engine.Syntax.Rewrite
 import Tamalean.Engine.Syntax.Rule
 import Tamalean.Engine.Syntax.Signature
 import Tamalean.Engine.Syntax.Term
+import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationTactic
 import Tamalean.Engine.Tactics.RefutationVisualize

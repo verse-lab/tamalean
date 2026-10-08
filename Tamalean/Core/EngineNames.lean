@@ -16,6 +16,7 @@ import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Proof.Leaves.Lemmas
 
 /-!
 # The proof library's constants that the tactics name
@@ -32,7 +33,8 @@ library is built:
   definition it unfolds or builds, a class it synthesizes);
 * every name literal under `Tamalean.Core` in the code of the tactics, the visualizer, the
   frontend and the search names a constant (or a namespace, which a syntax quotation records
-  for its identifiers).
+  for its identifiers);
+* the `grind` attribute the leaf tactics call `grind` with (`tamalean_leaf`) is registered.
 
 So a typo in a literal fails the build, as an unknown constant in a double-backtick name does.
 -/
@@ -73,6 +75,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
+    (`Tamalean.Core.GRuleRegistry.frFromFresh_of_B, .theorem),
     (`Tamalean.Core.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
@@ -95,12 +98,26 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
     (`Tamalean.Core.Refutation.Checker.LeavesClosedR, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu, .definition),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique, .definition),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kuUnique, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound, .inductive),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, .theorem),
+    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkPlanR_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkPlan_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step, .theorem),
     (`Tamalean.Core.Refutation.Checker.leavesClosedR_sound, .theorem),
+    (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
+    (`Tamalean.Core.Refutation.Leaf.InState, .definition),
+    (`Tamalean.Core.Refutation.Leaf.LinPremAt, .definition),
+    (`Tamalean.Core.Refutation.Leaf.PremAt, .definition),
+    (`Tamalean.Core.Refutation.Leaf.RealImp, .definition),
+    (`Tamalean.Core.Refutation.Leaf.RuleAt, .definition),
+    (`Tamalean.Core.Refutation.Leaf.adjacent_le, .theorem),
+    (`Tamalean.Core.Refutation.Leaf.ctxRealized_elim, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
@@ -161,6 +178,9 @@ where
 
 run_meta do
   let env ← getEnv
+  unless (← Lean.Meta.Grind.getExtension? `tamalean_leaf).isSome do
+    throwError "the leaf tactics call `grind` with the attribute `tamalean_leaf`, which is not \
+      registered"
   for (n, k) in named do
     match env.find? n with
     | none => throwError "the tactics name `{n}`, which does not exist"
