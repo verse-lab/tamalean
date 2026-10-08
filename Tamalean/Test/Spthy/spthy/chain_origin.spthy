@@ -1,0 +1,27 @@
+/*
+  A ciphertext under a key the attacker has: a test model for the chain reductions over every
+  trace (Tamalean/Test/Checker/KdChains.lean).  `Send` outputs `senc(h(~s), k)` under the key
+  `Setup` outputs; the attacker decrypts it, which is a chain of one deconstruction step, and
+  `Recv` receives a hash.  `got_origin` mentions `KU`, so it is a lemma over every trace.  Tamarin
+  1.10.0 verifies it (4 steps); with `--open-chains=0` the case of `Send` reads
+  `solve( (#vl, 0) ~~> (#vk, 0) ) case d_0_sdec solve( (#vr.2, 0) ~~> (#vk, 0) ) case h
+  by contradiction /* from formulas */`.
+*/
+theory ChainOrigin
+begin
+
+builtins: symmetric-encryption, hashing
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k), Out(~k) ]
+
+rule Send:
+  [ Fr(~s), !Key(k) ] --[ Sent(~s) ]-> [ Out(senc(h(~s), k)) ]
+
+rule Recv:
+  [ In(y) ] --[ Got(y) ]-> [ ]
+
+lemma got_origin:
+  "All x #i. Got(h(x)) @ i ==> (Ex #j. Sent(x) @ j & j < i) | (Ex #k. KU(x) @ k & k < i)"
+
+end
