@@ -7,7 +7,8 @@ import Tamalean.Engine.Search.SearchGoals
 A context may record a step as a node (`Constraint.node`: a rule and an instance of it).  The
 search, its judgments, the solved check, the trace's construction and the graph read a context
 through its expansion (`Search.readCtx`, `Ctx.expand`), in which a node is its loose record
-(`Node.record`).  On `Twice` (`Tamalean/Test/Search/LeafMoves.lean`: `Start` takes `Fr(~n)` and
+(`Node.record`), its side conditions and actions standing next to it as the reductions write
+them.  On `Twice` (`Tamalean/Test/Search/LeafMoves.lean`: `Start` takes `Fr(~n)` and
 concludes `St($A)`, `Use` consumes `St(x)` and logs `Used(x)`):
 
 * the expansion: a context without a node is read as it is;
@@ -21,8 +22,7 @@ concludes `St($A)`, `Use` consumes `St(x)` and logs `Used(x)`):
   nodes decided as nodes (`Witness.realizesB`);
 * the graph draws the nodes from their records.
 
-What the checker accepts on such a context is not tested here: its reductions read the context
-as it is.
+What the checker accepts on such a context is tested in `Tamalean/Test/Checker/NodeReaders.lean`.
 -/
 
 namespace Tamalean.Test.Search.NodeReaders
@@ -40,18 +40,25 @@ private def use : Checker.Node S := { rule := Use, inst := [mv 0] }
 /-- `Start` taking `Fr(?1)` and concluding `St(?2)`. -/
 private def start : Checker.Node S := { rule := Start, inst := [mv 1, mv 2] }
 
+/-- The node `n` at `#s` as the reductions write it: with its side conditions and its actions
+(`matchedRuleBody`). -/
+private def written (n : Checker.Node S) (s : TimeMetaId) : Ctx S :=
+  .node s n :: (n.sides.map .termCondition ++ n.actions.map (Constraint.observed · s))
+
 /-- A `Use` step at `#0`, as a node. -/
-private def lone : Ctx S := [.node ⟨0⟩ use]
+private def lone : Ctx S := written use ⟨0⟩
 
 /-- A `Start` step at `#1` that feeds the `Use` step at `#0`, both as nodes. -/
 private def fed : Ctx S :=
-  [Constraint.eqTerm (mv 0) (mv 2), Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ start, .node ⟨0⟩ use]
+  [Constraint.eqTerm (mv 0) (mv 2), Constraint.ltIdx ⟨1⟩ ⟨0⟩] ++ written start ⟨1⟩ ++
+    written use ⟨0⟩
 
 /-! ## The expansion -/
 
-#guard readCtx lone == use.record ⟨0⟩
+#guard lone == matchedRuleBody Use [] 0 ⟨0⟩
+#guard readCtx lone == use.record ⟨0⟩ ++ lone.tail
 #guard readCtx fed == fed.expand
-#guard (use.record ⟨0⟩).length == 4
+#guard (use.record ⟨0⟩).length == 3
 -- a context without a node is read as it is
 #guard readCtx (use.record ⟨0⟩) == use.record ⟨0⟩
 
@@ -119,6 +126,6 @@ constraints: ?0 = ?2; isFresh(?1); isConst(?2)
 #eval IO.print (renderText (buildGraph fed))
 
 -- a node is drawn as its loose record is
-#guard renderText (buildGraph lone) == renderText (buildGraph (use.record ⟨0⟩))
+#guard renderText (buildGraph lone) == renderText (buildGraph lone.expand)
 
 end Tamalean.Test.Search.NodeReaders

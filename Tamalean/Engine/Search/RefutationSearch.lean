@@ -89,7 +89,9 @@ alike: every move generator, every judgment of the search (its closers, its prun
 checks), the solved check, the trace's construction and the graph read a context through its
 expansion (`Ctx.expand`), in which a node is its loose record (`Node.record`).  What the checker
 computes from a context, its cases, its ceilings for fresh slots and metavariables, is computed
-from the context as it is, and so are the search's states, its paths and its progress test. -/
+from the context as it is, and so are the search's states and its paths.  Its progress test
+reads both: a node is new when the context lacks it, any other constraint when the expansion
+does (`progresses`). -/
 
 /-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node replaced by
 its loose record, so that a scan sees the rule, the side conditions, the actions, the premises
@@ -1911,20 +1913,22 @@ the renaming (`rewriteFactMoves`): the copy would be the same premise of the sam
 **Two instances of one rule at one step.**  Two steps so identified each came with a rule
 instance, and the step has one.  Tamarin unifies the two (`setNodes`, `solveRuleEqs`): their
 premises, their actions and their conclusions, position by position.  Here `conclusionEq`
-equates two recorded conclusions first, and then `instanceEq` what is left apart of the two
-instances, premises and actions included, as part of the same eager moves
-(`instanceEqMoves`).  It adds equations between the arguments of facts the context records, and
-nothing else, so the moves still end.
+equates two recorded conclusions first, and then `nodeEq` what is left apart of the two
+instances, parameter by parameter, as part of the same eager moves (`instanceEqMoves`): every
+step a reduction adds is a node, its rule with its instance.  It adds equations between the
+parameters of nodes the context records, and nothing else, so the moves still end.
 
-**Where this departs from Tamarin.**  Tamarin unifies two merged rule instances position by
-position.  A context records that a fact is a premise, an action or a conclusion of a step, not
-which one, so `instanceEq` equates two of them only when the rule has one pattern that either
-can be an instance of (`onePattern`).  A rule with two premises that no clash tells apart, two
-`Fr` say, gets no equation between those; its parameters are equated through the other facts
-they occur in, and two instances that differ in a parameter which occurs in such facts only
-stay two.  Tamarin also closes a branch in which one `Fr` fact is consumed at two different
-premise positions (`enforceEdgeUniqueness` wants the premise indices of two merged edges equal);
-here `freshUnique` identifies the two steps, and no closer sees that contradiction. -/
+**Loose records.**  A context written by hand may record a step loosely, its rule and its facts
+without its instance.  There `instanceEq` equates two instances fact by fact.  A context records
+that a fact is a premise, an action or a conclusion of a step, not which one, so `instanceEq`
+equates two of them only when the rule has one pattern that either can be an instance of
+(`onePattern`): a rule with two premises that no clash tells apart, two `Fr` say, gets no
+equation between those.
+
+**Where this departs from Tamarin.**  Tamarin closes a branch in which one `Fr` fact is consumed
+at two different premise positions (`enforceEdgeUniqueness` wants the premise indices of two
+merged edges equal); here `freshUnique` identifies the two steps, and no closer sees that
+contradiction. -/
 
 /-- **The collisions of fresh values pending at `ctx`**: its fresh premises `Fr n` at `#s`,
 grouped by nonce, the nonces compared after substituting the context's definitions (`ctxDefs`);
@@ -1989,16 +1993,34 @@ def instanceEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
       then some (.instanceEq s t) else none
   | none => none
 
-/-- **The instance moves**: `instanceEq s t` for the rule instances of one step
-(`identifiedInstances`) whose premises, actions or conclusions the context does not equate
-yet. -/
+/-- `nodeEq s t`, when the nodes the context `ctx` records at `s` and at `t` (`nodePairs`) have
+one rule, and their equations parameter by parameter (`Node.paramEquations`) include one the
+context does not have yet (`equated`, under the definitions `defs` of its expansion).  Two nodes
+with two rules are left to the closers. -/
+def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
+    Option (Reduction Sig) :=
+  match nodePairs ctx s t with
+  | [] => none
+  | ps =>
+      if ps.all (fun p => decide (p.1.rule = p.2.rule)) &&
+          ps.any fun p => (p.1.paramEquations p.2).any fun (a, b) =>
+            !equated registry defs (defs.length + 1) a b
+      then some (.nodeEq s t) else none
+
+/-- **The instance moves**: for the rule instances of one step (`identifiedInstances`) that the
+context does not equate yet, `nodeEq s t` where it records them as nodes (`nodeEqMove?`), which
+equates them parameter by parameter, and `instanceEq s t` where it records one of them loosely,
+which equates their premises, actions and conclusions. -/
 def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
-  let ctx := readCtx ctx
-  match identifiedInstances ctx with
+  let rc := readCtx ctx
+  match identifiedInstances rc with
   | [] => []
   | pairs =>
-      let defs := ctxDefs registry.theory ctx
-      pairs.filterMap fun (s, t) => instanceEqMove? registry ctx defs s t
+      let defs := ctxDefs registry.theory rc
+      pairs.filterMap fun (s, t) =>
+        if (nodePairs ctx s t).isEmpty then instanceEqMove? registry rc defs s t
+        else nodeEqMove? registry ctx defs s t
 
 /-- **The eager collision moves**, in the order they are tried.  For each pending collision of
 fresh values (`pendingFresh`): `freshUnique` on its nonce; before it, under a
@@ -2008,8 +2030,8 @@ and that is not yet restated under `?b` (one definition at a time, so that the e
 split adds is one the context has).  Then the collisions through a linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
-their arguments.  Last, `instanceEq` on two rule instances of one step, for what the recorded
-conclusions leave apart: their premises and their actions (`instanceEqMoves`). -/
+their arguments.  Last, `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
+of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage take the context as it is, for
   -- the ceiling above which they name their chain's metavariables
@@ -2040,7 +2062,7 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduct
               resolveN defs k a != resolveN defs k b
           then some (Reduction.conclusionEq F G s t) else none
   fresh ++ chainUniqueMoves registry ctx ++ consumerCollideMoves registry ctx ++ merged
-    ++ instanceEqMoves registry rc
+    ++ instanceEqMoves registry ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/
@@ -2067,7 +2089,7 @@ which Tamarin's constraint solving does:
   one action of the instance it can be (`instanceEq`), or, when the rule has several it can be
   or none, its origin is taken at the slot: the other rules close at once, and the same rule
   gives the step a second instance, which the eager moves on two instances of one step merge
-  with the first (`conclusionEq`, `instanceEq`);
+  with the first (`conclusionEq`, `nodeEq`);
 * **a negated ordering `¬(#i < #j)` that the context leaves open** (`notBeforeMoves`): the
   trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
@@ -2099,13 +2121,15 @@ def resolvedEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         | .metaVar _, _ | _, .metaVar _ => some (.decomposeTermEq l r)
         | _, _ => none
 
-/-- **The actions the rule instances of a context brought**, each at its slot.  A reduction
-that introduces a step puts its instance in front of the context as one block
-(`matchedRuleBody`): the rule, its side conditions, then its actions, in the rule's order.  The
-actions are read back from there: the constraints right after a `ruleAt` and its rule's side
-conditions that are observations, at its slot, of instances of the rule's action patterns. -/
+/-- **The actions the rule instances of a context brought**, each at its slot: a node's are its
+instance's (`Node.actions`).  A step recorded loosely, in a context written by hand, has them in
+one block, as the reductions recorded a step before nodes: the rule, its side conditions, then
+its actions, in the rule's order; they are read back from there: the constraints right after a
+`ruleAt` and its rule's side conditions that are observations, at its slot, of instances of the
+rule's action patterns.  It reads the context itself, not its expansion. -/
 def ownActions : Ctx Sig → List (GActionPattern Sig × TimeMetaId)
   | [] => []
+  | .node p n :: rest => n.actions.map (·, p) ++ ownActions rest
   | .ruleAt lr p :: rest =>
       let block := (rest.drop lr.rule.sideConditions.length).take lr.rule.actions.length
       ((block.zip lr.rule.actions).filterMap fun (c, ap) => match c with
@@ -2129,17 +2153,15 @@ observations at a slot with a rule that no action a rule instance brought to tha
 (`ownActions`, `sameActionIn`).  First `instanceEq s s` at their slots, where it equates such
 an action with the one action of the instance it can be; then their origins at their slots
 (`actionOriginAt`); the instance an origin brings accounts for its action, so each is taken
-once.  An attacker's step has one action, and a step the ordering of deconstruction before
-construction makes a `coerce` (`kdBeforeKu`) has no recorded instance: an action its rule can
-log gets no origin there. -/
+once.  An attacker's step has one action: an action its rule can log gets no origin there. -/
 def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) × List (Reduction Sig) :=
+  let own := ownActions ctx
   let ctx := readCtx ctx
   let obs := (observedList ctx).eraseDups.filter fun (_, s) => hasRuleAt ctx s
   if obs.isEmpty then ([], []) else
   let defs := ctxDefs registry.theory ctx
   let cls := slotClasses ctx
-  let own := ownActions ctx
   let foreign := obs.filter fun (A, s) =>
     !own.any fun (B, p) =>
       classRep cls p.val == classRep cls s.val && sameActionIn registry ctx defs A B
@@ -2266,17 +2288,21 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 
 /-! ## Driver -/
 
-/-- Progress guard: at least one successor contributes a constraint not
-already in the context.  Sound because every checker branch has the shape
+/-- Progress guard: at least one successor contributes a constraint the context does not
+have: a node it does not have, or another constraint that is not in its expansion, where a node
+is its loose record (`readCtx`, which a caller that has it passes as `rc`).  A loose fact a node
+of the context records is no progress.  Sound because every checker branch has the shape
 `newStuff ++ ctx`. -/
-def progresses (ctx : Ctx Sig) (ctxs : List (Ctx Sig)) : Bool :=
-  ctxs.any fun c => (c.take (c.length - ctx.length)).any (· ∉ ctx)
+def progresses (ctx : Ctx Sig) (ctxs : List (Ctx Sig)) (rc : Ctx Sig := readCtx ctx) : Bool :=
+  ctxs.any fun c => (c.take (c.length - ctx.length)).any fun k =>
+    if k.isNode then k ∉ ctx else k ∉ rc
 
 /-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
 accepts it, and it adds a constraint the context does not hold.  A restating `splitEq` is taken
 only when its case `?a ≠ ?b` closes at once. -/
 def collisionCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) (rc : Ctx Sig := readCtx ctx) :
+    Option (List (Ctx Sig)) :=
   let closes := match r with
     | .splitEq _ _ =>
         match checkReduction registry refs ctx r with
@@ -2286,7 +2312,7 @@ def collisionCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
   if !closes then none else
   match prunedCasesR registry refs D ctx r with
   | some [] => some []
-  | some ctxs => if progresses ctx ctxs then some ctxs else none
+  | some ctxs => if progresses ctx ctxs rc then some ctxs else none
   | none => none
 
 /-- Apply each (single-case) move once, in order, keeping those the checker
@@ -2394,10 +2420,12 @@ of those is either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
+  -- the context's expansion, which the progress test reads, computed once
+  let rc := readCtx ctx
   -- collisions of fresh values first, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step
   let collided := (collisionMoves registry ctx).findSome? fun r =>
-    (collisionCases registry refs D ctx r).map fun ctxs => [(r, ctxs)]
+    (collisionCases registry refs D ctx r rc).map fun ctxs => [(r, ctxs)]
   match collided with
   | some m => m
   | none =>
@@ -2407,7 +2435,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   let eager := (eagerMoves registry D ctx).findSome? fun r =>
     match prunedCasesR registry refs D ctx r with
     | some [] => some [(r, [])]
-    | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none
+    | some ctxs => if progresses ctx ctxs rc then some [(r, ctxs)] else none
     | none => none
   match eager with
   | some m => m
@@ -2416,7 +2444,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   let solved := (equationMoves registry ctx).findSome? fun r =>
     match prunedCases registry refs ctx r with
     | some [] => some [(r, [])]
-    | some ctxs => if progresses ctx ctxs then some [(r, ctxs)] else none
+    | some ctxs => if progresses ctx ctxs rc then some [(r, ctxs)] else none
     | none => none
   match solved with
   | some m => m
@@ -2430,7 +2458,7 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   let accept := fun r =>
     match prunedCases registry refs ctx r with
     | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
-    | some ctxs => if progresses ctx ctxs then some (r, ctxs) else none
+    | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
     | none => none
   let all := (chaseMoves registry refs D ctx memo).filterMap accept
   let wins := all.filter (·.2.isEmpty)
@@ -2662,7 +2690,9 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, ctx, memo =>
-    if leafCloses registry ctx || patternCloses D ctx then .ok (.close .contra)
+    -- the two closers read the expansion, computed once (`readCtx` of it is a scan)
+    let rc := readCtx ctx
+    if leafCloses registry rc || patternCloses D rc then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs ctx with
       | some suffix => .ok suffix
       | none =>

@@ -148,10 +148,18 @@ private def kdSdec : GLawfulProtocolRule S := AttackerRules.kdApply S sdecAxiom
 /-- `KD(?0)` in the state at `#0`. -/
 private def kdCtx : Ctx S := [.factInState (.KD (mv 0)) ⟨0⟩]
 
-/-- **`kdSource`'s one case**: a step of `irecv` at the fresh slot `#1` before `#0`, which
-receives the fresh message `?1` (its premise `Out(?1)`, also a fact in the state there) and
-concludes `KD(?1)`, and the chain from that `KD(?1)` to `KD(?0)` before `#0`. -/
+/-- **`kdSource`'s one case**: a step of `irecv` at the fresh slot `#1` before `#0`, a node,
+which receives the fresh message `?1` (its premise `Out(?1)`, also a fact in the state there) and
+concludes `KD(?1)`, recorded next to it, and the chain from that `KD(?1)` to `KD(?0)` before
+`#0`. -/
 example : checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨0⟩) =
+    some [[.node ⟨1⟩ ⟨AttackerRules.irecv S, [mv 1]⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩,
+      Constraint.ltIdx ⟨1⟩ ⟨0⟩, .kdChain (mv 1) ⟨1⟩ (mv 0) ⟨0⟩] ++ kdCtx] := by
+  decide +kernel
+
+/-- Through the expansion: the rule, the premise in the state and of the step, the
+conclusion. -/
+example : (checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨0⟩)).map (·.map Ctx.expand) =
     some [[.ruleAt (AttackerRules.irecv S) ⟨1⟩, .factInState (.Out (mv 1)) ⟨1⟩,
       .premiseAt (.Out (mv 1)) ⟨1⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       .kdChain (mv 1) ⟨1⟩ (mv 0) ⟨0⟩] ++ kdCtx] := by
@@ -175,17 +183,17 @@ example : @checkReduction S registry noFact [] kdCtx (.kdSource (mv 0) ⟨0⟩) 
 private def chainCtx : Ctx S := [.kdChain (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩]
 
 /-- **`chainStep`'s cases** for it: the chain ends at its start, with the equation of its two
-ends; or its first step is `kd_sdec` at the fresh slot `#2`, between `#0` and `#1`: the rule,
-its `KD` premise as a premise of the step, its key `KU(?4)` as a premise and as a fact in the
-state there, its conclusion `KD(?3)`, the equations of the premise's parts with the start's, and
-the chain from `KD(?3)`.  The projections `kd_fst` and `kd_snd` are no case: their `KD` premise
-is a pair. -/
-example : checkReductionR registry [] D chainCtx
-    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
+ends; or its first step is `kd_sdec` at the fresh slot `#2`, between `#0` and `#1`, a node: through
+the expansion, the rule, its `KD` premise and its key `KU(?4)`, each as a premise and as a fact in
+the state there, its conclusion `KD(?3)`; then the equations of the premise's parts with the
+start's, and the chain from `KD(?3)`.  The projections `kd_fst` and `kd_snd` are no case: their
+`KD` premise is a pair. -/
+example : (checkReductionR registry [] D chainCtx
+    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩)).map (·.map Ctx.expand) =
     some [Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2) :: chainCtx,
       [Constraint.ltIdx ⟨0⟩ ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨1⟩, .ruleAt kdSdec ⟨2⟩,
-        .premiseAt (.KD (sencP (mv 3) (mv 4))) ⟨2⟩, .factInState (.KU (mv 4)) ⟨2⟩,
-        .premiseAt (.KU (mv 4)) ⟨2⟩, .conclusionAt (.KD (mv 3)) ⟨2⟩,
+        .factInState (.KD (sencP (mv 3) (mv 4))) ⟨2⟩, .premiseAt (.KD (sencP (mv 3) (mv 4))) ⟨2⟩,
+        .factInState (.KU (mv 4)) ⟨2⟩, .premiseAt (.KU (mv 4)) ⟨2⟩, .conclusionAt (.KD (mv 3)) ⟨2⟩,
         Constraint.eqTerm (mv 3) (mv 0), Constraint.eqTerm (mv 4) (mv 1),
         .kdChain (mv 3) ⟨2⟩ (mv 2) ⟨1⟩] ++ chainCtx] := by
   decide +kernel
@@ -253,8 +261,8 @@ private def twoChains : Ctx S :=
     (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) (sencP (mv 0) (mv 1)) ⟨2⟩ (mv 3) ⟨3⟩
 
 example : [Constraint.conclusionAt (.KD (mv 4)) ⟨4⟩, Constraint.eqTerm (mv 4) (mv 0),
-    .conclusionAt (.KD (mv 6)) ⟨5⟩, Constraint.eqTerm (mv 6) (mv 0)].all twoChains.contains =
-    true := by decide +kernel
+    .conclusionAt (.KD (mv 6)) ⟨5⟩, Constraint.eqTerm (mv 6) (mv 0)].all
+    twoChains.expand.contains = true := by decide +kernel
 
 /-- **The merge**: the two steps conclude one `KD`, of `?0`, so they are one step. -/
 example : checkReductionR registry [] D twoChains (.kdUnique (mv 0) ⟨4⟩ ⟨5⟩) =
@@ -321,7 +329,7 @@ logs the `KU` is a `coerce`. -/
 example : checkReductionR registry [] D
     (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: nestedStep)
     (.kdBeforeKu (sencP (mv 0) (mv 1)) ⟨2⟩ ⟨9⟩) =
-    some [[Constraint.ltIdx ⟨2⟩ ⟨9⟩, .ruleAt (AttackerRules.coerce S) ⟨9⟩] ++
+    some [[Constraint.ltIdx ⟨2⟩ ⟨9⟩, .node ⟨9⟩ ⟨AttackerRules.coerce S, [sencP (mv 0) (mv 1)]⟩] ++
       (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: nestedStep)] := by
   decide +kernel
 
@@ -336,7 +344,7 @@ private def constStep : Ctx S :=
 /-- **The fresh-names pattern reads the step's conclusion**: no trace the criteria keep has a
 step that concludes `KD` of a term without a fresh name, so the case is closed, by the pattern
 and by no other closer.  Tamarin closes it as it adds the node (`hasForbiddenKD`). -/
-example : constStep.contains (.conclusionAt (.KD (mv 2)) ⟨2⟩) = true := by decide +kernel
+example : constStep.expand.contains (.conclusionAt (.KD (mv 2)) ⟨2⟩) = true := by decide +kernel
 example : checkCloserR registry D constStep = true := by decide +kernel
 example : checkCloserT registry constStep .contra = false := by decide +kernel
 
@@ -471,10 +479,10 @@ private def wrapBranch : Ctx S :=
     (.chainStep (mv 1) ⟨4⟩ (mv 0) ⟨3⟩, 0)] : List (Reduction S × Nat)).foldl
     (fun ctx rk => caseOf ctx rk.1 rk.2) seed
 
-#guard wrapBranch.contains (.ruleAt kdSdec ⟨6⟩)
-#guard wrapBranch.contains (.conclusionAt (.KD (mv 4)) ⟨6⟩)
+#guard wrapBranch.expand.contains (.ruleAt kdSdec ⟨6⟩)
+#guard wrapBranch.expand.contains (.conclusionAt (.KD (mv 4)) ⟨6⟩)
 #guard wrapBranch.contains (Constraint.eqTerm (mv 4) (mv 2))
-#guard wrapBranch.contains (.factInState (.In (mv 2)) ⟨5⟩)
+#guard wrapBranch.expand.contains (.factInState (.In (mv 2)) ⟨5⟩)
 
 /-- **The search takes `r` at `ctx`**: the first move it accepts there is of `r`'s kind and has
 `r`'s one case, and it costs no fuel. -/
@@ -597,12 +605,12 @@ example : realizesB registry attack r.tv r.iv kdCtx = true := by decide +kernel
 
 /-- **The attack realizes the case of `kdSource`**: the receiving step, its output and the
 chain… -/
-example : sourced.length = 7 := by decide +kernel
+example : sourced.length = 5 ∧ sourced.expand.length = 7 := by decide +kernel
 example : realizesB registry attack r.tv r.iv sourced = true := by decide +kernel
 
 /-- **…and the case of `chainStep`**: the decryption step with its key, and the chain from its
 conclusion, which ends there. -/
-example : stepped.contains (.ruleAt kdAdec ⟨2⟩) = true := by decide +kernel
+example : stepped.expand.contains (.ruleAt kdAdec ⟨2⟩) = true := by decide +kernel
 example : stepped.contains (.kdChain (mv 2) ⟨2⟩ (mv 0) ⟨0⟩) = true := by decide +kernel
 example : realizesB registry attack r.tv r.iv stepped = true := by decide +kernel
 

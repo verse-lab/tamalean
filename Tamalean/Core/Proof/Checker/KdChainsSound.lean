@@ -39,50 +39,28 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The record of a step -/
 
-/-- What the record of the premises holds: each of its constraints is one of the premises, as a
-premise of the step or as a fact in the state there. -/
-theorem mem_premiseRecord {σ : TermMetaId → Sig.GTermPattern} {linked : List Nat}
-    {d : TimeMetaId} :
-    ∀ {i : Nat} {Ps : List (GFactPattern Sig)} {x : Constraint Sig},
-      x ∈ premiseRecord σ linked d i Ps →
-        ∃ P ∈ Ps, x = .premiseAt (P.subst σ) d ∨ x = .factInState (P.subst σ) d
-  | _, [], _, h => by simp [premiseRecord] at h
-  | i, P :: Ps, x, h => by
-      simp only [premiseRecord, List.mem_append] at h
-      rcases h with h | h
-      · refine ⟨P, List.mem_cons_self .., ?_⟩
-        split at h
-        · exact .inl (List.mem_singleton.mp h)
-        · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-          rcases h with rfl | rfl
-          · exact .inr rfl
-          · exact .inl rfl
-      · obtain ⟨P', hP', hx⟩ := mem_premiseRecord h
-        exact ⟨P', List.mem_cons_of_mem _ hP', hx⟩
-
 /-- **The record of a step holds at a step of its rule**, under a valuation that gives the
-instance: one under which each premise and each conclusion of the rule, with `σ` for its
-parameters, has the value it has at the step. -/
+instance: one under which `σ`'s pattern of each parameter of the rule has the step's value,
+up to the normalizer.  The record is the step's node. -/
 theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (σ : TermMetaId → Sig.GTermPattern) (linked : List Nat) (d : TimeMetaId)
+    (htr : registry.DetailedTraces dt) (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation) {j : Nat} (hj : j < dt.length)
-    (hivd : iv d = j) {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take j) s₁)
-    (hprem : ∀ f ∈ (dt[j]'hj).premise, f ∈ s₁)
-    (hσ : ∀ P, P ∈ (dt[j]'hj).lawfulRule.rule.premises ∨
-        P ∈ (dt[j]'hj).lawfulRule.rule.conclusions →
-      (P.subst σ).evalT registry.theory tv = P.evalT (dt[j]'hj).theory (dt[j]'hj).valuation) :
-    ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule σ linked d, x.holds registry dt tv iv := by
+    (hivd : iv d = j)
+    (hag : ∀ x ∈ (dt[j]'hj).lawfulRule.rule.params,
+      registry.theory.normTerm ((dt[j]'hj).valuation x) =
+        registry.theory.normTerm ((σ x).eval tv)) :
+    ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule σ d, x.holds registry dt tv iv := by
   subst hivd
+  have hn : (Constraint.node d (Node.ofSubst (dt[iv d]'hj).lawfulRule σ)).holds
+      registry dt tv iv :=
+    ⟨hj, rfl, fun x hx => by
+      rw [Node.ofSubst_σ (lr := (dt[iv d]'hj).lawfulRule) hx]; exact hag x hx⟩
   intro x hx
-  simp only [stepRecord, List.mem_cons, List.mem_append, List.mem_map] at hx
-  rcases hx with rfl | hx | ⟨C, hC, rfl⟩
-  · exact ⟨hj, rfl⟩
-  · obtain ⟨P, hP, rfl | rfl⟩ := mem_premiseRecord hx
-    · exact ⟨hj, by rw [hσ P (.inl hP)]; exact GStep.mem_premise.mpr ⟨P, hP, rfl⟩⟩
-    · exact ⟨s₁, hpre, by
-        rw [hσ P (.inl hP)]
-        exact hprem _ (GStep.mem_premise.mpr ⟨P, hP, rfl⟩)⟩
-  · exact ⟨hj, by rw [hσ C (.inr hC)]; exact GStep.mem_conclusion.mpr ⟨C, hC, rfl⟩⟩
+  simp only [stepRecord, Node.conclusions, List.map_map, List.mem_cons, List.mem_map,
+    Function.comp_apply] at hx
+  rcases hx with rfl | ⟨C, hC, rfl⟩
+  · exact hn
+  · exact Node.conclusion_holds htr hn hC
 
 /-! ## Where a `KD` comes from -/
 
@@ -145,23 +123,18 @@ theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOut
   have hu : registry.theory.normTerm (u.eval tv') = registry.theory.normTerm (u.eval tv) := by
     rw [GTermPattern.eval_congr u fun id hid =>
       htv id (le_ctxTermCeil_of_mem_expand hmem (by simpa [Constraint.termMetas] using hid))]
-  obtain ⟨_, hsteps⟩ := htr
+  obtain ⟨_, hsteps⟩ := id htr
   obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hc₀
   intro x hx
-  simp only [kdSourceBranch, recvRecord, Bool.false_eq_true, ↓reduceIte, List.mem_append,
-    List.mem_singleton] at hx
+  simp only [kdSourceBranch, recvRecord, List.mem_append, List.mem_singleton] at hx
   rcases hx with ((hx | rfl) | rfl) | hx
   · -- the receiving step's record: `Out ?t` and `KD ?t` are the step's `Out o` and `KD o`
     rw [← hir] at hx
-    refine stepRecord_holds registry _ _ _ tv' iv' hc₀ hivc hpre htrans.premise_avail
-      (fun P hP => ?_) x hx
-    rw [hir] at hP
-    simp only [AttackerRules.irecv, List.mem_singleton] at hP
-    rcases hP with rfl | rfl
-    · simp only [GFactPattern.subst, GTermPattern.subst_metaVar, evalT_Out,
-        GTermPattern.eval_metaVar, htvm, ho, htheory, hval]
-    · simp only [GFactPattern.subst, GTermPattern.subst_metaVar, evalT_KD,
-        GTermPattern.eval_metaVar, htvm, ho, htheory, hval]
+    refine stepRecord_holds registry htr _ _ tv' iv' hc₀ hivc (fun y hy => ?_) x hx
+    rw [hir] at hy
+    simp only [AttackerRules.irecv, List.mem_singleton] at hy
+    subst hy
+    rw [GTermPattern.eval_metaVar, htvm, ho, hval]
   · -- the receiving step comes before `#s`
     simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
     rw [hivc, hivs]
@@ -274,6 +247,14 @@ theorem evalT_renamed (T : GTheory Sig) (off : Nat) (qv val : Sig.TermValuation)
   rw [toSubstOffset_eval ([] : Bindings Sig) off qv val P
     (fun _ _ hsome => by simp [Bindings.lookup] at hsome)]
 
+/-- A parameter, renamed above `off`, has under the extended valuation the value it has at the
+step. -/
+theorem toSubstOffset_eval_meta (off : Nat) (qv val : Sig.TermValuation) (y : TermMetaId) :
+    ((Bindings.toSubstOffset ([] : Bindings Sig) off) y).eval (freshVal off qv val) = val y := by
+  simp only [Bindings.toSubstOffset, Bindings.lookup, List.find?_nil, Option.map_none,
+    Option.getD_none, GTermPattern.eval_metaVar]
+  exact freshVal_offset y
+
 /-- **`chainStep`, extending the valuation**: on a trace of the registry, a valuation under which
 the context holds, with the chain from `KD t` at `#c` to `KD u` before `#s`, extends to one
 under which one of the cases holds.  Either the chain ends at its start, its two ends have one
@@ -380,7 +361,7 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailed
         rw [resolveN_sound registry.theory tv' (ctxDefs_sound registry henv'), ht', hrenT,
           hcarrier]
       obtain ⟨eqs, heqs, hsound⟩ := unifyParts_sound registry.theory tv' heq
-      obtain ⟨_, hsteps⟩ := htr
+      obtain ⟨_, hsteps⟩ := id htr
       obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hj
       refine ⟨_, List.mem_append_right _ (List.mem_filterMap.mpr
         ⟨(dt[j]'hj).lawfulRule, htrans.rule_mem, by simp only [hdes, heqs]; rfl⟩), tv', iv',
@@ -398,8 +379,8 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailed
         rw [hivd, hivs]
         exact Nat.lt_of_le_of_lt rest.le hks
       · -- the step's record
-        exact stepRecord_holds registry _ _ _ tv' iv' hj hivd hpre htrans.premise_avail
-          (fun P _ => by rw [htheory]; exact hren P) x hx
+        exact stepRecord_holds registry htr _ _ tv' iv' hj hivd (fun y _ => by
+          rw [htv', toSubstOffset_eval_meta]) x hx
       · simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
         exact hsound e he
       · -- the chain goes on from the step's conclusion

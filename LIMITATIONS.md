@@ -1004,14 +1004,14 @@ Currently supported:
   (`actionOriginAt`), and the producer of a fact at a slot the plan names
   (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
 - merging two instances of a rule the context identifies as one step: two
-  recorded conclusions (`conclusionEq`), and, fact by fact, the premises, the
-  actions and the conclusions recorded at two slots of one step
-  (`instanceEq`). A context records that a fact is a premise, an action or a
-  conclusion of a step, not which one, so `instanceEq` equates two of them only
-  when the rule has a single pattern that either can be an instance of. For a
-  rule with two premises that no clash tells apart (two `Fr`, or `In(x)` and
-  `In(y)`) it adds no equation between those; Tamarin, which keeps the
-  instance of each node, unifies two instances position by position;
+  recorded conclusions (`conclusionEq`), and the two nodes parameter by
+  parameter (`nodeEq`), as Tamarin unifies two instances position by position.
+  For steps recorded loosely, as in a context written by hand, `instanceEq`
+  equates, fact by fact, the premises, the actions and the conclusions recorded
+  at two slots of one step; a context records that a fact is a premise, an
+  action or a conclusion of a step, not which one, so `instanceEq` equates two
+  of them only when the rule has a single pattern that either can be an
+  instance of;
 - the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
   `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
@@ -1405,15 +1405,9 @@ Limitations:
   (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
   and DG3). Two steps so identified each came with a rule instance, and the
   step has one: after `conclusionEq`, the search equates what is left apart of
-  the two, their premises and their actions included (`instanceEq`), as part
-  of the same eager moves. The moves cost no fuel. What differs from Tamarin:
-  it unifies two merged rule instances position by position, and here two
-  recorded facts are equated only when the rule has a single pattern that
-  either can be an instance of (§4), so two instances that differ in a
-  parameter which occurs only in facts the rule has two such patterns for stay
-  two in the leaf (the construction of a trace then takes them for one,
-  parameter by parameter: attack extraction, below); the equations are
-  kept, not substituted, so the younger step's facts stay in the context under
+  the two nodes, parameter by parameter (`nodeEq`), as part of the same eager
+  moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.
+  What differs from Tamarin: the equations are kept, not substituted, so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
   chase of its own; and a branch in which one `Fr` fact is consumed at two
   different premise positions is not closed. Two steps that consume one linear
@@ -1434,7 +1428,7 @@ Limitations:
     brought: it is equated with the one action of the instance it can be
     (`instanceEq`), or its origin is taken at the step (`actionOriginAt`),
     where the other rules close at once and the same rule gives the step a
-    second instance, which is then merged with the first. Tamarin unifies such
+    second instance, which is then merged with the first (`nodeEq`). Tamarin unifies such
     an action with an action of the node's instance (`solveAction`);
   - a negated ordering `¬(#i < #j)` the context leaves open is split
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
@@ -1470,13 +1464,12 @@ Limitations:
   traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
   on the witness and proved sound for them). Only a trace the kernel accepts is
   called an attack. The construction is untrusted, and nothing is proved about
-  it: the instance of each step and the source case that solved each attacker
-  fact are recovered from the leaf's path; a variable the leaf leaves open
-  becomes a fresh name of the attacker's own, or a public name; two instances
-  of one rule at steps the leaf identifies are taken for one instance,
-  parameter by parameter (`instanceEquations`: the search equates the facts
-  they record only where the rule has one pattern for a fact, above, and the
-  leaf's certificate has each instance's parameters in order); and the
+  it: the instance of each step is its node's, and the source case that solved
+  each attacker fact is recovered from the leaf's path; a variable the leaf
+  leaves open becomes a fresh name of the attacker's own, or a public name; two
+  instances of one rule at steps the leaf identifies are taken for one
+  instance, parameter by parameter (`instanceEquations`, which the search's
+  `nodeEq` has made the leaf's own wherever it took it); and the
   attacker's steps are the derivations the source cases record (§3), each
   message derived once. It records how its trace realizes the leaf (the
   solved check, above), which `certify` neither reads nor has computed: an

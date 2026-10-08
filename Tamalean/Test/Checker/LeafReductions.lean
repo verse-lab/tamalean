@@ -39,9 +39,8 @@ example :
     let ctx : Ctx Sig := [.factInState F ⟨0⟩, .factInState F ⟨3⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     checkReduction registry [] ctx (.producerAt F ⟨3⟩) =
-      some [[.ltIdx ⟨4⟩ ⟨3⟩, .ruleAt (AttackerRules.isend Sig) ⟨4⟩,
-        .observed (.K t) ⟨4⟩, .factInState (.KU t) ⟨4⟩, .premiseAt (.KU t) ⟨4⟩,
-        .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
+      some [[.ltIdx ⟨4⟩ ⟨3⟩, .node ⟨4⟩ ⟨AttackerRules.isend Sig, [t]⟩,
+        .observed (.K t) ⟨4⟩, .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
   rfl
 
 example :
@@ -50,9 +49,8 @@ example :
     let ctx : Ctx Sig := [.factInState F ⟨0⟩, .factInState F ⟨3⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     checkReduction registry [] ctx (.producer F) =
-      some [[.ltIdx ⟨4⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨4⟩,
-        .observed (.K t) ⟨4⟩, .factInState (.KU t) ⟨4⟩, .premiseAt (.KU t) ⟨4⟩,
-        .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
+      some [[.ltIdx ⟨4⟩ ⟨0⟩, .node ⟨4⟩ ⟨AttackerRules.isend Sig, [t]⟩,
+        .observed (.K t) ⟨4⟩, .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
   rfl
 
 /-- At the frontmost occurrence the two are one reduction. -/
@@ -60,7 +58,8 @@ example (registry : GRuleRegistry Sig) (F : GFactPattern Sig) (s : TimeMetaId)
     (rest : Ctx Sig) :
     checkReduction registry [] (.factInState F s :: rest) (.producerAt F s) =
       checkReduction registry [] (.factInState F s :: rest) (.producer F) := by
-  simp [checkReduction, checkProducerAtReduction, checkProducerReduction, consumedSlot?]
+  simp [checkReduction, checkProducerAtReduction, checkProducerReduction, consumedSlot?,
+    Ctx.expand_eq_flatMap, List.flatMap_cons]
 
 /-- It is refused at a slot where the context does not place the fact. -/
 example :

@@ -34,16 +34,19 @@ We build it shape-by-shape, factoring out the reusable soundness.  First: the
 depth-0 **collision** shape (`consumes` + `consumes` + `freshUnique` + `contra`),
 which the recursive `checkPlan` will dispatch to and the tactic can call directly.
 
-**Reading nodes.**  A context may record a step as a node (`Constraint.node`), which no reduction
-here reads as such.  Each reads the context through its expansion (`Ctx.expand`, every node
-replaced by its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its
-premises (`premiseAt`, `frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions
+**Nodes.**  A reduction that adds a step adds it as a node (`Constraint.node`): its rule and the
+instance the reduction found (`matchedRuleBody` here; `stepRecord` and `recvRecord` for the steps
+of a chain, `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
+actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
+node as such.  Each reads the context through its expansion (`Ctx.expand`, every node replaced by
+its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its premises
+(`premiseAt`, `frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions
 (observations) and its side conditions (sort conditions).  What a node never records (equations,
 orderings, the formulas the reductions open or instantiate, chains) it reads off the context
 itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
-slots and metavariables above its ceilings, so a node stays a node.  The expansion is the context
-until a reduction adds nodes; its soundness is the expansion's (`Ctx.expand_holds`).  `nodeEq`
-reads nodes, and reads the context.
+slots and metavariables above its ceilings, so a node stays a node.  The soundness of reading
+through the expansion is the expansion's (`Ctx.expand_holds`).  `nodeEq` reads nodes, and reads
+the context.
 
 The proofs about these definitions are in `RefutationCheckerSound.lean`.
 -/
@@ -241,52 +244,18 @@ def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEviden
         (fun p => Constraint.eqIdx p.1 p.2) ++ ctx]
   else none
 
-/-- Rule identity and substituted side conditions shared by action-origin and
-producer branches.  Their order is deterministic: identity first, then side
-conditions in rule order. -/
-def ruleEvidenceConstraints (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
-    (off : Nat) (slot : TimeMetaId) : Ctx Sig :=
-  .ruleAt lr slot :: lr.rule.sideConditions.map
-    (fun c => .termCondition (c.subst (σ.toSubstOffset off)))
-
-/-- Constraints surfaced for a matched rule's premises: every premise is
-available in the state before the step *and* is a member of the step's premise
-multiset (`premiseAt`), which pins the step's parameters.  A `Fr n` premise
-keeps its linear `frPremise n p` view (needed by `freshUnique`) instead. -/
-def premiseConstraints (premises : List (GFactPattern Sig))
-    (σ : Bindings Sig) (off : Nat) (p : TimeMetaId) : Ctx Sig :=
-  premises.flatMap fun fp =>
-    match fp with
-    | .Fr n =>
-        let n' := n.subst (σ.toSubstOffset off)
-        [.factInState (.Fr n') p, .frPremise n' p]
-    | _ =>
-        let fp' := fp.subst (σ.toSubstOffset off)
-        [.factInState fp' p, .premiseAt fp' p]
-
-/-- The evidence exposed by one matched rule firing at `p`: rule identity,
-side conditions, actions, then premises, preserving rule order within each
-group. -/
-def matchedRuleCore (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
-    (off : Nat) (p : TimeMetaId) : Ctx Sig :=
-  ruleEvidenceConstraints lr σ off p ++
-    lr.rule.actions.map
-        (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p)
-      ++ premiseConstraints lr.rule.premises σ off p
-
-/-- The conclusions of the rule firing at `p`, recorded so that two instances later
-identified as one step can be merged (`conclusionEq`).  Only a protocol rule's: the
-attacker's steps are never merged, and recording theirs would only grow every context. -/
-def conclusionConstraints (conclusions : List (GFactPattern Sig))
-    (σ : Bindings Sig) (off : Nat) (p : TimeMetaId) : Ctx Sig :=
-  conclusions.map fun fp => .conclusionAt (fp.subst (σ.toSubstOffset off)) p
-
-/-- The evidence of one matched rule firing at `p` (`matchedRuleCore`) and, for a protocol
-rule, its conclusions.  Shared between the producer and action-origin reductions. -/
+/-- **The record of one matched rule firing at `p`**: the step as a node, the instance of `lr`
+the bindings `σ` give, with the parameters they leave unbound renamed above `off`
+(`Node.ofSubst`), followed by its side conditions and its actions, in the rule's order.  Its
+premises and conclusions are the node's: a reader reads them, its rule too, through the
+context's expansion (`Ctx.expand`), where they stand as the reductions recorded them before
+nodes (the premises in the state and as premises of the step, an `Fr` premise as consumed).
+Shared between the producer and action-origin reductions. -/
 def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (off : Nat) (p : TimeMetaId) : Ctx Sig :=
-  matchedRuleCore lr σ off p ++
-    conclusionConstraints (if lr.role = .attacker then [] else lr.rule.conclusions) σ off p
+  .node p (Node.ofSubst lr (σ.toSubstOffset off)) ::
+    (lr.rule.sideConditions.map (fun c => .termCondition (c.subst (σ.toSubstOffset off))) ++
+      lr.rule.actions.map (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p))
 
 /-- The per-argument equations imposed when two action patterns denote the same
 ground action.  The action analogue of `sourceFactEquations`. -/
@@ -400,42 +369,37 @@ def refinedSourceBranches (ctx : Ctx Sig) (querySlot : TimeMetaId)
   cases.map (fun sourceCase => sourceCase.materialize querySlot ctx)
 
 /-- **The cases of `producer F`** for the query `factInState F slot` of `ctx`: a resolved AND-OR
-refinement's finite source cases, when it gives some for `ctx`; otherwise the immediate rules
-selected by `resolveSources refs F` (`producerBranches`). -/
+refinement's finite source cases, when it gives some for `ctx`, read through its expansion
+(`Ctx.sourceView`); otherwise the immediate rules selected by `resolveSources refs F`
+(`producerBranches`). -/
 def producerCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   match (registry.resolveSources refs F).refined with
   | some refined =>
-      match refined.alternatives ctx with
+      match refined.alternatives ctx.sourceView with
       | some cases => refinedSourceBranches ctx slot cases
       | none => producerBranches registry refs ctx F slot
   | none => producerBranches registry refs ctx F slot
 
-/-- The `producer F` reduction needs an exact `factInState F slot`, which it reads through the
-context's expansion (`Ctx.expand`): in the context, or else among the loose records of its nodes.
-Its cases are `producerCases`.  A query only the expansion has is added to the context the cases
-extend, since a source refinement answers a query of the context it is given. -/
+/-- The `producer F` reduction needs an exact `factInState F slot`, the first of the context's
+expansion (`Ctx.expand`): one of the context, or of the loose record of one of its nodes.  Its
+cases are `producerCases`. -/
 def checkProducerReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
-  match consumedSlot? F ctx with
+  match consumedSlot? F ctx.expand with
   | some slot => some (producerCases registry refs ctx F slot)
-  | none =>
-      match consumedSlot? F ctx.expand with
-      | some slot => some (producerCases registry refs (.factInState F slot :: ctx) F slot)
-      | none => none
+  | none => none
 
 /-- The `producerAt F slot` reduction: `producer F` for the occurrence `factInState F slot` of
-the context or of its expansion, whichever of the occurrences of `F` it is.  The cases are those
-of `checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
+the context's expansion, whichever of the occurrences of `F` it is.  The cases are those of
+`checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
 state has them. -/
 def checkProducerAtReduction (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if ctx.contains (Constraint.factInState F slot) then
+  if ctx.expand.contains (Constraint.factInState F slot) then
     some (producerCases registry refs ctx F slot)
-  else if ctx.expand.contains (Constraint.factInState F slot) then
-    some (producerCases registry refs (.factInState F slot :: ctx) F slot)
   else none
 
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
@@ -1140,14 +1104,15 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
 /-! Focused computation checks for the two logical forms above. -/
 
 /-- `checkReduction` with the trivially-contradictory branches removed: a branch the
-syntactic contra closer already discharges needs no sub-plan — the checker infers it.
-This is the branch list `checkPlan` pairs sub-plans against. -/
+syntactic contra closer already discharges, on its expansion (`Ctx.expand`), needs no sub-plan —
+the checker infers it.  This is the branch list `checkPlan` pairs sub-plans against. -/
 def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
   (checkReduction registry refs ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br .contra registry.theory.constructorStructural))
+      !checkCloserF registry.theory.freshSafe br.expand .contra
+        registry.theory.constructorStructural))
 
 /-!
 The **structural** plan checker recurses on the `Plan` tree, dispatching per
@@ -1163,7 +1128,7 @@ mutual
 source-refinement schemas; an empty list uses conservative raw sources. -/
 def checkPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) : Plan Sig → Bool
-  | .close c => checkCloserT registry ctx c
+  | .close c => checkCloserT registry ctx.expand c
   | .reduce r cases =>
       match checkReductionPruned registry refs ctx r with
       | none => false
