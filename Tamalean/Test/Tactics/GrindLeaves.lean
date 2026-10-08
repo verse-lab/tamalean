@@ -123,7 +123,8 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let refs ← elabRefs registry none overEveryTrace
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
-    let D ← criteriaData (R?.getD noCriteria)
+    -- as `certify` runs the search: with the flag of the registry's theory (`withTheoryLeaves`)
+    let D ← withTheoryLeaves registry (← criteriaData (R?.getD noCriteria))
     let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
     let data ← match ← evalLeaves
         (← mkAppM ``Search.leafPlanLeaves #[registry, refs, D, mkNatLit fuel, ctx]) with

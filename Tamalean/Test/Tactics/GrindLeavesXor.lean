@@ -24,9 +24,9 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 8000
 
 /--
-info: Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component: 1 of 1 leaves closed
-Tamalean.Test.Reuse.LemmasXor.create_unique: 1 of 1 leaves closed
-total: 2 leaves, 2 closed by the leaf tactics; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component: 1 leaf, in Lean's context and closed
+Tamalean.Test.Reuse.LemmasXor.create_unique: 1 leaf, in Lean's context and closed
+total: 2 leaves; 2 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component,

@@ -28,12 +28,10 @@ compiled (`leafCloses`, `patternCloses`), as before.  Which of them closes it de
   normalizer's, which `grind` sees through `T.normTerm` as an uninterpreted function; and a
   criterion's forbidden pattern, which no lemma states as a fact about steps.
 
-A leaf that only a closer specific to an equational theory closes stays with that closer until
-the theory has its own lemma set for Lean's context; the generic leaves go to Lean's context.  It
-stays even where a generic lemma lets `grind` close it: the weak freshness law
-(`Leaf.norm2_fresh`) closes the Diffie–Hellman leaves `atomDistinctClash` closes, on the whole
-leaf, and sending them to Lean's context cost the benchmark file about a tenth more instructions
-at the same kernel time.
+A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
+theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
+registry has a `Leaf.LeafTheory` instance: Diffie–Hellman, xor and multiset union), and stays with
+its closer otherwise.
 
 So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
 that `omega` and `grind` do not close is an error of the tactic, which names the closer that
@@ -101,20 +99,24 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       || (neqs.any fun ab => eq ab.1 ab.2)
 
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
-with the translation lemmas `tamalean_leaf`: every closer but the forbidden patterns, and of those
-that compare terms modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`) only
+with the translation lemmas `tamalean_leaf` and the lemma set of the registry's theory: every
+closer but the forbidden patterns, and of those that compare terms modulo the theory
+(`clashEquation`, `openContra`, `atomDistinctClash`) only
 
+* those of a theory with a lemma set for Lean's context (`CriteriaData.theoryLeaves`: the
+  registry has a `Leaf.LeafTheory` instance, which the frontend emits over Diffie–Hellman, xor
+  and multiset union);
 * those of a constructor-structural carrier, where the realization of the terms the checker sees
   is a constructor tree, so that equal normal forms are equal trees;
 * and `openContra` where its contradiction is one of syntactic equality after the definitions
   (`openContraSyn`).
 
-Under an equational theory the others stay with their closer until the theory has its own lemma
-set for Lean's context. -/
+Under another equational theory the others stay with their closer. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.inLean (registry : GRuleRegistry Sig)
-    (ctx : Ctx Sig) : NamedCloser → Bool
-  | .clashEquation | .atomDistinct => registry.theory.constructorStructural
-  | .openContra => registry.theory.constructorStructural || openContraSyn registry ctx
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
+  | .clashEquation | .atomDistinct => D.theoryLeaves || registry.theory.constructorStructural
+  | .openContra =>
+      D.theoryLeaves || registry.theory.constructorStructural || openContraSyn registry ctx
   | .pattern _ => false
   | _ => true
 
@@ -148,7 +150,7 @@ def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (policy : Hin
     (firstCloser registry D ctx fun _ => true).map fun c => (LeafHint.closer c, c)
   if policy == .reflected || (policy == .prunedSyntactic && pruned) then byCloser ()
   else
-    match firstCloser registry D ctx (·.inLean registry ctx) with
+    match firstCloser registry D ctx (·.inLean registry D ctx) with
     | some c => some (.lean, c)
     | none => byCloser ()
 

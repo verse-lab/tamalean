@@ -1130,7 +1130,7 @@ with a lemma set for Lean's context, so a leaf in Lean's context gets the theory
   rewrite theory is over the DH group (`DHGroup.OverDH`, through the model's destructor and,
   with `ground`, ground layers); `DHGroup.leafTheory`;
 * `multiset`: the carrier has the union (`Multiset.MsetCarrier`), since the union is a union of
-  its rewrite theory (`RTheory.UnionAt`, through the same layers); `Multiset.leafTheory`.
+  its rewrite theory (`RTheory.UnionAt`, through the same layers); `Multiset.leafTheory`;
 * `xor`: the carrier has xor (`Xor.XorCarrier`), through the destructor layer; `Xor.leafTheory`.
   (The ground layer keeps xor's bag law too, but that proof is not written: a registry with
   ground equations over xor gets no lemma set.)

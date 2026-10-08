@@ -542,9 +542,9 @@ sets `extra` of the registry's theory (`only [tamalean_leaf, extra…]`), with i
 pinned at the values the lemma set was measured with (`splits` 9, `ematch` 5, `gen` 8,
 `instances` 1000; `grind`'s defaults in Lean 4.34), so that a change of `grind`'s defaults does
 not change which leaves close.  The limits matter where the theory does: at `splits` 2, `ematch`
-2, `gen` 4, `instances` 200, every leaf of MinimalPSK's plans still closes, but 6 of the 87
-leaves of the Diffie–Hellman plans, as `grind_leaf` takes them, whole, do not (3 clashes of heads
-through the alien-head law and 3 that the weak freshness law closes).  `-abstractProof`: the
+2, `gen` 4, `instances` 200, every leaf of MinimalPSK's plans still closes, but of the 87 leaves
+of the Diffie–Hellman plans 3 do not on the parts `certify` proves them from (three that
+`atomDistinctClash` judges closed), and 6 not as `grind_leaf` takes them, whole.  `-abstractProof`: the
 leaf tactics make the whole leaf one auxiliary theorem. -/
 def leafGrind (extra : Array String := #[]) : MetaM (TSyntax `tactic) := do
   let params ← (#["tamalean_leaf"] ++ extra).mapM fun a =>
