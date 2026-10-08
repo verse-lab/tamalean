@@ -1,12 +1,16 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The closers on time points: regression examples
 
-Regression examples for `Tamalean/Core/Proof/Constraints/SlotClassesSound.lean`, on the signature
-of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the slots a context's equalities
-identify, and the two closers that read them, alone and through the plan checker's closer.
+Regression examples for `Tamalean/Engine/Proof/Constraints/SlotClasses.lean` and
+`TimeGuard.lean`, on the signature of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the
+slots a context's equalities identify, and the closers on time points that read them, alone and
+through the search's leaf closer.  The kernel runs none of these closers: a leaf they close is
+closed in Lean's context, where `omega` decides its time points (the last section).
 -/
 
 namespace Tamalean.Test.Checker.SlotClasses
@@ -177,27 +181,21 @@ example :
 
 example : refutedIn freeReg [] 1 [eq 0 1] (.atom true (.tLt ⟨0⟩ ⟨1⟩)) = false := by decide
 
-/-! ## Axioms -/
+/-! ## In Lean's context
 
-/--
-info: 'Tamalean.Core.Refutation.Checker.cyclicOrder_sound' depends on axioms: [propext,
-Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms cyclicOrder_sound
+A leaf the closers on time points close is closed in Lean's context: its time points are `Nat`s,
+an adjacency is `b ≤ a + 1`, and `omega` decides them (`grind_leaf`).  So is the one the
+adjacency closer does not read. -/
 
-/--
-info: 'Tamalean.Core.Refutation.Checker.slotEqClash_sound' depends on axioms: [propext,
-Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms slotEqClash_sound
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt cycleCtx → False := by grind_leaf
 
-/--
-info: 'Tamalean.Core.Refutation.Checker.adjacentClash_sound' depends on axioms: [propext,
-Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms adjacentClash_sound
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt sameClassCtx → False := by grind_leaf
+
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt betweenCtx → False := by grind_leaf
+
+example (dt : GDetailedTrace sig) :
+    CtxRealized freeReg dt [lt 2 5, lt 5 3, eq 0 2, eq 1 3, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] →
+      False := by
+  grind_leaf
 
 end Tamalean.Test.Checker.SlotClasses

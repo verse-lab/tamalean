@@ -66,16 +66,16 @@ variable {Sig : GProtocolSignature}
 /-! ## The leaves of a plan, as data -/
 
 private unsafe def evalLeavesImpl (e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) := do
-  evalExpr (Except String (List (List ConstraintD × LeafHint × NamedCloser)))
+    MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) := do
+  evalExpr (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser)))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[← mkAppM ``Prod
       #[← mkAppM ``List #[mkConst ``ConstraintD], ← mkAppM ``Prod #[mkConst ``LeafHint,
-        mkConst ``NamedCloser]]]]) e
+        mkConst ``Search.SearchCloser]]]]) e
 
 /-- Evaluate `Search.leafPlanLeaves …` with the engine's compiled code. -/
 @[implemented_by evalLeavesImpl]
 def evalLeaves (_e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) :=
+    MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) :=
   return .error "not evaluated"
 
 /-! ## Proving the leaves -/
@@ -100,7 +100,7 @@ closer that judged it closed, and whether the leaf tactics close it. -/
 structure LeafOutcome where
   idx : Nat
   lean : Bool
-  closer : NamedCloser
+  closer : Search.SearchCloser
   closed : Bool
 
 /-- What happened to the leaves of one lemma. -/

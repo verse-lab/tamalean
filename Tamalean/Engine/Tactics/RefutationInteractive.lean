@@ -8,23 +8,25 @@ import Tamalean.Engine.Proof.Checker.LemmaReuse
 /-!
 # Interactive refutation tactics — the plan as a tactic language
 
-Where `check`/`check_open` execute a whole `Plan` value in one kernel step, these
-tactics expose the interpreter's **per-step transition** as individual Lean tactics,
+Where `check`/`check_open` check a whole `Plan` value at once, these
+tactics expose the checker's **per-step transition** as individual Lean tactics,
 so a refutation is built one reduction at a time with the constraint store visible
-in the info view.
+in the info view.  Every plan and every step is checked with an explicit case for every case of
+every reduction (`checkLeafPlan`, `checkReductionR_step`): the kernel runs a closer only where a
+leaf needs a reflected one, and closes the others in Lean's context.
 
 ## Basic tactics (one reduction ↦ one tactic)
 
 * `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
-  (built on `check_open`'s reflection front-end, `openLeavesCore`).
+  (`handPlanCore`, with the plan of one leaf).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
   tactic below needs.
-* `rstep r [using refs]` — apply one `Reduction`, leaving one subgoal per **surviving**
-  successor case (branches the contra closer discharges are inferred, matching the plan
-  checker's pruned semantics); backed by the verified `checkReductionPrunedR_step`.
-* `rclose [using refs]` — discharge the current leaf with the `contra` closer, via
-  `checkPlanR_sound` at `.close .contra`.
+* `rstep r [using refs]` — apply one `Reduction`, every case explicit: a case the search's
+  syntactic closer closes is closed at once in Lean's context, and every other is a subgoal;
+  backed by the verified `checkReductionR_step`.
+* `rclose [using refs]` — close the current leaf if a closer of the search closes it, as a plan of
+  one leaf (`closeWithLeafPlan`).
 * `realize` / `grind_leaf` (`LeafAutomation.lean`) — turn the current leaf into ordinary Lean
   hypotheses; `grind_leaf` then closes it with `omega` and `grind`.
 
@@ -53,11 +55,11 @@ context are closed there (`closeWithLeafPlan`).
 
 * `certify_all_traces [fuel] [using refs] [with lemmas]` — `certify` for a lemma over every
   trace, proved there: the search runs without redundancy criteria, and the kernel checks its
-  plan with `checkPlan`.  It only proves, and has no step tactics.
+  plan with `checkLeafPlan` and the data of no criteria.  It only proves, and has no step
+  tactics.
 
-All soundness rests on verified lemmas: `checkReductionPrunedR_step` for a step,
-`checkLeafPlan_sound` for a plan the search gives, `checkPlanR_sound` for `rclose`, and
-`checkPlan_sound` over every trace.  The search (`RefutationSearch`) stays untrusted — it only
+All soundness rests on verified lemmas: `checkReductionR_step` for a step, `checkLeafPlan_sound`
+for a plan, and `checkLeafPlan_sound_all` over every trace.  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
 a theorem the kernel checks.
@@ -69,26 +71,14 @@ tactics that close a goal with a plan (`certify`, `certify_all_traces`, `certify
 compiled code check the plan, as `native_decide` does, instead of the kernel.  The search and the
 plan are the same; only who checks the plan changes.  The proof then relies on the Lean
 compiler — `#print axioms` lists a `native_decide` axiom — and every use logs a warning.  Meant
-for iterating on a slow proof: no theorem that stays should use it.  (`check <plan>` and
-`check_open` check their plans as before, in the kernel; a step tactic's single reduction always
-is.) -/
+for iterating on a slow proof: no theorem that stays should use it.  (`check <plan>`, `check_open`
+and `refute_enter` have their plans checked by the kernel; so is a step tactic's single
+reduction.  The leaves in Lean's context are theorems the kernel checks either way.) -/
 register_option tamalean.nativeCheck : Bool := {
   defValue := false
   descr := "development mode: the refutation tactics check the plans they close goals with by \
     compiled code, as `native_decide` does, instead of the kernel; the proof then relies on the \
     Lean compiler, and every use logs a warning"
-}
-
-/-- **How `certify` and `certify_leaf` hint the leaves of their plans**, for measurements: `lean`
-(the default: every leaf Lean's automation closes is closed in Lean's context, any other by the
-reflected closer that closes it), `syntactic` (as `lean`, but the cases the syntactic closer
-closes are closed by it), `reflected` (every leaf by the reflected closer that closes it), `off`
-(the plan as the search finds it, checked by `checkPlanR`).  The search and its reductions are the
-same; only who closes the leaves changes. -/
-register_option tamalean.certifyLeaves : String := {
-  defValue := "lean"
-  descr := "how `certify` closes the leaves of its plans: `lean` (in Lean's context where Lean's \
-    automation closes them; the default), `syntactic`, `reflected`, `off` (measurements only)"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
@@ -229,7 +219,7 @@ def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
-`checkReductionPrunedR_step`'s `hcases` argument expects (mirrors `openLeavesCore`). -/
+`checkReductionR_step`'s `hcases` argument expects. -/
 def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr := do
   let ctxTy ← mkAppM ``Ctx #[sig]
   let P ← withLocalDeclD `l ctxTy fun l => do
@@ -247,8 +237,8 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     tailList ← mkAppM ``List.cons #[hd, tailList]
   return acc
 
-/-- The development mode's proof of `chk = true`, for `chk` the check of a plan
-(`checkPlan registry refs ctx plan`, or `checkPlanR`) (`tamalean.nativeCheck`): compiled code
+/-- The development mode's proof of `chk = true`, for `chk` the decision of the check of a plan
+(`checkLeafPlan … = some leaves`) (`tamalean.nativeCheck`): compiled code
 evaluates the check, as `native_decide` does, and a `native_decide` axiom records its result.
 Logs the warning every use must carry. -/
 def nativeCheckPlan (chk : Expr) : MetaM Expr := do
@@ -256,58 +246,33 @@ def nativeCheckPlan (chk : Expr) : MetaM Expr := do
   match ← nativeEqTrue `native_decide chk with
   | .success prf => return prf
   | .notTrue =>
-      throwError "tamalean.nativeCheck: compiled code rejects the plan (`checkPlan … = false`); \
+      throwError "tamalean.nativeCheck: compiled code rejects the plan (`checkLeafPlan`); \
         this is a search bug — without the option the kernel reports the same rejection"
 
-/-- Discharge an interactive leaf `g : CtxRealized registry dt ctx → False` by the literal
-plan `planExpr`, through `checkPlanR_sound`, exactly as a stored plan would be: its premise
-`checkPlanR … = true` is `rfl`, whose type forces the kernel — and only the kernel — to evaluate
-`checkPlanR … ≡ true`.  (`mkDecideProof` would run the same computation through Meta whnf first,
-allocating an `Expr` per reduction step.)  `rclose` and `certify_all_traces` funnel through it;
-a plan of the search over non-redundant traces goes through `closeWithLeafPlan`.  Under
-`tamalean.nativeCheck` compiled code proves the premise instead (`nativeCheckPlan`).
+/-- What became of one case of a step (`applyReductionCore`). -/
+inductive CaseOutcome where
+  /-- The case is a goal: the search does not judge it closed. -/
+  | goal (g : MVarId)
+  /-- The search judged the case closed by the syntactic closer, and it is closed in Lean's
+  context. -/
+  | closed
+  /-- The search judged the case closed by the syntactic closer, and `omega` and `grind` do not
+  close it: it is a goal, realized. -/
+  | gap (realized : MVarId)
 
-The leaf is one entered over non-redundant traces, with `hnonredundant` in scope: the sources
-need a certificate over every trace or over the traces its criteria keep
-(`sourcesCertificateOn`).  With `overEveryTrace`, which `certify_all_traces` alone passes, it is
-one entered over every trace, the plan is checked with `checkPlan`, through `checkPlan_sound`, and
-the sources need a certificate over every trace (`sourcesCertificate`). -/
-def closeWithPlan (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
-    (refsExpr planExpr : Expr) (overEveryTrace : Bool := false) : MetaM Unit := do
-  let prove := fun (chk : Expr) => do
-    if tamalean.nativeCheck.get (← getOptions) then nativeCheckPlan chk
-    else pure (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true))
-  -- the registry's evidence, which both checkers read (`RegistryEvidence`)
-  let E ← synthInstance (← mkAppM ``RegistryEvidence #[registry])
-  if overEveryTrace then
-    let hrefs ← sourcesCertificate refsExpr
-    let hchk ← prove (mkAppN (mkConst ``checkPlan) #[sig, registry, E, refsExpr, ctx, planExpr])
-    g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlan_sound)
-      #[sig, registry, E, refsExpr, hrefs, dt, .fvar htr, .fvar hfu, planExpr, ctx, hchk])
-    return
-  let (R, hn) ← recoverNonRedundantHyp
-  let hrefs ← sourcesCertificateOn R refsExpr
-  -- the checker's evidence for the criteria (`ReductionEvidence`), and its certificate
-  let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
-  let evs ← synthInstance
-    (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-      #[none, none, some R, some ev])
-  let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
-  let hchk ← prove (mkAppN (mkConst ``checkPlanR) #[sig, registry, E, refsExpr, D, ctx, planExpr])
-  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkPlanR_sound)
-    #[sig, registry, E, refsExpr, R, hrefs, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
-      .fvar hn, planExpr, ctx, hchk])
+/-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`, with every
+case of it as a goal `CtxRealized registry dt caseᵢ → False`, in its order.  A case the search
+judges closed by the syntactic closer (`Search.prunedCase`, the cases a plan of the search has no
+sub-plan for) is closed at once in Lean's context (`Leaf.closeLeaf`); the others are left.
+Assumes it runs inside `g.withContext`.  Fails if the reduction does not apply.  This is the
+verified core of `rstep`.
 
-/-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`,
-returning the per-successor obligation mvars.  Assumes it runs inside `g.withContext`.
-Fails if the reduction does not apply.  This is the verified core of `rstep`.
-
-The reduction is checked over non-redundant traces, with `checkReductionPrunedR`, through
-`checkReductionPrunedR_step`. -/
+The reduction is checked over non-redundant traces, with `checkReductionR`, through
+`checkReductionR_step`: the kernel evaluates no closer. -/
 def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
-    (refsExpr rExpr : Expr) : TacticM (List MVarId) := do
+    (refsExpr rExpr : Expr) : TacticM (Array CaseOutcome) := do
   let (R, hn) ← recoverNonRedundantHyp
-  let scrut ← mkAppM ``checkReductionPrunedR #[registry, refsExpr, ← criteriaData R, ctx, rExpr]
+  let scrut ← mkAppM ``checkReductionR #[registry, refsExpr, ← criteriaData R, ctx, rExpr]
   let scrutV ← kernelWhnf scrut
   let ctxsExpr ← match_expr scrutV with
     | Option.some _ l => pure l
@@ -317,28 +282,40 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
   let litCtxs ← ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
   let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
   let hred ← unlimited <| mkDecideProof (← mkEq scrut (← mkAppM ``Option.some #[litList]))
-  let mut mvars : Array MVarId := #[]
+  let cache ← Leaf.Cache.new
+  let mut outcomes : Array CaseOutcome := #[]
   let mut pfs : Array Expr := #[]
   for lit in litCtxs do
     let m ← mkFreshExprMVar
       (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, lit])
         (mkConst ``False))
-    mvars := mvars.push m.mvarId!
     pfs := pfs.push m
+    -- compiled: the search's judgement, which only decides whether to try Lean's automation
+    if ← evalBool (← mkAppM ``Search.prunedCase #[registry, lit]) then
+      match ← Leaf.closeLeaf cache m.mvarId! with
+      | .closed => outcomes := outcomes.push .closed
+      | .failed realized _ => outcomes := outcomes.push (.gap realized)
+    else outcomes := outcomes.push (.goal m.mvarId!)
   let hcases ← mkMemForall registry dt sig litCtxs pfs
   let hrefs ← sourcesCertificateOn R refsExpr
-  g.assign (← mkAppM `Tamalean.Core.Refutation.Checker.checkReductionPrunedR_step
+  g.assign (← mkAppM `Tamalean.Core.Refutation.Checker.checkReductionR_step
     #[registry, refsExpr, R, hrefs, ← mkValidTrace registry dt htr hfu, .fvar hn, ctx, rExpr,
       litList, hred, hcases])
-  return mvars.toList
+  return outcomes
+
+/-- The goals a step leaves: its open cases, and the cases the search judged closed that Lean's
+automation does not close, realized. -/
+def CaseOutcome.goals (os : Array CaseOutcome) : List MVarId :=
+  os.toList.filterMap fun
+    | .goal g | .gap g => some g
+    | .closed => none
 
 /-! ## Rebuilding the search's answers as terms
 
-A transported `PlanD` (or `RedD`, `FactD`) is decoded **here**, in the elaborator, into a
-literal `Plan Sig` — the same shape a hand-written plan in a source file has.  Decoding
-inside the checked expression instead would hand the kernel a suspended
-computation rather than a value, and every structural inspection `checkPlan`
-makes would re-reduce it (measured: 10 s becomes minutes).
+A transported `LeafPlanD` (or `RedD`, `FactD`, a context) is decoded **here**, in the elaborator,
+into a literal `LeafPlan Sig`.  Decoding inside the checked expression instead would hand the
+kernel a suspended computation rather than a value, and every structural inspection
+`checkLeafPlan` makes would re-reduce it (measured on the old checker: 10 s becomes minutes).
 
 Protocol symbols are the one part a meta-program cannot spell: they are
 recovered by evaluating one table lookup per *distinct* symbol
@@ -533,25 +510,10 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
 
-private partial def planE (sc : SymCtx) : Checker.PlanD → MetaM Expr
-  | .close => return mkAppN (mkConst ``Plan.close) #[sc.sig, mkConst ``Closer.contra]
-  | .reduce r cases => do
-      let cs ← cases.mapM (planE sc)
-      return mkAppN (mkConst ``Plan.reduce)
-        #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``Plan) sc.sig) cs]
-
 private def namedCloserE : NamedCloser → Expr
-  | .syntactic => mkConst ``NamedCloser.syntactic
   | .clashEquation => mkConst ``NamedCloser.clashEquation
   | .openContra => mkConst ``NamedCloser.openContra
-  | .sortedClash => mkConst ``NamedCloser.sortedClash
   | .atomDistinct => mkConst ``NamedCloser.atomDistinct
-  | .timeGuard => mkConst ``NamedCloser.timeGuard
-  | .order => mkConst ``NamedCloser.order
-  | .cyclic => mkConst ``NamedCloser.cyclic
-  | .slotEq => mkConst ``NamedCloser.slotEq
-  | .adjacent => mkConst ``NamedCloser.adjacent
-  | .occurs => mkConst ``NamedCloser.occurs
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
 
 private def leafHintE : LeafHint → Expr
@@ -634,30 +596,37 @@ def ctxLiteral (tacticName : String) (sig registry : Expr) (ctx : List Checker.C
 
 /-! ## Closing a leaf with a plan whose leaves are explicit -/
 
-/-- **Close the interactive leaf `g` with a plan whose leaves are explicit** (`LeafPlan`), as the
-search gives it (`Search.LeafPlanData`), through `checkLeafPlan_sound`.  The plan is rebuilt as a
-literal term, and so are the leaves it closes in Lean's context; the premise
-`checkLeafPlan … = some leaves` is `rfl`, so the kernel evaluates the checker on the plan (the
-reductions, and the named closer at each leaf that names one) and compares the obligations it
-returns with the leaves.  Each such leaf is closed in Lean's context (`Leaf.closeLeaf`: its
-constraints as hypotheses, then `omega`, then `grind` with the translation lemmas), one auxiliary
-theorem each.  The search judged every one of them closed; one that `omega` and `grind` do not
-close is an error, with its constraints realized, and nothing falls back.  Under
-`tamalean.nativeCheck` compiled code proves the premise instead (`nativeCheckPlan`), and the
-leaves are closed as always.
+/-- A leaf of a plan in Lean's context, as a goal (`leafPlanProof`): `CtxRealized registry dt part
+→ False` for the part of the leaf its proof reads, with the test of the search that judged the
+leaf closed (`none`: a leaf of a plan given by hand that no test closes) and its position. -/
+structure LeafGoal where
+  goal : MVarId
+  reason : Option Search.SearchCloser
+  index : Nat
 
-The leaf is one entered over non-redundant traces, with `hnonredundant` in scope, and the sources
-need a certificate over every trace or over the traces its criteria keep. -/
-def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
-    (htr hfu : FVarId) (refsExpr : Expr) (data : Search.LeafPlanData) : TacticM Unit := do
-  let (R, hn) ← recoverNonRedundantHyp
-  let hrefs ← sourcesCertificateOn R refsExpr
+/-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
+(`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
+`checkLeafPlan_sound`, and the goals of the plan's leaves in Lean's context (`LeafGoal`), which
+the caller closes or hands on.  The plan is rebuilt as a literal term, and so are the leaves; the
+premise `checkLeafPlan … = some leaves` is `rfl`, so the kernel evaluates the checker on the plan
+(the reductions, and the reflected closer at each leaf that names one) and compares the
+obligations it returns with the leaves.  A leaf's goal is the part of it its proof reads, lifted
+to the leaf by `Leaf.ctxRealized_sublist`.  Under `tamalean.nativeCheck` compiled code proves the
+premise instead (`nativeCheckPlan`), unless `allowNative` is false (a plan given by hand, and the
+entry's plan of one leaf, are always checked by the kernel).
+
+`criteria? = some (R, hn)`: the leaf is one entered over non-redundant traces, and the sources
+need a certificate over every trace or over the traces `R` keeps.  `none`: one entered over every
+trace (`certify_all_traces`), checked with the data of no criteria, through
+`checkLeafPlan_sound_all`, and the sources need a certificate over every trace. -/
+def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVarId)
+    (criteria? : Option (Expr × FVarId)) (refsExpr : Expr) (data : Search.LeafPlanData)
+    (allowNative : Bool := true) : TacticM (Expr × Array LeafGoal) := do
   -- the registry's evidence, which the checker reads (`RegistryEvidence`)
   let E ← synthInstance (← mkAppM ``RegistryEvidence #[registry])
+  let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
+  let R := (criteria?.map (·.1)).getD noCriteria
   let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
-  let evs ← synthInstance
-    (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-      #[none, none, some R, some ev])
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   let sc ← mkSymCtx tactic sig registry
   let planExpr ← leafPlanE sc data.plan
@@ -671,12 +640,12 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, E, refsExpr, D, ctx, planExpr]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leavesE
-  let hchk ← if tamalean.nativeCheck.get (← getOptions) then
+  let hchk ← if allowNative && tamalean.nativeCheck.get (← getOptions) then
       mkAppM ``of_decide_eq_true #[← nativeCheckPlan (← mkDecide (← mkEq lhs rhs))]
     else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
-  -- the obligations, each closed in Lean's context
-  let cache ← Leaf.Cache.new
+  -- the obligations, each the goal of its part
   let mut pfs : Array Expr := #[]
+  let mut goals : Array LeafGoal := #[]
   let obligation := fun (l : Expr) => do
     mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, l])
       (mkConst ``False)
@@ -687,30 +656,69 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
       let (sub, pf) ← sublistE cTy cs keep
       pure (sub, some pf)
     let m ← mkFreshExprSyntheticOpaqueMVar (← obligation part)
-    match ← profileitM Exception "tamalean leaves" (← getOptions) (Leaf.closeLeaf cache m.mvarId!)
-    with
-    | .closed =>
-        match hpart? with
-        | none => pfs := pfs.push m
-        | some hpart =>
-            -- the leaf from its part: `fun h => m (ctxRealized_sublist hpart h)`
-            let pf ← withLocalDeclD `h
-                (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, leaf])
-              fun h => do
-                mkLambdaFVars #[h] (mkApp m (mkAppN
-                  (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
-                  #[sig, registry, dt, part, leaf, hpart, h]))
-            pfs := pfs.push pf
-    | .failed realized _ =>
-        throwError m!"{tactic}: the search judged leaf {k + 1} of the {leaves.size} it closes in \
-          Lean's context closed (by {reason.name}), and `omega` and `grind` (with the \
-          translation lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's \
-          automation disagree here, so the goal is not proved.  The leaf's constraints, \
-          realized:\n{MessageData.ofGoal realized}"
+    goals := goals.push { goal := m.mvarId!, reason, index := k }
+    match hpart? with
+    | none => pfs := pfs.push m
+    | some hpart =>
+        -- the leaf from its part: `fun h => m (ctxRealized_sublist hpart h)`
+        let pf ← withLocalDeclD `h
+            (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, leaf])
+          fun h => do
+            mkLambdaFVars #[h] (mkApp m (mkAppN
+              (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+              #[sig, registry, dt, part, leaf, hpart, h]))
+        pfs := pfs.push pf
   let hclosed ← mkMemForall registry dt sig leaves pfs
-  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
-    #[sig, registry, E, refsExpr, R, hrefs, ev, evs, dt, ← mkValidTrace registry dt htr hfu,
-      .fvar hn, planExpr, ctx, leavesE, hchk, hclosed])
+  let hv ← mkValidTrace registry dt htr hfu
+  let proof ← match criteria? with
+    | some (R, hn) => do
+        let hrefs ← sourcesCertificateOn R refsExpr
+        let evs ← synthInstance
+          (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+            #[none, none, some R, some ev])
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
+          #[sig, registry, E, refsExpr, R, hrefs, ev, evs, dt, hv, .fvar hn, planExpr, ctx,
+            leavesE, hchk, hclosed])
+    | none => do
+        let hrefs ← sourcesCertificate refsExpr
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
+          #[sig, registry, E, refsExpr, hrefs, dt, hv, planExpr, ctx, leavesE, hchk, hclosed])
+  return (proof, goals)
+
+/-- The error of a leaf the search judged closed by `reason` and sent to Lean's context, which
+`omega` and `grind` do not close: the search's judgement and Lean's automation disagree, and
+nothing falls back. -/
+def gapError (tactic : String) (k n : Nat) (reason : Option Search.SearchCloser)
+    (realized : MVarId) : MessageData :=
+  let why := match reason with
+    | some c => m!"the search judged it closed (by {c.name})"
+    | none => m!"it is a leaf of the plan"
+  m!"{tactic}: leaf {k + 1} of the {n} the plan closes in Lean's context: {why}, and `omega` \
+    and `grind` (with the translation lemmas `tamalean_leaf`) do not close it, so the goal is \
+    not proved.  The leaf's constraints, realized:\n{MessageData.ofGoal realized}"
+
+/-- **Close the interactive leaf `g` with a plan whose leaves are explicit** (`leafPlanProof`):
+every leaf in Lean's context is closed there (`Leaf.closeLeaf`: its constraints as hypotheses,
+then `omega`, then `grind` with the translation lemmas), one auxiliary theorem each.  The search
+judged every one of them closed; one that `omega` and `grind` do not close is an error, with its
+constraints realized, and nothing falls back (`gapError`).  `certify`, `certify_leaf`, `rclose`
+and the combinators close a leaf so.
+
+The leaf is one entered over non-redundant traces, with `hnonredundant` in scope; with
+`overEveryTrace` (`certify_all_traces`), one entered over every trace. -/
+def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
+    (htr hfu : FVarId) (refsExpr : Expr) (data : Search.LeafPlanData)
+    (overEveryTrace : Bool := false) : TacticM Unit := do
+  let criteria? ← if overEveryTrace then pure none
+    else pure (some (← recoverNonRedundantHyp))
+  let (proof, goals) ← leafPlanProof tactic sig registry dt ctx htr hfu criteria? refsExpr data
+  let cache ← Leaf.Cache.new
+  for lg in goals do
+    match ← profileitM Exception "tamalean leaves" (← getOptions) (Leaf.closeLeaf cache lg.goal)
+    with
+    | .closed => pure ()
+    | .failed realized _ => throwError gapError tactic lg.index goals.size lg.reason realized
+  g.assign proof
 
 /-! ## Asking the search, compiled
 
@@ -732,6 +740,14 @@ private unsafe def evalClosingImpl (e : Expr) :
 
 @[implemented_by evalClosingImpl]
 private def evalClosing (_e : Expr) : MetaM (Except String (Option Search.LeafPlanData)) :=
+  return .error "not evaluated"
+
+private unsafe def evalLeafPlanImpl (e : Expr) : MetaM (Except String Search.LeafPlanData) := do
+  evalExpr (Except String Search.LeafPlanData)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.LeafPlanData]) e
+
+@[implemented_by evalLeafPlanImpl]
+private def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlanData) :=
   return .error "not evaluated"
 
 private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) := do
@@ -761,36 +777,115 @@ def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
     rExpr ← instantiateMVars rExpr
     if rExpr.hasExprMVar then
       throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (CaseOutcome.goals (← applyReductionCore g sig registry dt ctx htr hfu
+      refsExpr rExpr))
 
-/-- Close the current interactive leaf with the syntactic `contra` closer. -/
+/-- Close the current interactive leaf if the search judges it closed: as a plan of one leaf,
+hinted by the search (`Search.leafPlanData` of `close contra`), in Lean's context or by a
+reflected closer. -/
 def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    let closer := mkConst ``Closer.contra
-    unless (← kernelWhnf (← mkAppM ``checkCloserT #[registry, ctx, closer])).isConstOf
-        ``Bool.true do
-      throwError "rclose: the `contra` closer does not fire — no syntactic contradiction \
-        in the current context{indentExpr ctx}"
-    closeWithPlan g sig registry dt ctx htr hfu refsExpr
-      (← mkAppOptM ``Plan.close #[some sig, some closer])
+    match ← evalLeafPlan
+        (← mkAppM ``Search.leafPlanData #[registry, refsExpr, ← searchCriteria, ctx,
+          ← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)], toExpr false]) with
+    | .ok d => closeWithLeafPlan "rclose" g sig registry dt ctx htr hfu refsExpr d
+    | .error _ =>
+        throwError "rclose: no closer of the search closes the current context{indentExpr ctx}\n\
+          (`grind_leaf` tries Lean's automation on it)"
     replaceMainGoal []
 
+/-- **A plan by hand, with its leaves as goals**: enter the goal over non-redundant traces as
+`certify` does, reflect it into its seed, give the plan (`planStx?`; none: the plan of one leaf,
+`.close .contra`) an explicit leaf for every case (`Search.leafPlanData` with open leaves: a leaf
+no test of the search closes is a leaf in Lean's context too), close the goal by it
+(`leafPlanProof`), and return the goals of its leaves in Lean's context, which the caller closes
+or hands on.  The leaf goals have `hnonredundant` in scope. -/
+def handPlanCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Option Syntax) :
+    TacticM (Array LeafGoal) := do
+  let g ← getMainGoal
+  let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
+  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
+  g2.withContext do
+    let obsPats ← match plan? with
+      | some plan => collectObsPatterns plan
+      | none => pure #[]
+    let s ← reflectSeed tactic g2 fvars hAnd obsPats
+    let some (R, hn) ← nonRedundantHyp? fvars
+      | throwError "{tactic}: no `NonRedundant` hypothesis in scope"
+    let planExpr ← match plan? with
+      | some plan => instantiateMVars plan
+      | none => mkAppOptM ``Plan.close #[some s.sig, some (mkConst ``Closer.contra)]
+    let refsExpr ← elabRefs s.registry refsStx?
+    let data ← match ← evalLeafPlan (← mkAppM ``Search.leafPlanData
+        #[s.registry, refsExpr, ← criteriaData R, s.seed, planExpr, toExpr true]) with
+      | .ok d => pure d
+      | .error e => throwError "{tactic}: {e}"
+    let (proof, goals) ← leafPlanProof tactic s.sig s.registry s.dt s.seed s.htr s.hfu
+      (some (R, hn)) refsExpr data (allowNative := false)
+    -- by contradiction, as `certify`: the leaf goals are made outside it, so they do not capture
+    -- the negated goal
+    s.close fun real => pure (mkApp proof real)
+    return goals
+
 /-- Enter interactive refutation mode: reflect the goal into its seed context, over
-non-redundant traces, with the hypothesis `hnonredundant`.  A lemma over every trace that the
-bridge does not take there is refused, as `tactic`'s goal. -/
+non-redundant traces, with the hypothesis `hnonredundant`.  A seed the search judges closed is
+closed in Lean's context, or by a reflected closer, at once; otherwise it is the goal.  A lemma
+over every trace that the bridge does not take there is refused, as `tactic`'s goal. -/
 def refuteEnterCore (refsStx? : Option Syntax) (tactic : String := "refute_enter") :
     TacticM Unit := do
-  setGoals (← openLeavesCore tactic refsStx? none).toList
+  let goals ← handPlanCore tactic refsStx? none
+  let cache ← Leaf.Cache.new
+  let mut left : Array MVarId := #[]
+  for lg in goals do
+    if lg.reason.isSome then
+      match ← Leaf.closeLeaf cache lg.goal with
+      | .closed => pure ()
+      | .failed realized _ => left := left.push realized
+    else left := left.push lg.goal
+  setGoals left.toList
+
+/-- How a plan given by hand is checked: `check` (every leaf must be one the search judges closed),
+`check_open` (every leaf is closed in Lean's context, judged closed or not), `check_open_partial`
+(a leaf Lean's automation does not close is handed back, realized). -/
+inductive HandPlanMode where
+  | check | checkOpen | checkOpenPartial
+  deriving BEq
+
+/-- `check`, `check_open` and `check_open_partial` on the plan `planStx` (`handPlanCore`): every
+leaf of the plan in Lean's context is closed there (`Leaf.closeLeaf`).  `check` requires that the
+search judge each leaf closed; a leaf `omega` and `grind` do not close is an error, except under
+`check_open_partial`, which hands it back realized. -/
+def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (refsStx? : Option Syntax)
+    (planStx : Syntax) : TacticM Unit := do
+  let goals ← handPlanCore tactic refsStx? (some planStx)
+  if mode == .check then
+    if let some lg := goals.find? (·.reason.isNone) then
+      throwError "{tactic}: leaf {lg.index + 1} of the {goals.size} the plan closes in Lean's \
+        context is one no closer of the search closes (`check_open` closes it in Lean's \
+        context, if `omega` and `grind` do)"
+  let cache ← Leaf.Cache.new
+  let mut left : Array MVarId := #[]
+  for lg in goals do
+    match ← Leaf.closeLeaf cache lg.goal with
+    | .closed => pure ()
+    | .failed realized _ =>
+        if mode == .checkOpenPartial then left := left.push realized
+        else if lg.reason.isSome then
+          throwError gapError tactic lg.index goals.size lg.reason realized
+        else
+          throwError Leaf.openLeafError tactic m!"leaf {lg.index + 1} of the {goals.size} of \
+            the plan (`check_open_partial` leaves such a leaf to you)" realized
+  setGoals left.toList
 
 /-! ## Greedy combinators
 
 Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep`,
 `Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
-literal reduction, re-derived by the kernel through `checkReductionPrunedR_step`, or a literal
+literal reduction, re-derived by the kernel through `checkReductionR_step`, or a literal
 plan with an explicit leaf for every case, checked through `checkLeafPlan_sound`, whose leaves
 hinted to Lean's context are closed there (`closeWithLeafPlan`). -/
 
@@ -810,8 +905,8 @@ def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
         closeWithLeafPlan "chase" g sig registry dt ctx htr hfu refsExpr d
         replaceMainGoal []
     | .ok (.move r) =>
-        replaceMainGoal
-          (← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r))
+        replaceMainGoal (CaseOutcome.goals
+          (← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)))
     | .ok (.stuck report) => throwError "chase: {report}"
 
 /-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
@@ -847,10 +942,15 @@ private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
   | .step r cases => g.withContext do
       let (sig, registry, dt, ctx) ← parseInteractiveGoal g
       let (htr, hfu) ← recoverTraceHyps
-      let subs ← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)
+      let outcomes ← applyReductionCore g sig registry dt ctx htr hfu refsExpr (← redE sc r)
+      -- the outline has a case for every case the search does not judge closed at once
+      let subs := outcomes.toList.filterMap fun | .goal g => some g | _ => none
       unless subs.length == cases.length do
         throwError "refute: the search and the checker disagree on the cases of a step"
-      let mut leftover : List (MVarId × String) := []
+      let mut leftover : List (MVarId × String) := outcomes.toList.filterMap fun
+        | .gap g => some (g, "the search judges this case closed by the syntactic closer, and \
+            `omega` and `grind` do not close it")
+        | _ => none
       for (sub, c) in subs.zip cases do
         leftover := leftover ++ (← replayOutline sc refsExpr sub c)
       return leftover
@@ -1008,7 +1108,8 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
       | none => true
     let rExpr ← if frontmost then mkAppM ``Reduction.producer #[F]
       else mkAppM ``Reduction.producerAt #[F, slot]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (CaseOutcome.goals
+      (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
 /-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
 def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
@@ -1020,7 +1121,8 @@ def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax
     let refsExpr ← elabRefs registry refsStx?
     let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
     let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (CaseOutcome.goals
+      (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
 /-- `collide n`: `freshUnique` on the metavariable `?n`. -/
 def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
@@ -1034,7 +1136,8 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
-    replaceMainGoal (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr)
+    replaceMainGoal (CaseOutcome.goals
+      (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
@@ -1051,8 +1154,7 @@ to Lean's context, encoded as signature-independent data and rebuilt as literal 
 (`leafPlanE`, `constraintE`).  The kernel checks the plan with the verified `checkLeafPlan`, and each of
 those leaves is closed in Lean's context, a theorem the kernel checks too
 (`closeWithLeafPlan`).  Fast search, kernel-checked result, and the axioms of an ordinary
-proof.  (`certify_all_traces` hands over the plan alone, `Checker.PlanD`, rebuilt by `planE`
-and checked with `checkPlan`.) -/
+proof.  `certify_all_traces` does the same over every trace (`checkLeafPlan_sound_all`). -/
 
 private unsafe def evalCertifyImpl (e : Expr) : MetaM Search.CertifyD :=
   evalExpr Search.CertifyD (mkConst ``Search.CertifyD) e
@@ -1114,30 +1216,8 @@ def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
 private def witnessCheckE (sig registry ψ w : Expr) : Expr :=
   mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, w]
 
-/-- The nodes of an encoded plan, its eager splits (`Reduction.kuImplicit`) and its merges
-(`Reduction.kuUnique`, `Reduction.kdUnique`). -/
-private partial def planDStats : Checker.PlanD → Nat × Nat × Nat
-  | .close => (1, 0, 0)
-  | .reduce r cases =>
-      let (n, k, m) := cases.foldl
-        (fun (a, b, c) p => let (x, y, z) := planDStats p; (a + x, b + y, c + z)) (0, 0, 0)
-      (n + 1, k + (match r with | .kuImplicit _ _ => 1 | _ => 0),
-        m + match r with | .kuUnique _ _ _ | .kdUnique _ _ _ => 1 | _ => 0)
-
-/-- Close the current interactive leaf with the literal plan `plan`, through `closeWithPlan`
-(over every trace when `overEveryTrace`). -/
-private def closeCurrentLeaf (refsStx? : Option Syntax) (plan : Expr)
-    (overEveryTrace : Bool := false) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    closeWithPlan g sig registry dt ctx htr hfu (← elabRefs registry refsStx? overEveryTrace) plan
-      overEveryTrace
-  replaceMainGoal []
-
-/-- The nodes, the eager splits and the merges of an encoded plan with explicit leaves, as
-`planDStats`. -/
+/-- The nodes of an encoded plan with explicit leaves, its eager splits (`Reduction.kuImplicit`) and
+its merges (`Reduction.kuUnique`, `Reduction.kdUnique`). -/
 private partial def leafPlanDStats : Checker.LeafPlanD → Nat × Nat × Nat
   | .leaf _ => (1, 0, 0)
   | .reduce r cases =>
@@ -1154,24 +1234,14 @@ private def closerCounts (cs : List NamedCloser) : String :=
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Syntax)
-    (data : Search.LeafPlanData) : TacticM Unit := do
+    (data : Search.LeafPlanData) (overEveryTrace : Bool := false) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    closeWithLeafPlan tactic g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) data
+    closeWithLeafPlan tactic g sig registry dt ctx htr hfu
+      (← elabRefs registry refsStx? overEveryTrace) data overEveryTrace
   replaceMainGoal []
-
-/-- How `certify` and `certify_leaf` hint the leaves of their plans (`tamalean.certifyLeaves`):
-the policy, or `none` for the plan as the search finds it. -/
-private def certifyHints (tactic : String) : CoreM (Option Name) := do
-  match tamalean.certifyLeaves.get (← getOptions) with
-  | "lean" => return some ``Search.HintPolicy.lean
-  | "syntactic" => return some ``Search.HintPolicy.prunedSyntactic
-  | "reflected" => return some ``Search.HintPolicy.reflected
-  | "off" => return none
-  | v => throwError "{tactic}: `tamalean.certifyLeaves` is `{v}`, which is none of `lean`, \
-      `syntactic`, `reflected`, `off`"
 
 /-- The note a report that stops for want of a source gets when the search ran on the raw
 sources alone (no `using`, and the registry's default sources are `[]`) and the frontend recorded
@@ -1194,13 +1264,14 @@ failed search is reported as `tacticName`'s, suggesting `tacticName` at twice th
 The leaf is one entered over non-redundant traces.  The search runs with the data of the criteria
 of its `hnonredundant` (`searchCriteria`): it splits pairs eagerly, merges and orders as they let
 it, and closes a leaf by a forbidden pattern of theirs.  Its plan comes with an explicit leaf for
-every case, each hinted by the search's oracle (`Search.leafHint`, `tamalean.certifyLeaves`), is
+every case, each hinted by the search's oracle (`Search.leafHint`), is
 checked with `checkLeafPlan`, and its leaves hinted to Lean's context are closed there
 (`closeWithLeafPlan`).
 
 With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one entered over every
 trace: the search runs with the data of no criteria and, without a `using` clause, in the
-registry's `DefaultSources` alone, and the plan is checked with `checkPlan`.
+registry's `DefaultSources` alone, and the plan is checked with `checkLeafPlan` and the data of no
+criteria, through `checkLeafPlan_sound_all`.
 No trace is built there, and when the leaf a report is about is solved, or one the search is
 stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
@@ -1216,7 +1287,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (attack? : Option (Expr × Bool) := none) (overEveryTrace : Bool := false) :
     TacticM Unit := do
   let g ← getMainGoal
-  let (plan, stats) ← g.withContext (α := Sum Expr Search.LeafPlanData × String) do
+  let (plan, stats) ← g.withContext (α := Search.LeafPlanData × String) do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx? overEveryTrace
     -- the lemmas seeded into the leaf, which a report's solved check exempts
@@ -1230,19 +1301,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let want ← wantedE sig (attack?.map fun (ψ, nonRedundant) => (ψ, nonRedundant, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else []
-    -- over non-redundant traces the plan comes with an explicit leaf for every case, hinted
-    let hints ← if overEveryTrace then pure none else certifyHints tacticName
-    let policyTy := mkConst ``Search.HintPolicy
-    let hintsE := match hints with
-      | some p => mkApp2 (mkConst ``Option.some [Level.zero]) policyTy (mkConst p)
-      | none => mkApp (mkConst ``Option.none [Level.zero]) policyTy
+    -- the plan comes with an explicit leaf for every case, hinted
     let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
         (← mkAppM ``Search.certifyData
-          #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse,
-            hintsE])
-    let planD ← match answer with
-      | .plan d => pure (Sum.inl d)
-      | .leafPlan d => pure (Sum.inr d)
+          #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse])
+    let d ← match answer with
+      | .plan d => pure d
       | .trace w text =>
           let some (ψ, nonRedundant) := attack?
             | throwError "{tacticName}: the search returned a trace that was not asked for"
@@ -1276,14 +1340,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
     let over := if overEveryTrace then "every trace" else "non-redundant traces"
-    match planD with
-    | .inl planD =>
-        let (nodes, splits, merges) := planDStats planD
-        let stats := s!"{tacticName}: plan of {nodes} nodes, {splits} eager splits, \
-          {merges} merges, checked over {over}"
-        let sc ← mkSymCtx tacticName sig registry
-        return (Sum.inl (← planE sc planD), stats)
-    | .inr d =>
+    do
         let (nodes, splits, merges) := leafPlanDStats d.plan
         let (n, k) := (d.leaves.length + d.closers.length, d.leaves.length)
         let leaves :=
@@ -1295,11 +1352,9 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
             {d.closers.length} by a reflected closer: {closerCounts d.closers})"
         let stats := s!"{tacticName}: plan of {nodes} nodes, {leaves}, {splits} eager splits, \
           {merges} merges, checked over {over}"
-        return (Sum.inr d, stats)
+        return (d, stats)
   if tamalean.certifyStats.get (← getOptions) then logInfo stats
-  match plan with
-  | Sum.inl plan => closeCurrentLeaf refsStx? plan overEveryTrace
-  | Sum.inr d => closeCurrentLeafWithLeaves tacticName refsStx? d
+  closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
@@ -1375,12 +1430,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want ← wantedE sig (some (goal.formula, goal.criteria?.isSome, noun))
           -- only whether the search finds a plan matters: none is checked
-          let noHints := mkApp (mkConst ``Option.none [Level.zero]) (mkConst ``Search.HintPolicy)
           match ← evalCertify
               (← mkAppM ``Search.certifyData
                 #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, raise, want,
-                  toExpr ([] : List String), noHints]) with
-          | .plan _ | .leafPlan _ => pure none
+                  toExpr ([] : List String)]) with
+          | .plan _ => pure none
           | .trace w text =>
               pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text)))
           | .failure msg => pure (some (.error msg))
@@ -1488,9 +1542,10 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 
 /-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
-normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan
-with `checkPlan`, through `checkPlan_sound`: the proof uses neither the bridge to non-redundant
-traces nor the criteria.  So it is there for a lemma the bridge does not apply to (one that
+normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan,
+with an explicit leaf for every case, with the data of no criteria, through
+`checkLeafPlan_sound_all`, the leaves Lean's automation closes closed in Lean's context: the proof
+uses neither the bridge to non-redundant traces nor the criteria.  So it is there for a lemma the bridge does not apply to (one that
 mentions `KU`, say), and a lemma it proves holds on every valid trace.
 
 **It only proves.**  It builds and checks no trace: a failed search reports its dead end, and
@@ -1550,11 +1605,34 @@ non-redundant traces, into its seed constraint context, leaving the goal
 refused. -/
 syntax (name := refuteEnterStx) "refute_enter" (" using " term)? : tactic
 
-/-- `rstep r [using refs]` — apply the reduction `r`, leaving one goal per case it does not
-close. -/
+/-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over non-redundant
+traces, by the plan `plan` (a `Plan`, whose reductions may omit the cases the search's syntactic
+closer closes at once): the plan gets an explicit leaf for every case, the kernel checks it with
+`checkLeafPlan`, and every leaf, which the search must judge closed, is closed in Lean's context
+or by the reflected closer the search names.  A lemma over every trace is taken to non-redundant
+traces through the bridge, and refused where the bridge does not apply.  Without `using`, with
+the registry's default sources (its `DefaultSourcesUnderCriteria`, if it registered any, then its
+`DefaultSources`); with it, with the certified source refinements `refs`.  Either list needs a
+certificate: over every trace (`CertifiedSources`), or over the traces the criteria keep
+(`CertifiedSourcesOn`). -/
+syntax (name := checkStx) "check " term (" using " term)? : tactic
+
+/-- `check_open plan [using refs]` — `check`, but a leaf no closer of the search closes is closed
+in Lean's context too, as by `grind_leaf`.  A leaf `omega` and `grind` do not close is an error.
+Sources as for `check`. -/
+syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
+
+/-- `check_open_partial plan [using refs]` — `check_open`, but a leaf `omega` and `grind` do not
+close is left to the user's own tactics, realized: the goal `False`, with the leaf's constraints
+as hypotheses (as `realize` states them) and `hnonredundant` in scope. -/
+syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
+
+/-- `rstep r [using refs]` — apply the reduction `r`: a case the search's syntactic closer closes
+is closed at once in Lean's context, and every other case is a goal. -/
 syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
 
-/-- `rclose [using refs]` — close the leaf with the syntactic `contra` closer. -/
+/-- `rclose [using refs]` — close the leaf if a closer of the search closes it: in Lean's context,
+or by the reflected closer the search names. -/
 syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 
 /-- `chase [using refs]` — the search's next step at this leaf: close it if it closes at once,
@@ -1610,7 +1688,8 @@ syntax (name := certifyLeafStx)
 
 /-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma over every
 trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the search runs without
-redundancy criteria, and the kernel checks its plan with `checkPlan`.  For a lemma the bridge to
+redundancy criteria, and the kernel checks its plan with `checkLeafPlan` and the data of no
+criteria, the leaves Lean's automation closes closed in Lean's context.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
 builds no trace, and a failure whose leaf is solved, or one the search is stuck at, points to
 `certify`, which does.  The sources need a certificate over every trace (`CertifiedSources`):
@@ -1621,6 +1700,12 @@ syntax (name := certifyAllTracesStx)
 
 elab_rules : tactic
   | `(tactic| refute_enter $[using $refs]?) => refuteEnterCore (rawOf refs)
+  | `(tactic| check $plan $[using $refs]?) =>
+      handPlanCheckCore .check "check" (rawOf refs) plan.raw
+  | `(tactic| check_open $plan $[using $refs]?) =>
+      handPlanCheckCore .checkOpen "check_open" (rawOf refs) plan.raw
+  | `(tactic| check_open_partial $plan $[using $refs]?) =>
+      handPlanCheckCore .checkOpenPartial "check_open_partial" (rawOf refs) plan.raw
   | `(tactic| rstep $r $[using $refs]?) => rstepCore r (rawOf refs)
   | `(tactic| rclose $[using $refs]?) => rcloseCore (rawOf refs)
   | `(tactic| chase $[using $refs]?) => chaseCore (rawOf refs)

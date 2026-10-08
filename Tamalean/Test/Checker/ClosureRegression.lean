@@ -1,5 +1,5 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
+import Tamalean.Engine.Search.LeafHints
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
@@ -20,10 +20,16 @@ that is *genuinely satisfiable* (`?0, ?1 ↦ ~0`, on the empty trace), and shows
 
 * `ungated_closes` — the ungated `checkCloser` closes it (disjunct 4);
 * `gated_declines`, `checkerT_declines`, `checkPlan_declines` — the gated closer, the
-  registry-aware closer and the plan checker all decline;
-* `checkPlanLeaves_keeps` — open-leaf mode keeps it as an obligation;
+  registry-aware closer and the search's plan judgement all decline;
+* `leafHint_none`, `checkLeafPlan_keeps` — the search gives the leaf no hint, and the plan
+  checker keeps it as an obligation;
 * `old_closer_unsound` — hence the *soundness statement* of the ungated closer, stripped
   of its `FreshSafe` hypothesis, is refutable outright.
+
+The kernel runs none of these closers any more: they are the search's judgement of which leaves
+are closed.  A judgement as wrong as the ungated closer's would send this leaf to Lean's context,
+where `grind` cannot close it, since it is satisfiable: a reported gap, and no unsound proof.
+The gate keeps the search from making that report.
 
 Nothing here depends on a protocol: the signature has just `sign/2` and `extract/1`.
 -/
@@ -156,10 +162,13 @@ theorem checkerT_declines : checkCloserT weakReg ctx .contra = false := by decid
 /-- …and the plan checker refuses `close contra`. -/
 theorem checkPlan_declines : checkPlan weakReg [] ctx (.close .contra) = false := by decide
 
-/-- …and open-leaf mode keeps the branch as an obligation instead of closing it (the checker
-with open leaves is the one over non-redundant traces, here with no criteria's data). -/
-theorem checkPlanLeaves_keeps :
-    checkPlanLeavesR weakReg [] {} ctx (.close .contra) = some [ctx] := by decide
+/-- …so the search judges the leaf closed by none of its closers (no hint), and a plan given by
+hand that ends there leaves it to Lean's context, where the plan checker returns it as an
+obligation. -/
+theorem leafHint_none : Refutation.Search.leafHint weakReg {} ctx = none := by decide
+
+theorem checkLeafPlan_keeps : checkLeafPlan weakReg [] {} ctx (.leaf .lean) = some [ctx] := by
+  decide
 
 /-! ## The context really is satisfiable -/
 

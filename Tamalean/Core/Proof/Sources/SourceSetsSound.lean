@@ -504,8 +504,9 @@ The certificates above are about every valid trace.  A proof over fewer traces n
 source: that it covers those traces.  `…SoundOn NR` is the certificate over the valid traces a
 predicate `NR` keeps, with the statement of `…Sound` and the one more hypothesis `NR dt`.  For
 the traces a model's redundancy criteria `R` keep, `NR` is `R.NonRedundant`: a source certified so
-may leave out the cases the criteria rule out, and the checker over non-redundant traces takes it
-(`checkPlanR_sound`); the checker over every trace takes `…Sound` only (`checkPlan_sound`).
+may leave out the cases the criteria rule out, and the plan checker over non-redundant traces
+takes it (`checkLeafPlan_sound`); over every trace it takes `…Sound` only
+(`checkLeafPlan_sound_all`).
 
 The certificate is stated for a predicate on traces and not for criteria, so that the sources
 depend on no redundancy elimination: `RedundancyCriteria` (`Redundancy.lean`) is defined over the

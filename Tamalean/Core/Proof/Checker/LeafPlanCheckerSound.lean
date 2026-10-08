@@ -1,16 +1,22 @@
 import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 
 /-!
-# The checker of plans with explicit, hinted leaves: the proofs
+# The plan checker: the proofs
 
-A named closer is one disjunct of the leaf closer over non-redundant traces
-(`NamedCloser.check_sound`), so a leaf it closes is closed (`checkCloserR_sound`); a reduction is
-checked as by `checkPlanR`, unpruned (`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it
-accepts a plan in a context and every obligation it returns is contradictory on a valid trace the
-criteria keep, so is the context (`checkLeafPlan_sound`).  The obligations are where Lean's own
-automation works (`certify`, `Leaf.closeLeaf`).
+A named reflected closer is sound on the traces the criteria keep (`NamedCloser.check_sound`:
+`clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`, and a forbidden pattern's
+own certificate), and a reduction is checked as over non-redundant traces
+(`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
+every obligation it returns is contradictory on a valid trace the criteria keep, so is the
+context (`checkLeafPlan_sound`).  With the data of no criteria the same holds on every valid trace,
+for sources certified over every trace (`checkLeafPlan_sound_all`).  A step tactic applies one
+reduction and keeps every case (`checkReductionR_step`).  The obligations are where Lean's own
+automation works (`Leaf.closeLeaf`).
 
 The module imports the leaf tactics' lemma set (`Leaves/Lemmas.lean`): a file that can state a
 proof by `checkLeafPlan_sound` has what the tactics close its obligations with.  The code it is
@@ -23,21 +29,24 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **A named closer is a disjunct of the leaf closer**: what it closes, `checkCloserR` closes. -/
+/-- **A named reflected closer is sound** on the traces the criteria keep: the comparisons modulo
+the theory on every trace, a forbidden pattern on the traces the criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {c : NamedCloser} (h : c.check registry D ctx = true) :
-    checkCloserR registry D ctx = true := by
+    {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
+    (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
+    (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
+    False := by
   cases c with
+  | clashEquation => exact clashEquation_sound registry ctx h hreal
+  | openContra => exact openContra_sound registry ctx h hreal
+  | atomDistinct => exact atomDistinctClash_sound registry ctx h hreal
   | pattern k =>
       simp only [NamedCloser.check] at h
       split at h
       · rename_i p hp
-        simp only [checkCloserR, Bool.or_eq_true, List.any_eq_true]
-        exact .inr ⟨p, List.mem_of_getElem? hp, h⟩
+        obtain ⟨q, _, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hp)
+        exact q.sound hn ctx h hreal
       · exact absurd h (by simp)
-  | _ =>
-      simp only [NamedCloser.check] at h
-      simp only [checkCloserR, checkCloserT, h, Bool.true_or, Bool.or_true]
 
 section Sound
 
@@ -69,7 +78,7 @@ theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace 
       simp only [checkLeafPlan] at hchk
       split at hchk
       · rename_i hc
-        exact checkCloserR_sound registry R hn ctx (NamedCloser.check_sound hc) hreal
+        exact NamedCloser.check_sound hn hc hreal
       · exact absurd hchk (by simp)
   | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
       simp only [checkLeafPlan] at hchk
@@ -111,6 +120,33 @@ theorem checkLeafPlanList_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
   | _ :: _, [], _, hchk, _, _ => by simp [checkLeafPlanList] at hchk
 end
 
+/-- **One reduction, every case** (the step tactics): if the reduction applies to a context realized
+on a valid trace the criteria keep, and no case is realized, neither is the context. -/
+theorem checkReductionR_step {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt)
+    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReductionR registry refs R.checkerData ctx r = some ctxs)
+    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
+    CtxRealized registry dt ctx → False := fun hreal =>
+  let ⟨ctx', hmem, hreal'⟩ :=
+    checkReductionR_sound registry refs R hrefs hv hn ctx r ctxs hred hreal
+  hcases ctx' hmem hreal'
+
 end Sound
+
+/-- **The checker over every trace**: with the data of no criteria (`RedundancyCriteria.none`,
+which keeps every trace), for sources certified over every trace, `checkLeafPlan` is sound on
+every valid trace.  `certify_all_traces` proves its lemmas so. -/
+theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (plan : LeafPlan Sig) (ctx : Ctx Sig)
+    (leaves : List (Ctx Sig))
+    (hchk : checkLeafPlan registry refs (RedundancyCriteria.none (registry := registry)).checkerData
+      ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlan_sound registry refs RedundancyCriteria.none
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hv trivial plan ctx leaves hchk
+    hleaves
 
 end Tamalean.Core.Refutation.Checker

@@ -159,7 +159,7 @@ example : checkReductionR registry [] criteria.checkerData builtCtx (.kdBeforeKu
     some [[.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++ builtCtx] := by
   decide
 
-/-- The branch names two rules at `#0`, so the checker over non-redundant traces closes it… -/
+/-- The branch names two rules at `#0`, so the search over non-redundant traces closes it… -/
 example : checkPlanR registry [] criteria.checkerData builtCtx
     (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) = true := by
   decide
@@ -168,9 +168,11 @@ example : checkPlanR registry [] criteria.checkerData builtCtx
 example : checkReduction registry [] builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by decide
 
 theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
-    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
-    (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) builtCtx (by decide)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx := by
+  obtain ⟨htr, hfu⟩ := hv
+  intro hreal; revert hreal
+  -- the one case names two rules at `#0`, and is closed in Lean's context at once
+  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-- **The search's ordering move**: with `KU(senc(?0, ?1))` logged at `#0` by no known step and
 `KD(senc(?0, ?1))` in the state at `#1`, the search orders the two (and takes it first and alone,
@@ -248,9 +250,10 @@ example : (Search.kdBeforeKuMoves registry criteria.checkerData orderTwoCtx).isE
 constructs a message it has by deconstruction. -/
 theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt
-      (.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩ :: orderDefCtx) :=
-  checkPlanR_sound registry [] criteria (fun _ h => nomatch h) hv hn
-    (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) _ (by decide)
+      (.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩ :: orderDefCtx) := by
+  obtain ⟨htr, hfu⟩ := hv
+  intro hreal; revert hreal
+  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-! ## A lemma on `KU`, in Tamarin's reading
 
@@ -429,7 +432,7 @@ run_meta do
       ``Tamalean.Core.Builtin.nonRedundant_iff_order,
       ``Tamalean.Core.Refutation.Checker.checkKdBeforeKuReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanR_sound] do
+      ``Tamalean.Core.Refutation.Checker.checkReductionR_step] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

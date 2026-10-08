@@ -41,7 +41,7 @@ theorem register_fresh_unique_interactive :
   rstep (.consumes obsAB (.Fr (mv 4)) 5)
   rstep (.consumes obsCD (.Fr (mv 4)) 7)
   rstep (.freshUnique (mv 4))
-  -- `freshUnique`'s only branch is contra-closable, so the pruned step closes the proof
+  -- the search judges `freshUnique`'s only case closed, so the step closes it in Lean's context
 
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
 -- interactive analogue of the plan search.  No reduction is named by hand.
@@ -86,7 +86,7 @@ own name otherwise (`In`, `Out`, `Fr`, `KU`, `KD`) — which is exactly what the
 goal, `visualize`, `steps?` and the graph panel print.  `collide <n>` is
 `freshUnique` on `?n`; ambiguity is an error listing the candidates with 1-based
 indices, and a miss lists the names the context does offer.  Every step still
-runs through the verified `checkReduction_step` — the names only *select*, they
+runs through the verified `checkReductionR_step` — the names only *select*, they
 never trust. -/
 
 set_option maxRecDepth 8000 in
@@ -98,7 +98,8 @@ theorem running_implies_fresh_named :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   refute_enter
   origin Running
-  -- the only emitter, `i1Send`, logs the `Fresh` witness, so the pruned step closes the proof
+  -- the only emitter, `i1Send`, logs the `Fresh` witness: the step closes its case in Lean's
+  -- context at once
 
 set_option maxRecDepth 8000 in
 /-- The collision lemma with the named collider: the two `consumes` steps still
@@ -240,8 +241,8 @@ theorem noninjective_agreement_A_ordered :
 
 The negation of a negated ordering is the ordering itself, and the context then orders its
 slots in a cycle: the commit's producer is the `Running` step (`#j = #p`) and comes before the
-commit (`#p < #i`).  The checker's closer finds the cycle through the slot equation
-(`cyclicOrder`). -/
+commit (`#p < #i`).  The search's closer finds the cycle through the slot equation, and
+`omega` closes the leaf in Lean's context. -/
 
 set_option maxRecDepth 8000 in
 /-- The commit is not before the `Running` it agrees with: `#i < #j`, `#j = #p`, `#p < #i`. -/

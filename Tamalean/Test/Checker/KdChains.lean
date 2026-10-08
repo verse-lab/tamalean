@@ -57,13 +57,14 @@ What is checked here:
   there;
 * **the one leaf no closer of the checker discharges**: the case of the rule `pub` for the
   attacker's knowledge of a fresh name, where one name is sorted both fresh and public.
-  Tamarin's unification is sorted, so it has no such case.  The plans leave that leaf open, and
-  `check_open` closes it in Lean's context: `grind`'s translation lemma `Leaf.isFresh_isConst`
-  says that no term is both;
+  Tamarin's unification is sorted, so it has no such case.  No closer of the search closes that
+  leaf, and `check_open` closes it in Lean's context: `grind`'s translation lemma
+  `Leaf.isFresh_isConst` says that no term is both;
 * **the solved check**: a context with a chain is not solved;
 * **a lemma over every trace**, by a plan written by hand that unfolds a chain:
   `chain_origin.spthy`'s `got_origin`, which mentions `KU` and is so proved over every trace,
-  with Tamarin's cases, checked by the checker over every trace (`checkPlan_sound`);
+  with Tamarin's cases, checked by the plan checker over every trace
+  (`checkLeafPlan_sound_all`);
 * the axioms.
 -/
 
@@ -339,11 +340,14 @@ example : constStep.contains (.conclusionAt (.KD (mv 2)) ⟨2⟩) = true := by d
 example : checkCloserR registry D constStep = true := by decide +kernel
 example : checkCloserT registry constStep .contra = false := by decide +kernel
 
-/-- So does the plan that takes the step and stops there: the case in which the chain ends
-stays open, and the case of `kd_sdec` is closed. -/
-example : (checkPlanLeavesR registry [] D [.kdChain (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩]
-    (.reduce (.chainStep (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩) [.close .contra, .close .contra])).map
-      (·.length) = some 1 := by
+/-- So does the plan checker, on the plan that takes the step and stops there: the case in which
+the chain ends is an obligation, and the case of `kd_sdec` is closed by the pattern (the
+fresh-names criterion's, the second of the model's). -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+
+example : (checkLeafPlan registry [] D [.kdChain (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩]
+    (.reduce (.chainStep (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩)
+      [.leaf .lean, .leaf (.closer (.pattern 1))])).map (·.length) = some 1 := by
   decide +kernel
 
 /-- A `KD` conclusion as recorded, of a ground term without a fresh name. -/
@@ -399,13 +403,14 @@ def secretPlan : Plan S :=
     .reduce (.freshUnique (mv 0)) []]]]]
 
 set_option maxRecDepth 8000 in
-/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan's spine, and
-`check_open` closes in Lean's context the one leaf the plan's closer does not close, the case of
-`pub`: the name is fresh, as `Sec` took it, and public, as `pub` says (`Leaf.isFresh_isConst`). -/
+/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
+for every case, and `check_open` closes its leaves in Lean's context, the case of `pub` too, which
+no closer of the search closes: the name is fresh, as `Sec` took it, and public, as `pub` says
+(`Leaf.isFresh_isConst`). -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
-/-- The plan with that leaf is not one the checker accepts whole. -/
+/-- `check`, which takes only leaves the search judges closed, refuses the plan with that leaf. -/
 example : True := by
   fail_if_success
     have : Lemmas.secret := by
@@ -449,9 +454,10 @@ private def seed : Ctx S :=
   [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
    .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
 
-/-- The plan is one for that root: the kernel walks it and leaves the leaf of `pub` open. -/
-example : (checkPlanLeavesR registry refs D seed secretPlan).map (·.length) = some 1 := by
-  decide +kernel
+-- The plan is one for that root: given its explicit leaves, it leaves one leaf that no closer
+-- of the search closes, the leaf of `pub`.
+#guard (Search.leafPlanData registry refs D seed secretPlan true).toOption.map
+  (fun d => (d.reasons.filter (·.isNone)).length) == some 1
 
 /-- The case `k` of the reduction `r` at `ctx`. -/
 private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
@@ -682,10 +688,10 @@ def secretPlan : Plan S :=
     .reduce (.freshUnique (mv 1)) []]]]]]]
 
 set_option maxRecDepth 8000 in
-/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan's spine, and
-`check_open` closes in Lean's context the two leaves the plan's closer does not close, the cases
-of `pub` for the long-term key and for the secret: each is a fresh name that `pub` says is
-public (`Leaf.isFresh_isConst`). -/
+/-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
+for every case, and `check_open` closes its leaves in Lean's context, the two no closer of the
+search closes too, the cases of `pub` for the long-term key and for the secret: each is a fresh
+name that `pub` says is public (`Leaf.isFresh_isConst`). -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
@@ -754,13 +760,41 @@ def gotOriginPlan : Plan S :=
     .reduce (.kuLog (mv 0) ⟨3⟩) [
     .close .contra]]]]]
 
+open Lean Meta Elab Tactic in
+private unsafe def evalLeafPlanImpl (e : Expr) : MetaM (Except String Search.LeafPlanData) := do
+  evalExpr (Except String Search.LeafPlanData)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.LeafPlanData]) e
+
+open Lean Meta Elab Tactic in
+@[implemented_by evalLeafPlanImpl]
+private def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlanData) :=
+  return .error "not evaluated"
+
+open Lean Meta Elab Tactic in
+/-- Close a leaf entered over every trace by the plan `p` given by hand, with no sources: the plan
+gets an explicit leaf for every case (`Search.leafPlanData`), the kernel checks it with the data
+of no criteria (`checkLeafPlan_sound_all`), and its leaves are closed in Lean's context. -/
+elab "close_over_every_trace " p:term : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let plan ← elabTerm p none
+    let refs ← mkAppOptM ``List.nil #[← mkAppM ``SourceRefinement #[registry]]
+    let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
+    match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, refs, D, ctx, plan,
+        toExpr true]) with
+    | .ok d => closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu refs d true
+    | .error e => throwError e
+  replaceMainGoal []
+
 /-- **`got_origin`, over every trace**: the goal is entered as `certify_all_traces` enters it
-(`enterSeedOverEveryTrace`), and the plan is checked by the checker over every trace
-(`checkPlan_sound`), with the registry's evidence, which the frontend decided once. -/
+(`enterSeedOverEveryTrace`), and the plan, given its explicit leaves, is checked by the plan
+checker with the data of no criteria (`checkLeafPlan_sound_all`), with the registry's evidence,
+which the frontend decided once; its leaves are closed in Lean's context. -/
 theorem got_origin : Lemmas.got_origin := by
   run_tac enterSeedOverEveryTrace
-  exact checkPlan_sound registry [] (fun _ h => nomatch h) ‹registry.DetailedTraces _›
-    ‹GDetailedTrace.FreshUnique _› gotOriginPlan _ (by decide +kernel)
+  close_over_every_trace gotOriginPlan
 
 /-- The plan's shape: two chain steps after the source of the `KD`. -/
 example : Search.planRender gotOriginPlan =
@@ -798,13 +832,12 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
     let consts ← proofConstants thm
-    unless consts.contains ``leavesClosedR_sound do
-      throwError "the proof of {thm} does not mention leavesClosedR_sound"
+    unless consts.contains ``checkLeafPlan_sound do
+      throwError "the proof of {thm} does not mention checkLeafPlan_sound"
   let consts ← proofConstants ``ChainOrigin.got_origin
-  unless consts.contains ``checkPlan_sound do
-    throwError "the proof of got_origin does not mention checkPlan_sound"
-  for c in [``checkPlanR_sound, ``leavesClosedR_sound,
-      ``ModuloTheory.holds_iff_holdsNonRedundant] do
+  unless consts.contains ``checkLeafPlan_sound_all do
+    throwError "the proof of got_origin does not mention checkLeafPlan_sound_all"
+  for c in [``checkLeafPlan_sound, ``ModuloTheory.holds_iff_holdsNonRedundant] do
     if consts.contains c then
       throwError "the proof of got_origin mentions {c}"
 
@@ -822,9 +855,8 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.chainStepBranches_extends,
       ``Tamalean.Core.Refutation.Checker.checkChainStepReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanLeavesR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlanR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkPlan_sound,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all,
       ``Tamalean.Core.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

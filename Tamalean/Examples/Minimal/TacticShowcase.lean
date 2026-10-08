@@ -6,7 +6,7 @@ import Tamalean.Examples.Minimal.Properties
 
 Two properties, each proved twice: **fully automatically** (state the property and let
 the synthesizer find the refutation) and **guided** (the named surface — every step
-still runs through the verified `checkReductionPrunedR_step`; the names only *select*
+still runs through the verified `checkReductionR_step`; the names only *select*
 facts and actions from what the goal displays, they never trust anything).  Both work
 over the model's non-redundant traces, to which the bridge takes each property.
 
