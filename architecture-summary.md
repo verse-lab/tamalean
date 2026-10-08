@@ -258,7 +258,7 @@ Three distinct shallow roles, none of which is the "real" proof search:
    equation solved on its substituted sides, the origin of an action observed
    at a step that is none of its instance's, the split of a negated ordering
    left open, and the producer of an occurrence of a fact that no step
-   supplies. This is the "shallow proof
+   supplies, once per occurrence on a path. This is the "shallow proof
    search": it produces a certificate, it is never itself part of the trusted
    proof.
 

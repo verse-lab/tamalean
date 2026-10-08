@@ -47,7 +47,7 @@ The solver contributes only *choice*:
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
-  that no step supplies;
+  that no step supplies, chased once per path;
 * a **driver**: one greedy search (Tamarin-style — commit to the first applicable candidate,
   only the checker's case splits branch; nothing is undone), run once: a failure is reported,
   never retried with another configuration.  The tactics run it compiled, in the elaborator,
@@ -195,6 +195,10 @@ structure Memo (Sig : GProtocolSignature) where
   chainCount : Nat := 0
   /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
   lastResortChases : Nat := 0
+  /-- The occurrences `F` at `#s` whose producer this path chased: by `producer F`, at the
+  frontmost occurrence of `F`, or by `producerAt F s`.  An occurrence is chased once per path
+  (`producerAtMoves`). -/
+  chasedAt : List (GFactPattern Sig × TimeMetaId) := []
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -301,7 +305,14 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
 
 def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Reduction Sig → Memo Sig
-  | .producer F | .producerAt F _ => { memo with chased := F :: memo.chased }
+  | .producer F =>
+      { memo with
+        chased := F :: memo.chased
+        chasedAt := match consumedSlot? F ctx with
+          | some s => (F, s) :: memo.chasedAt
+          | none => memo.chasedAt }
+  | .producerAt F s =>
+      { memo with chased := F :: memo.chased, chasedAt := (F, s) :: memo.chasedAt }
   | .decomposeFormula phi => memo.opening registry ctx phi (.decomposeFormula phi) false
   | .openExistsAction phi => memo.opening registry ctx phi (.openExistsAction phi) true
   | .openExistsFormula phi => memo.opening registry ctx phi (.openExistsFormula phi) true
@@ -1923,6 +1934,8 @@ which Tamarin's constraint solving does:
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
   fact pattern once, at its frontmost occurrence.  Tamarin solves every premise of every node.
+  Each occurrence is chased once per path: one that a chase left without a supplier is not
+  chased again.
 
 They are proposed only at a node where no other move is accepted (`acceptedMoves`), in this
 order, so a search that succeeds without them takes the steps it took before they existed. -/
@@ -2074,16 +2087,29 @@ def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- **The occurrence moves**: `producerAt F s` for the occurrences no step supplies
 (`unsuppliedOccurrences`) of a fact pattern this path has chased: the frontmost occurrence of
 a pattern is `producerMoves`' to chase, under its gates, and the others are chased here.  They
-are not chased through a last-resort schema.  Nothing bounds them but the fuel: where two steps
-consume one linear fact that one step concludes, and no fresh name identifies the two, each
-such move adds a producer that is identified with the first, and the path runs out of fuel
-(Tamarin identifies the two consumers: a linear conclusion has one outgoing edge,
-`enforceEdgeUniqueness`). -/
+are not chased through a last-resort schema, and **an occurrence is chased once per path**: one
+this path has chased already (`Memo.chasedAt`: by `producer`, at the frontmost occurrence, or
+here) is not chased again.
+
+A chase gives an occurrence a producer in each of its source cases.  An occurrence that still
+has no supplier after it lacks something else, which another chase, adding the same cases at
+fresh names, does not give it either: a path that chased it again would do so until the fuel
+ran out.  Two such cases:
+* an equation between the producer's conclusion and the fact that holds only modulo the
+  theory, which no move solves: the output of a covering exposure case under xor
+  (`Tamalean/Test/Attacker/XorGap.lean`), or `Out(~x' ++ $A)` against `Out(~x ++ ?y)` under
+  multiset union.  Tamarin unifies the two modulo the theory;
+* two steps that consume one linear fact that one step concludes, with no fresh name to
+  identify the two: the new producer is identified with the first.  Tamarin identifies the two
+  consumers (a linear conclusion has one outgoing edge, `enforceEdgeUniqueness`).
+Such a leaf gives no trace: no step of it supplies the occurrence. -/
 def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   if memo.chased.isEmpty then [] else
   (unsuppliedOccurrences registry ctx).filterMap fun (F, s) =>
-    if memo.chased.contains F && !chasedLast refs F then some (.producerAt F s) else none
+    if memo.chased.contains F && !chasedLast refs F && !memo.chasedAt.contains (F, s) then
+      some (.producerAt F s)
+    else none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
 equations on their substituted sides, the equations of the actions observed at a step, the
