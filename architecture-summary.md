@@ -206,7 +206,10 @@ fact about the registry's rules (`kuLog`, `kuFact`, `inLog`, the uniqueness of
 fresh names, `kdSource`) read it from the registry's evidence (`RegistryEvidence`),
 which the frontend decides once per model. For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
-fresh metavariables and time slots — or rejects. The search judges a leaf closed by
+fresh metavariables and time slots — or rejects. What a node (`Constraint.node`) records, a
+step's rule, premises, conclusions, actions and side conditions, each reads off the context's
+expansion (`Ctx.expand`, every node replaced by its loose record; sound by `Ctx.expand_holds`),
+and every case extends the context itself. The search judges a leaf closed by
 its closers, run compiled and untrusted: `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
 observation, rule mismatch at equal slots, fresh = function, the or-escape);

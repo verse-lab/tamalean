@@ -35,12 +35,13 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
-criteria, false when there is none). -/
+criteria, false when there is none), read through the context's expansion (`Ctx.expand`): a
+pattern sees the steps that nodes record as the loose constraints it reads. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (_registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p ctx.expand
       | none => false
 
 mutual

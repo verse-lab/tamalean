@@ -1,13 +1,15 @@
 import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # The plan checker: the proofs
 
-A named reflected closer, a forbidden pattern of the criteria, is sound on the traces the
-criteria keep (`NamedCloser.check_sound`, by the pattern's own certificate), and a reduction is
-checked as over non-redundant traces
+A named reflected closer, a forbidden pattern of the criteria read through the context's
+expansion, is sound on the valid traces the criteria keep (`NamedCloser.check_sound`, by the
+pattern's own certificate and `CtxRealized.expand`), and a reduction is checked as over
+non-redundant traces
 (`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
 every obligation it returns is contradictory on a valid trace the criteria keep, so is the
 context (`checkLeafPlan_sound`).  With the data of no criteria the same holds on every valid trace,
@@ -26,11 +28,12 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **A named reflected closer is sound** on the traces the criteria keep: a forbidden pattern on
-the traces the criteria that forbid it keep. -/
+/-- **A named reflected closer is sound** on the valid traces the criteria keep: a forbidden
+pattern on the traces the criteria that forbid it keep, read on the context's expansion, which a
+context realized on a valid trace realizes. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
-    (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
     (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
     False := by
   cases c with
@@ -39,7 +42,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       split at h
       · rename_i p hp
         obtain ⟨q, _, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hp)
-        exact q.sound hn ctx h hreal
+        exact q.sound hn ctx.expand h (CtxRealized.expand hv.1 hreal)
       · exact absurd h (by simp)
 
 section Sound
@@ -72,7 +75,7 @@ theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace 
       simp only [checkLeafPlan] at hchk
       split at hchk
       · rename_i hc
-        exact NamedCloser.check_sound hn hc hreal
+        exact NamedCloser.check_sound hv hn hc hreal
       · exact absurd hchk (by simp)
   | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
       simp only [checkLeafPlan] at hchk

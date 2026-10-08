@@ -10,6 +10,7 @@ import Tamalean.Core.Theory.ClashSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Theory.ClashGatedSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound

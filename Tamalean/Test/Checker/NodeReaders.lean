@@ -1,0 +1,101 @@
+import Tamalean.Core
+import Tamalean.Engine.Tactics.LeafAutomation
+import Tamalean.Examples.Minimal.ExampleTraces
+
+/-!
+# The checker's reductions read nodes through the expansion
+
+No reduction emits a node yet, so every context of a plan has none and its expansion is itself.
+Here contexts with nodes are written by hand, on MinimalPSK, and each reduction below finds what
+it reads in the loose record of a node (`Node.record`, `Ctx.expand`), not in the context itself:
+
+* `freshUnique` reads the `Fr` premises of two nodes of the initiator's send that take one nonce,
+  and identifies their slots;
+* `producerAt` reads a node's premise `Setup_I(…)` as a fact in the state, and has the cases of
+  its producers, with the fact added to the context it extends;
+* `kuLog` reads the `KU` premise of a node of the attacker's `isend`;
+* `actionOriginAt` reads an action of a node;
+* `kdSource` reads the `KD` premise of a node of `coerce`.
+
+The cases extend the context itself: its nodes stay nodes.  And a refutation: two sends that take
+one nonce at slots the context says differ are refuted by `freshUnique` and a leaf in Lean's
+context, checked by `checkLeafPlan_sound_all` (each step's soundness through `Ctx.expand_holds`).
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Pattern
+
+namespace Tamalean.Test.Checker.NodeReaders
+
+private abbrev S := protocolSig
+
+/-- The first message, with the key `?0` and the nonce `?1`. -/
+private def m1 : TermPattern := sencP (pairP (constP "1") (mv 1)) (mv 0)
+
+/-- `i1Send` (parameters `I`, `sid`, `R`, `psk`, `n`): `A` sends to `B`, in the session `?2`,
+under the key `?0`, with the nonce `?1`. -/
+private def send : Node S := ⟨i1Send, [constP "A", mv 2, constP "B", mv 0, mv 1]⟩
+
+/-- Another send with the same nonce `?1`: by `B`, in the session `?3`. -/
+private def sendB : Node S := ⟨i1Send, [constP "B", mv 3, constP "A", mv 0, mv 1]⟩
+
+/-! ## What each reduction reads off a node -/
+
+/-- `freshUnique ?1`: the two nodes consume `Fr(?1)`, so their slots are one. -/
+example : checkReduction registry [] [.node ⟨1⟩ send, .node ⟨6⟩ sendB] (.freshUnique (mv 1)) =
+    some [[Constraint.eqIdx ⟨1⟩ ⟨6⟩, .node ⟨1⟩ send, .node ⟨6⟩ sendB]] := by decide +kernel
+
+/-- The context itself has no `Fr` premise: the expansion is what the reduction reads. -/
+example : ([.node ⟨1⟩ send, .node ⟨6⟩ sendB] : Ctx S).all
+    (fun c => match c with | .frPremise .. => false | _ => true) = true := by decide
+
+/-- The setup the send consumes, a premise of the node. -/
+private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]
+
+/-- `producerAt` on the node's premise: one case, the producer `initA`, which extends the context
+with the fact added. -/
+example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
+    (·.map fun br => (br.length, br.getLast?)) =
+      some [(12, some (.node ⟨1⟩ send))] := by decide +kernel
+
+example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
+    (·.all fun br => br.contains (.factInState setupI ⟨1⟩)) = some true := by decide +kernel
+
+/-- `kuLog` on the `KU` premise of a node of `isend`: the `KU` was logged before. -/
+example : checkReduction registry [] [.node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩] (.kuLog m1 ⟨2⟩) =
+    some [[Constraint.observed (.KU m1) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨2⟩,
+      .node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩]] := by decide +kernel
+
+/-- `actionOriginAt` on an action of a node: accepted, with a case per emitter. -/
+example : (checkReduction registry [] [.node ⟨1⟩ send]
+    (.actionOriginAt (.ProtoAction .Fresh [mv 1]) ⟨1⟩)).isSome = true := by decide +kernel
+
+/-- `kdSource` on the `KD` premise of a node of `coerce`. -/
+example : (checkReduction registry [] [.node ⟨4⟩ ⟨AttackerRules.coerce S, [m1]⟩]
+    (.kdSource m1 ⟨4⟩)).map List.length = some 1 := by decide +kernel
+
+/-! ## A refutation through the expansion -/
+
+/-- Two sends with one nonce, at slots the context says differ. -/
+private def collision : Ctx S :=
+  [.node ⟨1⟩ send, .node ⟨6⟩ sendB, Constraint.neIdx ⟨1⟩ ⟨6⟩]
+
+/-- The plan: `freshUnique ?1`, then a leaf in Lean's context (`#1 = #6` against `#1 ≠ #6`). -/
+private def collisionPlan : LeafPlan S := .reduce (.freshUnique (mv 1)) [.leaf .lean]
+
+example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+    collision collisionPlan = some [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] := by decide +kernel
+
+/-- No valid trace realizes the context: the checker's verdict, and the leaf closed by
+`grind_leaf` (its nodes realized as `Leaf.NodeAt`). -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
+    ¬ CtxRealized registry dt collision :=
+  checkLeafPlan_sound_all registry [] (by simp) hv collisionPlan collision
+    [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] (by decide +kernel) (by
+      intro l hl
+      rw [List.mem_singleton] at hl
+      subst hl
+      grind_leaf)
+
+end Tamalean.Test.Checker.NodeReaders
