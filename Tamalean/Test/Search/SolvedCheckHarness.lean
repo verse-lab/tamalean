@@ -7,9 +7,11 @@ import Tamalean.Engine.Search.SolvedCheck
 The solved check (`SolvedForm.firstFailure`, `Tamalean/Engine/Search/SolvedCheck.lean`) says
 when an open leaf of a failed search is solved.  The theorem planned on it says that a solved
 leaf has a valid non-redundant trace that realizes it, the one the construction builds
-(`SolvedForm.build`).  Nothing of that is proved yet.  This module confronts the two on a leaf:
-`solved_table` runs the search of `certify` on a lemma and prints, for every leaf it leaves
-open,
+(`SolvedForm.build`).  What is proved of that is its last step
+(`Builtin.realized_of_realizesB`): a trace that passes the checks below realizes its leaf.  That
+the construction's trace passes them on every solved leaf is not proved.  This module confronts
+the two on a leaf: `solved_table` runs the search of `certify` on a lemma and prints, for every
+leaf it leaves open,
 
 * **solved**: whether the check accepts the leaf, and the first condition it fails if not;
 * **builds**: whether the construction builds a trace from it;
@@ -17,26 +19,23 @@ open,
   negation (`Witness.check`, evaluated by the kernel's reducer on the trace as a literal term,
   as `certify` has it evaluated before it reports an attack);
 * **non-redundant**: whether the built-in redundancy criteria keep the trace
-  (`Witness.nonRedundantB`, with the data of the model's criteria);
-* **realizes**: whether the trace realizes the leaf: the construction's valuation
-  (`SolvedForm.valuation`, of the leaf's context with the equations that make the instances of
-  one step agree, `SolvedForm.instanceEquations`) and some time points satisfy every constraint
-  of the leaf's context, as `Constraint.holds` reads them (`realizes`).
+  (`Witness.nonRedundantB`, with the data of the model's criteria, by the kernel too);
+* **realizes**: whether the trace realizes the leaf: the valuations the construction recorded
+  (`Witness.Realization`: the values of the leaf's metavariables, and the time points of its
+  slots) satisfy every constraint of its context (`Witness.realizesB`, by the kernel, on the
+  trace, the realization and the context as literal terms).
 
 A leaf the check accepts must have all four: the table's last line says whether that holds, and
 a pinned table fails when it does not.  The converse does not hold, and the table marks the
 leaves that give a trace although the check rejects them.
 
-**The evaluator** (`holdsB`) decides a constraint on a witness, clause by clause as
-`Constraint.holds` states it: a formula by the witness evaluator (`TraceEval.evalG`, which is
-proved sound), the others on the states of the replay.  It is test code: nothing is proved about
-it.  **The time points** are searched for (`timePoints`): a class of slots with a step can only
-be at a step of its rule that logs its actions and has its premises, a class without one at a
-cut where the state holds its facts; the search tries each class at each such position, earliest
-first, under the orderings between them, and the evaluator then decides every constraint of the
-context at the points found.  So a "yes" is the evaluator's, whatever the search does, and a
-"no" means that no assignment of time points within the search's budget satisfies the context
-under the leaf's valuation.
+The three verdicts on a trace are the hypotheses of `Builtin.realized_of_realizesB`, for a
+model whose criteria are the built-in ones (the witness check gives that the trace replays and
+generates each fresh name once), so a leaf with all three has a valid trace that the criteria
+keep and that realizes its context, by that theorem.  Nothing is searched for: the time points
+are the construction's, and a leaf whose trace does not realize it under them is reported with
+the first constraint that fails, and the time points of its slots.  The compiled evaluators run
+first, and the kernel must agree with them.
 -/
 
 namespace Tamalean.Test.Search.SolvedCheck
@@ -46,165 +45,40 @@ open Tamalean.Core.Refutation.Search Tamalean.Core.Witness Tamalean.Core.TraceEv
 
 variable {Sig : GProtocolSignature}
 
-/-! ## A constraint, decided on a witness -/
+/-! ## Whether a trace realizes its leaf -/
 
-/-- The states of the replay of a witness from `s`: before each step, and after the last. -/
-def statesFrom (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig) → List (StateD Sig)
-  | s, [] => [s]
-  | s, st :: sts =>
-      s :: match registry.rules[st.rule]? with
-        | some r =>
-            match fireD registry.theory s r st.valuation with
-            | some s' => statesFrom registry s' sts
-            | none => []
-        | none => []
-
-/-- A witness with what the evaluator reads of it: its states and its labels. -/
-structure Replay (Sig : GProtocolSignature) where
-  steps : List (StepD Sig)
-  states : List (StateD Sig)
-  labels : Labels Sig
-
-/-- The replay of a witness. -/
-def Replay.of (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : Replay Sig :=
-  ⟨w, statesFrom registry ⟨[], []⟩ w, labelsD registry w⟩
-
-/-- The state after the first `k` steps (after all of them, for a `k` beyond the trace). -/
-def Replay.stateAt (r : Replay Sig) (k : Nat) : StateD Sig :=
-  (r.states[min k r.steps.length]?).getD ⟨[], []⟩
-
-/-- **A constraint, decided on a witness** under `tv` and `iv`, as `Constraint.holds` reads it:
-a formula by the witness evaluator (`none` where that does not decide it), a state fact on the
-state before the step at its time point, and what a step has (its rule, a premise, a
-conclusion) on the step at its time point.  The statement that no step lies between two slots
-(`Constraint.adjacent`, `∀ #k. ¬(#a < #k) ∨ ¬(#k < #b)`) quantifies over time points with no
-action to bound them, which the witness evaluator does not decide; it says that `#b` is at most
-one after `#a`, and is decided so. -/
-def holdsB (registry : GRuleRegistry Sig) (r : Replay Sig) (tv : Sig.TermValuation)
-    (iv : TimeValuation) : Constraint Sig → Option Bool
-  | .formula φ =>
-      match adjEdges [Constraint.formula φ] with
-      | [(a, b)] => some (decide (iv b ≤ iv a + 1))
-      | _ => evalG registry.theory r.labels φ tv iv
-  | .termCondition c => some (condB registry.theory tv c)
-  | .factInState F s =>
-      let st := r.stateAt (iv s)
-      let f := F.evalT registry.theory tv
-      some (st.linear.contains f || st.persistent.contains f)
-  | .frPremise n s => atStep s fun R ρ =>
-      (linearOf (premisesOf registry.theory R ρ)).contains
-        ((GFactPattern.Fr n).evalT registry.theory tv)
-  | .premiseAt F s => atStep s fun R ρ =>
-      (premisesOf registry.theory R ρ).contains (F.evalT registry.theory tv)
-  | .conclusionAt F s => atStep s fun R ρ =>
-      (conclusionsOf registry.theory R ρ).contains (F.evalT registry.theory tv)
-  | .ruleAt R' s => atStep s fun R _ => decide (R = R')
-where
-  /-- A test of the step at the time point of `#s`, false beyond the trace. -/
-  atStep (s : TimeMetaId) (test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool) :
-      Option Bool :=
-    some <| match r.steps[iv s]? with
-      | some st =>
-          match registry.rules[st.rule]? with
-          | some R => test R st.valuation
-          | none => false
-      | none => false
-
-/-! ## Time points -/
-
-/-- The slots a constraint has free. -/
-def freeSlots : Constraint Sig → List TimeMetaId
-  | .formula φ => φ.freeTimeMetas
-  | c => c.timeMetas
-
-/-- The time points of the classes: a class (its least slot) with its position. -/
-abbrev Points := List (Nat × Nat)
-
-/-- The time valuation of an assignment of the classes `cls`. -/
-def ivOf (cls : List (Nat × Nat)) (pts : Points) : TimeValuation :=
-  fun s => ((pts.find? (·.1 == classRep cls s.val)).map (·.2)).getD 0
-
-/-- The search for time points: the classes left, each with the positions it can be at; the
-constraints with two free slots, checked as soon as both have a point; and the test of a full
-assignment.  `budget` bounds the assignments tried. -/
-partial def assign (cls : List (Nat × Nat)) (binary : List (List Nat × (TimeValuation → Bool)))
-    (final : TimeValuation → Bool) :
-    List (Nat × List Nat) → Points → StateM Nat (Option Points)
-  | [], pts => do
-      modify (· - 1)
-      return if final (ivOf cls pts) then some pts else none
-  | (c, cands) :: rest, pts => do
-      for k in cands do
-        if (← get) == 0 then return none
-        let pts' := (c, k) :: pts
-        let ok := binary.all fun (cs, test) =>
-          !cs.contains c || !cs.all (fun d => pts'.any (·.1 == d)) || test (ivOf cls pts')
-        if ok then
-          if let some found ← assign cls binary final rest pts' then return some found
-      return none
-
-/-- **The time points of a leaf on a witness**, if the search finds some: positions for the
-classes of the context's slots at which the evaluator finds every constraint of the context
-true, under `tv`.  A class is tried at the positions where the constraints with one free slot
-hold (a step of its rule with its premises and actions, a cut where the state holds its facts),
-earliest first, in the order of the layout. -/
-def timePoints (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig))
-    (tv : Sig.TermValuation) : Option Points :=
-  let r := Replay.of registry w
-  let cls := slotClasses ctx
-  let rep := fun (s : TimeMetaId) => classRep cls s.val
-  let reps := ((ctx.flatMap freeSlots).map rep).eraseDups
-  let order := SolvedForm.layoutOrder reps (SolvedForm.classEdges ctx)
-  let order := order ++ reps.filter (!order.contains ·)
-  -- the constraints by the classes of their free slots
-  let keyed := ctx.map fun c => (((freeSlots c).map rep).eraseDups, c)
-  let holds := fun (c : Constraint Sig) (iv : TimeValuation) =>
-    holdsB registry r tv iv c == some true
-  let positions := List.range (w.length + reps.length + 2)
-  let cands := order.map fun c =>
-    let unary := keyed.filter fun (cs, _) => cs == [c]
-    (c, positions.filter fun k => unary.all fun (_, x) => holds x (fun _ => k))
-  let binary := (keyed.filter fun (cs, _) => cs.length ≥ 2).map fun (cs, x) => (cs, holds x)
-  let final := fun (iv : TimeValuation) => ctx.all fun c => holds c iv
-  ((assign cls binary final cands []).run 20000).1
-
-/-- **Whether a witness realizes a leaf**, in a word: `yes` when time points are found at which
-every constraint of the context `ctx` holds under the construction's valuation, that of `read`,
-the context as the construction reads it; else `no`, with the first constraint that fails
-wherever its class is placed, or that fails at the points the orderings alone give. -/
-def realizes (registry : GRuleRegistry Sig) (ctx read : Ctx Sig) (w : List (StepD Sig)) :
-    String :=
-  let tv := SolvedForm.valuation registry read
-  match timePoints registry ctx w tv with
-  | some _ => "yes"
-  | none =>
-      let r := Replay.of registry w
-      let cls := slotClasses ctx
-      let positions := List.range (w.length + ctx.length + 2)
-      -- a constraint with one free slot that holds nowhere
-      let nowhere := ctx.find? fun c =>
-        ((freeSlots c).map fun s => classRep cls s.val).eraseDups.length ≤ 1 &&
-          positions.all fun k => holdsB registry r tv (fun _ => k) c != some true
-      match nowhere with
-      | some c =>
-          let pr := leafPrinter registry ctx
-          let what := match c with
-            | .formula φ => pr.formula φ
-            | .factInState F s => s!"{pr.fact F} in the state at #{s.val}"
-            | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
-            | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
-            | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
-            | .ruleAt R s => s!"{R.name} at #{s.val}"
-            | .termCondition c => toString c
-          s!"no ({what} holds at no time point)"
-      | none => "no (no time points satisfy the orderings)"
+/-- **Whether a witness realizes a leaf**, in a word: `yes` when every constraint of the context
+holds on it under the realization the construction recorded (`Witness.realizesB`); else `no`,
+with the first constraint that does not, and the time points of its slots. -/
+def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig))
+    (r : Realization Sig) : String :=
+  match ctx.find? fun c => !c.holdsB registry w r.tv r.iv with
+  | none => "yes"
+  | some c =>
+      let pr := leafPrinter registry ctx
+      let what := match c with
+        | .formula φ => pr.formula φ
+        | .factInState F s => s!"{pr.fact F} in the state at #{s.val}"
+        | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
+        | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
+        | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
+        | .ruleAt R s => s!"{R.name} at #{s.val}"
+        | .termCondition c => toString c
+      let slots := match c with
+        | .formula φ => φ.freeTimeMetas
+        | c => c.timeMetas
+      let at_ := slots.eraseDups.map fun s => match r.times.find? (·.1 == s) with
+        | some p => s!"#{s.val} at {p.2}"
+        | none => s!"#{s.val} without a time point"
+      s!"no ({what} does not hold: {", ".intercalate at_})"
 
 /-! ## The table -/
 
 /-- A leaf, confronted: whether its path ran out of fuel, the first condition of the solved
 check it fails (none: it is solved), why the construction builds no trace from it (none: it
 builds one), and for the trace the compiled verdicts of the witness check and of the criteria,
-whether it realizes the leaf, and the trace, encoded, for the kernel. -/
+whether it realizes the leaf, and, encoded for the kernel, the trace, its realization and the
+leaf's context. -/
 structure Row where
   fuelOut : Bool
   failure : Option String
@@ -213,6 +87,8 @@ structure Row where
   nonRedundant : Bool := false
   realizes : String := ""
   witness : Option WitnessD := none
+  realization : Option RealizationD := none
+  ctx : Option (List ConstraintD) := none
   deriving Inhabited
 
 /-- **The rows of a search**: the search of `certify` from `ctx` with `fuel`, and each of its
@@ -229,18 +105,16 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
         let (pr, raw) := leafPrinters registry l.ctx
         let failure := (SolvedForm.leafFailure registry refs D seeded l).map
           (failureText pr raw l.ctx)
-        -- the context as the construction reads it
-        let read := match SolvedForm.certificate registry refs l with
-          | .ok cert => SolvedForm.instanceEquations l.ctx cert ++ l.ctx
-          | .error _ => l.ctx
-        match SolvedForm.build registry refs D l with
+        match SolvedForm.buildRealized registry refs D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
-        | .ok w =>
+        | .ok (w, r) =>
             { fuelOut := l.fuelOut, failure, unbuilt := none
               checks := Witness.check registry ψ w
               nonRedundant := nonRedundantB registry D w
-              realizes := realizes registry l.ctx read w
-              witness := encodeWitness w }
+              realizes := realizes registry l.ctx w r
+              witness := encodeWitness w
+              realization := encodeRealization r
+              ctx := encodeCtx registry l.ctx }
 
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
 
@@ -252,12 +126,43 @@ private def evalRows (_e : Expr) : MetaM (Option (List Row)) := return none
 
 private def yn (b : Bool) : String := if b then "yes" else "no"
 
+/-- **The kernel's verdict on the realization of a row**: whether the kernel evaluates
+`Witness.realizesB` to `true` on the row's trace, realization and context, each rebuilt as a
+literal term, with the time it takes, in milliseconds.  It must agree with the compiled verdict
+of the row. -/
+private def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (row : Row) :
+    MetaM (Bool × Nat) := do
+  let (some w, some r, some ctx) := (row.witness, row.realization, row.ctx)
+    | throwError "{tacticName}: {i}: the trace, its realization or the leaf's context could not \
+        be encoded"
+  let wE ← witnessLiteral tacticName sig registry w
+  let rE ← realizationLiteral tacticName sig registry r
+  let ctxE ← ctxLiteral tacticName sig registry ctx
+  let (ok, ms) ← kernelAccepts <| mkAppN (mkConst ``Witness.realizesB)
+    #[sig, registry, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
+      mkApp2 (mkConst ``Witness.Realization.iv) sig rE, ctxE]
+  unless ok == (row.realizes == "yes") do
+    throwError "{tacticName}: {i}: the kernel and the compiled evaluator disagree on whether \
+      the trace realizes the leaf"
+  return (ok, ms)
+
+/-- **The kernel's verdict on the criteria**: whether the kernel evaluates
+`Witness.nonRedundantB` to `true` on the row's trace, with the criteria's data `D`.  It must
+agree with the compiled verdict of the row. -/
+private def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D wE : Expr)
+    (row : Row) : MetaM Bool := do
+  let (ok, _) ← kernelAccepts (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
+  unless ok == row.nonRedundant do
+    throwError "{tacticName}: {i}: the kernel and the compiled check of the criteria disagree"
+  return ok
+
 /-- `solved_table [fuel] [using refs] [with lemmas]` runs the search of `certify` on the goal, an
 all-traces lemma, and reports, as an error, a line for each open leaf: whether the solved check
-accepts it, whether a trace is built from it, whether the kernel accepts the witness check of
-that trace against the lemma's negation, whether the built-in criteria keep the trace, and
-whether the trace realizes the leaf.  The last line says whether every solved leaf has all
-four. -/
+accepts it, whether a trace is built from it, and whether the kernel accepts the witness check
+of that trace against the lemma's negation, finds that the built-in criteria keep the trace, and
+finds that the trace realizes the leaf under the realization the construction recorded.  The
+last line says whether every solved leaf has all four.  With `tamalean.certifyStats`, the
+kernel's times on each trace are logged. -/
 syntax (name := solvedTableStx)
   "solved_table" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
@@ -291,24 +196,30 @@ elab_rules : tactic
       let mut i : Nat := 0
       for row in rows do
         i := i + 1
-        -- the kernel's verdict on the witness check
-        let kernel ← match row.witness with
+        -- the kernel's verdicts on the witness check, the criteria and the realization
+        let (kernel, nonRedundant, realized) ← match row.witness with
           | some w =>
               let wE ← witnessLiteral "solved_table" sig registry w
-              let (ok, _) ← kernelAccepts
+              let (ok, msCheck) ← kernelAccepts
                 (mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, wE])
               unless ok == row.checks do
                 throwError "solved_table: leaf {i}: the kernel and the compiled witness check \
                   disagree"
-              pure ok
-          | none => pure false
+              let nonRedundant ← kernelNonRedundant "solved_table" i sig registry D wE row
+              let (realized, msRealizes) ← kernelRealizes "solved_table" i sig registry row
+              if tamalean.certifyStats.get (← getOptions) then
+                logInfo s!"solved_table: leaf {i}: a trace of {w.length} steps and a context of \
+                  {(row.ctx.getD []).length} constraints; the kernel evaluates the witness check \
+                  in {msCheck} ms and the realization in {msRealizes} ms"
+              pure (ok, nonRedundant, realized)
+          | none => pure (false, false, false)
         let solved := row.failure.isNone
-        let good := row.unbuilt.isNone && kernel && row.nonRedundant && row.realizes == "yes"
+        let good := row.unbuilt.isNone && kernel && nonRedundant && realized
         if solved && !good then sound := false
         if !solved && good then extra := extra + 1
         let cols := match row.unbuilt with
           | some e => s!"builds no ({e})"
-          | none => s!"builds yes, checks {yn kernel}, non-redundant {yn row.nonRedundant}, \
+          | none => s!"builds yes, checks {yn kernel}, non-redundant {yn nonRedundant}, \
               realizes {row.realizes}"
         let verdict := match row.failure with
           | none => "solved"
@@ -327,11 +238,12 @@ elab_rules : tactic
 /-- `solved_sweep lo hi [using refs] [with lemmas]` runs the search of `certify` on the goal with
 every fuel from `lo` to `hi`, and reports, as an error, a line for each: how many leaves it
 leaves open, how many the solved check accepts, how many give a trace the kernel accepts as a
-violation of the lemma that the criteria keep and that realizes its leaf, and how many of those
-the check rejects.  A search that is cut short leaves the leaves of a search in progress open,
-which a full search never shows: on a lemma that holds none of them has a trace that violates
-it, so the check must reject them all.  The last line says whether every solved leaf of the
-sweep builds, checks, is non-redundant and realizes its leaf. -/
+violation of the lemma that the criteria keep and that realizes its leaf (the three verdicts of
+`solved_table`, by the kernel), and how many of those the check rejects.  A search that is cut
+short leaves the leaves of a search in progress open, which a full search never shows: on a
+lemma that holds none of them has a trace that violates it, so the check must reject them all.
+The last line says whether every solved leaf of the sweep builds, checks, is non-redundant and
+realizes its leaf. -/
 syntax (name := solvedSweepStx)
   "solved_sweep " num ppSpace num (" using " term)? (" with " term)? : tactic
 
@@ -372,15 +284,23 @@ elab_rules : tactic
         let mut traces : Nat := 0
         let mut extra : Nat := 0
         for row in rows do
-          let kernel ← match row.witness with
+          -- the kernel is asked where the compiled check passes
+          let (kernel, nonRedundant) ← match row.witness with
             | some w =>
-                if row.checks then
-                  let wE ← witnessLiteral "solved_sweep" sig registry w
-                  pure (← kernelAccepts
-                    (mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, wE])).1
-                else pure false
-            | none => pure false
-          let good := row.unbuilt.isNone && kernel && row.nonRedundant && row.realizes == "yes"
+                let wE ← witnessLiteral "solved_sweep" sig registry w
+                let kernel ← if row.checks then
+                    pure (← kernelAccepts
+                      (mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, wE])).1
+                  else pure false
+                let nonRedundant ← if row.nonRedundant then
+                    kernelNonRedundant "solved_sweep" fuel sig registry D wE row
+                  else pure false
+                pure (kernel, nonRedundant)
+            | none => pure (false, false)
+          let realized ← if row.realizes == "yes" then
+              pure (← kernelRealizes "solved_sweep" fuel sig registry row).1
+            else pure false
+          let good := row.unbuilt.isNone && kernel && nonRedundant && realized
           if row.failure.isNone then solved := solved + 1
           if good then traces := traces + 1
           if row.failure.isNone && !good then sound := false

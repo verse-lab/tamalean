@@ -1090,6 +1090,18 @@ abbrev WitnessD := List (Nat × List Checker.TermD)
 def encodeWitness (w : List (StepD Sig)) : Option WitnessD :=
   w.mapM fun st => (Checker.encTermList Sig st.vals).map (st.rule, ·)
 
+/-- A realization, encoded like a witness: the values of the metavariables, and the time points
+of the slots. -/
+structure RealizationD where
+  terms : List (Nat × Checker.TermD)
+  times : List (Nat × Nat)
+  deriving Inhabited
+
+/-- Encode a realization. -/
+def encodeRealization (r : Realization Sig) : Option RealizationD :=
+  (r.terms.mapM fun p => (Checker.encTerm Sig p.2).map (p.1.val, ·)).map fun terms =>
+    { terms, times := r.times.map fun p => (p.1.val, p.2) }
+
 /-- **A trace, one step a line**: each step's position, its rule, and its instance as Tamarin
 writes a rule instance, `[premises] --[actions]-> [conclusions]`. -/
 def renderTrace (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List String :=

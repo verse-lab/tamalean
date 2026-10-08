@@ -3,6 +3,7 @@ import Tamalean.Engine.Frontend.TamarinFile
 import Tamalean.Engine.Frontend.TamarinFrontend
 import Tamalean.Engine.ModuloE.Equations
 import Tamalean.Engine.NonRedundant.GuardedInvariance
+import Tamalean.Engine.Normalized.ConstraintEval
 import Tamalean.Engine.Normalized.ConstraintLanguage
 import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Normalized.FormulaInst

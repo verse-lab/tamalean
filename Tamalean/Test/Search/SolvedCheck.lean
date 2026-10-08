@@ -20,13 +20,17 @@ This file has
 * **the conditions**, each on a small context built by hand: the context that passes, and one
   context for each way a condition fails, with the failure the check returns;
 * **the check in the kernel**: `solvedB` is total and structural, and the kernel evaluates it;
+* **the realization the construction records**, on that leaf: the time point of its slot, and
+  the theorem that the leaf has a valid non-redundant trace that realizes it, from four kernel
+  evaluations on the trace and the realization, written out;
 * **the check against the construction, on the corpus** (`solved_table`, of
   `SolvedCheckHarness.lean`): every failing search of `certify` that the tests under
   `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
   the construction builds a trace from it, the kernel accepts the witness check of the trace,
-  the built-in criteria keep it, and it realizes the leaf.  Every leaf the check accepts has all
-  four, and no leaf the check rejects gives a trace.  Three of these searches are over multiset
-  union, outside the fragment the check is designed for: none of their leaves is solved;
+  the built-in criteria keep it, and it realizes the leaf under the valuations the construction
+  recorded (`Witness.realizesB`, by the kernel).  Every leaf the check accepts has all four, and
+  no leaf the check rejects gives a trace.  Three of these searches are over multiset union,
+  outside the fragment the check is designed for: none of their leaves is solved;
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are exactly those with a trace;
@@ -229,6 +233,43 @@ example : solvedB registry D [] knownUnsent {} = true := by decide +kernel
 
 example : solvedB registry D [] [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] {} = false := by
   decide +kernel
+
+/-! ### The realization
+
+The construction records, with the trace, how it realizes the leaf (`buildRealizedFrom`).  On
+the solved leaf above the trace is `fr`, `gen_fresh`, of a name of the attacker's own for `?0`;
+the slot `#0`, which observes `KU(?0)`, is at the step that logs it, the second.  (`#1` is bound
+by the universal, and has no time point.)  The trace is the one `buildFrom` gives. -/
+
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map (·.1.map (·.vals)) ==
+  (buildFrom registry D knownUnsent {}).toOption.map (·.map (·.vals))
+
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map
+    (fun x => (x.1.map (·.rule), x.2.times.map fun p => (p.1.val, p.2))) ==
+  some ([registry.rules.findIdx (·.name == "fr"), registry.rules.findIdx (·.name == "gen_fresh")],
+    [(0, 1)])
+
+/-- The trace of the solved leaf, and its realization, written out. -/
+private def knownUnsentTrace : List (Witness.StepD S) :=
+  Witness.ofNamed registry [("fr", [.fresh 0]), ("gen_fresh", [.fresh 0])]
+
+private def knownUnsentRealization : Witness.Realization S :=
+  { terms := [(⟨0⟩, .fresh 0)], times := [(⟨0⟩, 1)] }
+
+#guard (buildRealizedFrom registry D knownUnsent {}).toOption.map
+    (fun x => (x.1.map (·.vals), x.2.terms.map fun p => (p.1.val, p.2))) ==
+  some (knownUnsentTrace.map (·.vals), knownUnsentRealization.terms.map fun p => (p.1.val, p.2))
+
+/-- **The solved leaf has a valid non-redundant trace that realizes it**: the four checks of
+`Builtin.realized_of_realizesB`, each evaluated by the kernel on the trace and the realization
+above.  Nothing is searched for, and no construction code is evaluated. -/
+example : ∃ dt, registry.ValidTrace dt ∧
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ∧
+    CtxRealized registry dt knownUnsent :=
+  Witness.realized_of_realizesB (w := knownUnsentTrace) (tv := knownUnsentRealization.tv)
+    (iv := knownUnsentRealization.iv) (by decide +kernel) (by decide +kernel)
+    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (by decide +kernel)
 
 end Tamalean.Test.Search.SolvedCheck.Conditions
 
@@ -624,14 +665,15 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
 
 /-! A part of a union known before it, over non-redundant traces: the negated lemma's universal
 is guarded by `KU`, which the check does not decide.  The trace built from the leaf constructs
-the union from its parts, so it logs `KU(x)` first and is no violation. -/
+the union from its parts, so it logs `KU(x)` first and is no violation; under the recorded time
+points it does not realize the leaf either, at that universal. -/
 
 /--
 error: 1 open leaf
   1. not solved (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in
 `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record
-them): builds yes, checks no, non-redundant yes, realizes no (no time points satisfy the
-orderings)
+them): builds yes, checks no, non-redundant yes, realizes no ((∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0))
+does not hold: #0 at 4)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
 although the check rejects them: 0
 -/

@@ -1,6 +1,7 @@
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Proof.Derivations.Derivation
+import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!
 # Attack extraction: a trace from an open leaf
@@ -43,6 +44,31 @@ the branches left after pruning, so the replay prunes too.
 A step is added only if it fires in the state built so far, so a failure names the first
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
 case explains, a case that records no derivation, a fresh name two steps consume.
+
+**The realization.**  `buildRealized` returns, with the witness of `build`, how it realizes the
+leaf's context, as data (`Witness.Realization`): the value the valuation gives each metavariable
+of the context, and the **time point** of each of its slots, which is that of the slot's class,
+recorded when the class is assembled:
+
+* *a class with a step*: the position of the step in the trace.  Where the assembly does not
+  add the step, because the trace has what it concludes or the name it generates, the position
+  of the step that concluded it, or generated the name;
+* *a class without a step that observes an action*: the position of the step that logs the
+  action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
+* *a class that only places facts in a state*: a cut, the earliest one after the time point of
+  every class the context orders before it at which the trace has concluded each of its facts
+  (`Built.cut`): the greatest of the positions after those time points and after the first
+  steps that concluded the facts.  The layout assembles every class ordered before it first,
+  and every step records what it concludes, so the cut is defined whatever the leaf.  It need
+  not be a cut at which the facts hold (a linear fact may be consumed before it), nor one that
+  the context's other constraints on the slot admit: that is not the construction's to say.
+
+Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
+(`ConstraintEval.lean`) decides whether the witness realizes the context under the realization,
+and its soundness gives the statement (`Builtin.realized_of_realizesB`, `SolvedFormSound.lean`).
+`certify` calls `build`, which runs the same construction and does not compute the realization:
+an attack is a trace that violates the lemma, whether or not it realizes the leaf it was built
+from.
 
 **The criteria on a witness.**  `Witness.nonRedundantB` decides the built-in redundancy criteria
 on a witness: pairing, fresh names, the merges, and deconstruction before construction, each
@@ -680,12 +706,20 @@ structure Env (Sig : GProtocolSignature) where
   taken : List Sig.GTerm
 
 /-- The trace under construction: its steps, in reverse, the state after them, what the attacker
-knows there, and the fresh names generated so far. -/
+knows there, and the fresh names generated so far; and where the trace has what the leaf's slots
+stand for (the time points are read off these). -/
 structure Built (Sig : GProtocolSignature) where
   steps : List (StepD Sig) := []
   state : StateD Sig := ⟨[], []⟩
   known : Knowledge Sig := {}
   generated : List Sig.GTerm := []
+  /-- Each fact a step concluded, with the position of the first step that concluded it. -/
+  concluded : List (GFact Sig × Nat) := []
+  /-- Each action a step logged, with the position of its step, the latest first. -/
+  logged : List (GAction Sig × Nat) := []
+  /-- The time points of the classes assembled so far: a class (its least slot) with its
+  position in the trace. -/
+  points : List (Nat × Nat) := []
 
 /-- The assembly's monad: the trace under construction, or the first constraint it cannot
 meet. -/
@@ -695,7 +729,16 @@ abbrev BuildM (Sig : GProtocolSignature) := StateT (Built Sig) (Except String)
 def Built.holds (s : Built Sig) (f : GFact Sig) : Bool :=
   s.state.persistent.contains f || s.state.linear.contains f
 
-/-- **Add a step**, if it fires in the state built so far; `at_` says what it is for. -/
+/-- The position of the first step that concluded the fact `f`. -/
+def Built.concludedAt (s : Built Sig) (f : GFact Sig) : Option Nat :=
+  (s.concluded.find? (·.1 == f)).map (·.2)
+
+/-- The position of the latest step that logged the action `a`. -/
+def Built.loggedAt (s : Built Sig) (a : GAction Sig) : Option Nat :=
+  (s.logged.find? (·.1 == a)).map (·.2)
+
+/-- **Add a step**, if it fires in the state built so far; `at_` says what it is for.  Its
+position is recorded with what it concludes and logs. -/
 def emit (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig Unit := do
   let s ← get
   match env.registry.rules[st.rule]? with
@@ -705,15 +748,22 @@ def emit (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig Unit := do
       match fireD T s.state r st.valuation with
       | none => throw s!"{at_}: {r.name} cannot fire: {whyNot T s.state r st.valuation}"
       | some state =>
-          let known := (conclusionsOf T r st.valuation).foldl (fun K f => match f with
+          let k := s.steps.length
+          let concl := conclusionsOf T r st.valuation
+          let label := r.rule.actions.map (·.evalT T st.valuation)
+          let known := concl.foldl (fun K f => match f with
             | .KU t => K.addKU t
             | .KD t => K.addKD t
             | _ => K) s.known
-          let generated := (r.rule.actions.map (·.evalT T st.valuation)).filterMap fun a =>
+          let generated := label.filterMap fun a =>
             match a with
             | .Fresh t => some t
             | _ => none
-          set { s with steps := st :: s.steps, state, known, generated := generated ++ s.generated }
+          let concluded := concl.foldl (fun acc f =>
+            if acc.any (·.1 == f) then acc else (f, k) :: acc) s.concluded
+          set { s with
+            steps := st :: s.steps, state, known, generated := generated ++ s.generated
+            concluded, logged := label.map (·, k) ++ s.logged }
 
 /-- Add the step of the attacker's rule `r` with the parameter values `vals`. -/
 def emitRule (env : Env Sig) (at_ : String) (r : GLawfulProtocolRule Sig)
@@ -859,12 +909,39 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
           prems.findSome? fun f => if supplied f then none else needs env s ensureFuel f).map
         (slot, ·)
 
+/-- Record the time point of the class `rep`, if it has one. -/
+def setPoint (rep : Nat) (point : Option Nat) : BuildM Sig Unit :=
+  match point with
+  | some k => modify fun s => { s with points := (rep, k) :: s.points }
+  | none => pure ()
+
+/-- **The cut of a class without a step and without an action**: the earliest cut after every
+class the context orders before it (`edges`) at which the trace has concluded each of its facts:
+the least position that is after the time point of each of those classes and after the first
+step that concluded each of the facts; `0` when there is neither.  The classes ordered before it
+have their time points: the layout places them first. -/
+def Built.cut (s : Built Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Nat :=
+  let after := edges.filterMap fun (a, b) =>
+    if b == g.rep && a != b then (s.points.find? (·.1 == a)).map (·.2 + 1) else none
+  let since := g.facts.filterMap fun (_, f) => (s.concludedAt f).map (· + 1)
+  (after ++ since).foldl max 0
+
 /-- **The steps of the class `g`**, whose facts the state holds.  A class with a step: its
 attacker premises, then the step, unless it is an attacker step whose knowledge the trace has
 (each message is derived once) or an `fr` of a name generated already.  A class without one: its
 attacker facts, and the step each observed action stands for (`KU t`: its derivation; `K t`:
-`isend`; the built-in `Fresh t`: `fr`). -/
-def assemble (env : Env Sig) (g : Group Sig) : BuildM Sig Unit := do
+`isend`; the built-in `Fresh t`: `fr`).
+
+**The time point of the class** is recorded with them (`Built.points`):
+
+* a class with a step: the position of the step; where the step is not added, the position of
+  the step the trace has in its place: the first that concluded its first conclusion, or the one
+  that generated its name;
+* a class without a step that observes an action: the position of the latest step that logs its
+  first action (the `isend` just added, for `K t`; the one step that derives `KU t` or generates
+  `t`, for the other two);
+* a class with neither, whose slots stand for a state: its cut (`Built.cut`). -/
+def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : BuildM Sig Unit := do
   let T := env.registry.theory
   match g.nodes with
   | [] =>
@@ -880,20 +957,32 @@ def assemble (env : Env Sig) (g : Group Sig) : BuildM Sig Unit := do
         | .Fresh t => do
             unless (← get).generated.contains t do emitRule env at_ (AttackerRules.fr Sig) [t]
         | _ => throw s!"{at_}: the action has no step (its origin is not solved)"
+      let s ← get
+      setPoint g.rep <| match g.actions with
+        | (_, a) :: _ => s.loggedAt a
+        | [] => some (s.cut edges g)
   | [(slot, r, st)] =>
       let at_ := s!"the step at #{slot} ({r.name})"
       (premisesOf T r st.valuation).forM fun f =>
         unless supplied f do ensure env ensureFuel at_ f
       let s ← get
       let concl := conclusionsOf T r st.valuation
+      let label := r.rule.actions.map (·.evalT T st.valuation)
       let known := !concl.isEmpty && concl.all fun f => match f with
         | .KU t => s.known.ku.contains t
         | .KD t => s.known.kd.contains t
         | _ => false
-      let regenerates := (r.rule.actions.map (·.evalT T st.valuation)).any fun a => match a with
+      let regenerates := label.any fun a => match a with
         | .Fresh t => s.generated.contains t
         | _ => false
-      unless known || regenerates do emit env at_ st
+      if known then setPoint g.rep (concl.head?.bind s.concludedAt)
+      else if regenerates then
+        setPoint g.rep <| label.findSome? fun a => match a with
+          | .Fresh _ => s.loggedAt a
+          | _ => none
+      else
+        setPoint g.rep (some s.steps.length)
+        emit env at_ st
   | (s₁, r₁, _) :: (s₂, r₂, _) :: _ =>
       throw s!"the leaf identifies the steps at #{s₁} ({r₁.name}) and #{s₂} ({r₂.name}), and \
         gives them two instances"
@@ -923,14 +1012,26 @@ def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
                   of the leaf supplies it"
               | none => throw "the layout did not end"
           | some g =>
-              assemble env g
+              assemble env edges g
               schedule env edges fuel (left.filter (·.rep != g.rep))
 
-/-- **The trace of a context with its certificate**: the witness the construction above gives,
-or the first constraint of the context it cannot meet.  The context is read with the equations
-that make the instances of one step agree (`instanceEquations`). -/
-def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (List (StepD Sig)) := do
+/-- **How the trace under construction realizes the context**, as data: the value the
+construction gave each metavariable of the context (`tv`), and the time point of each of its
+slots: that of its class (`Built.points`).  A slot at which the context places nothing has no
+class, and is listed with no time point. -/
+def Built.realization (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation) :
+    Realization Sig :=
+  let cls := slotClasses ctx
+  { terms := (ctx.flatMap Constraint.termMetas).eraseDups.map fun m => (m, tv m)
+    times := (ctx.flatMap Constraint.timeMetas).eraseDups.filterMap fun t =>
+      (s.points.find? (·.1 == classRep cls t.val)).map fun p => (t, p.2) }
+
+/-- **The construction, run on a context with its certificate**: the trace under construction
+when the layout ends, with the time points of the classes it assembled, or the first constraint
+of the context it cannot meet.  The context is read with the equations that make the instances
+of one step agree (`instanceEquations`). -/
+def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (Built Sig) := do
   let ctx := instanceEquations ctx cert ++ ctx
   let T := registry.theory
   let tv := valuation registry ctx
@@ -949,7 +1050,23 @@ def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
           | .Fr t => some t
           | _ => none }
   let ((), s) ← (schedule env edges (sorted.length + 1) sorted).run {}
-  pure s.steps.reverse
+  pure s
+
+/-- **The trace of a context with its certificate**: the witness the construction above gives,
+or the first constraint of the context it cannot meet. -/
+def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (List (StepD Sig)) :=
+  (constructFrom registry D ctx cert).map (·.steps.reverse)
+
+/-- **The trace of a context, with how it realizes the context**: the witness of `buildFrom`,
+and the realization read off the same run of the construction (`Built.realization`).  The
+values of the metavariables are computed here, and not by `buildFrom`: each is a call of the
+valuation, which only a reader of the realization pays for.  The valuation is the
+construction's: that of the context with the equations between the instances of one step. -/
+def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
+  (constructFrom registry D ctx cert).map fun s =>
+    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations ctx cert ++ ctx)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
@@ -959,5 +1076,14 @@ def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry
     (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
   let cert ← certificate registry refs leaf
   buildFrom registry D leaf.ctx cert
+
+/-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`).
+Untrusted, like the trace: `Witness.realizesB` decides whether the trace realizes the leaf's
+context under the realization. -/
+def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
+    Except String (List (StepD Sig) × Realization Sig) := do
+  let cert ← certificate registry refs leaf
+  buildRealizedFrom registry D leaf.ctx cert
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -917,6 +917,51 @@ def witnessLiteral (tacticName : String) (sig registry : Expr) (w : Search.Witne
     MetaM Expr := do
   witnessE (← mkSymCtx tacticName sig registry) w
 
+/-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` is
+resolved in the registry's rule list. -/
+private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
+  | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
+  | .frPremise n s => do
+      return mkAppN (mkConst ``Constraint.frPremise) #[sc.sig, ← patE sc n, timeE s]
+  | .factInState F s => do
+      return mkAppN (mkConst ``Constraint.factInState) #[sc.sig, ← factE sc F, timeE s]
+  | .premiseAt F s => do
+      return mkAppN (mkConst ``Constraint.premiseAt) #[sc.sig, ← factE sc F, timeE s]
+  | .isFresh t => do
+      return mkAppN (mkConst ``Constraint.termCondition)
+        #[sc.sig, mkAppN (mkConst ``GTermCondition.isFresh) #[sc.tsig, ← patE sc t]]
+  | .isConst t => do
+      return mkAppN (mkConst ``Constraint.termCondition)
+        #[sc.sig, mkAppN (mkConst ``GTermCondition.isConst) #[sc.tsig, ← patE sc t]]
+  | .ruleAt rule s => do
+      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
+      return mkAppN (mkConst ``Constraint.ruleAt) #[sc.sig, ← symAt sc 3 rules rule, timeE s]
+  | .conclusionAt F s => do
+      return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
+
+/-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
+`tacticName` names the tactic in errors. -/
+def ctxLiteral (tacticName : String) (sig registry : Expr) (ctx : List Checker.ConstraintD) :
+    MetaM Expr := do
+  let sc ← mkSymCtx tacticName sig registry
+  return listE (mkApp (mkConst ``Constraint) sig) (← ctx.mapM (constraintE sc registry))
+
+/-- A realization the construction returns, rebuilt as a literal term (`Witness.Realization`). -/
+def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.RealizationD) :
+    MetaM Expr := do
+  let sc ← mkSymCtx tacticName sig registry
+  let termTy := mkApp (mkConst ``GTerm) sc.tsig
+  let termId := mkConst ``TermMetaId
+  let timeId := mkConst ``TimeMetaId
+  let nat := mkConst ``Nat
+  let prod := fun (α β : Expr) => mkAppN (mkConst ``Prod [Level.zero, Level.zero]) #[α, β]
+  let pair := fun (α β a b : Expr) =>
+    mkAppN (mkConst ``Prod.mk [Level.zero, Level.zero]) #[α, β, a, b]
+  let terms ← r.terms.mapM fun (m, t) => do return pair termId termTy (termIdE m) (← termE sc t)
+  let times := r.times.map fun (s, k) => pair timeId nat (timeE s) (natE k)
+  return mkAppN (mkConst ``Witness.Realization.mk)
+    #[sig, listE (prod termId termTy) terms, listE (prod timeId nat) times]
+
 /-- **The kernel evaluates the Boolean `e` to `true`**, with the time it takes, in milliseconds:
 its reducer alone, with no fallback (`kernelWhnf` has one). -/
 def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
