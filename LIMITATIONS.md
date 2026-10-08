@@ -437,6 +437,15 @@ unreduced check. Under a builtin theory the swapped normal form is renormalized
 forms when normalizing at the theory's symbols commutes, up to normalization, with
 every map that commutes with them (`GTheory.SwapLaw.theory`), which each builtin
 proves for its carriers, with ground equations through `GTheory.swapLaw_withGround`.
+Over xor a sum's normal form depends only on the parities of its summands'
+counts, so normalizing before or after the swap gives the same result
+(`Tamalean.Theories.Xor.Swap.swap_theory`, for every normalizer that is xor's at
+`⊕` and `0`, so for the ground layer over it too); xor cancels, and the walk takes
+the deconstruction steps of `KUOrigin.of_normalConstruction` before the covering
+rule. The LAK06 case study and three other models over xor (one with
+`builtins: xor, signing`) meet the requirements, and LAK06's
+`noninjectiveagreementTAG` holds against the full attacker
+(`Tamalean/Test/FullAttacker/Xor.lean`).
 MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
