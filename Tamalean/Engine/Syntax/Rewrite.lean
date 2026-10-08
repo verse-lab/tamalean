@@ -23,12 +23,13 @@ rules (`AttackerRules.kdApplyRules`), so a protocol author states axioms,
 never intruder rules.
 
 **Stage-1 limitation (no stuck terms).**  The term algebra remains free: terms
-are never rewritten, and destructor symbols are banned from every step's
-premises/actions/conclusions (`GProtocolRule.constructorOnly`, checked for both
-protocol- and attacker-role steps).  A "stuck" term such as `fst(x)` for
-non-pair `x` therefore never occurs in a trace, every trace term is
-constructor-built (hence in normal form), and attacker deducibility over such
-terms coincides with deduction modulo the supported convergent theory.
+are never rewritten, and destructor symbols are banned from the premises/actions/conclusions
+of every protocol rule (`GProtocolRule.constructorOnly`, part of `GProtocolRule.valid` for the
+protocol role) and of the default attacker's rules.  In a registry whose every rule is
+constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck" term such as `fst(x)` for
+non-pair `x` therefore never occurs in a trace, every trace term is constructor-built (hence in
+normal form), and attacker deducibility over such terms coincides with deduction modulo the
+supported convergent theory.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in

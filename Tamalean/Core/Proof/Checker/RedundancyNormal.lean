@@ -280,10 +280,10 @@ def normalConstructionCriterion (inT : Sig.FunSym → Bool) : GDetailedTrace Sig
 /-- Tamarin's deconstruction rule of the theory symbol `g` at its argument position `i`
 (`AttackerRules.kdTheoryRule`: `d_exp`, `d_xor`), as the default attacker has it. -/
 def AttackerRules.kdTheory (Sig : GProtocolSignature) (g : Sig.FunSym) (i : Nat)
-    (hg : Sig.isDestructor g = false) : GLawfulProtocolRule Sig where
+    (_hg : Sig.isDestructor g = false) : GLawfulProtocolRule Sig where
   rule := AttackerRules.kdTheoryRule Sig g i
   role := .attacker
-  valid := AttackerRules.kdTheoryRule_valid Sig g i hg
+  valid := AttackerRules.kdTheoryRule_valid Sig g i
 
 namespace NormalConstruction
 

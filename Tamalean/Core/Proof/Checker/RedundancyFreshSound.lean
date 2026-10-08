@@ -564,7 +564,7 @@ theorem dropped_spec (hr : Requirements registry) {st : GStep Sig}
     · -- the closure: a `KD` premise without fresh names carries the conclusion's metavariables
       obtain ⟨p, rfl, hpff⟩ := kdFreshFree_evalT hPf
       obtain ⟨c, rfl, hcff, hsub⟩ := hconc C hC
-      have hco := GProtocolRule.constructorOnly_of_valid st.lawfulRule.valid
+      have hco := hr.grounded.ruleConstructorOnly hmem
       simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
       have hpco : p.constructorOnly = true := by simpa using hco.1.1 _ hP
       have hcco : c.constructorOnly = true := by simpa using hco.2 _ hC

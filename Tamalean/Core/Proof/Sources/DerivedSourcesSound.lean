@@ -148,8 +148,8 @@ theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
     ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KU t ∉ R.rule.conclusions := by
   intro R hR t hmem
   have h1 : protoConcludesNoAttacker R = true := List.all_eq_true.mp h R hR
-  rw [protoConcludesNoAttacker] at h1
-  have h2 := List.all_eq_true.mp h1 (GFactPattern.KU t) hmem
+  rw [protoConcludesNoAttacker, Bool.and_eq_true] at h1
+  have h2 := List.all_eq_true.mp h1.2 (GFactPattern.KU t) hmem
   simp at h2
 
 /-- `protoConcludesNoAttacker` rules out `KD` conclusions (Bool → Prop). -/
@@ -158,9 +158,27 @@ theorem noKD_of_all {ps : List (GLawfulProtocolRule Sig)}
     ∀ R ∈ ps, ∀ t : Sig.GTermPattern, GFactPattern.KD t ∉ R.rule.conclusions := by
   intro R hR t hmem
   have h1 : protoConcludesNoAttacker R = true := List.all_eq_true.mp h R hR
-  rw [protoConcludesNoAttacker] at h1
-  have h2 := List.all_eq_true.mp h1 (GFactPattern.KD t) hmem
+  rw [protoConcludesNoAttacker, Bool.and_eq_true] at h1
+  have h2 := List.all_eq_true.mp h1.2 (GFactPattern.KD t) hmem
   simp at h2
+
+/-- `protoConcludesNoAttacker` asks the rule to be constructor-only (Bool → Prop). -/
+theorem constructorOnly_of_all {ps : List (GLawfulProtocolRule Sig)}
+    (h : ps.all protoConcludesNoAttacker = true) :
+    ∀ R ∈ ps, R.rule.constructorOnly = true := by
+  intro R hR
+  have h1 : protoConcludesNoAttacker R = true := List.all_eq_true.mp h R hR
+  rw [protoConcludesNoAttacker, Bool.and_eq_true] at h1
+  exact h1.1
+
+/-- **A standard registry is constructor-only**: the default attacker is
+(`AttackerRules.defaultAttackerRules_constructorOnly`), and so is every rule after it
+(`protoConcludesNoAttacker`). -/
+theorem _root_.Tamalean.Core.GRuleRegistry.StandardWith.constructorOnly
+    {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions) : registry.ConstructorOnly := by
+  obtain ⟨_, _, _, hrules, hps, _⟩ := hstd
+  exact GRuleRegistry.constructorOnly_of_default hrules (constructorOnly_of_all hps)
 
 /-- `axiomDeconWF` yields the single-carrier + variable-rhs Prop facts (Bool → Prop). -/
 private theorem deconWF_of_all {axms : List (GLawfulRewriteRule Sig.toGTermSignature)}
@@ -845,12 +863,13 @@ theorem kdPatternsOK_trivial (registry : GRuleRegistry Sig) :
     KDPatternsOK registry (fun _ => true) :=
   fun _ _ _ _ => rfl
 
-/-- Every rule of a registry is valid, hence constructor-only — so the old gate's class
-satisfies the `KD` promise unconditionally. -/
-theorem kdPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+/-- In a constructor-only registry (`GRuleRegistry.ConstructorOnly`; every standard registry is
+one) the old gate's class satisfies the `KD` promise. -/
+theorem kdPatternsOK_constructorOnly {registry : GRuleRegistry Sig}
+    (hreg : registry.ConstructorOnly) :
     KDPatternsOK registry GTermPattern.constructorOnly := by
   intro lr hlr p hp
-  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  have hco := hreg lr hlr
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   rcases hp with hp | hp
   · exact hco.1.1 _ hp
@@ -952,13 +971,13 @@ theorem kuPatternsOK_trivial (registry : GRuleRegistry Sig) :
     KUPatternsOK registry (fun _ => true) :=
   fun _ _ _ _ => rfl
 
-/-- Every rule of a registry is valid, hence constructor-only — so the old gate's class
-satisfies the `KU` promise unconditionally.  (This is why `kuApplyRules` ranging over
-constructors only is load-bearing.) -/
-theorem kuPatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+/-- In a constructor-only registry the old gate's class satisfies the `KU` promise.  (This is
+why `kuApplyRules` ranging over constructors only is load-bearing.) -/
+theorem kuPatternsOK_constructorOnly {registry : GRuleRegistry Sig}
+    (hreg : registry.ConstructorOnly) :
     KUPatternsOK registry GTermPattern.constructorOnly := by
   intro lr hlr p hp
-  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  have hco := hreg lr hlr
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   rcases hp with hp | hp
   · exact hco.1.1 _ hp
@@ -983,12 +1002,12 @@ theorem rulePatternsOK_trivial (registry : GRuleRegistry Sig) :
     RulePatternsOK registry (fun _ => true) :=
   fun _ _ F _ => okFact_trivial F
 
-/-- Every rule of a registry is valid, hence constructor-only — so the carrier-wide gate's
-class satisfies the promise unconditionally. -/
-theorem rulePatternsOK_constructorOnly (registry : GRuleRegistry Sig) :
+/-- In a constructor-only registry the carrier-wide gate's class satisfies the promise. -/
+theorem rulePatternsOK_constructorOnly {registry : GRuleRegistry Sig}
+    (hreg : registry.ConstructorOnly) :
     RulePatternsOK registry GTermPattern.constructorOnly := by
   intro lr hlr F hF
-  have hco := GProtocolRule.constructorOnly_of_valid lr.valid
+  have hco := hreg lr hlr
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   have hFco : F.constructorOnly = true := by
     rcases hF with hF | hF
@@ -1111,7 +1130,8 @@ theorem kd_extractable_of_out_law {registry : GRuleRegistry Sig} (hstd : registr
           ⟨(dt[p]'hp).lawfulRule, hrule, hshape⟩, hocc, rfl, hc_eq⟩
 
 /-- The anchoring lemma under the carrier-wide gate: the old gate yields `Structural`, whose
-class is `constructorOnly`, and every rule is constructor-only by validity. -/
+class is `constructorOnly`, and every rule of a standard registry is constructor-only
+(`GRuleRegistry.StandardWith.constructorOnly`). -/
 theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : registry.Standard)
     (hgate : anchorGate registry = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
@@ -1119,7 +1139,7 @@ theorem kd_extractable_of_out_gated {registry : GRuleRegistry Sig} (hstd : regis
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
       ∃ o, ReachableFactBefore registry dt i (GFact.Out o) ∧ Extractable registry o c :=
   kd_extractable_of_out_law hstd (structural_of_anchorGate hgate).patternLaw
-    (kdPatternsOK_constructorOnly registry) htr
+    (kdPatternsOK_constructorOnly (GRuleRegistry.StandardWith.constructorOnly hstd)) htr
 
 /-- The anchoring lemma under the **pattern-local** gate: the carrier is argument-wise at the
 symbols `argwise` admits (`ArgwiseAt`), and either the old gate holds or every `KD` pattern of
@@ -1236,7 +1256,7 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
   rcases hgate with ⟨hcs, hco⟩ | ⟨hkd, ht⟩
   · exact anchoredReceived_sound_law registry hstd
       (structural_of_anchorGate (anchorGate_of_constructorStructural hcs)).patternLaw
-      (kdPatternsOK_constructorOnly registry) t hco
+      (kdPatternsOK_constructorOnly (GRuleRegistry.StandardWith.constructorOnly hstd)) t hco
   · exact anchoredReceived_sound_law registry hstd (PatternLaw.ofSelf registry.theory)
       (kdPatternsOK_of_kdPatternsB hkd) t ht
 

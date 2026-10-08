@@ -1303,6 +1303,15 @@ def emitExposureSources (registry unions : String)
   emitCmd (s!"instance : Tamalean.Core.CertifiedSources [{source}] :=\n" ++
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; exact {ns}.tableSources_sound {args}⟩")
 
+/-- The registry's flag that every rule is constructor-only (`GRuleRegistry.constructorOnly`), set
+to `true` and proved once, here: the default attacker is constructor-only and the model's rules are
+protocol rules (`GRuleRegistry.rules_constructorOnly_of_default_protocol`).  The checker's gates
+then read a constant instead of checking every rule's patterns in every proof. -/
+def constructorOnlyFields : String :=
+  "  constructorOnly := true\n" ++
+  "  constructorOnly_sound := fun _ =>\n" ++
+  "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide)\n"
+
 /-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
 (`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
@@ -1340,10 +1349,10 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     s!"  RTheory.withGround baseRtheory groundRules (withDestructors_alienSubterm _ _ _ _) \
       ⟨by decide, by decide, by decide, by decide⟩")
   emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField)
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField ++ constructorOnlyFields)
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++
-    "  theory := GTheory.ofRTheory rtheory\n")
+    "  theory := GTheory.ofRTheory rtheory\n" ++ constructorOnlyFields)
   emitCmd ("instance : Tamalean.Core.ModuloTheory baseRegistry := \
     Tamalean.Core.ModuloTheory.ofCarrier baseRegistry baseRtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm) \
@@ -1541,7 +1550,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
         "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
     else "  theory := GTheory.ofRTheory rtheory\n"
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField)
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField ++ constructorOnlyFields)
   -- What this model's theorems are about: the equations, with the proof that the
   -- registry's normalizer decides exactly them.  `tamarinProperty` states
   -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.

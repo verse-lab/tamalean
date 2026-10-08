@@ -10,9 +10,9 @@ metavariable may be instantiated with an application at the wrong arity (`LIMITA
 normalizer is structural this file proves that every term of every reachable state and of
 every trace label is well-formed (`GTerm.wellFormed`):
 
-* `hgr` — the registry is variable-originating (`GRuleRegistry.Grounded`, decidable): every
-  metavariable of a conclusion or an action occurs in a premise, or is pinned to a fresh name
-  or a public constant by a side condition;
+* `hgr` — the registry is variable-originating and constructor-only (`GRuleRegistry.Grounded`,
+  decidable): every metavariable of a conclusion or an action occurs in a premise, or is pinned to
+  a fresh name or a public constant by a side condition, and no rule applies a destructor symbol;
 * `hstr` — the normalizer is structural (`GTheory.ConstructorStructural`): it fixes the atoms
   and is argument-wise at every symbol that is not a destructor, as the carrier of a model
   without an equational builtin or ground equations is.
@@ -266,8 +266,8 @@ theorem GTransition.conclusion_termsWellFormed (hstr : registry.theory.Construct
     ∀ f ∈ ra.conclusion, f.TermsWellFormed := by
   have hT : ra.theory = registry.theory := h.theory_eq
   exact GStep.conclusion_wellFormed (hT ▸ hstr)
-    (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid)
-    (GProtocolRule.wellFormed_of_valid ra.lawfulRule.valid) (hgr _ h.rule_mem) h.side
+    (hgr.ruleConstructorOnly h.rule_mem)
+    (GProtocolRule.wellFormed_of_valid ra.lawfulRule.valid) (hgr.rule h.rule_mem) h.side
     (h.premise_termsWellFormed hs)
 
 theorem GTransition.label_termsWellFormed (hstr : registry.theory.ConstructorStructural)
@@ -276,8 +276,8 @@ theorem GTransition.label_termsWellFormed (hstr : registry.theory.ConstructorStr
     ∀ a ∈ ra.label, a.TermsWellFormed := by
   have hT : ra.theory = registry.theory := h.theory_eq
   exact GStep.label_wellFormed (hT ▸ hstr)
-    (GProtocolRule.constructorOnly_of_valid ra.lawfulRule.valid)
-    (GProtocolRule.wellFormed_of_valid ra.lawfulRule.valid) (hgr _ h.rule_mem) h.side
+    (hgr.ruleConstructorOnly h.rule_mem)
+    (GProtocolRule.wellFormed_of_valid ra.lawfulRule.valid) (hgr.rule h.rule_mem) h.side
     (h.premise_termsWellFormed hs)
 
 /-- **The invariant is preserved by every transition.** -/

@@ -339,10 +339,11 @@ example : Refutation.Checker.ReductionEvidence.unions
 /-- The merges' requirement holds of the new rule: it concludes one `KD` and logs nothing. -/
 example : registry.kdDerivesB = true := by decide
 
-/-- The registry is variable-originating, fresh names come from `fr` alone, and it has the shape
-the producer classifications and the induction over attacker knowledge are stated for. -/
+/-- The registry is variable-originating and constructor-only, fresh names come from `fr` alone,
+and it has the shape the producer classifications and the induction over attacker knowledge are
+stated for. -/
 example : registry.Grounded :=
-  GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide)
+  GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide) (by decide)
 example : registry.frFromFreshB = true := by decide
 example : registry.StandardWith [] unionSymbols :=
   ⟨by decide, axioms, [R], rfl, by decide, by decide⟩

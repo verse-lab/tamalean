@@ -30,8 +30,8 @@ instance to agree.  A carrier that folds a model's `equations:` into itself give
 **destructor-free** terms, which is all a trace ever carries, provided
 
 * the carrier is **structural at constructors** (`constructorStructural`);
-* the registry is **variable-originating** (`groundedCert`), so a step's normalized
-  valuation is destructor-free at every meta a conclusion or an action can mention; and
+* the registry is **variable-originating and constructor-only** (`groundedCert`), so a step's
+  normalized valuation is destructor-free at every meta a conclusion or an action can mention; and
 * the **query** is constructor-built.
 
 Both of those are carrier-wide.  On a carrier that genuinely normalizes — the AC
@@ -69,11 +69,11 @@ are re-stated here rather than imported because `GRuleRegistry.groundedB` and
 `GTermPattern.argwiseAlong` are defined downstream of this file.
 -/
 
-/-- Variable origination for a whole registry.  Definitionally `GRuleRegistry.groundedB`
-(`GRuleRegistry.groundedCert_eq` in `RefutationChecker`), inlined because `GProtocolRule.grounded` is defined in
-a module that imports this one. -/
+/-- Variable origination and constructor-only rules for a whole registry.  Definitionally
+`GRuleRegistry.groundedB` (`GRuleRegistry.groundedCert_eq` in `RefutationChecker`), inlined because
+`GProtocolRule.grounded` is defined in a module that imports this one. -/
 def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all fun lr =>
+  (registry.rules.all fun lr =>
     (lr.rule.conclusions.flatMap GFactPattern.metas
         ++ lr.rule.actions.flatMap GActionPattern.metas).all fun m =>
       decide (m ∈ lr.rule.premises.flatMap GFactPattern.metas ∨
@@ -81,7 +81,8 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
           match c with
           | .isFresh (.metaVar m') => some m'
           | .isConst (.metaVar m') => some m'
-          | _ => none)
+          | _ => none))
+    && registry.constructorOnly
 
 /-! #### The pattern-local class
 
