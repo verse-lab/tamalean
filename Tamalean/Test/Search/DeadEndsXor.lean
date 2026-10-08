@@ -24,6 +24,7 @@ name, so it declines this one.  The failure names that fact and the source that 
 error: certify: no source for the attacker fact KU(h(xor(xor(~?2, ?3), ~?1))) at #10
   the source refinement for KU(?0) (#1 of the 1 in use) matches it but declines this context, and raw sources are refused for attacker facts (KD regresses without chain goals)
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
+  the leaf is not solved: attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #10: no step of the leaf concludes it, and no source case solved it
 attack extraction: no trace could be built from this leaf: KU(h(xor(xor(~1, ~2), ~3))) at #7: KU(~1) is not explained: no source case of the leaf derives it
 path from the goal (10 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0

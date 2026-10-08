@@ -1,0 +1,1037 @@
+import Tamalean.Test.Search.SolvedCheckHarness
+import Tamalean.Test.Search.LeafMoves
+import Tamalean.Test.Search.DeadEndsXor
+import Tamalean.Test.Attacker.XorGap
+import Tamalean.Test.Spthy.MinimalSpthy
+import Tamalean.Test.Attacker.UnionGap
+import Tamalean.Test.Redundancy.UnionElements
+import Tamalean.Test.Sources.MultisetSources
+import Tamalean.Test.Reuse.Lemmas
+import Tamalean.Examples.Minimal.Properties
+import Tamalean.Examples.Minimal.Pattern
+
+/-!
+# The solved check
+
+The solved check (`SolvedForm.firstFailure`, `Tamalean/Engine/Search/SolvedCheck.lean`) says when
+an open leaf of a failed search describes a non-redundant trace that the construction builds.
+This file has
+
+* **the conditions**, each on a small context built by hand: the context that passes, and one
+  context for each way a condition fails, with the failure the check returns;
+* **the check in the kernel**: `solvedB` is total and structural, and the kernel evaluates it;
+* **the check against the construction, on the corpus** (`solved_table`, of
+  `SolvedCheckHarness.lean`): every failing search of `certify` that the tests under
+  `Tamalean/Test/` pin, with a line for each open leaf: whether the check accepts it, and whether
+  the construction builds a trace from it, the kernel accepts the witness check of the trace,
+  the built-in criteria keep it, and it realizes the leaf.  Every leaf the check accepts has all
+  four, and no leaf the check rejects gives a trace.  Three of these searches are over multiset
+  union, outside the fragment the check is designed for: none of their leaves is solved;
+* **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
+  leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
+  solved; on a false one, the solved ones are exactly those with a trace;
+* **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
+  the same tables, and a leaf the search is stuck at, in which one step takes a fresh name
+  twice;
+* **a leaf that is not solved for a gap the search is known to have**, with the report of
+  `certify`: two consumers of one linear fact that a single step concludes, where the search's
+  move does not converge;
+* **two instances of one rule at one step** that no reduction of the search equates, and the
+  construction does: the check reads the leaf as the construction does, the leaf is solved, and
+  `certify` prints the attack.
+-/
+
+namespace Tamalean.Test.Search.SolvedCheck.Conditions
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Pattern
+
+private abbrev S := protocolSig
+
+/-- The data of MinimalPSK's criteria: the four built-in ones. -/
+private abbrev D : CriteriaData S :=
+  (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+
+/-- The first condition `ctx` fails, with the certificate `cert`. -/
+private def failure (ctx : Ctx S) (cert : Certificate S := {}) :
+    Option (SolvedForm.Failure S) :=
+  firstFailure registry D [] ctx cert
+
+private def ltI (a b : Nat) : Constraint S := Constraint.ltIdx ⟨a⟩ ⟨b⟩
+private def eqI (a b : Nat) : Constraint S := Constraint.eqIdx ⟨a⟩ ⟨b⟩
+private def isFreshC (p : TermPattern) : Constraint S := .termCondition (.isFresh p)
+
+/-- A source case with no ingredient, as an explanation of `F` at `#0`. -/
+private def explained (F : GFactPattern S) (derivation : Option DerivationShape) :
+    Certificate S :=
+  { explanations := [⟨F, ⟨0⟩, { description := "by hand", ingredientFacts := [], derivation }, 1⟩] }
+
+/-! ### A solved leaf
+
+The attacker knows a message he never sends: the negated lemma `KU(x) @ i ⇒ ∃ j. K(x) @ j` at
+its root.  `x` is a message variable that nothing constrains, so its `KU` is trivial, and the
+universal has no match.  The trace is `fr`, `gen_fresh`. -/
+
+private def knownUnsent : Ctx S :=
+  [.observed (.KU (mv 0)) ⟨0⟩, .formula (.allT ⟨1⟩ (.atom false (.action (.K (mv 0)) ⟨1⟩)))]
+
+#guard (failure knownUnsent).isNone
+#guard solvedB registry D [] knownUnsent {}
+#guard (buildFrom registry D knownUnsent {}).toOption.map (·.length) == some 2
+
+/-! ### Equations and sorts -/
+
+-- `?0 = h(?1)` defines `?0`, so `?0 = h(h(?1))` does not hold after the definitions
+#guard failure [Constraint.eqTerm (mv 0) (hashP (hashP (mv 1))),
+  Constraint.eqTerm (mv 0) (hashP (mv 1))] matches some (.equation ..)
+#guard failure [.formula (.atom false (.mEq (mv 0) (mv 0)))] matches some (.disequation ..)
+#guard failure [isFreshC (constP "c")] matches some (.sort _)
+-- a variable sorted fresh and public gets a public name
+#guard failure [isFreshC (mv 0), .termCondition (.isConst (mv 0))] matches some (.sort _)
+
+/-! ### Classes and instances -/
+
+#guard failure [.formula (.atom false (.tEq ⟨0⟩ ⟨1⟩)), eqI 1 2, eqI 0 2] matches
+  some (.sameSlot ..)
+
+/-- Two rules at two slots that a third identifies: the closer for two rules at one step reads
+one equality, and does not close this. -/
+private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk ⟨1⟩, eqI 0 2, eqI 1 2]
+
+#guard failure twoRules matches some (.twoRules ..)
+#guard !leafCloses registry twoRules
+
+/-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
+and `b`: the two instances cannot agree in their second parameter. -/
+private def twoInstances : Certificate S :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, constP "a", mv 2]⟩,
+      ⟨⟨0⟩, registerPsk, [mv 0, constP "b", mv 2]⟩] }
+
+#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] twoInstances matches
+  some (.twoInstances ..)
+
+/-- The same for two agents the leaf leaves open: the construction equates them, parameter by
+parameter (`instanceEquations`), and the check reads the context as the construction does. -/
+private def oneInstance : Certificate S :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
+
+#guard !(failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
+  some (.twoInstances ..))
+
+/-! ### The layout -/
+
+#guard failure [ltI 0 1, ltI 1 0] matches some (.cycle ..)
+#guard failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩))] matches some (.notBefore ..)
+-- decided: the context orders `#1` before `#0`
+#guard !(failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), ltI 1 0] matches some (.notBefore ..))
+-- `#2` between `#0` and `#1`, between which no step lies
+#guard failure [Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩, ltI 0 2, ltI 2 1] matches some (.between ..)
+
+/-! ### The steps' instances -/
+
+#guard failure [.ruleAt registerPsk ⟨0⟩] matches some (.noInstance ..)
+#guard failure [.premiseAt (.KU (mv 0)) ⟨0⟩] matches some (.notOfStep _)
+
+/-- `registerPsk` at `#0`, as the reduction that introduces the step records it. -/
+private def registered : Ctx S := matchedRuleBody registerPsk [] 0 ⟨0⟩
+private def registeredCert : Certificate S :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩] }
+
+-- the step alone is solved: its `Fr` premise is supplied by an inserted `fr`
+#guard (failure registered registeredCert).isNone
+-- a premise that is none of its instance's
+#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) registeredCert matches
+  some (.notOfStep _)
+-- an instance with an action the context does not record
+#guard failure (registered.filter fun c => !(c matches .formula _)) registeredCert matches
+  some (.unrecorded ..)
+
+/-! ### Supplies -/
+
+#guard failure [.factInState (.Out (mv 0)) ⟨0⟩] matches some (.unsupplied ..)
+
+/-- Two `registerPsk` steps that take one fresh name. -/
+private def twice : Ctx S := matchedRuleBody registerPsk [(⟨0⟩, mv 0)] 3 ⟨1⟩ ++ registered
+
+#guard failure twice { nodes := ⟨⟨1⟩, registerPsk, [mv 0, mv 4, mv 5]⟩ :: registeredCert.nodes }
+  matches some (.freshTwice ..)
+
+/-! ### Observed actions -/
+
+#guard failure (.observed (.ProtoAction .Finish []) ⟨0⟩ :: registered) registeredCert matches
+  some (.foreignAction ..)
+#guard failure [.observed (.ProtoAction .Finish []) ⟨0⟩] matches some (.actionWithoutStep ..)
+#guard failure [.formula (.atom false (.action (.KU (mv 0)) ⟨0⟩)), .observed (.KU (mv 0)) ⟨0⟩]
+  matches some (.negatedLogged ..)
+
+/-! ### Attacker facts -/
+
+-- a fresh name is no name of the attacker's own
+#guard failure [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] matches some (.unexplained ..)
+#guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] (explained (.KU (mv 0)) none)
+  matches some (.inexact ..)
+-- an application whose arguments are derived is constructed from them
+#guard (failure [.observed (.KU (hashP (mv 0))) ⟨0⟩]).isNone
+#guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩, isFreshC (mv 0)] matches
+  some (.unexplained ..)
+
+/-! ### Formulas -/
+
+#guard failure [.formula (.and .tt .tt)] matches some (.unopened _)
+-- a universal with a match
+#guard failure (.observed (.K (mv 0)) ⟨2⟩ :: knownUnsent) matches some (.uninstantiated _)
+#guard failure [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] matches
+  some (.unrecordedGuard _)
+#guard failure [.formula (.allT ⟨1⟩ (.atom false (.tLt ⟨1⟩ ⟨0⟩)))] matches some (.unguarded _)
+-- a seeded lemma is exempt
+#guard (firstFailure registry D [.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩))]
+  [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] {}).isNone
+
+/-! ### The criteria -/
+
+#guard failure [.observed (.KU (pairP (mv 0) (mv 1))) ⟨0⟩] matches some (.unsplit _)
+#guard failure [.factInState (.KD (constP "c")) ⟨0⟩]
+  (explained (.KD (constP "c")) (some (.extract []))) matches some (.kdWithoutFreshName ..)
+#guard failure [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] matches
+  some (.unmerged _)
+#guard failure [.factInState (.KD (mv 0)) ⟨0⟩] (explained (.KD (mv 0)) (some (.extract [])))
+  matches some (.kdOfVariable ..)
+-- without criteria, two loggings of one `KU` still fail: the construction derives it once
+#guard firstFailure registry {} [] [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] {}
+  matches some (.unmerged _)
+
+/-! ### The assembly -/
+
+-- a derivation that does not exist at the instance: a lift with nothing to lift
+#guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)]
+  (explained (.KU (mv 0)) (some .lift)) matches some (.blocked _)
+
+/-! ### Where the construction is laxer
+
+The construction also builds a trace from some leaves the check rejects.  It inserts an `fr`
+step for a built-in `Fresh` observed at a slot without a step, where the check wants the step:
+Tamarin solves that action goal by the `Fresh` rule.  No leaf of the searches below is of this
+kind. -/
+
+private def freshObserved : Ctx S := [.observed (.Fresh (mv 0)) ⟨0⟩]
+
+#guard failure freshObserved matches some (.actionWithoutStep ..)
+#guard (buildFrom registry D freshObserved {}).toOption.map (·.length) == some 1
+
+/-! ### In the kernel
+
+`solvedB` is a structural definition: the kernel evaluates it, here on the solved leaf above,
+with the criteria's data as the model's criteria give it. -/
+
+example : solvedB registry D [] knownUnsent {} = true := by decide +kernel
+
+example : solvedB registry D [] [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] {} = false := by
+  decide +kernel
+
+end Tamalean.Test.Search.SolvedCheck.Conditions
+
+/-! ## The corpus: every failing search of `certify` the tests pin
+
+The goal is the all-traces lemma whose search fails: for an exists-trace lemma, which `certify`
+proves by a trace, the lemma that its formula has no trace. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Minimal
+
+open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+
+set_option maxRecDepth 8000
+
+/-! `Tamalean/Test/Search/AttackExtraction.lean`: the attacker knows a name he never sends; an
+initiator starts a run no responder commits to; nonce secrecy without its escape, whose search
+has two solved leaves, the responder's and the initiator's; `executable`; and a nonce some
+initiator generates. -/
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
+  solved_table
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j := by
+  solved_table
+
+/--
+error: 7 open leaves
+  1. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #14): builds no (Psk(~10, ~11,
+~6), needed at #14, is not in the state: no step of the leaf supplies it)
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  3. not solved (supplies: no step supplies Psk(?13, ?14, ~?6) at #18): builds no (Psk(~13, ~14,
+~6), needed at #18, is not in the state: no step of the leaf supplies it)
+  4. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #20): builds no (Out(~6), needed
+at #17, is not in the state: no step of the leaf supplies it)
+  5. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  6. not solved (supplies: no step supplies Psk($?18, $?16, ~?6) at #26): builds no
+(Out(senc(pair($2, h(~2)), ~6)), needed at #11, is not in the state: no step of the leaf supplies
+it)
+  7. not solved (supplies: no step supplies Psk($?18, $?16, ?15) at #26): builds no
+(Out(senc(pair($2, h(~2)), ~15)), needed at #11, is not in the state: no step of the leaf supplies
+it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+  solved_table
+
+/--
+error: 5 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. not solved (supplies: no step supplies Psk(?11, ?12, ~?3) at #23): builds no (Out(~3), needed
+at #16, is not in the state: no step of the leaf supplies it)
+  3. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  4. not solved (supplies: no step supplies Psk($?13, $?11, ~?3) at #22): builds no
+(Out(senc(pair($2, h(~4)), ~3)), needed at #10, is not in the state: no step of the leaf supplies
+it)
+  5. not solved (supplies: no step supplies Psk($?13, $?11, ?10) at #22): builds no
+(Out(senc(pair($2, h(~4)), ~10)), needed at #10, is not in the state: no step of the leaf supplies
+it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
+  solved_table
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (.neg (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩)))) := by
+  solved_table
+
+/-! `Tamalean/Test/Search/DeadEnds.lean` and `AttackExtraction.lean`: out of fuel after three
+steps. -/
+
+/--
+error: 1 open leaf
+  1. not solved (supplies: no step supplies St_I_1(?0, ?5, ?1, ?7, ~?2) at #0), out of fuel: builds
+no (St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  solved_table 3
+
+/--
+error: 1 open leaf
+  1. not solved (supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #2), out of fuel: builds no
+(Setup_I(~0, ~1, ~2, ~3), needed at #2, is not in the state: no step of the leaf supplies it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
+  solved_table 3
+
+end Tamalean.Test.Search.SolvedCheck.Minimal
+
+/-! `Tamalean/Test/Search/LeafMoves.lean`: two producers for two consumers of one linear fact,
+and the lemma on which the move for an occurrence without a supplier does not converge; the two
+orders of two unrelated steps; two instances of one rule at one step. -/
+
+namespace Tamalean.Test.Search.LeafMoves.Twice
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by
+  solved_table
+
+/--
+error: 1 open leaf
+  1. not solved (supplies: no step supplies St($?0) at #1), out of fuel: builds no (St($A), needed
+at #1, is not in the state: no step of the leaf supplies it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  solved_table
+
+/-! **Two consumers of one linear fact that one step concludes.**  The lemma holds: with a
+single `Start`, two `Use` steps would consume the one `St` it concludes.  No fresh name
+identifies the two `Use` steps, and a linear fact has no edge here, so no reduction does.  The
+leaf is not solved (supplies), the search's move adds a `Start` each time, which the lemma's
+restriction identifies with the first, and the search runs out of fuel.  The report names the
+condition, and says that the move need not converge. -/
+
+/--
+error: certify: out of fuel: this path used up the fuel bound of 10 proof steps; the search's next
+move there: `chase St 2` — case-split the sources of St($?0) at #0
+  raise it (`certify 20`) or continue by hand
+  the leaf is not solved: supplies: no step supplies St($?0) at #0
+  more steps consume this linear fact than conclude it: with no fresh name to identify the steps
+that consume it, a `producerAt` adds a producer that the leaf can identify with one it has, and the
+search need not converge
+attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
+state: no step of the leaf supplies it
+path from the goal (13 steps):
+  1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
+  2. Used($?0) consumes St($?0) from the state → St($?0) at #0
+  3. Started(~?1) consumes Fr(~?1) from the state
+  4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
+  5. `origin Started` — the step that emitted Started(~?1) → Start at #2
+  6. the step that emitted Used($?0) at #1 → Use at #1
+  7. `chase St 1` — case-split the sources of St($?0) → Start at #4
+  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
+  9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
+  10. #2 and #4 are one step: equate their premises, actions and conclusions
+  11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
+  12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
+  13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #0  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+■ #5  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #6  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #2  [Fr(~?1) ?]
+■ #2 = #4  Start
+    consumes: Fr(~?1)
+    actions:  Started(~?1)
+    ⤷ before #1  [St($?0)]
+■ #1  Use
+    consumes: St($?0)
+    actions:  Used($?0)
+constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+  certify 10
+
+end Tamalean.Test.Search.LeafMoves.Twice
+
+namespace Tamalean.Test.Search.LeafMoves.Apart
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j := by
+  solved_table
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
+  solved_table
+
+end Tamalean.Test.Search.LeafMoves.Apart
+
+namespace Tamalean.Test.Search.LeafMoves.Quiet
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  solved_table
+
+end Tamalean.Test.Search.LeafMoves.Quiet
+
+/-! `Tamalean/Test/Search/DeadEnds.lean` and `DeadEndsXor.lean`: two models over xor, outside
+the fragment the check is designed for.  The frontend derives no sources for them, and each
+registers its own. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Xor
+
+open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
+
+set_option maxRecDepth 8000
+
+/-! The pair gap on the raw sources, which a model has when it registers none: no source case
+solves the attacker's knowledge of the secret. -/
+
+section Raw
+
+local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]⟩
+
+/--
+error: 1 open leaf
+  1. not solved (attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf
+concludes it, and no source case solved it): builds no (the step at #2 (isend): KU(~0) is not
+explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  solved_table
+
+end Raw
+
+/-! The pair gap with the sources its model registers (`Tamalean/Test/Attacker/XorGap.lean`),
+whose cases record derivations through xor: `certify` finds the attack there.  The rule has
+three `Fr` premises and two outputs, so two steps of it that the search identifies keep two
+instances, which the construction equates parameter by parameter
+(`SolvedForm.instanceEquations`); the check reads a leaf as the construction does.  The search
+leaves 407 leaves open, so the table is the summary of the sweep at the default fuel: one leaf
+is solved, the one with the attack. -/
+
+/--
+error:   fuel 26: 407 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 407 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : XorPairGap.secret_s := by
+  unfold XorPairGap.secret_s
+  solved_sweep 26 26
+
+/-! LAK06, whose source refines the attacker's knowledge of an honest fresh name only: nothing
+explains his knowledge of a hash. -/
+
+/--
+error: 1 open leaf
+  1. not solved (attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #10: no
+step of the leaf concludes it, and no source case solved it): builds no (KU(h(xor(xor(~1, ~2), ~3)))
+at #7: KU(~1) is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : Properties.noninjectiveagreementREADER := by
+  unfold Properties.noninjectiveagreementREADER
+  solved_table
+
+end Tamalean.Test.Search.SolvedCheck.Xor
+
+/-! `Tamalean/Test/Spthy/MinimalSpthy.lean`: the model read from `minimal.spthy`, on the raw
+sources alone. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Raw
+
+open Tamalean.Core Tamalean.Test.Spthy
+
+set_option maxRecDepth 8000
+
+local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
+
+/--
+error: 1 open leaf
+  1. not solved (attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step
+of the leaf concludes it, and no source case solved it): builds no (the step at #5 (isend): KU(~9)
+is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
+  unfold MinimalExample.Lemmas.runningImpliesFreshLemma
+  solved_table
+
+end Tamalean.Test.Search.SolvedCheck.Raw
+
+/-! `Tamalean/Test/Attacker/UnionGap.lean`, `Tamalean/Test/Redundancy/UnionElements.lean` and
+`Tamalean/Test/Sources/MultisetSources.lean`: three models over multiset union, outside the
+fragment the check is designed for.  They have an equational builtin, and their criteria have
+union elements, which is no condition of the check; "non-redundant" is the verdict of the
+built-in criteria on the trace (`Witness.nonRedundantB`), which does not decide union elements
+either.  Their sources are the exposure analysis's, whose cases record no derivation, so a leaf
+that uses one builds no trace.  No leaf is solved, also on the searches cut short: at every
+fuel the one open leaf is rejected. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Multiset
+
+open Tamalean.Core
+
+set_option maxRecDepth 8000
+
+/-! `secret_s` of the union gap, which Tamarin falsifies: the search identifies the two steps of
+`R` that take the name and chases the `Fr` premise of each, and the two `fr` steps that generate
+the name are not identified. -/
+
+/--
+error: 1 open leaf
+  1. not solved (supplies: the steps at #6 and #5 both take the fresh name ~?0): builds no (the
+step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which
+records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
+  unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
+  solved_table
+
+/--
+error:   fuel 0 to 26: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 27 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
+  unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
+  solved_sweep 0 26
+
+/-! A part of a union known before it, over non-redundant traces: the negated lemma's universal
+is guarded by `KU`, which the check does not decide.  The trace built from the leaf constructs
+the union from its parts, so it logs `KU(x)` first and is no violation. -/
+
+/--
+error: 1 open leaf
+  1. not solved (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in
+`Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record
+them): builds yes, checks no, non-redundant yes, realizes no (no time points satisfy the
+orderings)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example :
+    ModuloTheory.HoldsNonRedundant Tamalean.Test.Redundancy.UnionElements.registry
+      (tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
+  solved_table
+
+/-! `secret_s` of the multiset secrecy model, which Tamarin verifies: the attacker's `KU(~s)` is
+solved only by an exposure case without a derivation.  And the model's `key_secret`, which
+`certify` proves: no leaf of a search cut short is solved. -/
+
+/--
+error: 1 open leaf
+  1. not solved (attacker facts: KU(~?0) at #2 was solved by the source case "Send outputs it",
+which records no derivation): builds no (the step at #2 (isend): unverifiable: KU(~0) at #2 was
+solved by the source case "Send outputs it", which records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
+  unfold Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s
+  solved_table
+
+/--
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 6 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+set_option maxHeartbeats 2000000 in
+example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret := by
+  unfold Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret
+  solved_sweep 0 26
+
+end Tamalean.Test.Search.SolvedCheck.Multiset
+
+/-! ## Searches cut short
+
+A search stopped at a fuel value leaves the leaves of a search in progress open: contexts with
+a premise not yet chased, a universal not yet instantiated, two steps not yet merged.  Every
+fuel value from 0 to 26 is one search.  The lemmas that hold have no trace that violates them,
+so none of their leaves may be solved: nonce secrecy, with and without a seeded lemma, and the
+initiator's injective agreement.  The false ones have solved leaves from the fuel at which the
+search first completes one, and at every fuel the solved leaves are those with a trace. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.Sweep
+
+open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
+
+set_option maxRecDepth 8000
+set_option maxHeartbeats 2000000
+
+/--
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 9: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10 to 11: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 13: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 14: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 15 to 18: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 19: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 20 to 26: the search finds a plan
+in all: 39 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  solved_sweep 0 26
+
+/--
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  solved_sweep 0 26 with [secrecyKU]
+
+/--
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 8 to 9: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11 to 26: the search finds a plan
+in all: 14 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  solved_sweep 0 26
+
+/--
+error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4 to 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9 to 11: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 13: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 14: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 15 to 16: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 17: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 18: 7 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 19 to 22: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 23 to 26: 7 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 115 open leaves, 29 solved, 29 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+  solved_sweep 0 26
+
+/--
+error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 12: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 13: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 14: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 15: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 16 to 18: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 19 to 20: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 21: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 22 to 26: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 85 open leaves, 26 solved, 26 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
+  solved_sweep 0 26
+
+end Tamalean.Test.Search.SolvedCheck.Sweep
+
+/-! ## A model of its own
+
+A key, a message encrypted under it that pairs two fresh names, a rule that leaks the key, and
+a rule that accepts a hash of a pair.  The attacks decrypt, project and hash. -/
+
+namespace Tamalean.Test.Search.SolvedCheck
+
+open Tamalean.Core.Frontend
+
+tamarin_theory Vault
+functions: h/1, senc/2, sdec/2, pair/2, fst/1, snd/1
+equations:
+  fst(<x, y>) = x,
+  snd(<x, y>) = y,
+  sdec(senc(m, k), k) = m
+rule Key:
+  [ Fr(~k) ]
+  --[ Key(~k) ]->
+  [ !Key(~k) ]
+rule Send:
+  [ !Key(k), Fr(~m), Fr(~n) ]
+  --[ Sent(~m, ~n) ]->
+  [ Out(senc(<~m, ~n>, k)) ]
+rule Leak:
+  [ !Key(k) ]
+  --[ Leaked(k) ]->
+  [ Out(k) ]
+rule Accept:
+  [ In(h(<x, y>)) ]
+  --[ Accepted(x, y) ]->
+  [ ]
+end
+
+end Tamalean.Test.Search.SolvedCheck
+
+namespace Tamalean.Test.Search.SolvedCheck.Vault
+
+open Tamalean.Core
+
+set_option maxRecDepth 8000
+set_option maxHeartbeats 2000000
+
+/-! The first component of the pair is not secret: the key leaks, and the attacker decrypts and
+projects.  Nor is the hash of the second, which he builds from it. -/
+
+/--
+error: 2 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. not solved (supplies: the step at #6 takes the fresh name ~?0 twice): builds no (the step at #6
+(Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(m) @ #j) := by
+  solved_table
+
+/--
+error:   fuel 0 to 10: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 13: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 14 to 26: 2 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 44 open leaves, 13 solved, 13 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(h(n)) @ #j) := by
+  solved_sweep 0 26
+
+/-! `Accept` takes a hash the attacker builds from two names of his own. -/
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x y #i. Accepted(x, y) @ #i ==> Ex #j. Sent(x, y) @ #j := by
+  solved_table
+
+/-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
+
+/--
+error:   fuel 0 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10 to 11: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 26: the search finds a plan
+in all: 16 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : tamarinProperty All m n #i. Sent(m, n) @ #i
+    ==> not (Ex #j. K(m) @ #j) | (Ex k #r. Leaked(k) @ #r) := by
+  solved_sweep 0 26
+
+/-! **A leaf the search is stuck at.**  The pair of the two names, swapped, is not secret
+either, and the search does not find that attack: it needs the attacker's knowledge of three
+fresh names, and the search chases a fact of one shape twice on a path (`chaseBound`).  Its
+other leaf takes the second name of one `Send` for the first name of another, which identifies
+the two steps and then the two names: one `Send` that takes one fresh name twice.  No trace has
+such a step, and no closer of the checker sees it.  The check does: the leaf is not solved, the
+search has no move for it, and the report of `certify` says that it is stuck there, and why. -/
+
+/--
+error: 2 open leaves
+  1. not solved (attacker facts: nothing explains KU(~?1), needed at #6: no step of the leaf
+concludes it, and no source case solved it): builds no (KU(~1) at #4: KU(~1) is not explained: no
+source case of the leaf derives it)
+  2. not solved (supplies: the step at #12 takes the fresh name ~?0 twice): builds no (the step at
+#12 (Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
+  solved_table
+
+/--
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
+(supplies: the step at #12 takes the fresh name ~?0 twice)
+  a known gap: no closer sees one `Fr` fact consumed at two premises of one step
+attack extraction: no trace could be built from this leaf: the step at #12 (Send): Send cannot fire:
+it consumes Fr(~0) 2 times, and the state has it 1 times (and none of the other 1 open leaf gives
+one)
+path from the goal (20 steps):
+  1. open the witness of (∃#1. K(pair(~?0, ~?0)) @ #1) → K(pair(~?0, ~?0)) @ #2
+  2. K(pair(~?0, ~?0)) consumes KU(pair(~?0, ~?0)) from the state → KU(pair(~?0, ~?0)) at #2
+  3. KU(pair(~?0, ~?0)) at #2 was logged earlier
+  4. split KU(pair(~?0, ~?0)) at #3 into its components' KU, earlier
+  5. Sent(~?0, ~?0) consumes Fr(~?0) from the state
+  6. Sent(~?0, ~?0) consumes Fr(~?0) from the state
+  7. `origin K` — the step that emitted K(pair(~?0, ~?0)) → isend at #2
+  8. `origin Sent` — the step that emitted Sent(~?0, ~?0) → Send at #0
+  9. KU(~?0) logged at #4 is known after it → KU(~?0) at #6
+  10. KU(~?0) logged at #5 is known after it → KU(~?0) at #8
+  11. `chase KU 1` — case-split the sources of KU(~?0) → case 2 of 3: Out(senc(pair(~?0, ~?0), ~?2))
+at #10, KU(~?2) at #11
+  12. `chase Out` — case-split the sources of Out(senc(pair(~?0, ~?0), ~?2)) → case 1 of 2: Send at
+#12
+  13. `collide 0` — the two consumers of Fr(~?0) coincide
+  14. #12 and #0 are one step: Out(senc(pair(~?4, ~?0), ~?2)) = Out(senc(pair(~?0, ~?1), ~?2)) →
+senc(pair(~?0, ~?0), ~?2) = senc(pair(~?0, ~?0), ~?2)
+  15. KU(~?0) logged at #4 and #5: one step, #4 = #5 → #4 = #5
+  16. `chase Key 1` — case-split the sources of Key(~?2) → Key at #13
+  17. `chase KU 1` — case-split the sources of KU(~?2) → Out(~?2) at #14
+  18. `chase Out 1` — case-split the sources of Out(~?2) → Leak at #15
+  19. `chase Fr 1` — case-split the sources of Fr(~?2) → fr at #16
+  20. `chase Fr 3` — case-split the sources of Fr(~?0) → fr at #17
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #4 = #5  KU(~?0)
+    ⤷ before #8  [KU(~?0) ?]
+    ⤷ before #6  [KU(~?0)]
+    ⤷ before #3
+■ #15  Leak
+    consumes: Key(~?2)
+    actions:  Leaked(~?2)
+    ⤷ before #14  [Out(~?2)]
+■ #16  fr
+    actions:  FreshBuiltin(~?2)
+    ⤷ before #13  [Fr(~?2)]
+■ #17  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0)]
+■ #3  KU(pair(~?0, ~?0))
+    ⤷ before #2  [KU(pair(~?0, ~?0))]
+■ #6  ?
+    in state: KU(~?0)
+■ #13  Key
+    consumes: Fr(~?2)
+    actions:  Key(~?2)
+    ⤷ before #0  [Key(~?2)]
+■ #14  ?
+    in state: Out(~?2)
+    ⤷ before #11  [KU(~?2)]
+■ #0 = #12  Send
+    consumes: Key(~?2), Fr(~?0)
+    actions:  Sent(~?0, ~?0)
+    ⤷ before #10  [Out(senc(pair(~?0, ~?0), ~?2))]
+■ #2  isend
+    consumes: KU(pair(~?0, ~?0))
+    actions:  K(pair(~?0, ~?0))
+■ #11  ?
+    in state: KU(~?2)
+    ⤷ before #8  [KU(~?0) ?]
+■ #10  ?
+    in state: Out(senc(pair(~?0, ~?0), ~?2))
+    ⤷ before #8  [KU(~?0) ?]
+■ #8  ?
+    in state: KU(~?0)
+constraints: (∀#9. (#5 ≮ #9 ∨ #9 ≮ #8)); (∀#7. (#4 ≮ #7 ∨ #7 ≮ #6)); (∃#1. K(pair(~?0, ~?0)) @ #1)
+1 other open leaf, in the search's order:
+  - the chase bound withholds KU(~?1) at #6: facts of its shape were chased 2 times on this path
+already (chaseBound = 2)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
+  certify
+
+end Tamalean.Test.Search.SolvedCheck.Vault
+
+/-! ## Two instances of one rule at one step
+
+A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
+their equality: two instances of `R` at one step.  A context records that a fact is a premise of
+a step, not which one, so `instanceEq` equates neither `In` of one instance with an `In` of the
+other (the rule has two patterns either can be an instance of), and the leaf keeps two
+instances.  Tamarin unifies them position by position, and so does the trace's construction,
+parameter by parameter (`SolvedForm.instanceEquations`).  The check reads the leaf as the
+construction does: the leaf is solved, and `certify` prints the attack. -/
+
+namespace Tamalean.Test.Search.SolvedCheck
+
+open Tamalean.Core.Frontend
+
+tamarin_theory TwoIn
+rule R:
+  [ Fr(~n), In(x), In(y) ]
+  --[ Act(~n) ]->
+  [ ]
+end
+
+end Tamalean.Test.Search.SolvedCheck
+
+namespace Tamalean.Test.Search.SolvedCheck.TwoIn
+
+open Tamalean.Core
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
+although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  solved_table
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a
+trace of the model that violates the lemma
+attack trace (8 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+  2. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  3. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
+  4. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
+  5. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  6. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+  certify
+
+end Tamalean.Test.Search.SolvedCheck.TwoIn

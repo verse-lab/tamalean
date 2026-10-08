@@ -506,11 +506,14 @@ theorem part_before_union_nonRedundant :
 /-!
 `certify` does not prove it: the search splits a union on the parts that denote elements, and
 `x` and `y` have no sort, so the split adds nothing.  The `KU` of a union is no goal of its own,
-as in Tamarin, so nothing is left to do.
+as in Tamarin, so nothing is left to do.  The report says that the search is stuck: the negated
+lemma's universal is guarded by `KU`, which the solved check does not decide, and the search has
+no move for it.
 -/
 
 /--
-error: certify: nothing left to do on this branch: no goal the search tracks is open or blocked
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
+  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`); the model has an equational builtin; the criteria are not the four built-in ones
 -/
 #guard_msgs (substring := true) in
 set_option maxRecDepth 8000 in

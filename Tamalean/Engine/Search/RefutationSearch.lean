@@ -2139,8 +2139,9 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
 /-! ## Search outcome
 
 A search that fails returns every leaf it could not close, with the path of moves that led
-there.  Why each is a dead end — a missing source, a bound, the fuel, or nothing left to do — is
-the goal table's to say (`SearchGoals`), which reads the gates of the move generators above; the
+there.  Whether a leaf is solved is the solved check's to say (`SolvedCheck`), and what keeps the
+search from a leaf that is not — a missing source, a bound, the fuel, or nothing it has a move
+for — the goal table's (`SearchGoals`), which reads the gates of the move generators above; the
 report names the most telling one. -/
 
 /-- One step of a path from the root: the move taken at `ctx`, and which of its `cases`
@@ -2487,7 +2488,7 @@ Each asks the search, compiled, what to do at its leaf, and puts only the answer
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionPrunedR_step`, or a plan, which it checks with `checkPlanR_sound`.  The answers are
 encoded (`Checker.RedD`, `Checker.PlanD`) here and, with the reports of their dead ends, in
-`SearchGoals` (`nodeStep`, `outlineData`) and `SolvedForm` (`certifyData`). -/
+`SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one: the checker's leaf closer, or
 else the closing suffix. -/
