@@ -45,6 +45,10 @@ A step is added only if it fires in the state built so far, so a failure names t
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
 case explains, a case that records no derivation, a fresh name two steps consume.
 
+**Nodes.**  The construction reads a context through its expansion (`readCtx`, `Ctx.expand`), as
+the search does: a step a node records is read as one recorded loosely, with the node's instance
+as its instance (`Certificate.withNodes`).
+
 **The realization.**  `buildRealized` returns, with the witness of `build`, how it realizes the
 leaf's context, as data (`Witness.Realization`): the value the valuation gives each metavariable
 of the context, and the **time point** of each of its slots, which is that of the slot's class,
@@ -245,6 +249,16 @@ def paramPatterns (lr : GLawfulProtocolRule Sig) (subst : TermMetaId → Sig.GTe
     List Sig.GTermPattern :=
   (List.range (metaCeil (lr.rule.params ++ lr.rule.metas))).map fun k => subst ⟨k⟩
 
+/-- **The certificate with the instances the context's nodes give**: a node (`Constraint.node`)
+is a step's rule and its instance, so each is a node of the certificate, after those its path
+recorded.  The conditions of the solved check and the construction read every other fact of a
+node through the context's expansion (`readCtx`), and its instance from here. -/
+def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate Sig :=
+  { cert with
+    nodes := cert.nodes ++ ctx.filterMap fun c => match c with
+      | .node s n => some ⟨s, n.rule, paramPatterns n.rule n.σ⟩
+      | _ => none }
+
 /-- `producerBranches`, each branch with the instance of its rule. -/
 def producerBranchesA (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
@@ -429,15 +443,14 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
     · cases h
 
 /-- What the step `st` of a path adds to the certificate, `child` being the context its case
-leads to: the annotation of the `st.case`-th of the branches that pruning leaves
-(`checkReductionPruned`). -/
+leads to: the annotation of the `st.case`-th of the branches that the search's pruning leaves
+(`prunedCase`, as `prunedCases` prunes). -/
 def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Annotation Sig)) :=
   match annotatedBranches registry refs st.ctx st.move with
   | none => .ok none
   | some brs =>
-      let kept := brs.filter fun br =>
-        !checkCloserF registry.theory.freshSafe br.2 .contra registry.theory.constructorStructural
+      let kept := brs.filter fun br => !prunedCase registry br.2
       match kept[st.case]? with
       | some (a, c) =>
           if c.length == child.length then .ok (some a)
@@ -1036,10 +1049,13 @@ def Built.realization (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation) :
 
 /-- **The construction, run on a context with its certificate**: the trace under construction
 when the layout ends, with the time points of the classes it assembled, or the first constraint
-of the context it cannot meet.  The context is read with the equations that make the instances
-of one step agree (`instanceEquations`). -/
+of the context it cannot meet.  The context is read through its expansion (`readCtx`), with the
+instances its nodes give (`Certificate.withNodes`), and with the equations that make the
+instances of one step agree (`instanceEquations`). -/
 def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : Except String (Built Sig) := do
+  let cert := cert.withNodes ctx
+  let ctx := readCtx ctx
   let ctx := instanceEquations ctx cert ++ ctx
   let T := registry.theory
   let tv := valuation registry ctx
@@ -1070,11 +1086,15 @@ def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
 and the realization read off the same run of the construction (`Built.realization`).  The
 values of the metavariables are computed here, and not by `buildFrom`: each is a call of the
 valuation, which only a reader of the realization pays for.  The valuation is the
-construction's: that of the context with the equations between the instances of one step. -/
+construction's: that of the context's expansion with the equations between the instances of one
+step.  The realization is of the context as it is: of the metavariables and the slots of its
+nodes too, which `Witness.realizesB` reads. -/
 def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
+  let read := readCtx ctx
+  let cert' := cert.withNodes ctx
   (constructFrom registry D ctx cert).map fun s =>
-    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations ctx cert ++ ctx)))
+    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations read cert' ++ read)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot

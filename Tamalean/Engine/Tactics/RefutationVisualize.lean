@@ -219,7 +219,7 @@ def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   -- gated this way — see `Search.hasProducerAt` — so this only prunes the
   -- listing, and only when no occurrence of the fact is still open.
   let solved := fun (F : GFactPattern Sig) =>
-    let occs := (Search.factInStateList ctx).filter (·.1 == F)
+    let occs := (Search.factInStateList (Search.readCtx ctx)).filter (·.1 == F)
     !occs.isEmpty && occs.all fun (F', s) => Search.hasProducerAt ctx F' s
   let moves := (Search.acceptedMoves registry refs D ctx {}).filter fun m =>
     match m.1 with
