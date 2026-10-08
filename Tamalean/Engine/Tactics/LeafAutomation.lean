@@ -411,6 +411,9 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/
 private def adjacency? (c : Expr) : MetaM (Option (Expr × Expr)) := do
+  -- a context written by hand may name the adjacency by its definition
+  let c ← if c.isAppOfArity ``Checker.Constraint.adjacent 4 then
+      pure ((← unfoldDefinition? c).getD c) else pure c
   let some (k, a, k', k'', b') ← (do
       match_expr c with
       | Constraint.formula _ φ =>
@@ -443,6 +446,15 @@ private def adjacency? (c : Expr) : MetaM (Option (Expr × Expr)) := do
 /-- Assert `name : ty := pf` in `g` and introduce it. -/
 private def assertIntro (g : MVarId) (name : Name) (ty pf : Expr) : MetaM MVarId := do
   return (← (← g.assert name ty pf).intro1P).2
+
+private unsafe def evalRuleNameImpl (e : Expr) : MetaM (Option String) := do
+  try return some (← evalExpr String (mkConst ``String) e) catch _ => return none
+
+/-- A rule's name that the kernel's evaluation leaves no literal (one built from a symbol's, such
+as `ku_senc`), computed by the compiled code; the kernel checks the equation the prelude states
+with it by evaluation. -/
+@[implemented_by evalRuleNameImpl]
+private def evalRuleName (_e : Expr) : MetaM (Option String) := return none
 
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
 `ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
@@ -494,7 +506,8 @@ def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
         | some v => pure v
         | none => do
             let v ← kernelWhnf nameE
-            let v := if let .lit (.strVal _) := v then some v else none
+            let v ← if let .lit (.strVal _) := v then pure (some v)
+              else pure ((← evalRuleName nameE).map mkStrLit)
             cache.ruleNames.modify (·.insert rule v)
             pure v
       if let some v := lit? then
