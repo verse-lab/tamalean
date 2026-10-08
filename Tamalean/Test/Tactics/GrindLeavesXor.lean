@@ -11,8 +11,9 @@ Every leaf of the plans `certify` finds for the xor lemmas of the tests closes i
 (`#grind_leaves`); they need no more than the translation lemmas, so xor's lemmas are pinned on
 leaves stated by hand over LAK06's model, with the facts of its instance as hypotheses: sums
 distinct by a summand's multiplicity modulo 2 (`~a ⊕ ~b` is not `~a ⊕ ~c`, not `zero`, not a third
-name) and equal by association and order (the AC module).  Each `fail_if_success` pins that the
-lemmas are needed, and the last one what they do not decide: an equality by nilpotence.
+name), equal by association and order (the AC module), and equal by nilpotence or the unit (a
+sum's polynomial over `BitVec 1`, in `grind`'s ring solver of characteristic 2).  Each
+`fail_if_success` pins that the lemmas are needed.
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesXor
@@ -58,23 +59,41 @@ theorem not_zero_nor_third (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv 
   fail_if_success grind only [tamalean_leaf, tamalean_ac]
   grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
 
-/-- `(a ⊕ b) ⊕ c` and `a ⊕ (c ⊕ b)` are one sum. -/
+/-- `(a ⊕ b) ⊕ c` and `a ⊕ (c ⊕ b)` are one sum, by the AC module (the polynomials of
+`tamalean_xor` decide it too). -/
 theorem assoc_comm (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
     [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
     (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨3⟩]) =
       N (.func Fun.xor [nv ⟨1⟩, N (.func Fun.xor [nv ⟨3⟩, nv ⟨2⟩])])) : False := by
-  fail_if_success grind only [tamalean_leaf, tamalean_xor]
-  grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
+  fail_if_success grind only [tamalean_leaf]
+  grind only [tamalean_leaf, tamalean_ac]
 
-/-- `(a ⊕ b) ⊕ b` and `a` are one sum by nilpotence, which these lemmas do not decide. -/
-example (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
+/-- `(a ⊕ b) ⊕ b` and `a` are one sum, by nilpotence: the sums' polynomials over `BitVec 1` are
+equal (`Xor.xpoly`, characteristic 2), and a normal form is determined by its polynomial. -/
+theorem nilpotence (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
     [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
-    (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨2⟩]) = nv ⟨1⟩) :
-    True := by
-  fail_if_success (exfalso; grind only [tamalean_leaf, tamalean_xor, tamalean_ac])
-  trivial
+    (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨2⟩]) = nv ⟨1⟩) : False := by
+  fail_if_success grind only [tamalean_leaf, tamalean_ac, -Tamalean.Theories.Xor.xor_xpoly]
+  grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
+
+/-- `a ⊕ zero` and `a` are one sum, by the unit. -/
+theorem unit (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
+    (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
+    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (h : ¬ N (.func Fun.xor [nv ⟨1⟩, N (.func Fun.zero [])]) = nv ⟨1⟩) : False := by
+  grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
+
+/-- `(a ⊕ b) ⊕ (c ⊕ a)` and `c ⊕ b`, against a negated universal over a logged action. -/
+theorem four_summands (nv : protocolSig.TermValuation) (dt : GDetailedTrace protocolSig)
+    (hnv : ∀ x, N (nv x) = nv x)
+    (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
+    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (h1 : dt.actionAtIdx (.KU (N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]),
+      N (.func Fun.xor [nv ⟨3⟩, nv ⟨1⟩])]))) 4)
+    (h2 : ∀ k, ¬ dt.actionAtIdx (.KU (N (.func Fun.xor [nv ⟨3⟩, nv ⟨2⟩]))) k) : False := by
+  grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
 
 /--
 info: 'Tamalean.Test.Tactics.GrindLeavesXor.not_zero_nor_third' depends on axioms: [propext, Classical.choice, Quot.sound]

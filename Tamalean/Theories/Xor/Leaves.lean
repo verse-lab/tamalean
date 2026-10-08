@@ -14,8 +14,11 @@ uninterpreted function.  The sum is associative and commutative, with the unit `
   `Bag.count_xflat_Nm_xor`), a fresh name is one summand, `zero` none.  So `~a ⊕ ~b` is not
   `~a ⊕ ~c`, not `zero`, and not a third name `~c`, by `grind`'s arithmetic;
 * two sums are **equal** by association and order: `grind`'s AC module, on the normal form of `⊕`
-  (`Leaf.opN`, `Leaf.ACAt`).  An equality that needs nilpotence or the unit, such as
-  `(a ⊕ b) ⊕ b` against `a`, is not decided here.
+  (`Leaf.opN`, `Leaf.ACAt`); and by nilpotence or the unit, such as `(a ⊕ b) ⊕ b` against `a`:
+  a sum's summands as a polynomial over `BitVec 1` (`xpoly`, in the commutative ring of
+  characteristic 2 `XPoly`, where `x + x = 0`) is the sum of its parts' polynomials
+  (`xor_xpoly`), and a normal form is determined by its polynomial (`xor_xpoly_inj`), so
+  `grind`'s ring solver decides the equality.
 
 Everything reads the carrier through one fact, `XorCarrier T xr zr`, which the carrier the
 frontend builds for an xor model satisfies (`xorCarrier_withDestructors`).  `leafTheory`
@@ -41,6 +44,10 @@ structure XorCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
     (xflat xr zr (T.normTerm (.func xr [a, b]))).count u =
       ((xflat xr zr (T.normTerm a)).count u + (xflat xr zr (T.normTerm b)).count u) % 2
   le_one : ∀ t u : Sig.GTerm, (xflat xr zr (T.normTerm t)).count u ≤ 1
+  ext : ∀ s t : Sig.GTerm,
+    (∀ u, (xflat xr zr (T.normTerm s)).count u = (xflat xr zr (T.normTerm t)).count u) →
+      T.normTerm s = T.normTerm t
+  zero : T.normTerm (.func zr []) = .func zr []
   fresh : ∀ k, T.normTerm (.fresh k) = .fresh k
   const : ∀ c, T.normTerm (.const c) = .const c
 
@@ -56,6 +63,11 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
     (fun s t hst => (RTheory.rNorm_isNormalizingFor _ s t).mp hst)
   count a b u := Bag.count_xflat_Nm_xor xr zr D hd a b u
   le_one t u := Bag.count_xflat_Nm_le_one xr zr D hd t u
+  ext _ _ h := Bag.Nm_eq_of_count_eq xr zr D hd h
+  zero := by
+    show norm (destrTop (xorTheory xr zr) D) (.func zr []) = _
+    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ _ hd (by simp [xorTheory]))]
+    simp [xorTheory, xorTop]
   fresh _ := rfl
   const _ := rfl
 
@@ -157,5 +169,113 @@ theorem xor_count_func (_h : XorCarrier T xr zr) {g : Sig.FunSym} (hx : g ≠ xr
 grind_pattern [tamalean_xor] xor_count_func => XorCarrier T xr zr, xcount xr zr u (GTerm.func g bs)
 
 end Lemmas
+
+/-! ## A ring of characteristic 2 for equalities by nilpotence and the unit -/
+
+/-- **A sum's summands as a polynomial over `BitVec 1`**, pointwise: the coefficient of `u` is its
+multiplicity modulo 2.  A commutative ring of characteristic 2 (`Lean.Grind.CommRing`,
+`Lean.Grind.IsCharP`), so `grind`'s ring solver computes in it: `x + x = 0`. -/
+structure XPoly (Sig : GProtocolSignature) where
+  coeff : Sig.GTerm → BitVec 1
+
+namespace XPoly
+
+theorem ext {p q : XPoly Sig} (h : ∀ u, p.coeff u = q.coeff u) : p = q := by
+  cases p; cases q; congr; funext u; exact h u
+
+instance : Add (XPoly Sig) := ⟨fun p q => ⟨fun u => p.coeff u + q.coeff u⟩⟩
+instance : Mul (XPoly Sig) := ⟨fun p q => ⟨fun u => p.coeff u * q.coeff u⟩⟩
+instance : Neg (XPoly Sig) := ⟨fun p => ⟨fun u => - p.coeff u⟩⟩
+instance : Sub (XPoly Sig) := ⟨fun p q => ⟨fun u => p.coeff u - q.coeff u⟩⟩
+instance (n : Nat) : OfNat (XPoly Sig) n := ⟨⟨fun _ => OfNat.ofNat n⟩⟩
+instance : NatCast (XPoly Sig) := ⟨fun n => ⟨fun _ => n⟩⟩
+instance : IntCast (XPoly Sig) := ⟨fun i => ⟨fun _ => BitVec.ofInt 1 i⟩⟩
+instance : SMul Nat (XPoly Sig) := ⟨fun n p => ⟨fun u => (n : BitVec 1) * p.coeff u⟩⟩
+instance : SMul Int (XPoly Sig) := ⟨fun i p => ⟨fun u => BitVec.ofInt 1 i * p.coeff u⟩⟩
+instance : HPow (XPoly Sig) Nat (XPoly Sig) := ⟨fun p n => ⟨fun u => p.coeff u ^ n⟩⟩
+
+instance : Lean.Grind.CommRing (XPoly Sig) where
+  add_zero _ := ext fun _ => BitVec.add_zero _
+  add_comm _ _ := ext fun _ => BitVec.add_comm _ _
+  add_assoc _ _ _ := ext fun _ => BitVec.add_assoc _ _ _
+  mul_assoc _ _ _ := ext fun _ => BitVec.mul_assoc _ _ _
+  mul_one _ := ext fun _ => BitVec.mul_one _
+  one_mul _ := ext fun _ => BitVec.one_mul _
+  left_distrib _ _ _ := ext fun _ => BitVec.mul_add
+  right_distrib _ _ _ := ext fun _ => BitVec.add_mul
+  zero_mul _ := ext fun _ => BitVec.zero_mul
+  mul_zero _ := ext fun _ => BitVec.mul_zero
+  pow_zero _ := ext fun _ => BitVec.pow_zero
+  pow_succ _ _ := ext fun _ => BitVec.pow_succ
+  ofNat_succ n := ext fun _ => BitVec.ofNat_add n 1
+  ofNat_eq_natCast _ := rfl
+  nsmul_eq_natCast_mul _ _ := rfl
+  neg_add_cancel _ := ext fun _ => BitVec.add_left_neg _
+  sub_eq_add_neg _ _ := ext fun _ => BitVec.sub_eq_add_neg _ _
+  neg_zsmul i _ := ext fun _ => by
+    show BitVec.ofInt 1 (-i) * _ = -(BitVec.ofInt 1 i * _)
+    rw [BitVec.ofInt_neg, BitVec.neg_mul]
+  zsmul_natCast_eq_nsmul _ _ := rfl
+  intCast_ofNat _ := rfl
+  intCast_neg _ := ext fun _ => BitVec.ofInt_neg
+  mul_comm _ _ := ext fun _ => BitVec.mul_comm _ _
+
+instance : Lean.Grind.IsCharP (XPoly Sig) 2 where
+  ofNat_ext_iff {x y} := by
+    constructor
+    · intro h
+      have := congrArg (fun p : XPoly Sig => (p.coeff (.const "")).toNat) h
+      simpa [OfNat.ofNat, BitVec.toNat_ofNat] using this
+    · intro h
+      refine ext fun u => BitVec.eq_of_toNat_eq ?_
+      simpa [OfNat.ofNat, BitVec.toNat_ofNat] using h
+
+end XPoly
+
+/-- The summands of `t` as a polynomial over `BitVec 1`. -/
+def xpoly (xr zr : Sig.FunSym) (t : Sig.GTerm) : XPoly Sig :=
+  ⟨fun u => BitVec.ofNat 1 ((xflat xr zr t).count u)⟩
+
+section Ring
+
+variable {T : GTheory Sig} {xr zr : Sig.FunSym}
+
+/-- A sum's polynomial is the sum of its parts' (the bag law, modulo 2 being characteristic 2). -/
+theorem xor_xpoly (h : XorCarrier T xr zr) (a b : Sig.GTerm) :
+    xpoly xr zr (T.normTerm (.func xr [a, b])) =
+      xpoly xr zr (T.normTerm a) + xpoly xr zr (T.normTerm b) := by
+  refine XPoly.ext fun u => ?_
+  show BitVec.ofNat 1 _ = BitVec.ofNat 1 _ + BitVec.ofNat 1 _
+  rw [h.count a b u]
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_ofNat, BitVec.toNat_add, Nat.add_mod]
+
+grind_pattern [tamalean_xor] xor_xpoly => XorCarrier T xr zr, T.normTerm (GTerm.func xr [a, b])
+
+/-- `zero` is its own normal form, and its polynomial is zero. -/
+theorem xor_norm_zero (h : XorCarrier T xr zr) : T.normTerm (.func zr []) = .func zr [] := h.zero
+
+theorem xor_xpoly_zero (_h : XorCarrier T xr zr) : xpoly xr zr (.func zr []) = 0 :=
+  XPoly.ext fun u => by simp [xpoly, xflat]; rfl
+
+grind_pattern [tamalean_xor] xor_norm_zero => XorCarrier T xr zr, T.normTerm (GTerm.func zr [])
+grind_pattern [tamalean_xor] xor_xpoly_zero => XorCarrier T xr zr, xpoly xr zr (GTerm.func zr [])
+
+/-- **Normal forms are determined by their polynomials**: a summand's multiplicity is at most
+one, so it is its coefficient. -/
+theorem xor_xpoly_inj (h : XorCarrier T xr zr) {s t : Sig.GTerm}
+    (hst : xpoly xr zr (T.normTerm s) = xpoly xr zr (T.normTerm t)) :
+    T.normTerm s = T.normTerm t := by
+  refine h.ext s t fun u => ?_
+  have hu := congrArg (fun p : XPoly Sig => (p.coeff u).toNat) hst
+  simp only [xpoly, BitVec.toNat_ofNat] at hu
+  have h1 := h.le_one s u
+  have h2 := h.le_one t u
+  omega
+
+grind_pattern [tamalean_xor] xor_xpoly_inj =>
+  XorCarrier T xr zr, xpoly xr zr (T.normTerm s), xpoly xr zr (T.normTerm t)
+
+end Ring
 
 end Tamalean.Theories.Xor
