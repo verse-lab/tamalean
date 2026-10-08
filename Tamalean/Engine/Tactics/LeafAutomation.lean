@@ -339,6 +339,14 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
       return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule
         (← bTime b env slot)
+  | Constraint.kdChain _ t src u stop =>
+      let t ← bTerm b env t
+      let u ← bTerm b env u
+      let src ← bTime b env src
+      let stop ← bTime b env stop
+      withLocalDeclD `k (mkConst ``Nat) fun k => do
+        let chain := mkAppN (mkConst `Tamalean.Core.DeconChain) #[b.sig, b.dt, src, t, k, u]
+        mkAppM ``Exists #[← mkLambdaFVars #[k] (mkAnd chain (← mkAppM ``LT.lt #[k, stop]))]
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/

@@ -19,7 +19,8 @@ function the automation cannot see through, and two patterns of one message look
 * facts and actions (`realFact`, `realAction`) are constructor applications of realized terms;
 * what a constraint says about a step is a named predicate (`RuleAt`, `PremAt`, `LinPremAt`,
   `ConcAt`, `InState`, and `GDetailedTrace.actionAtIdx` for a logged action), about which the
-  translation lemmas of `Lemmas.lean` are stated;
+  translation lemmas of `Lemmas.lean` are stated; a chain of deconstruction steps
+  (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound;
 * time points are `Nat`s: an ordering is `<` and an equation `=` of two of them;
 * a message quantifier ranges over normal forms, with the sort of its variable as a hypothesis.
 
@@ -276,6 +277,9 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
   | .ruleAt rule slot => RuleAt dt rule (iv slot)
   | .conclusionAt F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
+  | .kdChain t c u s =>
+      ∃ k, DeconChain dt (iv c) (realTerm registry.theory nv t) k (realTerm registry.theory nv u) ∧
+        k < iv s
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
@@ -292,6 +296,7 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
   | ruleAt rule slot => rfl
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
+  | kdChain t c u s => simp only [realC, Constraint.holds, realTerm_eq]; rfl
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)

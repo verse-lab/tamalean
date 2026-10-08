@@ -77,6 +77,7 @@ inductive ConD where
   | isConst (p : PatD)
   | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
+  | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   deriving Inhabited
 
 /-- A constraint, encoded. -/
@@ -89,6 +90,8 @@ def encCon (registry : GRuleRegistry Sig) : Constraint Sig → Option ConD
   | .termCondition (.isConst p) => (encPat Sig p).map .isConst
   | .ruleAt rule s => (registry.rules.findIdx? (decide <| · = rule)).map (.ruleAt · s.val)
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
+  | .kdChain t c u s => do
+      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
 
 /-- The checker prunes the branch inside its reduction: the syntactic closer closes it
 (`checkReductionPrunedR`, `checkReductionPruned`). -/
@@ -229,6 +232,9 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       | .ruleAt i s => return mkApp3 (mkConst ``Constraint.ruleAt) sig (← ruleE i) (timeE s)
       | .conclusionAt F s =>
           return mkApp3 (mkConst ``Constraint.conclusionAt) sig (← factE sc F) (timeE s)
+      | .kdChain t c u s =>
+          return mkAppN (mkConst ``Constraint.kdChain)
+            #[sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
     let cTy ← mkAppM ``Constraint #[sig]
     -- each leaf, a theorem of its own
     let base := (← getCurrNamespace) ++ Name.mkSimple (thm.componentsRev.headD .anonymous).toString
