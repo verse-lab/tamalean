@@ -1157,10 +1157,10 @@ closer that closes the leaf:
   an equational theory without a lemma set, or a criterion's forbidden pattern.
 
 Sending the theory's leaves to Lean's context costs instructions, not kernel
-time: `Examples/DH/Certified.lean` takes 294.2 to 294.5 G instructions with its
-15 theory leaves in Lean's context and 278.8 to 278.9 G with them reflected
-(`set_option tamalean.certifyTheoryLeaves false`), at a kernel time of 5.0 to
-6.1 s against 5.3 to 5.9 s (three runs each).
+time: `Examples/DH/Certified.lean` takes 293.5 to 294.8 G instructions with its
+15 theory leaves in Lean's context and 278.7 G with them reflected
+(`set_option tamalean.certifyTheoryLeaves false`), at a kernel time of 4.9 to
+5.0 s against 5.3 s (three runs each).
 
 A leaf in Lean's context is proved from its constraints without the facts of
 steps (facts in states, premises, conclusions, consumed fresh names, nodes),
@@ -1184,10 +1184,10 @@ close (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); so do all 87 of those
 for the five lemmas of `Examples/DH/Certified.lean`, the 11 `atomDistinctClash`
 and the 4 `openContra` closes among them, by the DH group's lemma set
 (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the lemmas). Of the
-LEAVES_TOTAL leaves of the PLANS_TOTAL plans `certify` and `certify_leaf` find in
-the repository, LEAVES_LEAN go to Lean's context; the other LEAVES_REFL are a
-forbidden pattern (`Tamalean/Test/Redundancy/FreshNames.lean`). The 13 plans of
-`certify_all_traces` have ALL_TRACES_LEAVES leaves, all in Lean's context.
+584 leaves of the 128 plans `certify` and `certify_leaf` find in
+the repository, 582 go to Lean's context; the other 2 are a
+forbidden pattern (`Tamalean/Test/Redundancy/FreshNames.lean`). The 14 plans of
+`certify_all_traces` have 66 leaves, all in Lean's context.
 A plan written by hand is turned into one with explicit leaves by the same
 conversion (`Search.leafPlanOf`); a leaf of it that the search does not judge
 closed is left to Lean's context, which `check` refuses and `check_open` takes.

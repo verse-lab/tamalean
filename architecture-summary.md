@@ -344,7 +344,9 @@ its reflected closer instead the two files took 154 G and 211 G (a measurement o
 with the generic closers' kernel versions). Since every tactic hands the kernel such plans, the
 three lemmas over every trace of `CertifiedProofs.lean` (`certify_all_traces`) no longer run the
 closers in the kernel either: the file's check takes 3.6 s instead of 4.0 to 4.7 s, at the same
-151 G instructions; the DH file is unchanged at 276 to 277 G.
+151 G instructions. With the DH group's lemma set, the DH file's 15 theory leaves go to Lean's
+context too: 293.5 to 294.8 G instructions and a kernel check of 4.9 to 5.0 s, against 278.7 G
+and 5.3 s with them reflected (`tamalean.certifyTheoryLeaves`).
 
 **So the search is not the bottleneck — it is sub-millisecond.** The
 multi-second cost is entirely in *turning a found plan into a kernel-checked
