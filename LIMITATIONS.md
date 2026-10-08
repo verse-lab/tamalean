@@ -978,7 +978,10 @@ atoms, sizes), and the lemma set of the registry's theory when the model has
 one (`Leaf.LeafTheory`, which the frontend emits for a model over
 `diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
 node over an atom and the coefficients of the exponent group,
-`Tamalean/Theories/DHGroup/Leaves.lean`), with its limits pinned. The tactics
+`Tamalean/Theories/DHGroup/Leaves.lean`; and over `multiset`: the union through
+the AC module, a union no atom nor other constructor, and the multiplicities
+and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`), with its
+limits pinned. The tactics
 may fail; what they produce, the kernel checks.
 
 **`certify`'s plans.** The plan `certify` hands the kernel has an explicit leaf
