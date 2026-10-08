@@ -978,10 +978,13 @@ atoms, sizes), and the lemma set of the registry's theory when the model has
 one (`Leaf.LeafTheory`, which the frontend emits for a model over
 `diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
 node over an atom and the coefficients of the exponent group,
-`Tamalean/Theories/DHGroup/Leaves.lean`; and over `multiset`: the union through
+`Tamalean/Theories/DHGroup/Leaves.lean`; over `multiset`: the union through
 the AC module, a union no atom nor other constructor, and the multiplicities
-and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`), with its
-limits pinned. The tactics
+and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`; and over
+`xor`: `⊕` through the AC module, a summand's multiplicity modulo 2, and a sum's
+summands as a polynomial in a ring of characteristic 2 for equalities by
+nilpotence and the unit, `Tamalean/Theories/Xor/Leaves.lean`), with its limits
+pinned. The tactics
 may fail; what they produce, the kernel checks.
 
 **`certify`'s plans.** The plan `certify` hands the kernel has an explicit leaf
@@ -1039,8 +1042,7 @@ closers, and `rclose` and `check` with `checkPlanR`.
 What Lean's automation does not close, so the hints send it elsewhere:
 
 - a contradiction that needs the equations of a theory without a lemma set
-  for Lean's context, or what its lemma set does not state (an equality by
-  xor's nilpotence or unit, such as `(a ⊕ b) ⊕ b` against `a`; a DH `exp` over a
+  for Lean's context, or what its lemma set does not state (a DH `exp` over a
   base that is no atom): beyond the lemma sets, `grind` sees `T.normTerm` as an
   uninterpreted function. The hint does not see this (it is per theory, not per
   leaf), so such a leaf in Lean's context is an error of the tactic;
