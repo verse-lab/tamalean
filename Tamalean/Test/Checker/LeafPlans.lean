@@ -45,12 +45,9 @@ example : checkLeafPlan registry [] {} contraCtx (.leaf .lean) = some [contraCtx
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx → False := by
   grind_leaf
 
-/-- A leaf hinted to a closer that does not close it (the clash of an equation, here) rejects the
-plan: the kernel evaluates the named closer and nothing else. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer .clashEquation)) = none := by
-  decide
-
-/-- A leaf hinted to a forbidden pattern the criteria do not have rejects the plan too. -/
+/-- A leaf hinted to a reflected closer that does not close it rejects the plan: the kernel
+evaluates the named closer and nothing else.  Here a forbidden pattern the criteria do not
+have. -/
 example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer (.pattern 0))) = none := by
   decide
 

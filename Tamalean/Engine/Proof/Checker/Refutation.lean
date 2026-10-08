@@ -316,14 +316,10 @@ inductive Plan (Sig : GProtocolSignature) : Type where
   | reduce (r : Reduction Sig) (cases : List (Plan Sig))
 
 /-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
-closes by it (`checkLeafPlan`), and nothing else.  The ones a leaf still needs where Lean's
-automation does not close it: the comparisons of terms modulo the registry's equational theory
-(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), and `pattern k`, the
-`k`-th forbidden pattern of the criteria. -/
+closes by it (`checkLeafPlan`), and nothing else.  The one a leaf still needs where Lean's
+automation does not close it: `pattern k`, the `k`-th forbidden pattern of the criteria, which no
+lemma states as a fact about steps.  Every other leaf is closed in Lean's context. -/
 inductive NamedCloser where
-  | clashEquation
-  | openContra
-  | atomDistinct
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 

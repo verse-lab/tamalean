@@ -19,35 +19,24 @@ leaf in Lean's context too.
 
 **The oracle.**  Which test of the search closes a leaf (`SearchCloser`) decides its hint:
 
-* a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
-  closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
-  closers, the occurs check, and, where the carrier is constructor-structural (a destructor layer
-  over a free base, whose normal forms of the terms the checker sees are constructor trees), the
-  three that compare terms modulo the theory;
-* any other leaf by the first reflected closer that closes it (`NamedCloser`): under an
-  equational theory without a lemma set for Lean's context (below), a closer that compares terms
-  modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is
-  mostly the normalizer's, which `grind` then sees through `T.normTerm` as an uninterpreted
-  function; and a criterion's forbidden pattern, which no lemma states as a fact about steps.
+* a leaf any test but a forbidden pattern closes (`SearchCloser.inLean`) is closed in Lean's
+  context: the syntactic closer, the sort and head clashes, the time-point closers, the occurs
+  check, and the three that compare terms modulo the theory (`clashEquation`, `openContra`,
+  `atomDistinctClash`), which `grind` closes with the translation lemmas and, under an equational
+  theory, the theory's lemma set (a `Leaf.LeafTheory` instance, which the frontend emits over
+  Diffie–Hellman, xor and multiset union);
+* any other leaf by the first forbidden pattern of the criteria that closes it
+  (`NamedCloser.pattern`), which no lemma states as a fact about steps.
 
-A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
-theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
-registry has a `Leaf.LeafTheory` instance: Diffie–Hellman, xor and multiset union), and stays with
-its closer otherwise.
-
-So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
-that `omega` and `grind` do not close is an error of the tactic, which names the test that judged
-it closed: the oracle and the automation disagree, and nothing falls back: the kernel has no
-generic closer to fall back to.
+A leaf the oracle sends to Lean's context that `omega` and `grind` do not close is an error of
+the tactic, which names the test that judged it closed: the oracle and the automation disagree,
+and nothing falls back: the kernel has no generic closer to fall back to.
 -/
 
 namespace Tamalean.Core.Refutation
 
 /-- The name of the reflected closer, as the checker calls the test. -/
 def NamedCloser.name : NamedCloser → String
-  | .clashEquation => "clashEquation"
-  | .openContra => "openContra"
-  | .atomDistinct => "atomDistinctClash"
   | .pattern k => s!"forbidden pattern {k}"
 
 end Tamalean.Core.Refutation
@@ -113,12 +102,8 @@ def SearchCloser.name : SearchCloser → String
   | .occurs => "occursClash"
   | .pattern k => s!"forbidden pattern {k}"
 
-/-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
-theory and the forbidden patterns. -/
+/-- The reflected closer the kernel runs for the test, if it has one: the forbidden patterns. -/
 def SearchCloser.named? : SearchCloser → Option NamedCloser
-  | .clashEquation => some .clashEquation
-  | .openContra => some .openContra
-  | .atomDistinct => some .atomDistinct
   | .pattern k => some (.pattern k)
   | _ => none
 
@@ -127,51 +112,10 @@ def closerOrder : List SearchCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .occurs]
 
-/-- **`openContra` read syntactically**: its three shapes (an observed action against a
-time-universal negative action, an action and its negation at one slot, a negated equation),
-with the patterns compared for syntactic equality after the context's definitions are substituted,
-in place of the comparison modulo the theory.  On the realized leaf such a contradiction is one of
-congruence: the definitions come from equations split along argument-wise heads, which the
-realization keeps as constructor trees, so `grind` gets them by injectivity, and equal patterns
-realize as equal terms.  What `openContra` finds only modulo the theory (`(g^x)^y` against
-`(g^y)^x`) this does not. -/
-def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  let obs := obsActions ctx
-  let univ := univNegActions ctx
-  let negs := negActions ctx
-  let neqs := negEqs ctx
-  openCandidates obs univ negs neqs &&
-    let defs := ctxDefs registry.theory ctx
-    let n := defs.length + 1
-    let eq := fun (p q : Sig.GTermPattern) => decide (resolveN defs n p = resolveN defs n q)
-    let actEq := fun (A B : GActionPattern Sig) => match A, B with
-      | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => eq a b
-      | .ProtoAction x as, .ProtoAction y bs =>
-          decide (x = y) && as.length == bs.length && (as.zip bs).all fun ab => eq ab.1 ab.2
-      | _, _ => false
-    (obs.any fun o => univ.any fun Aneg => actEq o.1 Aneg)
-      || (obs.any fun o => negs.any fun ng => decide (o.2 = ng.2) && actEq o.1 ng.1)
-      || (neqs.any fun ab => eq ab.1 ab.2)
-
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
 with the translation lemmas `tamalean_leaf` and the lemma set of the registry's theory: every
-closer but the forbidden patterns, and of those that compare terms modulo the theory
-(`clashEquation`, `openContra`, `atomDistinctClash`) only
-
-* those of a theory with a lemma set for Lean's context (`CriteriaData.theoryLeaves`: the
-  registry has a `Leaf.LeafTheory` instance, which the frontend emits over Diffie–Hellman, xor
-  and multiset union);
-* those of a constructor-structural carrier, where the realization of the terms the checker sees
-  is a constructor tree, so that equal normal forms are equal trees;
-* and `openContra` where its contradiction is one of syntactic equality after the definitions
-  (`openContraSyn`).
-
-Under another equational theory the others stay with their closer. -/
-def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    SearchCloser → Bool
-  | .clashEquation | .atomDistinct => D.theoryLeaves || registry.theory.constructorStructural
-  | .openContra =>
-      D.theoryLeaves || registry.theory.constructorStructural || openContraSyn registry ctx
+closer but the forbidden patterns. -/
+def SearchCloser.inLean : SearchCloser → Bool
   | .pattern _ => false
   | _ => true
 
@@ -188,7 +132,7 @@ first reflected closer that does (`SearchCloser.named?`).  `none`: the search do
 leaf closed. -/
 def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (LeafHint × SearchCloser) :=
-  match firstCloser registry D ctx (·.inLean registry D ctx) with
+  match firstCloser registry D ctx (·.inLean) with
   | some c => some (.lean, c)
   | none =>
       (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>

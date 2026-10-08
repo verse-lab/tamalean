@@ -81,15 +81,6 @@ register_option tamalean.nativeCheck : Bool := {
     Lean compiler, and every use logs a warning"
 }
 
-/-- Whether the search sends the leaves only a closer of the theory closes to Lean's context when
-the registry's theory has a lemma set there (`withTheoryLeaves`).  `false` keeps them with their
-reflected closers, for measurements. -/
-register_option tamalean.certifyTheoryLeaves : Bool := {
-  defValue := true
-  descr := "certify sends a theory's leaves to Lean's context when the theory has a lemma set \
-    there (false: they keep their reflected closers; for measurements)"
-}
-
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
 `certify_all_traces` and `certify_leaf` log the size of the plan they check (its nodes, its eager
 splits, `Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`)
@@ -128,25 +119,12 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
   let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
   return (htr, hfu)
 
-/-- The search's copy of the criteria data `D` for `registry`: with `theoryLeaves` set when the
-registry's theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance, which the
-frontend emits), so that the oracle sends the leaves only a closer of the theory closes there
-(`Search.leafHint`).  The checker never reads the flag. -/
-def withTheoryLeaves (registry D : Expr) : MetaM Expr := do
-  let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
-  unless tamalean.certifyTheoryLeaves.get (← getOptions) && (← getEnv).contains cls do return D
-  let sig := (← whnfR (← inferType registry)).appArg!
-  match ← synthInstance? (mkApp2 (mkConst cls) sig registry) with
-  | some _ => mkAppM ``CriteriaData.withTheoryLeaves #[D]
-  | none => return D
-
 /-- The data of the criteria the search runs with at an interactive goal (`CriteriaData`): that
-of the criteria of `hnonredundant`, over whose traces the goal was entered, with the flag of the
-registry's theory (`withTheoryLeaves`).  The search splits
+of the criteria of `hnonredundant`, over whose traces the goal was entered.  The search splits
 the pairs they make it split eagerly, and merges and orders as they let it. -/
 def searchCriteria : MetaM Expr := do
   let (R, _) ← recoverNonRedundantHyp
-  withTheoryLeaves (← inferType R).appArg! (← criteriaData R)
+  criteriaData R
 
 /-- Elaborate the `with lemmas` clause at the reusable-lemma list type for `registry`, or
 take the registry's `DefaultLemmas` (none unless the model registered some). -/
@@ -534,9 +512,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
 
 private def namedCloserE : NamedCloser → Expr
-  | .clashEquation => mkConst ``NamedCloser.clashEquation
-  | .openContra => mkConst ``NamedCloser.openContra
-  | .atomDistinct => mkConst ``NamedCloser.atomDistinct
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
 
 private def leafHintE : LeafHint → Expr
@@ -844,7 +819,7 @@ def handPlanCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Option
       | none => mkAppOptM ``Plan.close #[some s.sig, some (mkConst ``Closer.contra)]
     let refsExpr ← elabRefs s.registry refsStx?
     let data ← match ← evalLeafPlan (← mkAppM ``Search.leafPlanData
-        #[s.registry, refsExpr, ← withTheoryLeaves s.registry (← criteriaData R), s.seed,
+        #[s.registry, refsExpr, ← criteriaData R, s.seed,
           planExpr, toExpr true]) with
       | .ok d => pure d
       | .error e => throwError "{tactic}: {e}"
@@ -1250,7 +1225,7 @@ private partial def leafPlanDStats : Checker.LeafPlanD → Nat × Nat × Nat
       (n + 1, k + (match r with | .kuImplicit _ _ => 1 | _ => 0),
         m + match r with | .kuUnique _ _ _ | .kdUnique _ _ _ => 1 | _ => 0)
 
-/-- How often each closer of `cs` occurs, as text: `atomDistinctClash ×11, openContra ×4`. -/
+/-- How often each closer of `cs` occurs, as text: `forbidden pattern 1 ×2`. -/
 private def closerCounts (cs : List NamedCloser) : String :=
   let names := cs.map NamedCloser.name
   ", ".intercalate (names.eraseDups.map fun n => s!"{n} ×{(names.filter (· == n)).length}")
@@ -1318,8 +1293,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let lemmasExpr ← elabLemmas registry lemmasStx?
     let fuelE := mkNatLit fuel
     let D ← if overEveryTrace then
-        withTheoryLeaves registry
-          (← criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]))
+        criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry])
       else searchCriteria
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search

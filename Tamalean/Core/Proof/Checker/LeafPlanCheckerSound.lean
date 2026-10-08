@@ -1,16 +1,13 @@
 import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 
 /-!
 # The plan checker: the proofs
 
-A named reflected closer is sound on the traces the criteria keep (`NamedCloser.check_sound`:
-`clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`, and a forbidden pattern's
-own certificate), and a reduction is checked as over non-redundant traces
+A named reflected closer, a forbidden pattern of the criteria, is sound on the traces the
+criteria keep (`NamedCloser.check_sound`, by the pattern's own certificate), and a reduction is
+checked as over non-redundant traces
 (`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
 every obligation it returns is contradictory on a valid trace the criteria keep, so is the
 context (`checkLeafPlan_sound`).  With the data of no criteria the same holds on every valid trace,
@@ -29,17 +26,14 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **A named reflected closer is sound** on the traces the criteria keep: the comparisons modulo
-the theory on every trace, a forbidden pattern on the traces the criteria that forbid it keep. -/
+/-- **A named reflected closer is sound** on the traces the criteria keep: a forbidden pattern on
+the traces the criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
     (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
     (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
     False := by
   cases c with
-  | clashEquation => exact clashEquation_sound registry ctx h hreal
-  | openContra => exact openContra_sound registry ctx h hreal
-  | atomDistinct => exact atomDistinctClash_sound registry ctx h hreal
   | pattern k =>
       simp only [NamedCloser.check] at h
       split at h

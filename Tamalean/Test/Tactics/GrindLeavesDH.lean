@@ -18,8 +18,9 @@ or heads, which the realization and the carrier's alien-head law (`Leaf.alien_he
 
 The model's `Leaf.LeafTheory` instance, which the frontend emits for a model over
 `diffie-hellman` (`DHGroup.leafTheory`), gives `grind` the DH group's lemma set, and the oracle
-then sends those leaves to Lean's context too (`CriteriaData.theoryLeaves`): every leaf goes
-there, on the part of it a proof in Lean's context reads (`Search.leafKeep`), and closes.
+sends those leaves to Lean's context too, as it sends every leaf but a forbidden pattern's: every
+leaf goes there, on the part of it a proof in Lean's context reads (`Search.leafKeep`), and
+closes.
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH

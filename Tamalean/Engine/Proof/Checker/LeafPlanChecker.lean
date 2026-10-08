@@ -13,7 +13,7 @@ leaf is closed:
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
 * `closer c`: the kernel evaluates the one reflected closer `c` the hint names
   (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
-  comparisons modulo an equational theory and the criteria's forbidden patterns are such closers.
+  criteria's forbidden patterns are such closers.
 
 The reductions are checked unpruned (`checkReductionR`): no closer runs on a case that is not a
 leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
@@ -36,11 +36,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
 criteria, false when there is none). -/
-def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Core.Refutation.NamedCloser.check (_registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
-  | .clashEquation => clashEquation registry ctx
-  | .openContra => openContra registry ctx
-  | .atomDistinct => atomDistinctClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p ctx
