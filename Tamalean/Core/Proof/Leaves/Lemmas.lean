@@ -1,5 +1,7 @@
 import Tamalean.Core.Proof.Leaves.Realize
 import Tamalean.Core.Proof.Leaves.Attr
+import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Core.Proof.Leaves.ACOp
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 
 /-!
@@ -46,9 +48,11 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   where the occurs check is sound.
 
 Contradictions that need the equations of a theory (two normal forms equal, or distinct, by the
-algebra of Diffie–Hellman or xor, such as `(g^x)^y` against `(g^y)^x`) are not among them:
-beyond these laws, `grind` sees `T.normTerm` as an uninterpreted function, and only the
-normalizer decides them.
+algebra of Diffie–Hellman, such as `(g^x)^y` against `(g^y)^x`) are not among them: beyond these
+laws, `grind` sees `T.normTerm` as an uninterpreted function.  A theory states them in a lemma
+set of its own, which a model hands to the leaf tactics with a `LeafTheory` instance
+(`Theory.lean`; the Diffie–Hellman group's is `Theories/DHGroup/Leaves.lean`), and an AC symbol
+goes to `grind`'s AC module through its normal form (`ACOp.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.Leaf

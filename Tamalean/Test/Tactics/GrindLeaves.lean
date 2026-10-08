@@ -16,7 +16,8 @@ import Batteries.Tactic.OpenPrivate
 * states each leaf as a theorem of its own, `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
   [R.NonRedundant dt →] CtxRealized registry dt leaf → False`, and proves it with the leaf
   tactics alone (`Leaf.realizeLeaf`, then `Leaf.closeRealized`: `omega`, then `grind` with the
-  translation lemmas): no reflected closer is involved.  The kernel checks each theorem when it is
+  translation lemmas and the lemma sets of the registry's theory): no reflected closer is
+  involved.  The kernel checks each theorem when it is
   added, and the harness checks that it depends on no axiom but `propext`, `Classical.choice` and
   `Quot.sound`.
 
@@ -169,12 +170,14 @@ def evalLeaves (_e : Expr) : MetaM LeavesD := return default
 /-! ## Proving the leaves -/
 
 /-- `Leaf.closeRealized` with `grind` under the smaller limits of
-`tamalean.test.grindLeaves.small`. -/
-def closeSmall (g : MVarId) : TacticM (Except MessageData String) := do
+`tamalean.test.grindLeaves.small`, with the lemma sets `extra` of the registry's theory. -/
+def closeSmall (g : MVarId) (extra : Array String := #[]) : TacticM (Except MessageData String) := do
   let s ← saveState
+  let params ← (#["tamalean_leaf"] ++ extra).mapM fun a =>
+    `(Lean.Parser.Tactic.grindParam| $(mkIdent (Name.mkSimple a)):ident)
   for (name, tac) in [("omega", ← `(tactic| omega)),
       ("grind", ← `(tactic| grind -abstractProof (splits := 2) (ematch := 2) (gen := 4)
-        (instances := 200) only [$(mkIdent `tamalean_leaf):ident]))] do
+        (instances := 200) only [$params,*]))] do
     let ok ← tryCatchRuntimeEx
       (do setGoals [g]; evalTactic tac; pure (← getGoals).isEmpty) (fun _ => pure false)
     if ok then return .ok name
@@ -276,8 +279,8 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let t₁ ← IO.monoNanosNow
       let h₀ ← IO.getNumHeartbeats
       let outcome ← if tamalean.test.grindLeaves.small.get (← getOptions) then
-          closeSmall realized
-        else closeRealized realized
+          closeSmall realized (← cache.attrs.get)
+        else closeRealized realized (← cache.attrs.get)
       let hb := (← IO.getNumHeartbeats) - h₀
       let t₂ ← IO.monoNanosNow
       let .ok by_ := outcome | do

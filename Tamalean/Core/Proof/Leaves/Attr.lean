@@ -15,4 +15,8 @@ namespace Tamalean.Core.Refutation.Leaf
 a realized leaf's hypotheses use (`Leaf.realC`). -/
 register_grind_attr tamalean_leaf
 
+/-- An AC symbol's normal form as an operation for `grind`'s AC module (`ACOp.lean`): the bridge
+`opN_eq`, for a theory whose `LeafTheory` fact states `ACAt`. -/
+register_grind_attr tamalean_ac
+
 end Tamalean.Core.Refutation.Leaf
