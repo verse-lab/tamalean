@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 import Tamalean.Core.NonRedundant.Redundancy
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # Forbidden patterns for the three criterion shapes
@@ -27,7 +28,9 @@ criteria come in (`TraceSurgery.lean`):
 
 Each takes a shape test `bad`, evaluated by the kernel, and the author's proof that no trace
 meeting the criteria has a step (a fact, a pair of steps) of that shape.  `StepMatches` says what
-"of that shape" means for a step.
+"of that shape" means for a step.  Each reads the context's expansion (`Ctx.expand`), so a step a
+node records is read as its loose record; on a valid trace a realized context realizes its
+expansion (`Ctx.expand_holds`).
 
 The definitions it is about are in `RedundancyPatterns.lean`.
 -/
@@ -82,11 +85,12 @@ def ofStep (name : String) (bad : StepShape Sig)
       bad r Ps Cs = true → StepMatches registry st tv r Ps Cs → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.any fun c => match c with
-    | .ruleAt r j => bad r (premisesAt ctx j) (conclusionsAt ctx j)
+  check ctx := ctx.expand.any fun c => match c with
+    | .ruleAt r j => bad r (premisesAt ctx.expand j) (conclusionsAt ctx.expand j)
     | _ => false
-  sound {dt} hn ctx hchk hreal := by
+  sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | ruleAt r j =>
@@ -107,8 +111,9 @@ def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
     ForbiddenPattern registry NR where
   name := name
   check := resolvedStepCheck registry.theory bad
-  sound {dt} hn ctx hchk hreal := by
+  sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | ruleAt r j =>
@@ -124,11 +129,12 @@ def ofFact (name : String) (bad : GFactPattern Sig → Bool)
       GSteps registry initialState (dt.take k) s → F.evalT registry.theory tv ∈ s → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.any fun c => match c with
+  check ctx := ctx.expand.any fun c => match c with
     | .factInState F _ => bad F
     | _ => false
-  sound {dt} hn ctx hchk hreal := by
+  sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | factInState F j =>
@@ -165,12 +171,14 @@ def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
     ForbiddenPattern registry NR where
   name := name
   check := resolvedFactCheck registry.theory bad
-  sound {dt} hn ctx hchk hreal := by
+  sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     have hdefs := ctxDefs_sound registry hreal
-    have hpub : ∀ m, (closeUnderDefs (ctxDefs registry.theory ctx)
-        ((ctxDefs registry.theory ctx).length + 1) (constMetas ctx)).contains m = true →
+    have hpub : ∀ m, (closeUnderDefs (ctxDefs registry.theory ctx.expand)
+        ((ctxDefs registry.theory ctx.expand).length + 1) (constMetas ctx.expand)).contains m =
+          true →
         (registry.theory.normTerm (tv m)).IsConst := fun m hmem =>
       closeUnderDefs_sound registry.theory tv hdefs _
         (fun a => (registry.theory.normTerm a).IsConst) (fun _ _ hab ha => hab ▸ ha)
@@ -199,17 +207,18 @@ def ofPair (name : String)
         StepMatches registry dt[k₂] tv r₂ Ps₂ Cs₂ → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.any fun c => match c with
-    | .formula (.atom true (.tLt i j)) => ctx.any fun c₁ => match c₁ with
-        | .ruleAt r₁ i' => i' == i && ctx.any fun c₂ => match c₂ with
+  check ctx := ctx.expand.any fun c => match c with
+    | .formula (.atom true (.tLt i j)) => ctx.expand.any fun c₁ => match c₁ with
+        | .ruleAt r₁ i' => i' == i && ctx.expand.any fun c₂ => match c₂ with
             | .ruleAt r₂ j' => j' == j &&
-                bad (r₁, premisesAt ctx i, conclusionsAt ctx i)
-                  (r₂, premisesAt ctx j, conclusionsAt ctx j)
+                bad (r₁, premisesAt ctx.expand i, conclusionsAt ctx.expand i)
+                  (r₂, premisesAt ctx.expand j, conclusionsAt ctx.expand j)
             | _ => false
         | _ => false
     | _ => false
-  sound {dt} hn ctx hchk hreal := by
+  sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     rcases c with phi | _ | _ | _ | _ | _ | _ <;> try simp at hb
     rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> try simp at hb

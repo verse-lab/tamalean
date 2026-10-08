@@ -303,6 +303,32 @@ theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
       registry.theory.normTerm (p.eval tv) :=
   resolveN_sound registry.theory tv (ctxDefs_sound registry henv) n p
 
+/-- Every constraint of a node's record is at the node's slot. -/
+theorem Node.mem_record_slot {n : Node Sig} {s j : TimeMetaId} {x : Constraint Sig}
+    (hx : x ∈ n.record s) (hj : j ∈ x.timeMetas) : j = s := by
+  simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map, List.mem_flatMap] at hx
+  rcases hx with rfl | (((⟨c, -, rfl⟩ | ⟨A, -, rfl⟩) | ⟨F, -, hF⟩) | ⟨C, -, rfl⟩)
+  · simpa [Constraint.timeMetas] using hj
+  · simp [Constraint.timeMetas] at hj
+  · simpa [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.timeMetas] using hj
+  · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hF <;>
+      rcases hF with rfl | rfl <;> simpa [Constraint.timeMetas] using hj
+  · simpa [Constraint.timeMetas] using hj
+
+/-- **A slot of the expansion is a slot of the context**: the record of a node is at its slot. -/
+theorem Ctx.slot_of_mem_expand {x : Constraint Sig} {j : TimeMetaId} (hx : x ∈ ctx.expand)
+    (hj : j ∈ x.timeMetas) : ∃ y ∈ ctx, j ∈ y.timeMetas := by
+  simp only [Ctx.expand, List.mem_flatMap] at hx
+  obtain ⟨d, hd, hx⟩ := hx
+  cases d with
+  | node s n =>
+      exact ⟨_, hd, by rw [Node.mem_record_slot hx hj]; simp [Constraint.timeMetas]⟩
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | conclusionAt _ _ | kdChain _ _ _ _ =>
+      rw [List.mem_singleton.mp hx] at hj
+      exact ⟨_, hd, hj⟩
+
 end Resolved
 
 /-! ## Eager splitting of transparent constructor applications -/
@@ -396,23 +422,26 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     obtain ⟨⟨⟨p, hp, hpf, hpn⟩, harg⟩, hobs⟩ := hg
     simp only [Option.some.injEq] at hred
     subst hred
+    -- the reduction reads the context's expansion
+    have hex := Ctx.expand_holds hv.1 henv
     -- the logged `KU (f(…))` at `#j`, as recorded or after the definitions, with its arguments
     -- normalized one by one
     have hobs' : ∃ hj : iv j < dt.length,
         GAction.KU (registry.theory.normTerm ((GTermPattern.func f as).eval tv)) ∈
           (dt[iv j]'hj).label := by
       rcases hobs with hobs | hobs
-      · have ho := henv _ hobs
+      · have ho := hex _ hobs
         simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
           evalT_actKU] at ho
         exact ho
-      · exact logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hobs
+      · exact logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hobs
     have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
       rcases hobs with hobs | hobs
-      · exact ⟨_, hobs, by
+      · exact Ctx.slot_of_mem_expand hobs (by
           simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
-            NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]⟩
-      · exact logsKUAfter_slot hobs
+            NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
+      · obtain ⟨x, hx, hjx⟩ := logsKUAfter_slot hobs
+        exact Ctx.slot_of_mem_expand hx hjx
     obtain ⟨hj, hlab⟩ := hobs'
     have hnorm : registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
         .func f (as.map fun a => registry.theory.normTerm (a.eval tv)) := by
@@ -542,21 +571,24 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
   simp only [Option.some.injEq] at hred
   subst hred
   obtain ⟨hcar, hsplit⟩ := hev u hu
+  -- the reduction reads the context's expansion
+  have hex := Ctx.expand_holds hv.1 henv
   -- the logged `KU` of the union's normal form at `#j`, as recorded or after the definitions, a
   -- union whose elements were logged before
   have hobs' : ∃ hj : iv j < dt.length,
       GAction.KU (registry.theory.normTerm ((GTermPattern.func u [a, b]).eval tv)) ∈
         (dt[iv j]'hj).label := by
     rcases hobs with hobs | hobs
-    · have ho := henv _ hobs
+    · have ho := hex _ hobs
       simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
         evalT_actKU] at ho
       exact ho
-    · exact logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hobs
+    · exact logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hobs
   have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
     rcases hobs with hobs | hobs
-    · exact ⟨_, hobs, mem_timeMetas_observed _ j⟩
-    · exact logsKUAfter_slot hobs
+    · exact Ctx.slot_of_mem_expand hobs (mem_timeMetas_observed _ j)
+    · obtain ⟨x, hx, hjx⟩ := logsKUAfter_slot hobs
+      exact Ctx.slot_of_mem_expand hx hjx
   obtain ⟨hj, hlab⟩ := hobs'
   have happ : Spine.IsApp u (registry.theory.normTerm ((GTermPattern.func u [a, b]).eval tv)) := by
     rw [GTermPattern.eval_func]
@@ -569,7 +601,7 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
   -- a part that denotes an element is its own one element, and an element of the union
   obtain ⟨hpart, hel⟩ := List.mem_filter.mp (List.getElem_mem hm)
   refine mem_bag_of_unionPatternParts hcar tv _ _ hpart _ ?_
-  rw [AC.bag_of_not_app u (not_isApp_of_elementPattern hel henv)]
+  rw [AC.bag_of_not_app u (not_isApp_of_elementPattern hel hex)]
   exact List.mem_singleton_self _
 
 /-! ## The merges of repeated knowledge -/
@@ -600,19 +632,21 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   obtain ⟨⟨hen, -⟩, hlog⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
+  -- the reduction reads the context's expansion
+  have hex := Ctx.expand_holds hv.1 henv
   -- both slots log `KU` of the value of `t`
   have hboth : (∃ hi : iv i < dt.length,
         GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).label) ∧
       ∃ hj : iv j < dt.length,
         GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
     rcases hlog with ⟨hi, hj⟩ | ⟨hi, hj⟩
-    · have hoi := henv _ hi
-      have hoj := henv _ hj
+    · have hoi := hex _ hi
+      have hoj := hex _ hj
       simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
         evalT_actKU] at hoi hoj
       exact ⟨hoi, hoj⟩
-    · exact ⟨logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hi,
-        logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hj⟩
+    · exact ⟨logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hi,
+        logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
   refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
@@ -640,18 +674,20 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   obtain ⟨⟨hen, -⟩, hrec⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
+  -- the reduction reads the context's expansion
+  have hex := Ctx.expand_holds hv.1 henv
   -- both steps conclude `KD` of the value of `t`
   have hboth : (∃ hi : iv i < dt.length,
         GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion) ∧
       ∃ hj : iv j < dt.length,
         GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).conclusion := by
     rcases hrec with ⟨hi, hj⟩ | ⟨hi, hj⟩
-    · have hci := henv _ hi
-      have hcj := henv _ hj
+    · have hci := hex _ hi
+      have hcj := hex _ hj
       simp only [Constraint.holds, evalT_KD] at hci hcj
       exact ⟨hci, hcj⟩
-    · exact ⟨concludesKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hi,
-        concludesKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hj⟩
+    · exact ⟨concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hi,
+        concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
   refine ⟨_, List.mem_singleton_self _, tv, iv, ?_⟩
@@ -781,6 +817,8 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
   case isFalse => simp at hred
   case isTrue hen =>
   have hord := hev hen
+  -- the reduction reads the context's expansion
+  have hex := Ctx.expand_holds hv.1 henv
   -- the `KU` and the `KD` read after the definitions
   have hafter : ∀ ctxs, kdBeforeKuAfter registry heads ctx t i j = some ctxs →
       ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
@@ -789,24 +827,24 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
     split at h
     case isFalse => simp at h
     case isTrue hku =>
-    have hku' := logsKUAfter_sound henv (resolveN_ctxDefs_sound henv _) hku
+    have hku' := logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hku
     split at h
     · rename_i hkd
       simp only [Option.some.injEq] at h
       subst h
       exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_concluded hord hv hn henv hku'
-        (concludesKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hkd)⟩
+        (concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
     · split at h
       · rename_i hkd
         simp only [Option.some.injEq] at h
         subst h
         exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_inState hord hv hn henv hku'
-          (holdsKDAfter_sound henv (resolveN_ctxDefs_sound henv _) hkd)⟩
+          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
       · simp at h
   split at hred
   · -- the `KU` as recorded
     rename_i hobs
-    have ho := henv _ (List.contains_iff_mem.mp hobs)
+    have ho := hex _ (List.contains_iff_mem.mp hobs)
     simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
       evalT_actKU] at ho
     split at hred
@@ -814,7 +852,7 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
       rename_i hci
       simp only [Option.some.injEq] at hred
       subst hred
-      have hc := henv _ (List.contains_iff_mem.mp hci)
+      have hc := hex _ (List.contains_iff_mem.mp hci)
       simp only [Constraint.holds, evalT_KD] at hc
       exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_concluded hord hv hn henv ho hc⟩
     · split at hred
@@ -822,7 +860,7 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
         rename_i hfi
         simp only [Option.some.injEq] at hred
         subst hred
-        have hf := henv _ (List.contains_iff_mem.mp hfi)
+        have hf := hex _ (List.contains_iff_mem.mp hfi)
         simp only [Constraint.holds, evalT_KD] at hf
         exact ⟨_, List.mem_singleton_self _, tv, iv, kdBeforeKu_inState hord hv hn henv ho hf⟩
       · exact hafter _ hred

@@ -33,7 +33,7 @@ variable {Sig : GProtocolSignature}
 the theory on every trace, a forbidden pattern on the traces the criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
-    (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
     (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
     False := by
   cases c with
@@ -45,7 +45,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       split at h
       · rename_i p hp
         obtain ⟨q, _, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hp)
-        exact q.sound hn ctx h hreal
+        exact q.sound hv hn ctx h hreal
       · exact absurd h (by simp)
 
 section Sound
@@ -78,7 +78,7 @@ theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace 
       simp only [checkLeafPlan] at hchk
       split at hchk
       · rename_i hc
-        exact NamedCloser.check_sound hn hc hreal
+        exact NamedCloser.check_sound hv hn hc hreal
       · exact absurd hchk (by simp)
   | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
       simp only [checkLeafPlan] at hchk

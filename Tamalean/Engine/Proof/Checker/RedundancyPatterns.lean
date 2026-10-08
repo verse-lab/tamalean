@@ -10,6 +10,10 @@ What a forbidden pattern of a criterion on steps reads off a context: the premis
 patterns it records at a slot (`premisesAt`, `conclusionsAt`), and the step shapes the patterns are
 given by (`StepShape`).
 
+A pattern reads the context's expansion (`Ctx.expand`): a step that a node records reads as the
+loose record of its instance, its rule, premises and conclusions at its slot, and its premises in
+the state there.  On a context without nodes the expansion is the context.
+
 A context keeps its equations and does not substitute them, so a pattern it records can stand for
 more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape
 that depends on what a term is reads it after the context's definitions (`ResolvedStepShape`,
@@ -51,16 +55,17 @@ to the terms its test depends on. -/
 abbrev ResolvedStepShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → StepShape Sig
 
-/-- **The check of a forbidden step read after the context's definitions**: the context names a
-step (`ruleAt r j`) whose rule, with the premises and conclusions it records at the slot, has a
-shape `bad` accepts under the substitution of the context's definitions.  The definitions are
-computed when `bad` first applies the substitution, and once. -/
+/-- **The check of a forbidden step read after the context's definitions**: the context's
+expansion names a step (`ruleAt r j`) whose rule, with the premises and conclusions it records at
+the slot, has a shape `bad` accepts under the substitution of the context's definitions.  The
+definitions are computed when `bad` first applies the substitution, and once. -/
 def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
-  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
-  ctx.any fun c => match c with
+  let ex := ctx.expand
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
+  ex.any fun c => match c with
     | .ruleAt r j =>
-        bad (fun p => resolveN defs.get (defs.get.length + 1) p) r (premisesAt ctx j)
-          (conclusionsAt ctx j)
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) r (premisesAt ex j)
+          (conclusionsAt ex j)
     | _ => false
 
 /-- The metavariables a context makes public constants: those with a condition `isConst ?m`, as
@@ -76,16 +81,17 @@ constants. -/
 abbrev ResolvedFactShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → (TermMetaId → Bool) → GFactPattern Sig → Bool
 
-/-- **The check of a forbidden fact read after the context's definitions**: the context places in
-a state (`factInState F j`), or records as a conclusion of a step (`conclusionAt F j`), a fact
-`bad` accepts, under the substitution of the context's definitions and with the test of its
-public-sorted metavariables (`constMetas`, and what the definitions rename them to,
-`closeUnderDefs`).  Each is computed when `bad` first reads it, and once. -/
+/-- **The check of a forbidden fact read after the context's definitions**: the context's
+expansion places in a state (`factInState F j`), or records as a conclusion of a step
+(`conclusionAt F j`), a fact `bad` accepts, under the substitution of the context's definitions
+and with the test of its public-sorted metavariables (`constMetas`, and what the definitions
+rename them to, `closeUnderDefs`).  Each is computed when `bad` first reads it, and once. -/
 def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
-  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ctx
+  let ex := ctx.expand
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
-    closeUnderDefs defs.get (defs.get.length + 1) (constMetas ctx)
-  ctx.any fun c => match c with
+    closeUnderDefs defs.get (defs.get.length + 1) (constMetas ex)
+  ex.any fun c => match c with
     | .factInState F _ | .conclusionAt F _ =>
         bad (fun p => resolveN defs.get (defs.get.length + 1) p) (fun m => pub.get.contains m) F
     | _ => false
