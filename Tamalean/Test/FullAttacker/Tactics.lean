@@ -3,6 +3,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Examples.Minimal.MinimalPSK
 import Tamalean.Test.FullAttacker.FullRegistry
 import Tamalean.Test.FullAttacker.Bridge
+import Tamalean.Test.FullAttacker.Multiset
+import Tamalean.Test.FullAttacker.Xor
+import Tamalean.Test.FullAttacker.DH
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Frontend.Builtins
 import Tamalean.Test.Frontend.GroundEquations
@@ -115,9 +118,9 @@ run_meta do
 
 /-- So are those of a model over xor with a ground equation (`builtins: xor, signing`), with it and
 without it: the ground layer over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`). -/
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Bridge.XorSig.registry :=
+example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.registry :=
   inferInstance
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Bridge.XorSig.baseRegistry :=
+example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.baseRegistry :=
   inferInstance
 
 /-- A registry without `pub`, built by hand: the parts of `okB` it fails, as the frontend would
@@ -221,13 +224,13 @@ run_meta do
     for c in mustNot do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
   for thm in [``nonce_secrecy_full, ``injective_agreement_A_full, ``register_fresh_unique_steps] do
-    check thm [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlanR_sound]
-      [``checkPlan_sound]
+    check thm [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound]
+      [``checkLeafPlan_sound_all]
   check ``running_implies_fresh_full_normalized
-    [``TraceFormula.holds_withDestructorConstructions_iff, ``checkPlanR_sound] []
+    [``TraceFormula.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] []
   check ``running_implies_fresh_all_traces
-    [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlan_sound]
-    [``checkPlanR_sound, ``RedundancyCriteria.NonRedundant]
+    [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound_all]
+    [``checkLeafPlan_sound, ``RedundancyCriteria.NonRedundant]
   check ``executable_full [``ModuloTheory.sat_withDestructorConstructions_of_sat]
     [``ModuloTheory.holds_withDestructorConstructions_iff]
   check ``executable_full_normalized [``TraceFormula.sat_withDestructorConstructions_of_sat] []
@@ -421,8 +424,8 @@ theorem lak_helpingSecrecy_full :
       (tamarinFormula All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 
-open Tamalean.Test.FullAttacker.Bridge.XorSig in
-/-- **Over xor with a ground equation**: in the model of `Bridge.lean` that signs a sum, a message
+open Tamalean.Test.FullAttacker.Xor.XorSig in
+/-- **Over xor with a ground equation**: in the model of `Xor.lean` that signs a sum, a message
 is signed under a key generated before, against the full attacker. -/
 theorem xs_signed_after_key_full :
     ModuloTheory.Holds registry.withDestructorConstructions
@@ -452,7 +455,7 @@ run_meta do
   for thm in [``ms_key_secret_full, ``lak_helpingSecrecy_full, ``xs_signed_after_key_full,
       ``dh_niAgreementInit_full, ``dh_forwardSecrecy_full] do
     let consts ← proofConstants thm
-    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkPlanR_sound] do
+    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
 
 end Builtins
