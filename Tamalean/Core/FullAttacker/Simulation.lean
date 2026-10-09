@@ -25,9 +25,15 @@ swapped.
 
 So the labels of the two traces agree once `KU` actions and silent steps are dropped, up to the swap
 (`kuFreeLabels`), and the simulated trace is fresh-unique when the original is
-(`DestructorConstructions.simulate`).  The stand-ins avoid every constant of the registry's rules,
-of the values the trace's steps read, and of a given list of terms (the formula's concrete terms),
-whose constructor-only members the swap therefore fixes.
+(`DestructorConstructions.simulate`).  The stand-ins avoid every constant of the normal forms of
+the registry's rules' concrete terms, of the ground equations, of the terms the trace's side
+conditions read, and of a given list of terms (the formula's concrete terms), whose
+constructor-only members the swap therefore fixes.
+
+Nothing here is particular to structural carriers: a rule step, the construction of a ground
+equation's head (`c_verify`) included, is fired at the swapped valuation, and the swap commutes
+with its normalization (`NormalRenaming.func`), whether the check collapses to `true` or not, and
+so does a construction at a symbol of a builtin theory, whose normal form is rearranged.
 -/
 
 namespace Tamalean.Core
@@ -123,83 +129,89 @@ def GStep.swapped (T : GTheory Sig) (β : Sig.GTerm → Sig.GTerm) (st : GStep S
 
 section Swapped
 
-variable {T : GTheory Sig} {L : List Sig.GTerm} {N : Nat} (hs : T.ConstructorStructural)
-  (hL : T.StuckList L) {st : GStep Sig} (hth : st.theory = T)
-  (hco : st.lawfulRule.rule.constructorOnly = true) (hb : st.lawfulRule.rule.constBound ≤ N)
-include hs hL hth hco hb
+variable {T : GTheory Sig} (β : NormalRenaming T) {st : GStep Sig} (hth : st.theory = T)
+  (hco : st.lawfulRule.rule.constructorOnly = true)
+  (hfix : ∀ t ∈ st.lawfulRule.rule.concretes, β.ren (T.normTerm t) = T.normTerm t)
+include hth hco hfix
 
 theorem GStep.swapped_premise :
-    (st.swapped T (GTerm.swapStuck L N)).premise =
-      st.premise.map (GFact.mapTerms (GTerm.swapStuck L N)) := by
+    (st.swapped T β.ren).premise = st.premise.map (GFact.mapTerms β.ren) := by
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   simp only [GStep.swapped, GStep.premise, hth, Multiset.map_coe, List.map_map]
   congr 1
   refine List.map_congr_left fun F hF => ?_
-  exact GFactPattern.evalT_swapStuck hs hL F (hco.1.1 F hF)
-    (le_trans (GProtocolRule.constBound_premise hF) hb) st.valuation
+  exact GFactPattern.evalT_rename β F (hco.1.1 F hF)
+    (fun t ht => hfix t (GProtocolRule.mem_concretes_premise hF ht)) st.valuation
 
 theorem GStep.swapped_conclusion :
-    (st.swapped T (GTerm.swapStuck L N)).conclusion =
-      st.conclusion.map (GFact.mapTerms (GTerm.swapStuck L N)) := by
+    (st.swapped T β.ren).conclusion = st.conclusion.map (GFact.mapTerms β.ren) := by
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   simp only [GStep.swapped, GStep.conclusion, hth, Multiset.map_coe, List.map_map]
   congr 1
   refine List.map_congr_left fun F hF => ?_
-  exact GFactPattern.evalT_swapStuck hs hL F (hco.2 F hF)
-    (le_trans (GProtocolRule.constBound_conclusion hF) hb) st.valuation
+  exact GFactPattern.evalT_rename β F (hco.2 F hF)
+    (fun t ht => hfix t (GProtocolRule.mem_concretes_conclusion hF ht)) st.valuation
 
 theorem GStep.swapped_label :
-    (st.swapped T (GTerm.swapStuck L N)).label =
-      st.label.map (GAction.mapTerms (GTerm.swapStuck L N)) := by
+    (st.swapped T β.ren).label = st.label.map (GAction.mapTerms β.ren) := by
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hco
   simp only [GStep.swapped, GStep.label, hth, Multiset.map_coe, List.map_map]
   congr 1
   refine List.map_congr_left fun A hA => ?_
-  exact GActionPattern.evalT_swapStuck hs hL A (hco.1.2 A hA)
-    (le_trans (GProtocolRule.constBound_action hA) hb) st.valuation
+  exact GActionPattern.evalT_rename β A (hco.1.2 A hA)
+    (fun t ht => hfix t (GProtocolRule.mem_concretes_action hA ht)) st.valuation
 
 end Swapped
 
 namespace DestructorConstructions
 
-variable {registry : GRuleRegistry Sig} {L : List Sig.GTerm} {N : Nat}
+variable {registry : GRuleRegistry Sig} {Th : Sig.FunSym → Bool}
+  {G : List (GRewriteRule Sig.toGTermSignature)} {L : List Sig.GTerm} {N : Nat}
 
-/-- **What the swap must meet on one step of the trace**: the constants of the values the step
-reads are shorter than `N`, and every destructor application the step concludes `KU` of is one of
-the stuck terms `L`. -/
+/-- **What the swap must meet on one step of the trace**: the constants of the terms its side
+conditions read are shorter than `N`, and every destructor application the step concludes `KU` of
+is one of the stuck terms `L`. -/
 structure StepFits (T : GTheory Sig) (L : List Sig.GTerm) (N : Nat) (st : GStep Sig) : Prop where
-  values : ∀ x ∈ st.lawfulRule.rule.metas, (T.normTerm (st.valuation x)).constBound ≤ N
+  sides : ∀ c ∈ st.lawfulRule.rule.sideConditions,
+    (T.normTerm (c.pattern.eval st.valuation)).constBound ≤ N
   stuck : ∀ u, GFact.KU u ∈ st.conclusion →
     (∃ d args, u = .func d args ∧ Sig.isDestructor d = true) → u ∈ L
 
 /-- **A step of a rule of the registry is simulated by the same rule at the swapped normal
 valuation.** -/
-theorem simulate_rule (hr : Requirements registry) (hL : registry.theory.StuckList L)
-    (hN : ∀ lr ∈ registry.rules, lr.rule.constBound ≤ N) {s₀ s₀' s₁ : GState Sig}
+theorem simulate_rule (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
+    (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
+    (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
+      GTerm.swapNorm registry.theory L N (registry.theory.normTerm t) = registry.theory.normTerm t)
+    {s₀ s₀' s₁ : GState Sig}
     {st : GStep Sig} (ht : GTransition registry.withDestructorConstructions s₀ st s₀')
     (hmem : st.lawfulRule ∈ registry.rules) (hfit : StepFits registry.theory L N st)
-    (hrel : SwapRel (GTerm.swapStuck L N) s₀ s₁) :
-    ∃ s₁', GTransition registry s₁ (st.swapped registry.theory (GTerm.swapStuck L N)) s₁' ∧
-      SwapRel (GTerm.swapStuck L N) s₀' s₁' := by
-  have hs := hr.structural
+    (hrel : SwapRel (GTerm.swapNorm registry.theory L N) s₀ s₁) :
+    ∃ s₁', GTransition registry s₁ (st.swapped registry.theory (GTerm.swapNorm registry.theory L N)) s₁' ∧
+      SwapRel (GTerm.swapNorm registry.theory L N) s₀' s₁' := by
   have hco := hr.rule_constructorOnly hmem
-  have hb := hN _ hmem
-  set β := GTerm.swapStuck L N
+  let R := hc.renaming hL N hb
+  set β := GTerm.swapNorm registry.theory L N
   cases ht with
   | mk _ frame _ hth hside hpers =>
     have hth' : st.theory = registry.theory := hth
-    have hP := GStep.swapped_premise hs hL hth' hco hb
-    have hQ := GStep.swapped_conclusion hs hL hth' hco hb
+    have hP : (st.swapped registry.theory β).premise = st.premise.map (GFact.mapTerms β) :=
+      GStep.swapped_premise R hth' hco (hfixR _ hmem)
+    have hQ : (st.swapped registry.theory β).conclusion =
+        st.conclusion.map (GFact.mapTerms β) :=
+      GStep.swapped_conclusion R hth' hco (hfixR _ hmem)
     set st' := st.swapped registry.theory β
     have hside' : st'.sideConditionsHold := by
-      intro c hc
-      have hc0 := hside c hc
+      intro c hsc
+      have hc0 := hside c hsc
       rw [hth'] at hc0
-      exact GTermCondition.evalT_swapStuck hs hL c (hr.sideCondition_constructorOnly hmem hc)
-        (le_trans (GProtocolRule.constBound_sideCondition hc) hb)
-        (fun x hx => hfit.values x (by
-          simp only [GProtocolRule.metas, List.mem_append, List.mem_flatMap]
-          exact .inr ⟨c, hc, hx⟩)) hc0
+      exact GTermCondition.evalT_rename R c (hr.sideCondition_constructorOnly hmem hsc)
+        (fun t ht => hfixR _ hmem t (GProtocolRule.mem_concretes_sideCondition hsc ht))
+        (fun k hk => GTerm.swapNorm_const_of_length_lt hc (by
+          have := hfit.sides c hsc
+          rw [hk] at this
+          simp at this
+          omega)) hc0
     refine ⟨⟨frame.linear.map (GFact.mapTerms β) + filterLinear st'.conclusion,
       s₁.persistent ∪ filterPersistent st'.conclusion⟩, ?_, ?_, ?_⟩
     · refine GTransition.mk' st' ⟨frame.linear.map (GFact.mapTerms β), s₁.persistent⟩ hmem rfl
@@ -240,17 +252,19 @@ theorem destructorConstruction_label {st : GStep Sig}
 `KU`**: one `pub` step building the stand-in of a stuck application, or the walk down the equation
 the application reduces by. -/
 theorem simulate_destructorConstruction (hr : Requirements registry)
-    (hL : registry.theory.StuckList L) (hN : ∀ lr ∈ registry.rules, lr.rule.constBound ≤ N)
+    (hc : registry.theory.SwapLaw Th G)
+    (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
+    (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
+      GTerm.swapNorm registry.theory L N (registry.theory.normTerm t) = registry.theory.normTerm t)
     {pre₁ : GDetailedTrace Sig} {s₀ s₀' s₁ : GState Sig} {st : GStep Sig}
     (hpre₁ : GSteps registry initialState pre₁ s₁)
     (ht : GTransition registry.withDestructorConstructions s₀ st s₀')
     (hd : st.lawfulRule ∈ AttackerRules.destructorConstructions Sig)
-    (hfit : StepFits registry.theory L N st) (hrel : SwapRel (GTerm.swapStuck L N) s₀ s₁) :
-    ∃ blk s₁', GSteps registry s₁ blk s₁' ∧ SwapRel (GTerm.swapStuck L N) s₀' s₁' ∧
+    (hfit : StepFits registry.theory L N st) (hrel : SwapRel (GTerm.swapNorm registry.theory L N) s₀ s₁) :
+    ∃ blk s₁', GSteps registry s₁ blk s₁' ∧ SwapRel (GTerm.swapNorm registry.theory L N) s₀' s₁' ∧
       ∀ st' ∈ blk, ∀ a ∈ st'.label, a.isKU = true := by
-  have hs := hr.structural
   set T := registry.theory
-  set β := GTerm.swapStuck L N
+  set β := GTerm.swapNorm registry.theory L N
   obtain ⟨d, hdes, hlr⟩ := (AttackerRules.mem_destructorConstructions Sig).mp hd
   have hrule : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig d := by rw [hlr]; rfl
   set args : List Sig.GTermPattern :=
@@ -317,17 +331,17 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
     · -- a stuck application: `pub` builds its stand-in
       have hmL : m ∈ L := hfit.stuck m (by rw [hconc]; simp) ⟨d, as, hm.trans hstuck, hdes⟩
       obtain ⟨κ, hκ⟩ : ∃ κ, β m = .const κ :=
-        ⟨_, GTerm.swapStuck_of_mem hL.heads hmL⟩
+        ⟨_, GTerm.swapNorm_of_mem hc hL hmL⟩
       let stp : GStep Sig := ⟨AttackerRules.pub Sig, fun _ => .const κ, T⟩
       have hpconc : stp.conclusion = {GFact.KU (.const κ)} := by
-        simp [stp, GStep.conclusion, AttackerRules.pub, evalT_KU', hs.const]
+        simp [stp, GStep.conclusion, AttackerRules.pub, evalT_KU', hc.const]
       have htp := fire_persistent (registry := registry) (t := s₁) (st := stp) hr.pub_mem rfl
         (by
           intro c hc
           simp only [stp, AttackerRules.pub, List.mem_singleton] at hc
           subst hc
           show (T.normTerm (GTerm.const κ)).IsConst
-          rw [hs.const]
+          rw [hc.const]
           trivial)
         (by simp [stp, GStep.premise, AttackerRules.pub, filterLinear])
         (by simp [stp, GStep.premise, AttackerRules.pub, filterPersistent])
@@ -354,8 +368,8 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
         rw [has _ hca]
         exact hknown _ hca
       obtain ⟨blk, s₁', hsteps, hlin, hsub, hku, hlab⟩ :=
-        walk hr.deconstructionFirst hL hN hpre₁ σ r.rhs (walkFuel + 1) r.head r.args []
-          hw hne hargsco hcs (by simp)
+        walk hr hc hL hb hfixR hpre₁ σ r.rhs (walkFuel + 1) r.head r.args []
+          hw hne hargsco (hr.argsArgwise hrm) hcs (by simp)
       have hres : T.normTerm (r.rhs.eval σ) = m := by
         rw [← hred, T.normTerm_idempotent, ← hm]
       rw [hres] at hku
@@ -367,13 +381,16 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
 rule of the registry is fired at the swapped normal valuation, every destructor construction is
 replaced by steps that log only `KU`.  The runs stay related (`SwapRel`), and the labels agree,
 once `KU` actions and silent steps are dropped, up to the swap. -/
-theorem simulate_run (hr : Requirements registry) (hL : registry.theory.StuckList L)
-    (hN : ∀ lr ∈ registry.rules, lr.rule.constBound ≤ N) {dt₀ : GDetailedTrace Sig}
+theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
+    (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
+    (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
+      GTerm.swapNorm registry.theory L N (registry.theory.normTerm t) = registry.theory.normTerm t)
+    {dt₀ : GDetailedTrace Sig}
     {s₀ : GState Sig} (h : GSteps registry.withDestructorConstructions initialState dt₀ s₀)
     (hfit : ∀ st ∈ dt₀, StepFits registry.theory L N st) :
-    ∃ dt₁ s₁, GSteps registry initialState dt₁ s₁ ∧ SwapRel (GTerm.swapStuck L N) s₀ s₁ ∧
+    ∃ dt₁ s₁, GSteps registry initialState dt₁ s₁ ∧ SwapRel (GTerm.swapNorm registry.theory L N) s₀ s₁ ∧
       dt₁.kuFreeLabels =
-        dt₀.kuFreeLabels.map (Multiset.map (GAction.mapTerms (GTerm.swapStuck L N))) := by
+        dt₀.kuFreeLabels.map (Multiset.map (GAction.mapTerms (GTerm.swapNorm registry.theory L N))) := by
   induction h with
   | refl => exact ⟨[], initialState, .refl _, SwapRel.init _, rfl⟩
   | @ext s' s'' dt st hpre hlast ih =>
@@ -381,15 +398,18 @@ theorem simulate_run (hr : Requirements registry) (hL : registry.theory.StuckLis
       have hfit' := hfit st (by simp)
       have hth : st.theory = registry.theory := hlast.theory_eq
       rcases List.mem_append.mp hlast.rule_mem with hmem | hd
-      · obtain ⟨s₁', ht', hrel'⟩ := simulate_rule hr hL hN hlast hmem hfit' hrel
-        refine ⟨dt₁ ++ [st.swapped registry.theory (GTerm.swapStuck L N)], s₁', .ext h₁ ht',
+      · obtain ⟨s₁', ht', hrel'⟩ := simulate_rule hr hc hL hb hfixR hlast hmem hfit' hrel
+        refine ⟨dt₁ ++ [st.swapped registry.theory (GTerm.swapNorm registry.theory L N)], s₁', .ext h₁ ht',
           hrel', ?_⟩
         rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab,
           List.map_append,
           GDetailedTrace.kuFreeLabels_singleton_map (GAction.isKU_mapTerms _)
-            (GStep.swapped_label hr.structural hL hth (hr.rule_constructorOnly hmem) (hN _ hmem))]
+            (show (st.swapped registry.theory (GTerm.swapNorm registry.theory L N)).label =
+                st.label.map (GAction.mapTerms (GTerm.swapNorm registry.theory L N)) from
+              GStep.swapped_label (hc.renaming hL N hb) hth (hr.rule_constructorOnly hmem)
+                (hfixR _ hmem))]
       · obtain ⟨blk, s₁', hsteps, hrel', hku⟩ :=
-          simulate_destructorConstruction hr hL hN h₁ hlast hd hfit' hrel
+          simulate_destructorConstruction hr hc hL hb hfixR h₁ hlast hd hfit' hrel
         refine ⟨dt₁ ++ blk, s₁', h₁.append hsteps, hrel', ?_⟩
         rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab,
           List.map_append, kuFreeLabels_eq_nil_of_ku hku,
@@ -440,19 +460,24 @@ theorem mem_stuckTerms {T : GTheory Sig} {dt : GDetailedTrace Sig} {st : GStep S
     show some (T.normTerm (p.eval st.valuation)) = some u
     rw [hpu]⟩
 
-/-- **The bound above which the stand-ins are taken**: longer than every constant of the
-registry's rules, of the terms `avoid`, and of the values the steps of `dt` read. -/
+/-- **The bound above which the stand-ins are taken**: longer than every constant of the normal
+forms of the registry's rules' concrete terms, of the terms `avoid`, and of the terms the side
+conditions of the steps of `dt` read. -/
 def standInBound (registry : GRuleRegistry Sig) (avoid : List Sig.GTerm)
     (dt : GDetailedTrace Sig) : Nat :=
-  (registry.rules.map (·.rule.constBound)).sum + (avoid.map GTerm.constBound).sum +
-    (dt.map fun st => (st.lawfulRule.rule.metas.map fun x =>
-      (registry.theory.normTerm (st.valuation x)).constBound).sum).sum
+  (registry.rules.map fun lr =>
+      (lr.rule.concretes.map GTerm.constBound).sum).sum +
+    (avoid.map GTerm.constBound).sum +
+    (dt.map fun st => (st.lawfulRule.rule.sideConditions.map fun c =>
+      (registry.theory.normTerm (c.pattern.eval st.valuation)).constBound).sum).sum
 
 theorem constBound_le_standInBound_rule {avoid : List Sig.GTerm} {dt : GDetailedTrace Sig}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ registry.rules) :
-    lr.rule.constBound ≤ standInBound registry avoid dt := by
-  have := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun lr : GLawfulProtocolRule Sig =>
-    lr.rule.constBound) h)
+    {lr : GLawfulProtocolRule Sig} (h : lr ∈ registry.rules) {t : Sig.GTerm}
+    (ht : t ∈ lr.rule.concretes) :
+    t.constBound ≤ standInBound registry avoid dt := by
+  have h1 := le_sum_of_mem_nat (List.mem_map_of_mem (f := GTerm.constBound) ht)
+  have h2 := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun lr : GLawfulProtocolRule Sig =>
+    (lr.rule.concretes.map GTerm.constBound).sum) h)
   unfold standInBound
   omega
 
@@ -462,14 +487,16 @@ theorem constBound_le_standInBound_avoid {avoid : List Sig.GTerm} {dt : GDetaile
   unfold standInBound
   omega
 
-theorem constBound_le_standInBound_value {avoid : List Sig.GTerm} {dt : GDetailedTrace Sig}
-    {st : GStep Sig} (hst : st ∈ dt) {x : TermMetaId} (hx : x ∈ st.lawfulRule.rule.metas) :
-    (registry.theory.normTerm (st.valuation x)).constBound ≤ standInBound registry avoid dt := by
-  have h1 := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun x =>
-    (registry.theory.normTerm (st.valuation x)).constBound) hx)
+theorem constBound_le_standInBound_side {avoid : List Sig.GTerm} {dt : GDetailedTrace Sig}
+    {st : GStep Sig} (hst : st ∈ dt) {c : GTermCondition Sig.toGTermSignature}
+    (hc : c ∈ st.lawfulRule.rule.sideConditions) :
+    (registry.theory.normTerm (c.pattern.eval st.valuation)).constBound ≤
+      standInBound registry avoid dt := by
+  have h1 := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun c : GTermCondition _ =>
+    (registry.theory.normTerm (c.pattern.eval st.valuation)).constBound) hc)
   have h2 := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun st : GStep Sig =>
-    (st.lawfulRule.rule.metas.map fun x =>
-      (registry.theory.normTerm (st.valuation x)).constBound).sum) hst)
+    (st.lawfulRule.rule.sideConditions.map fun c =>
+      (registry.theory.normTerm (c.pattern.eval st.valuation)).constBound).sum) hst)
   unfold standInBound
   omega
 
@@ -477,30 +504,40 @@ theorem constBound_le_standInBound_value {avoid : List Sig.GTerm} {dt : GDetaile
 
 /-- **Every trace of the full registry is simulated by a trace of the registry, up to swapping its
 stuck terms with stand-ins.**  For a registry meeting the bridge's requirements and a valid
-(fresh-unique) trace of its full registry, there are stuck terms `L` and a bound `N` such that the
-swap of `L` with its stand-ins above `N` fixes every constructor-only term of `avoid`, and a valid
-trace of the registry whose labels without `KU` actions are the original's, swapped. -/
+(fresh-unique) trace of its full registry, there is a renaming of normal forms, the swap of the
+trace's stuck terms with stand-ins followed by normalization (`GTheory.SwapLaw.renaming`), that
+fixes the normal form of every constructor-only term of `avoid`, and a valid trace of the registry
+whose labels without `KU` actions are the original's, renamed. -/
 theorem simulate (hr : Requirements registry) (avoid : List Sig.GTerm)
     (havoid : ∀ t ∈ avoid, t.constructorOnly = true) {dt₀ : GDetailedTrace Sig}
     (htr : registry.withDestructorConstructions.DetailedTraces dt₀) (hfu : dt₀.FreshUnique) :
-    ∃ (L : List Sig.GTerm) (N : Nat), registry.theory.StuckList L ∧
-      (∀ t ∈ avoid, GTerm.swapStuck L N t = t) ∧
+    ∃ β : NormalRenaming registry.theory,
+      (∀ t ∈ avoid, β.ren (registry.theory.normTerm t) = registry.theory.normTerm t) ∧
       ∃ dt₁, registry.DetailedTraces dt₁ ∧ dt₁.FreshUnique ∧
-        dt₁.kuFreeLabels =
-          dt₀.kuFreeLabels.map (Multiset.map (GAction.mapTerms (GTerm.swapStuck L N))) := by
+        dt₁.kuFreeLabels = dt₀.kuFreeLabels.map (Multiset.map (GAction.mapTerms β.ren)) := by
   obtain ⟨s₀, h⟩ := htr
+  obtain ⟨Th, G, hc⟩ := hr.normal.ground
   have hL := stuckTerms_stuckList registry.theory dt₀
-  refine ⟨stuckTerms registry.theory dt₀, standInBound registry avoid dt₀, hL,
-    fun t ht => GTerm.swapStuck_id t (havoid t ht) (constBound_le_standInBound_avoid ht), ?_⟩
-  have hfit : ∀ st ∈ dt₀, StepFits registry.theory (stuckTerms registry.theory dt₀)
-      (standInBound registry avoid dt₀) st := fun st hst =>
-    { values := fun x hx => constBound_le_standInBound_value hst hx
-      stuck := fun u hu hd => mem_stuckTerms hst (h.step_theory st hst) hu hd }
-  obtain ⟨dt₁, s₁, h₁, -, hlab⟩ :=
-    simulate_run hr hL (fun lr h => constBound_le_standInBound_rule h) h hfit
-  exact ⟨dt₁, ⟨s₁, h₁⟩,
-    GDetailedTrace.freshUnique_of_kuFreeLabels_map
-      (GTerm.swapStuck_injective hL.nodup hL.heads) hlab hfu, hlab⟩
+  set N := standInBound registry avoid dt₀ + groundBound G
+  have hb : GroundBounded G N := groundBounded_of_le (by omega)
+  have hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
+      GTerm.swapNorm registry.theory (stuckTerms registry.theory dt₀) N
+        (registry.theory.normTerm t) = registry.theory.normTerm t := fun lr hlr t ht =>
+    GTerm.swapNorm_normTerm_id hc hb (hr.concretes_constructorOnly hlr t ht)
+      (le_trans (constBound_le_standInBound_rule (avoid := avoid) (dt := dt₀) hlr ht)
+        (by omega))
+  have hfit : ∀ st ∈ dt₀, StepFits registry.theory (stuckTerms registry.theory dt₀) N st :=
+    fun st hst =>
+      { sides := fun c hsc => le_trans
+          (constBound_le_standInBound_side (registry := registry) (avoid := avoid) hst hsc)
+          (by omega)
+        stuck := fun u hu hd => mem_stuckTerms hst (h.step_theory st hst) hu hd }
+  obtain ⟨dt₁, s₁, h₁, -, hlab⟩ := simulate_run hr hc hL hb hfixR h hfit
+  refine ⟨hc.renaming hL N hb, fun t ht => GTerm.swapNorm_normTerm_id hc hb (havoid t ht)
+    (le_trans (constBound_le_standInBound_avoid (registry := registry) (dt := dt₀) ht)
+      (by omega)), dt₁, ⟨s₁, h₁⟩, ?_, hlab⟩
+  exact GDetailedTrace.freshUnique_of_kuFreeLabels_map
+    (hc.renaming hL N hb).injective hlab hfu
 
 end DestructorConstructions
 

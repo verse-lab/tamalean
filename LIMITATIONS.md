@@ -371,9 +371,10 @@ under `k`. Tamalean's default attacker cannot: it has no construction rule for a
 destructor (`kuApplyRules` skips them), and every term of a trace is
 destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). For the
 lemmas Tamarin accepts this makes no difference, which is proved for every model
-that meets the bridge's requirements (below; only models without an equational
-builtin or ground equations can): no protocol pattern contains a destructor, so
-such a term can be replaced by a public name that occurs nowhere else. Such a construction rule would be a lawful rule: rule validity
+that meets the bridge's requirements (below; models without an equational
+builtin can, with or without ground equations): no protocol pattern contains a
+destructor, so such a term can be replaced by a public name that occurs nowhere
+else. Such a construction rule would be a lawful rule: rule validity
 (`GProtocolRule.valid`) asks constructor-only patterns of protocol rules only,
 and that every rule of a registry is constructor-only is the registry's check
 (`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
@@ -401,10 +402,22 @@ The converse is proved for the *stuck-invariant* formulas
 (`TraceFormula.stuckInvariantB`: no `KU` action, time quantifiers guarded by
 actions, closed, every term pattern constructor-only, no message quantifier over
 public names; Tamarin's wellformedness check asks the last two of every lemma), on
-a model that meets `DestructorConstructions.Requirements`, decided per model by the
-kernel: a structural normalizer that reads the model's destructor equations, the
-requirements of deconstruction before construction, `pub`, constructor-only side
-conditions, and a closed walk from the top of every destructor equation. Such a
+a model that meets `DestructorConstructions.Requirements`: a normalizer that reads
+the model's destructor equations and has, at constructors, no equation but its
+ground ones and those of a builtin theory whose normalization commutes with the
+swap below (`GTheory.DestructorNormal`, `GTheory.SwapLaw`); a check the kernel
+decides per model (`DestructorConstructions.okB`: the attacker's knowledge rules
+the only ones concluding `KU`, with `coerce` and `pub`; fresh names from `fr` only;
+constructor-only rules and side conditions; and a closed walk from the top of every
+destructor equation, whose argument patterns apply argument-wise symbols only); and
+where the attacker's knowledge comes from (`DestructorConstructions.KUOrigin`):
+when he knows an argument-wise application he has not received, he knows its
+arguments, or deconstruction steps give him its `KD`. Without cancellation the
+first case always holds, the knowledge coming from the construction at the head
+(`KUOrigin.of_roots`); under a theory whose constructions cancel, the second
+comes from the normal-construction evidence the frontend emits for the model
+(`KUOrigin.of_normalConstruction`, `Origin.lean`): the theory's deconstruction
+rules replay the cancelling constructions back to a received term. Such a
 lemma holds against the full attacker exactly when it holds against the
 registry's, and has a witness against the one exactly when it has one against the
 other, over normalized traces and modulo the equations
@@ -414,15 +427,23 @@ simulates a trace of the full registry by one of the registry (`Simulation.lean`
 every stuck term is swapped with a public constant that occurs nowhere else, which
 `pub` builds, and a destructor construction that reduces is replaced by the walk
 down its equation, through the deconstruction rules where the attacker received
-the term and through his knowledge of the arguments where he built it. MinimalPSK
-and `minimal.spthy` meet the requirements, and their lemmas hold against the full
-attacker (`Tamalean/Test/FullAttacker/Bridge.lean`).
+the term and through his knowledge of the arguments where he built it. A ground
+equation (`verify(sign(m, k), m, pk(k)) = true`) needs no case of its own: the
+construction at its head (`c_verify`) is a rule of the registry, fired at the
+swapped values, and the swap keeps the instances of the equation's left-hand side
+and only those, so the step concludes the swapped normal form, `true` or the
+unreduced check. Under a builtin theory the swapped normal form is renormalized
+(`GTerm.swapNorm`): the swap followed by normalization is a renaming of normal
+forms when normalizing at the theory's symbols commutes, up to normalization, with
+every map that commutes with them (`GTheory.SwapLaw.theory`), which each builtin
+proves for its carriers, with ground equations through `GTheory.swapLaw_withGround`.
+MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
+requirements, and their lemmas hold against the full attacker
+(`Tamalean/Test/FullAttacker/Bridge.lean`).
 
-What is not covered: models with an equational builtin (Diffie-Hellman, xor,
-multiset), whose normalizers sort the arguments of AC symbols, so that the swap
-would have to be renormalized and the walk would have to follow cancellations, and
-models with ground equations, whose normalizer is not structural; they fail the
-requirements. A lemma that mentions `KU` is not stuck-invariant (the simulation
+What is not covered: a model over an equational builtin whose law for the swap is
+not proved; models over xor and Diffie-Hellman pass the decided check, and their
+knowledge's origin is given (`KUOrigin.of_normalConstruction`). A lemma that mentions `KU` is not stuck-invariant (the simulation
 logs `KU` differently; §8). And no tactic states a lemma over the full registry:
 lemmas, those read from a `.spthy` file included, are stated over the registry, and
 the bridge carries the stuck-invariant ones over.

@@ -3,9 +3,10 @@ import Tamalean.Examples.Minimal.CertifiedProofs
 import Tamalean.Test.Semantics.RenamingInvariance
 import Tamalean.Test.FullAttacker.FullRegistry
 import Tamalean.Test.Frontend.Builtins
+import Tamalean.Test.Frontend.GroundEquations
 
 /-!
-# The bridge to the full attacker, on MinimalPSK and `minimal.spthy`
+# The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and models with ground equations
 
 The bridge (`Tamalean/Core/FullAttacker/Bridge.lean`): a lemma whose formula is stuck-invariant
 holds against the full attacker, which also applies destructors, exactly when it holds against the
@@ -13,15 +14,21 @@ registry's attacker, for a model meeting `DestructorConstructions.Requirements`.
 here:
 
 * **MinimalPSK and the model the `.spthy` reader builds from `minimal.spthy` meet the
-  requirements**: the check (`DestructorConstructions.okB`) is decided by the kernel, and the
+  requirements**: the check (`DestructorConstructions.okB`) is decided by the kernel, the
   normalizer reads the destructor equations because the frontend builds it from them
-  (`GTheory.destructorNormal_ofRTheoryCS`);
+  (`GTheory.destructorNormal_ofRTheoryCS`), and the attacker's knowledge comes from his
+  constructions (`DestructorConstructions.KUOrigin.of_roots`);
 * **their lemmas hold against the full attacker**: nonce secrecy, injective agreement and the
   others, each from its proof against the registry's attacker, through the bridge; an
   exists-trace lemma's witness against the full attacker gives one against the registry's;
-* **what the bridge does not cover**: a Diffie-Hellman model fails the requirements (its normalizer
-  is not structural), and the formula "some message received is `sdec('a', 'b')`", which the full
-  attacker satisfies and the registry's cannot, fails the side condition.
+* **so does a model with a ground equation** (`builtins: signing`, whose normalizer collapses
+  `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
+  (`GTheory.destructorNormal_withGround`), and two of its lemmas, proved by `certify`, hold
+  against the full attacker;
+* **models over xor and Diffie-Hellman pass the check**: it reads only the rules that conclude
+  `KU`, so the theories' deconstruction rules do not fail it;
+* **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`",
+  which the full attacker satisfies and the registry's cannot, fails the side condition.
 -/
 
 namespace Tamalean.Test.FullAttacker.Bridge
@@ -41,6 +48,9 @@ def requirements : DestructorConstructions.Requirements registry where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_ofRTheoryCS _ _ _
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
 /-- **Nonce secrecy holds against the full attacker**, from its proof against the registry's. -/
 theorem nonce_secrecy_full :
@@ -98,6 +108,9 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_ofRTheoryCS _ _ _
+      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the full attacker. -/
 theorem spthy_nonce_secrecy_full :
@@ -114,11 +127,96 @@ theorem spthy_injective_agreement_A_full :
 
 end Spthy
 
-/-! ## What the bridge does not cover -/
+/-! ## A model with ground equations
 
-/-- A Diffie-Hellman model fails the requirements: its normalizer is not structural. -/
+`builtins: signing` brings the ground equation `verify(sign(m, k), m, pk(k)) = true`: the
+normalizer collapses a valid signature check to `true`, so it is not structural at `verify`, and
+the frontend builds the ground layer over the destructor layer (`RTheory.withGround`).  The model
+signs fresh messages, and accepts a message with the outcome of its signature check. -/
+
+tamarin_theory SigModel
+builtins: signing
+rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
+rule Sign: [ !Ltk(k), Fr(~m) ] --[ Signed(~m, k) ]-> [ Out(<~m, sign(~m, k)>) ]
+rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ ]
+end
+
+section Ground
+
+open SigModel
+
+/-- The model's normalizer has a ground equation at `verify`, a constructor. -/
+example : protocolSig.isDestructor Fun.verify = false := rfl
+example : groundRules.rules.map (·.head) = [Fun.verify] := rfl
+
+/-- **The model with a ground equation meets the bridge's requirements**: the check is decided by
+the kernel, and the frontend's carrier reads the destructor equations and has only the ground
+equation at constructors (`GTheory.destructorNormal_withGround`, its two shape conditions by
+`decide`). -/
+def sigRequirements : DestructorConstructions.Requirements registry where
+  destructors := destructors
+  ok := by decide +kernel
+  normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
+    (fun _ => rfl)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
+
+/-- Each key is generated once, over the registry's attacker. -/
+theorem key_unique :
+    tamarinProperty All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j := by
+  certify
+
+/-- A message is signed under a key generated before. -/
+theorem signed_after_key :
+    tamarinProperty All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i := by
+  certify
+
+/-- **Against the full attacker**, through the bridge. -/
+theorem key_unique_full :
+    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_unique) :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds sigRequirements (by decide) key_unique
+
+theorem signed_after_key_full :
+    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% signed_after_key) :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds sigRequirements (by decide)
+    signed_after_key
+
+/-- A model with a ground equation and a destructor equation of its own,
+`extract(sign(m, k)) = m`, meets the requirements too. -/
+example : DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDestr.registry where
+  destructors := Tamalean.Test.Frontend.GroundEquations.GrDestr.destructors
+  ok := by decide +kernel
+  normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
+    (fun _ => rfl)
+  origin hok := DestructorConstructions.KUOrigin.of_roots hok
+    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
+
+end Ground
+
+/-! ## Models over a theory whose constructions cancel
+
+The check reads only the rules that conclude `KU`, so the theory deconstruction rules of xor and
+Diffie-Hellman (`d_xor`, `d_exp`), which read `KD`, do not fail it: models over either theory pass
+it, with or without a ground equation. -/
+
 example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry
-    Tamalean.Test.Frontend.Builtins.FbDHG.destructors = false := by decide +kernel
+    Tamalean.Test.Frontend.Builtins.FbDHG.destructors = true := by decide +kernel
+
+example : DestructorConstructions.okB Tamalean.Test.Frontend.Builtins.FbXor.registry
+    Tamalean.Test.Frontend.Builtins.FbXor.destructors = true := by decide +kernel
+
+example : DestructorConstructions.okB Tamalean.Test.Frontend.GroundEquations.GrDH.registry
+    Tamalean.Test.Frontend.GroundEquations.GrDH.destructors = true := by decide +kernel
+
+/-- Where the attacker's knowledge comes from, over xor: the frontend's evidence for the
+normal-construction criterion gives it (`DestructorConstructions.KUOrigin.of_normalConstruction`).
+xor cancels, so the attacker can know `senc(m, k)` from `senc(m, k) ⊕ c` and `c`, without knowing
+`m` and `k` or having received the encryption; then `d_xor` gives him its `KD`. -/
+example : DestructorConstructions.KUOrigin Tamalean.Test.Frontend.Builtins.FbXor.registry :=
+  DestructorConstructions.KUOrigin.of_normalConstruction
+    Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
+
+/-! ## What the bridge does not cover -/
 
 /-- The model with one rule that logs what it receives meets the requirements… -/
 example : DestructorConstructions.okB StuckTerm.registry StuckTerm.destructors = true := by
@@ -144,5 +242,11 @@ info: 'Tamalean.Test.FullAttacker.Bridge.spthy_injective_agreement_A_full' depen
 -/
 #guard_msgs in
 #print axioms spthy_injective_agreement_A_full
+
+/--
+info: 'Tamalean.Test.FullAttacker.Bridge.key_unique_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms key_unique_full
 
 end Tamalean.Test.FullAttacker.Bridge
