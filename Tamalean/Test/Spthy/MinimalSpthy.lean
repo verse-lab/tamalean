@@ -207,7 +207,7 @@ error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #
 attack extraction: no trace could be built from this leaf: KU(senc(pair($1, ~4), ~9)) at #6: KU(~9) is not explained: no source case of the leaf derives it
 path from the goal (5 steps):
   1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
-  2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → case 2 of 2: B_2_send at #0
+  2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → B_2_send at #0
   3. `chase St_R_1` — case-split the sources of St_R_1($?3, ~?7, $?2, ~?9, ?4) → R_1_receive at #2
   4. `chase Setup_R` — case-split the sources of Setup_R($?3, ~?7, $?2, ~?9) → Init_B at #7
   5. `chase Psk` — case-split the sources of Psk($?2, $?3, ~?9) → Register_psk at #9
