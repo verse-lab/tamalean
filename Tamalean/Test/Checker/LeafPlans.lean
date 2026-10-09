@@ -12,7 +12,9 @@ on MinimalPSK:
   Lean's context, which `omega` and `grind` close; and a rejection of the plan for a leaf the
   closer its hint names does not close (§1);
 * the tactic's report when a leaf the search sends to Lean's context is one `omega` and `grind`
-  do not close: an error that names the closer that judged it closed, and no fallback (§2);
+  do not close: an error that names the closer that judged it closed, when that closer is a
+  generic one, which has no fallback, and when the leaf's fallback, its reflected closer, does not
+  accept it either (§2; `Test/Tactics/GrindLeavesFallback.lean` has a fallback that does);
 * the axioms of the soundness theorem and of the lemma that refutes a leaf from a part of it
   (§3).
 
@@ -65,8 +67,11 @@ The seed of the register collision is no contradiction by itself (its proof need
 `Register`, a reduction), so `omega` and `grind` do not close it (`grind_leaf` fails on it,
 `CheckVsCheckOpen.lean`).  Handed to the tactic as a leaf the search sent to Lean's context,
 judged closed by the syntactic closer, it makes the tactic fail with the error that names that
-closer; nothing falls back to a reflected closer.  (The search sends no such leaf: it judges a
-leaf closed by a closer, which does not close this one.) -/
+closer: a generic closer has no kernel version, so nothing falls back.  Said to be judged closed
+by `clashEquation` instead, with that closer as its fallback, it fails too: the kernel's evaluator
+does not accept the leaf by `clashEquation`, so the tactic does not hint the leaf to it, and
+reports the gap.  (The search sends no such leaf: it judges a leaf closed by a closer, which does
+not close this one.) -/
 
 open Lean Meta Elab Tactic in
 private unsafe def evalCtxDImpl (e : Expr) : MetaM (Option (List ConstraintD)) := do
@@ -78,9 +83,11 @@ open Lean Meta Elab Tactic in
 private def evalCtxD (_e : Expr) : MetaM (Option (List ConstraintD)) := return none
 
 open Lean Meta Elab Tactic in
-/-- Close the current leaf with a plan that is that one leaf, sent to Lean's context and said to
-be judged closed by the syntactic closer; report the error `certify` would give, in short. -/
-elab "close_as_judged_closed" : tactic => do
+/-- Close the current leaf with a plan that is that one leaf, sent to Lean's context, said to be
+judged closed by `reason` and to fall back to `fallback`; report the error `certify` would give,
+in short, if it starts with `expected`. -/
+private def closeAsJudged (reason : Search.SearchCloser) (fallback : Option NamedCloser)
+    (expected : String) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
@@ -89,18 +96,30 @@ elab "close_as_judged_closed" : tactic => do
     let some leaf ← evalCtxD (← mkAppM ``encodeCtx #[registry, ctx])
       | throwError "the leaf could not be encoded"
     try
-      closeWithLeafPlan "certify" g sig registry dt ctx htr hfu refs
-        { plan := .leaf .lean, leaves := [leaf], reasons := [some .syntactic],
-          keep := [leaf.map fun _ => true], closers := [], nodes := 1 }
+      discard <| closeWithLeafPlan "certify" g sig registry dt ctx htr hfu refs
+        { plan := .leaf .lean, leaves := [leaf], reasons := [some reason],
+          keep := [leaf.map fun _ => true], closers := [], nodes := 1, fallbacks := [fallback] }
     catch e =>
       let msg ← e.toMessageData.toString
-      let expected := "certify: leaf 1 of the 1 the plan closes in Lean's context: the search \
-        judged it closed (by the syntactic closer), and `omega` and `grind` (with the \
-        translation lemmas `tamalean_leaf`) do not close it, so the goal is not proved.  The \
-        leaf's constraints, realized:"
       unless msg.startsWith expected do throw e
       throwError "reported: the search's judgement and Lean's automation disagree"
   replaceMainGoal []
+
+/-- The leaf, said to be judged closed by the syntactic closer: no fallback. -/
+elab "close_as_judged_closed" : tactic =>
+  closeAsJudged .syntactic none "certify: leaf 1 of the 1 the plan closes in Lean's context: the \
+    search judged it closed (by the syntactic closer), and `omega` and `grind` (with the \
+    translation lemmas `tamalean_leaf`) do not close it, so the goal is not proved.  The leaf's \
+    constraints, realized:"
+
+/-- The leaf, said to be judged closed by `clashEquation`, its fallback, which does not accept
+it. -/
+elab "close_as_judged_by_clash" : tactic =>
+  closeAsJudged .clashEquation (some .clashEquation) "certify: leaf 1 of the 1 the plan closes in \
+    Lean's context: the search judged it closed (by clashEquation), and `omega` and `grind` (with \
+    the translation lemmas `tamalean_leaf`) do not close it, and its reflected closer \
+    `clashEquation` does not accept it either, so the goal is not proved.  The leaf's \
+    constraints, realized:"
 
 /-- error: reported: the search's judgement and Lean's automation disagree -/
 #guard_msgs in
@@ -109,6 +128,14 @@ example : tamarinProperty
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
   close_as_judged_closed
+
+/-- error: reported: the search's judgement and Lean's automation disagree -/
+#guard_msgs in
+example : tamarinProperty
+    All a b c d n #i #j.
+      Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  close_as_judged_by_clash
 
 /-! ## 3. Axioms -/
 

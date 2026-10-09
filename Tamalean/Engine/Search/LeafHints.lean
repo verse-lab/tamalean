@@ -35,10 +35,13 @@ theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tacti
 registry has a `Leaf.LeafTheory` instance: Diffie–Hellman, xor and multiset union), and stays with
 its closer otherwise.
 
-So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
-that `omega` and `grind` do not close is an error of the tactic, which names the test that judged
-it closed: the oracle and the automation disagree, and nothing falls back: the kernel has no
-generic closer to fall back to.
+**The fallback.**  A leaf in Lean's context that a reflected closer judged closed keeps that
+closer as its fallback (`LeafPlanData.fallbacks`): when `omega` and `grind` do not close it, the
+tactics hint it to the closer instead (`LeafPlanData.fallBack`), which the kernel then evaluates
+on it.  The closer accepts the leaf: the test that judged it closed is the kernel's closer itself
+(`SearchCloser.holds_named`).  A leaf a generic test judged closed has no fallback, since the
+kernel has no generic closer: one that `omega` and `grind` do not close is an error of the tactic,
+which names the test (the oracle and the automation disagree).
 -/
 
 namespace Tamalean.Core.Refutation
@@ -121,6 +124,14 @@ def SearchCloser.named? : SearchCloser → Option NamedCloser
   | .atomDistinct => some .atomDistinct
   | .pattern k => some (.pattern k)
   | _ => none
+
+/-- A test that is a reflected closer is that closer: on every context, it holds exactly when the
+kernel's closer (`NamedCloser.check`) accepts.  So the reflected closer of the test that judged a
+leaf closed accepts the leaf, which makes it the leaf's fallback (`LeafPlanData.fallbacks`). -/
+theorem SearchCloser.holds_named {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {c : SearchCloser} {n : NamedCloser} (h : c.named? = some n) :
+    c.holds registry D ctx = n.check registry D ctx := by
+  cases c <;> cases h <;> rfl
 
 /-- The disjuncts of the leaf closer `checkCloserT`, in its order. -/
 def closerOrder : List SearchCloser :=
@@ -286,8 +297,9 @@ def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option S
 
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
-closed (`none`: not judged closed, a leaf of a plan given by hand) and the mask of the constraints
-its proof reads (`leafKeep`); the reflected closers of the other leaves; and the plan's nodes. -/
+closed (`none`: not judged closed, a leaf of a plan given by hand), the mask of the constraints
+its proof reads (`leafKeep`) and its fallback; the reflected closers of the other leaves; and the
+plan's nodes. -/
 structure LeafPlanData where
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
@@ -295,7 +307,44 @@ structure LeafPlanData where
   keep : List (List Bool)
   closers : List NamedCloser
   nodes : Nat
+  /-- For each leaf in Lean's context, the reflected closer the tactics hint it to when `omega`
+  and `grind` do not close it: that of the test that judged it closed, which accepts it
+  (`SearchCloser.holds_named`); `none` for a generic test, or a leaf no test judged closed. -/
+  fallbacks : List (Option NamedCloser) := []
+  /-- The reflected closers of the leaves hinted to them by the fallback (`fallBack`), in the
+  plan's order. -/
+  fellBack : List NamedCloser := []
   deriving Inhabited
+
+/-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
+`swap` maps to a closer hinted to that closer instead; with the position after `p`'s leaves. -/
+partial def swapLeanLeaves (swap : Nat → Option NamedCloser) (k : Nat) :
+    Checker.LeafPlanD → Checker.LeafPlanD × Nat
+  | .leaf .lean =>
+      (((swap k).map fun c => Checker.LeafPlanD.leaf (.closer c)).getD (.leaf .lean), k + 1)
+  | .leaf h => (.leaf h, k)
+  | .reduce r cases =>
+      let (cs, k) := cases.foldl (fun (cs, k) p =>
+        let (p, k) := swapLeanLeaves swap k p
+        (cs.push p, k)) (#[], k)
+      (.reduce r cs.toList, k)
+
+/-- The elements of `xs` at the positions where `stay` is `true`. -/
+def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
+  (xs.zip stay).filterMap fun (x, s) => if s then some x else none
+
+/-- **The fallback**: `d` with the leaves in Lean's context at the positions `failed` (among those
+leaves, in order) that have a fallback hinted to it instead.  Each such leaf leaves the
+obligations, and its closer joins `fellBack`; the kernel evaluates it on the leaf.  The tactics
+call it with the leaves `omega` and `grind` do not close (`Interactive.closeWithLeafPlan`). -/
+def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData :=
+  let swap := fun k => if failed.contains k then (d.fallbacks[k]?).join else none
+  let stay := (List.range d.leaves.length).map fun k => (swap k).isNone
+  { d with
+    plan := (swapLeanLeaves swap 0 d.plan).1
+    leaves := keptWhere stay d.leaves, reasons := keptWhere stay d.reasons
+    keep := keptWhere stay d.keep, fallbacks := keptWhere stay d.fallbacks
+    fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap swap }
 
 /-- `leafPlanOf` from the empty record, encoded; or why it cannot be. -/
 def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -317,7 +366,8 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
                   | .closer c => some c
                   | .lean => none
-                nodes := leafPlanSize lp }
+                nodes := leafPlanSize lp
+                fallbacks := lean.map fun (_, r) => r.bind SearchCloser.named? }
       | _, _ => .error "the plan with explicit leaves could not be encoded"
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit

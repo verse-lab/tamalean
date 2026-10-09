@@ -31,7 +31,8 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * Every tactic that closes a goal by a plan (`certify`, `certify_leaf`, `certify_all_traces`, the
   combinators, `check`, `check_open`, `check_open_partial`, `rclose`) and the step tactics close
   so the leaves the plan sends to Lean's context (`closeWithLeafPlan`, `handPlanCheckCore`,
-  `applyReductionCore`, in `RefutationInteractive.lean`).
+  `applyReductionCore`, in `RefutationInteractive.lean`).  `closeWithLeafPlan` hints a leaf the
+  closer does not close to its fallback, when a closer modulo the theory judged it closed.
 
 Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
 closable that is not a theorem.

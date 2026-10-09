@@ -784,7 +784,7 @@ elab "close_over_every_trace " p:term : tactic => do
     let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
     match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, refs, D, ctx, plan,
         toExpr true]) with
-    | .ok d => closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu refs d true
+    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu refs d true
     | .error e => throwError e
   replaceMainGoal []
 
