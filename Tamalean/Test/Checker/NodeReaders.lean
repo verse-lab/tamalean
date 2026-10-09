@@ -20,6 +20,10 @@ it reads in the loose record of a node (`Node.record`, `Ctx.expand`), not in the
 The cases extend the context itself: its nodes stay nodes.  And a refutation: two sends that take
 one nonce at slots the context says differ are refuted by `freshUnique` and a leaf in Lean's
 context, checked by `checkLeafPlan_sound_all` (each step's soundness through `Ctx.expand_holds`).
+
+The reflected closers a leaf's hint names read the expansion too.  A comparison modulo the theory
+(`openContra`) closes a leaf by an action only a node records: the kernel evaluates
+`NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -97,5 +101,28 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       rw [List.mem_singleton] at hl
       subst hl
       grind_leaf)
+
+/-! ## A reflected closer of the theory reads nodes -/
+
+/-- The send's node, and the negation, at its slot, of the action `Fresh(?1)` it logs. -/
+private def denied : Ctx S :=
+  [.node ⟨1⟩ send, .formula (.atom false (.action (.ProtoAction .Fresh [mv 1]) ⟨1⟩))]
+
+/-- The comparison modulo the theory finds no action in the context itself. -/
+example : openContra registry denied = false := by decide +kernel
+
+/-- The named closer gives it the expansion, where the node's action is. -/
+example : NamedCloser.openContra.check registry {} denied = true := by decide +kernel
+
+/-- A leaf hinted to the closer is closed by the kernel's evaluation, with no obligation left. -/
+example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+    denied (.leaf (.closer .openContra)) = some [] := by decide +kernel
+
+/-- No valid trace realizes the context: the closer's soundness on the expansion, which a
+context realized on a valid trace realizes (`NamedCloser.check_sound`). -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
+    ¬ CtxRealized registry dt denied :=
+  checkLeafPlan_sound_all registry [] (by simp) hv (.leaf (.closer .openContra)) denied []
+    (by decide +kernel) (by simp)
 
 end Tamalean.Test.Checker.NodeReaders
