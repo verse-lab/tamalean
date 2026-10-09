@@ -64,11 +64,14 @@ structure Cache where
   facts : IO.Ref (Option (Array (Name × Expr × Expr)))
   /-- The `grind` attributes of the registry's theory (`theoryFacts`), once computed. -/
   attrs : IO.Ref (Array String)
+  /-- The loose record of each node (`Node.record`), as literal constraints: the leaves of one
+  plan share most of their nodes. -/
+  records : IO.Ref (Std.HashMap Expr (Array Expr))
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
   return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
-           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[] }
+           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], records := ← IO.mkRef {} }
 
 /-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
 the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
@@ -455,6 +458,32 @@ with it by evaluation. -/
 @[implemented_by evalRuleNameImpl]
 private def evalRuleName (_e : Expr) : MetaM (Option String) := return none
 
+/-- The loose record of the node constraint `c` (`Constraint.node sig slot n`), as literal
+constraints, computed by the kernel once per cache.  Its `ruleAt` names the rule as the node
+does, not as the projection of the node the record computes. -/
+private def recordOf (cache : Cache) (sig c : Expr) : MetaM (Array Expr) := do
+  if let some r := (← cache.records.get).get? c then return r
+  let r ← match_expr c with
+    | Constraint.node _ slot n =>
+        let rec_ ← peelList (← literalCtx sig (mkApp3 (mkConst ``Node.record) sig n slot))
+        match_expr (← literal n) with
+        | Node.mk _ lr _ =>
+            rec_.mapM fun d => do
+              match_expr d with
+              | Constraint.ruleAt _ _ s => return mkApp3 (mkConst ``Constraint.ruleAt) sig lr s
+              | _ => return d
+        | _ => pure rec_
+    | _ => pure #[c]
+  cache.records.modify (·.insert c r)
+  return r
+
+/-- A hypothesis of the local context whose type is an application of `head`. -/
+private def traceHypOf? (head : Name) : MetaM (Option Expr) := do
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    if (← instantiateMVars d.type).isAppOf head then return some (.fvar d.fvarId)
+  return none
+
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
 `ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
 `iv`, the constraints as hypotheses `h₀ … hₙ` (`hₖ : Leaf.realC registry dt nv iv cₖ`, unfolded)
@@ -463,11 +492,36 @@ and the facts the automation needs besides (`hrule…`, `hadj…`, `registryFact
 It applies `Leaf.ctxRealized_elim` and states the unfolded hypotheses as the new target; the
 kernel checks, when it checks the proof, that they are the unfolding.  The criteria whose
 certificates the leaf gets are those of its `hnonredundant`, if it has one; `cache` keeps what
-the kernel evaluated across the leaves of one registry. -/
-def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
+the kernel evaluated across the leaves of one registry.
+
+A leaf with nodes (`Constraint.node`) is realized through its expansion (`Ctx.expand`), every
+node as its loose record, which the automation's lemmas are about: on a valid trace a realized
+leaf realizes its expansion (`CtxRealized.expand`, with the leaf's `htr`).  The expansion is
+computed by the kernel into a literal context, which is the expansion by evaluation, a node's
+record once per cache. -/
+partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
   let (sig, registry, dt, lit) ← parseInteractiveGoal g
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
   let cons ← peelList lit
+  -- a leaf with nodes: its expansion
+  let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
+  if hasNode then
+    if let some htr ← traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces then
+      -- the expansion, literal: every node by its record, computed once per cache
+      let mut out : Array Expr := #[]
+      for c in cons do
+        let c' ← literal c
+        out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c' else
+          pure #[c])
+      let expanded ← mkListLit (← mkAppM ``Constraint #[sig]) out.toList
+      let realized := fun (l : Expr) =>
+        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+      let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized expanded) (mkConst ``False))
+      g.assign (← withLocalDeclD `h (realized lit) fun h => do
+        mkLambdaFVars #[h] (mkApp m (mkAppN
+          (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized.expand)
+          #[sig, registry, dt, htr, lit, h])))
+      return ← realizeLeaf cache m.mvarId!
   -- `ctxRealized_elim`, with its hypothesis as the new goal
   let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
   let mTy ← withLocalDeclD `nv valTy fun nv =>

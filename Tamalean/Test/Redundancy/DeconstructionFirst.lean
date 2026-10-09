@@ -156,7 +156,8 @@ private def builtCtx : Ctx S :=
 /-- **`kdBeforeKu`'s one branch**: `KD(senc(?0, ?1))` is in the state at `#0` too, and the step
 at `#0` is a `coerce`, since `senc` is no transparent head. -/
 example : checkReductionR registry [] criteria.checkerData builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-    some [[.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++ builtCtx] := by
+    some [[.factInState (.KD cPat) ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
+      builtCtx] := by
   decide
 
 /-- The branch names two rules at `#0`, so the search over non-redundant traces closes it… -/
@@ -217,7 +218,7 @@ private def orderDefCtx : Ctx S := Constraint.eqTerm w cPat :: orderTwoCtx
 at `#0`, and the step there is a `coerce`. -/
 example : checkReductionR registry [] criteria.checkerData orderDefCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-      some [[.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++
+      some [[.factInState (.KD cPat) ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
         orderDefCtx] := by
   decide
 
@@ -232,7 +233,7 @@ private def orderConclCtx : Ctx S :=
 
 example : checkReductionR registry [] criteria.checkerData orderConclCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-      some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩] ++
+      some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
         orderConclCtx] := by
   decide
 

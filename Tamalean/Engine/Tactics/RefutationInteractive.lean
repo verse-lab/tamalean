@@ -1136,20 +1136,31 @@ private def actionHeadName (A : Expr) : MetaM (Option Name) := do
       | none => ctorSuffix? sym
   | _ => return none
 
-/-- Every `factInState` entry of the literal context, with its head name. -/
+/-- The constraints of the literal context as the step tactics name them: those of its
+expansion (`Ctx.expand`), where a node is its loose record, as the checker reads them.  A
+constraint of a node's record is an application of the record's functions to the node, whose
+parts the readers below reduce through the kernel. -/
+private def readConstraints (ctx : Expr) : MetaM (Array Expr) := do
+  let cs ← peelList ctx
+  if ← cs.anyM (fun c => return (← kernelWhnf c).isAppOf ``Constraint.node) then
+    peelList (← mkAppM ``Ctx.expand #[ctx])
+  else return cs
+
+/-- Every `factInState` entry of the literal context's expansion, with its head name. -/
 private def ctxFacts (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
   let mut out := #[]
-  for c in ← peelList ctx do
-    match_expr (← whnf c) with
+  for c in ← readConstraints ctx do
+    match_expr (← kernelWhnf c) with
     | Constraint.factInState _ F slot =>
-        if let some n ← factHeadName F then out := out.push (n, F, slot)
+        let F ← kernelNormalize F
+        if let some n ← factHeadName F then out := out.push (n, F, ← kernelNormalize slot)
     | _ => pure ()
   return out
 
-/-- Every observed action of the literal context, with its head name. -/
+/-- Every observed action of the literal context's expansion, with its head name. -/
 private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
   let mut out := #[]
-  for c in ← peelList ctx do
+  for c in ← readConstraints ctx do
     match_expr (← whnf c) with
     | Constraint.formula _ phi =>
         match_expr (← whnf phi) with
@@ -1157,7 +1168,9 @@ private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := d
             if (← whnf pol).isConstOf ``Bool.true then
               match_expr (← whnf atom) with
               | FormulaAtom.action _ A slot =>
-                  if let some n ← actionHeadName A then out := out.push (n, A, slot)
+                  let A ← kernelNormalize A
+                  if let some n ← actionHeadName A then
+                    out := out.push (n, A, ← kernelNormalize slot)
               | _ => pure ()
         | _ => pure ()
     | _ => pure ()

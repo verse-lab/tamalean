@@ -375,14 +375,13 @@ info: 'Tamalean.Test.Search.AttackExtraction.executable' depends on axioms: [pro
 /-! ## The instances of one step
 
 Two steps the leaf identifies are one step of a trace, and the certificate of the leaf has an
-instance of the rule for each.  The search equates what the two record, fact by fact, where the
-rule has a single pattern for a fact (`Reduction.conclusionEq`, `Reduction.instanceEq`): the two
-`registerPsk` steps above.  A parameter that occurs only in facts the rule has several patterns
-for, one of three `Fr` premises and one of two outputs say, gets no equation, and the later
-instance would leave it a name of its own (the xor pair gap, `Tamalean/Test/Attacker/XorGap.lean`).
-So the construction equates the instances parameter by parameter
-(`SolvedForm.instanceEquations`), and the valuation reads the equations with the leaf's.  Here
-two instances of `registerPsk`, at `#0` and `#5`. -/
+instance of the rule for each.  The search equates the two nodes parameter by parameter
+(`Reduction.nodeEq`).  A leaf whose merges were not all taken, or whose steps are recorded
+loosely and merged fact by fact (`Reduction.instanceEq`, which gives no equation for a parameter
+that occurs only in facts the rule has several patterns for), need not have those equations, and
+the later instance would leave such a parameter a name of its own.  So the construction equates
+the instances parameter by parameter (`SolvedForm.instanceEquations`), and the valuation reads
+the equations with the leaf's.  Here two instances of `registerPsk`, at `#0` and `#5`. -/
 
 section Instances
 

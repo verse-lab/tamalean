@@ -11,8 +11,8 @@ patterns it records at a slot (`premisesAt`, `conclusionsAt`), and the step shap
 given by (`StepShape`).
 
 A pattern reads the context's expansion (`Ctx.expand`): a step that a node records reads as the
-loose record of its instance, its rule, premises and conclusions at its slot, and its premises in
-the state there.  On a context without nodes the expansion is the context.
+loose record of its instance, its rule, premises and recorded conclusions at its slot, and its
+premises in the state there; a chain's step has its conclusions next to its node.  On a context without nodes the expansion is the context.
 
 A context keeps its equations and does not substitute them, so a pattern it records can stand for
 more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape

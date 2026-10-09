@@ -675,6 +675,8 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
 theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {j : TimeMetaId} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} (hj : iv j < dt.length)
+    (htheory : (dt[iv j]'hj).theory = registry.theory)
+    (hlj : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (h : (dt[iv j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ ∃ p ∈ heads, ∃ args : List Sig.GTerm,
       args.length = p.2 ∧ registry.theory.normTerm (t.eval tv) = .func p.1 args) :
     ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv := by
@@ -684,9 +686,20 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
   · rename_i hnt
     rw [List.mem_singleton] at hc
     subst hc
-    refine ⟨hj, ?_⟩
     rcases h with h | ⟨p, hp, args, hlen, heq⟩
-    · exact h
+    · -- the step is a `coerce`, whose one action is the `KU` of its parameter
+      refine ⟨hj, h, fun x hx => ?_⟩
+      rw [Node.ofSubst_σ (lr := AttackerRules.coerce Sig) hx]
+      have hx' : x = AttackerRules.x_id := by
+        simpa [Node.ofSubst, AttackerRules.coerce] using hx
+      subst hx'
+      obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp hlj
+      rw [h] at hap
+      simp only [AttackerRules.coerce, List.mem_singleton] at hap
+      subst hap
+      rw [htheory] at hev
+      simpa [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, AttackerRules.x] using hev
     · exfalso
       cases t with
       | func f ps =>
@@ -722,8 +735,8 @@ theorem kdBeforeKu_key (hord : KDBeforeKU registry NR heads) (hv : registry.Vali
     (hcm : GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[m]'hm).conclusion) :
     m < iv j ∧ ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv := by
   obtain ⟨hlt, hco⟩ := hord dt hv hn _ _ hm hj _ hcm hlj
-  exact ⟨hlt, coerceAtSlot_holds hj (hco.imp_right fun ⟨p, hp, args, hl, he⟩ =>
-    ⟨p, hp, args, hl, he⟩)⟩
+  exact ⟨hlt, coerceAtSlot_holds hj (registry.step_theory hv.1 hj) hlj
+    (hco.imp_right fun ⟨p, hp, args, hl, he⟩ => ⟨p, hp, args, hl, he⟩)⟩
 
 /-- The branch for a `KD` the step at `#i` concludes: the `KU` comes after it. -/
 theorem kdBeforeKu_concluded (hord : KDBeforeKU registry NR heads) (hv : registry.ValidTrace dt)
