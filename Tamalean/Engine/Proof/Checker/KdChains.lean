@@ -3,6 +3,7 @@ import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
 import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Proof.Checker.Exploit
+import Tamalean.Engine.Proof.Checker.NodeBinding
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps
@@ -18,7 +19,8 @@ The two reductions here are those two steps, on the chain constraint `Constraint
 * `checkKdSourceReduction` (`Reduction.kdSource`): a `KD` in a state comes from a received
   output through a chain;
 * `checkChainStepReduction` (`Reduction.chainStep`): a chain ends at its start, or its first
-  step is an instance of one of the registry's deconstruction rules.
+  step is an instance of one of the registry's deconstruction rules, unified with the chain's
+  start (`unifyTerm`, `NodeBinding.lean`).
 
 Each step they add is a step of the context: a node, with its place in the order, recorded as
 any step's is (`stepRecord`, from the rule's instance), so
@@ -135,8 +137,9 @@ the context's definitions:
 * or its first step is an instance of a deconstruction rule of the registry
   (`DeconstructionFirst.destruction?`), one case per rule whose `KD` premise the theory does not
   tell apart from `t`: the rule's instance at a fresh slot `#d` with `#c < #d < #s`
-  (`chainNode`), the equations of its `KD` premise with `t`, and the chain from its conclusion
-  to `KD u` before `#s`.
+  (`chainNode`), from the unification of its `KD` premise with `t` (`unifyTerm`: the rule's
+  parameters that face a part of `t` are that part in the instance, and only the equations the
+  unification kept are recorded), and the chain from its conclusion to `KD u` before `#s`.
 
 Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's start to its end,
 and, for each deconstruction rule, a new node whose first premise the start is linked to, with
@@ -148,19 +151,18 @@ def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
   let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  let σ := Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx)
   (match unifyParts registry.theory (res t) (res u) with
     | some eqs => [eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
     | none => []) ++
   registry.rules.filterMap fun lr =>
     match DeconstructionFirst.destruction? lr.rule with
     | some (carrier, _, ρ) =>
-        match unifyParts registry.theory (carrier.subst σ) (res t) with
-        | some eqs =>
-            some (chainNode registry lr σ c d s (ctxSlotCeil ctx + 1)
-              ++ eqs.map (fun e => Constraint.eqTerm e.1 e.2)
-              ++ [.kdChain (ρ.subst σ) d u s] ++ ctx)
-        | none => none
+        if registry.theory.clashTerm carrier (res t) then none
+        else (unifyTerm registry.theory carrier (res t) ([], [])).map fun found =>
+          let σ := found.1.toSubstOffset (ctxTermCeil ctx)
+          chainNode registry lr σ c d s (ctxSlotCeil ctx + 1)
+            ++ found.equations (ctxTermCeil ctx)
+            ++ [.kdChain (ρ.subst σ) d u s] ++ ctx
     | none => none
 
 /-- **The `chainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
