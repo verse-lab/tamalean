@@ -1,0 +1,383 @@
+import Tamalean.Engine.Proof.Constraints.Irreducible
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Theory.VariantsSound
+
+/-!
+# Irreducible applications, and the variants of a symbol: the proofs
+
+The soundness of the two reductions that read the normal-form condition
+(`Constraint.irreducible`): decomposition under irreducibility
+(`checkIrreducibleEqReduction_sound`), and the split on the variants of an application
+(`checkVariantsReduction_sound`).  The split is a covering argument: every solution of the
+equation, which is a valuation realizing the context, extends to the new metavariables of one of
+the cases.  The case, and the values of its metavariables, come from the carrier's law
+(`SymbolVariants.Cover`); the case is not pruned, since its argument equations hold
+(`variantPruned_false`); nothing is claimed about the cases a solution does not reach.  The code
+they are about is in `Irreducible.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
+/-! ## The normal-form condition -/
+
+/-- The valuation of the normal forms of `tv`'s values. -/
+abbrev normVal (T : GTheory Sig) (tv : Sig.TermValuation) : Sig.TermValuation :=
+  fun x => T.normTerm (tv x)
+
+/-- Normalized evaluation reads a valuation only through the normal forms of its values. -/
+theorem normTerm_eval_normVal (T : GTheory Sig) (tv : Sig.TermValuation) (p : Sig.GTermPattern) :
+    T.normTerm (p.eval (normVal T tv)) = T.normTerm (p.eval tv) :=
+  normEval_congr T p fun id _ => T.normTerm_idempotent (tv id)
+
+/-- **An irreducible pattern's normal form is its instance under the normal forms.** -/
+theorem Irreducible.normTerm_eval {T : GTheory Sig} {p : Sig.GTermPattern}
+    {tv : Sig.TermValuation} (h : Irreducible T p tv) :
+    T.normTerm (p.eval tv) = p.eval (normVal T tv) := by
+  rw [← normTerm_eval_normVal T tv p]
+  exact h
+
+/-! ## Patterns that denote one term -/
+
+theorem sameValue_sound (T : GTheory Sig) (hs : T.openSubst = true) {p q : Sig.GTermPattern}
+    (h : sameValue T p q = true) (tv : Sig.TermValuation) :
+    T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
+  simp only [sameValue, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true] at h
+  rcases h with rfl | ⟨-, h⟩
+  · rfl
+  · exact openEq_sound T hs h tv
+
+/-! ## Decomposition -/
+
+/-- Equal images of two lists under `g` give equal images of the pairs of their zip. -/
+theorem eq_of_mem_zip_of_map_eq {α β : Type _} (g : α → β) : ∀ {as bs : List α},
+    as.map g = bs.map g → ∀ {x y}, (x, y) ∈ as.zip bs → g x = g y
+  | [], _, _, _, _, hm => by simp at hm
+  | _ :: _, [], h, _, _, _ => by simp at h
+  | a :: as, b :: bs, h, x, y, hm => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
+      rcases hm with ⟨rfl, rfl⟩ | hm
+      · exact h.1
+      · exact eq_of_mem_zip_of_map_eq g h.2 hm
+
+theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (a b : Sig.GTermPattern) :
+    (Constraint.eqTerm a b).holds registry dt tv iv π ↔
+      registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) := by
+  simp [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
+
+/-- **`irreducibleEq` soundness**: the normal forms of the equation's sides are the instances of
+the two irreducible applications under the normal forms, so their arguments agree there, and
+hence modulo the theory. -/
+theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
+    (ctxs : List (Ctx Sig)) (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  unfold checkIrreducibleEqReduction at hred
+  split_ifs at hred with hg
+  simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
+    at hg
+  obtain ⟨⟨⟨hs, ⟨_, he, rfl⟩⟩, hpmem⟩, hqmem⟩ := hg
+  have hdefs := ctxDefs_sound registry henv
+  have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
+  have hlr := ctxEqPairs_sound registry henv _ he
+  match p, q, hred, hpmem, hqmem with
+  | .func f as, .func g bs, hred, hpmem, hqmem =>
+    simp only at hred
+    split_ifs at hred with hc
+    simp only [Option.some.injEq] at hred
+    subst hred
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+    obtain ⟨⟨⟨rfl, -⟩, hlp⟩, hrq⟩ := hc
+    have hpi : Irreducible registry.theory (.func f as) tv := henv _ hpmem
+    have hqi : Irreducible registry.theory (.func f bs) tv := henv _ hqmem
+    have hpq : (GTermPattern.func f as).eval (normVal registry.theory tv) =
+        (GTermPattern.func f bs).eval (normVal registry.theory tv) := by
+      rw [← hpi.normTerm_eval, ← hqi.normTerm_eval, ← hres (.func f as), ← hres (.func f bs),
+        ← sameValue_sound registry.theory hs hlp tv, ← sameValue_sound registry.theory hs hrq tv,
+        hres, hres]
+      exact hlr
+    simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
+    intro c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
+      have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
+      rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
+        ← normTerm_eval_normVal registry.theory tv b]
+      exact congrArg registry.theory.normTerm this
+    · exact henv c hc
+
+/-! ## The variants of an application -/
+
+/-- Equal images of two lists under `g` and `h` give equal images of the pairs of their zip. -/
+theorem eq_of_mem_zip_of_map_eq₂ {α β γ : Type _} (g : α → γ) (h : β → γ) :
+    ∀ {as : List α} {bs : List β}, as.map g = bs.map h → ∀ {x y}, (x, y) ∈ as.zip bs →
+      g x = h y
+  | [], _, _, _, _, hm => by simp at hm
+  | _ :: _, [], _, _, _, hm => by simp at hm
+  | a :: as, b :: bs, hgh, x, y, hm => by
+      simp only [List.map_cons, List.cons.injEq] at hgh
+      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
+      rcases hm with ⟨rfl, rfl⟩ | hm
+      · exact hgh.1
+      · exact eq_of_mem_zip_of_map_eq₂ g h hgh.2 hm
+
+@[simp] theorem evalNormalList_eq (T : GTheory Sig) (ps : List Sig.GTermPattern) :
+    evalNormalList T ps = ps.all (evalNormal T) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [evalNormalList, ih]
+
+theorem evalNormal_func (T : GTheory Sig) (f : Sig.FunSym) (args : List Sig.GTermPattern) :
+    evalNormal T (.func f args) = (T.argwise f && args.all (evalNormal T)) := by
+  rw [show evalNormal T (.func f args) = (T.argwise f && evalNormalList T args) from rfl,
+    evalNormalList_eq]
+
+/-- **`evalNormal` is sound**: under a valuation of normal forms, the instance is a normal
+form. -/
+theorem evalNormal_sound (T : GTheory Sig) {nv : Sig.TermValuation}
+    (hnv : ∀ x, T.normTerm (nv x) = nv x) :
+    ∀ p : Sig.GTermPattern, evalNormal T p = true → T.normTerm (p.eval nv) = p.eval nv := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; exact hnv m
+  | concrete t => intro h; simpa [evalNormal] using h
+  | func f args ih =>
+      intro h
+      rw [evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
+      rw [GTermPattern.eval_func, T.argwise_sound f h.1, List.map_map]
+      congr 1
+      exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
+
+/-- `tv`, with `σ`'s value at `m` at the metavariable `k + m`. -/
+def extendVal (tv σ : Sig.TermValuation) (k : Nat) : Sig.TermValuation :=
+  fun m => if k ≤ m.val then σ ⟨m.val - k⟩ else tv m
+
+theorem extendVal_lt {tv σ : Sig.TermValuation} {k : Nat} {m : TermMetaId} (h : m.val < k) :
+    extendVal tv σ k m = tv m := by
+  simp [extendVal, Nat.not_le.mpr h]
+
+theorem extendVal_add (tv σ : Sig.TermValuation) (k : Nat) (m : TermMetaId) :
+    extendVal tv σ k ⟨k + m.val⟩ = σ m := by
+  show (if k ≤ k + m.val then σ ⟨k + m.val - k⟩ else tv _) = σ m
+  simp only [Nat.le_add_right, ↓reduceIte, Nat.add_sub_cancel_left]
+
+/-- A context realized under `tv` has new constraints added realized under `tv'`, which agrees
+with `tv` on the context's metavariables. -/
+theorem realized_of_extend (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv tv' : Sig.TermValuation} {iv : TimeValuation} {k : Nat}
+    (hk : ctxTermCeil ctx ≤ k) (hag : ∀ m : TermMetaId, m.val < k → tv' m = tv m)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {new : Ctx Sig}
+    (hnew : ∀ c ∈ new, c.holds registry dt tv' iv π) : CtxRealized registry dt (new ++ ctx) := by
+  refine ⟨tv', iv, π, hπ, fun c hc => ?_⟩
+  rcases List.mem_append.mp hc with hc | hc
+  · exact hnew c hc
+  · exact (Constraint.holds_congr registry dt iv c fun id hid =>
+      hag id (Nat.lt_of_lt_of_le (le_ctxTermCeil_of_mem hc hid) hk)).mpr (henv c hc)
+
+/-- **The instantiation of a variant agrees with the law's values**: under the normal forms of
+the extended valuation, every metavariable of the variant denotes its value in `σ`.  A new
+metavariable `k + m` holds `σ m`; an argument that stands for `m` has `σ m` as its normal form,
+since the variant's argument patterns normalize to the arguments' normal forms, and is its own
+normal form, since `evalNormal` says so. -/
+theorem variantSubst_eval (T : GTheory Sig) {k : Nat} {c : Variant Sig.toGTermSignature}
+    {args : List Sig.GTermPattern} {tv σ : Sig.TermValuation}
+    (hk : ∀ a ∈ args, ∀ m ∈ a.metas, m.val < k)
+    (hσ : ∀ m ∈ c.metas, T.normTerm (σ m) = σ m)
+    (hmatch : c.args.map (fun p => T.normTerm (p.eval σ)) =
+      args.map (fun a => T.normTerm (a.eval tv))) :
+    ∀ m ∈ c.metas,
+      (variantSubst T k c.args args m).eval (normVal T (extendVal tv σ k)) = σ m := by
+  intro m hm
+  unfold variantSubst
+  split
+  · rename_i pa hfind
+    have hmem := List.mem_of_find?_eq_some hfind
+    have hp := List.find?_some hfind
+    obtain ⟨p, a⟩ := pa
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hp
+    obtain ⟨rfl, hev⟩ := hp
+    have hnv : ∀ x, T.normTerm (normVal T (extendVal tv σ k) x) =
+        normVal T (extendVal tv σ k) x := fun x => T.normTerm_idempotent _
+    have ha : a.eval (extendVal tv σ k) = a.eval tv :=
+      GTermPattern.eval_congr a fun x hx => extendVal_lt (hk a (List.of_mem_zip hmem).2 x hx)
+    rw [← evalNormal_sound T hnv a hev, normTerm_eval_normVal, ha,
+      ← eq_of_mem_zip_of_map_eq₂ _ _ hmatch hmem, GTermPattern.eval_metaVar]
+    exact hσ m hm
+  · simp only [GTermPattern.eval_metaVar, normVal, extendVal_add]
+    exact hσ m hm
+
+/-- A head `variantArgHead` reads off a variant's argument pattern is the head of its normal
+form, under values that satisfy the variant's normal-form conditions. -/
+theorem variantArgHead_sound (T : GTheory Sig) {c : Variant Sig.toGTermSignature}
+    {σ : Sig.TermValuation} (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ)
+    {g : Sig.FunSym} :
+    ∀ {p : Sig.GTermPattern}, variantArgHead T c p = some g →
+      ∃ bs, T.normTerm (p.eval σ) = .func g bs
+  | .metaVar _, h => by simp [variantArgHead] at h
+  | .concrete t, h => by
+      simp only [variantArgHead] at h
+      rw [GTermPattern.eval_concrete]
+      revert h
+      cases T.normTerm t with
+      | func f bs => intro h; simp only [headOf, Option.some.injEq] at h; exact ⟨bs, by rw [h]⟩
+      | _ => intro h; simp [headOf] at h
+  | .func f as, h => by
+      simp only [variantArgHead] at h
+      split_ifs at h with h1 h2
+      · simp only [Option.some.injEq] at h
+        subst h
+        rcases Bool.or_eq_true _ _ ▸ h1 with h1 | h1
+        · rw [GTermPattern.eval_func, T.argwise_sound f h1]
+          exact ⟨_, rfl⟩
+        · rw [hn _ (List.contains_iff_mem.mp h1), GTermPattern.eval_func]
+          exact ⟨_, rfl⟩
+      · have hc : (GTermPattern.func f as).eval σ =
+            (GTermPattern.func f as).eval (fun _ => .const "") :=
+          GTermPattern.eval_congr _ fun x hx => by
+            rw [List.isEmpty_iff] at h2
+            rw [h2] at hx
+            cases hx
+        rw [hc]
+        revert h
+        cases T.normTerm ((GTermPattern.func f as).eval fun _ => .const "") with
+        | func f' bs =>
+            intro h; simp only [headOf, Option.some.injEq] at h; exact ⟨bs, by rw [h]⟩
+        | _ => intro h; simp [headOf] at h
+
+/-- **The variant the law gives is not pruned**: its argument patterns normalize to the
+arguments' normal forms, so no clash test refutes the equation of an argument with its pattern,
+and the pattern's head is the argument's. -/
+theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
+    {tv σ : Sig.TermValuation} (hat : ∀ m ∈ atoms, IsAtomNorm T (tv m))
+    {args : List Sig.GTermPattern} {c : Variant Sig.toGTermSignature}
+    (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ)
+    (hmatch : c.args.map (fun p => T.normTerm (p.eval σ)) =
+      args.map (fun a => T.normTerm (a.eval tv))) :
+    variantPruned T atoms args c = false := by
+  unfold variantPruned
+  rw [List.any_eq_false]
+  rintro ⟨a, p⟩ hap
+  have heq : T.normTerm (a.eval tv) = T.normTerm (p.eval σ) :=
+    eq_of_mem_zip_of_map_eq₂ _ _ hmatch.symm hap
+  rw [Bool.or_eq_true, not_or]
+  refine ⟨fun hcl => T.clashTerm_sound hcl tv σ heq, ?_⟩
+  split
+  · rename_i g hg
+    intro hm
+    obtain ⟨bs, hbs⟩ := variantArgHead_sound T hn hg
+    rw [Bool.not_eq_true'] at hm
+    exact mayBeHeaded_sound T hat g a hm bs (heq.trans hbs)
+  · simp
+
+/-- **`variants` soundness**: the context's equation between `l` and `r` holds under the
+realizing valuation, and `l` resolves to `f(args)`.  The table's law gives a variant and values
+of its metavariables for the arguments' normal forms; the valuation extended by them at the new
+metavariables realizes that variant's case, which is not pruned (`variantPruned_false`). -/
+theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
+    (hred : checkVariantsReduction registry ctx l r = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  unfold checkVariantsReduction at hred
+  split_ifs at hred with hmem
+  simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hmem
+  have hdefs := ctxDefs_sound registry henv
+  have hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv) := by
+    obtain ⟨_, hmem, rfl | rfl⟩ := hmem
+    · exact ctxEqPairs_sound registry henv _ hmem
+    · exact (ctxEqPairs_sound registry henv _ hmem).symm
+  have hres := resolveN_sound registry.theory tv hdefs
+    ((ctxDefs registry.theory ctx).length + 1) l
+  dsimp only at hred
+  split at hred
+  case h_2 => simp at hred
+  rename_i f args hl
+  split at hred
+  case h_2 => simp at hred
+  rename_i V hV
+  simp only [Option.some.injEq] at hred
+  subst hred
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨rfl, hlen⟩ := hVf
+  have hat := closeUnderDefs_sound registry.theory tv hdefs
+    ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
+    (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
+  -- the arguments' normal forms, and the variant the law gives for them
+  obtain ⟨c, hc, σ, hσ, hmatch, heqs, hn, hresult⟩ :=
+    registry.theory.variants_sound V hVmem (args.map fun a => registry.theory.normTerm (a.eval tv))
+      (by rw [List.length_map, hlen]) (fun t ht => by
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+        exact registry.theory.normTerm_idempotent _)
+  generalize hk : max (ctxTermCeil ctx) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+  have hck : ctxTermCeil ctx ≤ k := hk ▸ Nat.le_max_left _ _
+  have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
+    hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
+  have hak : ∀ a ∈ args, ∀ m ∈ a.metas, m.val < k := fun a ha m hm =>
+    hmk m (List.mem_append_left _ (List.mem_flatMap.mpr ⟨a, ha, hm⟩))
+  have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
+    extendVal_lt (hmk m (List.mem_append_right _ hm))
+  have hkey := variantSubst_eval registry.theory hak hσ hmatch
+  -- every pattern of the variant, instantiated, denotes its value in `σ`
+  have hpat : ∀ p ∈ c.patterns, (p.subst (variantSubst registry.theory k c.args args)).eval
+      (normVal registry.theory (extendVal tv σ k)) = p.eval σ := fun p hp => by
+    rw [GTermPattern.eval_subst]
+    exact GTermPattern.eval_congr p fun m hm => hkey m (Variant.metas_of_mem_patterns hp m hm)
+  have hpatN : ∀ p ∈ c.patterns, registry.theory.normTerm
+      ((p.subst (variantSubst registry.theory k c.args args)).eval (extendVal tv σ k)) =
+        registry.theory.normTerm (p.eval σ) := fun p hp => by
+    rw [← normTerm_eval_normVal, hpat p hp]
+  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by
+      rw [variantPruned_false registry.theory hat hn hmatch]; rfl⟩, rfl⟩,
+    realized_of_extend registry (tv' := extendVal tv σ k) hck (fun m hm => extendVal_lt hm) hπ henv
+      ?_⟩
+  intro cst hcst
+  simp only [List.mem_append] at hcst
+  rcases hcst with ((hcst | hcst) | hcst) | hcst
+  · -- an argument's equation with its pattern
+    obtain ⟨⟨a, q⟩, hq, rfl⟩ := List.mem_map.mp hcst
+    rw [List.mem_filter, List.zip_map_right] at hq
+    obtain ⟨⟨a', p⟩, hap, he⟩ := List.mem_map.mp hq.1
+    simp only [Prod.map, id, Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    have ha : a'.eval (extendVal tv σ k) = a'.eval tv :=
+      GTermPattern.eval_congr a' fun x hx => extendVal_lt (hak a' (List.of_mem_zip hap).1 x hx)
+    rw [eqTerm_holds_iff, ha, hpatN p (Variant.mem_patterns_of_args (List.of_mem_zip hap).2)]
+    exact eq_of_mem_zip_of_map_eq₂ _ _ hmatch.symm hap
+  · -- a side equation
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hcst
+    rw [eqTerm_holds_iff, hpatN _ (Variant.mem_patterns_of_eqs he).1,
+      hpatN _ (Variant.mem_patterns_of_eqs he).2]
+    exact heqs e he
+  · -- a normal-form condition
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hcst
+    show registry.theory.normTerm (_ : Sig.GTerm) = _
+    rw [hpat p (Variant.mem_patterns_of_normal hp)]
+    exact hn p hp
+  · -- the result's equation with `r`
+    split at hcst
+    · simp at hcst
+    · rw [List.mem_singleton] at hcst
+      subst hcst
+      rw [eqTerm_holds_iff, hpatN _ c.result_mem_patterns, ← hresult, hrk, ← hlr, ← hres, hl,
+        GTermPattern.eval_func]
+      exact registry.theory.normFunc_congr _ _ _ (by
+        rw [List.map_map, List.map_map]
+        exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
+
+end Tamalean.Core.Refutation.Checker

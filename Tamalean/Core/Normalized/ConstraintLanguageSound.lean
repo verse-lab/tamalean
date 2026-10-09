@@ -10,7 +10,9 @@ The meaning of a refutation constraint on a trace (`Constraint.holds`) and of a 
 (`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain constraint
 means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`).  A node
 means that the step at its slot fires its rule with a valuation that agrees with its instance,
-up to the normalizer; what follows from that is in `NodeSound.lean`.  The code they are about is
+up to the normalizer; what follows from that is in `NodeSound.lean`.  The normal-form condition
+on a pattern (`Constraint.irreducible`) means that its instance under the normal forms of the
+valuation's values is a normal form (`Irreducible`).  The code they are about is
 in `ConstraintLanguage.lean`.
 
 A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
@@ -25,6 +27,21 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+
+/-- **The normal-form condition** on `p` under `tv` (`Constraint.irreducible`): the instance of
+`p` under the valuation of the normal forms of `tv`'s values is a normal form of `T`.  It reads
+`tv` only through those normal forms (`Irreducible.congr_norm`), like every other constraint. -/
+def Irreducible (T : GTheory Sig) (p : Sig.GTermPattern) (tv : Sig.TermValuation) : Prop :=
+  T.normTerm (p.eval fun x => T.normTerm (tv x)) = p.eval fun x => T.normTerm (tv x)
+
+/-- The normal-form condition depends on the valuation only through the normal forms of the
+values of `p`'s metavariables. -/
+theorem Irreducible.congr_norm (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuation}
+    (p : Sig.GTermPattern) (h : ∀ id ∈ p.metas, T.normTerm (tv₁ id) = T.normTerm (tv₂ id)) :
+    Irreducible T p tv₁ ↔ Irreducible T p tv₂ := by
+  unfold Irreducible
+  rw [GTermPattern.eval_congr p (tv₁ := fun x => T.normTerm (tv₁ x))
+    (tv₂ := fun x => T.normTerm (tv₂ x)) h]
 
 namespace Constraint
 
@@ -63,6 +80,7 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .edge s k t l =>
       ∃ f, iv s < iv t ∧ dt.conclusion? (iv s) k = some f ∧ dt.premise? (iv t) l = some f ∧
         π (iv t) l = some (iv s, k)
+  | .irreducible p => Irreducible registry.theory p tv
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -83,6 +101,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | edge s k t l =>
       simp only [holds]
       rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
+  | irreducible _ => simp [holds]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -114,6 +133,9 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rw [GTermPattern.eval_congr (n.σ x) fun id hid =>
         h id (by simp only [termMetas, Node.metas, List.mem_flatMap]; exact ⟨x, hx, hid⟩)]
   | edge _ _ _ _ => simp [holds]
+  | irreducible p =>
+      exact Irreducible.congr_norm registry.theory p fun id hid => by
+        rw [h id (by simpa [termMetas] using hid)]
 
 end Constraint
 

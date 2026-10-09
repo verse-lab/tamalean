@@ -411,6 +411,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .kdChain t _ u _ => [t, u]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ => []
+  | .irreducible p => [p]
 
 /-- The term patterns of a rule. -/
 def ruleArgs (lr : GLawfulProtocolRule Sig) : List Sig.GTermPattern :=
@@ -467,6 +468,7 @@ def constraintSlots : Constraint Sig → List Nat
   | .kdChain _ c _ s => [c.val, s.val]
   | .node s _ => [s.val]
   | .edge s _ t _ => [s.val, t.val]
+  | .irreducible _ => []
 
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
 with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes

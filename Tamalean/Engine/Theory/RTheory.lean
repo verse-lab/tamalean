@@ -62,6 +62,15 @@ structure RTheory (TSig : GTermSignature) where
   alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
     intro h
     simp at h
+  /-- the tables of variants the theory has the law for (`GTheory.variants`), each also in the
+  form a layer of destructor or ground equations keeps: in every closed set of normal forms
+  (`SymbolVariants.CoverIn`), and over symbols of the theory only -/
+  variants : List (SymbolVariants TSig) := []
+  variants_sound : ∀ V ∈ variants,
+      V.Cover (norm top) ∧ V.CoverIn (norm top) (fun f => !isOpaque f) ∧
+        V.inTheory isOpaque = true := by
+    intro V h
+    cases h
 
 namespace RTheory
 

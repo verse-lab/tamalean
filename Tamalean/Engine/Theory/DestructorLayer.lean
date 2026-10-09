@@ -69,20 +69,8 @@ end DestructorRules
 
 /-! ## Symbol discipline -/
 
-mutual
-
-/-- Every application in the pattern is headed by a symbol of the theory, and there are
-no concrete subterms. -/
-def patInTheory (isOpaque : TSig.FunSym → Bool) : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete _ => false
-  | .func f ps => !isOpaque f && patInTheoryList isOpaque ps
-
-def patInTheoryList (isOpaque : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => patInTheory isOpaque p && patInTheoryList isOpaque ps
-
-end
+/-! `patInTheory`, every application in a pattern is headed by a symbol of the theory, is in
+`Variants.lean`, below the carrier. -/
 
 mutual
 

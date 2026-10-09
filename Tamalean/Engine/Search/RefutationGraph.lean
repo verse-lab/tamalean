@@ -158,6 +158,8 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .node _ _ => r
     -- an edge: its ordering follows it in the expansion, which draws it
     | .edge _ _ _ _ => r
+    -- the normal-form condition: a note
+    | .irreducible p => { r with notes := s!"irreducible {pr.pat p}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -455,6 +457,10 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .edgeUnique (s, k, t, l) (s', k', t', l') =>
       ("", s!"the edges #{s.val}.{k} → #{t.val}.{l} and #{s'.val}.{k'} → #{t'.val}.{l'} are one \
         edge: one provider for a premise, one consumer for a linear conclusion")
+  | .variants l r =>
+      ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
+  | .irreducibleEq l r p q =>
+      ("", s!"decompose {pr.pat l} = {pr.pat r} as the irreducible {pr.pat p} = {pr.pat q}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

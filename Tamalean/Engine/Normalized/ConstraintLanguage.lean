@@ -65,6 +65,17 @@ inductive Constraint (Sig : GProtocolSignature) where
   node of the providing step, and `Reduction.edgeUnique` merges what two edges make one: two into
   one premise come from one conclusion, and two out of one linear conclusion go to one premise. -/
   | edge (src : TimeMetaId) (k : Nat) (tgt : TimeMetaId) (l : Nat)
+  /-- **The normal-form condition**: the instance of `p`, under the valuation with its values
+  normalized first, is already a normal form of the registry's theory.  Tamarin's condition N1,
+  that every rule instance of a constraint system is in normal form, as a constraint of the
+  branch that relies on it: here the semantics normalizes, so irreducibility is not a global
+  invariant.  The split on the variants of an application adds it
+  (`Reduction.variants`); an equation between two irreducible applications of one symbol
+  decomposes into its arguments (`Reduction.irreducibleEq`), and a leaf that equates an
+  irreducible application with a term whose normal form has another head is closed in Lean's
+  context, where the constraint is the hypothesis that the instance is its own normal form
+  (`Leaf.realC`).  It holds of every pattern under the free theory. -/
+  | irreducible (p : Sig.GTermPattern)
   deriving DecidableEq
 
 namespace Constraint
@@ -109,6 +120,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .kdChain t _ u _ => t.metas ++ u.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
+  | .irreducible p => p.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -119,6 +131,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .kdChain _ c _ s => [c, s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
+  | .irreducible _ => []
 
 end Constraint
 

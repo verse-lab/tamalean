@@ -2,6 +2,7 @@ import Tamalean.Engine.Theory.DestructorLayer
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.Canon
 import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Theory.VariantsSound
 import Mathlib.Tactic.Set
 
 /-!
@@ -70,6 +71,19 @@ theorem patInTheoryList_iff {isOpaque : TSig.FunSym → Bool} :
   | p :: ps => by
       simp only [patInTheoryList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
       exact and_congr_right fun _ => patInTheoryList_iff
+
+/-- A pattern over the symbols of a theory is one over the symbols of a theory that has them. -/
+theorem patInTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (h : ∀ f, o₁ f = false → o₂ f = false) :
+    ∀ p : GTermPattern TSig, patInTheory o₁ p = true → patInTheory o₂ p = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => intro _; rfl
+  | concrete _ => intro hp; simp [patInTheory] at hp
+  | func f args ih =>
+      intro hp
+      simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hp ⊢
+      exact ⟨h f hp.1, patInTheoryList_iff.mpr fun q hq =>
+        ih q hq (patInTheoryList_iff.mp hp.2 q hq)⟩
 
 theorem patConstructorList_iff {isOpaque hasRule : TSig.FunSym → Bool} :
     ∀ {ps : List (GTermPattern TSig)},
@@ -483,6 +497,48 @@ theorem destrTop_opaque_occurs :
       cases heq
       exact hgo
 
+/-- **The combination keeps the tables of variants of `R`**: they mention symbols of `R` only,
+which have no destructor rule, so the combination normalizes their patterns, on its own normal
+forms, as `R` does (`norm_c_eq_norm_r`). -/
+theorem destrTop_variants {V : SymbolVariants TSig} (h : V ∈ R.variants) :
+    V.Cover (norm (destrTop R D)) ∧
+      V.CoverIn (norm (destrTop R D)) (fun f => !destrOpaque R D f) ∧
+      V.inTheory (destrOpaque R D) = true := by
+  obtain ⟨-, hin, hth⟩ := R.variants_sound V h
+  obtain ⟨hsym, hpats⟩ := SymbolVariants.patInTheory_of_inTheory hth
+  have htop := destrTop_topCanon R D hc hd
+  have hnormal : ∀ t, norm (destrTop R D) t = t → norm R.top t = t := fun t ht =>
+    canon_norm_eq (canon_c_to_r R D ((isNormalized_iff_canon htop t).mp ht))
+  have hmono : ∀ f, R.isOpaque f = false → destrOpaque R D f = false := fun f hf => by
+    simp [destrOpaque, hf]
+  have hcover : V.CoverIn (norm (destrTop R D)) (fun f => !destrOpaque R D f) := by
+    refine hin.layer (by simp [hsym]) (fun f hf => by simpa using hmono f (by simpa using hf))
+      hnormal ?_ ?_
+    · intro f args hf hargs
+      have hf' : R.isOpaque f = false := by simpa using hf
+      have h₂ : args.map (norm (destrTop R D)) = args :=
+        (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+      have h₁ : args.map (norm R.top) = args :=
+        (List.map_congr_left (g := id) fun a ha => hnormal a (hargs a ha)).trans (List.map_id _)
+      rw [norm_func, norm_func, h₂, h₁, destrTop_of_none R D (ruleFor_of_inTheory R D hd hf')]
+    · intro c hc' p hp σ hσ
+      -- the values outside the pattern do not matter: take canonical ones there
+      let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
+      have hτ : ∀ x, Canon (destrTop R D) (τ x) := by
+        intro x
+        by_cases hx : x ∈ p.metas
+        · simp only [τ, hx, ↓reduceIte]
+          exact (isNormalized_iff_canon htop _).mp (hσ x hx)
+        · simp only [τ, hx, ↓reduceIte]
+          trivial
+      have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
+      rw [← heval]
+      exact norm_c_eq_norm_r R D hd hτ (hpats c hc' p hp)
+  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_⟩
+  simp only [SymbolVariants.inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+    List.all_eq_true]
+  exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
@@ -499,6 +555,8 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   gated := destrTop_gated R D hc hd
   alienHead := true
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
+  variants := R.variants
+  variants_sound := fun _ h => destrTop_variants R D hc hd h
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

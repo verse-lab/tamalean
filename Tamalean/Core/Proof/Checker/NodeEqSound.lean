@@ -60,7 +60,7 @@ theorem mem_nodesAt {ctx : Ctx Sig} {slot : TimeMetaId} {n : Node Sig}
       subst hs
       exact hc
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ | edge _ _ _ _ => simp at hcn
+  | conclusionAt _ _ | kdChain _ _ _ _ | edge _ _ _ _ | irreducible _ => simp at hcn
 
 theorem mem_nodePairs {ctx : Ctx Sig} {s t : TimeMetaId} {p : Node Sig × Node Sig}
     (h : p ∈ nodePairs ctx s t) :
