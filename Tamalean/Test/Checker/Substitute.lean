@@ -24,9 +24,12 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
    premise as solved; a fact restated along the equation (`rewriteFact`) is a premise to chase;
 3. **the search**: it proposes the substitution where the criteria's data asks for it, not for a
    sorted metavariable defined as an application, and its memo follows;
-4. **end to end**, on `dh.spthy`'s forward secrecy: with the substitution the search restates no
+4. **in a proof**: a refutation the kernel checks, by a plan with the substitution; and a lemma
+   of `Relay` step by step, where bare `chase` takes the substitution, under a binder of the
+   negated goal too;
+5. **end to end**, on `dh.spthy`'s forward secrecy: with the substitution the search restates no
    fact, and its plan is smaller;
-5. the axioms of the soundness theorem.
+6. the axioms of the soundness theorem.
 -/
 
 namespace Tamalean.Test.Checker.Substitute
@@ -293,7 +296,72 @@ private def asSubstitution : Reduction S × List (Ctx S) → Option (Nat × Pat 
 
 end Search
 
-/-! ## 4. End to end: forward secrecy of `dh.spthy`
+/-! ## 4. In a proof -/
+
+section Proofs
+
+/-- The solved premise's context, with the negation of what `Recv` logs once `?0` is replaced:
+`¬Got('g'^?1) @ #0`. -/
+private def denied : Ctx S :=
+  .formula (.atom false (.action (got (expP g (mv 1))) ⟨0⟩)) :: solved
+
+/-- The plan: the substitution, then a leaf in Lean's context, which has `Got('g'^?1) @ #0` and
+its negation. -/
+private def deniedPlan : LeafPlan S :=
+  .reduce (.substitute ⟨0⟩ (expP g (mv 1))) [.leaf .lean]
+
+/-- **No valid trace realizes the context**: the checker's verdict on the plan, and the leaf
+closed by `grind_leaf`. -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
+    ¬ CtxRealized registry dt denied :=
+  checkLeafPlan_sound_all registry [] (by simp) hv deniedPlan denied
+    [.formula (.atom false (.action (got (expP g (mv 1))) ⟨0⟩)) :: substituted]
+    (by decide +kernel) (by
+      intro l hl
+      rw [List.mem_singleton] at hl
+      subst hl
+      grind_leaf)
+
+/-- What `Recv` reads is a registered exponentiation: `X = 'g'^x` for an `x` that `Send`
+logged. -/
+private abbrev gotKey : TraceFormula S :=
+  tamarinFormula All X #i. Got(X) @ #i ==> Ex x #j. Sent(x) @ #j & X = exp("g", x)
+
+/-! **Step by step.**  After the premise `Msg(?0)` is solved the context has the definition
+`'g'^?2 = ?0`, and the applicable step is its substitution, which bare `chase` takes; the kernel
+re-derives it (`checkReductionR_step`).  It replaces `?0` under the binders of the negated goal
+too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`, whose instance at the `Send` step then closes the
+goal. -/
+
+/--
+info: applicable steps (bare `chase` applies the first):
+  1. `chase` — substitute exp($g, ?2) for ?0, which the context defines so
+---
+info: Applicable steps:
+  [apply] chase -- substitute exp($g, ?2) for ?0, which the context defines so
+---
+info: applicable steps (bare `chase` applies the first):
+  1. `chase` — instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?2) ≠ exp($g, ?1)))) with ?1 ↦ ?2, #1 ↦ #2 — closes this goal
+---
+info: Applicable steps:
+  [apply] chase -- instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?2) ≠ exp($g, ?1)))) with ?1 ↦ ?2, #1 ↦ #2 — closes this goal
+-/
+#guard_msgs in
+example : ModuloTheory.Holds registry gotKey := by
+  refute_enter
+  origin Got
+  chase Msg
+  steps?
+  chase
+  steps?
+  chase
+
+example : ModuloTheory.Holds registry gotKey := by
+  certify
+
+end Proofs
+
+/-! ## 5. End to end: forward secrecy of `dh.spthy`
 
 The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?8)`.  Without
 substitution the search restates `KU(?2)` along that equation to find the key's sources
@@ -341,7 +409,7 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 end EndToEnd
 
-/-! ## 5. Axioms -/
+/-! ## 6. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext,
