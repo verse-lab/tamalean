@@ -1060,7 +1060,8 @@ leaves of a supplied plan whatever the search judges).
 ### 4.1 Leaves closed in Lean's context
 
 Every leaf of a proof is closed by Lean's own automation, except one that only a
-closer modulo an equational theory or a criterion's forbidden pattern closes (below):
+closer modulo an equational theory without a lemma set for Lean's context or a
+criterion's forbidden pattern closes (below):
 by `grind_leaf` on a leaf by hand; by `check`, `check_open` and
 `check_open_partial` on every leaf of a supplied plan; by `certify`,
 `certify_all_traces`, `certify_leaf`, `rclose` and the combinators that close a
@@ -1107,27 +1108,26 @@ closer that closes the leaf:
 
 - in Lean's context when it is one Lean's automation stands in for: the
   syntactic closer, the sort and head clashes, the closers on time points, the
-  occurs check; the three that compare terms modulo the theory where the
-  carrier is constructor-structural (a destructor layer over a free base,
-  where the realized terms are constructor trees); and `openContra` where its
+  occurs check; the three that compare terms modulo the theory
+  (`atomDistinctClash`, `openContra`, `clashEquation`) where the registry's
+  theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance,
+  which the frontend emits over Diffie–Hellman, xor and multiset union; the
+  search reads it as `CriteriaData.theoryLeaves`) or the carrier is
+  constructor-structural (a destructor layer over a free base, where the
+  realized terms are constructor trees); and `openContra` where its
   contradiction is one of syntactic equality after the context's definitions
   (`Search.openContraSyn`);
 - else by the first closer that closes it: a closer that compares terms modulo
-  an equational theory (`atomDistinctClash`, `openContra`, `clashEquation`
-  under Diffie–Hellman, xor or multiset union) or a criterion's forbidden
-  pattern.
+  an equational theory without a lemma set, or a criterion's forbidden pattern.
 
-The rule behind the second case: a leaf that only a closer specific to an
-equational theory closes stays with that reflected closer; the generic leaves go
-to Lean's context. Sending a theory's leaves to Lean's context where it has a
-lemma set (Diffie–Hellman, multiset union) is left to a change of the hint. The
-leaf tactics close them there: made Lean goals, all 87 leaves of the plans
-`certify` finds for the five Diffie–Hellman lemmas of
-`Tamalean/Examples/DH/Certified.lean` close, among them the 11 the closer
-`atomDistinctClash` closes (a DH term over a nonce said to be a fresh name,
-which the weak freshness law or the shape of an `exp` node over an atom
-refutes) and the 4 `openContra` closes (`(g^x)^y` against `(g^y)^x`, by the
-tower law and the AC module).
+The leaf tactics close a theory's leaves with its lemma set: made Lean goals,
+all 87 leaves of the plans `certify` finds for the five Diffie–Hellman lemmas
+of `Tamalean/Examples/DH/Certified.lean` close, among them the 11 the closer
+`atomDistinctClash` judges closed (a DH term over a nonce said to be a fresh
+name, which the weak freshness law or the shape of an `exp` node over an atom
+refutes) and the 4 `openContra` judges closed (`(g^x)^y` against `(g^y)^x`, by
+the tower law and the AC module). `set_option tamalean.certifyTheoryLeaves
+false` keeps such leaves with their reflected closers, for measurements.
 
 A leaf in Lean's context is proved from its constraints without the facts of
 steps (facts in states, premises, conclusions, consumed fresh names, nodes),
@@ -1147,11 +1147,12 @@ deliberate choice: such a gap is a missing translation lemma, to be added to
 `tamalean_leaf`, and a proof never rests on a closer the kernel evaluates in its
 place. None occurs in the tests and examples. Of the plans
 `certify` finds for MinimalPSK's lemmas, all 80 leaves go to Lean's context and
-close (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); of those for the five
-lemmas of `Examples/DH/Certified.lean`, 72 of 87, and the other 15 go to
-`atomDistinctClash` (11) and `openContra` (4)
-(`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the lemmas: where each
-leaf goes, and that the leaf tactics close every one).
+close (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); so do all 87 of those
+for the five lemmas of `Examples/DH/Certified.lean`, the 15 modulo the theory
+among them (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the
+lemmas). Of the 587 leaves of the 129 plans `certify` and `certify_leaf` find in
+the repository, 585 go to Lean's context; the other 2 are a forbidden pattern
+(`Tamalean/Test/Redundancy/FreshNames.lean`).
 A plan written by hand is turned into one with explicit leaves by the same
 conversion (`Search.leafPlanOf`); a leaf of it that the search does not judge
 closed is left to Lean's context, which `check` refuses and `check_open` takes.
@@ -1159,11 +1160,13 @@ closed is left to Lean's context, which `check` refuses and `check_open` takes.
 What Lean's automation does not close, so the hints send it elsewhere:
 
 - a contradiction that needs the equations of a theory without a lemma set
-  (none is left among the frontend's builtins): `grind` sees `T.normTerm` as an
-  uninterpreted function.
-  The DH group's set covers the tower law, AC, an `exp` node over an atom and
-  the coefficients of fresh names in a product; an `exp` over another base, or
-  an exponent over other atoms, it does not describe;
+  for Lean's context (none is left among the frontend's builtins), or what its
+  lemma set does not state: beyond the lemma sets, `grind` sees `T.normTerm` as
+  an uninterpreted function. The DH group's set covers the tower law, AC, an
+  `exp` node over an atom and the coefficients of fresh names in a product; an
+  `exp` over another base, or an exponent over other atoms, it does not
+  describe. The hint does not see this (it is per theory, not per leaf), so such
+  a leaf in Lean's context is an error of the tactic;
 - a criterion's forbidden pattern: no lemma states a criterion as a fact about
   steps. The fresh-names criterion's (`kdFresh`) is the one `certify` relies on;
 - what a plan's reductions add: where a fact or an action comes from is a case
@@ -1181,16 +1184,14 @@ Limits of the hints:
 - the search judges a leaf closed by the closers: a contradiction no closer
   recognizes leaves the leaf open even where `omega` and `grind` would find it
   (§9);
-- the hint for the three comparisons modulo the theory is per carrier, and for
-  `openContra` per leaf, not per comparison: under an equational theory a leaf
+- the hint for the three comparisons modulo the theory is per theory (whether
+  it has a lemma set) and carrier, and for `openContra` per leaf, not per
+  comparison: under an equational theory without a lemma set a leaf
   `atomDistinctClash` or `clashEquation` closes goes to the reflected closer
-  even where `grind` closes it (the 15 Diffie–Hellman leaves above, which the
-  DH group's lemma set closes);
-- the limits of `grind` matter where the theory does: at smaller limits the 72
-  Diffie–Hellman leaves in Lean's context all still close on their parts (and
-  12 of the 15 the reflected closers close), but 6 of the 87 do not close on
-  the whole leaf, as `grind_leaf` takes it (the limits are pinned,
-  `Leaf.leafGrind`).
+  even where `grind` would close it;
+- the limits of `grind` matter where the theory does: at smaller limits 84 of
+  the 87 Diffie–Hellman leaves close on their parts, and 81 on the whole
+  leaf, as `grind_leaf` takes it (the limits are pinned, `Leaf.leafGrind`).
 
 ## 5. Property DSL and shallow reflection
 

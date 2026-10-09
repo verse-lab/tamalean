@@ -109,11 +109,20 @@ structure CriteriaData (Sig : GProtocolSignature) where
   freshNames : Bool := false
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []
+  /-- The registry's theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance), so
+  the search's oracle sends the leaves only a closer of the theory closes there.  No checker
+  reads it: the tactics set it on the search's copy (`Search.leafHint`). -/
+  theoryLeaves : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
 def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with patterns := [] }
+
+/-- The same data with `theoryLeaves` set: what the search runs with on a registry whose theory
+has a lemma set for Lean's context. -/
+def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
+  { D with theoryLeaves := true }
 
 /-! ## Reading a context after its definitions
 

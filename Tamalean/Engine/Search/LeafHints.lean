@@ -22,20 +22,18 @@ leaf in Lean's context too.
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
   closers, the occurs check, and, where the carrier is constructor-structural (a destructor layer
-  over a free base, whose normal forms of the terms the checker sees are constructor trees), the
-  three that compare terms modulo the theory;
+  over a free base, whose normal forms of the terms the checker sees are constructor trees) or
+  the theory has a lemma set for Lean's context, the three that compare terms modulo the theory;
 * any other leaf by the first reflected closer that closes it (`NamedCloser`): under an
-  equational theory such as Diffie–Hellman, xor or multiset union, a closer that compares terms
-  modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is
-  mostly the normalizer's, which `grind` sees through `T.normTerm` as an uninterpreted function;
-  and a criterion's forbidden pattern, which no lemma states as a fact about steps.
+  equational theory without such a lemma set, a closer that compares terms modulo the theory
+  (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is mostly the
+  normalizer's, which `grind` then sees through `T.normTerm` as an uninterpreted function; and a
+  criterion's forbidden pattern, which no lemma states as a fact about steps.
 
-A leaf that only a closer specific to an equational theory closes stays with that closer until
-the theory has its own lemma set for Lean's context; the generic leaves go to Lean's context.  It
-stays even where a generic lemma lets `grind` close it: the weak freshness law
-(`Leaf.norm2_fresh`) closes the Diffie–Hellman leaves `atomDistinctClash` closes, on the whole
-leaf, and sending them to Lean's context cost the benchmark file about a tenth more instructions
-at the same kernel time.
+A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
+theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
+registry has a `Leaf.LeafTheory` instance: Diffie–Hellman, xor and multiset union), and stays with
+its closer otherwise.
 
 So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
 that `omega` and `grind` do not close is an error of the tactic, which names the test that judged
@@ -156,19 +154,24 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       || (neqs.any fun ab => eq ab.1 ab.2)
 
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
-with the translation lemmas `tamalean_leaf`: every closer but the forbidden patterns, and of those
-that compare terms modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`) only
+with the translation lemmas `tamalean_leaf` and the lemma set of the registry's theory: every
+closer but the forbidden patterns, and of those that compare terms modulo the theory
+(`clashEquation`, `openContra`, `atomDistinctClash`) only
 
+* those of a theory with a lemma set for Lean's context (`CriteriaData.theoryLeaves`: the
+  registry has a `Leaf.LeafTheory` instance, which the frontend emits over Diffie–Hellman, xor
+  and multiset union);
 * those of a constructor-structural carrier, where the realization of the terms the checker sees
   is a constructor tree, so that equal normal forms are equal trees;
 * and `openContra` where its contradiction is one of syntactic equality after the definitions
   (`openContraSyn`).
 
-Under an equational theory the others stay with their closer until the theory has its own lemma
-set for Lean's context. -/
-def SearchCloser.inLean (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : SearchCloser → Bool
-  | .clashEquation | .atomDistinct => registry.theory.constructorStructural
-  | .openContra => registry.theory.constructorStructural || openContraSyn registry ctx
+Under another equational theory the others stay with their closer. -/
+def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    SearchCloser → Bool
+  | .clashEquation | .atomDistinct => D.theoryLeaves || registry.theory.constructorStructural
+  | .openContra =>
+      D.theoryLeaves || registry.theory.constructorStructural || openContraSyn registry ctx
   | .pattern _ => false
   | _ => true
 
@@ -185,7 +188,7 @@ first reflected closer that does (`SearchCloser.named?`).  `none`: the search do
 leaf closed. -/
 def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (LeafHint × SearchCloser) :=
-  match firstCloser registry D ctx (·.inLean registry ctx) with
+  match firstCloser registry D ctx (·.inLean registry D ctx) with
   | some c => some (.lean, c)
   | none =>
       (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>
