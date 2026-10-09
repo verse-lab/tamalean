@@ -307,6 +307,9 @@ structure Memo (Sig : GProtocolSignature) where
   /-- The equations `l = r` whose side `l` this path split on its variants
   (`variantEquationMoves`): one split per side and path. -/
   variantSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
+  /-- Substitutions of definitions taken on this path; the first `freeSubstitution` cost no
+  fuel. -/
+  substitutions : Nat := 0
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -425,6 +428,7 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
   let fml := substFormula x t
   let term := fun (p : Sig.GTermPattern × TimeMetaId) => (p.1.subst θ, p.2)
   { memo with
+    substitutions := memo.substitutions + 1
     chased := memo.chased.map (·.subst θ)
     opened := memo.opened.map fml
     residuals := memo.residuals.map fml
@@ -1196,6 +1200,11 @@ def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
 def freeSaturation : Nat := 16
+
+/-- Substitutions of definitions a path takes without spending search fuel.  A path substitutes
+each definition of its context once, far fewer than this; the bound makes a path that kept
+substituting run out of fuel. -/
+def freeSubstitution : Nat := 512
 
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
@@ -2339,6 +2348,14 @@ its own in its defining equation only (or in a constraint the checker leaves as 
 that would capture it or a normal-form condition, where the search does not take it again:
 `substitutionMove?` takes a substitution only when it changes the context).
 
+**Collisions through a lineage.**  A lineage certificate reads a fact or an action below
+argument-wise symbols only (`certFactGate`), and a substituted context has `'g'^~x` where the
+step had `?X`.  For two consumed facts the lineage is taken of the fact with such arguments as
+metavariables again (`consumerCollideMoves`, `generalizeApplications`).  For two observations
+of one action (`chainUniqueMoves`) there is no such form, the reduction naming the action as the
+context has it: an action with an application of a symbol of the theory inside gets no such
+collision under substitution, where it had one while a metavariable stood there.
+
 The flag is set model by model, by the theory (`Leaf.LeafTheory.eagerSubstitution`):
 Diffie–Hellman's models first.  Without it the search takes the steps it took before. -/
 
@@ -2670,7 +2687,8 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 have: a node it does not have, or another constraint that is not in its expansion, where a node
 is its loose record (`readCtx`, which a caller that has it passes as `rc`).  A loose fact a node
 of the context records is no progress.  Sound because every checker branch has the shape
-`newStuff ++ ctx`. -/
+`newStuff ++ ctx`, but that of `substitute`, which the search takes by a test of its own
+(`substitutionMove?`: the case differs from the context). -/
 def progresses (ctx : Ctx Sig) (ctxs : List (Ctx Sig)) (rc : Ctx Sig := readCtx ctx) : Bool :=
   ctxs.any fun c => (c.take (c.length - ctx.length)).any fun k =>
     if k.isNode then k ∉ ctx else k ∉ rc
@@ -2911,8 +2929,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
   -- and the substitution of a definition (`substitutionMove?`), which ends: it leaves `?x` in
-  -- its defining equation only, and adds no metavariable
-  | .substitute _ _ => true
+  -- its defining equation only, and adds no metavariable (the first `freeSubstitution` of a
+  -- path, a bound no path of the corpus comes near)
+  | .substitute _ _ => memo.substitutions < freeSubstitution
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
