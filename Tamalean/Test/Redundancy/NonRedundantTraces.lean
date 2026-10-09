@@ -391,10 +391,13 @@ not apply to it: its formula mentions `KU`.
 with `certify_all_traces`.
 -/
 #guard_msgs in
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
 example :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify
 
 /--
@@ -405,10 +408,13 @@ does not apply to it: its formula mentions `KU`.
 with `certify_all_traces`.
 -/
 #guard_msgs in
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
 example :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   refute_enter
 
 /-- The same lemma over normalized traces is refused for the same reason. -/
@@ -472,15 +478,17 @@ theorem initiator_starts_bare : TraceFormula.Sat bare
 
 /-- The plan-taking tactics refuse it as well: there is no entry by hand over every trace. -/
 example : True := by
+  -- A lemma on `KU`, stated explicitly against the registry's attacker, as above: against the
+  -- full attacker the refusal would be the other bridge's.
   fail_if_success
-    have : tamarinProperty
+    have : ModuloTheory.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
-          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check (.close .contra)
   fail_if_success
-    have : tamarinProperty
+    have : ModuloTheory.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
-          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+          ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check_open_partial (.close .contra)
   trivial
 

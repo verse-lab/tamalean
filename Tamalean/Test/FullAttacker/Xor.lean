@@ -66,13 +66,15 @@ def lakRequirements : DestructorConstructions.Requirements registry where
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- **LAK06's `noninjectiveagreementTAG` holds against the full attacker**, from its proof against
-the registry's, through the bridge: the tag's commitment is matched by the reader's run also when
-the attacker applies `fst` and `snd` to terms that are no pairs. -/
+the registry's (`noninjectiveagreementTAG_checker`, an invariant over the registry's traces),
+through the bridge, with the requirements built by hand: the tag's commitment is matched by the
+reader's run also when the attacker applies `fst` and `snd` to terms that are no pairs.  The
+case study's own statement is this one (`Properties.noninjectiveagreementTAG`). -/
 theorem lak_noninjectiveagreementTAG_full :
     ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
   ModuloTheory.holds_withDestructorConstructions_of_holds lakRequirements (by decide)
-    Tamalean.Examples.Xor.Lemmas.noninjectiveagreementTAG
+    (ModuloTheory.holds_of_checker _ Tamalean.Examples.Xor.LAK06.noninjectiveagreementTAG_checker)
 
 /-- Both directions: the lemma holds against the full attacker exactly when it holds against the
 registry's. -/
@@ -113,9 +115,11 @@ def xorSigRequirements : DestructorConstructions.Requirements registry where
     _ _ _ (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
-/-- Each key is generated once, over the registry's attacker. -/
+/-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge
+to be applied by hand below. -/
 theorem xs_key_unique :
-    tamarinProperty All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j := by
+    ModuloTheory.Holds registry
+      (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify
 
 /-- **Against the full attacker**, through the bridge. -/

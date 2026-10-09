@@ -133,6 +133,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Leaf.ctxRealized_elim, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ctxRealized_sublist, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
+    (`Tamalean.Core.ReusableLemma.ofFullAttacker, .definition),
+    (`Tamalean.Core.ReusableLemma.ofFullAttacker_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),

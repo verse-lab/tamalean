@@ -19,8 +19,12 @@ here:
   (`GTheory.destructorNormal_ofRTheoryCS`), and the attacker's knowledge comes from his
   constructions (`DestructorConstructions.KUOrigin.of_roots`);
 * **their lemmas hold against the full attacker**: nonce secrecy, injective agreement and the
-  others, each from its proof against the registry's attacker, through the bridge; an
-  exists-trace lemma's witness against the full attacker gives one against the registry's;
+  others, each from the lemma against the registry's attacker, through the bridge, applied by
+  hand to these requirements; an exists-trace lemma's witness against the full attacker gives one
+  against the registry's.  The lemmas are stated against the full attacker in the first place
+  (`tamarinProperty`, the `.spthy` reader), and `certify` crosses the bridge itself, with the
+  requirements the frontend declared: here the lemma against the registry's attacker is the one
+  the stated lemma gives by the inclusion, taken back through the bridge;
 * **so does a model with a ground equation** (`builtins: signing`, whose normalizer collapses
   `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
   (`GTheory.destructorNormal_withGround`), and two of its lemmas, proved by `certify`, hold
@@ -52,33 +56,35 @@ def requirements : DestructorConstructions.Requirements registry where
     (GTheory.noCancel_ofRTheoryCS _ _ _
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
-/-- **Nonce secrecy holds against the full attacker**, from its proof against the registry's. -/
+/-- **Nonce secrecy holds against the full attacker**, from the lemma against the registry's
+attacker, which the lemma as `CertifiedProofs` states it gives by the inclusion. -/
 theorem nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    CertifiedProofs.nonce_secrecy
+    (ModuloTheory.holds_of_holds_withDestructorConstructions CertifiedProofs.nonce_secrecy)
 
 /-- Injective agreement for the initiator, against the full attacker. -/
 theorem injective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.injective_agreement_A) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    CertifiedProofs.injective_agreement_A
+    (ModuloTheory.holds_of_holds_withDestructorConstructions CertifiedProofs.injective_agreement_A)
 
 /-- Non-injective agreement for the responder, against the full attacker. -/
 theorem noninjective_agreement_B_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.noninjective_agreement_B) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    CertifiedProofs.noninjective_agreement_B
+    (ModuloTheory.holds_of_holds_withDestructorConstructions
+      CertifiedProofs.noninjective_agreement_B)
 
 /-- A `Running` claim implies the protocol's `Fresh` action, against the full attacker. -/
 theorem running_implies_fresh_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.running_implies_fresh) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    CertifiedProofs.running_implies_fresh
+    (ModuloTheory.holds_of_holds_withDestructorConstructions CertifiedProofs.running_implies_fresh)
 
 /-- Both directions at once: nonce secrecy holds against the full attacker exactly when it holds
 against the registry's. -/
@@ -116,14 +122,16 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
 theorem spthy_nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% Lemmas.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
-    Tamalean.Test.Spthy.MinimalExample.nonce_secrecy
+    (ModuloTheory.holds_of_holds_withDestructorConstructions
+      Tamalean.Test.Spthy.MinimalExample.nonce_secrecy)
 
 /-- `minimal.spthy`'s `injective_agreement_A`, against the full attacker. -/
 theorem spthy_injective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% Lemmas.injective_agreement_A) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
-    Tamalean.Test.Spthy.MinimalExample.injective_agreement_A
+    (ModuloTheory.holds_of_holds_withDestructorConstructions
+      Tamalean.Test.Spthy.MinimalExample.injective_agreement_A)
 
 end Spthy
 
@@ -161,14 +169,17 @@ def sigRequirements : DestructorConstructions.Requirements registry where
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
 
-/-- Each key is generated once, over the registry's attacker. -/
+/-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge
+to be applied by hand below. -/
 theorem key_unique :
-    tamarinProperty All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j := by
+    ModuloTheory.Holds registry
+      (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify
 
-/-- A message is signed under a key generated before. -/
+/-- A message is signed under a key generated before, over the registry's attacker too. -/
 theorem signed_after_key :
-    tamarinProperty All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i := by
+    ModuloTheory.Holds registry
+      (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
   certify
 
 /-- **Against the full attacker**, through the bridge. -/

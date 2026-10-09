@@ -8,8 +8,10 @@ with a Lean expert. Performance is a first-class criterion here.
 ## 1. Three layers
 
 ```
-  Property: ModuloTheory.Holds registry φ       -- statement over E-classes
-        │  holds_iff, then reflect (tactic, one-time)
+  Property: ModuloTheory.Holds registry.withDestructorConstructions φ
+        │                                       -- statement over E-classes, against the
+        │                                       -- attacker that applies every function symbol
+        │  the bridge to the registry's attacker, holds_iff, then reflect (tactic, one-time)
         ▼
   Refutation Plan  +  Ctx (List Constraint)     -- DEEP (reified data)
         │  checkLeafPlan        (computes its leaves, or rejects)
@@ -27,7 +29,7 @@ A module whose definitions the search, the checker or the tactics run is in the 
 - **`Tamalean/Engine/Tactics/RefutationTactic.lean`** — the tactic bridge that enters a goal over non-redundant traces (through the bridge to them, for a lemma over every trace, or refusing it where the bridge does not apply; a lemma against the full attacker first through the bridge to the registry's attacker, `enterFullAttacker`), reflects it and seeds a context (`reflectSeed`); and the entry over every trace of `certify_all_traces`.
 - **`Tamalean/Core/NonRedundant/Redundancy.lean`, `Tamalean/Engine/Proof/Checker/RedundancyChecker.lean`** — a model's redundancy criteria (`RedundancyCriteria`, built from `RedundancyStep`s), the statements over the traces they keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), the bridge to them for all criteria (`RedundancyCriteria.holds_iff`, `sat_iff`), and the reductions over non-redundant traces (`checkReductionR`, `checkReductionR_sound`, with the search's walk of a plan over them, `checkPlanR`), whose reductions for the criteria (the eager split, the merges, the ordering) take the `KU` and the `KD` they are about under the reduction's pattern, or under patterns that are it after the context's definitions (`logsKUAfter`, `resolveN`).
 - **`Tamalean/Engine/Proof/Checker/KdChains.lean`, `Tamalean/Core/Normalized/DeconChain.lean`** — chains of deconstruction steps, Tamarin's chain goals. The constraint `Constraint.kdChain start src goal stop` says that `KD goal` is obtained from the `KD start` that the step at `src` concludes, by deconstruction steps before `stop`, and means a chain of steps of the trace (`DeconChain`). Two reductions: `kdSource` (a `KD` in a state was extracted from a received output: a step of `irecv` with a new message variable, and the chain from it; Tamarin's `solvePremise`) and `chainStep` (the chain ends at its start, or its first step is an instance of one of the registry's deconstruction rules, one case per rule; Tamarin's `solveChain`). A chain's step is a step of the context, recorded from the rule's instance by one function (`stepRecord`), so the merges, the ordering, the fresh-names pattern and the cycle closer read it; the search has the moves for such a step (the merge, the ordering for every term, and the logging of the `KU` the ordering needs, `orderLogMoves`), though it builds none itself. Both are sound on every valid trace, proved in the form that extends the context's valuation (`kdSource_extends`, `chainStepBranches_extends`, `KdChainsSound.lean`); `kdSource` rests on a fact about the registry, that only `irecv` and deconstruction rules conclude `KD` (`kdFromOutputs`, with `kdChain_of_inState`), which the kernel decides once per model and the registry's evidence records (`RegistryEvidence.kdFromOutputs`); `chainStep` rests on none. Both checkers have them, over every trace and over non-redundant traces, and the search proposes neither: plans with them are written by hand (`LIMITATIONS.md` §3.2).
-- **`Tamalean/Core/FullAttacker/`** — the full attacker, the attacker that also applies destructors: a registry's rules followed by the construction rule of every destructor symbol (`GRuleRegistry.withDestructorConstructions`, Tamarin's `c_sdec`, `c_fst`, …), over the registry's theory and equations (its `ModuloTheory` instance), and the inclusion of the registry's traces in its traces (`Inclusion.lean`: lemmas transfer from it, witnesses and attacks to it, for every formula). The bridge back, for the stuck-invariant formulas (`stuckInvariantB`) on a model meeting `DestructorConstructions.Requirements` (decided per model by the kernel; models without an equational builtin, with or without ground equations, and models over multiset union, over xor and over Diffie-Hellman): the swap of a trace's stuck terms with stand-ins, followed by normalization, a renaming of normal forms when the builtin's normalization commutes with the swap (`Swap.lean`), under which such a formula keeps its value (`RenamingInvarianceSound.lean`); where the attacker's knowledge comes from (`Requirements.lean`, `KUOrigin`; under a theory whose constructions cancel, through its deconstruction rules, `Origin.lean`); the simulation of a trace of the full registry by one of the registry (`Simulation.lean`: rule steps at the swapped valuation, `pub` of a stuck term's stand-in, the walk down a reducing destructor's equation); and the statements (`Bridge.lean`: `ModuloTheory.holds_withDestructorConstructions_iff`, `ModuloTheory.sat_withDestructorConstructions_iff`). The tactics take a lemma stated against the full attacker to the registry's attacker through the bridge, with the model's requirements from their instance (`Instance.lean`: `FullAttackerRequirements`, which the frontend declares for every model it generates that meets them, or the reason it has none, `FullAttackerDiagnostic`), and refuse it, naming the part that fails, where the bridge does not apply; a trace against the registry's attacker lifts by the inclusion.
+- **`Tamalean/Core/FullAttacker/`** — the full attacker, the attacker that also applies destructors: a registry's rules followed by the construction rule of every destructor symbol (`GRuleRegistry.withDestructorConstructions`, Tamarin's `c_sdec`, `c_fst`, …), over the registry's theory and equations (its `ModuloTheory` instance), and the inclusion of the registry's traces in its traces (`Inclusion.lean`: lemmas transfer from it, witnesses and attacks to it, for every formula). The bridge back, for the stuck-invariant formulas (`stuckInvariantB`) on a model meeting `DestructorConstructions.Requirements` (decided per model by the kernel; models without an equational builtin, with or without ground equations, and models over multiset union, over xor and over Diffie-Hellman): the swap of a trace's stuck terms with stand-ins, followed by normalization, a renaming of normal forms when the builtin's normalization commutes with the swap (`Swap.lean`), under which such a formula keeps its value (`RenamingInvarianceSound.lean`); where the attacker's knowledge comes from (`Requirements.lean`, `KUOrigin`; under a theory whose constructions cancel, through its deconstruction rules, `Origin.lean`); the simulation of a trace of the full registry by one of the registry (`Simulation.lean`: rule steps at the swapped valuation, `pub` of a stuck term's stand-in, the walk down a reducing destructor's equation); and the statements (`Bridge.lean`: `ModuloTheory.holds_withDestructorConstructions_iff`, `ModuloTheory.sat_withDestructorConstructions_iff`). The tactics take a lemma stated against the full attacker to the registry's attacker through the bridge, with the model's requirements from their instance (`Instance.lean`: `FullAttackerRequirements`, which the frontend declares for every model it generates that meets them, or the reason it has none, `FullAttackerDiagnostic`), and refuse it, naming the part that fails, where the bridge does not apply; a trace against the registry's attacker lifts by the inclusion. The frontend states a model's lemmas against the full attacker (`tamarinProperty`, the `.spthy` reader), and a lemma proved against it is reused as the lemma it gives against the registry's attacker (`ReusableLemma.ofFullAttacker`).
 - **`Tamalean/Engine/NonRedundant/GuardedInvariance.lean`** — the bridge's side condition (`bridgeableB`) and Tamarin's Lemma 19: a bridgeable formula reads a trace only through its `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`).
 - **`Tamalean/Core/NonRedundant/Merges.lean`** — the merges, Tamarin's normal-form conditions N5↑ and N5↓ (`MergedBy`: no step derives a `KU` or a `KD` fact an earlier step concluded), their redundancy elimination (`mergeEliminate`, which drops the repeated derivations), and what they give on a trace (`kuLogged_unique`, `kdConcluded_unique`: on a non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one step).
 - **`Tamalean/Core/NonRedundant/DeconstructionFirst.lean`** — deconstruction before construction, Tamarin's normal-form condition N6 (`DeconstructionFirst`: no step concludes `KD t` after a step concluding `KU t`, and a `KU t` after a `KD t` is a `coerce` unless `t` is transparent), its redundancy elimination (`dropKDAfterKU`, which drops deconstruction after construction and rebases the destructions that read it onto the deconstruction rule further down their equation, `rebaseWalk`; `coerceKnown`, which turns construction after deconstruction into `coerce`), what it needs of a registry (`DeconstructionFirst.Requirements`, decided by the kernel per model, with the closed walks down every equation, `walkClosed`), and what it gives on a trace (`kdBeforeKu_of_deconstructionFirst`).
@@ -51,9 +53,17 @@ A module whose definitions the search, the checker or the tactics run is in the 
 
 **The property is a deep formula, read modulo the theory.** A user writes
 `tamarinProperty All A B s #i. Secret(A,B,s)@i ==> (¬∃#j. K(s)@j) ∨ …`,
-which elaborates to `ModuloTheory.Holds registry φ`: `φ` is a deep
-`TraceFormula`, and `Holds` reads it over `E`-classes of traces, with no
-normalizer in the statement (`DSL.lean`, `ModuloTheory.lean`). The tactics
+which elaborates to `ModuloTheory.Holds registry.withDestructorConstructions φ`:
+`φ` is a deep `TraceFormula`, `registry.withDestructorConstructions` is the model's
+full registry, whose attacker applies every function symbol, destructors included,
+as Tamarin's does, and `Holds` reads `φ` over `E`-classes of its traces, with no
+normalizer in the statement (`DSL.lean`, `ModuloTheory.lean`,
+`FullAttacker/Registry.lean`). The `.spthy` reader states a file's lemmas the same
+way. The tactics take the statement to the registry's attacker, where the search
+and the checker work, with `ModuloTheory.holds_withDestructorConstructions_iff`
+(the model's requirements from the instance the frontend declares, the formula's
+side condition by evaluation; a lemma it does not take, such as one on `KU`, is
+refused, and is stated explicitly against the registry's attacker), and
 rewrite it with `ModuloTheory.holds_iff`, which spends the registry's
 faithfulness to `E`, into the checker's reading and unfold that into an
 ordinary Lean `Prop` over `registry.actionAtIdx dt (…) i`, real `∀/∃/∧/∨/¬`,
@@ -176,7 +186,11 @@ on a model that meets `DestructorConstructions.Requirements`, decided per model 
 `minimal.spthy` and a model with `builtins: signing` do, and models without an equational builtin
 can, with or without ground equations; so do models over multiset union, over xor and over Diffie-Hellman. For those, the statements are Tamarin's in this respect too
 (`LIMITATIONS.md` §3), and the tactics prove a lemma stated against the full attacker through the
-bridge, with the requirements the frontend declares as an instance.
+bridge, with the requirements the frontend declares as an instance. The frontend states a model's
+lemmas against it (`tamarinProperty`, the `.spthy` reader), so that is what the theorems of the
+examples and the case studies are about; a lemma on `KU`, which the bridge does not take, is
+stated explicitly against the model's attacker (MinimalPSK's three lemmas on the payloads the
+attacker knows, `dh.spthy`'s sources lemma `types`).
 
 Why the statement is modulo `E` and the proof deep: the statement is what the
 theorem means, so no normalizer may occur in it; the proof steps are deep so
@@ -252,7 +266,8 @@ Diffie–Hellman case study's (`LIMITATIONS.md` §4.1).
 Three distinct shallow roles, none of which is the "real" proof search:
 
 1. **The reflection bridge** (`RefutationTactic.lean`):
-   rewrite a `tamarinProperty` with the bridge to non-redundant traces (or, for
+   rewrite a `tamarinProperty` with the bridge from the full attacker to the
+   registry's, then with the bridge to non-redundant traces (or, for
    `certify_all_traces`, with `holds_iff` alone), intros, unfold, reflect the
    goal, build the seed `Ctx` + realisation witness, `mkDecideProof`
    the `checkLeafPlan … = some leaves` equation, apply `checkLeafPlan_sound`, wrap in
@@ -300,6 +315,7 @@ Three distinct shallow roles, none of which is the "real" proof search:
 
 Correctness rests only on `checkLeafPlan_sound` (`checkLeafPlan_sound_all`, for
 `certify_all_traces`) and `checkReductionR_step` + the reduction lemmas (+ for a `tamarinProperty`, the
+bridge from the full attacker, the
 faithfulness proof `holds_iff` spends, and, except for `certify_all_traces`, the
 bridge to non-redundant traces) + the Lean kernel. The search, the reflection `simp`s (re-checked by the kernel), and the
 leaf tactics (emit kernel proofs) add nothing to the TCB: every tactic puts

@@ -90,8 +90,11 @@ example : ModuloTheory.HoldsNonRedundant registry
 
 /-! ## The negation of a lemma, and exists-trace lemmas, by bare `certify` -/
 
+-- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
 theorem attacker_name_not_sent :
-    ¬ (tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
+    ¬ (ModuloTheory.Holds registry
+      (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify
 
 theorem initiator_alone :
@@ -224,7 +227,10 @@ not apply (its formula mentions `KU`), so a redundant trace may still violate th
 can be supplied with `witness w`.
 -/
 #guard_msgs in
-example : ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+-- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
+example : ¬ (ModuloTheory.Holds registry
+    (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   certify
 
 /-!
@@ -252,12 +258,17 @@ example : ModuloTheory.SatNonRedundant registry
   certify
 
 /-- The attack that needs a redundant trace, by hand. -/
+-- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
 theorem ku_logged_twice :
-    ¬ (tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+    ¬ (ModuloTheory.Holds registry
+      (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
 /--
-error: certify: the lemma holds: the search found a proof of it, so no trace violates it
+error: certify: the lemma holds against the full attacker: the search found a proof of it against
+the registry's attacker, which the bridge to the full attacker carries over, so no trace violates
+it
 -/
 #guard_msgs in
 example : ¬ (tamarinProperty All A B k #i. Register(A, B, k) @ #i

@@ -26,7 +26,10 @@ any other registry it records why as a `SourcesDiagnostic` instance, and logs it
 `set_option tamalean.sourcesInfo true`, so a build stays quiet.  Every model that meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
-a `FullAttackerDiagnostic` instance.  Neither changes a statement.
+a `FullAttackerDiagnostic` instance.  The model's lemmas are stated against that attacker, by
+`tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds
+registry.withDestructorConstructions φ`), and the tactics take them to the registry's attacker
+through the bridge, with these requirements.
 
 Surface conventions:
 * public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes;
@@ -1738,7 +1741,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField ++ constructorOnlyFields)
   -- What this model's theorems are about: the equations, with the proof that the
   -- registry's normalizer decides exactly them.  `tamarinProperty` states
-  -- `ModuloTheory.Holds registry φ`, so without this instance there is no statement.
+  -- `ModuloTheory.Holds registry.withDestructorConstructions φ`, whose instance is this one's
+  -- (the full registry has the registry's theory), so without it there is no statement.
   emitCmd "instance : Tamalean.Core.ModuloTheory registry := \
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \

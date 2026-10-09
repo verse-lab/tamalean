@@ -42,7 +42,7 @@ theorem create_unique : tamarinProperty
   certify
 
 /-- `create_unique`, ready to be seeded. -/
-def createUnique : ReusableLemma registry := ReusableLemma.ofModuloHolds create_unique
+def createUnique : ReusableLemma registry := ReusableLemma.ofFullAttacker create_unique
 
 set_option maxHeartbeats 1000000 in
 /-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`: from `create_unique`

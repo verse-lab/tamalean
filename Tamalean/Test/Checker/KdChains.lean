@@ -62,9 +62,9 @@ What is checked here:
   `Leaf.isFresh_isConst` says that no term is both;
 * **the solved check**: a context with a chain is not solved;
 * **a lemma over every trace**, by a plan written by hand that unfolds a chain:
-  `chain_origin.spthy`'s `got_origin`, which mentions `KU` and is so proved over every trace,
-  with Tamarin's cases, checked by the plan checker over every trace
-  (`checkLeafPlan_sound_all`);
+  `chain_origin.spthy`'s `got_origin`, which mentions `KU` and is so stated against the
+  registry's attacker and proved over every trace, with Tamarin's cases, checked by the plan
+  checker over every trace (`checkLeafPlan_sound_all`);
 * the axioms.
 -/
 
@@ -711,9 +711,13 @@ end ChainAenc
 The chain reductions need a fact about the registry and no criterion, so the checker over every
 trace has them too.  `chain_origin.spthy`: `Send` outputs `senc(h(~s), k)` under the key `Setup`
 outputs, and `Recv` receives a hash.  `got_origin` says that a hash `Recv` receives was sent by
-`Send` or built by the attacker from a preimage he knew: its formula mentions `KU`, so the bridge
-to non-redundant traces does not apply, and it is proved over every trace.  Tamarin 1.10.0
-verifies it (4 steps). -/
+`Send` or built by the attacker from a preimage he knew: its formula mentions `KU`, so neither
+the bridge from the full attacker, against which the reader states the file's lemma, nor the
+bridge to non-redundant traces applies.  It is stated here against the registry's attacker, with
+the reader's formula, and proved over every trace.  (Over `K` it would be another lemma, and
+false: the attacker who hashes a name he knows need not send the name;
+`got_origin_over_K_false`, `Tamalean/Test/FullAttacker/Frontend.lean`.)  Tamarin 1.10.0 verifies
+it (4 steps). -/
 
 namespace ChainOrigin
 
@@ -788,11 +792,20 @@ elab "close_over_every_trace " p:term : tactic => do
     | .error e => throwError e
   replaceMainGoal []
 
-/-- **`got_origin`, over every trace**: the goal is entered as `certify_all_traces` enters it
-(`enterSeedOverEveryTrace`), and the plan, given its explicit leaves, is checked by the plan
-checker with the data of no criteria (`checkLeafPlan_sound_all`), with the registry's evidence,
-which the frontend decided once; its leaves are closed in Lean's context. -/
-theorem got_origin : Lemmas.got_origin := by
+/-- The formula of `got_origin`, which the reader states against the full attacker. -/
+abbrev gotOriginFormula : TraceFormula S :=
+  tamarinFormula All x #i. Got(h(x)) @ #i
+    ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. KU(x) @ #k & #k < #i)
+
+example : Lemmas.got_origin =
+    ModuloTheory.Holds registry.withDestructorConstructions gotOriginFormula := rfl
+
+/-- **`got_origin`, over every trace of the registry's attacker**: the goal is entered as
+`certify_all_traces` enters it (`enterSeedOverEveryTrace`), and the plan, given its explicit
+leaves, is checked by the plan checker with the data of no criteria (`checkLeafPlan_sound_all`),
+with the registry's evidence, which the frontend decided once; its leaves are closed in Lean's
+context. -/
+theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
   run_tac enterSeedOverEveryTrace
   close_over_every_trace gotOriginPlan
 
@@ -805,7 +818,7 @@ example : Search.planRender gotOriginPlan =
 /-- **`certify_all_traces` does not prove it**: its search proposes no chain reduction. -/
 example : True := by
   fail_if_success
-    have : Lemmas.got_origin := by
+    have : ModuloTheory.Holds registry gotOriginFormula := by
       certify_all_traces
   trivial
 

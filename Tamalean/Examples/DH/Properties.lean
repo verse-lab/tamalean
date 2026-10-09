@@ -48,6 +48,15 @@ The model registers every upstream equation, including `verify(sign(m, k), pk(k)
 (`Modulo.verifyEq_mem`), and Tamarin's implicit pairing with its two projection equations.
 `registry` below is the model with the whole theory, so every statement here is modulo all of
 `dh.spthy`'s equations.
+
+## The attacker the statements are against
+
+The lemmas are stated against the **full attacker**, which applies every function symbol,
+destructors included, as Tamarin's does (`registry.withDestructorConstructions`: the registry's
+rules followed by a construction rule for every destructor symbol).  The one exception is
+`types`, the upstream `[sources]` lemma: it is about `KU`, the action of the steps that conclude
+the attacker's knowledge fact, and is stated against the registry's attacker, whose steps its
+proof inducts over (see `types`).
 -/
 
 namespace Tamalean.Examples.DH.Properties
@@ -57,9 +66,10 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 /-! ## The lemmas
 
 Each formula and `def` below is one `lemma` of `dh.spthy`, in source order.  A trace lemma's
-statement is `ModuloTheory.Holds registry φ` for its formula `φ`, which is what
-`tamarinProperty` abbreviates; the proofs run on the formula over the base model
-(`Certified.lean`, `Types.lean`). -/
+statement is `ModuloTheory.Holds registry.withDestructorConstructions φ` for its formula `φ`,
+which is what `tamarinProperty` abbreviates; the proofs run on the formula over the base model
+(`Certified.lean`, `Types.lean`), against the registry's attacker, and are carried over
+(`Modulo.holds_full_of_base`). -/
 
 /-- The formula of `lemma types [sources]`. -/
 abbrev typesFormula : TraceFormula protocolSig :=
@@ -76,7 +86,13 @@ Upstream this is annotated `[sources]`, which in Tamarin means it is used to
 refine the precomputed sources rather than being a property of interest.  The
 framework's corresponding device is a `SourceRefinement` (see `SourceSets.lean`);
 stating it *also* as a trace property, as here, is what lets it be proved and
-read like the other lemmas. -/
+read like the other lemmas.
+
+**Against the registry's attacker**, over every trace, unlike the other lemmas: it mentions
+`KU`, which the bridge to the full attacker does not take (the two attackers do not log it
+alike).  Stated over `K` instead it would be another lemma, and false: Alice receives the share
+`y` inside a signed message, so the attacker who forges that message sends it, and never `y`
+alone (`types_over_K_false`, `Tamalean/Test/FullAttacker/Frontend.lean`). -/
 def types : Prop := ModuloTheory.Holds registry typesFormula
 
 /-- The formula of `lemma ni_agreement_init`. -/
@@ -90,7 +106,8 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
 
 /-- `lemma ni_agreement_init` — non-injective agreement from the initiator's
 side: some responder ran on the initiator's key, or an endpoint is corrupted. -/
-def niAgreementInit : Prop := ModuloTheory.Holds registry niAgreementInitFormula
+def niAgreementInit : Prop :=
+  ModuloTheory.Holds registry.withDestructorConstructions niAgreementInitFormula
 
 /-- The formula of `lemma i_agreement_init`. -/
 abbrev iAgreementInitFormula : TraceFormula protocolSig :=
@@ -104,7 +121,8 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
 
 /-- `lemma i_agreement_init` — injective agreement: as above, plus at most one
 `Commit` per key. -/
-def iAgreementInit : Prop := ModuloTheory.Holds registry iAgreementInitFormula
+def iAgreementInit : Prop :=
+  ModuloTheory.Holds registry.withDestructorConstructions iAgreementInitFormula
 
 /-- The formula of `lemma ni_agreement_resp`. -/
 abbrev niAgreementRespFormula : TraceFormula protocolSig :=
@@ -116,7 +134,8 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l)
 
 /-- `lemma ni_agreement_resp` — the responder's mirror of `niAgreementInit`. -/
-def niAgreementResp : Prop := ModuloTheory.Holds registry niAgreementRespFormula
+def niAgreementResp : Prop :=
+  ModuloTheory.Holds registry.withDestructorConstructions niAgreementRespFormula
 
 /-- The formula of `lemma i_agreement_resp`. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -129,7 +148,8 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l)
 
 /-- `lemma i_agreement_resp` — the responder's mirror of `iAgreementInit`. -/
-def iAgreementResp : Prop := ModuloTheory.Holds registry iAgreementRespFormula
+def iAgreementResp : Prop :=
+  ModuloTheory.Holds registry.withDestructorConstructions iAgreementRespFormula
 
 /-- The formula of `lemma forward_secrecy`. -/
 abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
@@ -142,7 +162,8 @@ abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
 
 /-- `lemma forward_secrecy` — the agreed key stays secret unless an endpoint was
 corrupted *before* the session. -/
-def forwardSecrecy : Prop := ModuloTheory.Holds registry forwardSecrecyFormula
+def forwardSecrecy : Prop :=
+  ModuloTheory.Holds registry.withDestructorConstructions forwardSecrecyFormula
 
 /-- The agreement data `<A, B, k>`, as the frontend builds it (right-nested pairs), over
 the metavariables `A ?0`, `B ?1`, `k ?2`. -/
@@ -161,9 +182,9 @@ def execFormula : TraceFormula protocolSig :=
 /-- `lemma exec: exists-trace "Ex A B k #i #j. Commit('R','I',<A,B,k>) @ #i &
 Commit('I','R',<A,B,k>) @ #j"` — executability, an *exists-trace* lemma: some run makes both
 roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces shape); it is
-`ModuloTheory.Sat`, the exists-trace statement modulo the same equations, which is what the
-`.spthy` reader emits for an exists-trace lemma.  Proved in `Modulo.lean` from the 23-step
-honest run, a witness trace checked by `witness`. -/
-def exec : Prop := ModuloTheory.Sat registry execFormula
+`ModuloTheory.Sat`, the exists-trace statement against the full attacker and modulo the same
+equations, which is what the `.spthy` reader emits for an exists-trace lemma.  Proved in
+`Modulo.lean` from the 23-step honest run, a witness trace checked by `witness`. -/
+def exec : Prop := ModuloTheory.Sat registry.withDestructorConstructions execFormula
 
 end Tamalean.Examples.DH.Properties

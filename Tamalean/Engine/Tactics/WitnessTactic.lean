@@ -6,16 +6,22 @@ import Tamalean.Engine.Search.WitnessDiagnosis
 
 `witness w` proves
 
-* an exists-trace lemma: `ModuloTheory.Sat registry φ` (a frontend `exists-trace` lemma),
+* an exists-trace lemma: `ModuloTheory.Sat registry φ`,
   `TraceFormula.SatE (registry.rules) E φ` with `E` the registry's equations, or the checker's
   `TraceFormula.Sat registry φ`, by a witness that satisfies `φ`;
-* the negation of an all-traces lemma: `¬ ModuloTheory.Holds registry φ` (a `tamarinProperty`),
+* the negation of an all-traces lemma: `¬ ModuloTheory.Holds registry φ`,
   `¬ TraceFormula.HoldsE …` or `¬ TraceFormula.Holds registry φ`, by a witness that violates
   `φ`: an attack;
 
 and their named abbreviations, which it unfolds.  The witness `w : List (Witness.StepD Sig)`
 lists the trace's steps: a rule (by its index in the registry, or by name through
 `Witness.ofNamed`) and the values of its parameters.
+
+The registry is any registry.  For a lemma the frontend states (a `tamarinProperty`, a lemma the
+`.spthy` reader read) it is the model's full registry, `registry.withDestructorConstructions`,
+whose attacker also applies destructors: the registry's rules keep their indices in it, so a
+witness written against the registry (`Witness.ofNamed registry …`) is one against it, and a
+witness may also use its destructor constructions.
 
 The proof is `Witness.sat_of_check` (or one of its corollaries) applied to `Eq.refl true`, whose
 type `Witness.check registry φ w = true` makes the kernel, and only the kernel, evaluate the check:

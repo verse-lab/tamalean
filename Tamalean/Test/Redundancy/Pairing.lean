@@ -357,9 +357,11 @@ key, the attacker decrypts an initiator's first message into `KD(<'1', ~n>)` and
 to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify_all_traces`, which proves a
 lemma over every trace, must fail on it. -/
 example : True := by
+  -- A lemma on `KU`, stated explicitly against the registry's attacker, over whose every trace
+  -- `certify_all_traces` searches: against the full attacker the tactic would refuse it unsearched.
   fail_if_success
-    have : tamarinProperty
-        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+    have : ModuloTheory.Holds registry (tamarinFormula
+        All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
       certify_all_traces
   trivial
 
@@ -435,7 +437,11 @@ trace with `certify_all_traces`.
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in
-example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+example : ModuloTheory.Holds registry
+    (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify
 
 /-! ## Which proofs go through non-redundant traces -/

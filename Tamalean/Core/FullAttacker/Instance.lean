@@ -1,4 +1,5 @@
 import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
 # The bridge's requirements, where the tactics find them
@@ -16,6 +17,9 @@ Most of the check (`DestructorConstructions.okB`) holds of every registry built 
 for, it records why as a `FullAttackerDiagnostic`: the requirements that fail
 (`DestructorConstructions.checks`, the parts of `okB`).  The tactics' refusal of a lemma over that
 model's full registry repeats it.
+
+A lemma proved against the full attacker is reused, in a proof the tactics make against the
+registry's attacker, as the lemma it implies there (`ReusableLemma.ofFullAttacker`).
 -/
 
 namespace Tamalean.Core
@@ -291,5 +295,31 @@ def TraceFormula.destructorSymbols : TraceFormula Sig → List Sig.FunSym
 /-- Their names, each once, in order of first occurrence. -/
 def TraceFormula.destructorNames (φ : TraceFormula Sig) : List String :=
   φ.destructorSymbols.eraseDups.map Sig.funName
+
+/-! ## Reusing a lemma proved against the full attacker
+
+The tactics seed reusable lemmas into a refutation over the registry's traces
+(`ReusableLemma registry`).  A lemma proved against the full attacker holds against the registry's,
+for every formula (the inclusion), so it is reused there as it is stated. -/
+
+namespace ReusableLemma
+
+variable {registry : GRuleRegistry Sig}
+
+/-- **The lemma of a proved closed formula stated against the full attacker**, which is what
+`tamarinProperty` and the `.spthy` reader state: it holds against the registry's attacker
+(`ModuloTheory.holds_of_holds_withDestructorConstructions`), where the tactics reuse it. -/
+def ofFullAttacker [ModuloTheory registry] {ψ : TraceFormula Sig}
+    (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
+    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
+  ofModuloHolds (ModuloTheory.holds_of_holds_withDestructorConstructions h) hc
+
+/-- The lemma of a proof against the full attacker holds. -/
+theorem ofFullAttacker_holds [ModuloTheory registry] {ψ : TraceFormula Sig}
+    (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
+    (hc : (ψ.toNNF true).closed = true) : (ofFullAttacker h hc).Holds :=
+  ofModuloHolds_holds _ hc
+
+end ReusableLemma
 
 end Tamalean.Core

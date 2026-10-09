@@ -165,7 +165,9 @@ private def evalBool (_e : Expr) : MetaM Bool := return false
 same arguments. -/
 private def lemmaConstructors : List (Name × Name) :=
   [(`Tamalean.Core.ReusableLemma.ofHolds, `Tamalean.Core.ReusableLemma.ofHolds_holds),
-    (`Tamalean.Core.ReusableLemma.ofModuloHolds, `Tamalean.Core.ReusableLemma.ofModuloHolds_holds)]
+    (`Tamalean.Core.ReusableLemma.ofModuloHolds, `Tamalean.Core.ReusableLemma.ofModuloHolds_holds),
+    (`Tamalean.Core.ReusableLemma.ofFullAttacker,
+      `Tamalean.Core.ReusableLemma.ofFullAttacker_holds)]
 
 /-- A proof that the lemma `e` holds, from an instance of `CertifiedLemma` or from the constructor
 it is made by (`lemmaConstructors`), unfolding its definition at most `fuel` times. -/
@@ -186,7 +188,8 @@ for `L`, or, for `L` or its definition unfolded to a constructor that makes a le
 def lemmaCertificate (L : Expr) : MetaM Expr := do
   let pf ← (← lemmaCertificate? L 8).getDM <| throwError
     "reuse: no certificate for the lemma{indentExpr L}\n\
-      Make it with `ReusableLemma.ofModuloHolds` (or `ofHolds`) from its proof, or register \
+      Make it with `ReusableLemma.ofFullAttacker` from its proof against the full attacker \
+      (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
       `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
   -- the certificate of the unfolded lemma, stated for `L`
   mkExpectedTypeHint pf (← mkAppM `Tamalean.Core.ReusableLemma.Holds #[L])
@@ -1842,7 +1845,8 @@ compiled, over the traces the model's redundancy criteria keep, and the kernel c
 with an explicit leaf for every case; the leaves `omega` and `grind` close (with the translation
 lemmas `tamalean_leaf`) are closed in Lean's context, the others (contradictions modulo an
 equational theory, forbidden patterns) by the reflected closer the search names.  A lemma
-stated over every trace (a `tamarinProperty`) is taken there through the bridge.  Where
+stated over every trace is taken there through the bridge, and one stated against the full
+attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point no action guards, or is
 not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with

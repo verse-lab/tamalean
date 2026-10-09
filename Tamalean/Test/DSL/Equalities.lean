@@ -131,12 +131,28 @@ theorem running_implies_fresh_eq :
 set_option maxRecDepth 8000 in
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
 honest.  No action guards `#j`, which the equality alone fixes: the property DSL accepts that, as
-Tamarin does, but the bridge to non-redundant traces asks for an action at every time point
-(`TraceFormula.bridgeableB`), so `certify` refuses the lemma, and it is proved over every trace
-as it stands. -/
+Tamarin does, but the bridges ask for an action at every time point
+(`TraceFormula.bridgeableB`), the one to the full attacker and the one to non-redundant traces
+alike.  So the lemma is stated explicitly against the registry's attacker, where `certify`
+refuses it, and it is proved over every trace as it stands. -/
 theorem secret_step_honest :
-    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
+    ModuloTheory.Holds registry (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j) := by
   fail_if_success certify
+  certify_all_traces
+
+/--
+error: certify_all_traces: this lemma is stated against the full attacker, which also applies
+destructors (`registry.withDestructorConstructions`), and the bridge to the registry's attacker,
+where `certify_all_traces` works, does not apply to it: its formula has a time point that no
+action guards.
+State the lemma against the registry's attacker (`ModuloTheory.Holds registry φ`), and prove it
+there with `certify_all_traces`.
+-/
+#guard_msgs in
+/-- As `tamarinProperty` states it, against the full attacker, no tactic takes it. -/
+example :
+    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify_all_traces
 
 set_option maxRecDepth 8000 in
@@ -152,12 +168,14 @@ theorem running_same_step :
 
 set_option maxRecDepth 8000 in
 /-- `secrecy_KU` with its secret and the attacker's knowledge joined by an equality: a filter
-guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is proved over every
-trace. -/
+guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is stated against the
+registry's attacker and proved over every trace, as `secrecy_KU` is
+(`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the full attacker,
+reused the same way (`secrecy_K_eq`, `Tamalean/Test/FullAttacker/Frontend.lean`). -/
 theorem secrecy_KU_eq :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
 
 /-- `secrecy_KU_eq`, ready to be seeded. -/
@@ -185,8 +203,9 @@ set_option maxRecDepth 8000 in
 theorem running_implies_fresh_by_eq_reuse :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  certify using [] with [ReusableLemma.ofModuloHolds
-    (show ModuloTheory.Holds registry _ from running_implies_fresh_eq)]
+  certify using [] with [ReusableLemma.ofFullAttacker
+    (show ModuloTheory.Holds registry.withDestructorConstructions _ from
+      running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in
 -- the plan the kernel checks), where the first also fails without it.

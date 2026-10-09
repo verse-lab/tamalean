@@ -7,8 +7,9 @@ import Tamalean.Engine.Syntax.Formula
 The trace formulas of `Formula.lean`, read over the traces of a registry.
 
 In *practice* properties are written with the `tamarinProperty` notation, which states
-that a `TraceFormula` φ holds on every trace of the registry (`ModuloTheory.Holds`); the
-refutation tactics work on φ.
+that a `TraceFormula` φ holds on every trace of the model's full registry, whose attacker also
+applies destructors (`ModuloTheory.Holds registry.withDestructorConstructions φ`); the
+refutation tactics work on φ, over the traces of the registry.
 
 The interpreter `eval` is deliberately written to mirror Lean's own
 connectives (`∧`, `∨`, `→`, `∀`, `∃`, `=`, `<`), so `⟦φ⟧` reduces to exactly

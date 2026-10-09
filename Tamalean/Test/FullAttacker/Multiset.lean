@@ -44,16 +44,19 @@ def msRequirements : DestructorConstructions.Requirements registry where
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
       (RTheory.ofAC_unionAt_of_not_opaque _))
 
-/-- The key is secret against the full attacker, through the bridge. -/
+/-- The key is secret against the full attacker, through the bridge, applied by hand to these
+requirements and to the lemma against the registry's attacker (which the reader's lemma, stated
+against the full attacker and proved by `certify`, gives by the inclusion). -/
 theorem ms_key_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide) key_secret
+  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
+    (ModuloTheory.holds_of_holds_withDestructorConstructions key_secret)
 
 /-- A name sent only inside a hashed multiset is secret against the full attacker. -/
 theorem ms_hashed_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
-    hashed_secret
+    (ModuloTheory.holds_of_holds_withDestructorConstructions hashed_secret)
 
 /-- A model over multiset union with a ground equation meets the requirements too: the ground
 layer over the union's (`GTheory.destructorNormal_withGround_theory`). -/

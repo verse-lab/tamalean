@@ -29,13 +29,25 @@ needs, with every side condition checked by `decide`.  `holds_of_base` carries t
 quantifiers, avoiding `verify`.  This is checked by `decide`, and every trace lemma of
 `dh.spthy` has that shape.
 
+The statements of `Properties.lean` are against the full attacker, which also applies
+destructors (`DH.registry.withDestructorConstructions`).  `holds_full_of_base` carries a result
+over the base model there: `holds_of_base`, then the bridge from the registry's attacker to the
+full one (`ModuloTheory.holds_withDestructorConstructions_of_holds`), with the requirements the
+frontend declared for the model and the formula's side condition, checked by `decide` (no `KU`,
+every time point guarded by an action, closed, no destructor in a term, no quantifier over
+public names).  The five security lemmas meet it; `types`, which is about `KU`, does not, and
+stays against the registry's attacker.
+
 The one exists-trace lemma, `exec`, needs no transfer: its witness, the honest run
-`honestRun`, is checked over `DH.registry` itself (`exec`, by `witness`).
+`honestRun`, is checked over `DH.registry` itself, against whose attacker it is a trace, and
+so one of the full attacker's (`exec`, by `witness` and the inclusion).
 
 ## `exec`, modulo the equations
 
 `exec` is a trace formula (`Properties.execFormula`), and `Properties.exec` states that it is
-satisfiable in the quotient semantics of `QuotientSemantics.lean`:
+satisfiable in the quotient semantics of `QuotientSemantics.lean`, against the full attacker;
+`exec_registry` is the same against the registry's attacker, of whose rules the honest run is a
+trace:
 
     ModuloTheory.Sat registry execFormula
       = TraceFormula.SatE registry.rules dhE execFormula
@@ -127,6 +139,17 @@ theorem holds_of_base {φ : TraceFormula protocolSig}
     ModuloTheory.Holds registry φ :=
   ModuloTheory.holds_of_checker registry (groundExtension.holds hφ h)
 
+/-- **The transfer to the full attacker.**  A formula of the covered shape that a stuck term
+cannot tell apart (`TraceFormula.stuckInvariantB`), proved in the checker's reading over the base
+model, holds against the full attacker, which also applies destructors, modulo the whole upstream
+theory `dhE`: `holds_of_base`, then the bridge from the registry's attacker, with the model's
+requirements (`registryFullAttacker`, which the frontend declared). -/
+theorem holds_full_of_base {φ : TraceFormula protocolSig}
+    (hs : φ.stuckInvariantB = true) (hφ : φ.forallAvoids groundRules.hasRule = true)
+    (h : φ.Holds baseRegistry) : ModuloTheory.Holds registry.withDestructorConstructions φ :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds registryFullAttacker hs
+    (holds_of_base hφ h)
+
 /-! ## The honest run -/
 
 private abbrev Term := protocolSig.GTerm
@@ -167,12 +190,17 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 
 /-! ## `exec`, modulo the equations -/
 
+/-- `exec` against the registry's attacker: the honest run is a witness, checked over the model
+with the whole upstream theory. -/
+theorem exec_registry : ModuloTheory.Sat registry Properties.execFormula := by
+  witness honestRun
+
 /-- **`lemma exec` of `dh.spthy`, modulo all of its equations.**  Some trace of the protocol
 has both roles commit on one key, in the semantics over `dhE`-classes, which consults no
-normalizer.  The honest run is a witness, checked over the model with the whole upstream
-theory. -/
-theorem exec : Properties.exec := by
-  witness honestRun
+normalizer.  The honest run is a witness: a trace of the registry's attacker, and so of the full
+attacker (the inclusion). -/
+theorem exec : Properties.exec :=
+  ModuloTheory.sat_withDestructorConstructions_of_sat exec_registry
 
 /-- `exec` with the agents and the key written out. -/
 private def execWith (k : Term) : TraceFormula protocolSig :=
@@ -218,7 +246,7 @@ theorem exec_unfolded :
           (Quotient.mk (actionSetoid (Sig := protocolSig) dhE)
             (.ProtoAction .Commit
               [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
-  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec
+  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec_registry
   exact ⟨dt, htr, hfu, a, b, k, i, j, hi, hj⟩
 
 /-! ## The faithfulness hypothesis is not vacuous -/

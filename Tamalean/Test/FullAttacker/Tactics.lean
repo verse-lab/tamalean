@@ -41,8 +41,12 @@ attacker's (the inclusion).  What is checked here:
   over xor with `builtins: signing` and of `dh.spthy` over Diffie-Hellman;
 * an exists-trace lemma the registry's attacker cannot satisfy and the full attacker can: the
   report of `certify`, and the trace by `witness`;
-* `minimal.spthy`, read by the `.spthy` reader, with a lemma restated by hand against the full
-  attacker and proved.
+* `minimal.spthy`, read by the `.spthy` reader, which states its lemmas against the full attacker:
+  a lemma written out by hand is the reader's, and is proved.
+
+The statements here are written out (`ModuloTheory.Holds registry.withDestructorConstructions φ`);
+`tamarinProperty` and the `.spthy` reader produce the same statements, which
+`Tamalean/Test/FullAttacker/Frontend.lean` checks, with the lemmas of the examples.
 -/
 
 namespace Tamalean.Test.FullAttacker.Tactics
@@ -504,23 +508,22 @@ end StuckTerm
 
 /-! ## `minimal.spthy`, as the `.spthy` reader reads it
 
-The reader states the file's lemmas against the registry's attacker.  Restated by hand against
-the full attacker, a lemma is proved by bare `certify`, through the instance the frontend
-declared for the model it read. -/
+The reader states the file's lemmas against the full attacker.  Written out by hand, such a lemma
+is proved by bare `certify`, through the instance the frontend declared for the model it read. -/
 
 section Spthy
 
 open Tamalean.Test.Spthy.MinimalExample
 
-/-- The reader's statement of `noninjective_agreement_A`, against the registry's attacker. -/
+/-- The reader's statement of `noninjective_agreement_A`, against the full attacker. -/
 example : Lemmas.noninjective_agreement_A =
-    ModuloTheory.Holds registry
+    ModuloTheory.Holds registry.withDestructorConstructions
       (tamarinFormula All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
 set_option maxRecDepth 8000 in
-/-- **The same lemma against the full attacker.** -/
+/-- **The lemma, written out.** -/
 theorem spthy_noninjective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (tamarinFormula All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i

@@ -271,7 +271,11 @@ other goals of this leaf that are not solved:
 #guard_msgs in
 set_option maxRecDepth 8000 in
 open MinimalPSK in
-example : tamarinProperty All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j := by
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+example : ModuloTheory.Holds registry
+    (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify_all_traces
 
 /-! ## Out of fuel -/

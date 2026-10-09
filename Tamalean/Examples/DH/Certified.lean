@@ -8,8 +8,14 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 
 `certify` finds the refutation plans of these lemmas of `dh.spthy` and the kernel checks
 them, over `DH.baseRegistry`, on the formulas of `Properties.lean`; the result is then
-transferred to the upstream statements over `DH.registry` (`Modulo.holds_of_base`), which are
-the same formulas' statements there.  `Lemmas.lean` collects all seven lemmas.
+transferred to the upstream statements, which are the same formulas' statements against the full
+attacker of `DH.registry` (`Modulo.holds_full_of_base`: the conservativity of the verify
+equation, then the bridge to the attacker that also applies destructors).  `Lemmas.lean`
+collects all seven lemmas.
+
+The `…_base` theorems are intermediate statements, against the attacker of the base model, which
+is where the search and the checker work, and over the base model's equations; a lemma of
+`dh.spthy` is the statement it is transferred to.
 
 The contradiction that closes each non-injective proof is the one Tamarin finds by
 unification: Alice's key `Y^x` and Bob's key `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among
@@ -66,24 +72,28 @@ theorem iAgreementResp_base :
     ModuloTheory.Holds DH.baseRegistry Properties.iAgreementRespFormula := by
   certify 60
 
-/-- **`lemma ni_agreement_init`** of `dh.spthy`, modulo all of its equations. -/
+/-- **`lemma ni_agreement_init`** of `dh.spthy`, against the full attacker and modulo all of its
+equations. -/
 theorem ni_agreement_init : Properties.niAgreementInit :=
-  Modulo.holds_of_base (by decide)
+  Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp niAgreementInit_base)
 
-/-- **`lemma ni_agreement_resp`** of `dh.spthy`, modulo all of its equations. -/
+/-- **`lemma ni_agreement_resp`** of `dh.spthy`, against the full attacker and modulo all of its
+equations. -/
 theorem ni_agreement_resp : Properties.niAgreementResp :=
-  Modulo.holds_of_base (by decide)
+  Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp niAgreementResp_base)
 
-/-- **`lemma i_agreement_init`** of `dh.spthy`, modulo all of its equations. -/
+/-- **`lemma i_agreement_init`** of `dh.spthy`, against the full attacker and modulo all of its
+equations. -/
 theorem i_agreement_init : Properties.iAgreementInit :=
-  Modulo.holds_of_base (by decide)
+  Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementInit_base)
 
-/-- **`lemma i_agreement_resp`** of `dh.spthy`, modulo all of its equations. -/
+/-- **`lemma i_agreement_resp`** of `dh.spthy`, against the full attacker and modulo all of its
+equations. -/
 theorem i_agreement_resp : Properties.iAgreementResp :=
-  Modulo.holds_of_base (by decide)
+  Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementResp_base)
 
 set_option maxHeartbeats 1000000 in
@@ -92,9 +102,10 @@ theorem forwardSecrecy_base :
     ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   certify
 
-/-- **`lemma forward_secrecy`** of `dh.spthy`, modulo all of its equations. -/
+/-- **`lemma forward_secrecy`** of `dh.spthy`, against the full attacker and modulo all of its
+equations. -/
 theorem forward_secrecy : Properties.forwardSecrecy :=
-  Modulo.holds_of_base (by decide)
+  Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp forwardSecrecy_base)
 
 end Tamalean.Examples.DH.Certified
