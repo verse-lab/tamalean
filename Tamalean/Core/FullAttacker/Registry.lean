@@ -1,0 +1,192 @@
+import Tamalean.Core.Normalized.ModuloTheorySound
+
+/-!
+# The full attacker: an attacker that also applies destructors
+
+Tamarin gives its attacker a construction rule for every public function symbol, destructors
+included (`c_sdec`, `c_fst`, …: `constructionRules` in `lib/theory/src/Theory/Tools/IntruderRules.hs`).
+Its attacker can therefore build an application of a destructor symbol that the destructor's
+equation does not reduce, such as `sdec(m, k)` for an `m` that is no encryption under `k`: a
+*stuck* term.  A lemma read from a Tamarin file means what it means against that attacker.  The
+default attacker (`defaultAttackerRules`) constructs at constructor symbols only
+(`AttackerRules.kuApplyRules`), so no term of its traces is stuck (`DestructorFree.lean`).
+
+The **full registry** of a registry, `registry.withDestructorConstructions`, is the registry with
+the missing construction rules appended: one rule `ku_d` per destructor symbol `d` of the
+signature (`AttackerRules.destructorConstructions`), Tamarin's `c_d`.  Nothing else changes.  The
+symbols that head a ground equation (`verify`) and the symbols of an equational builtin (`exp`,
+`⊕`, `++`, …) are no destructor symbols and have their construction rules already; so the full
+registry of a registry built the standard way has a construction rule for every function symbol
+(`GRuleRegistry.kuApplyRule_mem_withDestructorConstructions`).
+
+The full registry is a registry like any other, over the same theory: its traces are taken by the
+same semantics (`Semantics.lean`, and modulo the equations `QuotientSemantics.lean`), a
+destructor construction concludes the normal form of the application (the application itself
+when it is stuck, the equation's right-hand side when it reduces), and its statements are about
+the same equations (the `ModuloTheory` instance below).  Its rules are not constructor-only, so its
+flag says so (`constructorOnly := false`), and none of the results that rest on a constructor-only
+registry (the destructor-freeness of traces, the checker's sharp gates, the derived sources)
+applies to it.
+
+Since the registry's rules come first, a rule keeps its index (`getElem?_withDestructorConstructions`),
+and every trace of the registry is a trace of the full registry (`Inclusion.lean`).
+
+What this does not provide yet: that removing the destructor constructions changes no lemma of a
+class of formulas, the bridge from the full registry back to the registry.
+-/
+
+namespace Tamalean.Core
+
+namespace AttackerRules
+
+variable (Sig : GProtocolSignature)
+
+/-- **The construction rule of the destructor symbol `d`**,
+`[KU x₁, …, KU xₙ] --[KU d(x₁, …, xₙ)]-> [KU d(x₁, …, xₙ)]`: Tamarin's `c_d`.  It is a lawful
+attacker rule (`kuApplyRule_valid`), though not a constructor-only one. -/
+def destructorConstruction (d : Sig.FunSym) : GLawfulProtocolRule Sig where
+  rule := kuApplyRule Sig d
+  role := .attacker
+  valid := kuApplyRule_valid Sig d
+
+/-- **The destructor constructions**: the construction rule of every destructor symbol of the
+signature, in the order of `funSymbols`. -/
+def destructorConstructions : List (GLawfulProtocolRule Sig) :=
+  (Sig.funSymbols.filter Sig.isDestructor).map (destructorConstruction Sig)
+
+theorem mem_destructorConstructions {lr : GLawfulProtocolRule Sig} :
+    lr ∈ destructorConstructions Sig ↔
+      ∃ d, Sig.isDestructor d = true ∧ lr = destructorConstruction Sig d := by
+  simp only [destructorConstructions, List.mem_map, List.mem_filter]
+  constructor
+  · rintro ⟨d, ⟨-, hd⟩, rfl⟩
+    exact ⟨d, hd, rfl⟩
+  · rintro ⟨d, hd, rfl⟩
+    exact ⟨d, ⟨Sig.funSymbols_complete d, hd⟩, rfl⟩
+
+/-- Every destructor symbol has its construction rule among the destructor constructions. -/
+theorem destructorConstruction_mem {d : Sig.FunSym} (hd : Sig.isDestructor d = true) :
+    destructorConstruction Sig d ∈ destructorConstructions Sig :=
+  (mem_destructorConstructions Sig).mpr ⟨d, hd, rfl⟩
+
+/-- A destructor construction is an attacker rule. -/
+theorem role_of_mem_destructorConstructions {lr : GLawfulProtocolRule Sig}
+    (h : lr ∈ destructorConstructions Sig) : lr.role = .attacker := by
+  obtain ⟨d, -, rfl⟩ := (mem_destructorConstructions Sig).mp h
+  rfl
+
+/-- **A destructor construction is not constructor-only**: its action and its conclusion apply
+the destructor. -/
+theorem destructorConstruction_constructorOnly {d : Sig.FunSym}
+    (hd : Sig.isDestructor d = true) :
+    (destructorConstruction Sig d).rule.constructorOnly = false := by
+  simp [destructorConstruction, kuApplyRule, GProtocolRule.constructorOnly, hd]
+
+end AttackerRules
+
+namespace GRuleRegistry
+
+variable {Sig : GProtocolSignature}
+
+/-- **The full registry**: the registry's rules, then the construction rule of every destructor
+symbol (`AttackerRules.destructorConstructions`), over the same theory.  Its rules are not
+constructor-only, so its flag is `false` (`GRuleRegistry.constructorOnly`), and a gate that reads
+the flag stays closed on it. -/
+def withDestructorConstructions (registry : GRuleRegistry Sig) : GRuleRegistry Sig where
+  rules := registry.rules ++ AttackerRules.destructorConstructions Sig
+  theory := registry.theory
+  constructorOnly := false
+  constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+variable (registry : GRuleRegistry Sig)
+
+@[simp] theorem withDestructorConstructions_rules :
+    registry.withDestructorConstructions.rules =
+      registry.rules ++ AttackerRules.destructorConstructions Sig := rfl
+
+@[simp] theorem withDestructorConstructions_theory :
+    registry.withDestructorConstructions.theory = registry.theory := rfl
+
+/-- The full registry's flag is `false`: nothing reads it as constructor-only. -/
+@[simp] theorem withDestructorConstructions_constructorOnly :
+    registry.withDestructorConstructions.constructorOnly = false := rfl
+
+/-- Every rule of the registry is a rule of the full registry. -/
+theorem mem_withDestructorConstructions {lr : GLawfulProtocolRule Sig}
+    (h : lr ∈ registry.rules) : lr ∈ registry.withDestructorConstructions.rules :=
+  List.mem_append_left _ h
+
+/-- The registry's rules are a prefix of the full registry's. -/
+theorem rules_prefix_withDestructorConstructions :
+    registry.rules <+: registry.withDestructorConstructions.rules :=
+  List.prefix_append _ _
+
+/-- **A rule keeps its index** in the full registry, so a witness of the registry names the same
+rules in the full registry (`Witness.StepD.rule`). -/
+theorem getElem?_withDestructorConstructions {i : Nat} (h : i < registry.rules.length) :
+    registry.withDestructorConstructions.rules[i]? = registry.rules[i]? := by
+  rw [withDestructorConstructions_rules, List.getElem?_append_left h]
+
+/-- The full registry has the construction rule of every destructor symbol. -/
+theorem destructorConstruction_mem_withDestructorConstructions {d : Sig.FunSym}
+    (hd : Sig.isDestructor d = true) :
+    AttackerRules.destructorConstruction Sig d ∈ registry.withDestructorConstructions.rules :=
+  List.mem_append_right _ (AttackerRules.destructorConstruction_mem Sig hd)
+
+/-- **The full registry is not constructor-only** as soon as the signature has a destructor
+symbol, as every model the frontend generates does (implicit pairing's `fst`). -/
+theorem not_constructorOnly_withDestructorConstructions {d : Sig.FunSym}
+    (hd : Sig.isDestructor d = true) : ¬ registry.withDestructorConstructions.ConstructorOnly := by
+  intro h
+  have := h _ (registry.destructorConstruction_mem_withDestructorConstructions hd)
+  rw [AttackerRules.destructorConstruction_constructorOnly Sig hd] at this
+  cases this
+
+/-- **A construction rule for every function symbol.**  For a registry built the standard way,
+the full registry has, for every symbol `f`, the construction rule `ku_f`: the default attacker's
+for a constructor (`AttackerRules.kuApplyRules`), the destructor construction for a destructor. -/
+theorem kuApplyRule_mem_withDestructorConstructions
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
+    (f : Sig.FunSym) :
+    ∃ lr ∈ registry.withDestructorConstructions.rules,
+      lr.rule = AttackerRules.kuApplyRule Sig f ∧ lr.role = .attacker := by
+  cases hf : Sig.isDestructor f with
+  | true =>
+      exact ⟨_, registry.destructorConstruction_mem_withDestructorConstructions hf, rfl, rfl⟩
+  | false =>
+      have hmem : f ∈ Sig.funSymbols.filter (fun g => !Sig.isDestructor g) :=
+        List.mem_filter.mpr ⟨Sig.funSymbols_complete f, by simp [hf]⟩
+      refine ⟨⟨AttackerRules.kuApplyRule Sig f, .attacker, AttackerRules.kuApplyRule_valid Sig f⟩,
+        registry.mem_withDestructorConstructions ?_, rfl, rfl⟩
+      rw [hrules, defaultAttackerRules]
+      refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ ?_))))
+      rw [AttackerRules.kuApplyRules, List.mem_map]
+      exact ⟨⟨f, hmem⟩, List.mem_attach _ _, rfl⟩
+
+end GRuleRegistry
+
+/-! ## The equations the full registry's statements are about
+
+The full registry has the registry's theory, so its normalizer is faithful to the registry's
+equations, and its statements are about them: a `.spthy` lemma stated over the full registry and
+the same lemma over the registry name the same equations. -/
+
+variable {Sig : GProtocolSignature}
+
+/-- **The full registry's equations are the registry's.** -/
+instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :
+    ModuloTheory registry.withDestructorConstructions where
+  equations := M.equations
+  faithful := M.faithful
+  fresh_fixed := M.fresh_fixed
+  const_fixed := M.const_fixed
+
+@[simp] theorem ModuloTheory.equations_withDestructorConstructions
+    (registry : GRuleRegistry Sig) [ModuloTheory registry] :
+    ModuloTheory.equations registry.withDestructorConstructions =
+      ModuloTheory.equations registry := rfl
+
+end Tamalean.Core
