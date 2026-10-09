@@ -1651,7 +1651,7 @@ Limitations:
     certificate does not read below such a symbol, and the reduction names the
     action as the context has it. Two consumers of one linear fact are found
     all the same, the lineage being taken of the fact with such arguments as
-    metavariables. No proof of the corpus uses the first;
+    metavariables. No proof over Diffie–Hellman in the corpus uses the first;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For four such things the search has a move,
