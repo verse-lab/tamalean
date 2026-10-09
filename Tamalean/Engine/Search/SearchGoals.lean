@@ -272,12 +272,12 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
-      ++ splitEqMoves registry ctx ++ expEquationMoves registry ctx memo).filterMap fun r =>
+      ++ splitEqMoves registry ctx ++ variantEquationMoves registry ctx memo).filterMap fun r =>
     let key : Option (GoalKey Sig) := match r with
       | .splitAtoms l r => some (.equation l r)
       | .splitEq a b => some (.equation (.metaVar a) (.metaVar b))
       | .decomposeTermEq l r => some (.equation l r)
-      | .expVariants l r => some (.equation l r)
+      | .variants l r => some (.equation l r)
       | .irreducibleEq l r _ _ => some (.equation l r)
       | .rewriteObserved _ src dst => some (.equation src dst)
       | _ => none
@@ -318,7 +318,7 @@ display only: nothing is proved about it, and it decides no move. -/
 /-- **The reductions that answer a failure** of the solved check at `ctx`, in the order the
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
-  | .equation l r => [.decomposeTermEq l r, .expVariants l r, .expVariants r l]
+  | .equation l r => [.decomposeTermEq l r, .variants l r, .variants r l]
   | .twoInstances _ s t => if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
   | .notBefore i j => [.splitNotBefore i j]
   | .unsupplied F s => [.producerAt F s, .producer F]

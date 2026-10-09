@@ -3,7 +3,7 @@ import Tamalean.Engine.Theory.ClashGated
 import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.NormalizationSpec
 import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Engine.Theory.ExpVariants
+import Tamalean.Engine.Theory.Variants
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -199,13 +199,14 @@ structure GTheory (Sig : GProtocolSignature) where
   alienOpaque_sound : NormOpaqueOccurs normTerm (fun f => !alienOpaque f) := by
     intro f _ hf
     simp at hf
-  /-- **Diffie–Hellman exponentiation.**  The symbols at which the carrier normalizes `exp` as
-  Tamarin's DH theory does, case by case (`ExpVariants`).  The checker splits an equation
-  whose side is an exponentiation on those cases (`Reduction.expVariants`) only when the
-  carrier records them.  Defaults to none, which asks the carrier for nothing. -/
-  expSyms : Option (ExpSymbols Sig.toGTermSignature) := none
-  expSyms_sound : ∀ S, expSyms = some S → ExpVariants normTerm S := by
-    intro S h
+  /-- **The variants of symbols.**  The tables of variants the carrier has the law for
+  (`SymbolVariants.Cover`): for each such symbol, the cases an application to normal forms
+  normalizes by.  The checker splits an equation whose side is an application of such a symbol
+  on its cases (`Reduction.variants`).  Defaults to none, which asks the carrier for
+  nothing. -/
+  variants : List (SymbolVariants Sig.toGTermSignature) := []
+  variants_sound : ∀ V ∈ variants, V.Cover normTerm := by
+    intro V h
     cases h
 
 namespace GTheory

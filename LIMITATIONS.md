@@ -92,23 +92,27 @@ or user rewrite equations, and no unification modulo them beyond the first
 step for Diffie-Hellman below. No finite-variant preprocessing is implemented.
 
 **Unification modulo Diffie-Hellman: the first step only.** An equation whose
-side is an exponentiation is solved by two checked reductions
-(`Engine/Proof/Constraints/Irreducible.lean`), not by a unification algorithm:
+side is an application of a symbol with a table of variants in the carrier is
+solved by two checked reductions (`Engine/Proof/Constraints/Irreducible.lean`),
+not by a unification algorithm:
 
-- the split on the variants of an exponentiation (`expVariants`): the five
-  ways the carrier normalizes `exp(b, e)`, with Tamarin's normal-form condition
-  N1 as a constraint of the branch (`Constraint.irreducible p`: the instance of
-  `p`, with the valuation's values normalized first, is a normal form);
+- the split on the variants of the application (`variants`): one case per
+  variant of the carrier's table for its symbol (`GTheory.variants`; under
+  Diffie-Hellman, the five ways the carrier normalizes `exp(b, e)`), with
+  Tamarin's normal-form condition N1 as a constraint of the branch
+  (`Constraint.irreducible p`: the instance of `p`, with the valuation's values
+  normalized first, is a normal form);
 - the decomposition of an equation between two irreducible applications of
   one symbol into the equations of their arguments (`irreducibleEq`).
 
 What this is, and is not:
 
 - the kernel checks that the cases of a split **cover** every solution (the
-  carrier's law `GTheory.expSyms`, proved for Tamarin's Diffie-Hellman theory
-  under the frontend's destructor and ground layers). It never checks that a
-  case is a unifier: a case that is none is unsatisfiable, and stays in the
-  plan until a leaf closes it;
+  law of the carrier's table, `SymbolVariants.Cover`, proved for `exp` under
+  Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
+  ground layers). It never checks that a case is a unifier: a case that is
+  none is unsatisfiable, and stays in the plan until a leaf closes it. The
+  frontend records a table for `exp` only;
 - **termination of unification is not proved**, and neither is the finite
   variant property. Every move adds a constraint its context did not have, and
   a search that does not finish ends out of fuel. The search splits each side
@@ -129,12 +133,14 @@ What this is, and is not:
   it does not solve the equations of a constraint system first, as Tamarin's
   simplifier does;
 - a leaf with an irreducible application that cannot be one (equal to a term
-  with another head, or an exponentiation over `DH-neutral`, over an
-  exponentiation, or to the exponent `one`) is closed in Lean's context
-  (§4.1), with the Diffie-Hellman group's lemma set; the search's test for it
-  (`irreducibleClash`) compares patterns as they stand after the context's
-  definitions, and does not see such a leaf when only the equations of the
-  theory show it;
+  with another head, or with the arguments of a variant that rewrites it: an
+  exponentiation over `DH-neutral`, over an exponentiation, or to the exponent
+  `one`) is closed in Lean's context (§4.1), with the Diffie-Hellman group's
+  lemma set; the search's test for it (`irreducibleClash`) compares patterns
+  as they stand after the context's definitions, and does not see such a leaf
+  when only the equations of the theory show it. The test reads the table
+  generically, so a theory that records one needs the lemmas in its lemma set
+  for such a leaf;
 - no lemma of Tamarin's CSF'12 Diffie-Hellman examples reaches these moves:
   `certify` stops earlier on every one of them, at an attacker fact without a
   source (the frontend derives no sources under an equational builtin, §3) or
@@ -1030,11 +1036,11 @@ Currently supported:
 - case splits on whether two metavariables are equal modulo the equational
   theory (`splitEq`) and on the ways of identifying the fresh names of an
   equation (`splitAtoms`);
-- the split of an equation whose side is an exponentiation on the variants of
-  the exponentiation (`expVariants`), under a carrier that records its symbols
-  of exponentiation, and the decomposition of an equation between two
-  irreducible applications of one symbol (`irreducibleEq`), at any symbol
-  (§1.2);
+- the split of an equation whose side is an application on the variants of
+  its symbol (`variants`), under a carrier that records a table of variants for
+  the symbol (Diffie-Hellman's for `exp`), and the decomposition of an equation
+  between two irreducible applications of one symbol (`irreducibleEq`), at any
+  symbol (§1.2);
 - contradictions compared modulo the equational theory after substituting the
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
@@ -1068,9 +1074,10 @@ Currently supported:
   next to `#a = #b` only;
 - an irreducible application that a sort condition says is a name, or that an
   equation of the context equates with a term whose normal form has another
-  head, and an irreducible exponentiation with the exponent `one`, the base
-  `DH-neutral`, or a base that is an irreducible exponentiation
-  (`irreducibleClash`). Patterns are compared as they stand after the
+  head, and an irreducible application whose arguments are those of a variant
+  of the carrier's table that rewrites it, such as an exponentiation with the
+  exponent `one`, the base `DH-neutral`, or a base that is an irreducible
+  exponentiation (`irreducibleClash`). Patterns are compared as they stand after the
   context's definitions are substituted.
 
 The closers in this list are the search's judgement that a leaf is closed: they

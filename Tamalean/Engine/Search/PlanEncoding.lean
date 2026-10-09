@@ -132,7 +132,7 @@ inductive RedD where
   | kdSource (u : PatD) (s : Nat)
   | chainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   | nodeEq (s t : Nat)
-  | expVariants (l r : PatD)
+  | variants (l r : PatD)
   | irreducibleEq (l r p q : PatD)
   deriving Inhabited, Repr
 
@@ -259,8 +259,8 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .chainStep t c u s => do
       let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
   | .nodeEq s t => some (.nodeEq s.val t.val)
-  | .expVariants l r => do
-      let x ← encPat Sig l; let y ← encPat Sig r; some (.expVariants x y)
+  | .variants l r => do
+      let x ← encPat Sig l; let y ← encPat Sig r; some (.variants x y)
   | .irreducibleEq l r p q => do
       let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig p; let v ← encPat Sig q
       some (.irreducibleEq x y u v)

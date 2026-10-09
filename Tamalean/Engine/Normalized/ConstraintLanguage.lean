@@ -62,8 +62,8 @@ inductive Constraint (Sig : GProtocolSignature) where
   normalized first, is already a normal form of the registry's theory.  Tamarin's condition N1,
   that every rule instance of a constraint system is in normal form, as a constraint of the
   branch that relies on it: here the semantics normalizes, so irreducibility is not a global
-  invariant.  The split on the variants of an exponentiation adds it
-  (`Reduction.expVariants`); an equation between two irreducible applications of one symbol
+  invariant.  The split on the variants of an application adds it
+  (`Reduction.variants`); an equation between two irreducible applications of one symbol
   decomposes into its arguments (`Reduction.irreducibleEq`), and a leaf that equates an
   irreducible application with a term whose normal form has another head is closed in Lean's
   context, where the constraint is the hypothesis that the instance is its own normal form

@@ -18,16 +18,17 @@ decomposition of equations nor the split on the ways to identify nonces applies,
 used to stop there with no move.  `certify` now solves it as Tamarin does, with two checked
 reductions (`Tamalean/Engine/Proof/Constraints/Irreducible.lean`):
 
-* **the variants of each exponentiation** (`Reduction.expVariants`): `'g'^~x`, an exponentiation
-  of two atoms, has the one case that it is irreducible; `'g'^e` has two, `e = one` (and then
-  `'g' = 'g'^~x`, which no irreducible exponentiation equals) and irreducible;
+* **the variants of each exponentiation** (`Reduction.variants`, at the carrier's table for
+  `exp`): `'g'^~x`, an exponentiation of two atoms, has the one case that it is irreducible;
+  `'g'^e` has two, `e = one` (and then `'g' = 'g'^~x`, which no irreducible exponentiation
+  equals) and irreducible;
 * **decomposition** of the equation between the two irreducible exponentiations
   (`Reduction.irreducibleEq`): `'g' = 'g'` and `~x = e`, which defines `e`.
 
 The leaves are closed in Lean's context, where an irreducible pattern is the hypothesis that its
-instance is its own normal form (`Leaf.realC`); the last test pins where the search's oracle
-sends them.  For the second lemma the decomposition gives `'g' = 'h'`, which the reflected closer
-for an equation that clashes closes.
+instance is its own normal form (`Leaf.realC`), with the Diffie–Hellman group's lemma set; the
+last test pins where the search's oracle sends them.  For the second lemma the decomposition
+gives `'g' = 'h'`, which the search judges closed by its clash test modulo the theory.
 -/
 
 namespace Tamalean.Test.Spthy
@@ -38,9 +39,9 @@ namespace DHExponent
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-/-- The carrier records its symbols of exponentiation, through the destructor layer of implicit
+/-- The carrier keeps the table of variants of `exp`, through the destructor layer of implicit
 pairing: the split on the variants of an exponentiation applies. -/
-example : registry.theory.expSyms.isSome = true := by decide
+example : (variantsOf registry.theory .exp 2).isSome = true := by decide
 
 /-- **The exponent a public-key pattern reads is the registered one.** -/
 theorem used_registered : Lemmas.used_registered := by
@@ -63,13 +64,13 @@ info: 'Tamalean.Test.Spthy.DHExponent.no_other_base' depends on axioms: [propext
 #print axioms no_other_base
 
 /-! The leaves of the two plans, where the search's oracle sends them, and that the leaf tactics
-close them: those of the irreducibility test (`irreducibleClash`) in Lean's context, and the clash
-`'g' = 'h'` by its reflected closer. -/
+close them: all in Lean's context, those of the irreducibility test (`irreducibleClash`) and the
+clash `'g' = 'h'` alike. -/
 
 /--
 info: used_registered: 2 leaves, all in Lean's context and closed
-no_other_base: 2 leaves; 1 in Lean's context, all closed; 1 by a reflected closer: 1 (clashEquation, closed)
-total: 4 leaves; 3 in Lean's context, all closed; 1 by a reflected closer, of which the leaf tactics close 1; axioms: propext, Classical.choice, Quot.sound
+no_other_base: 2 leaves, all in Lean's context and closed
+total: 4 leaves; 4 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [used_registered, no_other_base]

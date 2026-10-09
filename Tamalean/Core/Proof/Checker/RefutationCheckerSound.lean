@@ -2443,8 +2443,8 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv
   | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv henv
-  | expVariants l r =>
-      exact checkExpVariantsReduction_sound registry ctx l r ctxs hred tv iv henv
+  | variants l r =>
+      exact checkVariantsReduction_sound registry ctx l r ctxs hred tv iv henv
   | irreducibleEq l r p q =>
       exact checkIrreducibleEqReduction_sound registry ctx l r p q ctxs hred tv iv henv
   | splitNotBefore i j =>

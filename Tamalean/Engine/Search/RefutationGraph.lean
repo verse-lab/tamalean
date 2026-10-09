@@ -426,8 +426,8 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         ("", s!"the nodes at #{s.val} are one instance: equate their parameters")
       else
         ("", s!"#{s.val} and #{t.val} are one step: its nodes have one rule, and equal parameters")
-  | .expVariants l r =>
-      ("", s!"split {pr.pat l} = {pr.pat r} on the variants of the exponentiation {pr.pat l}")
+  | .variants l r =>
+      ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
   | .irreducibleEq l r p q =>
       ("", s!"decompose {pr.pat l} = {pr.pat r} as the irreducible {pr.pat p} = {pr.pat q}")
 

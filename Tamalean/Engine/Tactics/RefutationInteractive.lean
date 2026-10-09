@@ -532,8 +532,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainStep)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
-  | .expVariants l r => do
-      return mkAppN (mkConst ``Reduction.expVariants) #[sc.sig, ← patE sc l, ← patE sc r]
+  | .variants l r => do
+      return mkAppN (mkConst ``Reduction.variants) #[sc.sig, ← patE sc l, ← patE sc r]
   | .irreducibleEq l r p q => do
       return mkAppN (mkConst ``Reduction.irreducibleEq)
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]

@@ -1,5 +1,6 @@
 import Tamalean.Theories.DHGroup.Signed
 import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Core.Theory.VariantsSound
 
 open Tamalean.Core
 
@@ -800,9 +801,6 @@ theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shap
       decide_eq_false_iff_not] at hf ⊢
     exact ⟨⟨hf.1.1.1.1, hf.1.1.1.2⟩, hf.1.1.2⟩
 
-/-- The symbols of exponentiation among the five. -/
-def Symbols.toExp (S : Symbols TSig) : ExpSymbols TSig := ⟨S.exp, S.mult, S.one, S.neutral⟩
-
 /-- `norm (top S)` at a binary `exp` node of two normal forms is the exponent layer. -/
 private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
     (he : norm (top S) e = e) :
@@ -810,38 +808,162 @@ private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
       expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) b e := by
   rw [norm_func]; simp [hb, he]
 
-/-- **The variants of exponentiation** (`ExpVariants`): the five cases of the exponent layer at
-two normal forms (`canon_expTop`). -/
-theorem top_expVariants : ExpVariants (norm (top S)) S.toExp where
-  cases b e hb he := by
-    have hcb : Canon S b := hb ▸ canon_norm S b
-    have hce : Canon S e := he ▸ canon_norm S e
-    have hexp := norm_exp_of_normal S hb he
-    simp only [ExpCases, ExpSymbols.expT, ExpSymbols.multT, ExpSymbols.oneT,
-      ExpSymbols.neutralT, Symbols.toExp]
-    by_cases he1 : e = .func S.one []
-    · exact .inl ⟨he1, by rw [hexp, he1, expTop_one]⟩
-    by_cases hbn : b = .func S.neutral []
-    · exact .inr (.inl ⟨hbn, by rw [hexp, hbn, expTop_neutral he1]⟩)
-    by_cases hba : Spine.IsApp S.exp b
-    · obtain ⟨b', e', rfl⟩ := hba
-      obtain ⟨hb', he', _, hb'n, hb'a⟩ := (canon_exp S).mp hcb
-      have hnb' := canon_norm_eq S b' hb'
-      have hne' := canon_norm_eq S e' he'
-      have hmul : norm (top S) (.func S.mult [e', e]) = gmul S.mult S.inv S.one e' e := by
-        rw [norm_func]; simp [hne', he]
-      refine .inr (.inr (.inl ⟨b', e', rfl, hnb', hne', ?_⟩))
-      rw [hmul, hexp, expTop_exp he1]
-      split
-      · rename_i hm
-        exact .inl ⟨hm, rfl⟩
-      · rename_i hm
-        exact .inr ⟨canon_norm_eq S _ ((canon_exp S).mpr
-          ⟨hb', canon_gmul S he' hce, hm, hb'n, hb'a⟩), rfl⟩
-    · exact .inr (.inr (.inr (by rw [hexp, expTop_other he1 hbn hba])))
+/-- A subterm of a canonical term is canonical. -/
+theorem canon_of_subterm {u t : GTerm TSig} (h : u.IsSubterm t) (ht : Canon S t) : Canon S u := by
+  induction h with
+  | refl => exact ht
+  | func ha _ ih => exact ih (((canon_func S _ _).mp ht).1 _ ha)
 
-/-- **The DH group as a rewrite theory modulo AC.**  It records its symbols of
-exponentiation (`RTheory.expSyms`), with the law of their variants. -/
+/-! ### The variants of exponentiation -/
+
+section Variants
+
+/-- The pattern `?i` of a variant. -/
+private abbrev mv (i : Nat) : GTermPattern TSig := .metaVar ⟨i⟩
+
+/-- The exponent is `one`: `exp(?0, one)` is `?0`. -/
+def variantUnitExponent : Variant TSig :=
+  { args := [mv 0, .func S.one []], result := mv 0 }
+
+/-- The base is `DH-neutral`, and so is the result. -/
+def variantNeutralBase : Variant TSig :=
+  { args := [.func S.neutral [], mv 1], result := .func S.neutral [] }
+
+/-- The base is the irreducible `exp(?0, ?1)`, and `?1·?2` is `one`: the tower collapses to
+`?0`. -/
+def variantCollapse : Variant TSig :=
+  { args := [.func S.exp [mv 0, mv 1], mv 2]
+    eqs := [(.func S.mult [mv 1, mv 2], .func S.one [])]
+    normal := [.func S.exp [mv 0, mv 1]]
+    result := mv 0 }
+
+/-- The base is the irreducible `exp(?0, ?1)`, and with `?3 = ?1·?2` the result is the
+irreducible `exp(?0, ?3)`. -/
+def variantTower : Variant TSig :=
+  { args := [.func S.exp [mv 0, mv 1], mv 2]
+    eqs := [(mv 3, .func S.mult [mv 1, mv 2])]
+    normal := [.func S.exp [mv 0, mv 1], .func S.exp [mv 0, mv 3]]
+    result := .func S.exp [mv 0, mv 3] }
+
+/-- `exp(?0, ?1)` is irreducible. -/
+def variantIrreducible : Variant TSig :=
+  { args := [mv 0, mv 1]
+    normal := [.func S.exp [mv 0, mv 1]]
+    result := .func S.exp [mv 0, mv 1] }
+
+/-- **The variants of exponentiation**: Tamarin's variants of `exp` with its normal-form
+condition N1, in five cases (the exponent is `one`; the base is `DH-neutral`; the base is an
+irreducible exponentiation and the tower collapses, or does not; `exp(b, e)` is irreducible).
+Their law is the exponent layer read case by case (`top_expVariants`). -/
+def expVariants : SymbolVariants TSig where
+  sym := S.exp
+  arity := 2
+  cases := [variantUnitExponent S, variantNeutralBase S, variantCollapse S, variantTower S,
+    variantIrreducible S]
+
+/-- **The law of the variants of exponentiation**, in every closed set of normal forms: the five
+cases of the exponent layer at two normal forms (`canon_expTop`), with the values of the
+metavariables subterms of the arguments or the normal form of a product of two of them. -/
+theorem top_expVariants :
+    (expVariants S).CoverIn (norm (top S)) (fun f => !opaqueGate S f) := by
+  intro P hP args hl hargs
+  match args, hl with
+  | [b, e], _ =>
+  have hPb := hargs b (by simp)
+  have hPe := hargs e (by simp)
+  have hb := hP.normal b hPb
+  have he := hP.normal e hPe
+  have hcb : Canon S b := hb ▸ canon_norm S b
+  have hce : Canon S e := he ▸ canon_norm S e
+  have hexp := norm_exp_of_normal S hb he
+  by_cases he1 : e = .func S.one []
+  · -- the exponent is `one`
+    subst he1
+    refine ⟨variantUnitExponent S, by simp [expVariants], fun _ => b, fun _ _ => hPb, ?_⟩
+    refine ⟨by simp [variantUnitExponent, hb, he], by simp [variantUnitExponent],
+      by simp [variantUnitExponent], ?_⟩
+    simp only [expVariants, variantUnitExponent, mv, GTermPattern.eval_metaVar]
+    rw [hexp, expTop_one, hb]
+  by_cases hbn : b = .func S.neutral []
+  · -- the base is `DH-neutral`
+    subst hbn
+    refine ⟨variantNeutralBase S, by simp [expVariants], fun _ => e, fun _ _ => hPe, ?_⟩
+    refine ⟨by simp [variantNeutralBase, hb, he], by simp [variantNeutralBase],
+      by simp [variantNeutralBase], ?_⟩
+    simp only [expVariants, variantNeutralBase, GTermPattern.eval_func, List.map_nil]
+    rw [hexp, expTop_neutral he1, hb]
+  by_cases hba : Spine.IsApp S.exp b
+  · -- the base is an exponentiation
+    obtain ⟨b', e', rfl⟩ := hba
+    obtain ⟨hb', he', _, hb'n, hb'a⟩ := (canon_exp S).mp hcb
+    have hnb' := canon_norm_eq S b' hb'
+    have hPb' : P b' := hP.sub _ _ hPb (.func (by simp) (.refl _))
+    have hPe' : P e' := hP.sub _ _ hPb (.func (by simp) (.refl _))
+    have hmul : norm (top S) (.func S.mult [e', e]) = gmul S.mult S.inv S.one e' e := by
+      rw [norm_func]; simp [canon_norm_eq S e' he', he]
+    have hcm := canon_gmul S he' hce
+    by_cases hm : gmul S.mult S.inv S.one e' e = .func S.one []
+    · -- the tower collapses
+      refine ⟨variantCollapse S, by simp [expVariants], fun m => [b', e', e].getD m.val b',
+        fun m _ => ?_, ?_⟩
+      · rcases m with ⟨_ | _ | _ | i⟩ <;> simp [hPb', hPe', hPe]
+      refine ⟨by simp [variantCollapse, hb, he], ?_, by simp [variantCollapse, hb], ?_⟩
+      · simp only [variantCollapse, List.mem_singleton, forall_eq, mv, GTermPattern.eval_func,
+          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+        simp only [List.getD_cons_succ, List.getD_cons_zero]
+        rw [hmul, hm, canon_norm_eq S _ (canon_one S)]
+      · simp only [expVariants, variantCollapse, mv, GTermPattern.eval_metaVar,
+          List.getD_cons_zero]
+        rw [hexp, expTop_exp he1]
+        simp only [hm, ↓reduceIte, hnb']
+    · -- the tower is the irreducible `exp(b', e'·e)`
+      have hPF : P (gmul S.mult S.inv S.one e' e) :=
+        hmul ▸ hP.app S.mult [e', e] (by simp [opaqueGate]) (by simp [hPe', hPe])
+      refine ⟨variantTower S, by simp [expVariants],
+        fun m => [b', e', e, gmul S.mult S.inv S.one e' e].getD m.val b', fun m _ => ?_, ?_⟩
+      · rcases m with ⟨_ | _ | _ | _ | i⟩ <;> simp [hPb', hPe', hPe, hPF]
+      refine ⟨by simp [variantTower, hb, he], ?_, ?_, ?_⟩
+      · simp only [variantTower, List.mem_singleton, forall_eq, mv, GTermPattern.eval_func,
+          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+        simp only [List.getD_cons_succ, List.getD_cons_zero]
+        rw [hmul, canon_norm_eq S _ hcm]
+      · simp only [variantTower, List.mem_cons, List.not_mem_nil,
+          or_false, forall_eq_or_imp, forall_eq, mv, GTermPattern.eval_func,
+          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+        simp only [List.getD_cons_succ, List.getD_cons_zero]
+        exact ⟨hb, canon_norm_eq S _ ((canon_exp S).mpr ⟨hb', hcm, hm, hb'n, hb'a⟩)⟩
+      · simp only [expVariants, variantTower, mv, GTermPattern.eval_func,
+          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+        simp only [List.getD_cons_succ, List.getD_cons_zero]
+        rw [hexp, expTop_exp he1]
+        simp only [hm, ↓reduceIte]
+        rw [canon_norm_eq S _ ((canon_exp S).mpr ⟨hb', hcm, hm, hb'n, hb'a⟩)]
+  · -- `exp(b, e)` is irreducible
+    have hirr : norm (top S) (.func S.exp [b, e]) = .func S.exp [b, e] := by
+      rw [hexp, expTop_other he1 hbn hba]
+    refine ⟨variantIrreducible S, by simp [expVariants], fun m => [b, e].getD m.val b,
+      fun m _ => ?_, ?_⟩
+    · rcases m with ⟨_ | _ | i⟩ <;> simp [hPb, hPe]
+    refine ⟨by simp [variantIrreducible, hb, he], by simp [variantIrreducible], ?_, ?_⟩
+    · simp only [variantIrreducible, List.mem_singleton, forall_eq, mv, GTermPattern.eval_func,
+        GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+      simp only [List.getD_cons_succ, List.getD_cons_zero]
+      exact hirr
+    · simp only [expVariants, variantIrreducible, mv, GTermPattern.eval_func,
+        GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
+      simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+/-- The normal forms of the DH group are closed under subterms and normalized applications. -/
+theorem normalClosed (inTh : TSig.FunSym → Bool) :
+    NormalClosed (norm (top S)) inTh (fun t => norm (top S) t = t) where
+  normal _ h := h
+  sub t u ht hu := canon_norm_eq S u (canon_of_subterm S hu (ht ▸ canon_norm S t))
+  app _ _ _ _ := canon_norm_eq S _ (canon_norm S _)
+
+end Variants
+
+/-- **The DH group as a rewrite theory modulo AC.**  It records the variants of exponentiation
+(`RTheory.variants`, `expVariants`), with their law. -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
@@ -852,11 +974,14 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
-  expSyms := some S.toExp
-  expSyms_sound _ h := by
-    cases h
-    exact ⟨top_expVariants S, by simp [Symbols.toExp, opaqueGate],
-      by simp [Symbols.toExp, opaqueGate]⟩
+  variants := [expVariants S]
+  variants_sound _ h := by
+    rw [List.mem_singleton] at h
+    subst h
+    exact ⟨SymbolVariants.CoverIn.cover (top_expVariants S) (normalClosed S _), top_expVariants S,
+      by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
+        variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
+        patInTheoryList, opaqueGate]⟩
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 

@@ -306,16 +306,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   unifies the rule instances of two nodes it identifies (`setNodes`, `solveRuleEqs` in
   `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
   | nodeEq (s t : TimeMetaId)
-  /-- **The variants of an exponentiation**: the context's equation between `l` and `r`, in
-  either order, whose side `l` resolves to `exp(b, e)`, split on the ways the carrier normalizes
-  `exp(b, e)`: the exponent is `one`, and `b = r`; the base is `DH-neutral`, and so is `r`; the
-  base is an irreducible exponentiation `exp(?B, ?E)`, and either the tower collapses, `?B = r`,
-  or `r` is the irreducible `exp(?B, ?E·e)`; or `exp(b, e)` is irreducible
-  (`Constraint.irreducible`).  Tamarin's variants of `exp` with its normal-form condition N1
-  (`Theory/Tools/RuleVariants.hs`), as a case split of the equation.  The cases cover every
-  solution by the carrier's law (`GTheory.expSyms`); the kernel never checks that a case is
-  satisfiable.  Sound on every trace. -/
-  | expVariants (l r : Sig.GTermPattern)
+  /-- **The variants of an application**: the context's equation between `l` and `r`, in either
+  order, whose side `l` resolves to an application `f(args)` of a symbol with a table of variants
+  in the carrier (`GTheory.variants`), split on the table's cases: each instantiated at new
+  metavariables, with the equations of `args` with its argument patterns, its side equations, its
+  normal-form conditions (`Constraint.irreducible`), and the equation of its result with `r`.
+  Tamarin's variants with its normal-form condition N1 (`Theory/Tools/RuleVariants.hs`), as a case
+  split of the equation.  The cases cover every solution by the table's law
+  (`SymbolVariants.Cover`); the kernel never checks that a case is satisfiable.  Sound on every
+  trace. -/
+  | variants (l r : Sig.GTermPattern)
   /-- **Decomposition under irreducibility**: the context's equation `l = r`, whose sides
   denote the same terms as the irreducible applications `p` and `q` of one symbol
   (`Constraint.irreducible`): their arguments are equal.  Tamarin decomposes equations between

@@ -1,0 +1,134 @@
+import Tamalean.Engine.Syntax.Pattern
+
+/-!
+# The variants of a symbol, as a law of a normalizer
+
+Tamarin replaces a rule whose terms can be rewritten by its *variants*: the finitely many ways
+an application `f(x₁, …, xₙ)` to normal forms normalizes, each with the shape its arguments have
+and the result.  Its condition N1 then keeps the rule instances that are normal forms.  For
+`fst`, an argument that is a pair `<a, b>` gives `a`, and otherwise `fst(x)` is a normal form;
+Diffie–Hellman's `exp` has five such cases (`Tamalean.Theories.DHGroup.expVariants`).
+
+A **table of variants** states this for one symbol (`SymbolVariants`): a list of cases
+(`Variant`), each over metavariables of its own, with
+
+* the patterns of the arguments;
+* side equations modulo the theory;
+* the patterns whose instances are normal forms (the normal-form condition of the case);
+* the pattern of the result.
+
+**The law** (`SymbolVariants.Cover`), for a normalizer `nrm`: for all arguments in normal form,
+some case and some values in normal form of its metavariables give the arguments, satisfy the
+side equations and the normal-form conditions, and the application normalizes to the result's
+normal form.  The plan checker splits an equation whose side is such an application on the cases
+(`Reduction.variants`); the law is why the cases cover every solution, and nothing says that a
+case has one.  The carrier records the tables it has the law for (`GTheory.variants`).
+
+A rewrite theory records them with a law that a layer of further equations keeps
+(`SymbolVariants.CoverIn`): the values may be taken in any set of normal forms that is closed
+under subterms and under the theory's own symbols (`NormalClosed`), such as the normal forms of
+a destructor or a ground layer over the theory.  It asks that the table mentions symbols of the
+theory only (`SymbolVariants.inTheory`).
+
+Only a normalizer is mentioned: no definition of a theory is needed to state the law, so it sits
+in the engine, below the carrier, and a theory's table is in the theory's library.
+-/
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+
+/-! ## Symbol discipline -/
+
+mutual
+
+/-- Every application in the pattern is headed by a symbol of the theory, and there are
+no concrete subterms. -/
+def patInTheory (isOpaque : TSig.FunSym → Bool) : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete _ => false
+  | .func f ps => !isOpaque f && patInTheoryList isOpaque ps
+
+def patInTheoryList (isOpaque : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => patInTheory isOpaque p && patInTheoryList isOpaque ps
+
+end
+
+/-! ## Tables of variants -/
+
+/-- **One variant of an application** `f(x₁, …, xₙ)` to normal forms, over metavariables of its
+own (`?0`, `?1`, …, which a split instantiates): the patterns of the arguments, side equations
+modulo the theory, the patterns whose instances are normal forms, and the pattern of the
+result. -/
+structure Variant (TSig : GTermSignature) where
+  /-- the patterns of the arguments -/
+  args : List (GTermPattern TSig)
+  /-- side equations, modulo the theory -/
+  eqs : List (GTermPattern TSig × GTermPattern TSig) := []
+  /-- the patterns whose instances are normal forms -/
+  normal : List (GTermPattern TSig) := []
+  /-- the pattern of the result -/
+  result : GTermPattern TSig
+
+namespace Variant
+
+/-- Every pattern of the variant. -/
+def patterns (c : Variant TSig) : List (GTermPattern TSig) :=
+  c.args ++ c.eqs.flatMap (fun e => [e.1, e.2]) ++ c.normal ++ [c.result]
+
+/-- The variant's metavariables. -/
+def metas (c : Variant TSig) : List TermMetaId := c.patterns.flatMap (·.metas)
+
+/-- **The values `σ` make the variant the one of `f(args)`**: its argument patterns normalize
+to `args`, its side equations hold, the instances of its normal-form patterns are normal forms,
+and `f(args)` normalizes to the normal form of its result. -/
+def Matches (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym) (c : Variant TSig)
+    (args : List (GTerm TSig)) (σ : TermValuation TSig) : Prop :=
+  c.args.map (fun p => nrm (p.eval σ)) = args ∧
+  (∀ e ∈ c.eqs, nrm (e.1.eval σ) = nrm (e.2.eval σ)) ∧
+  (∀ p ∈ c.normal, nrm (p.eval σ) = p.eval σ) ∧
+  nrm (.func f args) = nrm (c.result.eval σ)
+
+end Variant
+
+/-- **The variants of a symbol**: the symbol, the number of its arguments, and the cases. -/
+structure SymbolVariants (TSig : GTermSignature) where
+  sym : TSig.FunSym
+  arity : Nat
+  cases : List (Variant TSig)
+
+/-- A set `P` of normal forms of `nrm` that is closed under subterms and under the normalized
+application of a symbol of the theory (`inTheory`). -/
+structure NormalClosed (nrm : GTerm TSig → GTerm TSig) (inTheory : TSig.FunSym → Bool)
+    (P : GTerm TSig → Prop) : Prop where
+  normal : ∀ t, P t → nrm t = t
+  sub : ∀ t u, P t → u.IsSubterm t → P u
+  app : ∀ f args, inTheory f = true → (∀ a ∈ args, P a) → P (nrm (.func f args))
+
+namespace SymbolVariants
+
+/-- **The law of a table of variants**, for the normalizer `nrm`: every application of the symbol
+to normal forms is an instance of one of the cases, at normal-form values of its
+metavariables. -/
+def Cover (nrm : GTerm TSig → GTerm TSig) (V : SymbolVariants TSig) : Prop :=
+  ∀ args, args.length = V.arity → (∀ a ∈ args, nrm a = a) →
+    ∃ c ∈ V.cases, ∃ σ, (∀ m ∈ c.metas, nrm (σ m) = σ m) ∧ c.Matches nrm V.sym args σ
+
+/-- **The law, in every closed set of normal forms** (`NormalClosed`): for arguments in the set,
+the values of the case's metavariables can be taken in the set.  With the set of all normal
+forms it is `Cover` (when they are closed under subterms); a layer of further equations keeps it,
+with the set of its own normal forms. -/
+def CoverIn (nrm : GTerm TSig → GTerm TSig) (inTheory : TSig.FunSym → Bool)
+    (V : SymbolVariants TSig) : Prop :=
+  ∀ P, NormalClosed nrm inTheory P → ∀ args, args.length = V.arity → (∀ a ∈ args, P a) →
+    ∃ c ∈ V.cases, ∃ σ, (∀ m ∈ c.metas, P (σ m)) ∧ c.Matches nrm V.sym args σ
+
+/-- The table mentions symbols of the theory only (its own symbol, and those of its cases'
+patterns), and no concrete term. -/
+def inTheory (isOpaque : TSig.FunSym → Bool) (V : SymbolVariants TSig) : Bool :=
+  !isOpaque V.sym && V.cases.all fun c => c.patterns.all (patInTheory isOpaque)
+
+end SymbolVariants
+
+end Tamalean.Core

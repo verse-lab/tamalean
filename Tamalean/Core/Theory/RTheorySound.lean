@@ -85,8 +85,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
     · simp [hA] at hf
     · simp only [hA, Bool.not_true, Bool.false_or] at hf hg
       exact R.alienHead_sound hA f args hf g bs h hg
-  expSyms := R.expSyms
-  expSyms_sound := fun S h => (R.expSyms_sound S h).1
+  variants := R.variants
+  variants_sound := fun V h => (R.variants_sound V h).1
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = false := rfl

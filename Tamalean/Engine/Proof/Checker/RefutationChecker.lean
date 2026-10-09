@@ -860,8 +860,8 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
   | .kdSource u s => checkKdSourceReduction registry ctx u s
   | .chainStep t c u s => checkChainStepReduction registry ctx t c u s
-  -- equations modulo Diffie–Hellman, and under irreducibility (`Irreducible.lean`)
-  | .expVariants l r => checkExpVariantsReduction registry ctx l r
+  -- the variants of an application, and decomposition under irreducibility (`Irreducible.lean`)
+  | .variants l r => checkVariantsReduction registry ctx l r
   | .irreducibleEq l r p q => checkIrreducibleEqReduction registry ctx l r p q
 
 /-- A message-universal negative action can refute an observed action when the
@@ -1088,8 +1088,8 @@ ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicO
 negated equality of two slots the context's equalities identify (`slotEqClash`), and a slot
 the context orders strictly between two it says no step lies between (`adjacentClash`); and,
 last, the one on the normal-form condition: an irreducible application that the context equates
-with a term of another head or says is a name, or an irreducible exponentiation whose arguments
-no normal form has (`irreducibleClash`).
+with a term of another head or says is a name, or an irreducible application whose arguments
+are those of a variant that rewrites it (`irreducibleClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
