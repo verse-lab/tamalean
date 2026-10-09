@@ -130,27 +130,16 @@ theorem running_implies_fresh_eq :
 
 set_option maxRecDepth 8000 in
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
-honest.  No action guards `#j`, which the equality alone fixes: the property DSL accepts that, as
-Tamarin does, but the bridges ask for an action at every time point
-(`TraceFormula.bridgeableB`), the one to the full attacker and the one to non-redundant traces
-alike.  So the lemma is stated explicitly against the registry's attacker, where `certify`
-refuses it, and it is proved over every trace as it stands. -/
+honest.  No action guards `#j`, which the equality with the guarded `#i` fixes: the property DSL
+accepts that, as Tamarin does, and so do the bridges (`TraceFormula.bridgeableB`), the one to
+the full attacker and the one to non-redundant traces, which guard time points as Tamarin does
+(`Tamalean.Test.Semantics.GuardedEqualities`). -/
 theorem secret_step_honest :
-    ModuloTheory.Holds registry (tamarinFormula
-      All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j) := by
-  fail_if_success certify
-  certify_all_traces
+    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
+  certify
 
-/--
-error: certify_all_traces: this lemma is stated against the full attacker, which also applies
-destructors (`registry.withDestructorConstructions`), and the bridge to the registry's attacker,
-where `certify_all_traces` works, does not apply to it: its formula has a time point that no
-action guards.
-State the lemma against the registry's attacker (`ModuloTheory.Holds registry φ`), and prove it
-there with `certify_all_traces`.
--/
-#guard_msgs in
-/-- As `tamarinProperty` states it, against the full attacker, no tactic takes it. -/
+/-- `certify_all_traces` takes it too, through the bridge from the full attacker, which guards its
+time points as the bridge to non-redundant traces does. -/
 example :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify_all_traces

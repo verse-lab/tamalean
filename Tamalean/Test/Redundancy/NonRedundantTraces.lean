@@ -35,9 +35,9 @@ What is checked here:
 * how the tactics enter a goal: always over non-redundant traces, with `hnonredundant` in scope
   of the step tactics, a bridgeable lemma through the bridge (modulo the equations, and over
   normalized traces); and what they say of a lemma the bridge does not take there, for each
-  reason: the formula mentions `KU`, has a time point no action guards, or is not closed, or the
-  model declares no criteria (where `certify_all_traces` proves a lemma, and `certify` a goal
-  that a trace proves, all the same);
+  reason: the formula mentions `KU`, has a time point that no action or equality with a guarded
+  time point guards, or is not closed, or the model declares no criteria (where
+  `certify_all_traces` proves a lemma, and `certify` a goal that a trace proves, all the same);
 * which checker and which bridge each proof goes through.
 -/
 
@@ -378,10 +378,11 @@ theorem dh_ni_agreement_init_bridged :
 /-! ### Where the bridge does not apply
 
 A lemma that mentions `KU` is not taken to non-redundant traces by the bridge, and neither is one
-with a time point no action guards, or one that is not closed.  `certify` and the tactics that
-work by hand refuse such a goal at once, before any search, and name the reason and the two ways
-forward: the lemma stated over non-redundant traces (`first_message_payload_nonRedundant` above
-is one), or `certify_all_traces`, which proves it over every trace. -/
+with a time point that no action or equality with a guarded time point guards, or one that is not
+closed.  `certify` and the tactics that work by hand refuse such a goal at once, before any
+search, and name the reason and the two ways forward: the lemma stated over non-redundant traces
+(`first_message_payload_nonRedundant` above is one), or `certify_all_traces`, which proves it over
+every trace. -/
 
 /--
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
@@ -428,7 +429,8 @@ example : True := by
 
 /--
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
-not apply to it: its formula has a time point that no action guards.
+not apply to it: its formula has a time point that no action or equality with a guarded time point
+guards.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
 `ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
 with `certify_all_traces`.

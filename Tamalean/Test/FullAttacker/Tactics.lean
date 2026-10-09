@@ -33,9 +33,9 @@ attacker's (the inclusion).  What is checked here:
   `certify_all_traces`, one by the step tactics; what the proofs go through;
 * an attack on a false lemma against the full attacker, and its negation proved; what `certify`
   says of the negation of a lemma that holds against the registry's attacker;
-* every refusal, before any search, naming what fails: `KU`, a time point no action guards, a
-  formula that is not closed, a destructor, a quantifier over public names, a registry without
-  requirements;
+* every refusal, before any search, naming what fails: `KU`, a time point that no action or
+  equality with a guarded time point guards, a formula that is not closed, a destructor, a
+  quantifier over public names, a registry without requirements;
 * a model with a ground equation, `builtins: signing`: its lemmas against the full attacker, by
   bare `certify`; and a lemma each of a model over multiset union, of LAK06 over xor, of a model
   over xor with `builtins: signing` and of `dh.spthy` over Diffie-Hellman;
@@ -320,7 +320,7 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
   certify_all_traces
 
 /--
-error: certify: this lemma is stated against the full attacker, which also applies destructors (`registry.withDestructorConstructions`), and the bridge to the registry's attacker, where `certify` works, does not apply to it: its formula has a time point that no action guards.
+error: certify: this lemma is stated against the full attacker, which also applies destructors (`registry.withDestructorConstructions`), and the bridge to the registry's attacker, where `certify` works, does not apply to it: its formula has a time point that no action or equality with a guarded time point guards.
 Against the registry's attacker the bridge to non-redundant traces does not apply either, and `certify` works over non-redundant traces only.  Either state the lemma over the registry's non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`, or against the registry's attacker over every trace (`ModuloTheory.Holds registry φ`), and prove it with `certify_all_traces`.
 -/
 #guard_msgs in

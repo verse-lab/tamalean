@@ -401,10 +401,10 @@ on the registry is one on the full registry (`Inclusion.lean`).
 
 The converse is proved for the *stuck-invariant* formulas
 (`TraceFormula.stuckInvariantB`: no `KU` action, time quantifiers guarded by
-actions, closed, every term pattern constructor-only, no message quantifier over
-public names; Tamarin's wellformedness check asks the last two of every lemma), on
-a model that meets `DestructorConstructions.Requirements`: a normalizer that reads
-the model's destructor equations and has, at constructors, no equation but its
+actions or by equalities with guarded time points, closed, every term pattern
+constructor-only, no message quantifier over public names; Tamarin's
+wellformedness check asks the last two of every lemma), on a model that meets
+`DestructorConstructions.Requirements`: a normalizer that reads the model's destructor equations and has, at constructors, no equation but its
 ground ones and those of a builtin theory whose normalization commutes with the
 swap below (`GTheory.DestructorNormal`, `GTheory.SwapLaw`); a check the kernel
 decides per model (`DestructorConstructions.okB`: the attacker's knowledge rules
@@ -490,8 +490,8 @@ model's file, 0.5–1.1·10⁹ on `dh.spthy`'s (+2 to 3 %, for its two registrie
 kernel time), and nothing that three runs tell from their own spread on MinimalPSK's and
 LAK06's. The side condition is decided by the kernel when
 the goal is entered. A lemma the bridge does not take is refused before any search,
-naming the part that fails: `KU`, a time point no action guards, a formula that is
-not closed, a destructor in a term (by name), a quantifier over public names, or the
+naming the part that fails: `KU`, a time point that no action or equality with a
+guarded time point guards, a formula that is not closed, a destructor in a term (by name), a quantifier over public names, or the
 model. A model without the instance is one that failed the requirements, whose reason
 the frontend records as a `FullAttackerDiagnostic`, with the parts of `okB` that fail
 (`DestructorConstructions.checks`; no model the frontend accepts fails them so far), or
@@ -1814,11 +1814,21 @@ over every trace of the full attacker (`ModuloTheory.Holds
 registry.withDestructorConstructions φ`, §3), and one written out against the
 registry's attacker over every trace of that (`ModuloTheory.Holds registry φ`).
 For a formula that mentions no `KU`
-action, whose time quantifiers are all
-guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
-Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
-silent steps, which such a formula cannot see (Tamarin's Lemma 19; the bridge is
-proved for all criteria, see below). For a lemma that mentions `KU` the
+action, whose time quantifiers are all guarded, and that is closed
+(`TraceFormula.bridgeableB`), that is Tamarin's reading: a redundancy
+elimination only adds and drops `KU` labels and silent steps, which such a
+formula cannot see (Tamarin's Lemma 19; the bridge is
+proved for all criteria, see below). A time point is guarded as in Tamarin's
+guarded fragment: by an action of its block's guard, or by an equality of the
+guard whose other side is guarded or bound further out, the actions read first,
+then the equalities once each, in order (`NNFFormula.timeGuarded`), so
+`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j` is bridgeable, as the property DSL
+and Tamarin accept it; `Tamalean/Test/Semantics/GuardedEqualities.lean` compares
+twelve formulas with Tamarin 1.10.0's verdicts. The check asks nothing of message
+variables, which Tamarin also requires to be guarded: the bridges do not need it.
+It also accepts a few formulas Tamarin rejects, soundly: a guard among the negated
+atoms of a universal's consequent, or an action under a further quantifier of its
+block's kind. For a lemma that mentions `KU` the
 readings may differ, against either attacker; the examples below are against the
 registry's, where such a lemma is stated explicitly (§3):
 
@@ -1838,7 +1848,8 @@ tactics) search and check over non-redundant traces only. A statement over
 non-redundant traces is entered as it is, and a lemma over every trace is taken
 there through the bridge; a lemma against the full attacker is taken to the
 registry's attacker first, through the bridge to it (§3). Where the bridge does not apply (the formula mentions
-`KU`, has a time point no action guards, or is not closed; or the model
+`KU`, has a time point that no action or equality with a guarded time point
+guards, or is not closed; or the model
 declares no criteria), the tactic refuses the goal at once, before any search,
 and names the reason and two ways forward:
 
@@ -1872,15 +1883,6 @@ Limits of this split:
   statements over every trace of the registry's attacker, written out, and are
   proved by `certify_all_traces`. A source
   can be certified over non-redundant traces alone (§1.3); a lemma cannot yet;
-- the bridge's side condition asks for an action at every time point. A time
-  point that an equality alone fixes
-  (`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j`), which the property DSL accepts
-  as Tamarin's guardedness does, is not bridgeable: `certify` refuses that lemma,
-  which it proved before it worked over non-redundant traces alone, and
-  `certify_all_traces` proves it, stated against the registry's attacker (the
-  bridge from the full attacker has the same side condition, so as
-  `tamarinProperty` states it no tactic takes it). The side condition stays as it is on purpose:
-  it is to be widened only when a lemma of a practical model needs it;
 - there are no step tactics over every trace: a proof by hand is over
   non-redundant traces;
 - a goal that a trace proves is `certify`'s, over every trace and over
