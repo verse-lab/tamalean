@@ -4,6 +4,7 @@ import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
 import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Proof.Checker.InstantiateSound
 import Tamalean.Core.Proof.Invariants.KuLogSound
@@ -103,6 +104,9 @@ theorem holds_normalizeTv (registry : GRuleRegistry Sig)
       simp only [Constraint.holds]
       refine exists_congr fun _ => and_congr_right fun _ => forall₂_congr fun x _ => ?_
       rw [GTermPattern.evalT_normalize_valuation registry.theory (n.σ x) tv]
+  | irreducible p =>
+      exact Irreducible.congr_norm registry.theory p fun id _ =>
+        (registry.theory.normTerm_idempotent (tv id)).symm
 
 end Constraint
 
@@ -144,7 +148,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | irreducible _ =>
       simp [copyWith] at h
 
 /-- Replacing metavariables by terms of the same value modulo the theory does not change
@@ -198,7 +202,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | irreducible _ =>
       simp [copyAssigned] at h
 
 /-! ## The sharp-branch gates
@@ -881,7 +885,7 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
         exact hc
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hcR
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hcR
 
 /-- **Soundness of an instantiation**: a realized context realizes the residual. -/
 theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -932,7 +936,7 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | frPremise _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hc0eq
 
 /-- Soundness of the state-facing `consumes` branch.  The generic bridge places
 `L` in the state before the observed action's step under `freshVal`; the checked
@@ -1562,7 +1566,7 @@ theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
         exact ⟨h, Multiset.mem_of_mem_filter hmem⟩
       · simp at hcF
   | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | irreducible _ =>
       simp at hcF
 
 /-- A conclusion the context records at `slot` is a conclusion of the step there. -/
@@ -1582,7 +1586,7 @@ theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
         exact henv _ hc
       · simp at hcF
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | kdChain _ _ _ _ | node _ _ =>
+      | kdChain _ _ _ _ | node _ _ | irreducible _ =>
       simp at hcF
 
 /-- An action the context observes at `slot` is in the label of the step there. -/
@@ -2439,6 +2443,10 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       exact producerAt_soundOn registry refs hrefs htr hfu hn ctx F slot ctxs hred tv iv henv
   | instanceEq s t => exact instanceEq_sound registry refs htr ctx s t ctxs hred tv iv henv
   | nodeEq s t => exact nodeEq_sound registry ctx s t ctxs hred tv iv henv
+  | expVariants l r =>
+      exact checkExpVariantsReduction_sound registry ctx l r ctxs hred tv iv henv
+  | irreducibleEq l r p q =>
+      exact checkIrreducibleEqReduction_sound registry ctx l r p q ctxs hred tv iv henv
   | splitNotBefore i j =>
       exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv henv
   | actionOrigin A => exact actionOrigin_sound registry refs htr ctx A ctxs hred tv iv henv
@@ -2614,7 +2622,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hc0eq
       -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
       by_cases hne : ((slotPairs (ctx.filterMap fun c => match c with
           | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
@@ -2945,7 +2953,7 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
         | factInState _ _ => simp at hc0eq
         | premiseAt _ _ => simp at hc0eq
         | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hc0eq
         | formula phi =>
           cases phi with
           | atom pol a =>

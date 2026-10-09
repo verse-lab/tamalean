@@ -62,6 +62,14 @@ structure RTheory (TSig : GTermSignature) where
   alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
     intro h
     simp at h
+  /-- the symbols of Diffie–Hellman exponentiation, when the theory normalizes `exp` as
+  Tamarin's DH theory does (`ExpVariants`); `exp` and `mult` are then symbols of the theory,
+  so a layer of destructor or ground equations keeps the law (`GTheory.expSyms`) -/
+  expSyms : Option (ExpSymbols TSig) := none
+  expSyms_sound : ∀ S, expSyms = some S →
+      ExpVariants (norm top) S ∧ isOpaque S.exp = false ∧ isOpaque S.mult = false := by
+    intro S h
+    cases h
 
 namespace RTheory
 

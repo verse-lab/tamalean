@@ -157,6 +157,9 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>
         decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))
+  | .irreducible p =>
+      decide (registry.theory.normTerm (p.eval fun x => registry.theory.normTerm (tv x)) =
+        p.eval fun x => registry.theory.normTerm (tv x))
 
 end Tamalean.Core.Refutation.Checker
 

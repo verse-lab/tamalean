@@ -22,6 +22,8 @@ function the automation cannot see through, and two patterns of one message look
   translation lemmas of `Lemmas.lean` are stated; a node is `NodeAt`, the step's rule and the
   realized values of its parameters, each paired with the parameter; a chain of deconstruction
   steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound;
+* an irreducible pattern (`Constraint.irreducible`) is the equation that its instance under the
+  valuation, a constructor tree at every symbol, is its own normal form;
 * time points are `Nat`s: an ordering is `<` and an equation `=` of two of them;
 * a message quantifier ranges over normal forms, with the sort of its variable as a hypothesis.
 
@@ -291,6 +293,7 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .node slot n =>
       NodeAt registry.theory dt n.rule
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
+  | .irreducible p => registry.theory.normTerm (p.eval nv) = p.eval nv
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
@@ -309,6 +312,7 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
   | kdChain t c u s => simp only [realC, Constraint.holds, realTerm_eq]; rfl
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
+  | irreducible p => rfl
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)

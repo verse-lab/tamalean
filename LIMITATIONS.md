@@ -87,9 +87,58 @@ reusable. It does not currently solve or constrain query metavariables.
 
 Matching operates in the free term algebra: the projection matcher, refinement
 selection, and the reductions that project matcher bindings. There is no
-matching or unification modulo associativity/commutativity, Diffie-Hellman,
-XOR, multisets, or user rewrite equations. No finite-variant preprocessing is
-implemented.
+matching modulo associativity/commutativity, Diffie-Hellman, XOR, multisets,
+or user rewrite equations, and no unification modulo them beyond the first
+step for Diffie-Hellman below. No finite-variant preprocessing is implemented.
+
+**Unification modulo Diffie-Hellman: the first step only.** An equation whose
+side is an exponentiation is solved by two checked reductions
+(`Engine/Proof/Constraints/Irreducible.lean`), not by a unification algorithm:
+
+- the split on the variants of an exponentiation (`expVariants`): the five
+  ways the carrier normalizes `exp(b, e)`, with Tamarin's normal-form condition
+  N1 as a constraint of the branch (`Constraint.irreducible p`: the instance of
+  `p`, with the valuation's values normalized first, is a normal form);
+- the decomposition of an equation between two irreducible applications of
+  one symbol into the equations of their arguments (`irreducibleEq`).
+
+What this is, and is not:
+
+- the kernel checks that the cases of a split **cover** every solution (the
+  carrier's law `GTheory.expSyms`, proved for Tamarin's Diffie-Hellman theory
+  under the frontend's destructor and ground layers). It never checks that a
+  case is a unifier: a case that is none is unsatisfiable, and stays in the
+  plan until a leaf closes it;
+- **termination of unification is not proved**, and neither is the finite
+  variant property. Every move adds a constraint its context did not have, and
+  a search that does not finish ends out of fuel. The search splits each side
+  of an equation once per path;
+- **equations between exponents stay open**: `e₁ = e₂` over `mult`, `inv` and
+  `one`, which a decomposition or the collapse of a tower leaves, has no move
+  unless every variable in it is a fresh name (`splitAtoms`). The linear moves
+  over the integers (a definition, a change of variables, a root) are not
+  implemented. A leaf with such an equation is not solved, and no trace is
+  built from it: the exists-trace lemma `exec` of `dh.spthy` is still proved
+  by a trace written by hand;
+- an irreducible pattern is about the pattern as written: under the sorted
+  normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
+  values, which Tamarin's condition modulo AC does not. The split never states
+  it of such a pattern: it names an argument whose instance need not be a
+  normal form by a new metavariable;
+- the search proposes the two reductions only where it has no other move, so
+  it does not solve the equations of a constraint system first, as Tamarin's
+  simplifier does;
+- a leaf with an irreducible application that cannot be one (equal to a term
+  with another head, or an exponentiation over `DH-neutral`, over an
+  exponentiation, or to the exponent `one`) is closed in Lean's context
+  (§4.1), with the Diffie-Hellman group's lemma set; the search's test for it
+  (`irreducibleClash`) compares patterns as they stand after the context's
+  definitions, and does not see such a leaf when only the equations of the
+  theory show it;
+- no lemma of Tamarin's CSF'12 Diffie-Hellman examples reaches these moves:
+  `certify` stops earlier on every one of them, at an attacker fact without a
+  source (the frontend derives no sources under an equational builtin, §3) or
+  out of fuel.
 
 The one exception is in the untrusted plan search: a reuse lemma's guard is
 matched against the context's observations modulo the theory, as Tamarin
@@ -981,6 +1030,11 @@ Currently supported:
 - case splits on whether two metavariables are equal modulo the equational
   theory (`splitEq`) and on the ways of identifying the fresh names of an
   equation (`splitAtoms`);
+- the split of an equation whose side is an exponentiation on the variants of
+  the exponentiation (`expVariants`), under a carrier that records its symbols
+  of exponentiation, and the decomposition of an equation between two
+  irreducible applications of one symbol (`irreducibleEq`), at any symbol
+  (§1.2);
 - contradictions compared modulo the equational theory after substituting the
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
@@ -1011,7 +1065,13 @@ Currently supported:
 - a negated `#a = #b` whose slots the context's `=` atoms identify, in either
   orientation and transitively (`slotEqClash`). The "exact complementary
   signed atoms" above are compared as they stand, so they give `¬(#a = #b)`
-  next to `#a = #b` only.
+  next to `#a = #b` only;
+- an irreducible application that a sort condition says is a name, or that an
+  equation of the context equates with a term whose normal form has another
+  head, and an irreducible exponentiation with the exponent `one`, the base
+  `DH-neutral`, or a base that is an irreducible exponentiation
+  (`irreducibleClash`). Patterns are compared as they stand after the
+  context's definitions are substituted.
 
 The closers in this list are the search's judgement that a leaf is closed: they
 run compiled, untrusted. The kernel evaluates only those that compare terms
@@ -1354,7 +1414,8 @@ Limitations:
   been consumed before it. Where it is not, `realizesB` is false, and the
   harness reports the constraint. No solved leaf of the corpus is such a leaf.
   The conditions, in the order they are tested, with Tamarin's counterpart:
-  equations and sorts (a solved equation store, sorted unification); classes
+  equations and sorts (a solved equation store, sorted unification, and the
+  instance of every irreducible pattern a normal form); classes
   and instances (one rule instance per node); the layout (no cycle, every
   negated ordering decided, no slot between two adjacent ones); the steps'
   instances (a node is a rule instance, whose premises and actions are goals);

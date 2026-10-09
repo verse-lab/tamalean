@@ -132,6 +132,8 @@ inductive RedD where
   | kdSource (u : PatD) (s : Nat)
   | chainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   | nodeEq (s t : Nat)
+  | expVariants (l r : PatD)
+  | irreducibleEq (l r p q : PatD)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -257,6 +259,11 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .chainStep t c u s => do
       let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
   | .nodeEq s t => some (.nodeEq s.val t.val)
+  | .expVariants l r => do
+      let x ← encPat Sig l; let y ← encPat Sig r; some (.expVariants x y)
+  | .irreducibleEq l r p q => do
+      let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig p; let v ← encPat Sig q
+      some (.irreducibleEq x y u v)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -304,6 +311,7 @@ inductive ConstraintD where
   | conclusionAt (F : FactD) (slot : Nat)
   | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
+  | irreducible (p : PatD)
   deriving Inhabited, Repr
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -321,6 +329,7 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
       let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
       let ps ← encPatList Sig n.inst
       some (.node s.val r ps)
+  | .irreducible p => (encPat Sig p).map .irreducible
 
 /-- Encode a context. -/
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=

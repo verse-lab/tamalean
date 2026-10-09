@@ -298,7 +298,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   cases d with
   | node s n => exact Node.record_holds htr (henv _ hd) c hc
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ =>
+  | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd
 
@@ -322,6 +322,6 @@ theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false)
       cases c with
       | node s n => simp [Constraint.isNode] at hc
       | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-      | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => rfl
+      | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ => rfl
 
 end Tamalean.Core.Refutation.Checker

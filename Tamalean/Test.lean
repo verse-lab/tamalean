@@ -4,6 +4,7 @@ import Tamalean.Test.Attacker.XorGap
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
+import Tamalean.Test.Checker.Irreducible
 import Tamalean.Test.Checker.KdChains
 import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
@@ -62,6 +63,7 @@ import Tamalean.Test.Sources.DerivationsXor
 import Tamalean.Test.Sources.MinimalPSKDerived
 import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Test.Sources.SourcesUnderCriteria
+import Tamalean.Test.Spthy.DHExponent
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Spthy.SpthyReader

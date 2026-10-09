@@ -3,6 +3,7 @@ import Tamalean.Engine.Proof.Constraints.TimeGuard
 import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Engine.Proof.Constraints.OccursCheck
 import Tamalean.Engine.Proof.Constraints.AtomPartition
+import Tamalean.Engine.Proof.Constraints.Irreducible
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Instantiate
 import Tamalean.Engine.Proof.Invariants.KuLog
@@ -859,6 +860,9 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
   | .kdSource u s => checkKdSourceReduction registry ctx u s
   | .chainStep t c u s => checkChainStepReduction registry ctx t c u s
+  -- equations modulo Diffie–Hellman, and under irreducibility (`Irreducible.lean`)
+  | .expVariants l r => checkExpVariantsReduction registry ctx l r
+  | .irreducibleEq l r p q => checkIrreducibleEqReduction registry ctx l r p q
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and
@@ -1082,7 +1086,10 @@ out (`timeGuardClash`), and an equation of a metavariable with a term that has i
 inside (`occursClash`) — and the four on time points: a negated ordering atom the context's
 ordering refutes (`orderClash`), a cycle among the context's orderings (`cyclicOrder`), a
 negated equality of two slots the context's equalities identify (`slotEqClash`), and a slot
-the context orders strictly between two it says no step lies between (`adjacentClash`).
+the context orders strictly between two it says no step lies between (`adjacentClash`); and,
+last, the one on the normal-form condition: an irreducible application that the context equates
+with a term of another head or says is a name, or an irreducible exponentiation whose arguments
+no normal form has (`irreducibleClash`).
 
 It is a separate definition rather than an eighth disjunct of `checkCloser` because
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
@@ -1116,6 +1123,7 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
         || slotEqClash ctx
         || adjacentClash ctx
         || occursClash registry ctx
+        || irreducibleClash registry ctx
 
 /-! Focused computation checks for the two logical forms above. -/
 
@@ -1191,7 +1199,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
 theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
@@ -1209,7 +1217,7 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | irreducible _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=

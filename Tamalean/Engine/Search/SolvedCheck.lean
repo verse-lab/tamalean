@@ -39,7 +39,8 @@ Tamarin's counterpart:
 
 1. **Equations and sorts.**  An equation of the context has equal sides after its definitions,
    and a negated one different sides (`Search.equated`); a sort condition is met by what its
-   term resolves to.  Tamarin: the equation store is solved (`S_≈`), no negated equation is
+   term resolves to; and the instance of an irreducible pattern (`Constraint.irreducible`),
+   under the values its variables resolve to, is a normal form.  Tamarin: the equation store is solved (`S_≈`), no negated equation is
    false (`S_{¬,≈}`), and unification is sorted.
 2. **Classes and instances.**  No negated equality of two slots of one class; the steps of a
    class have one rule, and one instance of it, once their instances are equated parameter by
@@ -145,6 +146,10 @@ inductive Failure (Sig : GProtocolSignature) where
   /-- Equations and sorts: what the term of the sort condition `c` resolves to is not of its
   sort. -/
   | sort (c : GTermCondition Sig.toGTermSignature)
+  /-- Equations and sorts: the instance of the irreducible pattern `p` is not a normal form,
+  under the values its variables resolve to, normalized, with a name of its own for each
+  variable the definitions leave open. -/
+  | reducible (p : Sig.GTermPattern)
   /-- Classes and instances: the context negates the equality of `#a` and `#b`, two slots of
   one class. -/
   | sameSlot (a b : TimeMetaId)
@@ -223,7 +228,7 @@ inductive Failure (Sig : GProtocolSignature) where
 /-- The condition a failure is of, by name. -/
 def Failure.condition : Failure Sig → String
   | .noCertificate _ => "the certificate"
-  | .equation .. | .disequation .. | .sort _ => "equations and sorts"
+  | .equation .. | .disequation .. | .sort _ | .reducible _ => "equations and sorts"
   | .sameSlot .. | .twoRules .. | .twoInstances .. => "classes and instances"
   | .cycle .. | .notBefore .. | .between .. => "the layout"
   | .noInstance .. | .notOfStep _ | .unrecorded .. => "the steps' instances"
@@ -370,6 +375,14 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
     | .formula (.atom false (.mEq l r)) =>
         if equated registry v.defs n l r then some (.disequation l r) else none
     | .termCondition cond => if sortMet v cond then none else some (.sort cond)
+    -- the instance of the pattern under the leaf's valuation, its values normalized first, as
+    -- the constraint reads it: a variable has the value its definition resolves to, and one the
+    -- definitions leave open a name of its own (encoded here as a fresh name)
+    | .irreducible p =>
+        let off := (p.metas.map fun m => (v.res (.metaVar m)).freshCeil).foldl max p.freshCeil
+        let nv : Sig.TermValuation := fun m =>
+          registry.theory.normTerm ((v.res (.metaVar m)).encodeMetas off)
+        if registry.theory.normTerm (p.eval nv) == p.eval nv then none else some (.reducible p)
     | _ => none
 
 /-! ## Classes and instances -/

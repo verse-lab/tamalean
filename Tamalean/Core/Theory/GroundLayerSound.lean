@@ -552,6 +552,19 @@ theorem groundTop_gated :
     simp only [groundOpaque, groundShapeSafe, Bool.and_eq_true] at hf ⊢
     exact ⟨B.gated.opaque_shape f hf.1.1, hf.1.2⟩
 
+/-- **The combination keeps the variants of exponentiation**: `exp` and `mult` are symbols of
+`B`, which have no ground rule, so the combination normalizes them as `B` does. -/
+theorem groundTop_expSyms {S : ExpSymbols TSig} (h : B.expSyms = some S) :
+    ExpVariants (norm (groundTop B G)) S ∧ groundOpaque B G S.exp = false ∧
+      groundOpaque B G S.mult = false := by
+  obtain ⟨hv, hexp, hmult⟩ := B.expSyms_sound S h
+  refine ⟨ExpVariants.ofCanon hv (groundTop_topCanon B G hB hG)
+    (fun _ ht => canon_g_to_b B G hG ht)
+    (fun args => groundTop_of_none B G (ruleFor_of_not_opaque B G hG hexp) args)
+    (fun args => groundTop_of_none B G (ruleFor_of_not_opaque B G hG hmult) args), ?_, ?_⟩
+  · simp [groundOpaque, hexp]
+  · simp [groundOpaque, hmult]
+
 /-- **The combined rewrite theory**: `B`'s AC part, `B`'s rules together with the ground
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
@@ -566,6 +579,8 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   isOpaque := groundOpaque B G
   shapeSafe := groundShapeSafe B G
   gated := groundTop_gated B G hB hG
+  expSyms := B.expSyms
+  expSyms_sound := fun _ h => groundTop_expSyms B G hB hG h
 
 theorem withGround_equations :
     (RTheory.withGround B G hB hG).equations = B.equations ++ G.equations := by

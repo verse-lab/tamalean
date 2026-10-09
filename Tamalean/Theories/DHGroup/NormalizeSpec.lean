@@ -800,7 +800,48 @@ theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shap
       decide_eq_false_iff_not] at hf ⊢
     exact ⟨⟨hf.1.1.1.1, hf.1.1.1.2⟩, hf.1.1.2⟩
 
-/-- **The DH group as a rewrite theory modulo AC.** -/
+/-- The symbols of exponentiation among the five. -/
+def Symbols.toExp (S : Symbols TSig) : ExpSymbols TSig := ⟨S.exp, S.mult, S.one, S.neutral⟩
+
+/-- `norm (top S)` at a binary `exp` node of two normal forms is the exponent layer. -/
+private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
+    (he : norm (top S) e = e) :
+    norm (top S) (.func S.exp [b, e]) =
+      expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) b e := by
+  rw [norm_func]; simp [hb, he]
+
+/-- **The variants of exponentiation** (`ExpVariants`): the five cases of the exponent layer at
+two normal forms (`canon_expTop`). -/
+theorem top_expVariants : ExpVariants (norm (top S)) S.toExp where
+  cases b e hb he := by
+    have hcb : Canon S b := hb ▸ canon_norm S b
+    have hce : Canon S e := he ▸ canon_norm S e
+    have hexp := norm_exp_of_normal S hb he
+    simp only [ExpCases, ExpSymbols.expT, ExpSymbols.multT, ExpSymbols.oneT,
+      ExpSymbols.neutralT, Symbols.toExp]
+    by_cases he1 : e = .func S.one []
+    · exact .inl ⟨he1, by rw [hexp, he1, expTop_one]⟩
+    by_cases hbn : b = .func S.neutral []
+    · exact .inr (.inl ⟨hbn, by rw [hexp, hbn, expTop_neutral he1]⟩)
+    by_cases hba : Spine.IsApp S.exp b
+    · obtain ⟨b', e', rfl⟩ := hba
+      obtain ⟨hb', he', _, hb'n, hb'a⟩ := (canon_exp S).mp hcb
+      have hnb' := canon_norm_eq S b' hb'
+      have hne' := canon_norm_eq S e' he'
+      have hmul : norm (top S) (.func S.mult [e', e]) = gmul S.mult S.inv S.one e' e := by
+        rw [norm_func]; simp [hne', he]
+      refine .inr (.inr (.inl ⟨b', e', rfl, hnb', hne', ?_⟩))
+      rw [hmul, hexp, expTop_exp he1]
+      split
+      · rename_i hm
+        exact .inl ⟨hm, rfl⟩
+      · rename_i hm
+        exact .inr ⟨canon_norm_eq S _ ((canon_exp S).mpr
+          ⟨hb', canon_gmul S he' hce, hm, hb'n, hb'a⟩), rfl⟩
+    · exact .inr (.inr (.inr (by rw [hexp, expTop_other he1 hbn hba])))
+
+/-- **The DH group as a rewrite theory modulo AC.**  It records its symbols of
+exponentiation (`RTheory.expSyms`), with the law of their variants. -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
@@ -811,6 +852,11 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  expSyms := some S.toExp
+  expSyms_sound _ h := by
+    cases h
+    exact ⟨top_expVariants S, by simp [Symbols.toExp, opaqueGate],
+      by simp [Symbols.toExp, opaqueGate]⟩
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 

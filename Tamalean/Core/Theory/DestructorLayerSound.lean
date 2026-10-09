@@ -2,6 +2,7 @@ import Tamalean.Engine.Theory.DestructorLayer
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.Canon
 import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Theory.ExpVariantsSound
 import Mathlib.Tactic.Set
 
 /-!
@@ -483,6 +484,19 @@ theorem destrTop_opaque_occurs :
       cases heq
       exact hgo
 
+/-- **The combination keeps the variants of exponentiation**: `exp` and `mult` are symbols of
+`R`, which have no destructor rule, so the combination normalizes them as `R` does. -/
+theorem destrTop_expSyms {S : ExpSymbols TSig} (h : R.expSyms = some S) :
+    ExpVariants (norm (destrTop R D)) S ∧ destrOpaque R D S.exp = false ∧
+      destrOpaque R D S.mult = false := by
+  obtain ⟨hv, hexp, hmult⟩ := R.expSyms_sound S h
+  refine ⟨ExpVariants.ofCanon hv (destrTop_topCanon R D hc hd)
+    (fun _ ht => canon_c_to_r R D ht)
+    (fun args => destrTop_of_none R D (ruleFor_of_inTheory R D hd hexp) args)
+    (fun args => destrTop_of_none R D (ruleFor_of_inTheory R D hd hmult) args), ?_, ?_⟩
+  · simp [destrOpaque, hexp]
+  · simp [destrOpaque, hmult]
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
@@ -499,6 +513,8 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   gated := destrTop_gated R D hc hd
   alienHead := true
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
+  expSyms := R.expSyms
+  expSyms_sound := fun _ h => destrTop_expSyms R D hc hd h
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

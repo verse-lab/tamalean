@@ -254,6 +254,19 @@ private partial def bTerms (b : Builder) (env : Env) (tsig args : Expr) : MetaM 
   mkListLit (mkApp (mkConst ``GTerm) tsig) as.toList
 end
 
+/-- `p.eval nv` on the literal pattern `p`, unfolded: the instance of `p` under the valuation of
+normal forms, with no normalizer in it. -/
+private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
+  let p ← literal p
+  match_expr p with
+  | GTermPattern.metaVar _ id => pure (mkApp b.nv id)
+  | GTermPattern.concrete _ t => pure t
+  | GTermPattern.func tsig f args =>
+      let as ← (← peelList args).mapM (bEval b)
+      pure (mkApp3 (mkConst ``GTerm.func) tsig f
+        (← mkListLit (mkApp (mkConst ``GTerm) tsig) as.toList))
+  | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
+
 /-- The term signature of a protocol signature. -/
 private def tsigOf (sig : Expr) : Expr :=
   mkApp (mkConst ``GActionSignature.toGTermSignature)
@@ -406,6 +419,10 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       withLocalDeclD `k (mkConst ``Nat) fun k => do
         let chain := mkAppN (mkConst `Tamalean.Core.DeconChain) #[b.sig, b.dt, src, t, k, u]
         mkAppM ``Exists #[← mkLambdaFVars #[k] (mkAnd chain (← mkAppM ``LT.lt #[k, stop]))]
+  | Constraint.irreducible _ p =>
+      -- the instance of `p` under the normal forms is its own normal form
+      let t ← bEval b p
+      mkEq (b.normTerm t) t
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/

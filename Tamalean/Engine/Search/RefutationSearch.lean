@@ -90,6 +90,7 @@ closes is one `checkPlan` accepts. -/
     || Checker.slotEqClash ctx
     || Checker.adjacentClash ctx
     || Checker.occursClash registry ctx
+    || Checker.irreducibleClash registry ctx
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
@@ -200,6 +201,9 @@ structure Memo (Sig : GProtocolSignature) where
   frontmost occurrence of `F`, or by `producerAt F s`.  An occurrence is chased once per path
   (`producerAtMoves`). -/
   chasedAt : List (GFactPattern Sig × TimeMetaId) := []
+  /-- The equations `l = r` whose exponentiation `l` this path split on its variants
+  (`expEquationMoves`): one split per side and path. -/
+  expSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -333,6 +337,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
         inLogged := (t, s) :: memo.inLogged
         inLogSlots := ⟨ctxSlotCeil ctx⟩ :: memo.inLogSlots }
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
+  | .expVariants l r => { memo with expSplit := (l, r) :: memo.expSplit }
   | _ => memo
 
 /-- Is an observation of `A` one that an instance led to? -/
@@ -1736,6 +1741,62 @@ def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reducti
       | none => none
   decomposeTermEqMoves ctx ++ rewrites
 
+/-! ## Equations modulo Diffie–Hellman
+
+An equation that the closers neither refute nor solve, and whose side is an exponentiation, is
+solved as Tamarin solves it: by the variants of the exponentiation, with the normal-form
+condition (`Reduction.expVariants`), and then by decomposing an equation between two irreducible
+applications of one symbol (`Reduction.irreducibleEq`).  An equation between exponents
+(`mult`, `inv`, `one`) stays as it is.
+
+The moves are proposed where the search has no other move (`acceptedMoves`), so a search that
+finds a proof without them takes the steps it took before, and a model without Diffie–Hellman
+(a carrier without `GTheory.expSyms`) gets none. -/
+
+/-- The irreducible pattern of the context that `t` denotes, after the definitions `res`. -/
+def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
+    (res : Sig.GTermPattern → Sig.GTermPattern) (t : Sig.GTermPattern) :
+    Option Sig.GTermPattern :=
+  irrs.find? fun p => match p with
+    | .func _ _ => sameValue T (res t) (res p)
+    | _ => false
+
+/-- **The moves on the equations modulo Diffie–Hellman**: for every equation of the context
+(`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
+`irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
+`expVariants` on each side that resolves to an exponentiation no irreducible pattern covers yet,
+once per path and side (`Memo.expSplit`).  None under a carrier without the symbols of
+exponentiation. -/
+def expEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    List (Reduction Sig) :=
+  match registry.theory.expSyms with
+  | none => []
+  | some S =>
+    if !registry.theory.openSubst then [] else
+    let T := registry.theory
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let irrs := irreducibles ctx
+    let isExp : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g [_, _] => decide (g = S.exp)
+      | _ => false
+    let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
+      !(res l == res r || openEq T (res l) (res r))
+    let decompositions := pending.filterMap fun (l, r) =>
+      match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
+      | some (.func f as), some (.func g bs) =>
+          if f == g && as.length == bs.length then
+            some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
+          else none
+      | _, _ => none
+    let splits := pending.flatMap fun (l, r) =>
+      (if isExp l && (irreducibleCover T irrs res l).isNone && !memo.expSplit.contains (l, r)
+        then [Reduction.expVariants l r] else [])
+      ++ (if isExp r && (irreducibleCover T irrs res r).isNone && !memo.expSplit.contains (r, l)
+        then [Reduction.expVariants r l] else [])
+    decompositions ++ splits
+
 /-! ## Eager collisions of fresh values
 
 A fresh name is generated once, and its `Fr` fact is linear, so two steps that consume `Fr(~n)`
@@ -2247,9 +2308,10 @@ progress, paired with their successor contexts, in ranking order.  A collision o
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
-accepted, and the moves for a leaf that is not yet a trace (`completionMoves`) only when none
-of those is either. -/
+(`saturationMove?`).  The moves on an equation modulo Diffie–Hellman (`expEquationMoves`) come
+only when nothing else is accepted, the chases of last-resort schemas only when none of those is,
+and the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is
+either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
@@ -2302,9 +2364,14 @@ def acceptedMoves (registry : GRuleRegistry Sig)
       | s => s
     match splits ++ all with
     | [] =>
-        match (lastResortMoves registry refs D ctx memo).filterMap accept with
-        -- what a leaf with no other move still lacks to be a trace
-        | [] => (completionMoves registry refs ctx memo).filterMap accept
+        -- an equation modulo Diffie–Hellman that nothing else solves: its variants, or its
+        -- decomposition under irreducibility
+        match (expEquationMoves registry ctx memo).filterMap accept with
+        | [] =>
+            match (lastResortMoves registry refs D ctx memo).filterMap accept with
+            -- what a leaf with no other move still lacks to be a trace
+            | [] => (completionMoves registry refs ctx memo).filterMap accept
+            | ms => ms
         | ms => ms
     | ms => ms
 
@@ -2409,6 +2476,8 @@ def reductionTag : Reduction Sig → String
   | .kdSource _ _ => "kdSource"
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
+  | .expVariants _ _ => "expVariants"
+  | .irreducibleEq _ _ _ _ => "irreducibleEq"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

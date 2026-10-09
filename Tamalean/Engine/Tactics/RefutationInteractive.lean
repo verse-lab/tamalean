@@ -532,6 +532,11 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainStep)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
+  | .expVariants l r => do
+      return mkAppN (mkConst ``Reduction.expVariants) #[sc.sig, ← patE sc l, ← patE sc r]
+  | .irreducibleEq l r p q => do
+      return mkAppN (mkConst ``Reduction.irreducibleEq)
+        #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]
 
 private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation
@@ -609,6 +614,8 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)
         #[sc.sig, ← symAt sc 3 rules rule, ← patsE sc inst]
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
+  | .irreducible p => do
+      return mkAppN (mkConst ``Constraint.irreducible) #[sc.sig, ← patE sc p]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

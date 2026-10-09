@@ -198,8 +198,8 @@ example :
 built with the default free theory, as here at generic rules — the freshness gate reduces
 away by iota, so branch pruning is *definitionally* what it was before the gate existed and
 stored plans cannot move.  The plan checker's closer adds the six registry-aware
-disjuncts of `checkCloserT` and the ones on time points; the free theory deliberately turns
-the open-equality one on (`openSubst`).
+disjuncts of `checkCloserT`, the ones on time points and the one on irreducible applications;
+the free theory deliberately turns the open-equality one on (`openSubst`).
 If any of these stops being `rfl`, stop. -/
 
 example (rs : List (GLawfulProtocolRule Sig)) (refs : List (SourceRefinement { rules := rs }))
@@ -214,7 +214,7 @@ example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
           || openContra { rules := rs } ctx || sortedClash { rules := rs } ctx
           || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx
           || orderClash ctx || cyclicOrder ctx || slotEqClash ctx || adjacentClash ctx
-          || occursClash { rules := rs } ctx) := rfl
+          || occursClash { rules := rs } ctx || irreducibleClash { rules := rs } ctx) := rfl
 
 example : (GTheory.free Sig).openSubst = true := rfl
 

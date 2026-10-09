@@ -272,11 +272,13 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
-      ++ splitEqMoves registry ctx).filterMap fun r =>
+      ++ splitEqMoves registry ctx ++ expEquationMoves registry ctx memo).filterMap fun r =>
     let key : Option (GoalKey Sig) := match r with
       | .splitAtoms l r => some (.equation l r)
       | .splitEq a b => some (.equation (.metaVar a) (.metaVar b))
       | .decomposeTermEq l r => some (.equation l r)
+      | .expVariants l r => some (.equation l r)
+      | .irreducibleEq l r _ _ => some (.equation l r)
       | .rewriteObserved _ src dst => some (.equation src dst)
       | _ => none
     key.map (·, status r)
@@ -316,7 +318,7 @@ display only: nothing is proved about it, and it decides no move. -/
 /-- **The reductions that answer a failure** of the solved check at `ctx`, in the order the
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
-  | .equation l r => [.decomposeTermEq l r]
+  | .equation l r => [.decomposeTermEq l r, .expVariants l r, .expVariants r l]
   | .twoInstances _ s t => if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
   | .notBefore i j => [.splitNotBefore i j]
   | .unsupplied F s => [.producerAt F s, .producer F]
@@ -631,6 +633,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .kdChain t c u s =>
       s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
+  | .irreducible p => s!"{pr.pat p} is irreducible"
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
@@ -650,6 +653,7 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         substituted: both sides are {pr.pat l}"
     | .sort (.isFresh p) => s!"{pr.pat p} is no fresh name, and the leaf sorts it fresh"
     | .sort (.isConst p) => s!"{pr.pat p} is no public name, and the leaf sorts it public"
+    | .reducible p => s!"{pr.pat p} is not a normal form, and the leaf says it is irreducible"
     | .sameSlot a b => s!"the leaf identifies #{a.val} and #{b.val}, and says they differ"
     | .twoRules R R' s t => s!"#{s.val} and #{t.val} are one step, with the rules {R.name} and \
         {R'.name}"
